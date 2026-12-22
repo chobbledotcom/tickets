@@ -96,7 +96,7 @@ const expectConditionChanged = (
       expect(
         () => graph.eventById(enter).run(result),
         `${cell} then ${enter} must refuse`,
-      ).toThrow();
+      ).toThrow("cannot start from completed");
     }
   } else if (result.kind === "ready") {
     expect(result.request.generation, cell).toBe(source.request.generation + 1);

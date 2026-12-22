@@ -18,20 +18,62 @@ import {
   paidInvoice,
   seedBooking,
 } from "#scripts/verify-models/subscriptions/environment.ts";
+import type { Transfer } from "#shared/ledger/types.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { StripePaidInvoice } from "#shared/stripe/schemas.ts";
 import { stripeApi } from "#shared/stripe.ts";
-import { recordObserved } from "#shared/subscriptions/record.ts";
+import type { OwnerCancel } from "#shared/subscriptions/cancellation.ts";
+import {
+  type ReportOutcome,
+  recordObserved,
+} from "#shared/subscriptions/record.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
 import type {
   IdentityChange,
   RenewalCase,
   RenewalPass,
 } from "./renewal-cases.ts";
-import type { Operation, PassFacts } from "./renewal-facts.ts";
 
-const WRITE_FAULT = "model renewal write refused";
+/** A concurrent change can leave the snapshot out of date before the write. */
+export type RenewalObservation = {
+  attempt: string;
+  snapshot: SubscribedRow;
+  before: SubscribedRow;
+  after: SubscribedRow;
+  observed: RenewalPass["observed"];
+  readStatus: RenewalPass["read"];
+  reads: string[];
+  outcome: string;
+  report: ReportOutcome | OwnerCancel | undefined;
+  otherMoneyUnchanged: boolean;
+  invoices: {
+    attempt: string;
+    invoice: string;
+    amount: number;
+    expectedAt: number;
+    expectedGroup: string;
+    foreign: boolean;
+    reason: string | null;
+    cashReference: string;
+    saleReference: string;
+    vatReference: string;
+    before: readonly Transfer[];
+    after: readonly Transfer[];
+  }[];
+};
 
-const storedRow = async (id: number) =>
+export const WRITE_FAULT = "Sale insert refused";
+
+export const withSaleInsertFault = <T>(run: () => Promise<T>) =>
+  withDbFault(
+    sql`CREATE TRIGGER model_sale_fault BEFORE INSERT ON transfers
+      WHEN NEW.kind = 'sale'
+      BEGIN SELECT RAISE(ABORT, ${sqlLiteral(WRITE_FAULT)}); END`,
+    "model_sale_fault",
+    run,
+  );
+
+export const storedRow = async (id: number) =>
   requireValue(
     await getSubscribedRowOrNull(id),
     `The stored subscription ${id} is absent`,
@@ -63,28 +105,37 @@ const ledger = async (groups: ReadonlySet<string>) => {
   };
 };
 
-const readAnswer = (
-  status: RenewalPass["read"],
-  invoices: readonly StripePaidInvoice[],
-): ProviderRead<readonly StripePaidInvoice[]> => {
-  switch (status) {
-    case "found":
-      return { resource: invoices, status };
-    case "missing":
-      return { status };
-    case "invalid":
-      return { reason: "mismatched_money", status };
-    case "unavailable":
-      return { reason: "timeout", status };
-  }
-};
+const refusals = {
+  invalid: { reason: "rejected_request", status: "invalid" },
+  missing: { status: "missing" },
+  unavailable: { reason: "timeout", status: "unavailable" },
+} as const satisfies Record<
+  Exclude<RenewalPass["read"], "found">,
+  ProviderRead<never>
+>;
+
+export const cancellationRefusalCases = <Flags extends object>(
+  prefix: string,
+  flags: Flags,
+) =>
+  Object.values(refusals).map((refusal) => ({
+    ...flags,
+    refusal,
+    scenario: `${prefix}-${refusal.status === "invalid" ? "refused" : refusal.status}`,
+  }));
 
 export const stubInvoiceRead = (
   status: RenewalPass["read"],
   invoices: readonly StripePaidInvoice[],
 ) =>
   stub(stripeApi, "readPaidInvoices", () =>
-    Promise.resolve(readAnswer(status, invoices)),
+    Promise.resolve(
+      status === "found"
+        ? { resource: invoices, status }
+        : status === "invalid"
+          ? { reason: "mismatched_money" as const, status }
+          : refusals[status],
+    ),
   );
 
 const numberChange = (
@@ -93,7 +144,10 @@ const numberChange = (
   increment: number,
 ) => ({ column, value: current + increment });
 
-const changeIdentity = async (change: IdentityChange, row: SubscribedRow) => {
+export const changeIdentity = async (
+  change: IdentityChange,
+  row: SubscribedRow,
+) => {
   const changes = {
     attendee: numberChange("attendee_id", row.attendeeId, 1),
     id: numberChange("id", row.id, 5000),
@@ -111,20 +165,11 @@ const changeIdentity = async (change: IdentityChange, row: SubscribedRow) => {
   return change === "id" ? changes.id.value : row.id;
 };
 
-const setWriteFault = (): Promise<unknown> =>
-  execute(
-    sql`CREATE TRIGGER model_renewal_fault BEFORE INSERT ON transfers
-   WHEN NEW.kind = 'sale'
-   BEGIN SELECT RAISE(ABORT, ${sqlLiteral(WRITE_FAULT)}); END`,
-  );
+type WriteResult<T> = { outcome: string; value: T | undefined };
 
-const runPassWrite = async <T>(
-  fault: boolean,
-  write: () => Promise<T>,
-): Promise<{ outcome: string; value: T | undefined }> => {
-  if (fault) await setWriteFault();
-  try {
-    return await outcomeOf<{ outcome: string; value: T | undefined }>(
+const runPassWrite = <T>(fault: boolean, write: () => Promise<T>) => {
+  const run = () =>
+    outcomeOf<WriteResult<T>>(
       async () => ({ outcome: "returned", value: await write() }),
       [
         [
@@ -144,16 +189,8 @@ const runPassWrite = async <T>(
         ],
       ],
     );
-  } finally {
-    if (fault) await execute(sql`DROP TRIGGER model_renewal_fault`);
-  }
+  return fault ? withSaleInsertFault(run) : run();
 };
-
-export const combinePassFacts = (parts: readonly PassFacts[]): PassFacts => ({
-  invoices: parts.flatMap((part) => part.invoices),
-  operations: parts.flatMap((part) => part.operations),
-  reads: parts.flatMap((part) => part.reads),
-});
 
 /** Observe both sides of the real batch. A failed write must preserve both. */
 export const observePass = async (
@@ -161,10 +198,10 @@ export const observePass = async (
   row: SubscribedRow,
   pass: RenewalPass,
   index: number,
-  write: () => Promise<Operation["report"]> = () =>
+  write: () => Promise<ReportOutcome | OwnerCancel> = () =>
     recordObserved(row, pass.observed),
   storedId = row.id,
-): Promise<PassFacts> => {
+): Promise<RenewalObservation> => {
   const attempt = `${scenario.name}:${index}`;
   const invoices = pass.invoices.map((input) => {
     const supplied = paidInvoice(
@@ -191,29 +228,21 @@ export const observePass = async (
   const after = await storedRow(storedId);
   const next = await ledger(groups);
   return {
+    after,
+    attempt,
+    before,
     invoices: inputs.map((invoice) => ({
       ...invoice,
       after: next.invoices.get(invoice.expectedGroup) ?? [],
       before: prior.invoices.get(invoice.expectedGroup) ?? [],
     })),
-    operations: [
-      {
-        after,
-        attempt,
-        before,
-        observed: pass.observed,
-        otherMoneyUnchanged: equal(prior.other, next.other),
-        outcome,
-        readStatus: pass.read,
-        report: value,
-        snapshot: row,
-      },
-    ],
-    reads: invoiceRead.calls.map(({ args }, ordinal) => ({
-      ordinal,
-      owner: attempt,
-      target: args[0],
-    })),
+    observed: pass.observed,
+    otherMoneyUnchanged: equal(prior.other, next.other),
+    outcome,
+    readStatus: pass.read,
+    reads: invoiceRead.calls.map(({ args }) => args[0]),
+    report: value,
+    snapshot: row,
   };
 };
 
@@ -242,11 +271,8 @@ export const observeCase = async (scenario: RenewalCase, position: number) => {
   const storedId = scenario.change
     ? await changeIdentity(scenario.change, first)
     : id;
-  const passes = await mapSequential(
-    async ([index, pass]: [number, RenewalPass]) => {
-      const row = index === 0 ? first : await storedRow(id);
-      return observePass(scenario, row, pass, index, undefined, storedId);
-    },
-  )([...scenario.passes.entries()]);
-  return combinePassFacts(passes);
+  return mapSequential(async ([index, pass]: [number, RenewalPass]) => {
+    const row = index === 0 ? first : await storedRow(id);
+    return observePass(scenario, row, pass, index, undefined, storedId);
+  })([...scenario.passes.entries()]);
 };

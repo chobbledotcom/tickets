@@ -1,7 +1,11 @@
 /** One rejected or placeholder delivery, with a real ledger refusal on demand. */
-import { execute } from "#db/client.ts";
+import { execute, queryAll, queryOne } from "#db/client.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
-import { reserveSession } from "#db/processed-payments.ts";
+import {
+  type ProcessedPayment,
+  parseSessionFailure,
+  reserveSession,
+} from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
 import { placeholderRefund } from "#payment/placeholder-refund.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
@@ -15,7 +19,7 @@ import { settleRejectedSubscription } from "#routes/api/payment-processing/rejec
 import type { PaymentFailureResult } from "#routes/api/webhook-types.ts";
 import {
   CHECKOUT_SESSION,
-  type CheckoutProbe,
+  checkoutMoney,
   checkoutReference,
   checkoutStart,
   seedHonouredCheckout,
@@ -32,6 +36,7 @@ import type {
   SubscriptionStatus,
 } from "#shared/subscriptions/plan.ts";
 import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
+import { readStoredBookings } from "./checkout-storage.ts";
 
 export type CheckoutCase = {
   scenario: string;
@@ -68,20 +73,40 @@ export const checkoutPasses = (sample: CheckoutCase): number =>
     ? 3
     : 1;
 
-export const configureCheckoutAttempt = (
-  sample: CheckoutCase,
-  attempt: number,
-  probe: CheckoutProbe,
-): void => {
-  const firstRefusal =
-    attempt === 1 &&
-    (sample.retry || sample.placeholder || sample.protected === "anchorless");
-  probe.patch({
-    cancelRefused: firstRefusal || (sample.cancelRefused ?? false),
-    observedStatus: sample.end ?? "canceled",
-    readRefused: firstRefusal || (sample.readRefused ?? false),
-    ...(sample.refusal !== undefined ? { refusal: sample.refusal } : {}),
-  });
+/** The held work and retained plan must exist before a cancellation request. */
+export const atCancellation = async (id: string) => {
+  const held = await findHeldAnchor(checkoutReference, CHECKOUT_SESSION);
+  const plans = await queryAll(
+    sql`SELECT id FROM listing_attendees WHERE subscription_id = ${id} AND quantity = 0`,
+  );
+  return {
+    heldAtCancel: held.held === null ? 0 : 1,
+    planAtCancel: plans.length,
+  };
+};
+
+export const checkoutReadback = async () => {
+  const plans = await readStoredBookings(sql`subscription_id != ''`);
+  const { authority, ...money } = await checkoutMoney();
+  const callback = await queryOne<{
+    failureData: ProcessedPayment["failureData"];
+  }>(
+    sql`SELECT failure_data AS failureData FROM processed_payments WHERE payment_session_id = ${CHECKOUT_SESSION}`,
+  );
+  const failure =
+    callback === null ? null : await parseSessionFailure(callback.failureData);
+  return {
+    ...money,
+    authorityLocal:
+      authority?.state.kind === "completed"
+        ? authority.state.local.kind
+        : "absent",
+    authorityReturned: authority?.refunded.amount ?? 0,
+    authorityRows: authority === null ? 0 : 1,
+    durableRefunded: failure?.refunded === true,
+    failureStored: failure !== null,
+    plans,
+  };
 };
 
 /** Only exact production refusals become facts. Unexpected errors escape. */
@@ -152,7 +177,7 @@ const completePlaceholder = async (
   });
 };
 
-export type CheckoutAttemptResult = { threw: boolean; refunded: boolean };
+type CheckoutAttemptResult = { threw: boolean; refunded: boolean };
 
 /** A returned refund with failed ledger insertion leaves held recoverable work. */
 export const executeCheckoutAttempt = (

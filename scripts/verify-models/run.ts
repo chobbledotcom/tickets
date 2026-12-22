@@ -1,3 +1,4 @@
+import { assert } from "@std/assert";
 import { lazyRef } from "#fp";
 import { removeTree, stopProcess } from "#scripts/process.ts";
 import { makeScratchDir } from "#scripts/scratch.ts";
@@ -73,11 +74,10 @@ export const outputOf = async (
 
 type CheckRunner = (check: ModelCheck) => Promise<CheckerResult>;
 
-/** The checks that passed before with the same inputs. */
-export type PassStore = {
-  readonly known: (check: ModelCheck) => Promise<boolean>;
-  readonly record: (check: ModelCheck) => Promise<void>;
-};
+/** A miss gives the caller a way to record only the inputs it checked. */
+export type PassStore = (
+  check: ModelCheck,
+) => Promise<"known" | (() => Promise<void>)>;
 
 const checkOne = async (
   check: ModelCheck,
@@ -89,7 +89,8 @@ const checkOne = async (
       ? CHECK_PHASES[check.phase].name
       : `${check.name} counterexample`;
   const label = `${check.module}: ${name}`;
-  if (await passes.known(check)) {
+  const record = await passes(check);
+  if (record === "known") {
     console.log(`Passed ${label} (same inputs as an earlier pass).`);
     return;
   }
@@ -103,7 +104,7 @@ const checkOne = async (
       `${label} failed. Read ${check.directory}.\n${result.output}`,
     );
   }
-  await passes.record(check);
+  await record();
   console.log(`Passed ${label} (${secondsSince(started)} seconds).`);
 };
 
@@ -118,6 +119,10 @@ export const runPool = async <Item>(
   workers: number,
   task: (item: Item) => Promise<void>,
 ): Promise<void> => {
+  assert(
+    Number.isSafeInteger(workers) && workers >= 1,
+    "The worker count must be a positive integer.",
+  );
   const pending = items.values();
   const [isStopped, setStopped] = lazyRef(() => false);
   const worker = async (): Promise<void> => {
@@ -134,7 +139,7 @@ export const runPool = async <Item>(
   };
   // Each check is one JVM. Never start the whole queue.
   const results = await Promise.allSettled(
-    Array.from({ length: workers }, worker),
+    Array.from({ length: Math.min(items.length, workers) }, worker),
   );
   for (const result of results) {
     if (result.status === "rejected") throw result.reason;

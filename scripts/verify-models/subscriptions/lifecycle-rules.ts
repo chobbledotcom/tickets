@@ -1,5 +1,6 @@
 import {
   and,
+  booleans,
   type Columns,
   type Condition,
   choose,
@@ -11,7 +12,9 @@ import {
   inSet,
   lte,
   machine,
+  matches,
   names,
+  neq,
   not,
   select,
   some,
@@ -35,6 +38,7 @@ const subscription = machine({
 const { stored, provider, paid, recorded, movesSafe } = subscription.state;
 const moves = facts("Moves", MOVE_FIELDS);
 const statuses = names("Statuses");
+const renewals = values(0, 1);
 
 // Independent of the production status groups. A new status needs a decision.
 const live = [
@@ -72,16 +76,16 @@ const coverage = (expected: number) =>
       ),
     ),
     checkWitness((m) =>
-      and(inSet(m.storedAfter, liveStatuses), not(eq(m.storedAfter, m.stored))),
+      and(inSet(m.storedAfter, liveStatuses), neq(m.storedAfter, m.stored)),
     ),
   );
 
 /** A cancel can succeed at Stripe before the invoice read fails. The row
  * must stay live so the next check can see the last renewal. */
-export const commandLaw = (m: Columns<typeof MOVE_FIELDS>) => {
+const commandLaw = (m: Columns<typeof MOVE_FIELDS>) => {
   const active = inSet(stored, liveStatuses);
   const cancel = eq(m.command, "cancel");
-  const replied = and(active, not(eq(m.reply, "subscription-refused")));
+  const replied = and(active, neq(m.reply, "subscription-refused"));
   const endedNow = and(cancel, replied, inSet(provider, liveStatuses));
   const committed = and(replied, eq(m.reply, "answers"));
   const result = select(committed, "cancelled", "behind");
@@ -90,26 +94,21 @@ export const commandLaw = (m: Columns<typeof MOVE_FIELDS>) => {
     select(replied, result, "not_cancelled"),
     "ended",
   );
-  return and(
-    eq(m.otherLegs, 0),
-    eq(m.cancels, select(and(active, cancel), 1, 0)),
-    eq(m.reads, select(and(active, not(endedNow)), 1, 0)),
-    eq(m.invoiceReads, select(replied, 1, 0)),
-    eq(m.providerAfter, select(endedNow, "canceled", provider)),
-    eq(m.storedAfter, select(committed, m.providerAfter, stored)),
-    eq(m.recordedAfter, select(committed, paid, recorded)),
-    eq(m.outcome, select(cancel, cancelResult, "returned")),
-  );
+  return matches(m, {
+    cancels: select(and(active, cancel), 1, 0),
+    invoiceReads: select(replied, 1, 0),
+    otherLegs: 0,
+    outcome: select(cancel, cancelResult, "returned"),
+    providerAfter: select(endedNow, "canceled", provider),
+    reads: select(and(active, not(endedNow)), 1, 0),
+    recordedAfter: select(committed, paid, recorded),
+    storedAfter: select(committed, m.providerAfter, stored),
+  });
 };
 
 /** Only the inputs choose the command. Use its observed result even on refusal. */
-export const commandStep = moves.indexed((m, index) => {
-  const here = and(
-    eq(m.stored, stored),
-    eq(m.provider, provider),
-    eq(m.paid, paid),
-    eq(m.recorded, recorded),
-  );
+const commandStep = moves.indexed((m, index) => {
+  const here = matches(m, { paid, provider, recorded, stored });
   return subscription.step(here, {
     movesSafe: stillPass(movesSafe, and(eq(m.position, index), commandLaw(m))),
     provider: m.providerAfter,
@@ -119,7 +118,7 @@ export const commandStep = moves.indexed((m, index) => {
 });
 
 /** Stripe can change a live status and take one renewal independently. */
-export const providerStep = choose(statuses, (nextStatus) =>
+const providerStep = choose(statuses, (nextStatus) =>
   choose(values(paid, 1), (nextPaid) =>
     subscription.step(inSet(provider, liveStatuses), {
       paid: nextPaid,
@@ -129,12 +128,14 @@ export const providerStep = choose(statuses, (nextStatus) =>
 );
 
 /** An ended row receives no further checks. It must already hold all money. */
-export const subscriptionSafety = and(
-  inSet(stored, statuses),
-  inSet(provider, statuses),
-  inSet(paid, values(0, 1)),
-  inSet(recorded, values(0, 1)),
-  inSet(movesSafe, values(true, false)),
+const subscriptionSafety = and(
+  subscription.domains({
+    movesSafe: booleans,
+    paid: renewals,
+    provider: statuses,
+    recorded: renewals,
+    stored: statuses,
+  }),
   movesSafe,
   lte(recorded, paid),
   implies(

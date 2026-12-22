@@ -1,5 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import * as v from "valibot";
+import { range } from "#fp";
 import { tlaModule, tlaRecords, tlaSet } from "#scripts/verify-models/data.ts";
 import { finiteData } from "#scripts/verify-models/finite.ts";
 import {
@@ -12,11 +14,12 @@ import {
   stillPass,
   values,
 } from "#scripts/verify-models/symbolic.ts";
-import { allowed, initialState, readMoves, successors } from "./successors.ts";
+import { members, recordPages, records } from "#test-utils/tla-data.ts";
+import { readFinite } from "./successors.ts";
 import { predicate } from "./symbolic-reader.ts";
 
 const indexed = () => {
-  const rows = Array.from({ length: 65 }, (_, i) => ({ target: -1 - i }));
+  const rows = range(1, 66).map((i) => ({ target: -i }));
   const columns = { target: "Int" } as const;
   const jumps = facts("Jumps", columns);
   const model = machine({ position: "Int" });
@@ -39,7 +42,7 @@ it("joins every index to its row, including the last partial page", () => {
   const read = predicate(indexed());
   const advance = read("Advance");
   expect(read("Allowed")({ position: 1 })).toBe(true);
-  for (const position of Array.from({ length: 65 }, (_, i) => i + 1)) {
+  for (const position of range(1, 66)) {
     expect(advance({ position }, { position: -position })).toBe(true);
     expect(advance({ position }, { position: 1 - position })).toBe(false);
   }
@@ -83,6 +86,35 @@ it("fails when an index selects a row outside its physical page", () => {
   );
 });
 
+it("rejects a page index of the wrong type and chained field access", () => {
+  const data = indexed();
+  const badPage = data.replace(/JumpsPages\[.+?\]/, 'JumpsPages["1"]');
+  const advance = predicate(badPage)("Advance");
+  expect(() => advance({ position: 1 }, { position: -1 })).toThrow("integer");
+  expect(() => predicate(data.replace(".target", ".target.extra"))).toThrow(
+    "field",
+  );
+});
+
+it("rejects non-string names, non-scalar rows and ambiguous definitions", () => {
+  expect(() => members("Labels == {1}", "Labels")).toThrow(/string/i);
+  expect(() => members("Labels == <<>>", "Labels")).toThrow("Labels");
+  const table = [
+    "Rows == RowsPart0",
+    "RowsPart0 == {Row}",
+    "RowsPages == <<Page>>",
+    "Page == <<Row>>",
+  ].join("\n");
+  for (const value of ["null", "1.5", "9007199254740992", "[n |-> 1]"]) {
+    const data = `${table}\nRow == [n |-> ${value}]`;
+    expect(() => records(data, "Rows")).toThrow(v.ValiError);
+    expect(() => recordPages(data, "Rows")).toThrow(v.ValiError);
+  }
+  const duplicate = `${table}\nRow == [n |-> 1]\nRow == [n |-> 2]`;
+  expect(() => records(duplicate, "Rows")).toThrow("Row");
+  expect(() => recordPages(`${table}\nPage == <<>>`, "Rows")).toThrow("Page");
+});
+
 it("reads quoted delimiters in named domains and symbolic assignments", () => {
   const text = 'x, "y" \\/ z := (-3) /\\ {}';
   const model = machine({ label: "Str" });
@@ -103,6 +135,8 @@ it("reads quoted delimiters in named domains and symbolic assignments", () => {
   expect(read("Allowed")(cleared)).toBe(false);
   expect(read("Allowed")(start)).toBe(true);
   expect(read("Advance")(start, cleared)).toBe(true);
+  const grouped = data.replace("Clear \\/ Reset", "(Clear) \\/ (Reset)");
+  expect(predicate(grouped)("Reset")(start, cleared)).toBe(true);
   const dropped = predicate(data.replace("Clear \\/ Reset", "Reset"));
   expect(dropped("Advance")(start, cleared)).toBe(true);
   expect(() => dropped("Clear")).toThrow("Clear is not in Advance.");
@@ -110,14 +144,12 @@ it("reads quoted delimiters in named domains and symbolic assignments", () => {
 
 const account = machine({ balance: "Int" });
 const { balance } = account.state;
-const balanceData = tlaModule(
-  "Debt",
-  account.rules({
-    actions: { Spend: account.step(eq(balance, -1), { balance: -2 }) },
-    safety: inSet(balance, values(-1)),
-    start: account.start({ balance: -1 }),
-  }),
-);
+const accountRules = account.rules({
+  actions: { Spend: account.step(eq(balance, -1), { balance: -2 }) },
+  safety: inSet(balance, values(-1)),
+  start: account.start({ balance: -1 }),
+});
+const balanceData = tlaModule("Debt", accountRules);
 
 it("reads a singleton domain, one action, one field and signed integers", () => {
   const read = predicate(balanceData);
@@ -167,6 +199,34 @@ const evaluate = (expression: string) => {
   return predicate(data)("Allowed")({ balance: 0 });
 };
 
+it("rejects duplicate definitions and ambiguous or incomplete references", () => {
+  expect(() => predicate(`${balanceData}\nSpend == TRUE`)).toThrow("Spend");
+  const duplicate = balanceData.replace("(Spend)", "(Spend \\/ Spend)");
+  expect(() => predicate(duplicate)).toThrow("Spend");
+  expect(() => evaluate(".balance")).toThrow("field");
+  expect(() => evaluate("balance.")).toThrow("field");
+  expect(() => evaluate("(balance. = 0)")).toThrow("field");
+});
+
+it("reads empty sets without a member and still checks the operand type", () => {
+  expect(evaluate("(1 \\in {})")).toBe(false);
+  expect(evaluate("(\\A i \\in {} : FALSE)")).toBe(true);
+  expect(evaluate("(\\E i \\in {} : TRUE)")).toBe(false);
+  expect(() => evaluate("({1} \\in {})")).toThrow("scalar");
+  const data = tlaModule("Empty", [
+    tlaSet("Labels", []),
+    tlaRecords("Vacant", { target: "Int" }, []),
+    ...accountRules,
+  ]);
+  const clause = '(~("absent" \\in Labels)) /\\ (\\A r \\in Vacant : FALSE)';
+  const both = data.replace(/^Allowed == .+$/m, `Allowed == (${clause})`);
+  expect(predicate(both)("Allowed")({ balance: 0 })).toBe(true);
+  const missingLookup = both.replace(/^VacantAt\(index\) == .+$/m, "");
+  expect(() => predicate(missingLookup)("Allowed")({ balance: 0 })).toThrow(
+    "Vacant",
+  );
+});
+
 it("rejects coercion in arithmetic, membership, guards and predicates", () => {
   for (const text of ['("1" > 0)', "(TRUE <= 2)", "((1 + FALSE) = 1)"]) {
     expect(() => evaluate(text)).toThrow("integer");
@@ -185,6 +245,9 @@ it("rejects coercion in arithmetic, membership, guards and predicates", () => {
     expect(() => evaluate(text)).toThrow("boolean");
   }
   expect(() => evaluate("(1 \\in 2)")).toThrow("set");
+  for (const text of ['("1" = 1)', '(1 \\in {"1"})']) {
+    expect(() => evaluate(text)).toThrow("same type");
+  }
 });
 
 it("reads binary operators once and uses Euclidean remainders", () => {
@@ -260,14 +323,42 @@ it("keeps delimiters and escaped quotes inside finite literals", () => {
     forbidden: [next],
     initial: start,
   });
-  expect(initialState(data)).toEqual(start);
-  expect(allowed(data, start)).toBe(true);
-  expect(allowed(data, next)).toBe(false);
-  expect(allowed(data, { ...start, label: "a" })).toBe(false);
-  const moves = readMoves(data);
+  const { initial, allowed, moves } = readFinite(data);
+  expect(initial).toEqual(start);
+  expect(allowed(start)).toBe(true);
+  expect(allowed(next)).toBe(false);
+  expect(allowed({ ...start, label: "a" })).toBe(false);
   expect(moves(start)).toEqual([next, start]);
   expect(moves(start, "Stay")).toEqual([start]);
   expect(moves(next)).toEqual([]);
   const dropped = data.replace("Change \\/ Stay", "Stay");
-  expect(successors(dropped, start, "Change")).toEqual([]);
+  expect(readFinite(dropped).moves(start, "Change")).toEqual([]);
+});
+
+it("reads each grouped choice once and refuses malformed action tails", () => {
+  const start = { on: false };
+  const end = { on: true };
+  const data = finiteData("Switch", {
+    actions: {
+      Flip: [{ when: start, write: end }],
+      Stay: [{ when: start, write: {} }],
+    },
+    domains: { on: [false, true] },
+    forbidden: [end],
+    initial: start,
+  });
+  const choices = (text: string) =>
+    readFinite(data.replace("Flip \\/ Stay", text));
+  expect(choices("(Flip) \\/ (Stay)").moves(start)).toEqual([end, start]);
+  expect(choices("(Flip \\/ Stay)").moves(start)).toEqual([end, start]);
+  expect(() => choices("Flip \\/ Flip")).toThrow("Flip");
+  expect(() => choices("(Flip \\/ Stay")).toThrow("Unexpected token");
+  expect(() => choices("Flip) \\/ (Stay")).toThrow("Unexpected token");
+  for (const tail of ["  \\/ broken", "dropped", "  /\\ FALSE"]) {
+    const invalid = data.replace("Stay ==", `${tail}\nStay ==`);
+    expect(() => readFinite(invalid)).toThrow("Flip");
+  }
+  const duplicate = data.replace("Stay ==", "Flip ==\nStay ==");
+  expect(() => readFinite(duplicate)).toThrow("Flip");
+  expect(() => readFinite(`${data}\nAdvance == Stay`)).toThrow("Advance");
 });

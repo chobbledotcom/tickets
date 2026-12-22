@@ -19,31 +19,25 @@ const reserved = new Set(
   ),
 );
 
-const fixed = {
-  Advance: true,
-  Allowed: true,
-  InDomain: true,
-  Init: true,
-  InitialValues: true,
-  index: true,
-  Next: true,
-  Safety: true,
-  State: true,
-};
+const fixed = new Set(
+  "Advance Allowed InDomain Init InitialValues index Next Safety State".split(
+    " ",
+  ),
+);
+
+export const isIdentifier = (name: string): boolean =>
+  /^[A-Za-z][A-Za-z0-9_]*$/.test(name) &&
+  !/^bound\d/.test(name) &&
+  !reserved.has(name);
 
 const identifier = (name: string): string => {
-  assert(
-    /^[A-Za-z][A-Za-z0-9_]*$/.test(name) &&
-      !/^bound\d/.test(name) &&
-      !reserved.has(name),
-    `Invalid identifier: ${name}`,
-  );
+  assert(isIdentifier(name), `Invalid identifier: ${name}`);
   return name;
 };
 
 /** A record label has local scope. A definition shares the module namespace. */
 export const modelName = (name: string): string => {
-  assert(!Object.hasOwn(fixed, name), `Conflicting model name: ${name}`);
+  assert(!fixed.has(name), `Conflicting model name: ${name}`);
   return identifier(name);
 };
 
@@ -116,20 +110,28 @@ export const emitModule = (
   ].join("\n");
 };
 
+export const checkFields = (
+  fields: readonly string[],
+  row: object,
+  required?: string,
+) => {
+  for (const field of Object.keys(row)) {
+    assert(fields.includes(field), `Unknown field: ${field}`);
+  }
+  if (required) {
+    for (const field of fields) {
+      assert(Object.hasOwn(row, field), `Missing ${required}: ${field}`);
+    }
+  }
+};
+
 /** A start must set all fields. A step must preserve each omitted field. */
 export const assignments = (
   fields: readonly string[],
   row: object,
   next: boolean,
 ) => {
-  for (const field of Object.keys(row)) {
-    assert(fields.includes(field), `Unknown field: ${field}`);
-  }
-  if (!next) {
-    for (const field of fields) {
-      assert(Object.hasOwn(row, field), `Missing initial value: ${field}`);
-    }
-  }
+  checkFields(fields, row, next ? undefined : "initial value");
   return (value: (field: string) => string, grouped: boolean): string =>
     fields
       .map((field) => {
@@ -151,7 +153,7 @@ export const modelBlock = (
   const fields = fieldsOf(schema).map(modelName);
   const events = actions.map(([name]) => modelName(name));
   assert(events.length > 0, "No actions.");
-  const symbols = [...fields, ...events, ...Object.keys(fixed)];
+  const symbols = [...fields, ...events, ...fixed];
   distinct([...symbols, ...new Set(requires.map((input) => input.name))]);
   const declarations = fields.map(
     (key) => `  \\* @type: ${schema[key]};\n  ${key}`,

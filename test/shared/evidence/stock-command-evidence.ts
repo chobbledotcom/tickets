@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import type { Step } from "#test/shared/db/stock/changes.ts";
+import type { Step } from "#test-utils/observed-steps.ts";
 
 type Row = { status: string; revision: number };
 export type Attempt<State> = Step<State> & {

@@ -21,10 +21,7 @@ const proof = (module: string) =>
 const passed: CheckerResult = { code: 0, output: "NoError" };
 
 /** A store that holds no pass and keeps none. */
-const noPasses: PassStore = {
-  known: () => Promise.resolve(false),
-  record: () => Promise.resolve(),
-};
+const noPasses: PassStore = async () => () => Promise.resolve();
 
 /** Keeps each line that the queue logs. */
 const logTo = (lines: string[]) =>
@@ -61,6 +58,14 @@ const invalidOutcomes = [
 ];
 
 describe("model check queue", () => {
+  it("refuses an invalid worker count instead of skipping proofs", async () => {
+    for (const workers of [0, -1, 0.5, Number.NaN]) {
+      await expect(
+        runChecks([proof("Queued")], async () => passed, workers, noPasses),
+      ).rejects.toThrow("The worker count must be a positive integer.");
+    }
+  });
+
   it("keeps two checks active and fills a free place before the other check ends", async () => {
     using _log = stub(console, "log", () => {});
     const checks: ModelCheck[] = [
@@ -115,12 +120,8 @@ describe("model check queue", () => {
           return busy.promise;
         },
         2,
-        {
-          ...noPasses,
-          record: (current) => {
-            recorded.push(current.module);
-            return Promise.resolve();
-          },
+        async (current) => async () => {
+          recorded.push(current.module);
         },
       );
       const rejection = expect(complete).rejects.toBeInstanceOf(Error);
@@ -167,12 +168,11 @@ describe("model check queue", () => {
         return Promise.resolve(passed);
       },
       2,
-      {
-        known: (check) => Promise.resolve(check.module === "Known"),
-        record: (check) => {
+      async (check) => {
+        if (check.module === "Known") return "known";
+        return async () => {
           recorded.push(check.module);
-          return Promise.resolve();
-        },
+        };
       },
     );
     expect(started).toEqual(["Fresh"]);

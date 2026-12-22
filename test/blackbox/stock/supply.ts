@@ -1,4 +1,5 @@
 import { assertEquals } from "@std/assert";
+import { pick } from "@std/collections/pick";
 import { FakeTime } from "@std/testing/time";
 import * as v from "valibot";
 import { sumOf } from "#fp";
@@ -24,7 +25,7 @@ import {
   savedItem,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
-import { observedSteps } from "#test/shared/db/stock/changes.ts";
+import { observedSteps } from "#test-utils/observed-steps.ts";
 
 type Command =
   | readonly ["claim", string, number, string]
@@ -88,22 +89,11 @@ const claimResult = (
     answer.body,
   );
   assertEquals(answer.status, replayed ? 200 : 201);
-  assertEquals(
-    [
-      hold.stock_item_id,
-      hold.held_for,
-      hold.quantity,
-      hold.first_day,
-      hold.last_day,
-    ],
-    [
-      request.stock_item_id,
-      request.held_for,
-      request.quantity,
-      day,
-      request.last_day,
-    ],
-  );
+  const fields = ["stock_item_id", "held_for", "quantity", "last_day"] as const;
+  assertEquals(pick(hold, [...fields, "first_day"]), {
+    ...pick(request, fields),
+    first_day: day,
+  });
   return replayed ? "replayed" : "written";
 };
 

@@ -13,9 +13,27 @@ import {
 } from "#db/attendees/atomic-update.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
-import { execute, executeBatch, type TxScope } from "#db/client.ts";
+import {
+  execute,
+  executeBatch,
+  queryAllPrimary,
+  queryBatchPrimary,
+  resultRows,
+  type TxScope,
+} from "#db/client.ts";
 import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
-import { sql } from "#db/sql.ts";
+import { from } from "#db/select/query.ts";
+import {
+  type RowOf,
+  type TableHandle,
+  type TableName,
+  tables,
+} from "#db/select/tables.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
+import {
+  liveBookingOfAttendees,
+  liveListingRefusal,
+} from "#db/subscriptions.ts";
 import { mapSequential } from "#fp";
 import {
   installPublicKey,
@@ -39,11 +57,48 @@ import {
   type SubscriptionPlan,
   SubscriptionStatusSchema,
 } from "#shared/subscriptions/plan.ts";
-import {
-  type RecordSnapshot,
-  readRecordBefore,
-  readRecordSnapshot,
-} from "./records-observation.ts";
+
+/** Compare stored bytes. Even a fresh encryption of the same value is a change. */
+const stored = <Name extends TableName>(table: TableHandle<Name>) =>
+  typedSql<RowsStatement<RowOf<Name>>>(
+    sql`${from(table).everyColumn()} ORDER BY id`,
+  );
+
+const records = [
+  stored(tables.attendees),
+  stored(tables.listing_attendees),
+  stored(tables.listings),
+  stored(tables.attendee_answers),
+  stored(tables.transfers),
+] as const;
+
+type RecordSnapshot = {
+  attendees: RowOf<"attendees">[];
+  bookings: RowOf<"listing_attendees">[];
+  listings: RowOf<"listings">[];
+  answers: RowOf<"attendee_answers">[];
+  transfers: RowOf<"transfers">[];
+};
+
+const readRecordSnapshot = async (): Promise<RecordSnapshot> => {
+  const [attendees, bookings, listings, answers, transfers] =
+    await queryBatchPrimary(records);
+  return {
+    answers: resultRows(answers),
+    attendees: resultRows(attendees),
+    bookings: resultRows(bookings),
+    listings: resultRows(listings),
+    transfers: resultRows(transfers),
+  };
+};
+
+const readRecordBefore = async (protectedAttendee: number) => ({
+  before: await readRecordSnapshot(),
+  listingRefusal: await liveListingRefusal(11),
+  liveRead:
+    (await queryAllPrimary(liveBookingOfAttendees([protectedAttendee])))
+      .length > 0,
+});
 
 const OPERATIONS = [
   "edit-drop",

@@ -1,7 +1,8 @@
-import { join } from "node:path";
+import { join } from "@std/path";
 import { lstatOrNull } from "#scripts/not-found.ts";
 import { checkArgs, type ModelCheck } from "#scripts/verify-models/jobs.ts";
 import type { PassStore } from "#scripts/verify-models/run.ts";
+import { controlEvidence } from "#scripts/verify-models/spec.ts";
 import { directoryEntries } from "#scripts/walk-files.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { sha256Hex } from "#shared/sha256.ts";
@@ -10,6 +11,7 @@ import { sha256Hex } from "#shared/sha256.ts";
  *  recorded pass. */
 const RULE_FILES = [
   "./check.ts",
+  "./data.ts",
   "./run.ts",
   "./jobs.ts",
   "./passes.ts",
@@ -19,6 +21,7 @@ const RULE_FILES = [
   "../process.ts",
   "../verify-models.ts",
   "../walk-files.ts",
+  "../../src/shared/validation/parse.ts",
 ] as const;
 
 const PASS_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
@@ -42,6 +45,8 @@ export const checkKey = async (
   checker: string,
   rule: string,
 ): Promise<string> => {
+  // JSON omits undefined fields. Refuse them before a cache lookup.
+  const evidence = check.kind === "control" ? controlEvidence(check) : null;
   const entries = await directoryEntries(check.directory);
   const files = await Promise.all(
     entries
@@ -60,9 +65,23 @@ export const checkKey = async (
       check.kind,
       checkArgs(check),
       files,
-      check.kind === "control" ? [check.name, check.witnesses] : null,
+      evidence && [evidence.name, evidence.witnesses],
     ]),
   );
+};
+
+const recorded = async (pass: string) =>
+  (await lstatOrNull(pass))?.isFile === true;
+
+/** Another run can record the same pass. Never write through a link. */
+const recordPass = async (pass: string): Promise<void> => {
+  try {
+    await Deno.writeTextFile(pass, "", { createNew: true });
+  } catch (error) {
+    if (error instanceof Deno.errors.AlreadyExists && (await recorded(pass)))
+      return;
+    throw error;
+  }
 };
 
 /** An empty file records each pass under the name of its inputs. The checker
@@ -74,19 +93,14 @@ export const passStore = async (
 ): Promise<PassStore> => {
   await Deno.mkdir(directory, { recursive: true });
   const rule = await runnerRule();
-  const file = async (check: ModelCheck): Promise<string> =>
-    join(directory, await checkKey(check, checker, rule));
-  return {
-    known: async (check) => {
-      const pass = await file(check);
-      if (!(await lstatOrNull(pass))?.isFile) return false;
-      const now = new Date();
-      await Deno.utime(pass, now, now);
-      return true;
-    },
-    record: async (check) => {
-      await Deno.writeTextFile(await file(check), "");
-    },
+  return async (check) => {
+    const pass = join(directory, await checkKey(check, checker, rule));
+    if (!(await recorded(pass))) {
+      return () => recordPass(pass);
+    }
+    const now = new Date();
+    await Deno.utime(pass, now, now);
+    return "known";
   };
 };
 
@@ -96,10 +110,13 @@ export const forgetOldPasses = async (
   now: number,
 ): Promise<void> => {
   for (const entry of await directoryEntries(directory)) {
-    if (!entry.isFile) continue;
     const file = join(directory, entry.name);
-    const { mtime } = await Deno.stat(file);
-    const used = requireValue(mtime, `The pass ${file} has no change time.`);
+    const info = await lstatOrNull(file);
+    if (!info?.isFile) continue;
+    const used = requireValue(
+      info.mtime,
+      `The pass ${file} has no change time.`,
+    );
     if (now - used.getTime() > PASS_LIFETIME_MS) await Deno.remove(file);
   }
 };

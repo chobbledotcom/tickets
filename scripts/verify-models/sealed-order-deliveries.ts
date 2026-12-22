@@ -1,4 +1,5 @@
 import { assertArrayIncludes, assertEquals } from "@std/assert";
+import * as v from "valibot";
 import { bookingEventGroup, mapBooking } from "#accounting/mappers.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { hmacHash } from "#crypto/hashing.ts";
@@ -9,7 +10,7 @@ import { updateListing } from "#db/listings/records.ts";
 import { readSessionPaymentOrNull } from "#db/processed-payments.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
-import { mapSequential, once } from "#fp";
+import { mapSequential, once, sameOn } from "#fp";
 import {
   type CallbackOutcome,
   settlePaymentCallback,
@@ -54,18 +55,18 @@ const ROWS = {
 export const LEDGER_STATES = Object.keys(ROWS);
 
 /** Each unchecked provider outcome stops extraction, even on a new path. */
-const ANSWERS = [
-  "booked",
-  "held",
-  "settled",
-  "unreadable",
-] as const satisfies readonly CallbackOutcome["kind"][];
+const answer = v.picklist(
+  [
+    "booked",
+    "held",
+    "settled",
+    "unreadable",
+  ] as const satisfies readonly CallbackOutcome["kind"][],
+  ({ input }) => `The sealed order model holds no answer "${input}".`,
+);
 
 export const answerOf = (kind: CallbackOutcome["kind"]) =>
-  requireValue(
-    ANSWERS.find((known) => known === kind),
-    `The sealed order model holds no answer "${kind}".`,
-  );
+  v.parse(answer, kind);
 
 /* jscpd:ignore-start -- static data, not code */
 export const deliveryFields = {
@@ -137,6 +138,8 @@ const ticketSnapshot = async (group: string): Promise<Stored> =>
       MIN(id) AS line FROM listing_attendees`),
     "The checkout totals are missing.",
   );
+
+const sameTicket = sameOn<Stored>("line", "owner", "lines", "payment", "legs");
 
 const ledgerOf = ({ legs, owner }: Stored): keyof typeof ROWS => {
   if (legs === 0) return "unrecorded";
@@ -225,12 +228,7 @@ const deliver = async (
         after.lines === 1 &&
         after.payment === session.amountTotal),
     otherLegs: after.otherLegs,
-    preserved:
-      before.line === after.line &&
-      before.owner === after.owner &&
-      before.lines === after.lines &&
-      before.payment === after.payment &&
-      before.legs === after.legs,
+    preserved: sameTicket(before, after),
     refunds: probe.get().refunds - refundsBefore,
     rowAfter,
     rowBefore,

@@ -31,22 +31,23 @@ for (const [read, report] of [
         0,
       ),
     );
-    const first = requireValue(facts.invoices[0], "Missing first payment");
+    const invoices = facts.flatMap((operation) => operation.invoices);
+    const first = requireValue(invoices[0], "Missing first payment");
     expect(first.after).toHaveLength(3);
-    expect(facts.invoices[1]).toMatchObject({
+    expect(invoices[1]).toMatchObject({
       after: first.after,
       before: first.after,
       invoice: "in_retained_paid",
     });
-    expect(
-      facts.operations.map((op) => [op.report, op.after.subscriptionStatus]),
-    ).toEqual([
-      ["recorded", "active"],
-      [report, "active"],
-    ]);
-    expect(facts.reads.map((call) => call.target)).toEqual([
-      "sub_retained",
-      "sub_retained",
+    expect(facts.map((op) => [op.report, op.after.subscriptionStatus])).toEqual(
+      [
+        ["recorded", "active"],
+        [report, "active"],
+      ],
+    );
+    expect(facts.map((op) => op.reads)).toEqual([
+      ["sub_retained"],
+      ["sub_retained"],
     ]);
     assertRenewals(facts);
   });

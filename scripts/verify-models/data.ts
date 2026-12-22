@@ -1,5 +1,7 @@
 import { assert } from "@std/assert";
+import * as v from "valibot";
 import { chunk, unique } from "#fp";
+import { parseOrThrow } from "#shared/validation/parse.ts";
 import {
   type Definition,
   emitModule,
@@ -7,11 +9,23 @@ import {
   modelName,
 } from "./emission.ts";
 
-type TlaAtom = string | boolean | number;
+const scalars = {
+  Bool: v.boolean(),
+  Int: v.pipe(v.number(), v.safeInteger("Expected a safe integer.")),
+  // JSON also emits backspace and Unicode escapes. TLA does not read them.
+  Str: v.pipe(
+    v.string(),
+    v.check((s) => !/(?![\t\n\f\r])[\p{Cc}\p{Cs}]/u.test(s)),
+  ),
+};
+export const tlaScalar = v.union([scalars.Bool, scalars.Int, scalars.Str]);
+type TlaAtom = v.InferOutput<typeof tlaScalar>;
+type FieldValues = {
+  [K in keyof typeof scalars]: v.InferOutput<(typeof scalars)[K]>;
+};
 
 export type TlaRecord = Readonly<Record<string, TlaAtom>>;
-export type TlaRecordSchema = Readonly<Record<string, "Str" | "Bool" | "Int">>;
-type FieldValues = { Bool: boolean; Int: number; Str: string };
+export type TlaRecordSchema = Readonly<Record<string, keyof FieldValues>>;
 export type TlaFact<Schema extends TlaRecordSchema> = {
   readonly [Field in keyof Schema]: FieldValues[Schema[Field]];
 };
@@ -45,36 +59,43 @@ const victimIndex = <Fact>(
 export const corruptOneFact = <Fact>(
   ...[facts, isVictim, missingMessage, corrupt]: [
     ...Victim<Fact>,
-    corrupt: (fact: Fact) => Fact,
+    corrupt: (Partial<NoInfer<Fact>> & object) | ((fact: Fact) => Fact),
   ]
 ): readonly Fact[] => {
   const index = victimIndex(facts, isVictim, missingMessage);
-  return facts.with(index, corrupt(facts[index]!));
+  const fact = facts[index]!;
+  const changed =
+    typeof corrupt === "function" ? corrupt(fact) : { ...fact, ...corrupt };
+  return facts.with(index, changed);
 };
 
 export const removeOneFact = <Fact>(...victim: Victim<Fact>): readonly Fact[] =>
   victim[0].toSpliced(victimIndex(...victim), 1);
 
-export const atomType = (value: TlaAtom) => {
-  if (typeof value === "boolean") return "Bool";
-  if (typeof value === "number") return "Int";
-  assert(typeof value === "string", "Expected a TLA scalar.");
-  return "Str";
+export const atomType = (
+  value: TlaAtom,
+  field = "expression",
+  type: keyof FieldValues = typeof value === "boolean"
+    ? "Bool"
+    : typeof value === "number"
+      ? "Int"
+      : "Str",
+) => {
+  parseOrThrow(
+    scalars[type],
+    value,
+    ([issue]) => new Error(`Invalid TLA scalar at ${field}: ${issue.message}`),
+  );
+  return type;
 };
 
-export const atom = (value: TlaAtom, field: string): string => {
+export const atom = (
+  value: TlaAtom,
+  field: string,
+  expected?: keyof FieldValues,
+): string => {
+  atomType(value, field, expected);
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
-  if (typeof value === "number") {
-    if (!Number.isSafeInteger(value)) {
-      throw new Error(`The TLA integer at ${field} is not a safe integer.`);
-    }
-    return String(value);
-  }
-  // JSON can also emit backspace and Unicode escapes. TLA does not read them.
-  assert(
-    typeof value === "string" && !/(?![\t\n\f\r])[\p{Cc}\p{Cs}]/u.test(value),
-    `Invalid TLA string at ${field}.`,
-  );
   return JSON.stringify(value);
 };
 
@@ -84,7 +105,7 @@ export const tlaSet = (
 ): Definition => ({
   provides: { name: modelName(name) },
   symbols: [name],
-  text: `\\* @type: Set(Str);\n${name} == {${values.map((value) => atom(value, "set member")).join(", ")}}`,
+  text: `\\* @type: Set(Str);\n${name} == {${values.map((value) => atom(value, "set member", "Str")).join(", ")}}`,
 });
 
 const record = (
@@ -99,9 +120,7 @@ const record = (
   const pairs = fields.map((field) => {
     const path = `${name}.${field}`;
     assert(Object.hasOwn(row, field), `Missing field: ${path}`);
-    const value = row[field]!;
-    assert(atomType(value) === schema[field], `Wrong type at ${path}`);
-    return `${field} |-> ${atom(value, path)}`;
+    return `${field} |-> ${atom(row[field]!, path, schema[field])}`;
   });
   return `[${pairs.join(", ")}]`;
 };
@@ -112,93 +131,18 @@ const record = (
 // of one small set for each page.
 const RECORD_PAGE_SIZE = 32;
 
-/** Names one operator for each page of values. `wrap` writes a page as a set
- *  or as a sequence of the given type. */
-const pageOperators = (
-  name: string,
+const numberedDefinitions = (
+  prefix: string,
   type: string,
-  values: readonly string[],
-  wrap: (members: string) => string,
-): { definitions: string[]; names: string[] } => {
-  const pages = chunk(RECORD_PAGE_SIZE)([...values]);
-  const names = pages.map((_, index) => `${name}${index}`);
-  return {
-    definitions: pages.map(
-      (page, index) =>
-        `\\* @type: ${type};\n${names[index]} == ${wrap(page.join(", "))}`,
-    ),
-    names,
-  };
-};
-
-type ListDefinitions = (
-  name: string,
-  type: string,
-  values: readonly string[],
-) => { definitions: string[]; names: string[] };
-
-const indexedDefinitions: ListDefinitions = (name, type, values) => {
-  const pages = pageOperators(
-    `${name}Page`,
-    `Seq(${type})`,
-    values,
-    (members) => `<<${members}>>`,
+  items: readonly string[],
+  open = "",
+  close = "",
+) => {
+  const names = items.map((_, index) => `${prefix}${index}`);
+  const definitions = items.map(
+    (item, i) => `\\* @type: ${type};\n${names[i]} == ${open}${item}${close}`,
   );
-  return {
-    definitions: [
-      ...pages.definitions,
-      `\\* @type: Seq(Seq(${type}));\n${name}Pages == <<${pages.names.join(", ")}>>`,
-      `${name}Count == ${values.length}`,
-      `${name}Indices == 1..${values.length}`,
-      `\\* ${name}At requires index \\in ${name}Indices; no value is defined outside that domain.`,
-      `\\* @type: (Int) => ${type};\n${name}At(index) == ${name}Pages[((index - 1) \\div ${RECORD_PAGE_SIZE}) + 1][((index - 1) % ${RECORD_PAGE_SIZE}) + 1]`,
-    ],
-    names: [
-      ...pages.names,
-      `${name}Pages`,
-      `${name}Count`,
-      `${name}Indices`,
-      `${name}At`,
-    ],
-  };
-};
-
-/** One small set for each page of rows, and the set of all rows as their
- *  union. A table with no row is the empty set. */
-const pagedSet: ListDefinitions = (name, type, values) => {
-  const parts = pageOperators(
-    `${name}Part`,
-    `Set(${type})`,
-    values,
-    (members) => `{${members}}`,
-  );
-  const whole = parts.names.length === 0 ? "{}" : parts.names.join(" \\cup ");
-  return {
-    definitions: [
-      ...parts.definitions,
-      `\\* @type: Set(${type});\n${name} == ${whole}`,
-    ],
-    names: [...parts.names, name],
-  };
-};
-
-/** The type alias and one named definition for each record row. */
-const namedRecordDefinitions = (
-  name: string,
-  alias: string,
-  fields: string,
-  rows: readonly string[],
-): { definitions: string[]; names: string[] } => {
-  const names = rows.map((_, index) => `${name}Record${index}`);
-  return {
-    definitions: [
-      `\\* @typeAlias: ${alias} = { ${fields} };`,
-      ...rows.map(
-        (row, index) => `\\* @type: $${alias};\n${names[index]} == ${row}`,
-      ),
-    ],
-    names,
-  };
+  return { definitions, names };
 };
 
 /** One field declaration supplies both the fact type and the checker type. */
@@ -215,16 +159,50 @@ export const tlaRecords = <const Schema extends TlaRecordSchema>(
   const rendered = values.map((value, index) =>
     record(value, `${name}[${index}]`, schema, sorted),
   );
-  const named = namedRecordDefinitions(name, alias, fields, unique(rendered));
-  const parts = pagedSet(name, `$${alias}`, named.names);
-  const index = indexedDefinitions(name, `$${alias}`, named.names);
+  const type = `$${alias}`;
+  const rows = numberedDefinitions(`${name}Record`, type, unique(rendered));
+  const groups = chunk(RECORD_PAGE_SIZE)(rows.names).map((page) =>
+    page.join(", "),
+  );
+  const parts = numberedDefinitions(
+    `${name}Part`,
+    `Set(${type})`,
+    groups,
+    "{",
+    "}",
+  );
+  const pages = numberedDefinitions(
+    `${name}Page`,
+    `Seq(${type})`,
+    groups,
+    "<<",
+    ">>",
+  );
+  const whole = parts.names.length === 0 ? "{}" : parts.names.join(" \\cup ");
   return {
     provides: { name, schema },
-    symbols: [`$${alias}`, ...named.names, ...parts.names, ...index.names],
+    symbols: [
+      type,
+      ...rows.names,
+      ...parts.names,
+      name,
+      ...pages.names,
+      `${name}Pages`,
+      `${name}Count`,
+      `${name}Indices`,
+      `${name}At`,
+    ],
     text: [
-      ...named.definitions,
+      `\\* @typeAlias: ${alias} = { ${fields} };`,
+      ...rows.definitions,
       ...parts.definitions,
-      ...index.definitions,
+      `\\* @type: Set(${type});\n${name} == ${whole}`,
+      ...pages.definitions,
+      `\\* @type: Seq(Seq(${type}));\n${name}Pages == <<${pages.names.join(", ")}>>`,
+      `${name}Count == ${rows.names.length}`,
+      `${name}Indices == 1..${rows.names.length}`,
+      `\\* ${name}At requires index \\in ${name}Indices; no value is defined outside that domain.`,
+      `\\* @type: (Int) => ${type};\n${name}At(index) == ${name}Pages[((index - 1) \\div ${RECORD_PAGE_SIZE}) + 1][((index - 1) % ${RECORD_PAGE_SIZE}) + 1]`,
     ].join("\n"),
   };
 };

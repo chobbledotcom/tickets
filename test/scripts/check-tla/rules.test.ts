@@ -139,12 +139,27 @@ describe("maintained model inventory", () => {
     ).toEqual(["control-phase"]);
   });
 
-  it("refuses an invalid module identifier", () => {
-    const invalidName = { ...helper, module: "9Invalid" };
+  it("uses the same identifier rules as the emitter", () => {
+    for (const module of ["9Invalid", "_Risk", "Café", "IF", "bound1"]) {
+      const invalid = { ...helper, module };
+      const issues = findRegistryIssues(
+        [invalid],
+        [`verification/${module}.tla`],
+      );
+      expect(issues.map(({ rule }) => rule)).toEqual(["module-name"]);
+    }
+    const module = "ModelRules";
     expect(
-      findRegistryIssues([invalidName], ["verification/9Invalid.tla"]).map(
-        (issue) => issue.rule,
+      findRegistryIssues(
+        [{ ...helper, module }],
+        [`verification/${module}.tla`],
       ),
+    ).toEqual([]);
+    expect(
+      findRegistryIssues(
+        [{ ...model, module }],
+        [`verification/${module}.tla`],
+      ).map(({ rule }) => rule),
     ).toEqual(["module-name"]);
   });
 

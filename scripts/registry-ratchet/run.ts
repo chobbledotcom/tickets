@@ -74,19 +74,6 @@ const chargeable = (counts: Counts, moves: Counts): Counts =>
     }),
   );
 
-/** A new move must pass the branch guard before the update can record it.
- * All other paths, even a move with a local record, keep the local ceiling. */
-const canRecord = (
-  recorded: Counts,
-  fresh: Counts,
-  moves: Counts,
-  findings: string[],
-): boolean => {
-  if (findings.length > 0) return false;
-  const newPaths = Object.keys(moves).map((file) => [file, fresh[file]]);
-  return !countsRose({ ...Object.fromEntries(newPaths), ...recorded }, fresh);
-};
-
 /** The registry at the merge base as one count per entry, or undefined when
  * the base holds no registry. */
 const baseCounts = async (
@@ -134,11 +121,11 @@ export const ratchetExit = async (
   const guard = (original: Counts | undefined, counts: Counts) =>
     guardFindings(original, moved ? chargeable(counts, moves) : counts, entry);
   const proposed = update && moved ? guard(base, pending) : undefined;
+  // A local record takes precedence over the imports that moved.
   const save =
     update &&
-    (proposed
-      ? canRecord(recorded, pending, moves, proposed)
-      : !countsRose(recorded, pending));
+    !proposed?.length &&
+    !countsRose(moved ? { ...moves, ...recorded } : recorded, pending);
   if (save) await writeJsonFile(path, pending);
   const accepted = save ? pending : recorded;
   const checkCode = await ratchet.run(accepted, io.output);

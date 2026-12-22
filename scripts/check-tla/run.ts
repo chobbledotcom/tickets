@@ -1,10 +1,11 @@
-import { relative } from "node:path";
+import { join } from "@std/path";
 import {
   type CheckOutput,
   consoleOutput,
   reportCheck,
 } from "#scripts/check-report.ts";
 import { fileFindingLines } from "#scripts/check-runner.ts";
+import { projectRoot, rel } from "#scripts/project-root.ts";
 import { assertRegularFile, collectTlaSources } from "#scripts/tla/files.ts";
 import {
   VERIFICATION_MODULES,
@@ -39,7 +40,7 @@ export const checkVerification = async (
   output: CheckOutput = consoleOutput,
   access: SourceFiles = sourceFiles,
 ): Promise<number> => {
-  const files = await access.collect(["verification"]);
+  const files = await access.collect([join(projectRoot, "verification")]);
   const registryFound = fileFindingLines(
     "scripts/verify-models/registry.ts",
     findRegistryIssues(VERIFICATION_MODULES, files),
@@ -48,7 +49,7 @@ export const checkVerification = async (
   const found = (
     await Promise.all(
       files.map(async (file) => {
-        const name = relative(Deno.cwd(), file);
+        const name = rel(file);
         return fileFindingLines(
           name,
           findModuleIssues(
@@ -65,13 +66,15 @@ export const checkVerification = async (
   );
   for (const path of context) {
     await assertRegularFile(
-      path,
+      join(projectRoot, path),
       "The review context is not a source file",
       access.stat,
     );
   }
   const modelFiles = await Promise.all(
-    ["scripts/verify-models", "verification"].map(collectSourceFiles),
+    ["scripts/verify-models", "verification"].map((path) =>
+      collectSourceFiles(join(projectRoot, path)),
+    ),
   );
   const sources = new Set([...modelFiles.flat(), ...context]);
   const expressions = await symbolicFindings(

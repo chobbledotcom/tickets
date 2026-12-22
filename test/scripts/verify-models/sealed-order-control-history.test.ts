@@ -1,8 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { TlaRecord } from "#scripts/verify-models/data.ts";
+import { racingRejectedReceiptData } from "#scripts/verify-models/sealed-order.ts";
+import { records } from "#test-utils/tla-data.ts";
 import { factControls } from "./control-history.ts";
 import { registeredModel } from "./registered-model.ts";
+import { predicate } from "./symbolic-reader.ts";
 
 const expectChange = factControls(
   "SealedOrder",
@@ -79,6 +82,35 @@ for (const [name, match, patch] of deliveries) {
     );
   });
 }
+
+it("rejects an unknown receipt row at the start, but leaves a racing hold for the step check", async () => {
+  const racing = await racingRejectedReceiptData();
+  const unknown = racing.replace(
+    '[rowBefore |-> "reserved"]',
+    '[rowBefore |-> "unknown"]',
+  );
+  expect(records(unknown, "RejectedReceiptFacts")).toEqual([
+    { rowBefore: "failed" },
+    { rowBefore: "none" },
+    { rowBefore: "unknown" },
+  ]);
+  const checkout = {
+    age: 0,
+    bookings: 0,
+    bundle: "order",
+    ledger: "unrecorded",
+    provider: "stripe",
+    refunds: 0,
+    row: "none",
+    safe: true,
+  };
+  expect(predicate(racing)("InitialValues")(checkout)).toBe(true);
+  const read = predicate(unknown);
+  const unsafe = { ...checkout, safe: false };
+  expect(read("InitialValues")(checkout)).toBe(false);
+  expect(read("InitialValues")(unsafe)).toBe(true);
+  expect(read("Allowed")(unsafe)).toBe(false);
+});
 
 it("changes only one cleanup, unfinished refund or rejected receipt fact", async () => {
   expect(registeredModel("SealedOrder").controls).toHaveLength(

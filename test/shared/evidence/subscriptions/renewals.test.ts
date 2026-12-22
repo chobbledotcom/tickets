@@ -1,18 +1,35 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { once } from "#fp";
-import { MODEL_TIME } from "#scripts/verify-models/subscriptions/environment.ts";
+import { mapSequential, once } from "#fp";
+import {
+  MODEL_TIME,
+  withSubscriptionDb,
+} from "#scripts/verify-models/subscriptions/environment.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { failedJourneyFacts } from "#test/shared/evidence/fixtures/subscriptions/journey.ts";
+import {
+  failedJourneyFacts,
+  observeJourney,
+} from "#test/shared/evidence/fixtures/subscriptions/journey.ts";
 import {
   arithmeticFacts,
   RENEWAL_CASES,
+  type RenewalCase,
 } from "#test/shared/evidence/fixtures/subscriptions/renewal-cases.ts";
-import { renewalFacts } from "#test/shared/evidence/fixtures/subscriptions/renewals.ts";
+import { observeCase } from "#test/shared/evidence/fixtures/subscriptions/renewal-observations.ts";
 import { assertRenewals, taxShare } from "./renewal-laws.ts";
 
-const clean = once(renewalFacts);
+const clean = once(() =>
+  withSubscriptionDb(async () => {
+    const cases = await mapSequential(
+      ([index, example]: [number, RenewalCase]) => observeCase(example, index),
+    )([...RENEWAL_CASES.entries()]);
+    const journey = await observeJourney();
+    const operations = [...cases.flat(), ...journey.operations];
+    const invoices = operations.flatMap((op) => op.invoices);
+    return { invoices, journey, operations };
+  }),
+);
 
 /** These two invoices come from one actual checkout and owner cancellation. */
 const joined = [
@@ -29,7 +46,7 @@ const joined = [
 ];
 
 it("records one result and one provider read per attempt, including refusals", async () => {
-  const { operations, invoices, reads } = await clean();
+  const { operations, invoices } = await clean();
   const expected = RENEWAL_CASES.flatMap(({ name, passes }) =>
     passes.map((pass, index) => ({
       attempt: `${name}:${index}`,
@@ -79,13 +96,8 @@ it("records one result and one provider read per attempt, including refusals", a
       ),
     ),
   );
-  expect(reads).toEqual(
-    operations.map(({ attempt, snapshot }) => ({
-      ordinal: 0,
-      owner: attempt,
-      target: snapshot.subscriptionId,
-    })),
-  );
+  for (const { reads, snapshot } of operations)
+    expect(reads).toEqual([snapshot.subscriptionId]);
 });
 
 it("keeps the exact split and excludes the first, empty and foreign charges", async () => {
@@ -220,7 +232,7 @@ it("rounds the original VAT share exactly at and around half units and the integ
 });
 
 it("posts exact legs once, or keeps both the stored plan and the ledger on refusal", async () => {
-  assertRenewals(await clean());
+  assertRenewals((await clean()).operations);
 });
 
 it("each replay sees the previous commit, even after rollback or a conflicting payment", async () => {
@@ -276,86 +288,94 @@ it("keeps equal payments distinct at the 100 invoice limit", async () => {
 });
 
 it("one plan survives listing edits, renewal, and owner cancellation", async () => {
-  const { cancelTargets, journeys, operations } = await clean();
+  const { journey } = await clean();
+  const { cancelTargets, journeys, observed, operations } = journey;
   expect(cancelTargets).toEqual(["sub_model_17"]);
   const first = requireValue(journeys[0], "Missing joined plan");
-  expect(first.booking).toBeGreaterThan(0);
+  expect(first.row.id).toBeGreaterThan(0);
   const plan = {
-    attendee: 50000,
-    booking: first.booking,
-    checkoutAt: Date.parse("2024-01-31T10:15:00Z") / 1000,
-    inputPrice: 501,
-    inputQuantity: 2,
-    interval: "month",
-    listing: 171,
-    observedAmount: 1202,
-    observedInterval: "month",
-    observedListing: 171,
-    observedStatus: "active",
-    observedSubscription: "sub_model_17",
-    price: 1202,
-    projectionCount: 1,
+    attendeeId: 50000,
+    id: first.row.id,
+    listingId: 171,
     quantity: 2,
-    requestedAmount: 1202,
-    requestedInterval: "month",
-    requestedListing: 171,
-    requestedSubscription: "sub_model_17",
-    subscription: "sub_model_17",
-    tax: 200,
-    trialAt: Date.parse("2024-02-29T10:15:00Z") / 1000,
+    recurringInterval: "month",
+    recurringPrice: 1202,
+    recurringTax: 200,
+    subscriptionId: "sub_model_17",
   };
+  expect(observed).toMatchObject({
+    example: { now: "2024-01-31T10:15:00Z", price: 501, quantity: 2 },
+    request: {
+      interval: "month",
+      metadataListing: 171,
+      recurringAmount: 1202,
+      subscriptionRead: "sub_model_17",
+      trialEnd: Date.parse("2024-02-29T10:15:00Z") / 1000,
+    },
+    start: {
+      amount: 1202,
+      id: "sub_model_17",
+      interval: "month",
+      listingId: 171,
+      status: "active",
+    },
+  });
   expect(journeys).toEqual(
     ["stored", "edited", "renewed", "cancelled"].map((phase) => ({
-      ...plan,
-      cancelReturned: phase === "cancelled",
       phase,
-      status: phase === "cancelled" ? "canceled" : "active",
+      projectionCount: 1,
+      row: {
+        ...plan,
+        subscriptionStatus: phase === "cancelled" ? "canceled" : "active",
+      },
     })),
   );
-  for (const row of operations.filter((op) =>
-    op.attempt.startsWith("joined:"),
-  )) {
-    expect(row.snapshot).toMatchObject({
-      attendeeId: plan.attendee,
-      id: plan.booking,
-      listingId: plan.listing,
-      recurringPrice: plan.price,
-      recurringTax: plan.tax,
-      subscriptionId: plan.subscription,
-    });
-  }
+  expect(operations.map((op) => op.report)).toEqual(["recorded", "cancelled"]);
+  for (const operation of operations)
+    expect(operation.snapshot).toMatchObject(plan);
 });
 
 it("failed checkout retries keep the observed plan and first invoice on one retained booking", async () => {
-  const failed = await failedJourneyFacts();
-  const first = requireValue(failed[0], "Missing failed checkout join");
-  expect(first.attendee).toBeGreaterThan(0);
-  expect(first.booking).toBeGreaterThan(0);
-  expect(failed).toEqual(
-    [1, 2, 3].map((attempt) => ({
-      amount: 600,
-      attempt,
-      attendee: first.attendee,
-      authorityReturned: attempt === 1 ? 0 : 600,
-      booking: first.booking,
-      confirmed: attempt !== 1,
-      consumedReference: attempt === 1 ? "" : "pi_failed",
-      held: attempt === 1 ? 1 : 0,
-      interval: "month",
-      listing: 1,
-      observedAmount: 600,
-      observedInterval: "month",
-      observedListing: 1,
-      observedReference: "pi_failed",
-      observedStatus: "trialing",
-      observedSubscription: "sub_failed",
-      quantity: 0,
-      refundBeforeEnd: 0,
-      refundCash: attempt === 1 ? 0 : 600,
-      refunds: attempt === 1 ? 0 : 1,
-      status: "trialing",
-      subscription: "sub_failed",
-      tax: 0,
-    })),
+  const { deliveries, observed } = await failedJourneyFacts();
+  const first = requireValue(
+    deliveries[0]?.projection,
+    "Missing failed checkout join",
   );
+  expect(first.attendeeId).toBeGreaterThan(0);
+  expect(first.id).toBeGreaterThan(0);
+  expect(observed).toMatchObject({
+    paymentReference: "pi_failed",
+    start: {
+      amount: 600,
+      id: "sub_failed",
+      interval: "month",
+      listingId: 1,
+      status: "trialing",
+    },
+  });
+  expect(deliveries.map((delivery) => delivery.attempt)).toEqual([1, 2, 3]);
+  for (const { attempt, probe, projection, stored } of deliveries) {
+    expect(projection).toEqual({
+      attendeeId: first.attendeeId,
+      id: first.id,
+      listingId: 1,
+      quantity: 0,
+      recurringInterval: "month",
+      recurringPrice: 600,
+      recurringTax: 0,
+      subscriptionId: "sub_failed",
+      subscriptionStatus: "trialing",
+    });
+    expect(probe).toMatchObject({
+      confirmed: attempt !== 1,
+      refundBeforeEnd: 0,
+      refundReference: attempt === 1 ? "" : "pi_failed",
+      refunds: attempt === 1 ? 0 : 1,
+    });
+    expect(stored).toMatchObject({
+      authorityReturned: attempt === 1 ? 0 : 600,
+      held: attempt === 1 ? 1 : 0,
+      refundCash: attempt === 1 ? 0 : 600,
+    });
+  }
 });

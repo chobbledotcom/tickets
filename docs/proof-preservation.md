@@ -185,10 +185,11 @@ The active model retains the separate claim about successive provider changes an
 
 ### SubscriptionCancellation
 
-`cancellation.test.ts` checks `Coverage` by identity: 28 owner calls, 384 guarded writes and 39 deliveries across 31 checkout cases.
+`cancellation-owner.test.ts` checks `Coverage` by identity for 28 owner calls and 384 guarded writes.
+`cancellation.test.ts` checks 39 deliveries across 31 checkout cases.
 `OwnerStep`, `WriteStep` and `CheckoutStep` selected complete observations.
 The producer, not the order of those selections, carried the database across deliveries.
-`assertCancellation` in `cancellation-fixture.ts` checks each result:
+The tests check each result:
 
 - `SafeOwner`: `cancelOwnerSubscription` keeps the plan and targets the original subscription.
   The answer distinguishes a confirmed end, a refused invoice read, no end and an exception.
@@ -208,11 +209,10 @@ The producer, not the order of those selections, carried the database across del
 **Preserved.** The tests check the original answers, provider calls, invoice groups and rows, not copies with a fault added after the read.
 The names below identify former controls. These tests do not claim a checker trace.
 
-- `assertTargets`: `cancellation sent to another subscription`, `owner fallback read sent to another subscription`, `owner invoice read sent to another subscription`, `failed checkout fallback read sent to another subscription`.
-- `assertOwner`: `cancelled answer on a live row`, `local end without final returned money`, `zero-renewal cancellation bypasses booking identity`.
-- `assertCancellation`: `ended status overwritten by a stale live write`.
-- `assertRefund` and `assertRetainedPlan`: `refund before confirmed external end`, `anchorless retry lost its retained plan`, `duplicate failed checkout refund on replay`, `false local refund completion`.
-- `cancellation.test.ts` checks the exact owner list and the result of `owner-final`: `missing owner cancellation evidence`.
+- `cancellation-owner.test.ts` and `cancellation-checkout.ts`: `cancellation sent to another subscription`, `owner fallback read sent to another subscription`, `owner invoice read sent to another subscription`, `failed checkout fallback read sent to another subscription`.
+- `cancellation-owner.test.ts`: `cancelled answer on a live row`, `local end without final returned money`, `zero-renewal cancellation bypasses booking identity`, `ended status overwritten by a stale live write`.
+- `cancellation.test.ts`: `refund before confirmed external end`, `anchorless retry lost its retained plan`, `duplicate failed checkout refund on replay`, `false local refund completion`.
+- `cancellation-owner.test.ts` checks the exact owner list and the result of `owner-final`: `missing owner cancellation evidence`.
 
 ### SubscriptionCheckout
 
@@ -439,7 +439,7 @@ The final statement test uses a constant, not a second payment. These sequential
 
 ### HiddenAnswers
 
-- **Strengthened.** `test/shared/evidence/hidden-answers.test.ts` covers one line and one question. The model starts with two tickets and Amy in both tables for the second ticket. Quantities 1–2, current text absent/Amy/Ben and original text absent/Amy give 12 states. Three snapshots give 36 delete cases. `seedTicketAnswers` runs `countHiddenLineAnswers`, `getBookedLineAnswers` and `deleteHiddenLineAnswers`. The tests check the count, both scopes, exact text, string IDs and delete counts. They try stale snapshots first, then a match and a repeat. Ticket zero must survive. A fault on the second delete must restore the original.
+- **Strengthened.** `test/shared/evidence/hidden-answers.test.ts` covers one line and one question. The model starts with two tickets and Amy in both tables for the second ticket. Quantities 1–2, current text absent/Amy/Ben and original text absent/Amy give 12 states. Three snapshots give 36 delete cases. `seedTicketAnswers` reads both scopes with `sealedLineAnswersPart` and `openBookedLineAnswers`. It runs `countHiddenLineAnswers` and `deleteHiddenLineAnswers`. The tests check the count, both scopes, exact text, string IDs and delete counts. They try stale snapshots first, then a match and a repeat. Ticket zero must survive. A fault on the second delete must restore the original.
 - **Preserved actions and controls.** `test/blackbox/bookings/attendee-warnings.test.ts` lowers then raises quantity before confirmation (`bookedDeleteData`). Another admin restores the ticket, edits the answer and hides it again (`staleSnapshotDeleteData`). `test/blackbox/answers/cleared-hidden.test.ts` clears the answer before the quantity falls (`missedHiddenWarningData`). `specs/attendees/warnings-about-a-booking.feature` checks restoration before and after deletion.
 - **Redundant.** `ObserveWarning` and `ConfirmDelete` chose from the same finite states and permitted any snapshot. The quantity and edit actions assumed their effects. The SQL checks cover that whole product, not arbitrary transaction schedules. A snapshot identifies the current text, not the history of edits.
 
@@ -462,7 +462,7 @@ They did not execute new commands at those joins.
 Each law checked one observation and its source or result, not the whole path to it.
 The tests check each observation directly. They do not prove induction over new histories, locks or eventual progress.
 
-`test/shared/evidence/stock-command-evidence.ts` and `test/shared/db/stock/changes.ts` supply two checks:
+`test/shared/evidence/stock-command-evidence.ts` and `test/test-utils/observed-steps.ts` supply two checks:
 
 - `expectCommand` replaces `StockCommandRules`. Independent move tables specify the legal sources and target of each event.
   An absent row takes precedence over a stale page. A stale page takes precedence over an illegal move.

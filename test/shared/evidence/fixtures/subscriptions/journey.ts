@@ -1,7 +1,6 @@
 /** Follow one plan from the provider request to the final paid invoice. */
 
 import { assert } from "@std/assert";
-import { pick } from "@std/collections/pick";
 import { stub } from "@std/testing/mock";
 import { buildCapacityCheckedInsert } from "#db/attendees/capacity/checks.ts";
 import { execute, executeBatch } from "#db/client.ts";
@@ -16,19 +15,17 @@ import {
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
 import {
   providerSubscription,
-  seedBooking,
+  seedBookingParents,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { subscriptionStartOf } from "#shared/stripe/subscription.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";
 import { cancelOwnerSubscription } from "#shared/subscriptions/cancellation.ts";
-import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
 import { observeCheckoutCase } from "./cancellation-checkout.ts";
 import { checkoutCases, observeCheckout } from "./checkout-provider.ts";
-import { recordPlanObservation } from "./records-facts.ts";
 import type { RenewalCase, RenewalPass } from "./renewal-cases.ts";
-import { combinePassFacts, observePass } from "./renewal-observations.ts";
+import { observePass } from "./renewal-observations.ts";
 
 /** The stored rows of one provider subscription, and the one the join needs. */
 const subscribedRowOf = async (
@@ -39,39 +36,6 @@ const subscribedRowOf = async (
     (row) => row.subscriptionId === subscriptionId,
   );
   return { row: requireValue(rows[0], absent), rows };
-};
-
-/** The retry outcomes that the failed-checkout join reads from each attempt. */
-const ATTEMPT_FIELDS = [
-  "attempt",
-  "authorityReturned",
-  "confirmed",
-  "held",
-  "refundBeforeEnd",
-  "refundCash",
-  "refunds",
-] as const;
-
-/** The plan that the supplied provider reply states, under the join names. */
-const observedPlanFacts = (start: SubscriptionStart) => ({
-  observedAmount: start.amount,
-  observedInterval: start.interval,
-  observedListing: start.listingId,
-  observedStatus: start.status,
-  observedSubscription: start.id,
-});
-
-/** The stored booking and plan columns that both joins compare. */
-const storedRowFacts = (row: SubscribedRow) => {
-  const { attendeeId, id, listingId, quantity, subscriptionStatus } = row;
-  return {
-    ...recordPlanObservation(row),
-    attendee: attendeeId,
-    booking: id,
-    listing: listingId,
-    quantity,
-    status: subscriptionStatus,
-  };
 };
 
 /** This joins component contracts. It does not execute the HTTP completion route. */
@@ -88,21 +52,9 @@ export const observeJourney = async () => {
   );
   const attendee = 50000;
   const listing = example.start.listingId;
-  await seedBooking({
-    attendeeId: attendee,
-    id: 50000,
-    listingId: listing,
-    quantity: 0,
-  });
-  await seedBooking({
-    attendeeId: attendee + 1,
-    id: 50001,
-    listingId: listing + 1,
-    quantity: 0,
-  });
-  await execute(sql`DELETE FROM listing_attendees WHERE id IN (50000, 50001)`);
+  await seedBookingParents(attendee, listing);
+  await seedBookingParents(attendee + 1, listing + 1);
   const observed = await observeCheckout(example);
-  const { request } = observed;
   const lines = withSubscriptionPlan(
     [
       { listingId: listing, quantity: example.quantity },
@@ -114,27 +66,12 @@ export const observeJourney = async () => {
   await executeBatch(
     lines.map((line) => buildCapacityCheckedInsert(line, attendee)),
   );
-  const capture = async (phase: string, cancelReturned = false) => {
+  const capture = async (phase: string) => {
     const { row, rows } = await subscribedRowOf(
       observed.start.id,
       "The joined subscription row is absent",
     );
-    const journey = {
-      ...storedRowFacts(row),
-      ...observedPlanFacts(observed.start),
-      cancelReturned,
-      checkoutAt: Date.parse(example.now) / 1000,
-      inputPrice: example.price,
-      inputQuantity: example.quantity,
-      phase,
-      projectionCount: rows.length,
-      requestedAmount: request.recurringAmount,
-      requestedInterval: request.interval,
-      requestedListing: request.metadataListing,
-      requestedSubscription: request.subscriptionRead,
-      trialAt: request.trialEnd,
-    };
-    return { journey, row };
+    return { phase, projectionCount: rows.length, row };
   };
   const stored = await capture("stored");
   await execute(
@@ -191,20 +128,12 @@ export const observeJourney = async () => {
     1,
     () => cancelOwnerSubscription(renewed.row),
   );
-  const cancelled = await capture(
-    "cancelled",
-    requireValue(lastPassFacts.operations[0], "Missing owner cancel").report ===
-      "cancelled",
-  );
+  const cancelled = await capture("cancelled");
   return {
-    ...combinePassFacts([firstPassFacts, lastPassFacts]),
     cancelTargets: cancel.calls.map(({ args }) => args[0]),
-    journeys: [
-      stored.journey,
-      edited.journey,
-      renewed.journey,
-      cancelled.journey,
-    ],
+    journeys: [stored, edited, renewed, cancelled],
+    observed,
+    operations: [firstPassFacts, lastPassFacts],
   };
 };
 
@@ -228,7 +157,7 @@ export const failedJourneyFacts = async () => {
       ],
     },
   });
-  return observeCheckoutCase(
+  const deliveries = await observeCheckoutCase(
     {
       observedReference: observed.paymentReference,
       observedStart: observed.start,
@@ -236,21 +165,14 @@ export const failedJourneyFacts = async () => {
       scenario: "retry",
     },
     await checkoutPublicKey(),
-    async (attempt) => {
+    async () => {
       const { row, rows } = await subscribedRowOf(
         observed.start.id,
         "The failed join lost its retained plan",
       );
       assert(rows.length === 1, "The failed join has duplicate retained plans");
-      const { price, ...stored } = storedRowFacts(row);
-      return {
-        ...stored,
-        ...observedPlanFacts(observed.start),
-        ...pick(attempt, ATTEMPT_FIELDS),
-        amount: price,
-        consumedReference: attempt.refundReference,
-        observedReference: observed.paymentReference,
-      };
+      return row;
     },
   );
+  return { deliveries, observed };
 };

@@ -1,16 +1,44 @@
-import type {
-  ModelDataSource,
-  TlaRecord,
+import * as v from "valibot";
+import {
+  type ModelDataSource,
+  type TlaRecord,
+  tlaScalar,
 } from "#scripts/verify-models/data.ts";
 
 export const TRANSLATOR = "Translator";
 
-type Witness = {
-  initial: readonly [TlaRecord];
-  step: readonly [TlaRecord, TlaRecord];
-};
+/** Check every own field, even keys that a record parser can discard. */
+const state = v.custom<TlaRecord>((value) => {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+  const fields = Object.values(value);
+  return fields.length > 0 && fields.every((atom) => v.is(tlaScalar, atom));
+});
 
-export type CheckPhase = keyof Witness;
+const witnessesFor = <Schema extends v.GenericSchema>(trace: Schema) =>
+  v.pipe(v.tupleWithRest([trace], trace), v.readonly());
+
+const controlSchema = v.pipe(
+  v.variant("phase", [
+    v.object({
+      name: v.string(),
+      phase: v.literal("initial"),
+      witnesses: witnessesFor(v.pipe(v.strictTuple([state]), v.readonly())),
+    }),
+    v.object({
+      name: v.string(),
+      phase: v.literal("step"),
+      witnesses: witnessesFor(
+        v.pipe(v.strictTuple([state, state]), v.readonly()),
+      ),
+    }),
+  ]),
+  v.readonly(),
+);
+
+export type ControlEvidence = v.InferOutput<typeof controlSchema>;
+export type CheckPhase = ControlEvidence["phase"];
 
 export const CHECK_PHASES: Record<
   CheckPhase,
@@ -20,41 +48,17 @@ export const CHECK_PHASES: Record<
   step: { init: "Safety", length: 1, name: "unrestricted safety step" },
 };
 
-type Witnesses<Phase extends CheckPhase> = readonly [
-  Witness[Phase],
-  ...Witness[Phase][],
-];
-
-export type ControlEvidence = {
-  [Phase in CheckPhase]: {
-    readonly name: string;
-    readonly phase: Phase;
-    readonly witnesses: Witnesses<Phase>;
-  };
-}[CheckPhase];
-
 export type ModelControl = ControlEvidence & {
   readonly data: ModelDataSource;
 };
 
-type EvidenceInput = {
-  readonly name: string;
-  readonly phase: CheckPhase;
-  readonly witnesses: readonly (readonly TlaRecord[])[];
-};
-
 /** Every alternative must identify the fault in every state of its trace. */
-export const hasValidWitnesses = (
-  input: EvidenceInput,
-): input is ControlEvidence =>
-  input.witnesses.length > 0 &&
-  input.witnesses.every(
-    (states) =>
-      states.length === CHECK_PHASES[input.phase].length + 1 &&
-      states.every((state) => Object.keys(state).length > 0),
-  );
+export const hasValidWitnesses = (input: unknown): input is ControlEvidence =>
+  v.is(controlSchema, input);
 
-export const controlEvidence = (input: EvidenceInput): ControlEvidence => {
+export const controlEvidence = (
+  input: Pick<ControlEvidence, "name" | "phase" | "witnesses">,
+): ControlEvidence => {
   if (!hasValidWitnesses(input)) {
     throw new Error(`Invalid ${input.phase} witness for ${input.name}.`);
   }
@@ -89,7 +93,7 @@ type ControlDefinition<Name extends string> = {
     name: string,
     phase: Phase,
     data: Name,
-    witnesses: Witnesses<Phase>,
+    witnesses: Extract<ControlEvidence, { phase: Phase }>["witnesses"],
   ];
 }[CheckPhase];
 

@@ -1,6 +1,7 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { isOneOf, sortStrings } from "#fp";
 import { observeItemCommands } from "./fixtures/stock-item-commands.ts";
 import {
   type Attempt,
@@ -69,12 +70,10 @@ type ItemAttempt = Attempt<{
   status: string;
 }>;
 
+const movable = isOneOf(["available", "maintenance", "damaged"]);
+
 const itemRefusal = ({ action, before: { linked, status } }: ItemAttempt) => {
-  if (
-    action === "move" &&
-    !["available", "maintenance", "damaged"].includes(status)
-  )
-    return "not_movable";
+  if (action === "move" && !movable(status)) return "not_movable";
   if (action === "retire" && linked) return "has_kit_links";
   if (action === "attach" && status === "retired") return "parent_retired";
   if (action === "attach" && linked) return "accessory_already_attached";
@@ -115,7 +114,7 @@ it("checks each item command against its page, kit links and complete movement h
   const cases = attempts.map((attempt) =>
     commandCase(attempt, attempt.before.linked ? "linked" : "free"),
   );
-  expect(cases.toSorted()).toEqual(wanted.toSorted());
+  expect(sortStrings(cases)).toEqual(sortStrings(wanted));
   for (const attempt of attempts) {
     const { before, name } = attempt;
     const home = `S${name.slice(1)}`;

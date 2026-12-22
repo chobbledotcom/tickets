@@ -1,17 +1,16 @@
 import { expect } from "@std/expect";
-import { roundedRatio } from "#test/shared/evidence/fixtures/subscriptions/checkout-facts.ts";
 import { liveStatus } from "#test/shared/evidence/fixtures/subscriptions/records-facts.ts";
-import type {
-  InvoiceObservation,
-  Operation,
-  PassFacts,
-} from "#test/shared/evidence/fixtures/subscriptions/renewal-facts.ts";
+import type { RenewalObservation } from "#test/shared/evidence/fixtures/subscriptions/renewal-observations.ts";
+import { roundedRatio } from "#test/shared/rounded-ratio.ts";
 
 export const taxShare = (amount: number, tax: number, price: number) =>
-  roundedRatio(BigInt(amount) * BigInt(tax), BigInt(price));
+  Number(roundedRatio(BigInt(amount) * BigInt(tax), BigInt(price)));
 
 /** Check each account, reference, paid time and amount before conservation. */
-const assertMoney = (invoice: InvoiceObservation, operation: Operation) => {
+const assertMoney = (
+  invoice: RenewalObservation["invoices"][number],
+  operation: RenewalObservation,
+) => {
   const { attendeeId, listingId, recurringPrice, recurringTax } =
     operation.snapshot;
   const vat = taxShare(invoice.amount, recurringTax, recurringPrice);
@@ -54,7 +53,7 @@ const assertMoney = (invoice: InvoiceObservation, operation: Operation) => {
 };
 
 /** Only a stale status can differ without a booking identity change. */
-const expectedOutcome = ({ attempt, before, snapshot }: Operation) => {
+const expectedOutcome = ({ attempt, before, snapshot }: RenewalObservation) => {
   if (
     before.attendeeId !== snapshot.attendeeId ||
     before.id !== snapshot.id ||
@@ -74,7 +73,7 @@ const reports = {
   unavailable: "unavailable",
 };
 
-const assertStoredResult = (operation: Operation) => {
+const assertStoredResult = (operation: RenewalObservation) => {
   const { attempt, before, observed, readStatus, snapshot } = operation;
   const outcome = expectedOutcome(operation);
   const report = attempt === "joined:1" ? "cancelled" : reports[readStatus];
@@ -96,11 +95,12 @@ const assertStoredResult = (operation: Operation) => {
   return committed;
 };
 
-export const assertRenewals = ({ operations, invoices }: PassFacts) => {
-  const byAttempt = Map.groupBy(invoices, (invoice) => invoice.attempt);
+export const assertRenewals = (operations: readonly RenewalObservation[]) => {
   for (const operation of operations) {
     const committed = assertStoredResult(operation);
-    for (const invoice of byAttempt.get(operation.attempt) ?? []) {
+    expect(operation.reads).toEqual([operation.snapshot.subscriptionId]);
+    for (const invoice of operation.invoices) {
+      expect(invoice.attempt).toBe(operation.attempt);
       const eligible =
         invoice.amount > 0 &&
         !invoice.foreign &&

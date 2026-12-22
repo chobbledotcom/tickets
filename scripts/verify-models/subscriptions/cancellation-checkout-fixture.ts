@@ -4,12 +4,8 @@ import { bookingEventGroup, mapBooking } from "#accounting/mappers.ts";
 import { postTransferGroups } from "#accounting/store.ts";
 import { generateKeyPair } from "#crypto/hybrid.ts";
 import { ensureDefaultAttendeeStatus } from "#db/attendee-statuses.ts";
-import { execute, queryAll, queryOne } from "#db/client.ts";
+import { execute, queryAll } from "#db/client.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
-import {
-  type ProcessedPayment,
-  parseSessionFailure,
-} from "#db/processed-payments.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
 import { sql } from "#db/sql.ts";
 import { once, sumOf } from "#fp";
@@ -21,17 +17,14 @@ import {
   installPublicKey,
   MODEL_TIME,
   providerSubscription,
-  readStoredBookings,
   seedBooking,
+  seedBookingParents,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { signPrice } from "#shared/payment-signature.ts";
 import type { SessionMetadata } from "#shared/payments.ts";
 import { extractSessionMetadata } from "#shared/session-metadata.ts";
 import { stripeApi } from "#shared/stripe.ts";
-import {
-  SUBSCRIPTION_NODE_OF,
-  type SubscriptionStart,
-} from "#shared/subscriptions/plan.ts";
+import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
 
 export const checkoutStart = (
   status: SubscriptionStart["status"] = "trialing",
@@ -52,8 +45,7 @@ export const checkoutPublicKey: () => Promise<string> = once(
 export const seedCheckout = async (publicKey: string): Promise<void> => {
   await installPublicKey(publicKey);
   await ensureDefaultAttendeeStatus();
-  await seedBooking({ attendeeId: 1, id: 1, listingId: 1, quantity: 0 });
-  await execute(sql`DELETE FROM listing_attendees WHERE id = 1`);
+  await seedBookingParents(1, 1);
 };
 
 /** A signed unreadable order is still ours, but cannot create plan rows. */
@@ -77,7 +69,7 @@ export const checkoutMetadata = (
 };
 
 /** Record the sale for the synthetic checkout used by the replay models. */
-export const recordCheckoutBooking = async (): Promise<void> => {
+const recordCheckoutBooking = async (): Promise<void> => {
   const booking = await mapBooking({
     amountPaid: 600,
     attendeeId: 1,
@@ -108,164 +100,43 @@ export const seedHonouredCheckout = async (
   if (orphaned) await execute(sql`DELETE FROM listing_attendees WHERE id = 2`);
 };
 
-export type CancellationProbe = {
-  cancels: number;
-  requestId: string;
-  cancelIdentityKept: boolean;
-  reads: number;
-  readRequestId: string;
-  readIdentityKept: boolean;
-};
-
-export const cancellationProbe = (): CancellationProbe => ({
-  cancelIdentityKept: true,
-  cancels: 0,
-  readIdentityKept: true,
-  readRequestId: "",
-  reads: 0,
-  requestId: "",
-});
-
-/** A later request to the right subscription cannot hide an earlier mismatch. */
-export const cancellationRequest = (
-  current: CancellationProbe,
-  id: string,
-  expectedId: string,
-) => ({
-  cancelIdentityKept: current.cancelIdentityKept && id === expectedId,
-  cancels: current.cancels + 1,
-  requestId: id,
-});
-
-export const subscriptionRead = (
-  current: CancellationProbe,
-  id: string,
-  expectedId: string,
-) => ({
-  readIdentityKept: current.readIdentityKept && id === expectedId,
-  readRequestId: id,
-  reads: current.reads + 1,
-});
-
-export type CheckoutProbeState = CancellationProbe & {
-  observedStatus: SubscriptionStart["status"];
-  providerStatus: SubscriptionStart["status"];
+type CheckoutState = {
   cancelRefused: boolean;
   readRefused: boolean;
   refundRefused: boolean;
   refusal: ProviderRead<never>;
-  confirmed: boolean;
   refunds: number;
-  refundBeforeEnd: number;
-  order: number;
-  endOrder: number;
-  refundOrder: number;
-  heldAtCancel: number;
-  planAtCancel: number;
   refundReference: string;
 };
 
-export type CheckoutProbe = RecordCell<CheckoutProbeState>;
+export type CheckoutProbe = RecordCell<CheckoutState>;
 
-/** Provider calls are observed here. The supplied answers are assumptions. */
-export const withCheckoutProvider = async <Result>(
-  start: SubscriptionStart,
-  run: (probe: CheckoutProbe) => Promise<Result>,
+/** A successful refund changes what the next payment read returns. */
+export const withCheckoutReplies = async <Result>(
+  replies: {
+    cancel: typeof stripeApi.cancelSubscription;
+    read: typeof stripeApi.readSubscription;
+    refund: (reference: string) => boolean;
+    refunds: () => number;
+  },
+  run: () => Promise<Result>,
 ): Promise<Result> => {
-  const probe = recordCell<CheckoutProbeState>({
-    ...cancellationProbe(),
-    cancelRefused: false,
-    confirmed: SUBSCRIPTION_NODE_OF[start.status] === "ended",
-    endOrder: 0,
-    heldAtCancel: 0,
-    observedStatus: "canceled",
-    order: 0,
-    planAtCancel: 0,
-    providerStatus: start.status,
-    readRefused: false,
-    refundBeforeEnd: 0,
-    refundOrder: 0,
-    refundReference: "",
-    refundRefused: false,
-    refunds: 0,
-    refusal: { reason: "rejected_request", status: "invalid" },
-  });
-  const answer = (id: string) => {
-    const current = probe.get();
-    const status = current.observedStatus;
-    const endedNow =
-      SUBSCRIPTION_NODE_OF[status] === "ended" && !current.confirmed;
-    probe.patch(
-      endedNow
-        ? {
-            confirmed: true,
-            endOrder: current.order + 1,
-            order: current.order + 1,
-            providerStatus: status,
-          }
-        : { providerStatus: status },
-    );
-    return {
-      resource: providerSubscription({
-        ...start,
-        id,
-        status,
-      }),
-      status: "found" as const,
-    };
-  };
-  const cancelSubscription: typeof stripeApi.cancelSubscription = async (
-    id,
-  ) => {
-    const held = await findHeldAnchor(checkoutReference, CHECKOUT_SESSION);
-    const planRows = await queryAll(
-      sql`SELECT id FROM listing_attendees WHERE subscription_id = ${start.id} AND quantity = 0`,
-    );
-    const current = probe.get();
-    const updated = probe.patch({
-      ...cancellationRequest(current, id, start.id),
-      heldAtCancel: held.held === null ? 0 : 1,
-      order: current.order + 1,
-      planAtCancel: planRows.length,
-    });
-    return updated.cancelRefused ? updated.refusal : answer(id);
-  };
-  const readSubscription: typeof stripeApi.readSubscription = (id) => {
-    const current = probe.get();
-    const updated = probe.patch({
-      ...subscriptionRead(current, id, start.id),
-      order: current.order + 1,
-    });
-    return Promise.resolve(updated.readRefused ? updated.refusal : answer(id));
-  };
-  const refundCharge: typeof stripeApi.refundCharge = (request) => {
-    const current = probe.get();
-    if (current.refundRefused) {
-      return Promise.resolve({ kind: "not_sent", reason: "not_configured" });
-    }
-    const order = current.order + 1;
-    probe.patch({
-      order,
-      refundBeforeEnd: current.confirmed
-        ? current.refundBeforeEnd
-        : current.refundBeforeEnd + 1,
-      refundOrder: order,
-      refundReference: request.paymentReference,
-      refunds: current.refunds + 1,
-    });
-    return Promise.resolve({
-      amount: request.charge.captured,
-      kind: "completed" as const,
-    });
-  };
-  using _cancel = stub(stripeApi, "cancelSubscription", cancelSubscription);
+  using _cancel = stub(stripeApi, "cancelSubscription", replies.cancel);
+  using _read = stub(stripeApi, "readSubscription", replies.read);
+  using _refund = stub(stripeApi, "refundCharge", (request) =>
+    Promise.resolve(
+      replies.refund(request.paymentReference)
+        ? { amount: request.charge.captured, kind: "completed" as const }
+        : { kind: "not_sent" as const, reason: "not_configured" as const },
+    ),
+  );
   using _paymentIntent = stub(stripeApi, "readPaymentIntent", (id) =>
     Promise.resolve({
       resource: {
         id,
         latest_charge: {
           amount_captured: 600,
-          amount_refunded: 600 * Math.min(probe.get().refunds, 1),
+          amount_refunded: 600 * Math.min(replies.refunds(), 1),
           captured: true,
           currency: "gbp",
           paid: true,
@@ -275,14 +146,51 @@ export const withCheckoutProvider = async <Result>(
       status: "found",
     }),
   );
-  using _read = stub(stripeApi, "readSubscription", readSubscription);
-  using _refund = stub(stripeApi, "refundCharge", refundCharge);
-  return await run(probe);
+  return await run();
 };
 
-export const checkoutReadback = async (start: SubscriptionStart) => {
-  const plans = await readStoredBookings(sql`subscription_id != ''`);
-  const plan = plans[0];
+export const withCheckoutProvider = <Result>(
+  start: SubscriptionStart,
+  run: (probe: CheckoutProbe) => Promise<Result>,
+): Promise<Result> => {
+  const probe = recordCell<CheckoutState>({
+    cancelRefused: false,
+    readRefused: false,
+    refundReference: "",
+    refundRefused: false,
+    refunds: 0,
+    refusal: { reason: "rejected_request", status: "invalid" },
+  });
+  const answer = (id: string, refused: boolean) =>
+    Promise.resolve(
+      refused
+        ? probe.get().refusal
+        : {
+            resource: providerSubscription({
+              ...start,
+              id,
+              status: "canceled",
+            }),
+            status: "found" as const,
+          },
+    );
+  return withCheckoutReplies(
+    {
+      cancel: (id) => answer(id, probe.get().cancelRefused),
+      read: (id) => answer(id, probe.get().readRefused),
+      refund: (refundReference) => {
+        const { refunds, refundRefused } = probe.get();
+        if (refundRefused) return false;
+        probe.patch({ refundReference, refunds: refunds + 1 });
+        return true;
+      },
+      refunds: () => probe.get().refunds,
+    },
+    () => run(probe),
+  );
+};
+
+export const checkoutMoney = async () => {
   const anchors = await findHeldAnchor(checkoutReference, CHECKOUT_SESSION);
   const authority = await loadRefundAuthorityByReference(
     await paymentReferenceIndex(checkoutReference),
@@ -290,38 +198,25 @@ export const checkoutReadback = async (start: SubscriptionStart) => {
   const legs = await queryAll<{ amount: number; kind: string }>(
     sql`SELECT amount, kind FROM transfers`,
   );
-  const callback = await queryOne<{
-    failureData: ProcessedPayment["failureData"];
-  }>(
-    sql`SELECT failure_data AS failureData FROM processed_payments WHERE payment_session_id = ${CHECKOUT_SESSION}`,
-  );
-  const failure =
-    callback === null ? null : await parseSessionFailure(callback.failureData);
   const refunds = legs.filter((leg) => leg.kind === "refund_cash");
   return {
-    after: plan?.subscriptionStatus ?? "absent",
-    attendeeId: plan?.attendeeId ?? -1,
-    authorityLocal:
-      authority?.state.kind === "completed"
-        ? authority.state.local.kind
-        : "absent",
-    authorityReturned: authority?.refunded.amount ?? 0,
-    authorityRows: authority === null ? 0 : 1,
-    bookingId: plan?.id ?? -1,
-    durableRefunded: failure?.refunded === true,
-    failureStored: failure !== null,
+    authority,
     held: anchors.held === null ? 0 : 1,
-    listingId: plan?.listingId ?? -1,
     paymentLegs: legs.filter((leg) => leg.kind === "payment").length,
-    planKept:
-      plan !== undefined &&
-      plan.subscriptionId === start.id &&
-      plan.recurringPrice === start.amount &&
-      plan.recurringTax === 0 &&
-      plan.recurringInterval === start.interval,
-    planRows: plans.length,
-    quantity: plan?.quantity ?? -1,
     refundCash: sumOf((leg: { amount: number }) => leg.amount)(refunds),
     refundLegs: refunds.length,
+  };
+};
+
+export const refundReadback = async () => {
+  const plans = await queryAll<{ quantity: number }>(
+    sql`SELECT quantity FROM listing_attendees WHERE subscription_id != '' ORDER BY id`,
+  );
+  const { authority, ...money } = await checkoutMoney();
+  return {
+    ...money,
+    places: plans[0]?.quantity ?? -1,
+    plans: plans.length,
+    returned: authority?.refunded.amount ?? 0,
   };
 };

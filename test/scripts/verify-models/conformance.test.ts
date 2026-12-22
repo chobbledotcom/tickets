@@ -1,5 +1,5 @@
-import { join } from "node:path";
 import { expect } from "@std/expect";
+import { join } from "@std/path";
 import { it } from "@std/testing/bdd";
 import {
   conformanceChecks,
@@ -7,7 +7,8 @@ import {
   replaceOnce,
 } from "#scripts/verify-models/conformance.ts";
 import { examples } from "#scripts/verify-models/conformance-cases.ts";
-import { withTempDir } from "#test-utils/files.ts";
+import { tempDir } from "#test-utils/files.ts";
+import { readFinite } from "./successors.ts";
 import { predicate } from "./symbolic-reader.ts";
 
 it("refuses a stale fault or an ambiguous mutation", () => {
@@ -19,14 +20,61 @@ it("rejects a missing start or an equality in place of a state assignment", () =
   const [finite] = examples;
   const data = finite.data();
   const read = (text: string) => finite.entry(finite.name, text);
-  expect(() => read(data.replace("InitialValues", "Other"))).toThrow(
-    /Missing conformance definition/,
-  );
+  for (const other of ["Other", "InitialValues(n)"]) {
+    expect(() => read(data.replace("InitialValues", other))).toThrow(
+      /Missing conformance definition/,
+    );
+  }
   for (const target of ["x", "x'"]) {
     expect(() => read(data.replace(`${target} :=`, `${target} =`))).toThrow(
       /Expected an assignment to x/,
     );
   }
+});
+
+it("refuses a prime or assignment outside a state write", () => {
+  const [finite] = examples;
+  const data = finite.data();
+  for (const [from, to] of [
+    ["x := FALSE", "other := FALSE"],
+    ["x := FALSE", "x' := FALSE"],
+    ["x' := TRUE", "other' := TRUE"],
+    ["x' := TRUE", "row.x' := TRUE"],
+    ["x' := TRUE", "x := TRUE"],
+    ["x' := TRUE", "row.x := TRUE"],
+    ["InDomain ==", "InDomain == x' := FALSE /\\ "],
+    ["Advance ==", "Advance == x' := FALSE /\\ "],
+  ] as const) {
+    expect(() => finite.entry(finite.name, data.replace(from, to))).toThrow(
+      /Invalid state write/,
+    );
+  }
+});
+
+it("ends an observed rule at a declaration, a function or the end of input", () => {
+  const [finite] = examples;
+  const data = finite.data();
+  const read = (text: string) => finite.entry(finite.name, text);
+  const withoutEnd = data.slice(0, data.indexOf("===="));
+  const expected = read(data);
+  expect(read(withoutEnd)).toBe(expected);
+  const extra = withoutEnd.replace("Advance ==", "Extra(n) == n\nAdvance ==");
+  expect(read(`${extra}VARIABLES\n  extra\n====\n`)).toBe(expected);
+});
+
+it("keeps x, y and z as record labels in the candidate law", () => {
+  const sample = examples[1];
+  const entry = sample.entry(sample.name, sample.data());
+  for (const field of ["x", "y", "z"]) {
+    expect(entry).toContain(`bound0.${field} = next${field}`);
+  }
+});
+
+it("rejects either forbidden state even when the other rule permits it", () => {
+  const { allowed } = readFinite(examples[0].data());
+  expect(allowed({ x: true, y: false, z: 0 })).toBe(false);
+  expect(allowed({ x: true, y: true, z: -1 })).toBe(false);
+  expect(allowed({ x: true, y: true, z: 0 })).toBe(true);
 });
 
 it("preserves identifier and assignment text inside a quoted value", () => {
@@ -45,53 +93,82 @@ it("preserves identifier and assignment text inside a quoted value", () => {
   expect(read("Dispatch")(idle, { ...idle, z: 0 })).toBe(false);
 });
 
-it("detects a missing choice without granting a change to a preserved field", () =>
-  withTempDir(async (root) => {
-    await prepareConformance(root);
-    const checks = conformanceChecks(root);
-    const samples = await Promise.all(
-      checks.map(async (check) => ({
-        check,
-        data: await Deno.readTextFile(
-          join(check.directory, `${check.module}Data.tla`),
-        ),
-      })),
-    );
-    const inputs = samples.filter(
-      ({ check }) => check.kind === "control" || check.phase === "initial",
-    );
-    expect(new Set(inputs.map(({ data }) => data)).size).toBe(inputs.length);
-    const example = (name: string) => {
-      const sample = samples.find(
-        ({ check }) =>
-          check.module === "SymbolicSample" &&
-          (check.kind === "control" ? check.name === name : name === "clean"),
-      );
-      if (!sample) throw new Error(`Missing example: ${name}`);
-      return predicate(sample.data);
-    };
-    const read = example("clean");
-    const state = { x: true, y: true, z: 0 };
-    const pick = read("Pick");
-    expect([-1, 0, 1].filter((z) => pick(state, { ...state, z }))).toEqual([
-      -1, 1,
-    ]);
-    expect(pick(state, { ...state, x: false, z: 1 })).toBe(false);
-    expect(read("Nested")(state, state)).toBe(true);
-    const wrong = { ...state, z: 1 };
-    const outside = { ...wrong, x: true, y: false, z: 2 };
-    expect(read("Increment")(wrong, outside)).toBe(false);
-    expect(
-      example("a step outside the domain")("Increment")(wrong, outside),
-    ).toBe(true);
-    expect(read("Nested")(wrong, wrong)).toBe(false);
-    const one = { ...state, y: false };
-    const next = { ...one, z: 1 };
-    expect(pick(one, next)).toBe(false);
-    expect(
-      example("disjunction instead of conjunction")("Pick")(one, next),
-    ).toBe(true);
-    expect(example("a captured inner variable")("Nested")(state, state)).toBe(
-      false,
-    );
-  }));
+const prepared = async (root: string) => {
+  await prepareConformance(root);
+  const inputs = conformanceChecks(root).filter(
+    (check) => check.kind === "control" || check.phase === "initial",
+  );
+  const samples = await Promise.all(
+    inputs.map(async (check) => ({
+      data: await Deno.readTextFile(
+        join(check.directory, `${check.module}Data.tla`),
+      ),
+      module: check.module,
+      name: check.kind === "control" ? check.name : "clean",
+    })),
+  );
+  expect(new Set(samples.map(({ data }) => data)).size).toBe(inputs.length);
+  return (module: string, name = "clean") => {
+    const sample = samples.find((s) => s.module === module && s.name === name);
+    if (!sample) throw new Error(`Missing example: ${module} ${name}`);
+    return predicate(sample.data);
+  };
+};
+
+it("detects changed choices, frames, domains and record filters", async () => {
+  using root = tempDir();
+  const sample = await prepared(root.path);
+  const example = (name?: string) => sample("SymbolicSample", name);
+  const read = example();
+  const state = { x: true, y: true, z: 0 };
+  const pick = read("Pick");
+  expect([-1, 0, 1].filter((z) => pick(state, { ...state, z }))).toEqual([
+    -1, 1,
+  ]);
+  expect(pick(state, { ...state, x: false, z: 1 })).toBe(false);
+  expect(read("Nested")(state, state)).toBe(true);
+  const wrong = { ...state, z: 1 };
+  const outside = { ...wrong, x: true, y: false, z: 2 };
+  expect(read("Increment")(wrong, outside)).toBe(false);
+  expect(
+    example("a step outside the domain")("Increment")(wrong, outside),
+  ).toBe(true);
+  expect(read("Nested")(wrong, wrong)).toBe(false);
+  const one = { ...state, y: false };
+  const next = { ...one, z: 1 };
+  expect(pick(one, next)).toBe(false);
+  expect(example("disjunction instead of conjunction")("Pick")(one, next)).toBe(
+    true,
+  );
+  expect(example("a captured inner variable")("Nested")(state, state)).toBe(
+    false,
+  );
+
+  expect(read("ScopedFilter")(wrong, wrong)).toBe(true);
+  expect(read("ScopedFilter")(wrong, { ...wrong, x: false })).toBe(false);
+  for (const name of ["a captured filter", "a captured projection"]) {
+    expect(example(name)("ScopedFilter")(wrong, wrong)).toBe(false);
+  }
+  const swapped = { ...wrong, z: -1 };
+  expect(read("ScopedIndex")(state, wrong)).toBe(true);
+  expect(read("ScopedIndex")(state, swapped)).toBe(false);
+  expect(example("a captured index")("ScopedIndex")(state, swapped)).toBe(true);
+
+  const off = { ...one, x: false };
+  expect(read("Allowed")(off)).toBe(true);
+  expect(read("Allowed")(one)).toBe(false);
+  expect(read("Allowed")(next)).toBe(true);
+  for (const name of ["a partial record match", "a missing boolean"]) {
+    expect(example(name)("Allowed")(off)).toBe(false);
+  }
+  expect(example("an inverted inequality")("Allowed")(one)).toBe(true);
+
+  const words = (name?: string) => sample("WordSample", name);
+  const outsider = { ...off, x: "unknown" };
+  const idle = { ...swapped, x: "idle" };
+  const clean = words();
+  expect(clean("Allowed")(outsider)).toBe(false);
+  expect(words("an unknown word")("Allowed")(outsider)).toBe(true);
+  expect(clean("NoMatch")(idle, idle)).toBe(false);
+  expect(words("a false match")("NoMatch")(idle, idle)).toBe(true);
+});

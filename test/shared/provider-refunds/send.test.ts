@@ -154,8 +154,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     function currentCharge(): ChargeMoney {
       return returned ? fullyRefundedMoney() : chargeMoney();
     }
-    const read = currentCharge;
-    const provider = uncertainProvider("sumup", sends.sent, read);
+    const provider = uncertainProvider("sumup", sends.sent, currentCharge);
     const dependencies = refundDependencies(provider);
     const target = sendRefundTarget(payment, "checkout-one");
 

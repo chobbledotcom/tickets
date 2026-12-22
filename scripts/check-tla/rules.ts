@@ -1,6 +1,9 @@
-import { basename, relative, resolve } from "node:path";
+import { basename, resolve } from "@std/path";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
+import { claimUnique } from "#scripts/fp.ts";
+import { projectRoot, rel } from "#scripts/project-root.ts";
 import { readTlaSource } from "#scripts/tla/source.ts";
+import { isIdentifier } from "#scripts/verify-models/emission.ts";
 import {
   hasValidWitnesses,
   isReviewSourcePath,
@@ -16,27 +19,28 @@ const issue = (
   line = 1,
 ): PerFileFinding => ({ fix, line, problem, rule });
 
-const contextIssues = (declaration: VerificationModule): PerFileFinding[] =>
-  declaration.context.flatMap((path, index) => [
-    ...(isReviewSourcePath(path)
-      ? []
-      : [
-          issue(
-            "review-context",
-            `${declaration.module} has a forbidden context path: ${path}.`,
-            "Declare a canonical repository source path.",
-          ),
-        ]),
-    ...(declaration.context.indexOf(path) < index
-      ? [
-          issue(
-            "duplicate-context",
-            `${declaration.module} repeats context path ${path}.`,
-            "Declare each context path once.",
-          ),
-        ]
-      : []),
+const issueIf = (
+  bad: boolean,
+  ...args: Parameters<typeof issue>
+): PerFileFinding[] => (bad ? [issue(...args)] : []);
+
+const contextIssues = (declaration: VerificationModule): PerFileFinding[] => {
+  const first = claimUnique<string>();
+  return declaration.context.flatMap((path) => [
+    ...issueIf(
+      !isReviewSourcePath(path),
+      "review-context",
+      `${declaration.module} has a forbidden context path: ${path}.`,
+      "Declare a canonical repository source path.",
+    ),
+    ...issueIf(
+      !first(path),
+      "duplicate-context",
+      `${declaration.module} repeats context path ${path}.`,
+      "Declare each context path once.",
+    ),
   ]);
+};
 
 const witnessIssues = (
   module: string,
@@ -64,27 +68,21 @@ const witnessIssues = (
 
 const controlIssues = (declaration: VerificationModule): PerFileFinding[] => {
   if (declaration.kind === "helper") return [];
-  const names = declaration.controls.map((control) => control.name);
+  const first = claimUnique<string>();
   return [
-    ...(declaration.controls.length === 0
-      ? [
-          issue(
-            "missing-control",
-            `${declaration.module} has no negative control.`,
-            "Declare a corruption that produces a real counterexample.",
-          ),
-        ]
-      : []),
-    ...declaration.controls.flatMap((control, index) => [
-      ...(control.name.trim() === "" || names.indexOf(control.name) < index
-        ? [
-            issue(
-              "control-name",
-              `${declaration.module} has an empty or repeated control name.`,
-              "Give each control a distinct failure name.",
-            ),
-          ]
-        : []),
+    ...issueIf(
+      declaration.controls.length === 0,
+      "missing-control",
+      `${declaration.module} has no negative control.`,
+      "Declare a corruption that produces a real counterexample.",
+    ),
+    ...declaration.controls.flatMap((control) => [
+      ...issueIf(
+        control.name.trim() === "" || !first(control.name),
+        "control-name",
+        `${declaration.module} has an empty or repeated control name.`,
+        "Give each control a distinct failure name.",
+      ),
       ...witnessIssues(declaration.module, control),
     ]),
   ];
@@ -92,76 +90,64 @@ const controlIssues = (declaration: VerificationModule): PerFileFinding[] => {
 
 const declarationIssues = (
   declaration: VerificationModule,
-): PerFileFinding[] => [
-  ...contextIssues(declaration),
-  ...controlIssues(declaration),
-  ...(declaration.module === TRANSLATOR
-    ? [
-        issue(
-          "reserved-module",
-          `${TRANSLATOR} is reserved for the translator checks.`,
-          "Choose a different module name.",
-        ),
-      ]
-    : []),
-  ...(/^[\p{L}_][\p{L}\p{M}\p{N}_]*$/u.test(declaration.module)
-    ? []
-    : [
-        issue(
-          "module-name",
-          `Invalid module name: ${declaration.module}.`,
-          "Use a TLA module identifier.",
-        ),
-      ]),
-];
+): PerFileFinding[] => {
+  const { module, kind } = declaration;
+  return [
+    ...contextIssues(declaration),
+    ...controlIssues(declaration),
+    ...issueIf(
+      module === TRANSLATOR,
+      "reserved-module",
+      `${TRANSLATOR} is reserved for the translator checks.`,
+      "Choose a different module name.",
+    ),
+    ...issueIf(
+      !(kind === "helper" && module === "ModelRules") && !isIdentifier(module),
+      "module-name",
+      `Invalid module name: ${module}.`,
+      "Start with an ASCII letter. Avoid reserved names.",
+    ),
+  ];
+};
 
 /** Check declared inputs before a checker or a review can trust the inventory. */
 export const findRegistryIssues = (
   declarations: readonly VerificationModule[],
   files: readonly string[],
 ): PerFileFinding[] => {
-  const names = declarations.map((declaration) => declaration.module);
-  const declared = new Set(names);
+  const first = claimUnique<string>();
+  const declared = new Set(
+    declarations.map(({ module }) => `verification/${module}.tla`),
+  );
   const selected = new Set(
-    files.map((file) => relative(Deno.cwd(), resolve(file))),
+    files.map((file) => rel(resolve(projectRoot, file))),
   );
   return [
-    ...declarations.flatMap((declaration, index) => {
+    ...declarations.flatMap((declaration) => {
       const name = declaration.module;
       return [
         ...declarationIssues(declaration),
-        ...(names.indexOf(name) < index
-          ? [
-              issue(
-                "duplicate-module",
-                `Module ${name} is declared twice.`,
-                "Keep one declaration per module.",
-              ),
-            ]
-          : []),
-        ...(selected.has(`verification/${name}.tla`)
-          ? []
-          : [
-              issue(
-                "missing-module",
-                `Module ${name} has no source file.`,
-                "Add its maintained source or remove the declaration.",
-              ),
-            ]),
+        ...issueIf(
+          !first(name),
+          "duplicate-module",
+          `Module ${name} is declared twice.`,
+          "Keep one declaration per module.",
+        ),
+        ...issueIf(
+          !selected.has(`verification/${name}.tla`),
+          "missing-module",
+          `Module ${name} has no source file.`,
+          "Add its maintained source or remove the declaration.",
+        ),
       ];
     }),
-    ...[...selected].flatMap((file) => {
-      const name = basename(file, ".tla");
-      return !declared.has(name) || file !== `verification/${name}.tla`
-        ? [
-            issue(
-              "unregistered-module",
-              `${file} has no declaration.`,
-              "Declare the maintained module as a model or helper.",
-            ),
-          ]
-        : [];
-    }),
+    ...[...selected.difference(declared)].map((file) =>
+      issue(
+        "unregistered-module",
+        `${file} has no declaration.`,
+        "Declare the maintained module as a model or helper.",
+      ),
+    ),
   ];
 };
 

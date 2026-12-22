@@ -24,8 +24,6 @@ type KitCommand =
   | readonly ["detach", Id, Id, 0, false]
   | readonly [ItemEndpointAction, Id, 0, 0, false];
 
-const SKU: readonly ["", "A", "B", "C"] = ["", "A", "B", "C"];
-
 const prepare = () => prepareStockItems(["bulk", "bulk", "unit"]);
 
 const edge = (row?: {
@@ -54,28 +52,33 @@ const EDGE_PAIRS = {
 
 /** Read all three items and all six directed edges straight from the tables,
  *  so no join hides an orphan or an illegal cycle. */
-const stored = linkSnapshot(allKitLinksQuery())(
-  (fixture: StockItems, items) => {
-    const [links] = items.rows;
-    const edges = mapValues(EDGE_PAIRS, ([parentId, accessoryId]) =>
-      edge(
-        findLinkPair(
-          links,
-          "parentItemId",
-          "accessoryItemId",
-          fixture.itemId(parentId),
-          fixture.itemId(accessoryId),
-        ),
+const read = linkSnapshot(allKitLinksQuery());
+
+const stored = async (fixture: StockItems) => {
+  const {
+    revision,
+    rows: [links],
+    snapshot,
+    stateOf,
+  } = await read(fixture);
+  const edges = mapValues(EDGE_PAIRS, ([parentId, accessoryId]) =>
+    edge(
+      findLinkPair(
+        links,
+        "parentItemId",
+        "accessoryItemId",
+        fixture.itemId(parentId),
+        fixture.itemId(accessoryId),
       ),
-    );
-    return {
-      C: items.stateOf(3),
-      count: links.length,
-      cRevision: items.revision(3),
-      ...edges,
-    };
-  },
-);
+    ),
+  );
+  return snapshot({
+    C: stateOf(3),
+    count: links.length,
+    cRevision: revision(3),
+    ...edges,
+  });
+};
 
 const send = async (
   fixture: StockItems,
@@ -103,7 +106,7 @@ const send = async (
       return sendItemEndpoint(
         action,
         parentId,
-        SKU[parent],
+        fixture.sku(parent),
         fixture.home,
         revision(parent),
       );

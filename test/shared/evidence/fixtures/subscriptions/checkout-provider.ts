@@ -17,8 +17,8 @@ import {
   SubscriptionStatusSchema,
 } from "#shared/subscriptions/plan.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
+import { roundedRatio } from "#test/shared/rounded-ratio.ts";
 import { intentOf, item } from "./checkout-admission.ts";
-import { expectedCharge } from "./checkout-facts.ts";
 
 type CheckoutReply = {
   invoiceId?: string;
@@ -60,6 +60,13 @@ const policies: readonly TaxPolicy[] = [
   { mode: "add_to_total", rateBasisPoints: 0 },
   { mode: "calculate_from_total", rateBasisPoints: 10000 },
 ];
+
+export const expectedCharge = (net: number, policy: TaxPolicy): number =>
+  policy.mode === "add_to_total"
+    ? net +
+      Number(roundedRatio(BigInt(net) * BigInt(policy.rateBasisPoints), 10000n))
+    : net;
+
 export const checkoutCases = (): CheckoutCase[] =>
   dates
     .flatMap(([now, interval, next]) =>

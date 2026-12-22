@@ -1,42 +1,45 @@
 /** Run exported production rejected-session and placeholder completion tails. */
+import { assertEquals } from "@std/assert";
 import { mapSequential, range } from "#fp";
 import {
   isSessionRejection,
   type MalformedRejection,
   validatedPaymentSession,
 } from "#payment/validated-session.ts";
+import { recordCell } from "#scripts/fp.ts";
 import {
   CHECKOUT_SESSION,
-  type CheckoutProbe,
   checkoutMetadata,
   checkoutPublicKey,
-  checkoutReadback,
   checkoutReference,
   checkoutStart,
   seedCheckout,
-  withCheckoutProvider,
+  withCheckoutReplies,
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
 import {
   MODEL_TIME,
+  providerSubscription,
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
+  SUBSCRIPTION_NODE_OF,
   type SubscriptionStart,
   SubscriptionStatusSchema,
 } from "#shared/subscriptions/plan.ts";
 import {
-  type CheckoutAttemptResult,
+  atCancellation,
   type CheckoutCase,
   checkoutPasses,
-  configureCheckoutAttempt,
+  checkoutReadback,
   executeCheckoutAttempt,
   removeCheckoutAnchor,
   seedCheckoutDisposition,
 } from "./cancellation-checkout-attempt.ts";
-import type { CancellationFacts } from "./cancellation-facts.ts";
-import { cancellationRefusalCases } from "./cancellation-support.ts";
-import { stubInvoiceRead } from "./renewal-observations.ts";
+import {
+  cancellationRefusalCases,
+  stubInvoiceRead,
+} from "./renewal-observations.ts";
 
 const isMalformedCharge = (
   result: ReturnType<typeof validatedPaymentSession>,
@@ -68,97 +71,130 @@ const checkoutRejection = (
   );
 };
 
-type CheckoutDelivery<Result> = {
-  sample: CheckoutCase;
-  start: SubscriptionStart;
-  rejection: MalformedRejection;
-  onAttempt: (fact: CancellationFacts["checkouts"][number]) => Promise<Result>;
+/** Observe every provider target, including earlier attempts on the same checkout. */
+const checkoutProvider = (sample: CheckoutCase, start: SubscriptionStart) => {
+  const probe = recordCell({
+    cancels: 0,
+    confirmed: SUBSCRIPTION_NODE_OF[start.status] === "ended",
+    endOrder: 0,
+    heldAtCancel: 0,
+    observed: start.status,
+    order: 0,
+    planAtCancel: 0,
+    reads: 0,
+    refundBeforeEnd: 0,
+    refundOrder: 0,
+    refundReference: "",
+    refunds: 0,
+    retry: false,
+  });
+  const reply = (id: string, refused: boolean | undefined) => {
+    assertEquals(id, start.id);
+    const current = probe.get();
+    if (current.retry || refused)
+      return (
+        sample.refusal ??
+        ({ reason: "rejected_request", status: "invalid" } as const)
+      );
+    const status = sample.end ?? "canceled";
+    const ended =
+      SUBSCRIPTION_NODE_OF[status] === "ended" && !current.confirmed;
+    probe.patch({
+      observed: status,
+      ...(ended
+        ? {
+            confirmed: true,
+            endOrder: current.order + 1,
+            order: current.order + 1,
+          }
+        : {}),
+    });
+    return {
+      resource: providerSubscription({ ...start, id, status }),
+      status: "found" as const,
+    };
+  };
+  const replies = {
+    cancel: async (id: string) => {
+      const stored = await atCancellation(start.id);
+      probe.patch(({ cancels, order }) => ({
+        ...stored,
+        cancels: cancels + 1,
+        order: order + 1,
+      }));
+      return reply(id, sample.cancelRefused);
+    },
+    read: (id: string) => {
+      probe.patch(({ reads, order }) => ({
+        order: order + 1,
+        reads: reads + 1,
+      }));
+      return Promise.resolve(reply(id, sample.readRefused));
+    },
+    refund: (refundReference: string) => {
+      probe.patch(({ confirmed, order, refundBeforeEnd, refunds }) => ({
+        order: order + 1,
+        refundBeforeEnd: refundBeforeEnd + Number(!confirmed),
+        refundOrder: order + 1,
+        refundReference,
+        refunds: refunds + 1,
+      }));
+      return true;
+    },
+    refunds: () => probe.get().refunds,
+  };
+  return { probe, replies };
 };
 
-const deliverCheckoutAttempts = async <Result>(
-  delivery: CheckoutDelivery<Result>,
-  probe: CheckoutProbe,
-): Promise<Result[]> => {
-  const { sample, rejection, onAttempt } = delivery;
-  using invoices = stubInvoiceRead("missing", []);
-  return await mapSequential(async (attempt: number) => {
-    configureCheckoutAttempt(sample, attempt, probe);
-    const entrypoint =
-      sample.placeholder && attempt === 2 ? "placeholder" : "rejected";
-    const result = await executeCheckoutAttempt(
-      sample,
-      attempt,
-      rejection,
-      entrypoint,
-    );
-    const fact = await factFor(
-      delivery,
-      attempt,
-      entrypoint,
-      probe,
-      result,
-      invoices.calls.length,
-    );
-    const observed = await onAttempt(fact);
-    await removeCheckoutAnchor(sample, attempt);
-    return observed;
-  })(range(1, checkoutPasses(sample) + 1));
-};
-
-export const observeCheckoutCase = <Result>(
+export const observeCheckoutCase = <Projection>(
   sample: CheckoutCase,
   publicKey: string,
-  onAttempt: (fact: CancellationFacts["checkouts"][number]) => Promise<Result>,
-): Promise<Result[]> =>
+  readProjection?: () => Promise<Projection>,
+) =>
   withSubscriptionDb(async () => {
     await seedCheckout(publicKey);
     await seedCheckoutDisposition(sample);
     const start = sample.observedStart ?? checkoutStart(sample.start);
     const rejection = checkoutRejection(sample, start);
-    return withCheckoutProvider(start, (probe) =>
-      deliverCheckoutAttempts({ onAttempt, rejection, sample, start }, probe),
+    const { probe, replies } = checkoutProvider(sample, start);
+    using invoices = stubInvoiceRead("missing", []);
+    const deliver = async (attempt: number) => {
+      probe.patch({
+        retry:
+          attempt === 1 &&
+          Boolean(
+            sample.retry ||
+              sample.placeholder ||
+              sample.protected === "anchorless",
+          ),
+      });
+      const entrypoint =
+        sample.placeholder && attempt === 2 ? "placeholder" : "rejected";
+      const result = await executeCheckoutAttempt(
+        sample,
+        attempt,
+        rejection,
+        entrypoint,
+      );
+      const observed = {
+        attempt,
+        entrypoint,
+        invoiceReads: invoices.calls.length,
+        probe: probe.get(),
+        projection: await readProjection?.(),
+        rejection,
+        result,
+        scenario: sample.scenario,
+        start,
+        stored: await checkoutReadback(),
+      };
+      await removeCheckoutAnchor(sample, attempt);
+      return observed;
+    };
+    return await withCheckoutReplies(replies, () =>
+      mapSequential(deliver)(range(1, checkoutPasses(sample) + 1)),
     );
   });
-
-const factFor = async (
-  { sample, start, rejection }: CheckoutDelivery<unknown>,
-  attempt: number,
-  entrypoint: string,
-  probeCell: CheckoutProbe,
-  { threw, refunded }: CheckoutAttemptResult,
-  invoiceReads: number,
-): Promise<CancellationFacts["checkouts"][number]> => {
-  const probe = probeCell.get();
-  return {
-    ...(await checkoutReadback(start)),
-    attempt,
-    cancelIdentityKept: probe.cancelIdentityKept,
-    cancels: probe.cancels,
-    chargeNamed: rejection.refundable,
-    confirmed: probe.confirmed,
-    endOrder: probe.endOrder,
-    entrypoint,
-    heldAtCancel: probe.heldAtCancel,
-    invoiceReads,
-    observed: probe.providerStatus,
-    paymentReference: rejection.paymentReference,
-    planAtCancel: probe.planAtCancel,
-    readIdentityKept: probe.readIdentityKept,
-    readRequestId: probe.readRequestId,
-    reads: probe.reads,
-    refundBeforeEnd: probe.refundBeforeEnd,
-    refunded,
-    refundOrder: probe.refundOrder,
-    refundReference: probe.refundReference,
-    refunds: probe.refunds,
-    requestId: probe.requestId,
-    scenario: sample.scenario,
-    sessionId: rejection.sessionId,
-    start: start.status,
-    subscriptionId: start.id,
-    threw,
-  };
-};
 
 const CHECKOUT_CASES: readonly CheckoutCase[] = [
   { retry: true, scenario: "retry" },
@@ -189,12 +225,10 @@ const CHECKOUT_CASES: readonly CheckoutCase[] = [
   })),
 ];
 
-export const checkoutFacts = async (): Promise<
-  CancellationFacts["checkouts"]
-> => {
+export const checkoutFacts = async () => {
   const publicKey = await checkoutPublicKey();
   const results = await mapSequential((sample: CheckoutCase) =>
-    observeCheckoutCase(sample, publicKey, (fact) => Promise.resolve(fact)),
+    observeCheckoutCase(sample, publicKey),
   )(CHECKOUT_CASES);
   return results.flat();
 };

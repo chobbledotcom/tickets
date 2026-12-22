@@ -1,10 +1,15 @@
 /** A booking with two tickets and one question per ticket. Ticket zero stays
  * booked. Ticket one can leave the order and return with a different answer. */
+import { pick } from "@std/collections/pick";
 import { encrypt } from "#crypto/encryption.ts";
 import { generateKeyPair, importPrivateKey } from "#crypto/hybrid.ts";
 import { execute, executeBatch, queryAll, requireOne } from "#db/client.ts";
 import { readPage } from "#db/fill-together.ts";
-import { getBookedLineAnswers } from "#db/questions/attendee-answers/at-booking.ts";
+import {
+  type BookedLineAnswer,
+  openBookedLineAnswers,
+  sealedLineAnswersPart,
+} from "#db/questions/attendee-answers/at-booking.ts";
 import {
   countHiddenLineAnswers,
   deleteHiddenLineAnswers,
@@ -78,26 +83,22 @@ export const seedTicketAnswers = async () => {
 
   const key = await importPrivateKey(privateKey);
   const readKey = () => Promise.resolve(key);
+  const detail = (row: BookedLineAnswer) =>
+    pick(row, ["answer", "answerAtBooking", "hidden", "stringId", "unit"]);
   const page = async () => {
-    const { counts } = await readPage({
+    const { allRows, counts, hiddenRows } = await readPage({
+      allRows: sealedLineAnswersPart(attendeeId, "all"),
       counts: countHiddenLineAnswers([attendeeId]),
+      hiddenRows: sealedLineAnswersPart(attendeeId, "hidden"),
     });
-    const answers = async (scope: "booked" | "hidden") => {
-      const rows = await getBookedLineAnswers(attendeeId, readKey, scope);
-      return rows.map(
-        ({ answer, answerAtBooking, hidden, stringId, unit }) => ({
-          answer,
-          answerAtBooking,
-          hidden,
-          stringId,
-          unit,
-        }),
-      );
-    };
+    const [all, hidden] = await Promise.all([
+      openBookedLineAnswers(allRows, readKey),
+      openBookedLineAnswers(hiddenRows, readKey),
+    ]);
     return {
-      booked: await answers("booked"),
+      booked: all.filter((row) => !row.hidden).map(detail),
       counts,
-      hidden: await answers("hidden"),
+      hidden: hidden.map(detail),
     };
   };
 

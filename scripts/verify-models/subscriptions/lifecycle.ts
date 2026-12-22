@@ -50,7 +50,7 @@ const changedMove = (scenario: string, patch: Partial<Move>) => async () => {
       moves,
       (move) => move.scenario === scenario,
       `Missing lifecycle move: ${scenario}`,
-      (move) => ({ ...move, ...patch }),
+      patch,
     ),
   );
 };

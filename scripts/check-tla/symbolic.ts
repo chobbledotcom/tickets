@@ -1,11 +1,13 @@
-import { resolve } from "node:path";
+import { resolve } from "@std/path";
 import ts from "typescript";
+import * as v from "valibot";
 import {
   fileFindingLines,
   type PerFileFinding,
 } from "#scripts/check-runner.ts";
 import { claimUnique, collectItems, walkReachable } from "#scripts/fp.ts";
 import { projectRoot, rel } from "#scripts/project-root.ts";
+import { readJsonOrThrow } from "#scripts/read-json.ts";
 import { aliasPaths } from "#scripts/unread-fields/aliases.ts";
 import {
   answered,
@@ -14,8 +16,7 @@ import {
   serviceHost,
 } from "#scripts/unread-fields/host.ts";
 import { remembered } from "#shared/remembered.ts";
-import config from "../../deno.json" with { type: "json" };
-import { calleeOf, erasesType, operandOf, receiverOf } from "./operands.ts";
+import { calleeOf, constant, receiverOf, unsafeUse } from "./operands.ts";
 
 /** Only the translator can declare this unique symbol. Its identity survives
  * imports, generic calls, mapped fields and a local name for a condition. */
@@ -93,7 +94,7 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
       base.getProperties().some((field) => field.escapedName === key)
     );
   });
-  const symbolic = (value: ts.Expression) =>
+  const symbolic = (value: ts.Node) =>
     symbolicType(checker.getTypeAtLocation(value));
 
   /** A native call can consume a condition through a record, an array or a
@@ -111,8 +112,9 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
       .getProperties()
       .some(
         (field) =>
-          (field.flags & ts.SymbolFlags.Property) !== 0 &&
-          visit(checker.getTypeOfSymbolAtLocation(field, translator)),
+          (field.flags &
+            (ts.SymbolFlags.Property | ts.SymbolFlags.GetAccessor)) !==
+            0 && visit(checker.getTypeOfSymbolAtLocation(field, translator)),
       );
   };
   const carries = remembered((root: ts.Type) => {
@@ -129,49 +131,68 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
   });
   const holds = (node: ts.Node) => carries(checker.getTypeAtLocation(node));
 
-  /** Inspect the declaration before inference. A caller can substitute a
-   * condition for T, but a generic body still sees only T. */
-  const typedInput = (declaration: ts.SignatureDeclaration, index: number) => {
-    // A signature alone cannot prove that a predicate is not Boolean in disguise.
+  // A second symbolic field cannot vouch for a sibling that lost its type.
+  const loses = (value: ts.Node, target: ts.Node) => {
+    const input = checker.getTypeAtLocation(value);
+    if (!carries(input)) return false;
+    const output = checker.getTypeAtLocation(target);
+    if (symbolicType(input)) return !symbolicType(output);
+    const source = input.getNumberIndexType() ?? input;
+    const dest = output.getNumberIndexType() ?? output;
+    return !carries(dest) || !checker.isTypeAssignableTo(dest, source);
+  };
+  const identity = (fn: ts.SignatureDeclaration) => {
     if (
-      ts.isFunctionTypeNode(declaration) &&
-      declaration.type.kind !== ts.SyntaxKind.VoidKeyword &&
-      !holds(declaration.type)
+      !ts.isArrowFunction(fn) ||
+      !fn.typeParameters ||
+      fn.parameters.length !== 1
     )
       return false;
-    const parameter =
-      declaration.parameters[index] ?? declaration.parameters.at(-1);
-    if (
-      parameter &&
-      ts.isArrowFunction(declaration) &&
-      declaration.parameters.length === 1 &&
-      declaration.typeParameters &&
-      ts.isIdentifier(declaration.body) &&
-      ts.isIdentifier(parameter.name) &&
-      declaration.body.text === parameter.name.text &&
-      parameter.type &&
-      parameter.type.getText() === declaration.typeParameters[0]?.name.text
-    ) {
-      return true;
-    }
+    const parameter = fn.parameters[0]!;
+    const type = fn.typeParameters[0]!.name.text;
     return (
-      parameter !== undefined &&
-      (index < declaration.parameters.length || !!parameter.dotDotDotToken) &&
-      holds(parameter)
+      ts.isIdentifier(fn.body) &&
+      ts.isIdentifier(parameter.name) &&
+      fn.body.text === parameter.name.text &&
+      parameter.type?.getText() === type &&
+      (!fn.type || fn.type.getText() === type)
     );
   };
 
-  const typedMapper = (callback: ts.Expression) =>
-    checker
-      .getTypeAtLocation(callback)
-      .getCallSignatures()
-      .some((signature) => {
-        const declaration = signature.getDeclaration();
+  // A helper must have a checked body. Only parameters of such helpers can
+  // call a callback through its signature. Check the actual callback below.
+  const checked = (fn: ts.SignatureDeclaration) =>
+    ts.isArrowFunction(fn) ||
+    ts.isFunctionExpression(fn) ||
+    (ts.isFunctionDeclaration(fn) && !!fn.body) ||
+    (ts.isFunctionTypeNode(fn) && ts.isParameter(fn.parent) && holds(fn.type));
+
+  const typedCallback = (callback: ts.Expression, input?: ts.Type) => {
+    const signatures = checker.getTypeAtLocation(callback).getCallSignatures();
+    if (signatures.length !== 1) return false;
+    const fn = signatures[0]!.getDeclaration();
+    if (identity(fn)) return true;
+    if (!checked(fn)) return false;
+    const expected = checker
+      .getContextualType(callback)
+      ?.getCallSignatures()[0];
+    return fn.parameters.every((parameter, index) => {
+      if (!holds(parameter)) return false;
+      if (input)
         return (
-          declaration !== undefined &&
-          (declaration.parameters.length === 0 || typedInput(declaration, 0))
+          index === 0 &&
+          checker.isTypeAssignableTo(
+            checker.getTypeAtLocation(parameter),
+            input,
+          )
         );
-      });
+      const slot = expected?.parameters[index];
+      if (!slot) return false;
+      const actual = checker.getTypeAtLocation(parameter);
+      const required = checker.getTypeOfSymbolAtLocation(slot, callback);
+      return checker.isTypeAssignableTo(actual, required);
+    });
+  };
 
   const fp = resolve(projectRoot, "src/fp.ts");
   const fpMap = (declaration: ts.SignatureDeclaration) =>
@@ -179,39 +200,47 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
     ts.isVariableDeclaration(declaration.parent) &&
     transforms.includes(declaration.parent.name.getText());
 
-  const arrayCall = (
-    method: string,
-    args: readonly ts.Expression[],
-    symbolicItems: boolean,
+  const checkedMap = (
+    callee: ts.Expression,
+    factory: ts.ArrowFunction,
+    item: ts.Type,
   ) => {
-    if (transforms.includes(method)) {
-      return args.length === 1 && (!symbolicItems || typedMapper(args[0]!));
-    }
+    const binding = checker.getSymbolAtLocation(callee)?.valueDeclaration;
+    const make =
+      binding && ts.isVariableDeclaration(binding)
+        ? constant(binding) && binding.initializer
+        : callee;
     return (
-      method === "concat" ||
-      (["slice", "at", "flat", "toReversed"].includes(method) &&
-        !args.some(holds))
+      !!make &&
+      ts.isCallExpression(make) &&
+      checker.getResolvedSignature(make)?.getDeclaration() === factory &&
+      typedCallback(make.arguments[0]!, item)
     );
   };
 
-  // The translator inspects the private key, columns and relation owners.
-  const inspectsMetadata = (
+  const arrayCall = (
+    node: ts.CallExpression | ts.NewExpression,
     method: string,
-    callback: ts.Expression | undefined,
-  ) =>
-    ["hasOwn", "keys", "fromEntries"].includes(method) ||
-    (method === "every" &&
-      !!callback &&
-      typedMapper(callback) &&
-      !holds(callback));
+    receiver: ts.Expression,
+  ) => {
+    const args = node.arguments!;
+    const item = checker.getTypeAtLocation(receiver).getNumberIndexType();
+    if (transforms.includes(method))
+      return (
+        args.length === 1 &&
+        (!item || !carries(item) || typedCallback(args[0]!, item))
+      );
+    if (method === "concat") return holds(node);
+    return (
+      ["slice", "at", "flat", "toReversed"].includes(method) &&
+      !args.some(holds)
+    );
+  };
 
-  /** Only these structural library calls preserve the values. A map must
-   * also preserve the type of each input at the callback boundary. */
   const libraryCall = (
+    node: ts.CallExpression | ts.NewExpression,
     declaration: ts.SignatureDeclaration,
-    args: readonly ts.Expression[],
-    symbolicItems: boolean,
-    internal: boolean,
+    receiver: ts.Expression | undefined,
   ) => {
     if (
       !ts.isMethodSignature(declaration) ||
@@ -220,96 +249,106 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
       return false;
     const method = declaration.name.getText();
     const owner = declaration.parent.name.text;
-    if (internal && inspectsMetadata(method, args[0])) return true;
+    const args = node.arguments!;
     if (owner === "ObjectConstructor")
-      return ["values", "entries"].includes(method) && !args.some(symbolic);
+      return (
+        ["values", "entries"].includes(method) &&
+        !args.some(symbolic) &&
+        holds(node)
+      );
     return (
+      !!receiver &&
       ["Array", "ReadonlyArray"].includes(owner) &&
-      arrayCall(method, args, symbolicItems)
+      arrayCall(node, method, receiver)
     );
   };
 
-  const checkedMap = (callee: ts.Expression, factory: ts.ArrowFunction) => {
-    const binding = checker.getSymbolAtLocation(callee)?.valueDeclaration;
-    const make =
-      binding && ts.isVariableDeclaration(binding)
-        ? binding.initializer
-        : callee;
-    return (
-      !!make &&
-      ts.isCallExpression(make) &&
-      checker.getResolvedSignature(make)?.getDeclaration() === factory &&
-      typedMapper(make.arguments[0]!)
-    );
+  const callable = (arg: ts.Node) =>
+    checker.getTypeAtLocation(arg).getCallSignatures().length > 0;
+  const scalarRest = (rest: ts.Type) =>
+    checker.isArrayType(rest) && symbolicType(rest.getNumberIndexType()!);
+  const unsafeArgument = (
+    arg: ts.Expression,
+    parameter?: ts.ParameterDeclaration,
+  ) => {
+    if (!parameter || !holds(parameter)) return true;
+    if (parameter.dotDotDotToken)
+      return !scalarRest(checker.getTypeAtLocation(parameter));
+    if (callable(arg)) return !typedCallback(arg);
+    return loses(arg, parameter);
   };
 
   const unsafeHelper = (
-    declaration: ts.SignatureDeclaration,
-    args: readonly ts.Expression[],
+    fn: ts.SignatureDeclaration,
     callee: ts.Expression,
-    symbolicItems: boolean,
-    internal: boolean,
+    args: readonly ts.Expression[],
   ) => {
-    if (program.isSourceFileDefaultLibrary(declaration.getSourceFile()))
-      return !libraryCall(declaration, args, symbolicItems, internal);
-    if (internal) return args.some(symbolic);
-    if (symbolicItems) return true;
-    if (fpMap(declaration)) return false;
-    if (ts.isArrowFunction(declaration.parent) && fpMap(declaration.parent))
-      return !checkedMap(callee, declaration.parent);
-    return args.some(
-      (arg, index) => holds(arg) && !typedInput(declaration, index),
+    if (fpMap(fn)) return false;
+    if (ts.isArrowFunction(fn.parent) && fpMap(fn.parent)) {
+      const item = checker.getTypeAtLocation(args[0]!).getNumberIndexType();
+      return !item || !checkedMap(callee, fn.parent, item);
+    }
+    return (
+      !checked(fn) ||
+      args.some(
+        (arg, index) =>
+          holds(arg) &&
+          unsafeArgument(arg, fn.parameters[index] ?? fn.parameters.at(-1)),
+      )
     );
   };
 
-  const hasSymbolicItems = (receiver: ts.Expression | undefined) => {
-    const item =
-      receiver && checker.getTypeAtLocation(receiver).getNumberIndexType();
-    return item !== undefined && carries(item);
+  const unsafeCallback = (arg: ts.Expression) =>
+    callable(arg) && !typedCallback(arg);
+
+  const inspectable = (
+    fn: ts.SignatureDeclaration | undefined,
+  ): fn is ts.SignatureDeclaration =>
+    !!fn && !(fn.type && ts.isTypePredicateNode(fn.type));
+
+  const unsafeTarget = (
+    fn: ts.SignatureDeclaration,
+    node: ts.CallExpression | ts.NewExpression,
+    callee: ts.Expression,
+    receiver: ts.Expression | undefined,
+    args: readonly ts.Expression[],
+  ) => {
+    if (identity(fn)) return !holds(node);
+    if (program.isSourceFileDefaultLibrary(fn.getSourceFile()))
+      return !libraryCall(node, fn, receiver);
+    if (receiver && holds(receiver)) return true;
+    return unsafeHelper(fn, callee, args);
   };
   const unsafeCall = (node: ts.CallExpression | ts.NewExpression): boolean => {
-    const declaration = checker.getResolvedSignature(node)?.getDeclaration();
-    if (declaration?.getSourceFile() === translator) return false;
+    const fn = checker.getResolvedSignature(node)?.getDeclaration();
     const args = node.arguments ?? [];
     const callee = calleeOf(node);
     const receiver = receiverOf(callee);
+    if (fn?.getSourceFile() === translator) return args.some(unsafeCallback);
     if (receiver && symbolic(receiver)) return true;
-    const symbolicItems = hasSymbolicItems(receiver);
-    if (!symbolicItems && !args.some(holds)) return false;
-    if (
-      !declaration ||
-      (declaration.type && ts.isTypePredicateNode(declaration.type))
-    )
-      return true;
-    return unsafeHelper(
-      declaration,
-      args,
-      callee,
-      symbolicItems,
-      node.getSourceFile() === translator,
-    );
+    if (!(receiver && holds(receiver)) && !args.some(holds)) return false;
+    return !inspectable(fn) || unsafeTarget(fn, node, callee, receiver, args);
   };
 
-  const unsafeOperator = (node: ts.BinaryExpression) => {
-    const op = node.operatorToken.kind;
-    if (op === ts.SyntaxKind.EqualsToken)
-      return holds(node.right) && !holds(node.left);
-    return (
-      op !== ts.SyntaxKind.CommaToken &&
-      (symbolic(node.left) || symbolic(node.right))
-    );
-  };
-  const unsafeType = (node: ts.Node) =>
-    ts.isTypeOfExpression(node)
-      ? symbolic(node.expression)
-      : erasesType(node, holds);
   return (node: ts.Node): boolean => {
-    if (ts.isBinaryExpression(node)) return unsafeOperator(node);
-    if (ts.isCallExpression(node) || ts.isNewExpression(node))
-      return unsafeCall(node);
-    if (node.getSourceFile() !== translator && unsafeType(node)) return true;
-    const operand = operandOf(node);
-    return operand !== undefined && symbolic(operand);
+    const internal = node.getSourceFile() === translator;
+    if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+      if (!internal) return unsafeCall(node);
+      return (
+        node.arguments?.some(symbolic) === true &&
+        checker
+          .getResolvedSignature(node)
+          ?.getDeclaration()
+          ?.getSourceFile() !== translator
+      );
+    }
+    return unsafeUse(
+      node,
+      internal ? symbolic : holds,
+      symbolic,
+      loses,
+      internal,
+    );
   };
 };
 
@@ -334,6 +373,13 @@ const issuesIn = (
 
 /** Read model types without import or execution of the producers. */
 export const symbolicFindings = async (files: string[]): Promise<string[]> => {
+  const config = await readJsonOrThrow(
+    resolve(projectRoot, "deno.json"),
+    v.object({
+      compilerOptions: v.record(v.string(), v.unknown()),
+      imports: v.record(v.string(), v.string()),
+    }),
+  );
   const options = compilerOptions(
     projectRoot,
     aliasPaths(config.imports),

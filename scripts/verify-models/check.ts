@@ -1,43 +1,51 @@
-import { join } from "node:path";
+import { join } from "@std/path";
 import * as v from "valibot";
+import { tlaScalar } from "#scripts/verify-models/data.ts";
 import {
   CHECK_PHASES,
   type ControlEvidence,
   controlEvidence,
 } from "#scripts/verify-models/spec.ts";
+import { parseJson } from "#shared/validation/parse.ts";
 
 export type CheckerResult = {
   readonly code: number;
   readonly output: string;
 };
 
-const scalar = v.union([
-  v.boolean(),
-  v.string(),
-  v.pipe(
-    v.object({ "#bigint": v.pipe(v.string(), v.regex(/^-?\d+$/)) }),
-    v.transform((value) => Number(value["#bigint"])),
-    v.safeInteger(),
+const scalar = v.pipe(
+  v.union([
+    v.boolean(),
+    v.string(),
+    v.pipe(
+      v.strictObject({ "#bigint": v.pipe(v.string(), v.regex(/^-?\d+$/)) }),
+      v.transform((value) => Number(value["#bigint"])),
+    ),
+  ]),
+  tlaScalar,
+);
+const traceSchema = v.pipe(
+  v.object({
+    "#meta": v.object({ format: v.literal("ITF") }),
+    states: v.array(
+      v.objectWithRest(
+        { "#meta": v.object({ index: v.pipe(v.number(), v.safeInteger()) }) },
+        scalar,
+      ),
+    ),
+    vars: v.array(v.string()),
+  }),
+  v.check(({ vars, states }) =>
+    vars.every(
+      (key) =>
+        key !== "#meta" && states.every((state) => Object.hasOwn(state, key)),
+    ),
   ),
-]);
-const traceSchema = v.object({
-  "#meta": v.object({ format: v.literal("ITF") }),
-  states: v.array(v.looseObject({ "#meta": v.object({ index: v.number() }) })),
-  vars: v.array(v.string()),
-});
+);
 
 const readTrace = async (file: string, name: string) => {
   try {
-    const { vars, states } = v.parse(
-      traceSchema,
-      JSON.parse(await Deno.readTextFile(file)),
-    );
-    return states.map((state) => ({
-      index: state["#meta"].index,
-      values: Object.fromEntries(
-        vars.map((key) => [key, v.parse(scalar, state[key])]),
-      ),
-    }));
+    return parseJson(traceSchema, await Deno.readTextFile(file));
   } catch (cause) {
     throw new Error(`Cannot read the ITF trace for ${name}. Read ${file}.`, {
       cause,
@@ -71,14 +79,14 @@ export const requireCounterexample = async (
     );
   }
   const file = join(directory, "artifacts", "violation1.itf.json");
-  const states = await readTrace(file, name);
+  const { states, vars } = await readTrace(file, name);
   if (
     states.length !== length + 1 ||
-    !states.every((state, index) => state.index === index) ||
+    !states.every((state, index) => state["#meta"].index === index) ||
     !witnesses.some((expected) =>
       expected.every((pattern, index) =>
         Object.entries(pattern).every(
-          ([key, value]) => states[index]!.values[key] === value,
+          ([key, value]) => vars.includes(key) && states[index]![key] === value,
         ),
       ),
     )

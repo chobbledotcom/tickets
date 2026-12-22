@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { join } from "@std/path";
+import { ownValue } from "#scripts/fp.ts";
 import {
   conformanceChecks,
   prepareConformance,
@@ -25,7 +26,7 @@ export const MODEL_RUNNERS: Readonly<Record<string, string>> = {
 type ModelRun = { readonly model: string; readonly runner: string };
 
 export const runnerFor = (model: string): string =>
-  MODEL_RUNNERS[model] ?? DEFAULT_RUNNER;
+  ownValue(MODEL_RUNNERS, model) ?? DEFAULT_RUNNER;
 
 type VerificationCommand =
   | { kind: "list"; runs: ModelRun[] }

@@ -1,94 +1,153 @@
-/** Execute owner cancellation and the guarded SQL against real stored plans. */
+/** Owner cancellation and guarded writes against real stored plans. */
+import { stub } from "@std/testing/mock";
 import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { getSubscribedRowOrNull, statusWrite } from "#db/subscriptions.ts";
+import { type SubscribedRow, statusWrite } from "#db/subscriptions.ts";
 import { mapSequential } from "#fp";
+import type { ProviderRead } from "#payment/provider-read.ts";
+import { stateCell } from "#scripts/fp.ts";
 import {
+  outcomeOf,
+  paidInvoice,
+  providerSubscription,
   seedBooking,
+  seedBookingParents,
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { stripeApi } from "#shared/stripe.ts";
+import {
+  cancelOwnerSubscription,
+  type OwnerCancel,
+} from "#shared/subscriptions/cancellation.ts";
 import {
   SUBSCRIPTION_NODE_OF,
   type SubscriptionStatus,
   SubscriptionStatusSchema,
 } from "#shared/subscriptions/plan.ts";
-import type {
-  CancellationFacts,
-  CancellationTransfer,
-} from "./cancellation-facts.ts";
+import type { IdentityChange } from "./renewal-cases.ts";
 import {
-  invokeOwnerCancellation,
-  type OwnerAttemptResult,
-  type OwnerCase,
-  type OwnerProbe,
-  type OwnerSnapshot,
-  prepareOwnerSnapshot,
-  withOwnerProvider,
-} from "./cancellation-owner-fixture.ts";
-import { cancellationRefusalCases } from "./cancellation-support.ts";
+  cancellationRefusalCases,
+  changeIdentity,
+  storedRow,
+  WRITE_FAULT,
+  withSaleInsertFault,
+} from "./renewal-observations.ts";
 
 const statuses = SubscriptionStatusSchema.options;
-const lives = statuses.filter(
-  (status) => SUBSCRIPTION_NODE_OF[status] === "live",
-);
+const OWNER_START = {
+  amount: 600,
+  id: "sub_owner",
+  interval: "month",
+  listingId: 1,
+  status: "active",
+} as const;
 
-const ownerCase = (
-  sample: OwnerCase,
-): Promise<CancellationFacts["owners"][number]> =>
-  withSubscriptionDb(async () => {
-    const snapshot = await prepareOwnerSnapshot(sample);
-    return withOwnerProvider(sample, async (probe) => {
-      const result = await invokeOwnerCancellation(snapshot.row, sample);
-      return ownerReadback(sample, snapshot, probe, result);
-    });
-  });
+type OwnerCase = {
+  scenario: string;
+  status?: SubscriptionStatus;
+  cancelRefused?: boolean;
+  readRefused?: boolean;
+  invoiceRefused?: boolean;
+  noRenewals?: boolean;
+  refusal?: ProviderRead<never>;
+  ledgerFault?: boolean;
+  change?: IdentityChange;
+};
 
-const ownerReadback = async (
-  sample: OwnerCase,
-  snapshot: OwnerSnapshot,
-  probeCell: OwnerProbe,
-  result: OwnerAttemptResult,
-): Promise<CancellationFacts["owners"][number]> => {
-  const probe = probeCell.get();
-  const { row, before, storedId } = snapshot;
-  const { answer, threw } = result;
-  const after = requireValue(
-    await getSubscribedRowOrNull(storedId),
-    "Owner after row missing",
+const expectedOwnerFailure = (error: unknown, sample: OwnerCase): boolean => {
+  if (sample.ledgerFault) return String(error).includes(WRITE_FAULT);
+  return (
+    sample.change !== undefined &&
+    sample.change !== "status" &&
+    String(error).includes(
+      "NOT NULL constraint failed: listing_attendees.listing_id",
+    )
   );
-  const transfers = await queryAll<CancellationTransfer>(
-    sql`SELECT amount, kind, event_group AS eventGroup
-          FROM transfers ORDER BY event_group, kind`,
+};
+
+const cancel = async (sample: OwnerCase, row: SubscribedRow) => {
+  const refusal =
+    sample.refusal ??
+    ({ reason: "rejected_request", status: "invalid" } as const);
+  const observed = stateCell<SubscriptionStatus | "unread">("unread");
+  const reply = async (id: string, refused: boolean | undefined) => {
+    if (refused) return refusal;
+    const status = sample.status ?? "canceled";
+    observed.write(status);
+    return {
+      resource: providerSubscription({ ...OWNER_START, id, status }),
+      status: "found" as const,
+    };
+  };
+  using cancellation = stub(stripeApi, "cancelSubscription", (id) =>
+    reply(id, sample.cancelRefused),
   );
+  using read = stub(stripeApi, "readSubscription", (id) =>
+    reply(id, sample.readRefused),
+  );
+  const invoices = sample.noRenewals
+    ? []
+    : [paidInvoice("in_final_a"), paidInvoice("in_final_b")];
+  using paid = stub(stripeApi, "readPaidInvoices", () =>
+    Promise.resolve(
+      sample.invoiceRefused
+        ? refusal
+        : { resource: invoices, status: "found" as const },
+    ),
+  );
+  const run = () =>
+    outcomeOf<OwnerCancel | "threw">(
+      () => cancelOwnerSubscription(row),
+      [[(error) => expectedOwnerFailure(error, sample), "threw"]],
+    );
+  const answer = sample.ledgerFault
+    ? await withSaleInsertFault(run)
+    : await run();
+  const invoicesRead = paid.calls.length > 0 && !sample.invoiceRefused;
   return {
-    ...probe,
-    after: after.subscriptionStatus,
     answer,
-    attempt: 1,
-    attendeeId: after.attendeeId,
-    before: before.subscriptionStatus,
-    bookingId: after.id,
-    identityCurrent:
-      before.id === row.id &&
-      before.attendeeId === row.attendeeId &&
-      before.listingId === row.listingId &&
-      before.subscriptionId === row.subscriptionId,
-    listingId: after.listingId,
-    planKept:
-      after.attendeeId === before.attendeeId &&
-      after.listingId === before.listingId &&
-      after.recurringPrice === before.recurringPrice &&
-      after.recurringTax === before.recurringTax &&
-      after.subscriptionId === before.subscriptionId &&
-      after.recurringInterval === before.recurringInterval,
-    quantity: after.quantity,
-    scenario: sample.scenario,
-    subscriptionId: row.subscriptionId,
-    threw,
-    transfers,
+    cancellations: cancellation.calls.map(({ args }) => args[0]),
+    finalInvoices: invoicesRead ? invoices.length : 0,
+    invoicesRead,
+    invoiceTargets: paid.calls.map(({ args }) => args[0]),
+    observed: observed.get(),
+    reads: read.calls.map(({ args }) => args[0]),
   };
 };
+
+const ownerCase = (sample: OwnerCase) =>
+  withSubscriptionDb(async () => {
+    await seedBooking({
+      attendeeId: 1,
+      id: 1,
+      listingId: 1,
+      plan: { ...OWNER_START, tax: 0 },
+      quantity: 1,
+    });
+    const snapshot = await storedRow(1);
+    if (sample.change === "attendee" || sample.change === "listing")
+      await seedBookingParents(2, 2);
+    const id = sample.change
+      ? await changeIdentity(sample.change, snapshot)
+      : 1;
+    const before = await storedRow(id);
+    const result = await cancel(sample, snapshot);
+    const after = await storedRow(id);
+    const transfers = await queryAll<{
+      amount: number;
+      eventGroup: string;
+      kind: string;
+    }>(sql`SELECT amount, kind, event_group AS eventGroup
+          FROM transfers ORDER BY event_group, kind`);
+    return {
+      ...result,
+      after,
+      before,
+      scenario: sample.scenario,
+      snapshot,
+      transfers,
+    };
+  });
 
 const replacementChanges = [
   "attendee",
@@ -97,11 +156,11 @@ const replacementChanges = [
   "id",
 ] as const;
 
-/** The same replaced fences, with and without paid renewal invoices. */
+/** Exercise each identity check with and without a final payment. */
 const replacementCases = (noRenewals: boolean): OwnerCase[] =>
   replacementChanges.map((change) => ({
     change,
-    ...(noRenewals ? { noRenewals: true } : {}),
+    noRenewals,
     scenario: noRenewals
       ? `owner-no-renewals-replaced-${change}`
       : `owner-replaced-${change}`,
@@ -137,12 +196,7 @@ type GuardInput = {
 };
 
 /** A zero-row UPDATE is an observed refusal, not an exception. */
-const guardedWrite = async ({
-  id,
-  snapshot,
-  before,
-  target,
-}: GuardInput): Promise<CancellationFacts["writes"][number]> => {
+const guardedWrite = async ({ id, snapshot, before, target }: GuardInput) => {
   await seedBooking({
     attendeeId: 1,
     id,
@@ -156,19 +210,13 @@ const guardedWrite = async ({
     },
     quantity: 0,
   });
-  const row = requireValue(
-    await getSubscribedRowOrNull(id),
-    "Guard row missing",
-  );
+  const row = await storedRow(id);
   const statement = statusWrite(
     { ...row, subscriptionStatus: snapshot },
     target,
   );
   const result = await execute(statement);
-  const stored = requireValue(
-    await getSubscribedRowOrNull(id),
-    "Guard readback missing",
-  );
+  const stored = await storedRow(id);
   return {
     affected: result.rowsAffected,
     after: stored.subscriptionStatus,
@@ -178,14 +226,16 @@ const guardedWrite = async ({
   };
 };
 
-const GUARD_CASES = lives
-  .flatMap((snapshot) =>
-    statuses.flatMap((before) =>
-      statuses.map((target) => ({ before, snapshot, target })),
-    ),
-  )
-  .map((entry, index) => ({ ...entry, id: index + 1 }));
-
 /** Every live snapshot, concurrent stored status and target runs SQL. */
 export const guardedWriteFacts = () =>
-  withSubscriptionDb(() => mapSequential(guardedWrite)(GUARD_CASES));
+  withSubscriptionDb(() => {
+    const cases = statuses
+      .filter((status) => SUBSCRIPTION_NODE_OF[status] === "live")
+      .flatMap((snapshot) =>
+        statuses.flatMap((before) =>
+          statuses.map((target) => ({ before, snapshot, target })),
+        ),
+      )
+      .map((entry, index) => ({ ...entry, id: index + 1 }));
+    return mapSequential(guardedWrite)(cases);
+  });

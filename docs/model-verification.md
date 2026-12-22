@@ -437,11 +437,14 @@ The TLA entry points connect `Init`, `Safety` and `Next` to these rules.
 
 `machine` declares types, not bounds. Use `Str`, `Bool` or `Int` for each field.
 Unlike a finite machine, a symbolic machine needs an explicit domain for every field in `safety`.
-Use `inSet(field, domain)` or `eq(field, constant)` for a fixed value.
+Prefer `machine.domains` with one domain per field. TypeScript can then report an omitted field.
+Use `inSet(field, domain)` for a separate bound or `eq(field, constant)` for a fixed value.
 Put each bound at the top level of `safety`, alone or as a required term of `and`.
 A bound inside `or`, `not` or `implies` does not suffice. Neither does an inequality.
 Include boolean fields and verdict flags. Avoid circular bounds.
 For example, the provider can restrict the ages, but the ages cannot then supply the only bound on the provider.
+`machine.domains` puts the provider before the ages, even if the schema lists the ages first.
+If you write separate bounds, put each field before the bounds that read it.
 
 | Construct | Meaning |
 | --- | --- |
@@ -449,7 +452,10 @@ For example, the provider can restrict the ages, but the ages cannot then supply
 | `names("Statuses")` | The string set that `tlaSet("Statuses", statuses)` declares in the data module, not the literal word. |
 | `facts(name, schema)` | A table of distinct records. `count` counts those records. `indexed` binds a record and its one-based index for a step. |
 | `matchingValues(table, keep, value)` | The values that `value` selects from rows that pass `keep`. For example, select ages for the current provider only. |
-| `inSet`, `eq` | Membership and equality. |
+| `booleans` | The set of both boolean values. |
+| `inSet`, `eq`, `neq` | Membership, equality and inequality. |
+| `matches(row, expected)` | Each named field of the row must equal the specified value. |
+| `machine.domains(spec)` | Each state field must belong to its own domain. |
 | `gt`, `lte`, `add` | Greater than, less than or equal to, and integer addition. |
 | `and`, `or`, `not`, `implies` | All, any, negation and implication. Give `and` and `or` at least two conditions. |
 | `select(test, yes, no)` | A value from one of two branches of the same type. |
@@ -463,6 +469,7 @@ Do not spread `machine.state` into a start.
 Test required coverage as a law, not a filter that can remove all starts.
 
 `step(guard, write)` reads the state before the step. All assignments take effect together.
+`start` and `step` capture each assignment at the call. A later change to the input record cannot change the rule.
 Use the guard to select inputs, not to reject an observed result that breaks the law.
 For example, match a command to the stored status. Check its reply in the law.
 Do not assume that the reply is correct in the guard.
@@ -476,18 +483,31 @@ const m = machine({ closed: "Bool" });
 const closed = m.state.closed;
 const rules = m.rules({
   start: m.start({ closed: false }),
-  safety: inSet(closed, values(false, true)),
+  safety: m.domains({ closed: booleans }),
   actions: { Close: m.step(not(closed), { closed: true }) },
 });
 ```
 
 The literal `true` sets a field. It does not decide whether the step can occur.
 The example shows the grammar only. The domain alone does not prove a business rule.
-Do not let JavaScript evaluate a symbolic expression, even through a local name or callback parameter.
+
+### The TypeScript subset for symbolic rules
+
+Use ordinary TypeScript to collect concrete facts. The restrictions start when a value represents a model expression.
 JavaScript treats an expression object as true. For example, `!closed` disables the step for both values of `closed`.
-The source check follows imports and checks the types of operands, arguments and callback results.
-Keep symbolic types at helper boundaries. Do not pass expressions to untyped or generic predicates.
-The check cannot prove the behaviour of arbitrary JavaScript. Use the symbolic forms instead:
+Apalache sees only the result of that mistake. It cannot restore the absent branch.
+
+- Bind terms with `const`. Group them in plain records and arrays. Read fields by name or use a concrete index.
+- Use the translator operations above to calculate a value or decide a condition.
+- Write a helper as a function with a visible body. Keep the symbolic type of each parameter, field and result.
+- Let TypeScript infer callback parameters from the rule. For an explicit type, use `Condition`, `Value` or `Columns` as appropriate.
+- Use `map` and `flatMap` only with a checked callback. Use `Object.values` or `Object.entries` only if the result retains the symbolic types.
+- Keep symbolic values out of mutable variables, class fields, default parameters and native predicates.
+- Do not hide a term behind `unknown`, `any`, an overload or a callable interface. A second typed field cannot protect the first.
+
+`deno task check:tla` follows imports and checks the use of symbolic values. It reports the file and line of a refusal.
+If the check cannot establish that a helper preserves a term, use a direct symbolic operation.
+The check does not prove arbitrary JavaScript correct. Review the emitted examples and their independent expectations as well.
 
 | Do not use | Use |
 | --- | --- |
@@ -525,6 +545,8 @@ For each small domain, require:
 - The exact starts, safe and unsafe states, and all permitted successors. Include choices with identical guards, a refusal and fields that must not change.
 - Complete truth tables, equal and unequal operands, negative values, zero and both branches of nested conditions.
 - Single and multiple choices, nested names, quantifiers and filters with distinct results.
+- A filter and an indexed lookup inside another choice. Give the outer value, inner row and index different roles.
+- At least two prohibited combinations. Include a state that violates only one of them.
 - Exact record membership, count and legal indices. Check every lookup, including the first and last rows and both sides of each page boundary.
 
 ### Require deliberate translator faults

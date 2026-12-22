@@ -3,10 +3,10 @@
 import { join } from "node:path";
 import { FakeTime } from "@std/testing/time";
 import { encrypt, setEncryptionKeyForTest } from "#crypto/encryption.ts";
-import { executeBatch, queryAll, setDb } from "#db/client.ts";
+import { executeBatch, setDb } from "#db/client.ts";
 import { rebuildWipedSchema } from "#db/migrations.ts";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import { sql } from "#db/sql.ts";
 import { lazyRef } from "#fp";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
@@ -101,7 +101,7 @@ export const installPublicKey = async (publicKey: string): Promise<void> => {
   await settings.loadKeys(ALL_SETTINGS_KEYS);
 };
 
-export type BookingSeed = {
+type BookingSeed = {
   id: number;
   attendeeId: number;
   listingId: number;
@@ -109,46 +109,28 @@ export type BookingSeed = {
   plan?: SubscriptionPlan | undefined;
 };
 
-/** Several rows can share the same fixture attendee or listing. */
+/** Several bookings can share an attendee or a listing. */
+const bookingParents = async (attendeeId: number, listingId: number) => [
+  sql`INSERT OR IGNORE INTO attendees (id, created) VALUES (${attendeeId}, ${MODEL_TIME})`,
+  sql`INSERT OR IGNORE INTO listings (id, created, max_attendees, name)
+            VALUES (${listingId}, ${MODEL_TIME}, 10000, ${await encrypt(`Model ticket ${listingId}`)})`,
+];
+
+export const seedBookingParents = async (
+  attendeeId: number,
+  listingId: number,
+) => executeBatch(await bookingParents(attendeeId, listingId));
+
 export const seedBooking = async (seed: BookingSeed): Promise<void> => {
   const plan = subscriptionPlanColumns(seed.plan);
   await executeBatch([
-    sql`INSERT OR IGNORE INTO attendees (id, created) VALUES (${seed.attendeeId}, ${MODEL_TIME})`,
-    sql`INSERT OR IGNORE INTO listings (id, created, max_attendees, name)
-            VALUES (${seed.listingId}, ${MODEL_TIME}, 10000, ${await encrypt(`Model ticket ${seed.listingId}`)})`,
+    ...(await bookingParents(seed.attendeeId, seed.listingId)),
     sql`INSERT INTO listing_attendees
               (id, attendee_id, listing_id, quantity, recurring_price,
                recurring_tax, recurring_interval, subscription_id, subscription_status)
             VALUES (${seed.id}, ${seed.attendeeId}, ${seed.listingId}, ${seed.quantity}, ${plan?.recurringPrice ?? 0}, ${plan?.recurringTax ?? 0}, ${plan?.recurringInterval ?? ""}, ${plan?.subscriptionId ?? ""}, ${plan?.subscriptionStatus ?? ""})`,
   ]);
 };
-
-export type StoredBooking = {
-  id: number;
-  attendeeId: number;
-  listingId: number;
-  quantity: number;
-  recurringPrice: number;
-  recurringTax: number;
-  recurringInterval: string;
-  subscriptionId: string;
-  subscriptionStatus: string;
-};
-
-/** Read stored `listing_attendees` plan columns in id order. */
-export const readStoredBookings = (
-  where: SqlStatement,
-): Promise<StoredBooking[]> =>
-  queryAll<StoredBooking>(
-    sql`SELECT id, attendee_id AS attendeeId, listing_id AS listingId,
-               quantity, recurring_price AS recurringPrice,
-               recurring_tax AS recurringTax,
-               recurring_interval AS recurringInterval,
-               subscription_id AS subscriptionId,
-               subscription_status AS subscriptionStatus
-          FROM listing_attendees WHERE ${where}
-          ORDER BY id`,
-  );
 
 /** The supplied provider object is an assumption, not a real Stripe observation. */
 export const providerSubscription = (
@@ -181,7 +163,7 @@ export const paidInvoice = (id: string, amount = 600): StripePaidInvoice => ({
 /** One refusal that a scenario expects: the test of its error, and the
  * outcome that the facts record for it. */
 export type ExpectedRefusal<Outcome> = readonly [
-  isExpected: (error: unknown) => boolean,
+  expected: string | ((error: unknown) => boolean),
   outcome: Outcome,
 ];
 
@@ -195,7 +177,11 @@ export const outcomeOf = async <Outcome>(
   try {
     return await run();
   } catch (error) {
-    const refusal = refusals.find(([isExpected]) => isExpected(error));
+    const refusal = refusals.find(([expected]) =>
+      typeof expected === "string"
+        ? error instanceof Error && error.message === expected
+        : expected(error),
+    );
     if (refusal === undefined) throw error;
     return refusal[1];
   }

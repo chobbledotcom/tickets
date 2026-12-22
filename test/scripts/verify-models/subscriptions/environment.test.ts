@@ -7,6 +7,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { stateCell } from "#scripts/fp.ts";
 import { pathExists } from "#scripts/not-found.ts";
+import { refundReadback } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
 import {
   MODEL_TIME,
   paidInvoice,
@@ -16,6 +17,18 @@ import {
 } from "#scripts/verify-models/subscriptions/environment.ts";
 
 describe("subscription model fixtures", () => {
+  it("distinguishes no retained plan from a plan with zero places before a refund", async () => {
+    expect(await withSubscriptionDb(refundReadback)).toEqual({
+      held: 0,
+      paymentLegs: 0,
+      places: -1,
+      plans: 0,
+      refundCash: 0,
+      refundLegs: 0,
+      returned: 0,
+    });
+  });
+
   for (const interval of ["week", "month", "year"] as const) {
     it(`keeps the supplied ${interval} subscription facts`, () => {
       expect(

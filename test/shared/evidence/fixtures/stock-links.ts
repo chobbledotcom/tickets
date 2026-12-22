@@ -5,6 +5,7 @@ import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import {
   deleteStockItem,
+  type StockItem,
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";
@@ -12,7 +13,7 @@ import { mapSequential } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";
 import type { LinkResult } from "#shared/stock/catalogue-impact.ts";
-import { observedSteps } from "#test/shared/db/stock/changes.ts";
+import { observedSteps } from "#test-utils/observed-steps.ts";
 import {
   addItem,
   addLocation,
@@ -20,12 +21,13 @@ import {
   withStockDb,
   writeOutcome,
 } from "./stock-fixtures.ts";
-import { linkItemState } from "./stock-listing-facts.ts";
+
+const SKUS = ["A", "B", "C"] as const;
 
 export type StockItems = {
   readonly home: number;
   readonly itemId: (id: number) => number;
-  readonly items: readonly number[];
+  readonly sku: (id: number) => string;
 };
 
 /** IDs start at one. Zero marks an unused endpoint. */
@@ -43,66 +45,55 @@ export const prepareStockItems = async (
         }),
       ).id;
     },
-  )(zip(["A", "B", "C"], modes));
-  const items = [0, ...created];
+  )(zip(SKUS, modes));
   return {
     home: home.id,
-    itemId: (id: number) =>
-      id === 0 ? 0 : requireValue(items[id], `Missing fixture item ${id}`),
-    items,
+    itemId: (id) =>
+      id === 0
+        ? 0
+        : requireValue(created[id - 1], `Missing fixture item ${id}`),
+    sku: (id) => requireValue(SKUS[id - 1], `Missing fixture SKU ${id}`),
   };
 };
 
-/** Read all links with the item states and revisions of A and B. */
-const readItemsAnd = async <const Extra extends readonly SqlStatement[]>(
-  ids: readonly number[],
-  extra: Extra,
+/** The fixture uses only available and retired items. */
+export const linkItemState = (
+  row?: Pick<StockItem, "status" | "trackingMode">,
 ) => {
-  const [items, ...rows] = await readBatchPrimary([
-    from(tables.stock_items).pick("id", "status", "trackingMode", "revision"),
-    ...extra,
-  ]);
-  const rowOf = (id: number) => items.find((row) => row.id === ids[id]);
-  const revision = (id: number) => rowOf(id)?.revision ?? 0;
-  const stateOf = (id: number) => linkItemState(rowOf(id));
-  return {
-    pair: {
-      A: stateOf(1),
-      aRevision: revision(1),
-      B: stateOf(2),
-      bRevision: revision(2),
-    },
-    revision,
-    rows,
-    stateOf,
-  };
+  if (!row) return "absent";
+  if (row.status === "retired") return "retired";
+  if (row.status !== "available") {
+    throw new Error(`Unexpected stock item status: ${row.status}`);
+  }
+  return row.trackingMode;
 };
-
-const projectSnapshot =
-  <
-    Items extends {
-      pair: object;
-      revision: (id: number) => number;
-    },
-  >(
-    read: (ids: readonly number[]) => Promise<Items>,
-  ) =>
-  <Fixture extends StockItems, State extends object>(
-    project: (fixture: Fixture, items: Items) => State,
-  ) =>
-  async (fixture: Fixture) => {
-    const items = await read(fixture.items);
-    const pair: Items["pair"] = items.pair;
-    return {
-      revision: items.revision,
-      state: { ...pair, ...project(fixture, items) },
-    };
-  };
 
 /** Read all endpoints and links in the same batch before each command. */
-export const linkSnapshot = <const Extra extends readonly SqlStatement[]>(
-  ...queries: Extra
-) => projectSnapshot((ids) => readItemsAnd(ids, queries));
+export const linkSnapshot =
+  <const Extra extends readonly SqlStatement[]>(...queries: Extra) =>
+  async (fixture: StockItems) => {
+    const [items, ...rows] = await readBatchPrimary([
+      from(tables.stock_items).pick("id", "status", "trackingMode", "revision"),
+      ...queries,
+    ]);
+    const rowOf = (id: number) => {
+      const itemId = fixture.itemId(id);
+      return items.find((row) => row.id === itemId);
+    };
+    const revision = (id: number) => rowOf(id)?.revision ?? 0;
+    const stateOf = (id: number) => linkItemState(rowOf(id));
+    const snapshot = <State extends object>(links: State) => ({
+      revision,
+      state: {
+        A: stateOf(1),
+        aRevision: revision(1),
+        B: stateOf(2),
+        bRevision: revision(2),
+        ...links,
+      },
+    });
+    return { revision, rows, snapshot, stateOf };
+  };
 
 /** Find the stored link row matching two numeric endpoint columns. */
 export const findLinkPair = <

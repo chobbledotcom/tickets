@@ -1,4 +1,5 @@
 import { assert } from "@std/assert";
+import { associateWith } from "@std/collections/associate-with";
 import { iterateUntil } from "#fp";
 import {
   atom,
@@ -9,6 +10,7 @@ import {
 } from "./data.ts";
 import {
   assignments,
+  checkFields,
   type DataSource,
   fieldsOf,
   modelBlock,
@@ -36,8 +38,8 @@ export type Condition = Expression<boolean>;
 export type Columns<S extends TlaRecordSchema> = {
   readonly [K in keyof S]: Expression<TlaFact<S>[K]>;
 };
-type Assignments<S extends TlaRecordSchema> = {
-  readonly [K in keyof S]: Value<TlaFact<S>[K]>;
+type Assignments<Row extends TlaRecord> = {
+  readonly [K in keyof Row]: Value<Row[K]>;
 };
 
 const inputsOf = (args: readonly (Scalar | Dependencies)[]) =>
@@ -86,14 +88,22 @@ const bound = (item: Value<Scalar>, domain: Scalar | Dependencies): Bound[] =>
 export const eq = <T extends Scalar>(
   a: Value<T>,
   b: Value<NoInfer<T>>,
-): Condition => ({
-  ...operation<boolean>("=", [a, b]),
-  bounds: [...bound(a, b), ...bound(b, a)],
-});
+): Condition => {
+  assert(scalarType(a) === scalarType(b), "Equality needs one type.");
+  return {
+    ...operation<boolean>("=", [a, b]),
+    bounds: [...bound(a, b), ...bound(b, a)],
+  };
+};
 const numeric =
   <Op extends ">" | "<=" | "+">(operator: Op) =>
-  (a: Value<number>, b: Value<number>) =>
-    operation<Op extends "+" ? number : boolean>(operator, [a, b]);
+  (a: Value<number>, b: Value<number>) => {
+    assert(
+      scalarType(a) === "Int" && scalarType(b) === "Int",
+      "Expected integer operands.",
+    );
+    return operation<Op extends "+" ? number : boolean>(operator, [a, b]);
+  };
 export const gt = numeric(">");
 export const lte = numeric("<=");
 export const add = numeric("+");
@@ -117,6 +127,25 @@ export const implies: (a: Condition, b: Condition) => Condition =
   connective("=>");
 export const not = (test: Condition) =>
   term<boolean>("Bool", (s) => `(~${source(test, s)})`, condition(test).inputs);
+export const neq: typeof eq = (a, b) => not(eq(a, b));
+
+const conjunction = (tests: Condition[]) => {
+  assert(tests.length > 0, "Refuse an empty match.");
+  if (tests.length === 1) return tests[0]!;
+  const [first, second, ...rest] = tests;
+  return and(first!, second!, ...rest);
+};
+
+export const matches = <Row extends TlaRecord>(
+  row: { readonly [K in keyof Row]: Expression<Row[K]> },
+  expected: Partial<Assignments<NoInfer<Row>>>,
+): Condition => {
+  checkFields(Object.keys(row), expected);
+  return conjunction(
+    Object.keys(expected).map((key) => eq(row[key]!, expected[key]!)),
+  );
+};
+
 export const stillPass = (previous: Condition, law: Condition) =>
   term<boolean>(
     "Bool",
@@ -141,6 +170,7 @@ export const select = <T extends Scalar>(
   test: Condition,
   ...choices: [Value<T>, Value<T>] & Choices
 ) => {
+  assert(choices.length === 2, "Select needs two choices.");
   const [yes, no] = choices;
   return term<T>(
     choiceType(choices),
@@ -155,35 +185,56 @@ type Domain<T> = Dependencies & {
   readonly [project]: (name: Source) => T;
 };
 
-const scalarBinding =
-  <T extends Scalar>(type: TlaRecordSchema[string]) =>
-  (name: Source) =>
-    term<T>(type, name);
+const checkDomain = <T>(domain: Domain<T>) => {
+  assert(
+    typeof domain === "object" &&
+      domain !== null &&
+      Object.hasOwn(domain, members),
+    "Expected a symbolic domain.",
+  );
+};
 
-export const values = <T extends Scalar>(
-  ...items: Value<T>[] & Choices
-): Domain<Expression<T>> => ({
-  [members]: (s) => `{${items.map((item) => source(item, s)).join(", ")}}`,
-  [project]: scalarBinding<T>(choiceType(items)),
-  inputs: inputsOf(items),
+type ScalarDomain<T extends Scalar> = Domain<Expression<T>> & {
+  readonly sort: TlaRecordSchema[string];
+};
+
+const scalarDomain = <T extends Scalar>(
+  sort: TlaRecordSchema[string],
+  source: Source,
+  inputs: readonly Input[],
+): ScalarDomain<T> => ({
+  [members]: source,
+  [project]: (name) => term<T>(sort, name),
+  inputs,
+  sort,
 });
 
-export const names = (name: string): Domain<Expression<string>> => ({
-  [members]: () => name,
-  [project]: scalarBinding<string>("Str"),
-  inputs: [{ name: modelName(name) }],
-});
+export const values = <T extends Scalar>(...items: Value<T>[] & Choices) =>
+  scalarDomain<T>(
+    choiceType(items),
+    (s) => `{${items.map((item) => source(item, s)).join(", ")}}`,
+    inputsOf(items),
+  );
+export const booleans = values(true, false);
+
+export const names = (name: string) =>
+  scalarDomain<string>("Str", () => name, [{ name: modelName(name) }]);
+
 export const inSet = <T extends Scalar>(
   item: Value<T>,
-  domain: Domain<Expression<T>>,
-): Condition => ({
-  ...term<boolean>(
-    "Bool",
-    (s) => `(${source(item, s)} \\in ${domain[members](s)})`,
-    inputsOf([item, domain]),
-  ),
-  bounds: bound(item, domain),
-});
+  domain: ScalarDomain<T>,
+): Condition => {
+  checkDomain(domain);
+  assert(scalarType(item) === domain.sort, "Membership needs one type.");
+  return {
+    ...term<boolean>(
+      "Bool",
+      (s) => `(${source(item, s)} \\in ${domain[members](s)})`,
+      inputsOf([item, domain]),
+    ),
+    bounds: bound(item, domain),
+  };
+};
 
 /** Use the position of this binding, not the depth of the reference to it. */
 const binding =
@@ -198,22 +249,23 @@ export const matchingValues = <T, U extends Scalar>(
   domain: Domain<T>,
   keep: (row: T) => Condition,
   value: (row: T) => Value<U>,
-): Domain<Expression<U>> => {
+): ScalarDomain<U> => {
+  checkDomain(domain);
   const item = Symbol();
   const filtered = Symbol();
   const test = condition(keep(domain[project](binding(item))));
   const field = value(domain[project](binding(filtered)));
-  return {
-    [members]: (scope) => {
+  return scalarDomain<U>(
+    scalarType(field),
+    (scope) => {
       const inner = [...scope, item];
       const rows = `{bound${scope.length} \\in ${domain[members](scope)} : ${source(test, inner)}}`;
       // Reserve the filter name, but do not expose its variable to the projection.
       const projection = source(field, [...scope, Symbol(), filtered]);
       return `{${projection} : bound${inner.length} \\in ${rows}}`;
     },
-    [project]: scalarBinding<U>(scalarType(field)),
-    inputs: inputsOf([domain, test, field]),
-  };
+    inputsOf([domain, test, field]),
+  );
 };
 
 const quantify = <T, U extends Expression<unknown>>(
@@ -221,6 +273,7 @@ const quantify = <T, U extends Expression<unknown>>(
   domain: Domain<T>,
   rule: (item: T) => U,
 ) => {
+  checkDomain(domain);
   const id = Symbol();
   const body = rule(domain[project](binding(id)));
   const text: Source = (s) =>
@@ -239,22 +292,37 @@ const predicate =
 export const some = predicate("\\E");
 export const every = predicate("\\A");
 
-type Relation<K extends "start" | "step"> = Expression<{ kind: K }> & {
+type Kind = "start" | "step";
+type Relation<K extends Kind> = Expression<unknown> & {
+  readonly kind: K;
   readonly owner: symbol;
 };
-export const choose = <T, K extends "start" | "step">(
+const relation = <K extends Kind>(
+  { kind, owner }: Pick<Relation<K>, "kind" | "owner">,
+  body: Source,
+  inputs: readonly Input[],
+): Relation<K> => ({ kind, owner, ...term("Relation", body, inputs) });
+
+const checkedRelation = <K extends Kind>(body: Relation<K>, kind?: K) => {
+  assert(hasRenderer(body) && body.sort === "Relation", "Expected a relation.");
+  if (kind) assert(body.kind === kind, `Expected a ${kind} relation.`);
+  return body;
+};
+
+export const choose = <T, K extends Kind>(
   domain: Domain<T>,
   action: (item: T) => Relation<K>,
 ): Relation<K> => {
-  const { body, inputs, text } = quantify("\\E", domain, action);
-  return { owner: body.owner, ...term<{ kind: K }>("Relation", text, inputs) };
+  const { body, inputs, text } = quantify("\\E", domain, (item) =>
+    checkedRelation(action(item)),
+  );
+  return relation(body, text, inputs);
 };
 
 const columns = <S extends TlaRecordSchema>(
   fields: readonly string[],
   read: (field: string) => Expression<Scalar>,
-): Columns<S> =>
-  Object.fromEntries(fields.map((field) => [field, read(field)])) as Columns<S>;
+): Columns<S> => associateWith(fields, (field) => read(field)) as Columns<S>;
 
 /** The index and the row must stay separate so a law can detect a wrong lookup. */
 export const facts = <S extends TlaRecordSchema>(table: string, schema: S) => {
@@ -274,18 +342,18 @@ export const facts = <S extends TlaRecordSchema>(table: string, schema: S) => {
     ): Relation<"step"> => {
       const index = Symbol();
       const row = Symbol();
-      const body = action(bind(binding(row)), term("Int", binding(index)));
-      return {
-        ...body,
-        ...term<{ kind: "step" }>(
-          "Relation",
-          (s) => {
-            const i = `bound${s.length}`;
-            return `(\\E ${i} \\in ${name}Indices : LET bound${s.length + 1} == ${name}At(${i}) IN ${body[render]([...s, index, row])})`;
-          },
-          [...inputs, ...body.inputs],
-        ),
-      };
+      const body = checkedRelation(
+        action(bind(binding(row)), term("Int", binding(index))),
+        "step",
+      );
+      return relation(
+        body,
+        (s) => {
+          const i = `bound${s.length}`;
+          return `(\\E ${i} \\in ${name}Indices : LET bound${s.length + 1} == ${name}At(${i}) IN ${body[render]([...s, index, row])})`;
+        },
+        [...inputs, ...body.inputs],
+      );
     },
     inputs,
   };
@@ -297,24 +365,25 @@ const independent = (inputs: readonly Input[]) => {
   }
 };
 
-/** A domain can depend on another bounded field, but not on itself in a cycle. */
-const checkDomains = (fields: readonly string[], safety: Condition) => {
-  const bounds = condition(safety).bounds ?? [];
-  iterateUntil(fields, (missing) => {
-    const rest = missing.filter(
-      (field) =>
-        !bounds.some(
-          (b) =>
-            b.field === field &&
-            b.inputs.every(
-              (input) => !("owner" in input) || !missing.includes(input.name),
-            ),
-        ),
+/** Apalache reads Safety as an initial assignment for the induction step.
+ * Emit a bound only after the fields that its domain reads. */
+const domainOrder = (fields: readonly string[], bounds: readonly Bound[]) => {
+  const all = new Set(fields);
+  return iterateUntil(new Set<string>(), (ready) => {
+    const missing = all.difference(ready);
+    const resolved = bounds.filter((b) =>
+      b.inputs.every(
+        (input) => !("owner" in input) || !missing.has(input.name),
+      ),
     );
-    assert(rest.length < missing.length, `Missing domain: ${rest.join(", ")}`);
-    return rest.length === 0
-      ? { done: true, value: undefined }
-      : { done: false, next: rest };
+    const next = ready.union(new Set(resolved.map((b) => b.field)));
+    assert(
+      next.size > ready.size,
+      `Missing domain: ${[...missing].join(", ")}`,
+    );
+    return all.isSubsetOf(next)
+      ? { done: true, value: [...next] }
+      : { done: false, next };
   });
 };
 
@@ -325,11 +394,15 @@ export const machine = <S extends TlaRecordSchema>(schema: S) => {
     ...term<Scalar>(schema[field]!, () => field, [{ name: field, owner }]),
     field,
   }));
-  const assign = <K extends "start" | "step">(
+  type Writes = Assignments<TlaFact<S>>;
+  type Domains = { readonly [K in keyof S]: ScalarDomain<TlaFact<S>[K]> };
+  const assign = <K extends Kind>(
     kind: K,
-    row: Partial<Assignments<S>>,
+    updates: Partial<Writes>,
     tests: [] | [Condition],
   ): Relation<K> => {
+    // Validation and later emission must read the same fields and values.
+    const row = { ...updates };
     const frame = assignments(fields, row, kind === "step");
     const values = Object.keys(row).map((key) => {
       const value: Value<Scalar> | undefined = row[key];
@@ -339,19 +412,29 @@ export const machine = <S extends TlaRecordSchema>(schema: S) => {
     });
     const inputs = inputsOf(values);
     if (kind === "start") independent(inputs);
-    return {
-      owner,
-      ...term<{ kind: K }>(
-        "Relation",
-        (s) => {
-          const writes = frame((key) => source(row[key]!, s), true);
-          return `(${[...tests.map((test) => source(test, s)), writes].join(" /\\ ")})`;
-        },
-        [...inputsOf(tests), ...inputs],
-      ),
-    };
+    return relation(
+      { kind, owner },
+      (s) => {
+        const writes = frame((key) => source(row[key]!, s), true);
+        return `(${[...tests.map((test) => source(test, s)), writes].join(" /\\ ")})`;
+      },
+      [...inputsOf(tests), ...inputs],
+    );
   };
   return {
+    domains: (spec: Domains) => {
+      checkFields(fields, spec, "domain");
+      const tests = associateWith(fields, (field) => {
+        const domain = spec[field]!;
+        return {
+          field,
+          inputs: domain.inputs,
+          test: inSet(state[field]!, domain),
+        };
+      });
+      const order = domainOrder(fields, Object.values(tests));
+      return conjunction(order.map((key) => tests[key]!.test));
+    },
     rules: ({
       start,
       safety,
@@ -361,35 +444,35 @@ export const machine = <S extends TlaRecordSchema>(schema: S) => {
       safety: Condition;
       actions: Readonly<Record<string, Relation<"step">>>;
     }) => {
-      const steps = Object.values(actions);
+      const events = Object.entries(actions);
+      const steps = events.map(([, step]) => checkedRelation(step, "step"));
       assert(
-        [start, ...steps].every((r) => r.owner === owner),
+        [checkedRelation(start, "start"), ...steps].every(
+          (r) => r.owner === owner,
+        ),
         "Wrong machine for a relation.",
       );
       independent(start.inputs);
-      checkDomains(fields, safety);
+      domainOrder(fields, condition(safety).bounds ?? []);
       const inputs = inputsOf([start, safety, ...steps]);
       const requires = inputs.filter((input): input is DataSource => {
         if (!("owner" in input)) return true;
         assert(input.owner === owner, `Unknown state field: ${input.name}`);
         return false;
       });
-      const events = Object.entries(actions).map(
-        ([name, step]) => [name, step[render]([])] as const,
-      );
       return [
         modelBlock(
           schema,
-          events,
+          events.map(([name, step]) => [name, step[render]([])]),
           start[render]([]),
           safety[render]([]),
           requires,
         ),
       ];
     },
-    start: (initial: Assignments<S>) => assign("start", initial, []),
+    start: (initial: Writes) => assign("start", initial, []),
     state,
-    step: (when: Condition, write: Partial<Assignments<S>>) =>
+    step: (when: Condition, write: Partial<Writes>) =>
       assign("step", write, [condition(when)]),
   };
 };

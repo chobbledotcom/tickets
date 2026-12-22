@@ -15,10 +15,12 @@ const aliases = JSON.stringify({ imports: { "#db/": `./${sourceRoot}/app/` } });
 const evidence = "test/shared/evidence";
 const stock = `${evidence}/fixtures/stock-links.ts`;
 const kit = `${evidence}/fixtures/stock-kit-observed.ts`;
-const records = `${evidence}/subscriptions/records.test.ts`;
+const records = `${evidence}/fixtures/subscriptions/records-operations.ts`;
 const oldStock = "scripts/verify-models/stock-link-model.ts";
 const oldKit = "scripts/verify-models/stock-kit-observed.ts";
-const oldRecords = "test/scripts/verify-models/subscriptions/records.test.ts";
+const subscriptions = "scripts/verify-models/subscriptions";
+const oldRecords = `${subscriptions}/records-operations.ts`;
+const oldObservation = `${subscriptions}/records-observation.ts`;
 const db = 'import "#db/db.ts";';
 const read = 'import "#db/read.ts";';
 const other = "test/shared/other.ts";
@@ -68,7 +70,7 @@ const check = async (tree: Tree, update = true) => {
     [gitShow("base", registry)]: answer(
       JSON.stringify(absolute(tree.base ?? {})),
     ),
-    "git ls-tree -rz --name-only base -- scripts/verify-models test/scripts/verify-models test/shared/evidence test/shared/db/stock/reservations.ts":
+    "git ls-tree -rz --name-only base -- scripts/verify-models test/shared/evidence test/shared/db/stock/reservations.ts":
       answer(Object.keys(tree.original).join("\0")),
     [gitShow("base", "deno.json")]: answer(tree.config ?? aliases),
     [gitShow("base", `${sourceRoot}/app/db.ts`)]: answer(
@@ -91,14 +93,61 @@ const check = async (tree: Tree, update = true) => {
 describe("the imports of retired model helpers", () => {
   const old = { [oldStock]: db + read, [oldKit]: "export {};" };
 
-  it("records a split once and accepts those counts on the next run", async () => {
-    const files = { [stock]: db, [kit]: read };
-    const recorded = { [stock]: 1, [kit]: 1 };
-    const result = await check({ files, original: old });
+  it("records the distinct imports of two merged fixtures once", async () => {
+    const files = { [records]: db + read };
+    const original = { [oldRecords]: db, [oldObservation]: db + read };
+    const recorded = { [records]: 2 };
+    const result = await check({ files, original });
     expect(result.code).toBe(0);
     expect(result.saved).toEqual(result.absolute(recorded));
-    const next = await check({ files, original: old, recorded }, false);
+    const next = await check({ files, original, recorded }, false);
     expect(next.code).toBe(0);
+  });
+
+  it("cannot count a shared import twice to fund another module", async () => {
+    const result = await check({
+      files: { [records]: db + read },
+      original: { [oldRecords]: db, [oldObservation]: db },
+    });
+    expect(result.code).toBe(1);
+    expect(result.lines.join("\n")).toContain("frees 0 for 1 new");
+    expect(result.saved).toEqual({});
+  });
+
+  it("does not lend an unused import to a different stock fixture", async () => {
+    for (const donor of [oldStock, "scripts/verify-models/stock-supply.ts"]) {
+      const result = await check(
+        {
+          files: { [kit]: read },
+          original: { [donor]: read, [oldKit]: db },
+          recorded: { [kit]: 1 },
+        },
+        false,
+      );
+      expect(result.code).toBe(1);
+      expect(result.lines.join("\n")).toContain(`${kit} [unfunded]`);
+    }
+  });
+
+  it("does not swap imports between two real destinations", async () => {
+    const result = await check({
+      files: { [stock]: read, [kit]: db },
+      original: { [oldStock]: db, [oldKit]: read },
+    });
+    expect(result.code).toBe(1);
+    expect(result.saved).toEqual({});
+  });
+
+  it("--update cannot spend a fall on unmatched imports", async () => {
+    for (const text of [read, db + read]) {
+      const result = await check({
+        base: { [other]: 1 },
+        files: { [stock]: text, [kit]: db },
+        original: { [oldStock]: db, [oldKit]: db },
+      });
+      expect(result.code).toBe(1);
+      expect(result.saved).toEqual({});
+    }
   });
 
   it("counts reads that move from allocation checks to the reservation fixture", async () => {
@@ -111,7 +160,7 @@ describe("the imports of retired model helpers", () => {
     expect(result.saved).toEqual(result.absolute({ [fixture]: 1 }));
   });
 
-  it("cannot spend a dropped import on a different file or family", async () => {
+  it("cannot spend a dropped import on a different file", async () => {
     for (const file of [other, records, `${evidence}/fixtures/stock-new.ts`]) {
       const result = await check(
         {
@@ -135,19 +184,22 @@ describe("the imports of retired model helpers", () => {
       const original = { ...old, [oldStock]: db + db };
       const result = await check({ files, original });
       expect(result.code).toBe(1);
-      expect(result.lines.join("\n")).toContain("frees 0 for 1 new");
+      expect(result.lines.join("\n")).toContain("[internal-import]");
       expect(result.saved).toEqual({});
     }
   });
 
-  it("charges growth only to counts that the ordinary registry frees", async () => {
+  it("charges recorded growth to counts that the ordinary registry frees", async () => {
     const files = { [records]: db + read };
     const original = { [oldRecords]: db };
     const recorded = { [records]: 2 };
     const refused = await check({ files, original, recorded }, false);
     expect(refused.code).toBe(1);
     expect(refused.lines.join("\n")).toContain("frees 0 for 1 new");
-    const funded = await check({ base: { [other]: 1 }, files, original });
+    const funded = await check(
+      { base: { [other]: 1 }, files, original, recorded },
+      false,
+    );
     expect(funded.code).toBe(0);
     expect(funded.saved).toEqual(funded.absolute(recorded));
   });
@@ -187,6 +239,7 @@ describe("the imports of retired model helpers", () => {
     );
     expect(result.code).toBe(1);
     expect(result.lines.join("\n")).toContain(`${stock} [stale-entry]`);
+    expect(result.lines.join("\n")).toContain(`${stock} [unfunded]`);
   });
 
   it("does not raise a local record or create an unrelated one on update", async () => {

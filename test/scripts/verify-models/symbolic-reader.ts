@@ -1,13 +1,19 @@
 import { assert } from "@std/assert";
 import { once, range } from "#fp";
+import { ownValue } from "#scripts/fp.ts";
 import type { TlaRecord } from "#scripts/verify-models/data.ts";
 import { itemAt, requireValue } from "#shared/required-value.ts";
-import { members, recordPages, records } from "#test-utils/tla-data.ts";
+import {
+  type DefinitionReader,
+  definitions,
+  members,
+  recordPages,
+  records,
+} from "#test-utils/tla-data.ts";
 import {
   actionNames,
   checkFields,
   checkState,
-  definition,
   literal,
   separated,
   stateFields,
@@ -21,23 +27,24 @@ import {
 type Context = Readonly<Record<string, unknown>>;
 type Read = (scope: Context) => unknown;
 
-const integer = (value: unknown) => {
-  assert(
-    typeof value === "number" && Number.isSafeInteger(value),
-    "Expected a safe integer.",
-  );
-  return value;
-};
+const expectType =
+  <T>(test: (value: unknown) => value is T, type: string) =>
+  (value: unknown) => {
+    assert(test(value), `Expected ${type}.`);
+    return value;
+  };
 
-const truth = (value: unknown) => {
-  assert(typeof value === "boolean", "Expected a boolean.");
-  return value;
-};
-
-const set = (value: unknown): readonly unknown[] => {
-  assert(Array.isArray(value), "Expected a set.");
-  return value;
-};
+const integer = expectType(
+  (n): n is number => typeof n === "number" && Number.isSafeInteger(n),
+  "a safe integer",
+);
+const truth = expectType((v) => typeof v === "boolean", "a boolean");
+const set = expectType<readonly unknown[]>(Array.isArray, "a set");
+const scalar = expectType(
+  (v) =>
+    typeof v === "string" || typeof v === "boolean" || typeof v === "number",
+  "a scalar",
+);
 
 const divisor = (value: unknown) => {
   const n = integer(value);
@@ -46,11 +53,8 @@ const divisor = (value: unknown) => {
 };
 
 const equal = (a: unknown, b: unknown) => {
-  assert(
-    typeof a === typeof b && ["boolean", "number", "string"].includes(typeof a),
-    "Expected two scalars of the same type.",
-  );
-  return a === b;
+  assert(typeof a === typeof b, "Expected two scalars of the same type.");
+  return scalar(a) === b;
 };
 
 const operators: Record<string, (a: unknown, b: unknown) => unknown> = {
@@ -58,7 +62,10 @@ const operators: Record<string, (a: unknown, b: unknown) => unknown> = {
   ":=": equal,
   "..": (a, b) => range(integer(a), integer(b) + 1),
   "\\div": (a, b) => Math.floor(integer(a) / divisor(b)),
-  "\\in": (a, b) => set(b).some((item) => equal(item, a)),
+  "\\in": (a, b) => {
+    const value = scalar(a);
+    return set(b).some((item) => equal(item, value));
+  },
   "%": (a, b) => {
     const modulus = divisor(b);
     const remainder = integer(a) % modulus;
@@ -96,23 +103,27 @@ const quantified = (tokens: Tokens, op: string): Read => {
   };
 };
 
-const special = (tokens: Tokens, first: string): Read => {
-  if (first === "\\E" || first === "\\A") return quantified(tokens, first);
-  if (first === "~") {
+const prefix: Record<string, (tokens: Tokens, op: string) => Read> = {
+  "\\A": quantified,
+  "\\E": quantified,
+  "~": (tokens) => {
     const value = read(tokens);
     return (scope) => !truth(value(scope));
-  }
-  const condition = read(tokens);
-  take(tokens, "THEN");
-  const left = read(tokens);
-  take(tokens, "ELSE");
-  const right = read(tokens);
-  return (scope) => (truth(condition(scope)) ? left(scope) : right(scope));
+  },
+  IF: (tokens) => {
+    const condition = read(tokens);
+    take(tokens, "THEN");
+    const left = read(tokens);
+    take(tokens, "ELSE");
+    const right = read(tokens);
+    return (scope) => (truth(condition(scope)) ? left(scope) : right(scope));
+  },
 };
 
 const group = (tokens: Tokens): Read => {
   const first = take(tokens);
-  if (["\\E", "\\A", "~", "IF"].includes(first)) {
+  const special = ownValue(prefix, first);
+  if (special) {
     const clause = special(tokens, first);
     take(tokens, ")");
     return clause;
@@ -131,8 +142,7 @@ const group = (tokens: Tokens): Read => {
   take(tokens, ")");
   if (operator === "=>")
     return (scope) => !truth(left(scope)) || truth(right(scope));
-  const apply = operators[operator];
-  assert(Object.hasOwn(operators, operator) && apply, operator);
+  const apply = requireValue(ownValue(operators, operator), operator);
   return (scope) => apply(left(scope), right(scope));
 };
 
@@ -146,7 +156,9 @@ const lookup = (tokens: Tokens): Read => {
 };
 
 const setOf = (tokens: Tokens): Read => {
-  const item = read(tokens);
+  const first = take(tokens);
+  if (first === "}") return () => [];
+  const item = read(tokens, first);
   const separator = take(tokens);
   if (separator === "}") return (scope) => [item(scope)];
   if (separator === ",") {
@@ -202,7 +214,16 @@ const parse = (
 ) => {
   const raw = words(text);
   const parts = raw.flatMap((token, i) => {
-    if (token === "'" || token === "." || raw[i - 1] === ".") return [];
+    if (token === ".") {
+      assert(
+        /^[A-Za-z]\w*$/.test(raw[i - 1] ?? "") &&
+          /^[A-Za-z]\w*$/.test(raw[i + 1] ?? "") &&
+          raw[i - 2] !== ".",
+        "Expected one record field.",
+      );
+      return [];
+    }
+    if (token === "'" || raw[i - 1] === ".") return [];
     if (raw[i + 1] === "'") return [`${token}'`];
     if (raw[i + 1] === ".") return [`${token}.${raw[i + 2]}`];
     return [token];
@@ -233,14 +254,12 @@ const verdict = (rules: string) => {
     truth(evaluate({ [first]: truth(a), [second]: truth(b) }));
 };
 
-const element = <T>(items: readonly T[], index: unknown): T => {
-  assert(typeof index === "number");
-  return itemAt(items, index - 1, `Invalid sequence index: ${index}`);
-};
+const element = <T>(items: readonly T[], index: unknown): T =>
+  itemAt(items, integer(index) - 1, `Invalid sequence index: ${index}`);
 
 /** The set and the indexed sequence can disagree. Read each independently. */
-const constantsOf = (data: string) => {
-  const sets = data.matchAll(/^(\w+) == \{(?:".*")?\}$/gm);
+const constantsOf = (data: string, definition: DefinitionReader) => {
+  const sets = data.matchAll(/^\\\* @type: Set\(Str\);\n(\w+) == /gm);
   const lookups = data.matchAll(
     /^(\w+)At\((\w+)\) == (\w+)Pages\[(.+)\]\[(.+)\]$/gm,
   );
@@ -258,8 +277,8 @@ const constantsOf = (data: string) => {
     const indices = `${name}Indices`;
     return [
       [name, records(data, name)],
-      [count, parse(definition(data, count))({})],
-      [indices, parse(`(${definition(data, indices)})`)({})],
+      [count, parse(definition(count))({})],
+      [indices, parse(`(${definition(indices)})`)({})],
       [`${name}At`, at],
     ];
   });
@@ -271,20 +290,24 @@ const constantsOf = (data: string) => {
 };
 
 export const predicate = (data: string, rules = modelRules()) => {
-  const fields = stateFields(data);
+  const definition = definitions(data);
+  const fields = stateFields(data, definition("State"));
   const targets = fields.map((name) => `${name}'`);
-  const actions = actionNames(data).map(
-    (name) => [name, parse(definition(data, name), targets, name)] as const,
+  const actions = actionNames(definition("Advance")).map(
+    (name) => [name, parse(definition(name), targets, name)] as const,
   );
   const clauses = new Map(actions);
   const advance = (scope: Context) =>
     actions.some(([, action]) => truth(action(scope)));
-  const constants = { ...constantsOf(data), ChecksStillPass: verdict(rules) };
+  const constants = {
+    ...constantsOf(data, definition),
+    ChecksStillPass: verdict(rules),
+  };
   return (name: string) => {
     const start = name === "InitialValues";
     const step = !start && name !== "Allowed";
     const evaluate = !step
-      ? parse(definition(data, name), start ? fields : [], name)
+      ? parse(definition(name), start ? fields : [], name)
       : name === "Advance"
         ? advance
         : requireValue(clauses.get(name), `${name} is not in Advance.`);

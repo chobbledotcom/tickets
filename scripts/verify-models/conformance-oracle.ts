@@ -1,9 +1,10 @@
 import { assert } from "@std/assert";
+import { unique } from "#fp";
 import { type TlaToken, tokenizeTla } from "#scripts/tla-cpd/lex.ts";
 
 /** x selects the second word in the string example. */
-type State = { x: boolean; y: boolean; z: number };
-export type Relation = (state: State) => readonly State[];
+export type State = { x: boolean; y: boolean; z: number };
+type Relation = (state: State) => readonly State[];
 export const bits = [false, true];
 export const levels = [-1, 0, 1];
 const states = bits.flatMap((x) =>
@@ -11,11 +12,31 @@ const states = bits.flatMap((x) =>
 );
 const code = ({ x, y, z }: State) => Number(x) * 6 + Number(y) * 3 + z + 1;
 const truthTable = (relation: Relation) =>
-  states.flatMap((state) =>
-    relation(state).map((after) => 12 * code(state) + code(after)),
+  unique(
+    states.flatMap((state) =>
+      relation(state).map((after) => 12 * code(state) + code(after)),
+    ),
   );
 
-const fields = ["x", "y", "z"];
+const stateField = (name: string | undefined) =>
+  name === "x" || name === "y" || name === "z";
+
+const writeToken = (
+  text: string,
+  previous: string | undefined,
+  afterField: boolean,
+  name: string,
+  domain: string,
+) => {
+  const valid =
+    name === "InitialValues"
+      ? text === ":=" && afterField
+      : name !== domain &&
+        name !== "Advance" &&
+        (text === "'" ? afterField : previous === "'");
+  assert(valid, `Invalid state write in ${name}.`);
+  return text === "'" ? "" : "=";
+};
 
 const observedToken = (
   terms: readonly TlaToken[],
@@ -25,12 +46,17 @@ const observedToken = (
   domain: string,
 ) => {
   const text = terms[n]!.text;
-  if (text === ":=") return "=";
-  if (text === "'") return "";
+  const initial = name === "InitialValues";
+  const previous = terms[n - 1]?.text;
+  if (text === ":=" || text === "'") {
+    const afterField = stateField(previous) && terms[n - 2]?.text !== ".";
+    return writeToken(text, previous, afterField, name, domain);
+  }
+  if (previous === ".") return text;
   if (names.has(text)) return `Observed${text}`;
-  if (!fields.includes(text)) return text;
+  if (!stateField(text)) return text;
   const primed = terms[n + 1]?.text === "'";
-  if (primed || name === "InitialValues") {
+  if (primed || initial) {
     assert(
       terms[n + (primed ? 2 : 1)]?.text === ":=",
       `Expected an assignment to ${text} in ${name}.`,
@@ -45,14 +71,11 @@ const observed = (raw: string, events: string[], domain: string) => {
   const names = new Set(["InitialValues", ...events, "Advance", domain]);
   const tokens = tokenizeTla(raw);
   const starts = tokens.flatMap(({ start, text }, index) =>
-    start.column === 1 && tokens[index + 1]?.text === "=="
-      ? [{ index, text }]
-      : [],
+    start.column === 1 ? [{ index, text }] : [],
   );
   const definitions = starts.flatMap(({ index, text: name }, i) => {
-    if (!names.has(name)) return [];
-    const end = starts[i + 1]?.index ?? tokens.length - 1;
-    const terms = tokens.slice(index, end);
+    if (!names.has(name) || tokens[index + 1]?.text !== "==") return [];
+    const terms = tokens.slice(index, starts[i + 1]?.index);
     const copy = terms.map(({ start }, n) => {
       const gap = raw.slice(
         terms[n - 1]?.end.position ?? start.position,
@@ -68,19 +91,18 @@ const observed = (raw: string, events: string[], domain: string) => {
 
 type Example = {
   actions: Record<string, Relation>;
+  domain: "InDomain" | "Allowed";
   initial: (s: State) => boolean;
   safe: (s: State) => boolean;
+  words?: readonly [string, string];
 };
 
 /** Candidates include values outside the declared domains. Never encode an
  * outsider as a table index: it could alias a legal state. The real step
  * records its source in the candidate fields and checks the pair in reverse. */
 export const relationModule =
-  ({ actions, initial, safe }: Example) =>
+  ({ actions, domain, initial, safe, words }: Example) =>
   (name: string, raw: string) => {
-    const finite = name === "FiniteSample";
-    const words = name === "WordSample";
-    const domain = finite ? "InDomain" : "Allowed";
     const events = Object.keys(actions);
     const expected = (test: (s: State) => boolean) =>
       states.filter(test).map(code).join(", ");
@@ -88,10 +110,11 @@ export const relationModule =
       event,
       pairs: truthTable(action),
     }));
-    const pairs = new Set(tables.flatMap((t) => t.pairs));
+    const pairs = unique(tables.flatMap((t) => t.pairs));
+    const allowed = expected(safe);
     const checks: Record<string, string> = {
-      Domain: `Observed${domain} <=> (NextInDomain${finite ? "" : ` /\\ candidateCode \\in {${expected(safe)}}`})`,
-      Law: `Allowed <=> (currentCode \\in {${expected(safe)}})`,
+      Domain: `Observed${domain} <=> (NextInDomain${domain === "InDomain" ? "" : ` /\\ candidateCode \\in {${allowed}}`})`,
+      Law: `Allowed <=> (currentCode \\in {${allowed}})`,
       Start: `ObservedInitialValues <=> (currentCode \\in {${expected(initial)}})`,
       ...Object.fromEntries(
         tables.map(({ event, pairs }) => [
@@ -101,7 +124,7 @@ export const relationModule =
       ),
       Advance: `ObservedAdvance <=> (${events.map((event) => `Observed${event}`).join(" \\/ ")})`,
       Pause: "Same",
-      Step: `Same \\/ (NextInDomain /\\ (12 * candidateCode + currentCode) \\in {${[...pairs].join(", ")}})`,
+      Step: `Same \\/ (NextInDomain /\\ (12 * candidateCode + currentCode) \\in {${pairs.join(", ")}})`,
     };
     const probes = Object.keys(checks)
       .map((key) => `"${key}"`)
@@ -110,7 +133,7 @@ export const relationModule =
       .map(([key, body]) => `  /\\ (probe = "${key}" => (${body}))`)
       .join("\n");
     const type = words ? "Str" : "Bool";
-    const labels = String.raw`"idle", "State := x' \"ready\""`;
+    const labels = words?.map((word) => JSON.stringify(word)).join(", ");
     const first = words ? `{${labels}}` : "BOOLEAN";
     return `---- MODULE ${name} ----
 EXTENDS ${name}Data
@@ -125,7 +148,7 @@ VARIABLES
   probe
 ${observed(raw, events, domain)}
 \\* @type: (${type}, Bool, Int) => Int;
-Encode(a,b,c) == (IF ${words ? 'a /= "idle"' : "a"} THEN 6 ELSE 0) + (IF b THEN 3 ELSE 0) + c + 1
+Encode(a,b,c) == (IF ${words ? `a /= ${JSON.stringify(words[0])}` : "a"} THEN 6 ELSE 0) + (IF b THEN 3 ELSE 0) + c + 1
 currentCode == Encode(x,y,z)
 candidateCode == Encode(nextx,nexty,nextz)
 pairCode == 12 * currentCode + candidateCode

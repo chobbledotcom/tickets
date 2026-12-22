@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { finiteData } from "#scripts/verify-models/finite.ts";
-import { allowed, initialState, successors } from "./successors.ts";
+import { readFinite } from "./successors.ts";
 
 const latch = {
   actions: {
@@ -18,23 +18,23 @@ const latch = {
 } as const;
 
 it("preserves both choices, a refusal and the owner across a close", () => {
-  const data = finiteData("Latch", latch);
-  expect(successors(data, latch.initial)).toEqual([
+  const { moves } = readFinite(finiteData("Latch", latch));
+  expect(moves(latch.initial)).toEqual([
     { open: true, owner: "a" },
     { open: true, owner: "b" },
   ]);
-  expect(successors(data, { open: true, owner: "b" })).toEqual([
+  expect(moves({ open: true, owner: "b" })).toEqual([
     { open: false, owner: "b" },
     { open: true, owner: "b" },
   ]);
 });
 
 it("admits exactly the states with a valid owner and no open unowned latch", () => {
-  const data = finiteData("Latch", latch);
-  expect(initialState(data)).toEqual({ open: false, owner: "none" });
+  const { allowed, initial } = readFinite(finiteData("Latch", latch));
+  expect(initial).toEqual({ open: false, owner: "none" });
   for (const open of [true, false]) {
     for (const owner of ["none", "a", "b", "unknown"]) {
-      expect(allowed(data, { open, owner })).toBe(
+      expect(allowed({ open, owner })).toBe(
         owner !== "unknown" && (!open || owner !== "none"),
       );
     }
@@ -43,12 +43,9 @@ it("admits exactly the states with a valid owner and no open unowned latch", () 
 
 it("requires every state field once in the tuple, start, bounds and writes", () => {
   const data = finiteData("Latch", latch);
-  const start = latch.initial;
   for (const fields of ["open", "open, open", "owner, other"]) {
     const invalid = data.replace("<<open, owner>>", `<<${fields}>>`);
-    expect(() => initialState(invalid)).toThrow("State");
-    expect(() => allowed(invalid, start)).toThrow("State");
-    expect(() => successors(invalid, start)).toThrow("State");
+    expect(() => readFinite(invalid)).toThrow("State");
   }
   const incomplete = data.replace(' /\\ owner := "none"', "");
   const duplicate = data.replace(
@@ -56,7 +53,7 @@ it("requires every state field once in the tuple, start, bounds and writes", () 
     "open := TRUE /\\ open := FALSE",
   );
   for (const invalid of [incomplete, duplicate]) {
-    expect(() => initialState(invalid)).toThrow("InitialValues");
+    expect(() => readFinite(invalid)).toThrow("InitialValues");
   }
   const open = "open \\in {FALSE, TRUE}";
   for (const term of [
@@ -65,12 +62,12 @@ it("requires every state field once in the tuple, start, bounds and writes", () 
     "other \\in {TRUE} /\\ ",
   ]) {
     const invalid = data.replace(`${open} /\\ `, term);
-    expect(() => allowed(invalid, start)).toThrow("InDomain");
+    expect(() => readFinite(invalid)).toThrow("InDomain");
   }
-  expect(() => allowed(data, { open: false })).toThrow("state");
-  expect(() =>
-    successors(data.replace(" /\\ owner' := owner", ""), start),
-  ).toThrow("Close");
+  expect(() => readFinite(data).allowed({ open: false })).toThrow("state");
+  expect(() => readFinite(data.replace(" /\\ owner' := owner", ""))).toThrow(
+    "Close",
+  );
 });
 
 it("refuses empty actions, missing domains and invalid evidence", () => {

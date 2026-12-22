@@ -1,5 +1,5 @@
 import { assert } from "@std/assert";
-import { unfold } from "#scripts/fp.ts";
+import { firstDuplicateBy, unfold } from "#scripts/fp.ts";
 import { tokenizeTla } from "#scripts/tla-cpd/lex.ts";
 import type { TlaRecord } from "#scripts/verify-models/data.ts";
 
@@ -45,12 +45,6 @@ export const literal = (
   return value;
 };
 
-export const definition = (data: string, name: string): string => {
-  const match = data.match(new RegExp(`^${name} == (.+)$`, "m"));
-  assert(match?.[1], name);
-  return match[1];
-};
-
 /** A frame, tuple or bound must name every declared variable exactly once. */
 export const checkFields = (
   fields: readonly string[],
@@ -66,28 +60,32 @@ export const checkFields = (
   );
 };
 
-export const stateFields = (data: string) => {
+export const stateFields = (data: string, state: string) => {
   const declarations = /^VARIABLES\n((?: {2}.*\n)+)/m.exec(data)?.[1];
   assert(declarations, "Missing VARIABLES");
   const fields = separated(words(declarations).values(), undefined, ",", take);
   assert(new Set(fields).size === fields.length, "Duplicate VARIABLES");
-  const tokens = words(definition(data, "State")).values();
+  const tokens = words(state).values();
   take(tokens, "<<");
   checkFields(fields, separated(tokens, ">>", ",", take), "State");
   assert(tokens.next().done, "Unexpected token after State");
   return fields;
 };
 
-export const checkState = (fields: readonly string[], state: TlaRecord) => {
-  assert(
-    Object.keys(state).length === fields.length &&
-      fields.every((field) => Object.hasOwn(state, field)),
-    "The state does not match the declared variables.",
-  );
-};
+export const checkState = (fields: readonly string[], state: TlaRecord) =>
+  checkFields(fields, Object.keys(state), "state");
 
-export const actionNames = (data: string): string[] => {
-  const text = definition(data, "Advance");
-  const body = text.startsWith("(") ? text.slice(1, -1) : text;
-  return separated(words(body).values(), undefined, "\\/", take);
+export const actionNames = (advance: string): string[] => {
+  const tokens = words(advance).values();
+  const choices = (end?: string): string[] =>
+    separated(tokens, end, "\\/", (input): string[] => {
+      const name = take(input);
+      if (name === "(") return choices(")");
+      assert(/^[A-Za-z]\w*$/.test(name), `Invalid action: ${name}`);
+      return [name];
+    }).flat();
+  const actions = choices();
+  const duplicate = firstDuplicateBy((name: string) => name)(actions);
+  assert(duplicate === undefined, `Duplicate action in Advance: ${duplicate}`);
+  return actions;
 };

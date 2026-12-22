@@ -3,7 +3,7 @@ import { execute } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
-import { mapSequential, once, unique } from "#fp";
+import { keepAndTake, mapSequential, once, unique } from "#fp";
 import type { MalformedRejection } from "#payment/validated-session.ts";
 import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
 import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
@@ -34,7 +34,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 
 /** What one production run left in the payment row and sealed bundle. */
-export type ReceiptObservation = {
+type ReceiptObservation = {
   readonly row: ObservedRowState;
   readonly wroteReceipt: boolean;
 };
@@ -46,7 +46,7 @@ export type Receipts = {
 };
 
 /** Observed receipt rows together with the individual scenario readbacks. */
-export type ObservedReceipts = Receipts & {
+type ObservedReceipts = Receipts & {
   readonly rejectedCases: readonly ReceiptObservation[];
   readonly settledCases: readonly ReceiptObservation[];
 };
@@ -68,16 +68,10 @@ export const settledReceiptRowsFrom = (
     },
   );
 
-/** The rows after which a refunded rejected charge replaced the order with a
- * receipt. */
-export const rejectedReceiptRowsFrom = (
-  observations: readonly ReceiptObservation[],
-): readonly ObservedRowState[] =>
-  unique(
-    observations
-      .filter(({ wroteReceipt }) => wroteReceipt)
-      .map(({ row }) => row),
-  );
+const rowsWithReceipts = keepAndTake(
+  ({ wroteReceipt }: ReceiptObservation) => wroteReceipt,
+  ({ row }) => row,
+);
 
 const readReceiptState = async (
   sessionId: string,
@@ -233,10 +227,7 @@ const observeInterruptedRejectedReceipt = (
       () => withRefundLedgerFault(() => settleRejectedCharge(rejection)),
       [
         [
-          (error) =>
-            error instanceof Error &&
-            error.message ===
-              `Money for session ${CHECKOUT_SESSION} could not be recorded`,
+          `Money for session ${CHECKOUT_SESSION} could not be recorded`,
           "retry",
         ],
       ],
@@ -270,7 +261,7 @@ export const observeReceipts = once(async (): Promise<ObservedReceipts> => {
     ...(await observeInterruptedRejectedReceipt(publicKey)),
   ];
   return {
-    rejected: rejectedReceiptRowsFrom(rejectedCases),
+    rejected: unique(rowsWithReceipts(rejectedCases)),
     rejectedCases,
     settled: settledReceiptRowsFrom(settledCases),
     settledCases,

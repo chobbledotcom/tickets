@@ -1,3 +1,4 @@
+import { sameOn } from "#fp";
 import {
   corruptOneFact,
   type ModelDataSource,
@@ -45,7 +46,7 @@ type ModuleChanges = {
 
 /** Equal observations denote one possible transition, not two sends.
  * Refund attempts keep their own identities and cumulative counts. */
-const moduleFor = async (changes: ModuleChanges = {}): Promise<string> => {
+const moduleFor = async (changes: ModuleChanges): Promise<string> => {
   const retention = await observeSealedOrder();
   const deliveries = await observeDeliveries();
   const receipts = await observeReceipts();
@@ -74,27 +75,22 @@ const moduleFor = async (changes: ModuleChanges = {}): Promise<string> => {
   ]);
 };
 
-export const sealedOrderModelData: ModelDataSource = () => moduleFor();
+const withChange =
+  (changes: ModuleChanges): ModelDataSource =>
+  () =>
+    moduleFor(changes);
+
+export const sealedOrderModelData = withChange({});
 
 /** Damage an observed edge. The checker must still be able to select it. */
-const corruptDelivery =
-  (
-    match: (fact: Delivery) => boolean,
-    changes: Partial<Delivery>,
-  ): ModelDataSource =>
-  () =>
-    moduleFor({
-      deliveries: (facts) =>
-        corruptOneFact(
-          facts,
-          match,
-          "Missing delivery to corrupt.",
-          (fact) => ({
-            ...fact,
-            ...changes,
-          }),
-        ),
-    });
+const corruptDelivery = (
+  match: (fact: Delivery) => boolean,
+  patch: Partial<Delivery>,
+) =>
+  withChange({
+    deliveries: (facts) =>
+      corruptOneFact(facts, match, "Missing delivery to corrupt.", patch),
+  });
 
 const lost = (fact: Delivery) => fact.alarms && fact.rowBefore === "none";
 
@@ -117,20 +113,18 @@ export const receiptBooksData = corruptDelivery(
   },
 );
 
-const earlyCleanup =
-  (field: "removed" | "removedFailure"): ModelDataSource =>
-  () =>
-    moduleFor({
-      retention: (facts) =>
-        corruptOneFact(
-          facts,
-          (fact) =>
-            fact.provider === "stripe" &&
-            fact.age === (field === "removed" ? fact.deadline : FAILURE_CUTOFF),
-          "No Stripe cleanup deadline fact to corrupt.",
-          (fact) => ({ ...fact, [field]: true }),
-        ),
-    });
+const earlyCleanup = (field: "removed" | "removedFailure") =>
+  withChange({
+    retention: (facts) =>
+      corruptOneFact(
+        facts,
+        (fact) =>
+          fact.provider === "stripe" &&
+          fact.age === (field === "removed" ? fact.deadline : FAILURE_CUTOFF),
+        "No Stripe cleanup deadline fact to corrupt.",
+        { [field]: true },
+      ),
+  });
 
 const pruneControls = {
   earlyBundlePruneData: earlyCleanup("removed"),
@@ -138,29 +132,33 @@ const pruneControls = {
 };
 export const { earlyBundlePruneData, earlyFailurePruneData } = pruneControls;
 
-export const pendingRefundAckData: ModelDataSource = () =>
-  moduleFor({
-    refunds: (facts) =>
-      corruptOneFact(
-        facts,
-        (fact) => fact.pass === 2,
-        "No interrupted refund fact to corrupt.",
-        (fact) => ({ ...fact, answer: "settled" }),
-      ),
-  });
+export const pendingRefundAckData = withChange({
+  refunds: (facts) =>
+    corruptOneFact(
+      facts,
+      (fact) => fact.pass === 2,
+      "No interrupted refund fact to corrupt.",
+      { answer: "settled" },
+    ),
+});
 
-const extraRejection =
-  (row: "reserved" | "finalized"): ModelDataSource =>
-  () =>
-    moduleFor({
-      receipts: (receipts) => ({
-        ...receipts,
-        rejected: [...receipts.rejected, row],
-      }),
-    });
+const extraRejection = (row: "reserved" | "finalized") =>
+  withChange({
+    receipts: (receipts) => ({
+      ...receipts,
+      rejected: [...receipts.rejected, row],
+    }),
+  });
 
 export const racingRejectedReceiptData = extraRejection("reserved");
 export const bookedRejectedReceiptData = extraRejection("finalized");
+
+const sameSource = sameOn<Delivery>(
+  "bundle",
+  "rowBefore",
+  "stale",
+  "ledgerBefore",
+);
 
 /** Replace only the edge from the same observed source. */
 const replayWithFault =
@@ -171,11 +169,7 @@ const replayWithFault =
       deliveries: (facts) =>
         corruptOneFact(
           facts,
-          (f) =>
-            f.bundle === replay.bundle &&
-            f.rowBefore === replay.rowBefore &&
-            f.stale === replay.stale &&
-            f.ledgerBefore === replay.ledgerBefore,
+          (fact) => sameSource(fact, replay),
           "No replay from this source.",
           () => replay,
         ),
@@ -205,8 +199,7 @@ export const recordedOrderRefundData = corruptDelivery(
   { refunds: 1 },
 );
 
-export const missingReplayData: ModelDataSource = () =>
-  moduleFor({
-    deliveries: (facts) =>
-      removeOneFact(facts, liveReplay, "No live replay to remove."),
-  });
+export const missingReplayData = withChange({
+  deliveries: (facts) =>
+    removeOneFact(facts, liveReplay, "No live replay to remove."),
+});

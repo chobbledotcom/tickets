@@ -1,405 +1,326 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
-import { beforeAll, describe, it } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
+import { once } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { SubscriptionStatusSchema } from "#shared/subscriptions/plan.ts";
-import { cleanFacts } from "#test/scripts/verify-models/registered-model.ts";
-import { cancellationFacts } from "#test/shared/evidence/fixtures/subscriptions/cancellation.ts";
-import type { CancellationFacts } from "#test/shared/evidence/fixtures/subscriptions/cancellation-facts.ts";
+import { checkoutFacts } from "#test/shared/evidence/fixtures/subscriptions/cancellation-checkout.ts";
 import { liveStatus } from "#test/shared/evidence/fixtures/subscriptions/records-facts.ts";
-import { assertCancellation } from "./cancellation-fixture.ts";
 
 /** Replays share the original database, provider calls and payment rows. */
-const [clean, setClean] = cleanFacts<CancellationFacts>("cancellation");
-const owner = (scenario: string) =>
-  requireValue(
-    clean().owners.find((fact) => fact.scenario === scenario),
-    `Missing owner evidence: ${scenario}`,
-  );
-const checkout = (scenario: string, attempt = 1) =>
-  requireValue(
-    clean().checkouts.find(
-      (fact) => fact.scenario === scenario && fact.attempt === attempt,
-    ),
-    `Missing checkout evidence: ${scenario}/${attempt}`,
-  );
+const clean = once(async () => {
+  const checkouts = await checkoutFacts();
+  const checkout = (scenario: string, attempt = 1) =>
+    requireValue(
+      checkouts.find(
+        (fact) => fact.scenario === scenario && fact.attempt === attempt,
+      ),
+      `Missing checkout evidence: ${scenario}/${attempt}`,
+    );
+  return { checkout, checkouts };
+});
 
 const repeat = ["retry", "placeholder", "ledger-interrupted", "anchorless"];
-const fields = ["attendee", "listing", "subscription", "id"];
 const refusals = ["refused", "missing", "unavailable"];
-
-const recordedRefund = {
+const protectedCases = ["booked", "orphaned", "foreign", "occupied"];
+const recordedMoney = {
   authorityLocal: "recorded",
   authorityReturned: 600,
   authorityRows: 1,
-  confirmed: true,
-  durableRefunded: true,
-  failureStored: true,
   held: 0,
   paymentLegs: 1,
   refundCash: 600,
-  refunded: true,
   refundLegs: 1,
-  refunds: 1,
-  threw: false,
+};
+const recordedRefund = (cancels: number, reads: number) => ({
+  probe: { cancels, confirmed: true, reads, refunds: 1 },
+  result: { refunded: true, threw: false },
+  stored: { ...recordedMoney, durableRefunded: true, failureStored: true },
+});
+const refusedEnd = (reads: number, held = 1) => ({
+  probe: {
+    cancels: 1,
+    confirmed: false,
+    heldAtCancel: 1,
+    planAtCancel: 1,
+    reads,
+    refunds: 0,
+  },
+  result: { refunded: false, threw: true },
+  stored: {
+    authorityRows: 0,
+    durableRefunded: false,
+    failureStored: true,
+    held,
+    paymentLegs: 0,
+    refundLegs: 0,
+  },
+});
+
+type Delivery = Awaited<ReturnType<typeof checkoutFacts>>[number];
+
+const checkRefundOrder = ({ probe, start, result, stored }: Delivery) => {
+  if (!liveStatus[start.status])
+    expect(probe).toMatchObject({ cancels: 0, reads: 0 });
+  if (probe.refunds > 0) {
+    expect(probe.confirmed).toBe(true);
+    if (liveStatus[start.status]) {
+      expect(probe.endOrder).toBeGreaterThan(0);
+      expect(probe.endOrder).toBeLessThan(probe.refundOrder);
+    }
+  }
+  if (result.refunded) {
+    expect(stored.authorityReturned).toBe(600);
+    expect(probe).toMatchObject({ confirmed: true, refunds: 1 });
+    expect(result.threw).toBe(false);
+  }
 };
 
-const refusedEnd = {
-  authorityRows: 0,
-  cancels: 1,
-  confirmed: false,
-  durableRefunded: false,
-  failureStored: true,
-  held: 1,
-  heldAtCancel: 1,
-  paymentLegs: 0,
-  planAtCancel: 1,
-  reads: 1,
-  refunded: false,
-  refundLegs: 0,
-  refunds: 0,
-  threw: true,
+const checkClaim = ({
+  stored,
+  scenario,
+  probe,
+  result,
+  rejection,
+}: Delivery) => {
+  if (stored.durableRefunded || stored.authorityLocal === "recorded")
+    expect(stored).toMatchObject(recordedMoney);
+  if (stored.authorityReturned === 600 && stored.refundLegs === 0)
+    expect(stored).toMatchObject({
+      authorityLocal: "due",
+      held: scenario === "unreadable" ? 0 : 1,
+    });
+  if (protectedCases.includes(scenario) || scenario === "unreadable") return;
+  if (probe.cancels > 0) expect(probe.planAtCancel).toBe(1);
+  if (rejection.refundable && probe.cancels > 0)
+    expect(probe.heldAtCancel).toBe(1);
+  if (
+    scenario !== "anchorless" &&
+    result.threw &&
+    !probe.confirmed &&
+    rejection.refundable
+  )
+    expect(stored).toMatchObject({ failureStored: true, held: 1 });
 };
 
-describe("subscription cancellation", () => {
-  beforeAll(async () => {
-    setClean(await cancellationFacts());
-  });
-
-  it("checks each owner result, retained plan and refund at every delivery", async () => {
-    const { owners, checkouts } = clean();
-    const statuses = SubscriptionStatusSchema.options;
-    const expectedOwners = [
-      "owner-final",
-      "owner-no-renewals",
-      "owner-read-ended",
-      "owner-read-live",
-      "owner-ledger-fault",
-      "owner-stale-status",
-      ...fields.flatMap((field) => [
-        `owner-replaced-${field}`,
-        `owner-no-renewals-replaced-${field}`,
-      ]),
-      ...refusals.flatMap((reason) => [
-        `owner-both-${reason}`,
-        `owner-invoice-${reason}`,
-      ]),
-      ...statuses.map((status) => `owner-observed-${status}`),
-    ];
-    const expectedCheckouts = [
+describe("subscription checkout cancellation", () => {
+  it("checks each delivery and keeps the same booking and subscription on retry", async () => {
+    const { checkout, checkouts } = await clean();
+    const expected = [
       ...repeat,
       "read-ended",
       "already-ended",
       "unreadable",
-      "foreign",
       "unpaid-charge",
-      "booked",
-      "orphaned",
-      "occupied",
+      ...protectedCases,
       ...refusals.map((reason) => `both-${reason}`),
-      ...statuses.flatMap((status) => [
+      ...SubscriptionStatusSchema.options.flatMap((status) => [
         `failed-start-${status}`,
         `failed-end-${status}`,
       ]),
     ];
-    expect(owners.map((row) => row.scenario).toSorted()).toEqual(
-      expectedOwners.toSorted(),
-    );
     expect(
       checkouts.map((row) => `${row.scenario}:${row.attempt}`).toSorted(),
     ).toEqual(
-      expectedCheckouts
+      expected
         .flatMap((name) =>
           (repeat.includes(name) ? [1, 2, 3] : [1]).map((n) => `${name}:${n}`),
         )
         .toSorted(),
     );
     for (const scenario of repeat) {
-      const { attendeeId, bookingId, subscriptionId } = checkout(scenario);
-      for (const attempt of [2, 3])
-        expect(checkout(scenario, attempt)).toMatchObject({
-          attendeeId,
-          bookingId,
-          subscriptionId,
+      const first = checkout(scenario);
+      for (const attempt of [2, 3]) {
+        const next = checkout(scenario, attempt);
+        expect(next.stored.plans).toEqual(first.stored.plans);
+        expect(next.start.id).toBe(first.start.id);
+      }
+    }
+  });
+
+  it("ends the subscription before the refund and targets the original charge", async () => {
+    const { checkouts } = await clean();
+    for (const delivery of checkouts) {
+      const { probe, rejection, start, stored, invoiceReads } = delivery;
+      checkRefundOrder(delivery);
+      expect(invoiceReads).toBe(0);
+      expect(start.id).toBe("sub_failed");
+      expect(rejection.sessionId).toBe("cs_failed");
+      expect(rejection.paymentReference).toBe(
+        rejection.refundable ? "pi_failed" : "",
+      );
+      expect(probe).toMatchObject({
+        confirmed: !liveStatus[start.status] || !liveStatus[probe.observed],
+        refundBeforeEnd: 0,
+        refundReference: probe.refunds ? rejection.paymentReference : "",
+      });
+      expect(probe.refunds).toBeLessThanOrEqual(1);
+      expect(stored.refundLegs).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("retains the plan and the refund claim until the money is recorded", async () => {
+    const { checkouts } = await clean();
+    for (const delivery of checkouts) {
+      const { scenario, start, stored } = delivery;
+      checkClaim(delivery);
+      const { plans } = stored;
+      const plan = plans[0];
+      if (plan) {
+        expect(plan).toMatchObject({
+          recurringInterval: start.interval,
+          recurringPrice: start.amount,
+          recurringTax: 0,
+          subscriptionId: start.id,
         });
-    }
-    await assertCancellation(clean());
-  });
-
-  it("runs the complete guarded status domain and preserves an ended row", () => {
-    const statuses = SubscriptionStatusSchema.options;
-    const lives = statuses.filter((status) => liveStatus[status]);
-    const expected = lives.flatMap((snapshot) =>
-      statuses.flatMap((before) =>
-        statuses.map((target) => `${snapshot}/${before}/${target}`),
-      ),
-    );
-    expect(
-      clean()
-        .writes.map((fact) => `${fact.snapshot}/${fact.before}/${fact.target}`)
-        .toSorted(),
-    ).toEqual(expected.toSorted());
-  });
-
-  it("records every observed status after the final invoice read", () => {
-    for (const status of SubscriptionStatusSchema.options) {
-      expect(owner(`owner-observed-${status}`)).toMatchObject({
-        after: status,
-        answer: liveStatus[status] ? "not_cancelled" : "cancelled",
-        finalInvoices: 2,
-        observed: status,
-        threw: false,
+      }
+      if (protectedCases.includes(scenario) || scenario === "unreadable")
+        continue;
+      expect(plans).toHaveLength(1);
+      const retained = requireValue(plan, "Missing retained plan");
+      expect(retained).toMatchObject({
+        listingId: 1,
+        quantity: 0,
+        subscriptionStatus: start.status,
       });
-    }
-    expect(owner("owner-final")).toMatchObject({
-      after: "canceled",
-      answer: "cancelled",
-      finalInvoices: 2,
-      invoiceReads: 1,
-      reads: 0,
-    });
-    expect(owner("owner-read-ended")).toMatchObject({
-      after: "canceled",
-      answer: "cancelled",
-      cancels: 1,
-      finalInvoices: 2,
-      invoiceReads: 1,
-      reads: 1,
-    });
-    expect(owner("owner-read-live")).toMatchObject({
-      after: "past_due",
-      answer: "not_cancelled",
-      finalInvoices: 2,
-      invoiceReads: 1,
-      observed: "past_due",
-      reads: 1,
-      threw: false,
-    });
-  });
-
-  it("separates external end confirmation from refused local invoice work", () => {
-    for (const reason of refusals) {
-      expect(owner(`owner-invoice-${reason}`)).toMatchObject({
-        after: "active",
-        answer: "behind",
-        invoiceReads: 1,
-        invoiceRequestId: "sub_owner",
-        invoicesRead: false,
-        observed: "canceled",
-        transfers: [],
-      });
-      expect(owner(`owner-both-${reason}`)).toMatchObject({
-        after: "active",
-        answer: "not_cancelled",
-        cancels: 1,
-        invoiceReads: 0,
-        invoicesRead: false,
-        observed: "unread",
-        reads: 1,
-        transfers: [],
-      });
-    }
-    expect(owner("owner-ledger-fault")).toMatchObject({
-      after: "active",
-      answer: "threw",
-      finalInvoices: 2,
-      threw: true,
-      transfers: [],
-    });
-  });
-
-  it("allows stale status money but refuses every replaced booking identity", () => {
-    expect(owner("owner-stale-status")).toMatchObject({
-      after: "canceled",
-      answer: "not_cancelled",
-      before: "canceled",
-      finalInvoices: 2,
-      identityCurrent: true,
-      observed: "trialing",
-      threw: false,
-    });
-    for (const field of fields) {
-      expect(owner(`owner-replaced-${field}`)).toMatchObject({
-        after: "active",
-        answer: "threw",
-        finalInvoices: 2,
-        identityCurrent: false,
-        threw: true,
-        transfers: [],
-      });
+      expect(retained.id).toBeGreaterThan(0);
+      expect(retained.attendeeId).toBeGreaterThan(0);
     }
   });
 
-  it("records an empty invoice list and refuses replaced identities without money", () => {
-    expect(owner("owner-no-renewals")).toMatchObject({
-      after: "canceled",
-      answer: "cancelled",
-      finalInvoices: 0,
-      invoicesRead: true,
-      threw: false,
-      transfers: [],
-    });
-    for (const field of fields) {
-      expect(owner(`owner-no-renewals-replaced-${field}`)).toMatchObject({
-        after: "active",
-        answer: "threw",
-        finalInvoices: 0,
-        identityCurrent: false,
-        invoicesRead: true,
-        threw: true,
-        transfers: [],
-      });
-    }
-  });
-
-  it("resumes a refused cancellation and replays one recorded refund", () => {
+  it("resumes a refused cancellation and replays one recorded refund", async () => {
+    const { checkout } = await clean();
     for (const scenario of ["retry", "placeholder"]) {
       expect(checkout(scenario)).toMatchObject({
-        ...refusedEnd,
-        after: "trialing",
+        ...refusedEnd(1),
         entrypoint: "rejected",
-        quantity: 0,
+        start: { status: "trialing" },
       });
       for (const attempt of [2, 3]) {
         expect(checkout(scenario, attempt)).toMatchObject({
-          ...recordedRefund,
-          after: "trialing",
-          cancels: 2,
+          ...recordedRefund(2, 1),
           entrypoint:
             scenario === "placeholder" && attempt === 2
               ? "placeholder"
               : "rejected",
-          quantity: 0,
-          reads: 1,
+          start: { status: "trialing" },
         });
       }
     }
   });
 
-  it("records a returned refund on retry without a second payment or refund", () => {
+  it("records a returned refund on retry without a second payment or refund", async () => {
+    const { checkout } = await clean();
     expect(checkout("ledger-interrupted")).toMatchObject({
-      authorityLocal: "due",
-      authorityReturned: 600,
-      authorityRows: 1,
-      cancels: 1,
-      confirmed: true,
-      durableRefunded: false,
-      failureStored: true,
-      held: 1,
-      paymentLegs: 0,
-      reads: 0,
-      refunded: false,
-      refundLegs: 0,
-      refunds: 1,
-      threw: true,
+      probe: { cancels: 1, confirmed: true, reads: 0, refunds: 1 },
+      result: { refunded: false, threw: true },
+      stored: {
+        authorityLocal: "due",
+        authorityReturned: 600,
+        authorityRows: 1,
+        durableRefunded: false,
+        failureStored: true,
+        held: 1,
+        paymentLegs: 0,
+        refundLegs: 0,
+      },
     });
     for (const attempt of [2, 3]) {
-      expect(checkout("ledger-interrupted", attempt)).toMatchObject({
-        ...recordedRefund,
-        cancels: 2,
-        reads: 0,
-      });
+      expect(checkout("ledger-interrupted", attempt)).toMatchObject(
+        recordedRefund(2, 0),
+      );
     }
   });
 
-  it("protects durable booked and orphaned dispositions without HTTP history", () => {
-    for (const scenario of ["booked", "orphaned", "foreign", "occupied"]) {
+  it("protects durable booked and orphaned dispositions without HTTP history", async () => {
+    const { checkout } = await clean();
+    for (const scenario of protectedCases) {
       expect(checkout(scenario)).toMatchObject({
-        authorityRows: 0,
-        cancels: 0,
-        reads: 0,
-        refunded: false,
-        refundLegs: 0,
-        refunds: 0,
-        threw: false,
+        probe: { cancels: 0, reads: 0, refunds: 0 },
+        result: { refunded: false, threw: false },
+        stored: { authorityRows: 0, refundLegs: 0 },
       });
+      if (scenario !== "booked")
+        expect(checkout(scenario).stored.plans).toEqual([]);
     }
-    expect(checkout("booked")).toMatchObject({ planRows: 1, quantity: 1 });
-    expect(checkout("orphaned")).toMatchObject({
-      paymentLegs: 1,
-      planRows: 0,
-      quantity: -1,
-    });
+    expect(checkout("booked").stored.plans).toEqual([
+      expect.objectContaining({ quantity: 1 }),
+    ]);
+    expect(checkout("orphaned").stored.paymentLegs).toBe(1);
+  });
+
+  it("leaves the refund due in Money when the order cannot name a booking", async () => {
+    const { checkout } = await clean();
     expect(checkout("unreadable")).toMatchObject({
-      authorityReturned: 600,
-      cancels: 1,
-      confirmed: true,
-      planKept: false,
-      planRows: 0,
-      quantity: -1,
-      refunded: true,
-      refunds: 1,
-      threw: false,
+      probe: {
+        cancels: 1,
+        confirmed: true,
+        heldAtCancel: 0,
+        planAtCancel: 0,
+        reads: 0,
+        refunds: 1,
+      },
+      result: { refunded: true, threw: false },
+      stored: {
+        authorityLocal: "due",
+        authorityReturned: 600,
+        authorityRows: 1,
+        durableRefunded: false,
+        failureStored: false,
+        held: 0,
+        paymentLegs: 0,
+        plans: [],
+        refundCash: 0,
+        refundLegs: 0,
+      },
     });
   });
 
-  it("retains the valid quantity-zero plan on every anchorless delivery", () => {
+  it("retains the valid quantity-zero plan on every anchorless delivery", async () => {
+    const { checkout } = await clean();
     for (const attempt of [1, 2, 3]) {
       expect(checkout("anchorless", attempt)).toMatchObject({
-        ...refusedEnd,
-        after: "trialing",
-        held: attempt === 1 ? 1 : 0,
-        subscriptionId: "sub_failed",
+        ...refusedEnd(1, attempt === 1 ? 1 : 0),
+        start: { id: "sub_failed", status: "trialing" },
       });
     }
-    for (const scenario of ["unreadable", "foreign", "orphaned", "occupied"])
-      expect(checkout(scenario)).toMatchObject({
-        planKept: false,
-        planRows: 0,
-      });
   });
 
-  it("cancels every live start and refunds every confirmed end", () => {
+  it("cancels every live start and refunds every confirmed end", async () => {
+    const { checkout } = await clean();
     for (const status of SubscriptionStatusSchema.options) {
       const live = liveStatus[status];
-      expect(checkout(`failed-start-${status}`)).toMatchObject({
-        ...recordedRefund,
-        cancels: live ? 1 : 0,
-        observed: live ? "canceled" : status,
-        reads: 0,
-        start: status,
-      });
-      expect(checkout(`failed-end-${status}`)).toMatchObject({
-        ...(live ? refusedEnd : recordedRefund),
-        cancels: 1,
-        observed: status,
-        reads: 0,
-      });
+      const initial = checkout(`failed-start-${status}`);
+      expect(initial).toMatchObject(recordedRefund(live ? 1 : 0, 0));
+      expect(initial.start.status).toBe(status);
+      expect(initial.probe.observed).toBe(live ? "canceled" : status);
+      const end = checkout(`failed-end-${status}`);
+      expect(end).toMatchObject(live ? refusedEnd(0) : recordedRefund(1, 0));
+      expect(end.probe.observed).toBe(status);
     }
     expect(checkout("already-ended")).toMatchObject({
-      ...recordedRefund,
-      cancels: 0,
-      reads: 0,
-      start: "canceled",
+      ...recordedRefund(0, 0),
+      start: { status: "canceled" },
     });
-    expect(checkout("read-ended")).toMatchObject({
-      ...recordedRefund,
-      cancels: 1,
-      reads: 1,
-    });
+    expect(checkout("read-ended")).toMatchObject(recordedRefund(1, 1));
     for (const reason of refusals) {
       expect(checkout(`both-${reason}`)).toMatchObject({
-        ...refusedEnd,
-        after: "trialing",
+        ...refusedEnd(1),
+        start: { status: "trialing" },
       });
     }
     expect(checkout("unpaid-charge")).toMatchObject({
-      authorityRows: 0,
-      cancels: 1,
-      chargeNamed: false,
-      confirmed: true,
-      durableRefunded: false,
-      failureStored: true,
-      held: 0,
-      paymentLegs: 0,
-      paymentReference: "",
-      planRows: 1,
-      quantity: 0,
-      reads: 0,
-      refunded: false,
-      refundLegs: 0,
-      refunds: 0,
-      threw: false,
+      probe: { cancels: 1, confirmed: true, reads: 0, refunds: 0 },
+      rejection: { paymentReference: "", refundable: false },
+      result: { refunded: false, threw: false },
+      stored: {
+        authorityRows: 0,
+        durableRefunded: false,
+        failureStored: true,
+        held: 0,
+        paymentLegs: 0,
+        refundLegs: 0,
+      },
     });
   });
 });

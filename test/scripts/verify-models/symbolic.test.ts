@@ -5,6 +5,7 @@ import { tlaModule, tlaRecords, tlaSet } from "#scripts/verify-models/data.ts";
 import {
   add,
   and,
+  booleans,
   type Condition,
   choose,
   eq,
@@ -15,8 +16,10 @@ import {
   inSet,
   lte,
   machine,
+  matches,
   matchingValues,
   names,
+  neq,
   not,
   or,
   select,
@@ -130,8 +133,9 @@ it("rejects invalid names, lost state fields and empty choice domains", () => {
   expect(() =>
     example.start({ ...example.state, typo: 1 } as typeof example.state),
   ).toThrow("typo");
-  expect(() => example.start({ count } as typeof example.state)).toThrow(
-    "initial",
+  // @ts-expect-error A start must supply every field.
+  expect(() => example.start({ count: 0 })).toThrow(
+    "Missing initial value: key",
   );
   const start = example.start({ count: 1, key: "x", ok: true });
   const event = example.step(ok, {});
@@ -142,16 +146,89 @@ it("rejects invalid names, lost state fields and empty choice domains", () => {
 });
 
 const initial = { count: 0, key: "x", ok: false };
-const complete = and(
-  inSet(count, values(0, 1)),
-  and(inSet(key, keys), inSet(ok, values(true, false))),
-);
+const domains = { count: values(0, 1), key: keys, ok: booleans };
+const complete = example.domains(domains);
 const rules = (
   safety: Condition,
   start = example.start(initial),
   when: Condition = ok,
 ) =>
   example.rules({ actions: { Keep: example.step(when, {}) }, safety, start });
+
+it("keeps the validated start and writes when the caller reuses the input", () => {
+  const seed = { ...initial };
+  const write = { count: 1 };
+  const start = example.start(seed);
+  const step = example.step(eq(count, 0), write);
+  Object.assign(seed, { count, ok: true });
+  Object.assign(write, { count: 2, key: "y" });
+  const read = predicate(
+    tlaModule(
+      "Snapshot",
+      example.rules({ actions: { Update: step }, safety: complete, start }),
+    ),
+  );
+  const starts = read("InitialValues");
+  const advance = read("Advance");
+  expect(states.filter((s) => starts(s))).toEqual([initial]);
+  expect(states.filter((s) => advance(initial, s))).toEqual([
+    { ...initial, count: 1 },
+  ]);
+});
+
+it("keeps each matching field as a bound and tests every expected value", () => {
+  const safety = and(
+    matches(example.state, { count: 1, key: "x" }),
+    matches(example.state, { ok: neq(count, 0) }),
+  );
+  const safe = predicate(tlaModule("Match", rules(safety)))("Allowed");
+  expect(states.filter((s) => safe(s))).toEqual([
+    { count: 1, key: "x", ok: true },
+  ]);
+  const flag = machine({ ok: "Bool" });
+  const block = flag.rules({
+    actions: { Keep: flag.step(flag.state.ok, {}) },
+    safety: flag.domains({ ok: booleans }),
+    start: flag.start({ ok: false }),
+  });
+  expect(predicate(tlaModule("Flag", block))("Allowed")({ ok: false })).toBe(
+    true,
+  );
+});
+
+it("requires known match fields and one compatible domain per field", () => {
+  expect(() => matches(example.state, {})).toThrow("empty");
+  // @ts-expect-error No such column.
+  expect(() => matches(example.state, { typo: 0 })).toThrow("typo");
+  // @ts-expect-error A count cannot equal a string.
+  expect(() => matches(example.state, { count: key })).toThrow("one type");
+  // @ts-expect-error The count and key need bounds too.
+  expect(() => example.domains({ ok: booleans })).toThrow("count");
+  // @ts-expect-error The count needs an integer domain.
+  expect(() => example.domains({ ...domains, count: keys })).toThrow("type");
+  // @ts-expect-error No such field.
+  expect(() => example.domains({ ...domains, typo: keys })).toThrow("typo");
+});
+
+it("binds the key before the counts that it selects, even in reverse schema order", () => {
+  const safety = example.domains({
+    count: matchingValues(
+      changes,
+      (row) => eq(row.key, key),
+      (row) => row.delta,
+    ),
+    key: keys,
+    ok: booleans,
+  });
+  const data = tlaModule("Dependent", [
+    tlaRecords("Changes", schema, rows),
+    ...rules(safety),
+  ]);
+  expect(data).toMatch(/^Allowed == .*key \\in .*count \\in /m);
+  const allowed = predicate(data)("Allowed");
+  expect(allowed({ ...initial, key: "x" })).toBe(false);
+  expect(allowed({ ...initial, key: "y" })).toBe(true);
+});
 
 it("refuses a single flag in place of a bounded state space", () => {
   expect(() => rules(ok)).toThrow(/Missing domain: .*count.*key.*ok/);
@@ -265,6 +342,46 @@ it("rejects invalid conditions, operands and updates before emission", () => {
     // @ts-expect-error A connective needs at least two operands.
     expect(() => combine(ok)).toThrow("two conditions");
   }
+});
+
+it("rejects invalid scalar operands and incompatible domains at construction", () => {
+  for (const invalid of [null, {}, example.start(initial)]) {
+    // @ts-expect-error A relation or a plain object is not a scalar.
+    expect(() => eq(invalid, 1)).toThrow("symbolic scalar");
+    // @ts-expect-error Membership needs a scalar.
+    expect(() => inSet(invalid, keys)).toThrow("symbolic scalar");
+  }
+  // @ts-expect-error A string and an integer cannot be equal.
+  expect(() => eq(key, count)).toThrow("one type");
+  for (const op of [add, gt, lte]) {
+    // @ts-expect-error Only integers support arithmetic and comparison.
+    expect(() => op(key, 1)).toThrow("integer");
+    // @ts-expect-error The right operand must also be an integer.
+    expect(() => op(1, ok)).toThrow("integer");
+  }
+  for (const domain of [keys, names("Keys")]) {
+    expect(() => inSet<number | string>(count, domain)).toThrow("type");
+  }
+  // @ts-expect-error A field has a scalar type but is not a set.
+  expect(() => inSet(count, count)).toThrow("domain");
+  // @ts-expect-error The quantifier needs a domain.
+  expect(() => some(null, () => ok)).toThrow("domain");
+  expect(() => gt(count, 1.5)).toThrow("safe integer");
+  // @ts-expect-error Select requires both branches.
+  expect(() => select(ok, 1)).toThrow("two choices");
+  // @ts-expect-error Select has no third branch.
+  expect(() => select(ok, 1, 2, 3)).toThrow("two choices");
+});
+
+it("refuses predicates and non-relations in action callbacks", () => {
+  for (const invalid of [null, {}, ok]) {
+    // @ts-expect-error A choice must return a relation.
+    expect(() => choose(keys, () => invalid)).toThrow("relation");
+    // @ts-expect-error An indexed choice must return a step.
+    expect(() => changes.indexed(() => invalid)).toThrow("relation");
+  }
+  // @ts-expect-error A start is not a step.
+  expect(() => changes.indexed(() => example.start(initial))).toThrow("step");
 });
 
 it("requires an unconditional finite constraint for each state field", () => {

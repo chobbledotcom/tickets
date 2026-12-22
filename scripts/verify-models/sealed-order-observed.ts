@@ -85,7 +85,6 @@ const retentionFor = (provider: CardProvider): Promise<RetentionFact[]> =>
     const ages = sortedNumbers([
       0,
       2 * DAY_MS,
-      3 * DAY_MS + 60 * 60 * 1000 + 1,
       deadline - 1,
       deadline,
       deadline + 1,
@@ -188,10 +187,7 @@ export const settleSubscriptionCallback = (
     async (): Promise<string> => (await settlePaymentCallback(session)).kind,
     [
       [
-        (error) =>
-          error instanceof Error &&
-          error.message ===
-            `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(updated.refusal)}`,
+        `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(updated.refusal)}`,
         "retry",
       ],
     ],

@@ -26,11 +26,11 @@ export const MOVE_FIELDS = {
 
 export type LifecycleFacts = { moves: readonly TlaFact<typeof MOVE_FIELDS>[] };
 
-export const LIFECYCLE_COMMANDS = ["check", "cancel"] as const;
+const LIFECYCLE_COMMANDS = ["check", "cancel"] as const;
 
 /** How Stripe replies: it answers each request, it refuses the subscription
  * requests, or it refuses the paid invoice read. */
-export const LIFECYCLE_REPLIES = [
+const LIFECYCLE_REPLIES = [
   "answers",
   "subscription-refused",
   "invoices-refused",

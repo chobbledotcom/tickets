@@ -1,12 +1,12 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { expectStockChanges } from "#test/shared/db/stock/changes.ts";
+import { expectStockChanges } from "#test-utils/observed-steps.ts";
+import { linkItemState } from "./fixtures/stock-links.ts";
 import {
   linkDeleteResult,
-  linkItemState,
-} from "./fixtures/stock-listing-facts.ts";
-import { observeLinks } from "./fixtures/stock-listing-observed.ts";
+  observeLinks,
+} from "./fixtures/stock-listing-observed.ts";
 
 const initial = {
   A: "bulk",

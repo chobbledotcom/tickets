@@ -1,85 +1,124 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
-import { beforeAll, describe, it } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
+import { range } from "#fp";
 import type { CheckPhase } from "#scripts/verify-models/spec.ts";
 import { lifecycleFacts } from "#scripts/verify-models/subscriptions/lifecycle.ts";
 import type { LifecycleFacts } from "#scripts/verify-models/subscriptions/lifecycle-facts.ts";
 import { lifecycleTrace } from "#scripts/verify-models/subscriptions/lifecycle-run.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { factControls } from "#test/scripts/verify-models/control-history.ts";
-import {
-  cleanFacts,
-  registeredModel,
-} from "#test/scripts/verify-models/registered-model.ts";
-import { liveStatus } from "#test/shared/evidence/fixtures/subscriptions/records-facts.ts";
+import { registeredModel } from "#test/scripts/verify-models/registered-model.ts";
 import { records } from "#test-utils/tla-data.ts";
-
-/** One clean producer run serves every test in the first group. */
-const [clean, setClean] = cleanFacts<LifecycleFacts>("lifecycle");
-
-const move = (scenario: string) =>
-  requireValue(
-    clean().moves.find((fact) => fact.scenario === scenario),
-    `Missing lifecycle move: ${scenario}`,
-  );
 
 /** Each row names a test, the move, and the fields that the move must hold.
  * A move name is command/reply/stored/provider/paid/recorded. */
-/* jscpd:ignore-start -- a list of strings, not code */
+/* jscpd:ignore-start -- static data, not code */
 const MOVE_CASES: readonly (readonly [
   title: string,
   scenario: string,
-  expected: string,
+  expected: Partial<LifecycleFacts["moves"][number]>,
 ])[] = [
   [
     "the check stores a new live status with its paid renewal",
     "check/answers/trialing/active/1/0",
-    '{"cancels":0,"invoiceReads":1,"otherLegs":0,"outcome":"returned","providerAfter":"active","reads":1,"recordedAfter":1,"storedAfter":"active"}',
+    {
+      cancels: 0,
+      invoiceReads: 1,
+      otherLegs: 0,
+      outcome: "returned",
+      providerAfter: "active",
+      reads: 1,
+      recordedAfter: 1,
+      storedAfter: "active",
+    },
   ],
   [
     "the check ends a row in the write that records its last renewal",
     "check/answers/active/canceled/1/0",
-    '{"invoiceReads":1,"reads":1,"recordedAfter":1,"storedAfter":"canceled"}',
+    { invoiceReads: 1, reads: 1, recordedAfter: 1, storedAfter: "canceled" },
   ],
   [
     "the check leaves the row when the invoice read is refused",
     "check/invoices-refused/active/canceled/1/0",
-    '{"invoiceReads":1,"reads":1,"recordedAfter":0,"storedAfter":"active"}',
+    { invoiceReads: 1, reads: 1, recordedAfter: 0, storedAfter: "active" },
   ],
   [
     "the check leaves the row when the subscription read is refused",
     "check/subscription-refused/active/canceled/1/0",
-    '{"invoiceReads":0,"reads":1,"recordedAfter":0,"storedAfter":"active"}',
+    { invoiceReads: 0, reads: 1, recordedAfter: 0, storedAfter: "active" },
   ],
   [
     "the check never asks Stripe about an ended row",
     "check/answers/canceled/active/1/0",
-    '{"cancels":0,"invoiceReads":0,"reads":0,"recordedAfter":0,"storedAfter":"canceled"}',
+    {
+      cancels: 0,
+      invoiceReads: 0,
+      reads: 0,
+      recordedAfter: 0,
+      storedAfter: "canceled",
+    },
   ],
   [
     "the owner cancels a live row and keeps its last renewal",
     "cancel/answers/active/active/1/0",
-    '{"cancels":1,"invoiceReads":1,"outcome":"cancelled","providerAfter":"canceled","reads":0,"recordedAfter":1,"storedAfter":"canceled"}',
+    {
+      cancels: 1,
+      invoiceReads: 1,
+      outcome: "cancelled",
+      providerAfter: "canceled",
+      reads: 0,
+      recordedAfter: 1,
+      storedAfter: "canceled",
+    },
   ],
   [
     "the owner reads the end that Stripe already holds",
     "cancel/answers/past_due/incomplete_expired/1/0",
-    '{"cancels":1,"outcome":"cancelled","providerAfter":"incomplete_expired","reads":1,"recordedAfter":1,"storedAfter":"incomplete_expired"}',
+    {
+      cancels: 1,
+      outcome: "cancelled",
+      providerAfter: "incomplete_expired",
+      reads: 1,
+      recordedAfter: 1,
+      storedAfter: "incomplete_expired",
+    },
   ],
   [
     "the owner reads that the page is behind when the invoice read is refused",
     "cancel/invoices-refused/active/active/1/0",
-    '{"cancels":1,"outcome":"behind","providerAfter":"canceled","recordedAfter":0,"storedAfter":"active"}',
+    {
+      cancels: 1,
+      outcome: "behind",
+      providerAfter: "canceled",
+      recordedAfter: 0,
+      storedAfter: "active",
+    },
   ],
   [
     "the owner reads that Stripe did not cancel",
     "cancel/subscription-refused/active/active/1/1",
-    '{"cancels":1,"invoiceReads":0,"outcome":"not_cancelled","providerAfter":"active","reads":1,"recordedAfter":1,"storedAfter":"active"}',
+    {
+      cancels: 1,
+      invoiceReads: 0,
+      outcome: "not_cancelled",
+      providerAfter: "active",
+      reads: 1,
+      recordedAfter: 1,
+      storedAfter: "active",
+    },
   ],
   [
     "the owner cannot cancel an ended row",
     "cancel/answers/canceled/canceled/1/1",
-    '{"cancels":0,"invoiceReads":0,"outcome":"ended","reads":0,"recordedAfter":1,"storedAfter":"canceled"}',
+    {
+      cancels: 0,
+      invoiceReads: 0,
+      outcome: "ended",
+      reads: 0,
+      recordedAfter: 1,
+      storedAfter: "canceled",
+    },
   ],
 ];
 
@@ -163,12 +202,18 @@ const expectedMove = (fact: LifecycleFacts["moves"][number]) => {
 };
 
 describe("SubscriptionLifecycle production evidence", () => {
-  beforeAll(async () => {
-    setClean(await lifecycleFacts());
-  });
-
-  it("runs every command against every state and reply, in the expected order", () => {
-    const statuses = Object.keys(liveStatus);
+  it("runs every command against every state and reply, in the expected order", async () => {
+    const { moves } = await lifecycleFacts();
+    const statuses = [
+      "active",
+      "canceled",
+      "incomplete",
+      "incomplete_expired",
+      "past_due",
+      "paused",
+      "trialing",
+      "unpaid",
+    ];
     const ledgers = ["0/0", "1/0", "1/1"];
     const replies = ["answers", "subscription-refused", "invoices-refused"];
     const pairs = statuses.flatMap((stored) =>
@@ -185,14 +230,15 @@ describe("SubscriptionLifecycle production evidence", () => {
     );
     expect(expected.length).toBe(1152);
     expect(new Set(expected).size).toBe(1152);
-    expect(clean().moves.map((fact) => fact.scenario)).toEqual(expected);
-    expect(clean().moves.map((fact) => fact.position)).toEqual(
-      expected.map((_, index) => index + 1),
+    expect(moves.map((fact) => fact.scenario)).toEqual(expected);
+    expect(moves.map((fact) => fact.position)).toEqual(
+      range(1, expected.length + 1),
     );
   });
 
-  it("starts each command from the state that its case names", () => {
-    for (const fact of clean().moves) {
+  it("starts each command from the state that its case names", async () => {
+    const { moves } = await lifecycleFacts();
+    for (const fact of moves) {
       const [command, reply, stored, provider, paid, recorded] =
         fact.scenario.split("/");
       expect({
@@ -206,8 +252,9 @@ describe("SubscriptionLifecycle production evidence", () => {
     }
   });
 
-  it("checks each reply, row and ledger even when the initial states disagree", () => {
-    for (const fact of clean().moves) {
+  it("checks each reply, row and ledger even when the initial states disagree", async () => {
+    const { moves } = await lifecycleFacts();
+    for (const fact of moves) {
       const { committed, ...expected } = expectedMove(fact);
       expect(fact).toMatchObject({
         ...expected,
@@ -220,7 +267,7 @@ describe("SubscriptionLifecycle production evidence", () => {
   it("matches the checker moves to both real command orders across a refused invoice read", async () => {
     const data = await registeredModel("SubscriptionLifecycle").data();
     const moves = records(data, "Moves");
-    expect(moves).toEqual(clean().moves);
+    expect(moves).toEqual((await lifecycleFacts()).moves);
     const check = { command: "check", reply: "answers" } as const;
     const cancel = { command: "cancel", reply: "invoices-refused" } as const;
     const start = {
@@ -263,8 +310,13 @@ describe("SubscriptionLifecycle production evidence", () => {
   });
 
   for (const [title, scenario, expected] of MOVE_CASES) {
-    it(title, () => {
-      expect(move(scenario)).toMatchObject(JSON.parse(expected));
+    it(title, async () => {
+      const { moves } = await lifecycleFacts();
+      const move = requireValue(
+        moves.find((fact) => fact.scenario === scenario),
+        `Missing lifecycle move: ${scenario}`,
+      );
+      expect(move).toMatchObject(expected);
     });
   }
 });

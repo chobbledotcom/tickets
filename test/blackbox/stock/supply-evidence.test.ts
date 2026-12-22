@@ -1,8 +1,8 @@
 import { it } from "@std/testing/bdd";
 import { MAX_STOCK_QUANTITY } from "#shared/stock/primitives.ts";
 import { observeSupply } from "#test/blackbox/stock/supply.ts";
-import { expectStockChanges } from "#test/shared/db/stock/changes.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { expectStockChanges } from "#test-utils/observed-steps.ts";
 
 const available = (quantity: number) => ({
   free: quantity,
@@ -29,7 +29,7 @@ describeWithEnv("Stock on hand and live holds", { db: true }, () => {
       const cara = { ...ada, heldFor: "Cara" };
       const full = held(0, ada);
       const free = available(quantity);
-      await expectStockChanges(observeSupply(quantity), available(quantity), [
+      await expectStockChanges(observeSupply(quantity), free, [
         [["claim", "Ada", quantity, "a"], "written", full],
         [["claim", "Ada", quantity, "a"], "replayed"],
         [["claim", "Ben", quantity, "a"], "idempotency_conflict"],

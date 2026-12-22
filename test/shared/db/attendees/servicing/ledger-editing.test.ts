@@ -5,6 +5,7 @@ import { costAccount } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
 import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
+import { sortedNumbers } from "#fp";
 import { formatCurrency } from "#shared/currency.ts";
 import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
@@ -55,12 +56,13 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
   });
 
   it("raising a cost posts a positive cost adjustment", async () => {
-    const { id, listing } = await editBoilerCostTo(12000);
-    expect(await listingCostOf(listing.id)).toBe(12000);
+    const { id, listing } = await editBoilerCostTo(19000);
+    expect(await listingCostOf(listing.id)).toBe(19000);
     const legs = await transfersByAccount(costAccount(listing.id));
-    expect(legs.map((leg) => leg.amount).toSorted()).toEqual([3000, 9000]);
+    expect(legs).toHaveLength(2);
+    expect(sortedNumbers(legs.map((leg) => leg.amount))).toEqual([9000, 10000]);
     const costs = await getServicingCosts(id);
-    expect(costs[0]!.amount).toBe(12000);
+    expect(costs[0]!.amount).toBe(19000);
   });
 
   it("a correction cannot be edited as an original cost", async () => {

@@ -1,6 +1,7 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { isOneOf, sortStrings } from "#fp";
 import { observeLocationCommands } from "./fixtures/stock-location-commands.ts";
 import {
   type Attempt,
@@ -58,12 +59,14 @@ type LocationAttempt = Attempt<{
   stock: number;
 }>;
 
+const addsChild = isOneOf(["add_child", "move_in"]);
+const mustBeEmpty = isOneOf(["absent", "retired"]);
+
 const locationRefusal = ({ action, before }: LocationAttempt) => {
   const { children, status, stock } = before;
   if (action === "putaway" && status !== "active") return "location_closed";
   if (action === "retire" && children + stock > 0) return "not_empty";
-  if (status === "retired" && ["add_child", "move_in"].includes(action))
-    return "parent_closed";
+  if (status === "retired" && addsChild(action)) return "parent_closed";
   return null;
 };
 
@@ -90,13 +93,13 @@ it("checks location revisions and all children and stock across each status and 
     const prefix = children === 0 ? "" : `child-${children}-`;
     return commandCase(attempt, `${prefix}stock-${stock}`);
   });
-  expect(cases.toSorted()).toEqual(wanted.toSorted());
+  expect(sortStrings(cases)).toEqual(sortStrings(wanted));
   for (const attempt of attempts) {
     expectCommand(attempt, moves, "active", locationRefusal(attempt), () =>
       written(attempt),
     );
     for (const row of [attempt.before, attempt.after]) {
-      if (["absent", "retired"].includes(row.status)) {
+      if (mustBeEmpty(row.status)) {
         expect([row.children, row.stock]).toEqual([0, 0]);
       }
     }

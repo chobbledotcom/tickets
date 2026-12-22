@@ -1,13 +1,12 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { once } from "#fp";
-import { finiteControl, finiteHistory } from "./control-history.ts";
+import { finiteControls, finiteHistory } from "./control-history.ts";
 import { registeredModel } from "./registered-model.ts";
-import { allowed, initialState, readMoves } from "./successors.ts";
+import { readFinite } from "./successors.ts";
 
-const notification = registeredModel("NotificationFlagLease");
-const data = once(notification.data);
-const { controls } = notification;
+const { data, controls } = registeredModel("NotificationFlagLease");
+const notification = once(async () => readFinite(await data()));
 const pending = {
   email: 2,
   emailLease: "none",
@@ -20,7 +19,7 @@ const split = { ...held, emailLease: "w2" };
 const email = { ...pending, email: 0, emailLease: "sent" };
 
 it("claims both sides, restores only its leases and sends one side at a time", async () => {
-  const expectStep = finiteHistory(await data());
+  const expectStep = finiteHistory(await notification());
   expectStep("Claim", [pending, held], [held, split]);
   expectStep("Restore", [held, pending], [split, pending]);
   expectStep(
@@ -31,8 +30,8 @@ it("claims both sides, restores only its leases and sends one side at a time", a
 });
 
 it("an accepted recovery ends only its lease and cannot restore the sent side", async () => {
-  const model = await data();
-  const moves = readMoves(model);
+  const model = await notification();
+  const { moves } = model;
   const sent = { ...held, webhooksLease: "sent" };
   const restored = { ...retry, webhooksLease: "sent" };
   const expectStep = finiteHistory(model);
@@ -46,7 +45,7 @@ it("an accepted recovery ends only its lease and cannot restore the sent side", 
 });
 
 it("a recovery returns the captured colour for either side alone or both together", async () => {
-  const moves = readMoves(await data());
+  const { moves } = await notification();
   const hookRetry = { ...held, webhooks: 1, webhooksLease: "none" };
   expect(moves(pending, "Claim")).toContainEqual(held);
   expect(moves(held, "Restore")).toEqual(
@@ -59,9 +58,8 @@ it("a recovery returns the captured colour for either side alone or both togethe
 });
 
 it("a second recovery can take only the side that the first restored", async () => {
-  const model = await data();
-  const moves = readMoves(model);
-  expect(initialState(model)).toEqual(pending);
+  const { initial, allowed, moves } = await notification();
+  expect(initial).toEqual(pending);
   expect(moves(pending)).toContainEqual(held);
   const choices = moves(held);
   expect(choices).toContainEqual(held);
@@ -69,7 +67,7 @@ it("a second recovery can take only the side that the first restored", async () 
   expect(choices).toContainEqual(retry);
   expect(choices).toContainEqual(pending);
   expect(moves(retry)).toContainEqual(split);
-  expect(allowed(model, split)).toBe(true);
+  expect(allowed(split)).toBe(true);
   expect(moves(split)).not.toContainEqual(pending);
   const sent = { ...split, webhooksLease: "sent" };
   expect(moves(split)).toContainEqual(sent);
@@ -80,7 +78,7 @@ it("a second recovery can take only the side that the first restored", async () 
 });
 
 it("a send clears only its own flag in either order", async () => {
-  const moves = readMoves(await data());
+  const { moves } = await notification();
   const hook = { ...pending, webhooks: 0, webhooksLease: "sent" };
   expect(moves(pending)).toEqual(expect.arrayContaining([email, hook]));
   for (const first of [email, hook]) {
@@ -93,41 +91,30 @@ it("a send clears only its own flag in either order", async () => {
 });
 
 it("lost claim results and wrong restore arguments reach the state after the write", async () => {
-  const model = await data();
+  const model = await notification();
   const leases = ["none", "w1", "w2", "sent"];
-  const sides = [0, 1, 2].flatMap((flag) =>
-    leases.map((lease) => ({ flag, lease })),
-  );
-  const states = sides.flatMap((mail) =>
-    sides.map((hook) => ({
-      email: mail.flag,
-      emailLease: mail.lease,
-      webhooks: hook.flag,
-      webhooksLease: hook.lease,
-    })),
-  );
-  const actions = ["Claim", "Restore", "Send"];
-  const lost = await finiteControl(
+  const flags = [0, 1, 2];
+  const check = finiteControls(
     model,
-    controls[0],
-    states,
-    actions,
-    "Claim",
-    (before, after) => ({ ...after, emailLease: before.emailLease }),
+    {
+      email: flags,
+      emailLease: leases,
+      webhooks: flags,
+      webhooksLease: leases,
+    },
+    ["Claim", "Restore", "Send"],
   );
-  const wrong = await finiteControl(
-    model,
-    controls[1]!,
-    states,
-    actions,
-    "Restore",
-    (before, after) =>
-      before.email === 0 && after.email === 2 ? { ...after, email: 1 } : after,
+  const lost = await check(controls[0], "Claim", (before, after) => ({
+    ...after,
+    emailLease: before.emailLease!,
+  }));
+  const wrong = await check(controls[1]!, "Restore", (before, after) =>
+    before.email === 0 && after.email === 2 ? { ...after, email: 1 } : after,
   );
   const dropped = { ...held, emailLease: "none" };
   const changed = { ...retry, email: 1 };
   expect(lost(pending)).toContainEqual(dropped);
   expect(wrong(held)).toContainEqual(changed);
-  expect(allowed(model, dropped)).toBe(false);
-  expect(allowed(model, changed)).toBe(false);
+  expect(model.allowed(dropped)).toBe(false);
+  expect(model.allowed(changed)).toBe(false);
 });

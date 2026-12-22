@@ -39,6 +39,19 @@ it("changes or removes just one observation and refuses ambiguous controls", () 
   ).toThrow("Multiple");
 });
 
+it("patches only the selected fields of one observation", () => {
+  const first = { amount: 4, held: false };
+  const second = { amount: 8, held: false };
+  const patched = corruptOneFact(
+    [first, second],
+    (row) => row.amount === 8,
+    "Missing amount.",
+    { held: true },
+  );
+  expect(patched).toEqual([first, { amount: 8, held: true }]);
+  expect(second).toEqual({ amount: 8, held: false });
+});
+
 it("checks each name and type before it emits a table", () => {
   const record = (row: TlaRecord) =>
     tlaRecords("Amounts", amountFields, [row as typeof example]);
@@ -53,6 +66,8 @@ it("checks each name and type before it emits a table", () => {
     "value",
   );
   expect(() => tlaSet("UNION", [])).toThrow("UNION");
+  // @ts-expect-error Named sets can contain only strings.
+  expect(() => tlaSet("Words", [1])).toThrow("set member");
   expect(() => tlaModule("Injected ----", [])).toThrow("identifier");
 });
 

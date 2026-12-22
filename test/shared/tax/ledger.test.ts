@@ -5,6 +5,7 @@ import { assessTax } from "#shared/tax/assessment.ts";
 import { TAX_EVENTS, TAX_NODES } from "#shared/tax/machine-spec.ts";
 import type { TaxAssessment, TaxBasis, TaxPolicy } from "#shared/tax/types.ts";
 import { exactShares } from "#test/shared/exact-shares.ts";
+import { roundedRatio } from "#test/shared/rounded-ratio.ts";
 import {
   bases,
   SETTINGS,
@@ -19,9 +20,7 @@ const taxDue = (gross: bigint, policy: TaxPolicy): bigint => {
   if (policy.mode === "none") return 0n;
   const rate = BigInt(policy.rateBasisPoints);
   const divisor = policy.mode === "add_to_total" ? 10000n : 10000n + rate;
-  const product = gross * rate;
-  const roundUp = 2n * (product % divisor) >= divisor;
-  return product / divisor + BigInt(roundUp);
+  return roundedRatio(gross * rate, divisor);
 };
 
 const amounts = ({ lines, charges, modifiers }: TaxBasis) => [

@@ -1,6 +1,6 @@
 // test-groups: run-alone
 import { it } from "@std/testing/bdd";
-import { expectStockChanges } from "#test/shared/db/stock/changes.ts";
+import { expectStockChanges } from "#test-utils/observed-steps.ts";
 import { observeKitLinks } from "./fixtures/stock-kit-observed.ts";
 
 /* jscpd:ignore-start -- static data, not code */

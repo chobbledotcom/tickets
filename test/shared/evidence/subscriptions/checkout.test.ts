@@ -4,14 +4,14 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { once, sortedNumbers, unique } from "#fp";
 import { t } from "#i18n";
-import { checkoutFacts } from "#test/shared/evidence/fixtures/subscriptions/checkout.ts";
 import { admissionFacts } from "#test/shared/evidence/fixtures/subscriptions/checkout-admission.ts";
 import {
+  type CheckoutCase,
   expectedCharge,
-  expectedVat,
-} from "#test/shared/evidence/fixtures/subscriptions/checkout-facts.ts";
-import type { CheckoutCase } from "#test/shared/evidence/fixtures/subscriptions/checkout-provider.ts";
+} from "#test/shared/evidence/fixtures/subscriptions/checkout-provider.ts";
+import { checkoutFacts } from "#test/shared/evidence/fixtures/subscriptions/checkout-storage.ts";
 import { liveStatus } from "#test/shared/evidence/fixtures/subscriptions/records-facts.ts";
+import { roundedRatio } from "#test/shared/rounded-ratio.ts";
 
 const clean = once(checkoutFacts);
 const requestScenarios = Array.from(
@@ -50,7 +50,8 @@ const expectedAdmission = (provider: string, shape: string) => {
 
 /** The two seeds set the next row id. Only the last insert owns the plan. */
 const expectedBookings = (example: CheckoutCase) => {
-  const { index, quantity, start } = example;
+  const { index, policy, quantity, start } = example;
+  const rate = policy.mode === "none" ? 0n : BigInt(policy.rateBasisPoints);
   const attendee = index * 10 + 3;
   const listing = index * 10 + 1;
   const ordinary = (
@@ -86,7 +87,9 @@ const expectedBookings = (example: CheckoutCase) => {
       ...ordinary(5, attendee, listing, quantity),
       recurringInterval: start.interval,
       recurringPrice: start.amount,
-      recurringTax: expectedVat(start.amount, example.policy),
+      recurringTax: Number(
+        roundedRatio(BigInt(start.amount) * rate, 10000n + rate),
+      ),
       subscriptionId: start.id,
       subscriptionStatus: start.status,
     },

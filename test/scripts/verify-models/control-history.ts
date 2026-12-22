@@ -3,9 +3,10 @@ import { once } from "#fp";
 import type { TlaRecord } from "#scripts/verify-models/data.ts";
 import type { CheckPhase, ModelControl } from "#scripts/verify-models/spec.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { expectSingle } from "#test-utils/assertions.ts";
 import { members, recordPages, records } from "#test-utils/tla-data.ts";
 import { registeredModel } from "./registered-model.ts";
-import { allowed, initialState, readMoves } from "./successors.ts";
+import { type FiniteView, readFinite } from "./successors.ts";
 
 type FactChange =
   | { readonly append: TlaRecord }
@@ -19,9 +20,7 @@ const changedRows = (rows: readonly TlaRecord[], change: FactChange) => {
     expect(rows).not.toContainEqual(change.append);
     return [...rows, change.append];
   }
-  const victims = rows.filter(change.match);
-  expect(victims).toHaveLength(1);
-  const [victim] = victims;
+  const victim = expectSingle(rows.filter(change.match));
   if (change.patch === null) return rows.filter((row) => row !== victim);
   const replacement = { ...victim, ...change.patch };
   expect(replacement).not.toEqual(victim);
@@ -69,44 +68,58 @@ export const factControls = (
 
 type Edge = readonly [before: TlaRecord, after: TlaRecord];
 
-export const finiteHistory = (data: string) => {
-  const moves = readMoves(data);
-  return (action: string, [before, after]: Edge, [from, denied]: Edge) => {
-    expect(allowed(data, before)).toBe(true);
-    expect(allowed(data, after)).toBe(true);
+export const finiteHistory =
+  ({ allowed, moves }: FiniteView) =>
+  (action: string, [before, after]: Edge, [from, denied]: Edge) => {
+    expect(allowed(before)).toBe(true);
+    expect(allowed(after)).toBe(true);
     expect(moves(before, action)).toContainEqual(after);
-    expect(moves(before)).toContainEqual(after);
-    expect(allowed(data, from)).toBe(true);
-    expect(moves(from, action)).not.toContainEqual(denied);
+    expect(allowed(from)).toBe(true);
     expect(moves(from)).not.toContainEqual(denied);
   };
-};
 
-/** Each finite fault changes a worker decision, not the safety test or the
- * other actions. Compare every input, even one that safety rules out. */
-export const finiteControl = async <State extends TlaRecord>(
-  model: string,
-  control: ModelControl,
-  states: readonly State[],
+/** Generate every input from independent domains, even those that safety
+ * rules out. A control must change only the named worker decision. */
+export const finiteControls = (
+  model: FiniteView,
+  domains: Record<string, readonly TlaRecord[string][]>,
   actions: readonly string[],
-  fault: string,
-  change: (before: State, after: TlaRecord) => TlaRecord,
 ) => {
-  expect(control.phase).toBe("step");
-  const broken = await control.data();
-  const cleanMoves = readMoves(model);
-  const brokenMoves = readMoves(broken);
-  expect(initialState(broken)).toEqual(initialState(model));
-  for (const before of states) {
-    expect(allowed(broken, before)).toBe(allowed(model, before));
-    const expected = actions.flatMap((action) => {
-      const clean = cleanMoves(before, action);
-      const rows =
-        action === fault ? clean.map((after) => change(before, after)) : clean;
-      expect(brokenMoves(before, action)).toEqual(rows);
-      return rows;
-    });
-    expect(brokenMoves(before)).toEqual(expected);
-  }
-  return brokenMoves;
+  const entries = Object.entries(domains);
+  const bounds = new Map(
+    entries.map(([key, values]) => [key, new Set(values)]),
+  );
+  expect(model.domains).toEqual(bounds);
+  expect(model.actions).toEqual(actions);
+  const states = entries.reduce<TlaRecord[]>(
+    (rows, [key, values]) =>
+      rows.flatMap((row) => values.map((value) => ({ ...row, [key]: value }))),
+    [{}],
+  );
+  return async (
+    control: ModelControl,
+    fault: string,
+    change: (before: TlaRecord, after: TlaRecord) => TlaRecord,
+  ) => {
+    expect(control.phase).toBe("step");
+    expect(actions).toContain(fault);
+    const broken = readFinite(await control.data());
+    expect(broken.initial).toEqual(model.initial);
+    expect(broken.domains).toEqual(bounds);
+    expect(broken.actions).toEqual(actions);
+    for (const before of states) {
+      expect(broken.allowed(before)).toBe(model.allowed(before));
+      const expected = actions.flatMap((action) => {
+        const clean = model.moves(before, action);
+        const rows =
+          action === fault
+            ? clean.map((after) => change(before, after))
+            : clean;
+        expect(broken.moves(before, action)).toEqual(rows);
+        return rows;
+      });
+      expect(broken.moves(before)).toEqual(expected);
+    }
+    return broken.moves;
+  };
 };

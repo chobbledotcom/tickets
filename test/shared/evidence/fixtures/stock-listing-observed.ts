@@ -6,8 +6,10 @@ import {
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
+import { t } from "#i18n";
 import { performListingDelete } from "#shared/listings-actions.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { errorResult, okResult } from "#shared/result.ts";
 import { testListingInput } from "#test-utils/factories.ts";
 import {
   findLinkPair,
@@ -18,7 +20,6 @@ import {
   type StockItems,
   sendItemEndpoint,
 } from "./stock-links.ts";
-import { linkDeleteResult } from "./stock-listing-facts.ts";
 
 type Id = 1 | 2;
 
@@ -49,11 +50,16 @@ const prepare = async () => {
 
 /** Read all four possible pairs from the link table itself. A join to a live
  * endpoint would hide an orphan. Only an absent pair has a quantity of zero. */
-const stored = linkSnapshot(
+const read = linkSnapshot(
   from(tables.listings).pick("id"),
   from(tables.stock_item_listings).everyColumn(),
-)((fixture: Fixture, items) => {
-  const [listings, links] = items.rows;
+);
+
+const stored = async (fixture: Fixture) => {
+  const {
+    rows: [listings, links],
+    snapshot,
+  } = await read(fixture);
   const listing = (id: Id) =>
     listings.some((row) => row.id === fixture.listings[id]);
   const quantity = (itemId: Id, listingId: Id) =>
@@ -64,7 +70,7 @@ const stored = linkSnapshot(
       fixture.itemId(itemId),
       fixture.listings[listingId],
     )?.quantityRequired ?? 0;
-  return {
+  return snapshot({
     AX: quantity(1, 1),
     AY: quantity(1, 2),
     BX: quantity(2, 1),
@@ -72,8 +78,15 @@ const stored = linkSnapshot(
     count: links.length,
     X: listing(1),
     Y: listing(2),
-  };
-});
+  });
+};
+
+/** A refusal from another rule is not evidence that a stock link blocked deletion. */
+export const linkDeleteResult = (refusal: string | null) => {
+  if (refusal === null) return okResult(null);
+  if (refusal === t("error.listing_has_stock")) return errorResult("has_stock");
+  throw new Error(`Unexpected listing delete refusal: ${refusal}`);
+};
 
 const removeListing = async (id: number) => {
   const listing = requireValue(
@@ -103,7 +116,7 @@ const send = async (
       return sendItemEndpoint(
         action,
         id,
-        item === 1 ? "A" : "B",
+        fixture.sku(item),
         fixture.home,
         revision(item),
       );

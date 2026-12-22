@@ -22,6 +22,9 @@ describe("model runners", () => {
   it("gives a model that is not named the default runner", () => {
     expect(DEFAULT_RUNNER).toBe("RUNNER_2");
     expect(runnerFor("TwoWorkers")).toBe(DEFAULT_RUNNER);
+    expect(runnerFor("constructor")).toBe(DEFAULT_RUNNER);
+    expect(runnerFor("toString")).toBe(DEFAULT_RUNNER);
+    expect(runnerFor("__proto__")).toBe(DEFAULT_RUNNER);
   });
 
   it("gives a named model its own runner", () => {
