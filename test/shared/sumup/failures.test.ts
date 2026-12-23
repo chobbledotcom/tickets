@@ -9,6 +9,7 @@ import {
   sumupRefundFailure,
 } from "#shared/sumup/failures.ts";
 import { debugMessages, useDebugLogSpy } from "#test-utils/debug-log.ts";
+import { setupErrorSpy } from "#test-utils/error-spy.ts";
 
 type FailedRead = ProviderRead<never>;
 type FailedRefund = Extract<
@@ -64,6 +65,7 @@ const knownFailures: FailureCase[] = [
 
 describe("SumUp failures", () => {
   const debugSpy = useDebugLogSpy();
+  const errors = setupErrorSpy();
 
   for (const failure of knownFailures) {
     it(`classifies ${failure.name}`, () => {
@@ -72,6 +74,12 @@ describe("SumUp failures", () => {
       );
       expect(sumupRefundFailure(failure.error)).toEqual(failure.refund);
       expect(debugMessages(debugSpy())).toEqual([failure.log]);
+      expect(errors.contains("E_SUMUP_REFUND")).toBe(true);
+      expect(
+        errors.contains(
+          `outcome=${failure.refund.kind} reason=${failure.refund.reason}`,
+        ),
+      ).toBe(true);
     });
   }
 
@@ -80,6 +88,8 @@ describe("SumUp failures", () => {
       failure,
     );
     expect(assertThrows(() => sumupRefundFailure(failure))).toBe(failure);
+    expect(errors.contains("E_SUMUP_REFUND")).toBe(true);
+    expect(errors.contains("outcome=thrown reason=internal_error")).toBe(true);
   };
 
   it("does not claim an internal error", () => {

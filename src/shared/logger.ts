@@ -153,6 +153,7 @@ const ERROR_DEFS = {
     "Stripe webhook setup failed",
   ],
 
+  SUMUP_REFUND: ["E_SUMUP_REFUND", "SumUp refund failed"],
   // SumUp does not sign its callbacks, so an unreadable body is all its door
   // can refuse.
   SUMUP_WEBHOOK: ["E_SUMUP_WEBHOOK", "SumUp webhook could not be read"],
