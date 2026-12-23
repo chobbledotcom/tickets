@@ -10,7 +10,12 @@
 
 import * as v from "valibot";
 import { t } from "#i18n";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import { blankOr } from "#shared/validation/string.ts";
 
 /** One refused query parameter. */
@@ -136,3 +141,48 @@ export const readParam = <Value, Code extends string>(
       : paramFault(spec.code, param, spec.apiRule),
   );
 };
+
+/** A named table of query parameter specs, checked in declaration order. */
+type ParamSpecMap = Readonly<Record<string, ParamSpec<unknown, string>>>;
+
+/** The typed record that reading a {@link ParamSpecMap} produces. */
+type ParsedParams<Specs extends ParamSpecMap> = {
+  [Key in keyof Specs]: Specs[Key] extends ParamSpec<infer Value, string>
+    ? Value
+    : never;
+};
+
+/** Every fault code a {@link ParamSpecMap} can raise. */
+type ParamFaultOf<Specs extends ParamSpecMap> =
+  | "repeated"
+  | {
+      [Key in keyof Specs]: Specs[Key] extends ParamSpec<unknown, infer Code>
+        ? Code
+        : never;
+    }[keyof Specs];
+
+/** Read a record of query parameters in order, stopping at the first fault.
+ *  Each spec receives the full `params.getAll(name)` list, so multi-value
+ *  parameters stay intact while single-value specs reject repeats. */
+export const readParams = <Specs extends ParamSpecMap>(
+  params: URLSearchParams,
+  specs: Specs,
+): Result<ParsedParams<Specs>, ParamFault<ParamFaultOf<Specs>>> => {
+  const entries = parseEach(
+    ([name, spec]: [string, ParamSpec<unknown, string>]) => {
+      const read = readParam(params, name, spec);
+      return read.ok ? okResult([name, read.value] as const) : read;
+    },
+  )(Object.entries(specs));
+  return entries.ok
+    ? okResult(Object.fromEntries(entries.value) as ParsedParams<Specs>)
+    : (entries as Result<never, ParamFault<ParamFaultOf<Specs>>>);
+};
+
+/** Read query parameters for an API route and format any fault as API text. */
+export const readApiParams =
+  <Specs extends ParamSpecMap>(specs: Specs) =>
+  (params: URLSearchParams): Result<ParsedParams<Specs>> => {
+    const parsed = readParams(params, specs);
+    return parsed.ok ? parsed : errorResult(apiFaultText(parsed.error));
+  };
