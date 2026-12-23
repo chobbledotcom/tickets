@@ -30,6 +30,7 @@ import { recordSettingsLoaded } from "#db/settings-audit.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import type { PlaintextSettingKey } from "#shared/settings/registry.ts";
 import type { EncryptedUpdateFn } from "#shared/wallets/wallet-settings-types.ts";
 
 /** One settings (key, value) pair. */
@@ -64,11 +65,11 @@ export const syncStoredSetting = (key: string, value: string | null): void =>
 export const syncWrittenSetting = (key: string, value: string): Promise<void> =>
   afterSettingChange(() => syncStoredSetting(key, value));
 
-/** Publish a committed settings write: mirror the value into this isolate's
- * cache and the encrypted snapshot. For a write whose transaction already
- * bumped the stored version. */
+/** Publish a committed plaintext settings write: mirror the value into this
+ * isolate's cache and snapshot. For a write whose transaction already bumped
+ * the stored version. */
 export const publishStoredSetting = (
-  key: StringSettingKey,
+  key: PlaintextSettingKey,
   value: string,
 ): void => {
   syncStoredSetting(key, value);
