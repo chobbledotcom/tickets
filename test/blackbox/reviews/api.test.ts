@@ -7,6 +7,7 @@ import type { Api } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
 import {
+  addListing,
   createdId,
   loggedInWithFeatures,
   openApi,
@@ -14,6 +15,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withExternalLinkWriteFault } from "#test-utils/db-fault.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
 import {
   createTestEditorSession,
   requestAsSession,
@@ -126,6 +128,7 @@ describeWithEnv("review admin API", { db: true }, () => {
     );
     expect(created.status).toBe(201);
     const review = reviewFrom(created.body);
+    expect("url_index" in review).toBe(false);
     expect(review).toMatchObject({
       date: "2026-11-01",
       items: [{ item_id: listing.id, item_type: "listing" }],
@@ -134,6 +137,9 @@ describeWithEnv("review admin API", { db: true }, () => {
       text: "Lovely winter box.",
       url: "https://example.com/reviews/ada",
     });
+
+    const duplicateUrl = await api.post(REVIEWS, reviewBody(listing.id));
+    expect(duplicateUrl.status).toBe(400);
 
     const listed = await api.get("/api/admin/reviews");
     expect(listed.status).toBe(200);
@@ -224,7 +230,15 @@ describeWithEnv("review admin API", { db: true }, () => {
     });
 
     const duplicate = await api.post(REVIEWS, { ...body, name: "Duplicate" });
-    expect(duplicate.status).toBe(400);
+    expect(duplicate.status).toBe(200);
+    expect(reviewFrom(duplicate.body)).toEqual(reviewFrom(created.body));
+
+    const badDuplicate = await api.post(REVIEWS, {
+      ...body,
+      date: "2026-02-30",
+    });
+    expect(badDuplicate.status).toBe(400);
+
     const otherSource = await api.post(REVIEWS, {
       ...body,
       external_source_id: facebook,
@@ -244,6 +258,57 @@ describeWithEnv("review admin API", { db: true }, () => {
     const recreated = await api.post(REVIEWS, body);
     expect(recreated.status).toBe(201);
     expect(reviewFrom(recreated.body).name).toBe(body.name);
+  });
+
+  it("recovers from concurrent duplicate external review creates and answers 409 when another record holds the id", async () => {
+    const api = await openApi(await loggedInWithFeatures());
+    const google = await addSource(api, "Google reviews");
+    const links = `${SOURCES}/${google}/links`;
+    const listing = await addListing(api, {
+      max_attendees: 10,
+      name: "Held Listing",
+    });
+    const raceBody = {
+      ...importedReview,
+      external_id: "rev-race",
+      external_source_id: google,
+      items: [{ item_id: listing.id, item_type: "listing" }],
+      name: "Racer",
+      url: "https://example.com/reviews/racer",
+    };
+    using _lag = laggingReplica();
+    const [raceA, raceB] = await Promise.all([
+      api.post(REVIEWS, raceBody),
+      api.post(REVIEWS, raceBody),
+    ]);
+    expect([raceA.status, raceB.status].toSorted()).toEqual([200, 201]);
+    const winner = reviewFrom(raceA.body);
+    expect(winner).toEqual(reviewFrom(raceB.body));
+    expect(winner.items).toEqual([
+      { item_id: listing.id, item_type: "listing" },
+    ]);
+
+    const replay = await api.post(REVIEWS, raceBody);
+    expect(replay.status).toBe(200);
+    expect(reviewFrom(replay.body)).toEqual(winner);
+
+    const linkListing = await api.post(links, {
+      external_id: "held-by-listing",
+      link_id: listing.id,
+      link_type: "listing",
+    });
+    expect(linkListing.status).toBe(201);
+    const conflict = await api.post(REVIEWS, {
+      ...importedReview,
+      external_id: "held-by-listing",
+      external_source_id: google,
+      name: "Conflict",
+    });
+    expect(conflict.status).toBe(409);
+    expect((conflict.body as { error: string }).error).toContain("listing");
+    expect((await listedReviews(api)).map(({ name }) => name)).toEqual([
+      "Racer",
+    ]);
   });
 
   it("rolls the review back when the external link write fails", async () => {
