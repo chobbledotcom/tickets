@@ -1,7 +1,8 @@
 import { ATTENDEE, REVENUE } from "#accounting/accounts.ts";
 import { writeoffAdjustmentInserts } from "#accounting/adjustments.ts";
 import { KIND } from "#accounting/kinds.ts";
-import { ledgerLegs, ofKind, sideAmong } from "#accounting/projection-sql.ts";
+import { ofKind, sideAmong } from "#accounting/projection-sql.ts";
+import { orderLegs } from "#accounting/queries.ts";
 import { repointAttendeeStatements } from "#accounting/repoint.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import {
@@ -19,7 +20,7 @@ import {
   prepareAttendeeAnswerSave,
   saveAttendeeAnswersTx,
 } from "#db/questions/attendee-answers/save.ts";
-import { among, equal, literal, sum } from "#db/select/expression.ts";
+import { equal, literal, sum } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
@@ -79,12 +80,11 @@ const bookingDiffPart = (input: BuildAttendeeMergeDiffInput) => {
     conflicts.map((row) => row.ledger_event_group).filter(Boolean),
   );
   const listings = unique(conflicts.map((row) => String(row.listing_id)));
-  const sales = ledgerLegs()
+  const sales = orderLegs(groups)
     .where((leg) => [
       ofKind(KIND.sale)(leg),
       sideAmong("source", literal(ATTENDEE), customers)(leg),
       sideAmong("dest", literal(REVENUE), listings)(leg),
-      among(leg.eventGroup, groups),
     ])
     .groupBy((leg) => [leg.sourceId, leg.destId, leg.eventGroup])
     .select((leg) => ({

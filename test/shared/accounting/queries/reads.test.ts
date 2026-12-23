@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { type BookingFacts, mapBooking } from "#accounting/mappers.ts";
-import { orderModifierLines } from "#accounting/queries.ts";
+import { orderModifierLinesPart } from "#accounting/queries.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { account } from "#shared/ledger/account.ts";
 import {
@@ -9,6 +9,10 @@ import {
   tx,
   useTransactionalDb,
 } from "#test-utils/ledger.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
+
+const orderModifierLines = (groups: string[]) =>
+  readTestPart(orderModifierLinesPart(groups));
 
 const world = account("external", "world");
 

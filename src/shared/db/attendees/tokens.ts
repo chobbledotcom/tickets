@@ -18,7 +18,6 @@ import {
   ATTENDEE_ROW,
   remainingBalanceFromLedger,
 } from "#db/attendees/select.ts";
-import { queryAll } from "#db/client.ts";
 import { primaryPageRows, projectPart } from "#db/fill-together.ts";
 import { readBatch } from "#db/read.ts";
 import {
@@ -54,50 +53,11 @@ type PreviousBookingLine = Pick<
   listing_name: string;
 };
 
-type BookingRowWithAttendee = TokenBookingRow & { attendee_id: number };
 type RowWithAttendee<Row> = Row & { attendee_id: number };
 
 const bookingRowWithoutAttendee: (
-  row: BookingRowWithAttendee,
+  row: RowWithAttendee<TokenBookingRow>,
 ) => TokenBookingRow = withoutKey("attendee_id");
-
-/** Load the booking lines for a set of attendees, grouped by attendee id.
- * Callers vary only in which columns they read, any extra join, and any
- * extra WHERE clause. Each row is mapped once the `attendee_id` grouping
- * key is stripped. */
-const bookingLinesByAttendeeIds = async <
-  Row extends { attendee_id: number },
-  Result,
->(
-  attendeeIds: number[],
-  columns: SqlStatement,
-  joins: SqlStatement,
-  extraWhere: SqlStatement,
-  toResult: (row: Row) => Result,
-): Promise<Map<number, Result[]>> => {
-  const rows = await queryAll<Row>(
-    sql`SELECT listingAttendee.attendee_id, ${columns}
-     FROM listing_attendees AS listingAttendee${joins}
-     WHERE listingAttendee.attendee_id IN (${sqlList(attendeeIds)})${extraWhere}
-     ORDER BY ${BOOKING_ROWS_ORDER}`,
-  );
-
-  return groupToMap((row: Row) => row.attendee_id, toResult)(rows);
-};
-
-const bookingRowsByAttendeeIds = (
-  attendeeIds: number[],
-): Promise<Map<number, TokenBookingRow[]>> =>
-  bookingLinesByAttendeeIds<BookingRowWithAttendee, TokenBookingRow>(
-    attendeeIds,
-    sql`${listingAttendeeRowColumnsFrom("listingAttendee")}, ${emailOwedColumn(sql`listingAttendee.listing_id`)}`,
-    // The owed rule reads the attendee's flag through the same alias the
-    // attendee scan uses, so the projection matches the one emailOwedColumn
-    // emits everywhere else.
-    sql` JOIN attendees AS attendee ON attendee.id = listingAttendee.attendee_id`,
-    sql``,
-    bookingRowWithoutAttendee,
-  );
 
 /** Net ticket income (sales + tax corrections) across all active lines of one
  * attendee. Summing per attendee avoids repeating per-row sibling splits just
@@ -142,83 +102,8 @@ const previousBookingLineWithoutAttendee = (
   quantity: row.quantity,
 });
 
-type TokenIndexedRow = { ticket_token_index: BlindIndex };
-
 const tokenIndexesFor = (tokens: string[]): BlindIndex[] =>
   tokens.map(hmacHashSync);
-
-const resultsInTokenOrder = <Result>(
-  tokens: string[],
-  tokenPairs: readonly [string, BlindIndex][],
-  byTokenIndex: Map<string, Result>,
-): (Result | null)[] => {
-  const tokenToResult = new Map(
-    tokenPairs.map(([token, tokenIndex]) => [
-      token,
-      byTokenIndex.get(tokenIndex) ?? null,
-    ]),
-  );
-  return tokens.map((token) => tokenToResult.get(token) ?? null);
-};
-
-type TokenResultRow = { id: number } & TokenIndexedRow;
-
-/** Turns one attendee row plus its booking lines into a caller's result shape. */
-type BuildTokenResult<Row, Booking, Result> = (
-  row: Row,
-  bookings: Booking[],
-) => Result;
-
-/** Turn attendee rows plus their booking lines into results keyed by a row
- * value (a token index, or the attendee id itself). */
-const resultsByRowKey = <Row extends { id: number }, Booking, Result, Key>(
-  rows: Row[],
-  keyOf: (row: Row) => Key,
-  bookingsByAttendee: Map<number, Booking[]>,
-  build: (row: Row, bookings: Booking[]) => Result,
-): Map<Key, Result> =>
-  new Map(
-    rows.map((row) => [
-      keyOf(row),
-      build(row, bookingsByAttendee.get(row.id) ?? []),
-    ]),
-  );
-
-const tokenResultMap = <Row extends TokenResultRow, Booking, Result>(
-  rows: Row[],
-  bookingsByAttendee: Map<number, Booking[]>,
-  build: BuildTokenResult<Row, Booking, Result>,
-): Map<string, Result> =>
-  resultsByRowKey(
-    rows,
-    (row) => row.ticket_token_index,
-    bookingsByAttendee,
-    build,
-  );
-
-const resolveByTokens = async <Row extends TokenResultRow, Booking, Result>(
-  tokens: string[],
-  load: (tokenIndexes: BlindIndex[]) => Promise<{
-    attendeeRows: Row[];
-    bookingsByAttendee: Map<number, Booking[]>;
-  }>,
-  build: BuildTokenResult<Row, Booking, Result>,
-): Promise<(Result | null)[]> => {
-  if (tokens.length === 0) return [];
-  const tokenPairs = unique(tokens).map((token): [string, BlindIndex] => [
-    token,
-    hmacHashSync(token),
-  ]);
-  const { attendeeRows, bookingsByAttendee } = await load(
-    tokenPairs.map(([, index]) => index),
-  );
-  if (attendeeRows.length === 0) return tokens.map(() => null);
-  return resultsInTokenOrder(
-    tokens,
-    tokenPairs,
-    tokenResultMap(attendeeRows, bookingsByAttendee, build),
-  );
-};
 
 const IS_ATTENDEE_KIND = sql`attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}`;
 
@@ -250,65 +135,53 @@ export const mergeCustomerPart = (token: string) => {
 
 type AttendeeScanRow = Omit<AttendeeWithBookings, "bookings" | "ticket_token">;
 
-/** Assemble one attendee's full booking view from its row and lines. */
-const attendeeWithBookingsBuild = (
-  row: AttendeeScanRow,
-  bookings: TokenBookingRow[],
-): AttendeeWithBookings => ({ ...row, bookings, ticket_token: "" });
-
-/**
- * Look up attendees by plaintext tokens, returning full booking data.
- * Two queries: attendees by token index, then all listing_attendees for those attendees.
- * Returns results in the same order as input tokens. Bookings sorted by
- * start_at then listing_id for deterministic ordering.
- */
-export const getAttendeesByTokens = (
-  tokens: string[],
-): Promise<(AttendeeWithBookings | null)[]> =>
-  resolveByTokens<AttendeeScanRow, TokenBookingRow, AttendeeWithBookings>(
-    tokens,
-    async (tokenIndexes) => {
-      const attendeeRows = await queryAll<AttendeeScanRow>(
-        sql`SELECT ${ATTENDEE_SCAN_COLUMNS}
-         FROM attendees AS attendee
-         WHERE attendee.ticket_token_index IN (${sqlList(tokenIndexes)}) AND ${IS_ATTENDEE_KIND}`,
-      );
-      if (attendeeRows.length === 0) {
-        return { attendeeRows, bookingsByAttendee: new Map() };
-      }
-      const bookingsByAttendee = await bookingRowsByAttendeeIds(
-        attendeeRows.map((row) => row.id),
-      );
-      return { attendeeRows, bookingsByAttendee };
-    },
-    attendeeWithBookingsBuild,
-  );
-
-/**
- * Look up one attendee by internal id with the same full booking data the
- * token lookup returns. Backs scope-checked manual check-in picks, which
- * must never carry the ticket credential itself.
- */
-export const getAttendeesByIdsWithBookings = async (
-  ids: number[],
-): Promise<Map<number, AttendeeWithBookings>> => {
-  // The only caller looks up exactly one id. An empty list is a caller bug
-  // and fails loudly in SQL rather than answering an empty map.
-  const rows = await queryAll<AttendeeScanRow>(
-    sql`SELECT ${ATTENDEE_SCAN_COLUMNS}
-     FROM attendees AS attendee
-     WHERE attendee.id IN (${sqlList(ids)}) AND ${IS_ATTENDEE_KIND}`,
-  );
-  const bookingsByAttendee = await bookingRowsByAttendeeIds(
-    rows.map((row) => row.id),
-  );
-  return resultsByRowKey(
-    rows,
-    (row) => row.id,
-    bookingsByAttendee,
-    attendeeWithBookingsBuild,
+/** Both reads use the same scope. An attendee with no lines still has a record. */
+const ordersBy = async <Key>(
+  scope: SqlStatement,
+  keyOf: (row: AttendeeScanRow) => Key,
+): Promise<Map<Key, AttendeeWithBookings>> => {
+  const where = sql`WHERE ${scope} AND ${IS_ATTENDEE_KIND}`;
+  const [customers, lines] = await readBatch([
+    typedSql<RowsStatement<AttendeeScanRow>>(
+      sql`SELECT ${ATTENDEE_SCAN_COLUMNS} FROM attendees AS attendee ${where}`,
+    ),
+    typedSql<RowsStatement<RowWithAttendee<TokenBookingRow>>>(
+      sql`SELECT listingAttendee.attendee_id,
+            ${listingAttendeeRowColumnsFrom("listingAttendee")},
+            ${emailOwedColumn(sql`listingAttendee.listing_id`)}
+          FROM attendees AS attendee
+          JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id
+          ${where} ORDER BY ${BOOKING_ROWS_ORDER}`,
+    ),
+  ]);
+  const bookings = groupToMap(
+    (row: RowWithAttendee<TokenBookingRow>) => row.attendee_id,
+    bookingRowWithoutAttendee,
+  )(lines);
+  return new Map(
+    customers.map((row) => [
+      keyOf(row),
+      { ...row, bookings: bookings.get(row.id) ?? [], ticket_token: "" },
+    ]),
   );
 };
+
+/** Keep missing tokens and repeats in their original positions. */
+export const getAttendeesByTokens = async (
+  tokens: string[],
+): Promise<(AttendeeWithBookings | null)[]> => {
+  if (!tokens.length) return [];
+  const indexes = tokenIndexesFor(tokens);
+  const orders = await ordersBy(
+    sql`attendee.ticket_token_index IN (${sqlList(unique(indexes))})`,
+    (row) => row.ticket_token_index,
+  );
+  return indexes.map((index) => orders.get(index) ?? null);
+};
+
+/** Manual check-in uses the authorised customer ids, not a ticket credential. */
+export const getAttendeesByIdsWithBookings = (ids: number[]) =>
+  ordersBy(sql`attendee.id IN (${sqlList(ids)})`, (row) => row.id);
 
 type OrderHeader = Omit<AttendeeBookingRows, "bookings"> & {
   past_order_count: number;
