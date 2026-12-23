@@ -20,6 +20,14 @@ export const byNameThenUpload = (first: Image, second: Image): number =>
 
 export type ImageAccessBlock = "site_content" | "warehouse";
 
+export type ImageAccessRefusal = "images.news_gated" | "images.warehouse_gated";
+
+/** Refusal locale key for each surface that blocks an admin role. */
+export const IMAGE_ACCESS_KEYS: Record<ImageAccessBlock, ImageAccessRefusal> = {
+  site_content: "images.news_gated",
+  warehouse: "images.warehouse_gated",
+};
+
 export type ImageTargetRefusal =
   | "images.news_target_gated"
   | "images.warehouse_target_gated";

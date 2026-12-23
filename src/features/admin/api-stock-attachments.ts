@@ -12,6 +12,7 @@ import { tables } from "#db/select/tables.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
+import type { AuthSession } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -69,6 +70,7 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
       target: ItemLinkTarget & { kind: StockTargetKind },
       body: v.InferOutput<BodySchema>,
       ok: (payload: v.InferOutput<ResponseSchema>, status?: number) => Response,
+      session: AuthSession,
     ) => Promise<Response>,
   ): RouteHandlerFn => {
     const ok = (payload: v.InferOutput<ResponseSchema>, status = 200) =>
@@ -81,13 +83,13 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
         policy: recordJsonPolicy(`${metadata.singular}${route.section}`),
         schema: route.bodySchema,
       },
-      (id, parsed) => {
+      (id, parsed, _params, session) => {
         if (route.requiresStorage && !isStorageEnabled()) {
           return ifExists(id, () =>
             apiErrorResponse(t("images.storage_off"), 400),
           );
         }
-        return run({ id, kind }, parsed, ok);
+        return run({ id, kind }, parsed, ok, session);
       },
     );
   };
@@ -119,15 +121,21 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
     ),
     saveImages: command(
       custom.saveImages,
-      async (target, { image_ids }, ok) => {
-        const result = await chooseItemImages(target, image_ids);
+      async (target, { image_ids }, ok, session) => {
+        const result = await chooseItemImages(
+          target,
+          image_ids,
+          session.adminLevel,
+        );
         if (result.ok) {
           await logActivity(`Images updated for ${target.kind} #${target.id}`);
           return ok({ image_ids: result.value });
         }
-        return result.error === "notFound"
-          ? missingTarget()
-          : apiErrorResponse(t("images.item.unavailable"), 409);
+        if (result.error === "notFound") return missingTarget();
+        if (result.error === "unavailable") {
+          return apiErrorResponse(t("images.item.unavailable"), 409);
+        }
+        return apiErrorResponse(t(result.error), 403);
       },
     ),
     saveNote: command(custom.saveNote, async (target, body, ok) => {
