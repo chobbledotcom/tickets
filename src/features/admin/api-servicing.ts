@@ -1,6 +1,5 @@
 import { mapValues } from "@std/collections/map-values";
 import type * as v from "valibot";
-import { quantityFieldName } from "#booking/tree.ts";
 import {
   getServicingCosts,
   type ServicingCostRecord,
@@ -25,12 +24,10 @@ import { serviceWriteFailure } from "#routes/admin/api-servicing-failure.ts";
 import {
   costEditFeedback,
   holdQuantity,
-  SERVICING_FIELDS,
-  SERVICING_REVISION_FIELD,
   serviceTimings,
 } from "#routes/admin/servicing/draft.ts";
 import {
-  parseServiceInput,
+  parseApiServiceInput,
   recordEventCost,
 } from "#routes/admin/servicing/input.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -41,8 +38,6 @@ import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
 } from "#shared/admin-api-resources.ts";
-import { FormParams } from "#shared/form-data.ts";
-import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 import {
   answerParsed,
   apiBodyRoute,
@@ -141,27 +136,11 @@ const writeRoute = <Schema extends v.GenericSchema>(
     serviceWrite(parseApiBody(schema, raw), (body) => write(body, params)),
   );
 
-/** Preserve repeated listing ids so that the shared editor can refuse them. */
-const eventForm = (
-  body: v.InferOutput<typeof events.createBodySchema>,
-  revision = "",
-) =>
-  new FormParams([
-    [SERVICING_FIELDS.name, body.name],
-    [SERVICING_REVISION_FIELD, revision],
-    [START_DATE_BOX, body.date ?? ""],
-    [DAY_COUNT_FIELD, String(body.days)],
-    ...body.holds.map(({ listing_id, quantity }) => [
-      quantityFieldName(listing_id),
-      String(quantity),
-    ]),
-  ]);
-
 const createEvent = writeRoute(
   eventPolicy,
   events.createBodySchema,
   async (body) => {
-    const input = await parseServiceInput(eventForm(body));
+    const input = await parseApiServiceInput(body, "");
     return eventResponse(await createServicingEvent(input), 201);
   },
 );
@@ -169,10 +148,9 @@ const createEvent = writeRoute(
 const updateEvent: RouteHandlerFn = (request, { eventId }) =>
   eventGate(request, eventId as number, (event, raw) =>
     serviceWrite(parseApiBody(events.updateBodySchema, raw), async (body) => {
-      const form = eventForm(body, body.revision);
       const saved = await updateServicingEvent(
         event.id,
-        (current) => parseServiceInput(form, current),
+        (current) => parseApiServiceInput(body, body.revision, current),
         body.revision,
       );
       return eventResponse(saved, 200);

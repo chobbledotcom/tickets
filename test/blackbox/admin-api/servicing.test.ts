@@ -3,6 +3,7 @@ import { it } from "@std/testing/bdd";
 import { serviceWriteFailure } from "#routes/admin/api-servicing-failure.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { type Api, expectApiError, expectJson } from "#test/blackbox/api.ts";
 import { addListing, openShop } from "#test/blackbox/seed.ts";
 import { openSessionApi } from "#test/blackbox/settings.ts";
@@ -86,6 +87,7 @@ describeWithEnv("Admin API service events", { db: true }, () => {
       { ...body, days: 91 },
       { ...body, holds: [{ listing_id: 999999, quantity: 1 }] },
       { ...body, holds: [{ ...hold, quantity: 0.5 }] },
+      { ...body, name: "x".repeat(MAX_INPUT_LENGTH + 1) },
       body,
     ]) {
       expect((await api.post(EVENTS, bad)).status).toBe(400);
