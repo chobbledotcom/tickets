@@ -34,6 +34,7 @@ import {
 } from "#shared/admin-api-item-links.ts";
 import {
   CreateReviewBodySchema,
+  ReviewListSchema,
   ReviewRowSchema,
   UpdateReviewBodySchema,
 } from "#shared/admin-api-reviews.ts";
@@ -475,6 +476,7 @@ export const ADMIN_API_RESOURCES = {
   reviews: {
     createBodySchema: CreateReviewBodySchema,
     ...resourceTableRow("Review", "reviews", ReviewRowSchema),
+    listSchema: ReviewListSchema,
     updateBodySchema: UpdateReviewBodySchema,
   },
   ...servicingApiResources,
