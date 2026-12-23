@@ -58,9 +58,6 @@ const hasInvalidChoice = (
   value: string,
 ): boolean => !field.options.some((option) => option.value === value);
 
-const requiredFieldError = (field: Field): Result<ValidatedFieldValue> =>
-  errorResult(field.requiredMessage ?? `${field.label} is required`);
-
 const invalidFieldError = (field: Field): Result<ValidatedFieldValue> =>
   errorResult(invalidFieldMessage(field));
 
@@ -97,11 +94,16 @@ const cappedTextFor = (
 };
 
 const validateFieldText = (field: Field, value: string): string | null => {
-  if (field.validate && value) {
+  if (!value) {
+    return field.required
+      ? (field.requiredMessage ?? `${field.label} is required`)
+      : null;
+  }
+  if (field.validate) {
     const error = field.validate(value);
     if (error) return error;
   }
-  if (value && isStrictChoiceField(field) && hasInvalidChoice(field, value)) {
+  if (isStrictChoiceField(field) && hasInvalidChoice(field, value)) {
     return invalidFieldMessage(field);
   }
   return tooLongErrorOrNull(cappedBoxText(field, value));
@@ -115,10 +117,12 @@ const directFieldResult = (
   if (field.type === "checkbox") {
     return okResult(form.get(field.name) === "true");
   }
-  if (field.secret) {
-    return okResult(processSecretField(form, field.name));
-  }
-  return null;
+  if (!field.secret) return null;
+  const secret = processSecretField(form, field.name);
+  if (secret.action === "unchanged") return okResult(secret);
+  const text = secret.action === "provided" ? secret.value : "";
+  const error = validateFieldText(field, text);
+  return error === null ? okResult(secret) : errorResult(error);
 };
 
 const validateSingleField = (
@@ -128,17 +132,13 @@ const validateSingleField = (
   const direct = directFieldResult(form, field);
   if (direct !== null) return direct;
 
-  const collected = collectFieldValue(form, field);
-  if (typeof collected !== "string") return collected;
-
-  const trimmed = collected;
-  if (field.required && !trimmed) return requiredFieldError(field);
-
-  const textError = validateFieldText(field, trimmed);
+  const submitted = collectFieldValue(form, field);
+  if (typeof submitted !== "string") return submitted;
+  const textError = validateFieldText(field, submitted);
   if (textError !== null) return errorResult(textError);
 
-  const value = parseFieldValue(field, trimmed);
-  if (trimmed && isUnusableParsedValue(value)) {
+  const value = parseFieldValue(field, submitted);
+  if (submitted && isUnusableParsedValue(value)) {
     return invalidFieldError(field);
   }
   if (typeof value === "number") {
