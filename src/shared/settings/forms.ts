@@ -230,6 +230,12 @@ export const SETTINGS_FORM_DEFINITIONS = [
           }),
           parse: choiceOrDefault(CONFIG_KEYS.CALENDAR_FEEDS_GROUP_BY),
           type: "select",
+          validate: (value: string) =>
+            choiceValues(CONFIG_KEYS.CALENDAR_FEEDS_GROUP_BY).some(
+              (choice) => choice === value,
+            )
+              ? null
+              : t("settings.calendar_feeds_group_by_invalid"),
         },
       ] as const,
     kind: "fields",
