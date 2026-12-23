@@ -1,9 +1,12 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { mapSequential } from "#fp";
+import { FAIR_DATES, linesOnDates } from "#test/blackbox/bookings/discos.ts";
+import { createGroup } from "#test/blackbox/feeds/support.ts";
 import { addListing, createdId, openShop } from "#test/blackbox/seed.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { bookRefundedSibling } from "#test-utils/attendees/refunded-sibling.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { expectWarmPage } from "#test-utils/public/page-reads.ts";
 import { measureWarmRequest } from "#test-utils/record-queries.ts";
@@ -34,7 +37,61 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
     );
     expect(scan.result.status).toBe(200);
     expectIncludesAll(scan.result.html, ["Sam Reed", ...names]);
-    expect(scan.calls).toBeLessThanOrEqual(7);
+    expect(scan.calls).toBeLessThanOrEqual(6);
+  });
+
+  it("counts both dates for one customer and keeps the other customer's ticket separate", async () => {
+    const { api, app } = await openShop();
+    const show = await addListing(api, {
+      listing_type: "daily",
+      max_attendees: 10,
+      name: "Festival",
+    });
+    const order = (ticketToken: string, dates: readonly string[]) =>
+      createdId(api, "/api/admin/attendees", "attendee", {
+        lines: linesOnDates(show, dates),
+        name: ticketToken,
+        ticketToken,
+      });
+    const visitor = await order("weekend", FAIR_DATES);
+    const guest = await order("guest", [FAIR_DATES[0]]);
+    const action = (id: number) =>
+      `/admin/listing/${show.id}/attendee/${id}/checkin`;
+    const admitted = await app.submit(action(visitor), { quantity: "1" });
+    expect(admitted.status).toBe(302);
+
+    const page = await app.get("/checkin/weekend+guest");
+    expect(page.status).toBe(200);
+    expectIncludesAll(page.html, [
+      `href="${action(visitor)}?return_url=%2Fcheckin%2Fweekend%2Bguest`,
+      `action="${action(guest)}"`,
+    ]);
+    expect(page.html.match(/Check in\/out/g)).toEqual([
+      "Check in/out",
+      "Check in/out",
+    ]);
+  });
+
+  it("offers a direct check-in for one ticket beside a refunded package on the same listing", async () => {
+    const { api, app } = await openShop();
+    const group = await createGroup(api, { is_package: true, name: "Pass" });
+    const show = await addListing(api, {
+      group_ids: [group.id],
+      max_attendees: 8,
+      max_quantity: 3,
+      name: "Workshop",
+    });
+    const buyer = await bookRefundedSibling(
+      show.id,
+      group.id,
+      "Lee",
+      "lee@example.com",
+    );
+    const page = await app.get(`/checkin/${buyer.ticket_token}`);
+    expect(page.status).toBe(200);
+    const action = `/admin/listing/${show.id}/attendee/${buyer.id}/checkin`;
+    expectIncludesAll(page.html, ["Refunded", `action="${action}"`]);
+    expect(page.html).not.toContain(`href="${action}?`);
   });
 
   it("links only confirmed orders in token order on both success pages", async () => {
