@@ -61,5 +61,6 @@ export const RECENT_IDS = [
   "2026-12-25_stock_allocation_quantity",
   "2026-12-26_named_hold_transfer",
   "2026-12-27_stock_handover",
+  "2026-12-28_live_subscription_feature",
 ] satisfies `2${number}-${number}-${number}_${string}`[];
 /* jscpd:ignore-end */

@@ -5,27 +5,34 @@ import { ADMIN_FEATURE_TRIGGERS } from "#db/migrations/schema/admin-feature-trig
 const SETTINGS_USE = { settings: ["key", "value"] } as const;
 
 const triggerContract = (trigger: (typeof ADMIN_FEATURE_TRIGGERS)[number]) => ({
-  condition: trigger.sql.sql.match(/\nWHEN ([^\n]+)\nBEGIN/)?.[1] ?? null,
+  condition:
+    trigger.sql.sql
+      .match(/\nWHEN ([\s\S]+?)\nBEGIN/)?.[1]
+      ?.replaceAll(/\s+/g, " ") ?? null,
   event: trigger.sql.sql.split("\n")[1],
   name: trigger.name,
   table: trigger.table,
   uses: trigger.uses,
 });
 
-/** The insert and update triggers of a listing column that puts a feature in
- * use. */
-const listingTriggers = (feature: string, column: string, inUse: string) =>
+/** The two triggers for a column that puts a feature in use. */
+const columnTriggers = (
+  feature: string,
+  table: string,
+  column: string,
+  inUse: string,
+) =>
   (
     [
-      ["insert", "AFTER INSERT ON listings"],
-      ["update", `AFTER UPDATE OF ${column} ON listings`],
+      ["insert", `AFTER INSERT ON ${table}`],
+      ["update", `AFTER UPDATE OF ${column} ON ${table}`],
     ] as const
   ).map(([event, sql]) => ({
     condition: `NEW.${column} ${inUse}`,
     event: sql,
-    name: `trg_admin_feature_${feature}_listings_${event}`,
-    table: "listings",
-    uses: { listings: [column], ...SETTINGS_USE },
+    name: `trg_admin_feature_${feature}_${table}_${event}`,
+    table,
+    uses: { [table]: [column], ...SETTINGS_USE },
   }));
 
 it("declares every feature trigger source and dependency", () => {
@@ -108,7 +115,7 @@ it("declares every feature trigger source and dependency", () => {
       table: "logistics_agents",
       uses: { logistics_agents: ["name"], ...SETTINGS_USE },
     },
-    ...listingTriggers("logistics", "uses_logistics", "= 1"),
+    ...columnTriggers("logistics", "listings", "uses_logistics", "= 1"),
     {
       condition: null,
       event: "AFTER INSERT ON api_keys",
@@ -130,6 +137,12 @@ it("declares every feature trigger source and dependency", () => {
       table: "attendees",
       uses: { attendees: ["kind", "pii_blob"], ...SETTINGS_USE },
     },
-    ...listingTriggers("subscriptions", "recurring_price", "> 0"),
+    ...columnTriggers("subscriptions", "listings", "recurring_price", "> 0"),
+    ...columnTriggers(
+      "subscriptions",
+      "listing_attendees",
+      "subscription_status",
+      "IN ('active', 'incomplete', 'past_due', 'paused', 'trialing', 'unpaid') AND NOT EXISTS ( SELECT 1 FROM settings AS setting WHERE setting.key = 'enabled_features' AND json_type(setting.value, '$.subscriptions') = 'true' )",
+    ),
   ]);
 });

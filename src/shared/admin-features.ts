@@ -1,8 +1,13 @@
 // effects: pure
 import * as v from "valibot";
-import { sql, sqlList } from "#db/sql.ts";
+import { sql, sqlCommas, sqlLiteral } from "#db/sql.ts";
 import { LIVE_STATUSES } from "#payment/subscription-machine-spec.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
+
+const liveStatusNames = sqlCommas(LIVE_STATUSES.map(sqlLiteral));
+
+/** The same live states guard both the feature switch and booking writes. */
+export const LIVE_SUBSCRIPTION_STATUS_SQL = sql`IN (${liveStatusNames})`;
 
 /**
  * The admin features operators can choose to show. This one registry drives the
@@ -83,7 +88,7 @@ export const ADMIN_FEATURES = [
   },
   {
     descriptionKey: "features.subscriptions.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM listings AS listing WHERE listing.recurring_price > 0) OR EXISTS (SELECT 1 FROM listing_attendees AS listingAttendee WHERE listingAttendee.subscription_status IN (${sqlList(LIVE_STATUSES)}))`,
+    inUseSql: sql`EXISTS (SELECT 1 FROM listings AS listing WHERE listing.recurring_price > 0) OR EXISTS (SELECT 1 FROM listing_attendees AS listingAttendee WHERE listingAttendee.subscription_status ${LIVE_SUBSCRIPTION_STATUS_SQL})`,
     key: "subscriptions",
     labelKey: "features.subscriptions.name",
     slug: "subscriptions",

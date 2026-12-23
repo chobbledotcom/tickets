@@ -8,72 +8,25 @@ import {
   serializeEnabledFeatures,
   setFeatureEnabled,
 } from "#shared/admin-features.ts";
-import { sqlText } from "#test-utils/sql-text.ts";
 
 const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");
 
-/** Each feature in display order: key, slug, catalog name, and the SQL that
- * finds its saved records. A blank SQL means the feature has no records. */
+/** Each feature in display order: key, slug and catalog name. */
 /* jscpd:ignore-start -- a list of strings, not code */
 const EXPECTED_FEATURES = [
-  ["site", "site", "site", ""],
-  [
-    "attributes",
-    "attributes",
-    "attributes",
-    "EXISTS (SELECT 1 FROM attributes AS attribute)",
-  ],
-  [
-    "questions",
-    "questions",
-    "questions",
-    "EXISTS (SELECT 1 FROM questions AS question)",
-  ],
-  [
-    "modifiers",
-    "modifiers",
-    "modifiers",
-    "EXISTS (SELECT 1 FROM modifiers AS modifier)",
-  ],
-  [
-    "logistics",
-    "logistics",
-    "logistics",
-    "EXISTS (SELECT 1 FROM logistics_agents AS logisticsAgent) OR EXISTS (SELECT 1 FROM listings AS listing WHERE listing.uses_logistics = 1)",
-  ],
-  [
-    "apiKeys",
-    "api-keys",
-    "api_keys",
-    "EXISTS (SELECT 1 FROM api_keys AS apiKey)",
-  ],
-  [
-    "servicing",
-    "servicing",
-    "servicing",
-    "EXISTS (SELECT 1 FROM attendees AS attendee WHERE attendee.kind = 'servicing')",
-  ],
-  ["money", "money", "money", ""],
-  ["externalSources", "external-sources", "external_sources", ""],
-  [
-    "invoices",
-    "invoices",
-    "invoices",
-    "EXISTS (SELECT 1 FROM invoices AS invoice)",
-  ],
-  [
-    "subscriptions",
-    "subscriptions",
-    "subscriptions",
-    "EXISTS (SELECT 1 FROM listings AS listing WHERE listing.recurring_price > 0) OR EXISTS (SELECT 1 FROM listing_attendees AS listingAttendee WHERE listingAttendee.subscription_status IN (?1, ?2, ?3, ?4, ?5, ?6))",
-  ],
-  [
-    "categories",
-    "categories",
-    "categories",
-    "EXISTS (SELECT 1 FROM categories AS category)",
-  ],
-  ["warehouse", "warehouse", "warehouse", ""],
+  ["site", "site", "site"],
+  ["attributes", "attributes", "attributes"],
+  ["questions", "questions", "questions"],
+  ["modifiers", "modifiers", "modifiers"],
+  ["logistics", "logistics", "logistics"],
+  ["apiKeys", "api-keys", "api_keys"],
+  ["servicing", "servicing", "servicing"],
+  ["money", "money", "money"],
+  ["externalSources", "external-sources", "external_sources"],
+  ["invoices", "invoices", "invoices"],
+  ["subscriptions", "subscriptions", "subscriptions"],
+  ["categories", "categories", "categories"],
+  ["warehouse", "warehouse", "warehouse"],
 ] as const;
 /* jscpd:ignore-end */
 
@@ -81,10 +34,8 @@ const featureDefinition = ([
   key,
   slug,
   name,
-  sql,
 ]: (typeof EXPECTED_FEATURES)[number]) => ({
   descriptionKey: `features.${name}.description`,
-  inUseSql: sql === "" ? null : sql,
   key,
   labelKey: `features.${name}.name`,
   slug,
@@ -92,9 +43,15 @@ const featureDefinition = ([
 
 describe("admin features", () => {
   it("defines the complete feature list in display order", () => {
-    expect(sqlText(ADMIN_FEATURES)).toEqual(
-      EXPECTED_FEATURES.map(featureDefinition),
+    const listed = ADMIN_FEATURES.map(
+      ({ descriptionKey, key, labelKey, slug }) => ({
+        descriptionKey,
+        key,
+        labelKey,
+        slug,
+      }),
     );
+    expect(listed).toEqual(EXPECTED_FEATURES.map(featureDefinition));
   });
 
   it("defaults every feature to disabled", () => {

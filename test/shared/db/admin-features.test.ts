@@ -163,6 +163,7 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
   });
 
   it("does not count an ended subscription as subscriptions use", async () => {
+    await setAdminFeatureEnabled("subscriptions", false);
     for (const status of ["canceled", "incomplete_expired"]) {
       await execute(
         sql`INSERT OR REPLACE INTO listing_attendees (id, attendee_id, listing_id, subscription_id, subscription_status) VALUES (1, 1, 1, 'sub_1', ${status})`,
@@ -171,6 +172,7 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
         status,
         false,
       ]);
+      expect((await storedFeatures()).subscriptions).toBe(false);
     }
   });
 
@@ -183,6 +185,40 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
     expect(await setAdminFeatureEnabled("subscriptions", false)).toBe(true);
     expect((await storedFeatures()).subscriptions).toBe(false);
   });
+
+  for (const operation of ["insert", "update"]) {
+    it(`re-enables Subscriptions when a live booking arrives by ${operation}`, async () => {
+      await setAdminFeatureEnabled("apiKeys", true);
+      await setAdminFeatureEnabled("subscriptions", true);
+      if (operation === "update") {
+        await execute(
+          sql`INSERT INTO listing_attendees (id, attendee_id, listing_id)
+            VALUES (1, 1, 1)`,
+        );
+      }
+      expect(await setAdminFeatureEnabled("subscriptions", false)).toBe(true);
+      const priorVersion = await settingValue(CONFIG_KEYS.SETTINGS_VERSION);
+      await execute(
+        operation === "insert"
+          ? sql`INSERT INTO listing_attendees
+                 (id, attendee_id, listing_id, subscription_id, subscription_status)
+                 VALUES (1, 1, 1, 'sub_1', 'trialing')`
+          : sql`UPDATE listing_attendees
+                 SET subscription_id = 'sub_1', subscription_status = 'trialing'
+                 WHERE id = 1`,
+      );
+      expect(await storedFeatures()).toEqual(
+        featuresOn("apiKeys", "subscriptions"),
+      );
+      const version = String(Number(priorVersion) + 1);
+      expect(await settingValue(CONFIG_KEYS.SETTINGS_VERSION)).toBe(version);
+      await execute(
+        sql`UPDATE listing_attendees SET subscription_status = 'active' WHERE id = 1`,
+      );
+      expect(await settingValue(CONFIG_KEYS.SETTINGS_VERSION)).toBe(version);
+      expect(await setAdminFeatureEnabled("subscriptions", false)).toBe(false);
+    });
+  }
 
   it("refuses to turn Subscriptions off while one still charges", async () => {
     await setAdminFeatureEnabled("subscriptions", true);

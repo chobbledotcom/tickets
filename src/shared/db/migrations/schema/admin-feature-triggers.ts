@@ -9,6 +9,7 @@ import {
 } from "#db/sql.ts";
 import {
   type AdminFeatureKey,
+  LIVE_SUBSCRIPTION_STATUS_SQL,
   parseEnabledFeatures,
   serializeEnabledFeatures,
   setFeatureEnabled,
@@ -49,10 +50,10 @@ const recordSources = (
   },
 ];
 
-/** A listing saved with `column` set puts `feature` in use, on create and on
- * edit. */
-const listingColumnSources = (
+/** One column puts a feature in use on insert and on update. */
+const columnSources = (
   feature: AdminFeatureKey,
+  table: string,
   column: string,
   inUse: SqlStatement,
 ): FeatureWriteSource[] =>
@@ -60,8 +61,8 @@ const listingColumnSources = (
     columns: [column],
     event,
     feature,
-    name: `trg_admin_feature_${feature}_listings_${event.toLowerCase()}`,
-    table: "listings",
+    name: `trg_admin_feature_${feature}_${table}_${event.toLowerCase()}`,
+    table,
     when: sql`NEW.${sqlName(column)} ${inUse}`,
   }));
 
@@ -90,7 +91,7 @@ const FIRST_SOURCES: FeatureWriteSource[] = [
     "min_visits",
   ]),
   ...recordSources("logistics", "logistics_agents", ["name"]),
-  ...listingColumnSources("logistics", "uses_logistics", sql`= 1`),
+  ...columnSources("logistics", "listings", "uses_logistics", sql`= 1`),
   {
     event: "INSERT",
     feature: "apiKeys",
@@ -117,13 +118,31 @@ const FIRST_SOURCES: FeatureWriteSource[] = [
 
 /** These read listing columns that the 2026-11-10 migration adds, so that
  * migration owns their triggers. */
-const SUBSCRIPTION_SOURCES = listingColumnSources(
+const SUBSCRIPTION_SOURCES = columnSources(
   "subscriptions",
+  "listings",
   "recurring_price",
   sql`> 0`,
 );
 
-const FEATURE_WRITE_SOURCES = [...FIRST_SOURCES, ...SUBSCRIPTION_SOURCES];
+export const SUBSCRIPTION_FEATURE_IS_OFF = sql`NOT EXISTS (
+  SELECT 1 FROM settings AS setting
+  WHERE setting.key = ${sqlLiteral(CONFIG_KEYS.ENABLED_FEATURES)}
+    AND json_type(setting.value, '$.subscriptions') = 'true'
+)`;
+
+const LIVE_BOOKING_SOURCES = columnSources(
+  "subscriptions",
+  "listing_attendees",
+  "subscription_status",
+  sql`${LIVE_SUBSCRIPTION_STATUS_SQL} AND ${SUBSCRIPTION_FEATURE_IS_OFF}`,
+);
+
+const FEATURE_WRITE_SOURCES = [
+  ...FIRST_SOURCES,
+  ...SUBSCRIPTION_SOURCES,
+  ...LIVE_BOOKING_SOURCES,
+];
 
 const initialFeaturesFor = (feature: AdminFeatureKey): string =>
   serializeEnabledFeatures(
@@ -170,3 +189,5 @@ const namesOf = (sources: FeatureWriteSource[]): string[] =>
 export const FIRST_FEATURE_TRIGGER_NAMES = namesOf(FIRST_SOURCES);
 
 export const SUBSCRIPTION_TRIGGER_NAMES = namesOf(SUBSCRIPTION_SOURCES);
+
+export const LIVE_BOOKING_TRIGGER_NAMES = namesOf(LIVE_BOOKING_SOURCES);
