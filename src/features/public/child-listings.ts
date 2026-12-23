@@ -103,8 +103,14 @@ export const allChildListings = (
 ): ListingWithCount[] =>
   [...childrenByParentId.values()].flat().map((child) => child.listing);
 
-/** Distinct child listing ids across every parent's children. */
-export const childListingIdsOf = (
-  childrenByParentId: ChildrenByParentId,
+/** A child can also have its own place in the cart. */
+export const listingIdsWithChildren = (
+  listingIds: number[],
+  children: ChildrenByParentId,
 ): number[] =>
-  unique(allChildListings(childrenByParentId).map((listing) => listing.id));
+  children.size
+    ? unique([
+        ...listingIds,
+        ...allChildListings(children).map((listing) => listing.id),
+      ])
+    : listingIds;

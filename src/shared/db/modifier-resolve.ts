@@ -6,7 +6,7 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import type { TxScope } from "#db/client.ts";
 import { getVisits, hashEmail, hashPhone } from "#db/contact-preferences.ts";
-import { readPage } from "#db/fill-together.ts";
+import { combinePageParts, readPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { modifierUsedQuantities } from "#db/modifier-usage.ts";
 import {
@@ -363,17 +363,7 @@ export const optionalAddOnsWithScopes = async (
 ): Promise<OptionalAddOns> =>
   scopeAddOns(await getActiveModifiers(tx), resolveGroupScopes, tx);
 
-/** Child questions belong on the form. Only the page listings decide add-ons. */
-export const getBookingFields = async (
-  pageListingIds: number[],
-  childIds: number[] = [],
-) => {
-  const questionListingIds =
-    childIds.length === 0 ? pageListingIds : [...pageListingIds, ...childIds];
-  const { active, questions } = await readPage({
-    active: bookingModifierRows(),
-    questions: assignedQuestionsPart(questionListingIds),
-  });
+const bookingAddOns = async (active: Modifier[], pageListingIds: number[]) => {
   const { optional, scopes } = await scopeAddOns(active);
   const pageIds = new Set(pageListingIds);
   const scoped = optional.filter((modifier) =>
@@ -382,7 +372,7 @@ export const getBookingFields = async (
   const used = await modifierUsedQuantities(
     scoped.filter((m) => m.stock !== null).map((m) => m.id),
   );
-  const addOns = scoped
+  return scoped
     .map((modifier) => ({
       maxQuantity: stockedQuantity(modifier, ADDON_MAX_QUANTITY, used),
       modifier,
@@ -395,12 +385,29 @@ export const getBookingFields = async (
       priceLabel: addOnPriceLabel(modifier),
       requiresPayment: addOnCanRequirePayment(modifier),
     }));
-  return {
-    ...questions,
-    addOns,
-    promoCodesEnabled: active.some((m) => m.trigger === "code"),
-  };
 };
+
+/** Child questions belong on the form. Only the page listings decide add-ons. */
+export const bookingFieldsPart = (
+  pageListingIds: number[],
+  questionListingIds: number[],
+) =>
+  combinePageParts(
+    {
+      active: bookingModifierRows(),
+      questions: assignedQuestionsPart(questionListingIds),
+    },
+    async ({ active, questions }) => ({
+      ...questions,
+      addOns: await bookingAddOns(active, pageListingIds),
+      promoCodesEnabled: active.some((m) => m.trigger === "code"),
+    }),
+  );
+
+export const getBookingFields = (
+  pageListingIds: number[],
+  questionListingIds = pageListingIds,
+) => readPart(bookingFieldsPart(pageListingIds, questionListingIds));
 
 /** Shared reachability check for live and candidate add-on scopes. */
 export const childOnlyAddOnNameWithScopes = (

@@ -21,7 +21,6 @@ import {
 } from "./groups.ts";
 import { dropChildListings } from "./page-listings.ts";
 import { distinctListings } from "./ticket-listings.ts";
-import { getTicketContext } from "./ticket-payment.ts";
 import {
   type BySlugsHandler,
   handleTicket,
@@ -139,12 +138,11 @@ export const handleCartBySlugs: BySlugsHandler<
     item.kind === "package" ? item.group : item.listing,
   );
   return handleTicket({
-    getContext: (listings) =>
-      getTicketContext(listings, { capacity, packages, roots }),
     listings: activeListings,
     mode,
     prefill: parseQuantityPrefill(request, activeListings),
     request,
+    selection: { capacity, packages, roots },
     slugs,
   });
 };
