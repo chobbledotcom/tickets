@@ -24,6 +24,7 @@ import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { bestEffort } from "#shared/logger.ts";
+import { tryResultAsync } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   buildMessagePayload,
@@ -132,37 +133,42 @@ const sendSms = (
       config.passphrase,
     );
 
-    try {
-      const { providerId } = await sendEncryptedMessage(config, payload);
-      await recordSmsMessage({ attendeeId, listingId, providerId });
-      // Count the text against this phone contact so the contact record
-      // reflects SMS outreach, not just bulk email. Best-effort:
-      // the message is already sent, so a contact-history write failure must
-      // not report the send as failed. A failure prompt sends the operator to
-      // retry, and the retry delivers a duplicate text.
-      await bestEffort("SMS contact-history update", async () =>
-        recordContacts(
-          [await hashPhone(phone)],
-          message,
-          await requireRequestPrivateKey(),
-        ),
-      );
-      await logActivity(
-        `${SMS_LOG_PREFIX} queued for ${data.attendee.name}: ${message}`,
-        listingId,
-        attendeeId,
-      );
-      return redirect(backUrl, t("sms.success.queued"), true);
-    } catch (e) {
+    const sent = await tryResultAsync(() =>
+      sendEncryptedMessage(config, payload),
+    );
+    if (!sent.ok) {
       await logActivity(
         `${SMS_LOG_PREFIX} to ${data.attendee.name} could not be queued: ${String(
-          e,
+          sent.error,
         )}`,
         listingId,
         attendeeId,
       );
       return redirect(backUrl, t("sms.error.queue_failed"), false);
     }
+    await recordSmsMessage({
+      attendeeId,
+      listingId,
+      providerId: sent.value.providerId,
+    });
+    // Count the text against this phone contact so the contact record
+    // reflects SMS outreach, not just bulk email. Best-effort:
+    // the message is already sent, so a contact-history write failure must
+    // not report the send as failed. A failure prompt sends the operator to
+    // retry, and the retry delivers a duplicate text.
+    await bestEffort("SMS contact-history update", async () =>
+      recordContacts(
+        [await hashPhone(phone)],
+        message,
+        await requireRequestPrivateKey(),
+      ),
+    );
+    await logActivity(
+      `${SMS_LOG_PREFIX} queued for ${data.attendee.name}: ${message}`,
+      listingId,
+      attendeeId,
+    );
+    return redirect(backUrl, t("sms.success.queued"), true);
   });
 };
 
