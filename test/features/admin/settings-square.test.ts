@@ -2,6 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
@@ -111,6 +112,68 @@ describeAdminSettings(() => {
         squareLocationId: "sq0idp-EXAMPLE",
       });
       expectErrorFlash(response, "not a Location ID");
+    });
+
+    it("rejects the masked sentinel when no Square access token is saved", async () => {
+      const { response } = await adminFormPost("/admin/settings/square", {
+        squareAccessToken: MASK_SENTINEL,
+        squareLocationId: "L_test_123",
+      });
+      expectErrorFlash(response, "Square access token is required.");
+      expect(settings.square.hasToken).toBe(false);
+      expect(settings.square.locationId).toBe("");
+    });
+
+    it("requires a fresh access token when switching between live and sandbox mode", async () => {
+      await adminFormPost("/admin/settings/square", {
+        squareAccessToken: "EAAAl_live_1",
+        squareLocationId: "L_live_1",
+      });
+
+      const sameMode = await adminFormPost("/admin/settings/square", {
+        squareAccessToken: MASK_SENTINEL,
+        squareLocationId: "L_live_2",
+      });
+      expectFlash(
+        sameMode.response,
+        expect.stringContaining("Square credentials updated"),
+      );
+      expect(settings.square.locationId).toBe("L_live_2");
+      expect(settings.square.sandbox).toBe(false);
+
+      const toSandboxBlocked = await adminFormPost("/admin/settings/square", {
+        squareAccessToken: MASK_SENTINEL,
+        squareLocationId: "L_sandbox_1",
+        squareSandbox: "on",
+      });
+      expectErrorFlash(
+        toSandboxBlocked.response,
+        "Live and Sandbox modes use different access tokens",
+      );
+      expect(settings.square.sandbox).toBe(false);
+      expect(settings.square.locationId).toBe("L_live_2");
+
+      const toSandbox = await adminFormPost("/admin/settings/square", {
+        squareAccessToken: "EAAAl_sandbox_1",
+        squareLocationId: "L_sandbox_1",
+        squareSandbox: "on",
+      });
+      expectFlash(
+        toSandbox.response,
+        expect.stringContaining("Square credentials updated"),
+      );
+      expect(settings.square.sandbox).toBe(true);
+
+      const toLiveBlocked = await adminFormPost("/admin/settings/square", {
+        squareAccessToken: MASK_SENTINEL,
+        squareLocationId: "L_live_3",
+      });
+      expectErrorFlash(
+        toLiveBlocked.response,
+        "Live and Sandbox modes use different access tokens",
+      );
+      expect(settings.square.sandbox).toBe(true);
+      expect(settings.square.locationId).toBe("L_sandbox_1");
     });
 
     it("settings page shows Square is not configured initially", async () => {

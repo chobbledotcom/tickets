@@ -40,14 +40,17 @@ export const squareRoutes = defineProviderCredentialsRoute<SquareFields>({
     () => squareApi.testSquareConnection(),
     squareConnectionAnswer,
   ),
-  validate: ({ locationId }, secret) => {
+  validate: ({ locationId, sandbox }, secret) => {
     if (!locationId) return t("error.square_location_required");
     const locationError = validateSquareLocationId(locationId);
     if (locationError) return locationError;
     if (secret.action === "provided") {
       return validateSquareAccessToken(secret.value);
     }
-    return null;
+    if (!settings.square.hasToken) return t("error.square_token_required");
+    return sandbox === settings.square.sandbox
+      ? null
+      : t("error.square_mode_token");
   },
 });
 
