@@ -1,9 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { TicketListing } from "#booking/model.ts";
 import { setImagesForItem } from "#db/images.ts";
 import { settings } from "#db/settings.ts";
-import { renderCtx } from "#routes/public/render-context.ts";
+import { bookingPageFields, renderCtx } from "#routes/public/render-context.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
 import { currentRequestStore } from "#shared/request-context.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
@@ -15,18 +14,15 @@ import { disablePublicSite, enablePublicSite } from "#test-utils/settings.ts";
 
 /** A one-listing booking context with no packages, questions, or children:
  * the plain page the tests below vary. */
-const pageCtx = (
-  galleryTarget: TicketCtx["galleryTarget"],
-  listings: TicketListing[] = [resolved({ id: 1 })],
-): TicketCtx => ({
+const pageCtx = (): TicketCtx => ({
   addOns: [],
   cartDateItems: [],
   childDatesById: new Map(),
   childrenByParentId: new Map(),
   dates: [],
   galleryImages: [],
-  galleryTarget,
-  listings,
+  galleryTarget: null,
+  listings: [resolved({ id: 1 })],
   packageGroupRemainingByGroupId: new Map(),
   packageMemberGroupIds: new Map(),
   packages: [],
@@ -44,9 +40,14 @@ describeWithEnv(
     it("builds the site menu and the page's reads when the site is on", async () => {
       await enablePublicSite();
       await withRequestContext(async () => {
-        const out = await renderCtx(pageCtx({ id: 1, type: "listing" }));
-        expect("nav" in out).toBe(true);
-        expect(out.attributesByListing).toEqual(new Map());
+        const details = await bookingPageFields(
+          { id: 1, type: "listing" },
+          [1],
+          [1],
+        );
+        expect("nav" in details).toBe(true);
+        expect(details.attributesByListing).toEqual(new Map());
+        const out = await renderCtx(pageCtx());
         expect(out.groupIdsByListingId).toBeInstanceOf(Map);
         expect(out.groupRemainingByGroupId).toBeInstanceOf(Map);
         expect(out.listings.map((entry) => entry.listing.id)).toEqual([1]);
@@ -57,7 +58,7 @@ describeWithEnv(
       await enablePublicSite();
       await withRequestContext(
         async () => {
-          const out = await renderCtx(pageCtx(null));
+          const out = await bookingPageFields(null, [1, 2], [1, 2]);
           expect("nav" in out).toBe(false);
         },
         { iframe: true },
@@ -67,7 +68,7 @@ describeWithEnv(
     it("builds no site menu when the public site is off", async () => {
       await disablePublicSite();
       await withRequestContext(async () => {
-        const out = await renderCtx(pageCtx(null));
+        const out = await bookingPageFields(null, [1, 2], [1, 2]);
         expect("nav" in out).toBe(false);
       });
     });
@@ -79,7 +80,7 @@ describeWithEnv(
         `Visit us.![RenderCtxFooter](img#${image.id})`,
       );
       await withRequestContext(async () => {
-        await renderCtx(pageCtx(null));
+        await renderCtx(pageCtx());
         expect(currentRequestStore()?.pageImageUrls?.get(image.id)).toBe(
           `/image/${image.filename}`,
         );
@@ -94,7 +95,7 @@ describeWithEnv(
       );
       await withRequestContext(
         async () => {
-          await renderCtx(pageCtx(null));
+          await renderCtx(pageCtx());
           expect(currentRequestStore()?.pageImageUrls?.has(image.id)).toBe(
             false,
           );
@@ -113,8 +114,10 @@ describeWithEnv(
         itemType: "listing",
       });
       await withRequestContext(async () => {
-        const out = await renderCtx(
-          pageCtx({ id: listing.id, type: "listing" }),
+        const out = await bookingPageFields(
+          { id: listing.id, type: "listing" },
+          [listing.id],
+          [listing.id],
         );
         expect(out.galleryImages.map((row) => row.filename)).toEqual([
           image.filename,
@@ -125,7 +128,7 @@ describeWithEnv(
     it("leaves the gallery empty when the page has no header entity", async () => {
       await disablePublicSite();
       await withRequestContext(async () => {
-        const out = await renderCtx(pageCtx(null));
+        const out = await bookingPageFields(null, [1, 2], [1, 2]);
         expect(out.galleryImages).toEqual([]);
       });
     });

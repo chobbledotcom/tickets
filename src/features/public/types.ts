@@ -34,10 +34,7 @@ export type TicketSharedContext = TicketDisplayFields &
     childrenByParentId: ChildrenByParentId;
     /** The header entity whose image gallery the public page renders: the group
      * on a group page, or the sole listing on a single-listing page. Null for a
-     * multi-listing combo. Just the reference — the images are read lazily on the
-     * render path only ({@link renderCtx}), so submit/quote/API flows pay no
-     * read. The kind is only ever these two, so the nav can highlight the
-     * entity's own chain. */
+     * multi-listing combo. Only the displayed page needs the images. */
     galleryTarget: { type: "group" | "listing"; id: number } | null;
     /** Whether the page root is hidden. A group is the root, not its members. */
     pageHidden: boolean;
@@ -68,11 +65,6 @@ export type TicketCtx = TicketSharedContext &
     slugs: string[];
     listings: TicketListing[];
   };
-
-/** Shared context provider for ticket pages */
-export type TicketContextProvider = (
-  listings: TicketListing[],
-) => Promise<TicketSharedContext>;
 
 /** Listing with selected quantity */
 export type ListingQty = { listing: ListingWithCount; qty: number };
