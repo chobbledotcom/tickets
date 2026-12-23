@@ -1,4 +1,3 @@
-import { settingsRead } from "#db/settings/read.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
@@ -158,7 +157,6 @@ export const StockHoldsPanel = ({
   holds: readonly StockHold[];
   occupiedToday: number;
 }) => {
-  if (!settingsRead.features.warehouse) return null;
   const available = freeStockQuantity(item, occupiedToday);
   return (
     <Panel
