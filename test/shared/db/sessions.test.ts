@@ -27,6 +27,7 @@ import {
 } from "#shared/cache-registry.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { createSessionWithoutKey } from "#test-utils/role-sessions.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 /** Read `token` after its DB row is gone: a cache hit still serves `csrf`,
@@ -46,14 +47,14 @@ const withFrozenSession = async (
 ) => {
   const start = Date.now();
   using time = new FakeTime(start);
-  await createSession(token, csrf, start + ttlMs, null, 1);
+  await createSessionWithoutKey(token, csrf, start + ttlMs);
   await body(time, start);
 };
 
 describeWithEnv("db > sessions", { db: true }, () => {
   it("createSession and getSession work together", async () => {
     const expires = Date.now() + 1000;
-    await createSession("test-token", "test-csrf-token", expires, null, 1);
+    await createSessionWithoutKey("test-token", "test-csrf-token", expires);
 
     const session = await getSession("test-token");
     expect(session).not.toBeNull();
@@ -67,7 +68,11 @@ describeWithEnv("db > sessions", { db: true }, () => {
   });
 
   it("deleteSession removes session", async () => {
-    await createSession("delete-me", "csrf-delete", Date.now() + 1000, null, 1);
+    await createSessionWithoutKey(
+      "delete-me",
+      "csrf-delete",
+      Date.now() + 1000,
+    );
     await deleteSession("delete-me");
 
     const session = await getSession("delete-me");
@@ -75,9 +80,9 @@ describeWithEnv("db > sessions", { db: true }, () => {
   });
 
   it("deleteAllSessions removes all sessions", async () => {
-    await createSession("session1", "csrf1", Date.now() + 10000, null, 1);
-    await createSession("session2", "csrf2", Date.now() + 10000, null, 1);
-    await createSession("session3", "csrf3", Date.now() + 10000, null, 1);
+    await createSessionWithoutKey("session1", "csrf1", Date.now() + 10000);
+    await createSessionWithoutKey("session2", "csrf2", Date.now() + 10000);
+    await createSessionWithoutKey("session3", "csrf3", Date.now() + 10000);
 
     await withTransaction(deleteAllSessions);
 
@@ -92,9 +97,9 @@ describeWithEnv("db > sessions", { db: true }, () => {
 
   it("getAllSessions returns all sessions ordered by expiration descending", async () => {
     const now = Date.now();
-    await createSession("session1", "csrf1", now + 1000, null, 1);
-    await createSession("session2", "csrf2", now + 3000, null, 1);
-    await createSession("session3", "csrf3", now + 2000, null, 1);
+    await createSessionWithoutKey("session1", "csrf1", now + 1000);
+    await createSessionWithoutKey("session2", "csrf2", now + 3000);
+    await createSessionWithoutKey("session3", "csrf3", now + 2000);
 
     const sessions = await getAllSessions();
 
@@ -112,7 +117,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
   it("getSessionWithUser reads the session and its user in one call", async () => {
     const user = await createUser("joined-user", "", null, "manager");
     const expires = Date.now() + 1000;
-    await createSession("joined", "csrf-joined", expires, null, user.id);
+    await createSession("joined", "csrf-joined", expires, null, user);
 
     let found: Awaited<ReturnType<typeof getSessionWithUser>> = null;
     const calls = await countDatabaseCalls(1, async () => {
@@ -134,15 +139,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
 
   it("getSessionWithUser keeps a session whose user was deleted", async () => {
     const user = await createUser("gone-user", "", null, "manager");
-    await createSession(
-      "orphan",
-      "csrf-orphan",
-      Date.now() + 1000,
-      null,
-      {
-        ...user,
-      }.id,
-    );
+    await createSession("orphan", "csrf-orphan", Date.now() + 1000, null, user);
     await execute(sql`DELETE FROM users WHERE id = ${user.id}`);
 
     const found = await getSessionWithUser("orphan");
@@ -158,9 +155,13 @@ describeWithEnv("db > sessions", { db: true }, () => {
   });
 
   it("deleteOtherSessions removes all sessions except current", async () => {
-    await createSession("current", "csrf-current", Date.now() + 10000, null, 1);
-    await createSession("other1", "csrf-other1", Date.now() + 10000, null, 1);
-    await createSession("other2", "csrf-other2", Date.now() + 10000, null, 1);
+    await createSessionWithoutKey(
+      "current",
+      "csrf-current",
+      Date.now() + 10000,
+    );
+    await createSessionWithoutKey("other1", "csrf-other1", Date.now() + 10000);
+    await createSessionWithoutKey("other2", "csrf-other2", Date.now() + 10000);
 
     await deleteOtherSessions("current");
 
@@ -174,7 +175,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
   });
 
   it("deleteOtherSessions with no other sessions keeps current", async () => {
-    await createSession("only-session", "csrf", Date.now() + 10000, null, 1);
+    await createSessionWithoutKey("only-session", "csrf", Date.now() + 10000);
 
     await deleteOtherSessions("only-session");
 
@@ -220,13 +221,13 @@ describeWithEnv("db > sessions", { db: true }, () => {
   // while a cache miss reflects the changed DB.
 
   it("createSession pre-caches so a later read skips the DB", async () => {
-    await createSession("precache", "csrf-pre", Date.now() + 60000, null, 1);
+    await createSessionWithoutKey("precache", "csrf-pre", Date.now() + 60000);
     // With the row gone from the DB, only the cache can answer.
     await expectCachedAfterRowRemoval("precache", "csrf-pre");
   });
 
   it("getSession caches the DB result so a second read skips the DB", async () => {
-    await createSession("dbcache", "csrf-db", Date.now() + 60000, null, 1);
+    await createSessionWithoutKey("dbcache", "csrf-db", Date.now() + 60000);
     invalidateCachesForWrite("sessions", { updatedColumns: null }); // drop the pre-cache; the DB row remains
 
     // The miss reads the DB and caches it; the second read must not.
@@ -265,7 +266,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
   });
 
   it("session table invalidation clears cached sessions", async () => {
-    await createSession("reset-me", "csrf-reset", Date.now() + 60000, null, 1);
+    await createSessionWithoutKey("reset-me", "csrf-reset", Date.now() + 60000);
     await executeWithoutCacheInvalidation(sql`DELETE FROM sessions`); // DB empty; cache still holds it
 
     invalidateCachesForWrite("sessions", { updatedColumns: null });
@@ -275,12 +276,10 @@ describeWithEnv("db > sessions", { db: true }, () => {
   });
 
   it("full resets do not refill the session cache from a stale replica", async () => {
-    await createSession(
+    await createSessionWithoutKey(
       "reset-stale",
       "csrf-stale",
       Date.now() + 60000,
-      null,
-      1,
     );
     const staleReplicaResult = await getDb().execute(
       sql`SELECT token, csrf_token, expires, wrapped_data_key, user_id FROM sessions`,
@@ -297,8 +296,8 @@ describeWithEnv("db > sessions", { db: true }, () => {
 
   it("deleteOtherSessions keeps the current session cached", async () => {
     const expires = Date.now() + 60000;
-    await createSession("keep", "csrf-keep", expires, null, 1);
-    await createSession("drop", "csrf-drop", expires, null, 1);
+    await createSessionWithoutKey("keep", "csrf-keep", expires);
+    await createSessionWithoutKey("drop", "csrf-drop", expires);
 
     await deleteOtherSessions("keep");
 
@@ -329,7 +328,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     const before = getAllCacheStats().find((s) => s.name === "sessions");
     expect(before?.entries).toBe(0);
 
-    await createSession("stat", "csrf-stat", Date.now() + 60000, null, 1);
+    await createSessionWithoutKey("stat", "csrf-stat", Date.now() + 60000);
     const after = getAllCacheStats().find((s) => s.name === "sessions");
     expect(after?.entries).toBe(1);
   });
