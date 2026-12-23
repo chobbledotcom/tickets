@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { checkVerification } from "#scripts/check-tla/run.ts";
-import { registeredModel } from "./registered-model.ts";
+import { registeredModel } from "./support/registered-model.ts";
 
 it("every maintained model and helper meets the source policy", async () => {
   const errors: string[] = [];

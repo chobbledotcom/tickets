@@ -19,8 +19,86 @@ import {
   withFirstStep,
 } from "./fixtures.ts";
 
+it("shows the TypeScript laws and example failure in each published walkthrough", async () => {
+  const pages = await generateModelGuidePages();
+  for (const [page, declaration, law, example] of [
+    ["TwoWorkers.md", "refundMachine", "forbidden:", "replacement claim"],
+    [
+      "NotificationFlagLease.md",
+      "notificationMachine",
+      "forbidden:",
+      "wrong origin",
+    ],
+    ["SealedOrder.md", "orderRules", "orderSafety", "lost order"],
+    [
+      "SubscriptionLifecycle.md",
+      "subscriptionRules",
+      "subscriptionSafety",
+      "refused read",
+    ],
+  ] as const) {
+    const text = pages.get(page);
+    expectIncludesAll(text ?? "", [
+      declaration,
+      law,
+      "actions:",
+      example,
+      `../../verification/${page.slice(0, -3)}.model`,
+      "## The executable model",
+      "### [Initially:",
+      "### [Action:",
+      "### [Invariant:",
+      "## Faults the checker must detect",
+      "Reject the step",
+    ]);
+  }
+});
+
+it("puts the English safety rules and fault phases before the technical evidence", async () => {
+  const pages = await generateModelGuidePages();
+  const order = pages.get("SealedOrder.md")!;
+  const [model, claim] = order.split("## The safety claim");
+  expect(model).toMatch(
+    /### \[Action: Deliver a payment message[^\n]*\n(?:[^#\n]*\n)*### \[Law: Every delivery/,
+  );
+  expectIncludesAll(model!, [
+    "A law checks the result of an action.",
+    "### [Law: Missing order reply]",
+    "### [Law: Whole order reply]",
+    "### [Law: Receipt reply]",
+    "### [Law: Every refund attempt]",
+  ]);
+  expect(claim).not.toContain("### [Law:");
+  expect(claim!.split("### [Invariant:")[0]).toContain(
+    "The model checks two things:",
+  );
+  for (const name of ["SealedOrder", "SubscriptionLifecycle"]) {
+    expect(pages.get(`${name}.md`)!.match(/Next == Advance/g)).toHaveLength(1);
+  }
+  const [, story] = pages.get("TwoWorkers.md")!.split("## The walkthrough");
+  expectIncludesAll(story!, [
+    "[Action: Restart](../../verification/TwoWorkers.model#L",
+    "done to ready",
+  ]);
+  const page = pages.get("SubscriptionLifecycle.md")!;
+  const [rules, walkthrough] = page.split("## The walkthrough");
+  expectIncludesAll(walkthrough!, [
+    "A duplicate cannot replace a missing move.",
+    "[Fault: duplicate lifecycle move]",
+    "#requiredInputs",
+  ]);
+  expectIncludesAll(rules!, [
+    "Commands run one at a time.",
+    "Keep the paid count or raise it to one",
+    "Recorded renewals must not exceed paid renewals",
+    "Recorded renewals must equal paid renewals",
+    "missing lifecycle move",
+    "Reject the initial state",
+  ]);
+});
+
 describe("findModelGuideIssues", () => {
-  it("accepts a current guide set", async () => {
+  it("accepts a current guide set without running producers or controls", async () => {
     expect(await issues()).toEqual([]);
   });
 
@@ -41,13 +119,16 @@ describe("findModelGuideIssues", () => {
         steps: [
           first.steps[0]!,
           first.steps[1]!,
-          { ...first.steps[2]!, rules: ["TypeOK"] },
+          {
+            ...first.steps[2]!,
+            rules: first.steps[2]!.rules.map((name) =>
+              name === "Safety" ? "TypeOK" : name,
+            ),
+          },
         ],
       }));
     });
-    expect(found.some((line) => line.includes("does not name Safety"))).toBe(
-      false,
-    );
+    expect(found).toEqual([]);
   });
 
   it("reports a missing, extra, and duplicate guide", async () => {
@@ -143,32 +224,44 @@ describe("findModelGuideIssues", () => {
   });
 
   it("reports no production file, a missing symbol, and a missing file", async () => {
-    const noProduction = await issues((current) => {
-      replaceGuide(current, (first) => ({
-        ...first,
-        steps: first.steps.map((step) => ({
-          ...step,
-          code: [{ path: "scripts/producer.ts", symbol: "producer" }],
-        })),
-      }));
-    });
+    const noProduction = await findWithGuide((first) => ({
+      ...first,
+      steps: first.steps.map((step) => ({
+        ...step,
+        code: [{ path: "scripts/producer.ts", symbol: "producer" }],
+      })),
+    }));
+    expect(noProduction).toEqual([
+      "guide Sample [guide-source]: The guide names no production source file. — Map at least one step to a declaration under src/.",
+    ]);
+
+    const unreadable = (symbol: string, reason: string) =>
+      `guide Sample [guide-source]: The guide names a declaration that cannot be read: src/fake.ts#${symbol}. ${reason} — Read the declaration, or remove it from the step.`;
     const missingSymbol = await findWithGuide((first) =>
       withFirstStep(first, (step) => ({
         ...step,
         code: [{ path: "src/fake.ts", symbol: "missing" }],
       })),
     );
+    expect(missingSymbol).toEqual([
+      unreadable(
+        "missing",
+        "src/fake.ts has no top-level declaration named missing.",
+      ),
+    ]);
+
     const missingFile = await issues((current) => {
       current.access.files.delete("src/fake.ts");
     });
-    expectIncludesAll(joinFindings(noProduction, missingSymbol, missingFile), [
-      "no production source file",
-      "cannot be read",
-    ]);
+    expect(missingFile).toEqual(
+      ["start", "step", "safety"].map((symbol) =>
+        unreadable(symbol, "src/fake.ts"),
+      ),
+    );
   });
 
   it("regenerates the page when a model rule or a source declaration changes", async () => {
-    const current = await state();
+    const current = state();
     const first = (
       await generateModelGuidePages(current.access, current.context)
     ).get("Sample.md")!;
@@ -200,7 +293,7 @@ describe("findModelGuideIssues", () => {
   });
 
   it("raises an error that is not a missing file", async () => {
-    const current = await state();
+    const current = state();
     current.access.files.set(
       "verification/Sample.tla",
       SAMPLE_TLA.replace("EXTENDS ModelRules", "EXTENDS ModelRules, Missing"),
@@ -217,7 +310,7 @@ describe("findModelGuideIssues", () => {
   });
 
   it("reports a source read that throws a plain value", async () => {
-    const current = await state();
+    const current = state();
     const access: GuideAccess = {
       read: (path) =>
         path === "src/fake.ts"
@@ -232,7 +325,7 @@ describe("findModelGuideIssues", () => {
 
 describe("generateModelGuidePages", () => {
   it("rejects a guide with no model and a model with no guide", async () => {
-    const current = await state();
+    const current = state();
     await expect(
       generateModelGuidePages(current.access, {
         ...current.context,
@@ -248,7 +341,7 @@ describe("generateModelGuidePages", () => {
   });
 
   it("rejects a missing source declaration", async () => {
-    const current = await state();
+    const current = state();
     await expect(
       generateModelGuidePages(current.access, {
         ...current.context,
@@ -270,7 +363,7 @@ describe("generateModelGuidePages", () => {
 
 describe("checkModelGuides", () => {
   it("reports success and failure through the standard output", async () => {
-    const current = await state();
+    const current = state();
     const logged: string[] = [];
     const errors: string[] = [];
     expect(

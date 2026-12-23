@@ -32,27 +32,33 @@ export const assertRegularFile = async (
   }
 };
 
-const visitTlaSources = async (path: string): Promise<string[]> => {
+const visitTlaSources = async (
+  path: string,
+  includeEnglish: boolean,
+): Promise<string[]> => {
   const info = await Deno.lstat(path);
   if (info.isSymlink) throw new Error(`Symlink is not a TLA source: ${path}`);
   if (info.isDirectory) {
     return (
       await mapSequential((entry: Deno.DirEntry) =>
-        visitTlaSources(join(path, entry.name)),
+        visitTlaSources(join(path, entry.name), includeEnglish),
       )(await directoryEntries(path))
     ).flat();
   }
-  return info.isFile && path.endsWith(".tla") ? [resolve(path)] : [];
+  const selected =
+    path.endsWith(".tla") || (includeEnglish && path.endsWith(".model"));
+  return info.isFile && selected ? [resolve(path)] : [];
 };
 
 /** Collect every selected TLA source. Empty input and skipped links are errors. */
 export const collectTlaSources = async (
   inputs: readonly string[],
+  includeEnglish = false,
 ): Promise<string[]> => {
   const found = (
     await mapSequential(async (input: string) => {
       await assertNoSymlink(input);
-      return visitTlaSources(input);
+      return visitTlaSources(input, includeEnglish);
     })(inputs)
   ).flat();
   const files = new Set(found);

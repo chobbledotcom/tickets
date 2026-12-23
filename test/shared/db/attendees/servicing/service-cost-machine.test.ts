@@ -1,73 +1,59 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { SERVICE_COST_MACHINE } from "#db/attendees/service-cost-machine-spec.ts";
+import { serviceCostDecision } from "#db/attendees/service-cost-machine-spec.ts";
 import { planServiceCostAdjustment } from "#db/attendees/service-cost-rules.ts";
-import { movesIn } from "#shared/schema-atlas/machine-spec.ts";
-import { machineGraph } from "#test-utils/machine-graph.ts";
-import {
-  registerConformanceSweep,
-  registerTableChecks,
-} from "#test-utils/machine-spec.ts";
 
-const { events, moves, nodes } = SERVICE_COST_MACHINE;
-const graph = machineGraph({
-  events,
-  label: "service event cost",
-  nodes,
-  targets: movesIn(moves).targets,
-});
+/** Each pair gives the answer to a fresh form and to an old form. */
+const edits = [
+  [25, 25, "saved", "saved"],
+  [25, 40, "post", "stale"],
+  [25, 0, "post", "stale"],
+  [40, 25, "post", "stale"],
+  [40, 40, "saved", "saved"],
+  [40, 0, "post", "stale"],
+  [0, 25, "reversed", "reversed"],
+  [0, 40, "reversed", "reversed"],
+  [0, 0, "saved", "saved"],
+] as const;
 
-const checkTransition = (
+const expectAdjustment = (
   amount: number,
-  event: (typeof events)[number],
-  expected: string,
+  target: number,
+  revision: number,
+  expected: ReturnType<typeof serviceCostDecision>,
 ) => {
-  const target = event.target(amount);
-  const plan = planServiceCostAdjustment(
-    {
-      account: { id: "3", type: "cost" },
-      amount,
-      costId: 7,
-      occurredAt: "2026-08-01T00:00:00Z",
-      revision: 9,
-    },
-    target,
-    event.fresh ? 9 : 7,
-  );
-  if (expected === "refused") {
+  const account = { id: "3", type: "cost" };
+  const current = {
+    account,
+    amount,
+    costId: 7,
+    occurredAt: "2026-08-01T00:00:00Z",
+    revision: 9,
+  };
+  expect(serviceCostDecision(amount, target, revision === 9)).toBe(expected);
+  const plan = planServiceCostAdjustment(current, target, revision);
+  if (expected !== "post") {
     expect(plan).toEqual(
-      amount === 0 ? { kind: "reversed" } : { amount, kind: "stale" },
+      expected === "stale" ? { amount, kind: expected } : { kind: expected },
     );
-  } else {
-    expect(plan.kind).toBe(target === amount ? "saved" : "post");
-    expect(expected).toBe(target === 0 ? "reversed" : "active");
+    return;
   }
+  const world = { id: "world", type: "external" };
+  expect(plan).toMatchObject({
+    kind: "post",
+    leg: {
+      amount: Math.abs(target - amount),
+      destination: target > amount ? world : account,
+      source: target > amount ? account : world,
+    },
+  });
 };
 
 describe("Service event cost adjustments", () => {
-  registerTableChecks(SERVICE_COST_MACHINE, { events: 4, nodes: 2, shapes: 3 });
-  registerConformanceSweep(SERVICE_COST_MACHINE);
-
-  it("can reverse a cost but cannot reopen it or send a payment", () => {
-    expect(graph.reachableFrom("active")).toEqual(
-      new Set(["active", "reversed"]),
-    );
-    expect(graph.reachableFrom("reversed")).toEqual(new Set(["reversed"]));
-    expect(events.filter((event) => event.movesMoney)).toEqual([]);
-  });
-
-  const reader = movesIn(moves);
-  for (const node of nodes) {
-    for (const { state: amount, tag } of node.reps) {
-      for (const event of events) {
-        it(`${tag}: ${event.id} follows the declared ledger transition`, () => {
-          checkTransition(
-            amount,
-            event,
-            reader.expected(node.id, event.id, tag),
-          );
-        });
-      }
-    }
+  for (const [amount, target, fresh, old] of edits) {
+    it(`${amount} to ${target} honours the revision and keeps reversals final`, () => {
+      expectAdjustment(amount, target, 9, fresh);
+      expectAdjustment(amount, target, 7, old);
+    });
   }
 });

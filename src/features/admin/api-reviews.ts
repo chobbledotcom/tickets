@@ -21,6 +21,7 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   type CreateReviewBody,
   createReviewInput,
+  reviewListExtras,
   updateReviewInput,
 } from "#shared/admin-api-reviews.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
@@ -146,9 +147,10 @@ const handleCreateReview: RouteHandlerFn = (request) =>
 const standardReviewRoutes = recordApi(reviewRecord, {
   hydrate: reviewExtras,
   listExtras: ({ adminLevel }) =>
-    adminLevel === "owner" && settingsRead.features.externalSources
-      ? { external_ids_enabled: true }
-      : {},
+    reviewListExtras(
+      adminLevel === "owner",
+      settingsRead.features.externalSources,
+    ),
   stripKeys: STRIP_KEYS,
   toCreateInput: inputForCreate,
   toUpdateInput: (body, existing) =>

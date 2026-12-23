@@ -23,7 +23,6 @@ describe("bookingFactsFromOrder", () => {
             modifierId: 7,
             name: "10% off",
             quantity: 1,
-            scopedSubtotal: 10000,
           },
         ],
         total: 9800,

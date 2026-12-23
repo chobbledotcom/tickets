@@ -1,7 +1,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { codedAs, readParam, requiredSingle } from "#shared/param-faults.ts";
+import {
+  codedAs,
+  paramSpec,
+  readApiParams,
+  readParam,
+  readParams,
+  requiredSingle,
+} from "#shared/param-faults.ts";
 
 describe("readParam", () => {
   const ShortCodeSpec = codedAs("too_long")(
@@ -36,6 +43,46 @@ describe("readParam", () => {
         code: "too_long",
         param: "code",
       },
+      ok: false,
+    });
+  });
+
+  it("readParams validates multiple parameters, preserves multi-value specs, and stops on first fault", () => {
+    const TagsSpec = paramSpec(
+      v.array(v.pipe(v.string(), v.nonEmpty())),
+      "must not be blank",
+    );
+    const specs = { code: ShortCodeSpec, tag: TagsSpec };
+
+    expect(
+      readParams(new URLSearchParams("code=abc&tag=a&tag=b"), specs),
+    ).toEqual({
+      ok: true,
+      value: { code: "abc", tag: ["a", "b"] },
+    });
+    expect(readParams(new URLSearchParams("code=abcd&tag="), specs)).toEqual({
+      error: {
+        apiRule: "must be at most 3 chars",
+        code: "too_long",
+        param: "code",
+      },
+      ok: false,
+    });
+    expect(readParams(new URLSearchParams("code=abc&tag="), specs)).toEqual({
+      error: {
+        apiRule: "must not be blank",
+        code: "choice",
+        param: "tag",
+      },
+      ok: false,
+    });
+    const parseApi = readApiParams(specs);
+    expect(parseApi(new URLSearchParams("code=abc&tag=a"))).toEqual({
+      ok: true,
+      value: { code: "abc", tag: ["a"] },
+    });
+    expect(parseApi(new URLSearchParams("code=abcd"))).toEqual({
+      error: "code must be at most 3 chars",
       ok: false,
     });
   });

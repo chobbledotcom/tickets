@@ -5,12 +5,12 @@
  */
 
 import {
+  rosterBookings,
   type TicketMove,
   type TicketPair,
   ticketCount,
 } from "#booking/ticket-moves.ts";
 import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
-import { getPairBookings } from "#db/attendees/ticket-lines.ts";
 import {
   getAgentRunSheetBookings,
   runSheetBookingKey,
@@ -124,16 +124,13 @@ const renderAdminCheckin = async (
     linkAdminPages: boolean;
   },
 ): Promise<Response> => {
-  const [decrypted, pairBookings] = await Promise.all([
-    decryptEntries(entries),
-    getPairBookings(entries.map(entryBookingRef)),
-  ]);
+  const decrypted = await decryptEntries(entries);
   const shown = page.doorOnly ? doorSafeEntries(decrypted) : decrypted;
   const message = getSearchParam(request, "message");
   return htmlResponse(
     checkinAdminPage(
       shown,
-      pairBookings,
+      rosterBookings(shown.map((entry) => entry.attendee)),
       checkinPath(tokens),
       message,
       getEffectiveDomain(),

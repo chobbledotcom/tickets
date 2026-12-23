@@ -80,8 +80,9 @@ factory for that already. Use it — or extend it for every caller.
 
 ## Checked forwards and backwards
 
-Declare each stateful lifecycle as a machine. Use generated models to check
-transition safety. Use database tests and bounded scans to check stored facts.
+Declare each stateful lifecycle as a machine. Use models for safety across event orders.
+Use direct TypeScript tests for individual results and calculations.
+Use database tests and bounded scans to check stored facts.
 These checks serve different purposes.
 
 - **Declare the machine as data.** Nodes carrying representative states built
@@ -99,16 +100,17 @@ These checks serve different purposes.
   so a grown or renamed state stops compiling until every consumer learns it.
 - **Check machine safety with models.** Use the
   [model verification guide](model-verification.md) for the author procedure,
-  focused exemplars, commands, and proof limits. Generate facts from production
-  decisions or stored outcomes. Keep expected laws independent of the business
-  calculation. Preserve the identities that each law needs. Check initial
-  safety, an unrestricted inductive step, and real negative controls.
-  Representative domains remain bounded even when induction covers any run
-  length. Model safety does not establish SQL atomicity, provider truth, or
-  eventual execution.
+  focused exemplars, commands, and proof limits. Write each model's rules in a
+  controlled-English `.model` specification and back its compiler with the
+  `Translator` conformance check. Generate facts from production decisions or
+  stored outcomes. Keep expected laws independent of the business calculation.
+  Preserve the identities that each law needs. Check initial safety, an
+  unrestricted inductive step, and real negative controls. Representative
+  domains remain bounded even when induction covers any run length. Model
+  safety does not establish SQL atomicity, provider truth, or eventual
+  execution.
 - **Keep evidence boundaries explicit.** A reconstructed fee basis is not an
-  observed fee-calculation input. The checkout composition model does not
-  establish nonzero booking-fee calculation or full tax coverage. Separate
+  observed fee-calculation input. Test the actual fee with a nonzero rate. Separate
   passing models need explicit joins before they support a composed claim.
   Grades and JEV are advisory, not substitutes for Apalache or database tests.
 - **Observe real writes.** `test/test-utils/payment-seam.ts` records claim and

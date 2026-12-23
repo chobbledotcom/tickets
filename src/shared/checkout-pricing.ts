@@ -67,7 +67,6 @@ export type ExtraLine = {
 export type ModifierApplication = ModifierUsage & {
   name: string;
   delta: number;
-  scopedSubtotal: number;
 };
 
 /** A fully-priced checkout: ticket lines, extra lines, and the resulting total. */
@@ -327,7 +326,6 @@ const applyOne = (pass: ModifierPass, spec: ModifierSpec): ModifierPass => {
         modifierId: spec.id,
         name: spec.name,
         quantity: spec.quantity,
-        scopedSubtotal,
       },
     ],
   });

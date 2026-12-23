@@ -20,7 +20,7 @@ import type {
   CheckoutItem,
   ModifierSpec,
 } from "#shared/payments.ts";
-import { checkoutItem } from "#test-utils/checkout-items.ts";
+import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import {
@@ -68,13 +68,12 @@ const pricingIntent = (
   items: CheckoutItem[],
   modifiers: ModifierSpec[],
   overrides: Partial<CheckoutIntent> = {},
-): CheckoutIntent => ({
-  ...buyer,
-  date: null,
-  items,
-  modifiers,
-  ...overrides,
-});
+): CheckoutIntent =>
+  checkoutIntent({
+    items,
+    modifiers,
+    ...overrides,
+  });
 
 /** Reproduce the webhook's modifier rebuild: compact the resolved specs to the
  * id/quantity refs stored in provider metadata, pass them through the JSON

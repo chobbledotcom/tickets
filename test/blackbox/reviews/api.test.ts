@@ -2,8 +2,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { ItemLinksAnswerSchema } from "#shared/admin-api-item-links.ts";
-import { ReviewRowSchema } from "#shared/admin-api-reviews.ts";
-import type { Api } from "#test/blackbox/api.ts";
+import {
+  ReviewListSchema,
+  ReviewRowSchema,
+} from "#shared/admin-api-reviews.ts";
+import { type Api, expectJson } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
 import {
@@ -62,17 +65,14 @@ const importedReview = {
 };
 
 const listedReviews = async (api: Api) =>
-  v.parse(
-    v.object({ reviews: v.array(ReviewRowSchema) }),
-    (await api.get(REVIEWS)).body,
-  ).reviews;
+  expectJson(await api.get(REVIEWS), 200, ReviewListSchema).reviews;
 
 describeWithEnv("review admin API", { db: true }, () => {
   it("lists no reviews on a site with none", async () => {
     const api = await apiFor();
-    const listed = await api.get("/api/admin/reviews");
-    expect(listed.status).toBe(200);
-    expect(listed.body).toEqual({ reviews: [] });
+    expect(expectJson(await api.get(REVIEWS), 200, ReviewListSchema)).toEqual({
+      reviews: [],
+    });
   });
 
   it("refuses a review body that the rule rejects", async () => {
@@ -208,7 +208,7 @@ describeWithEnv("review admin API", { db: true }, () => {
 
   it("claims one external id per source and releases it on delete", async () => {
     const api = await openApi(await loggedInWithFeatures());
-    expect((await api.get(REVIEWS)).body).toEqual({
+    expect(expectJson(await api.get(REVIEWS), 200, ReviewListSchema)).toEqual({
       external_ids_enabled: true,
       reviews: [],
     });
@@ -354,6 +354,14 @@ describeWithEnv("review admin API", { db: true }, () => {
     const source = await addSource(api, "Google reviews");
     const { cookie } = await createTestEditorSession();
     const csrfToken = await testCsrfToken();
+    const listAsEditor = await inProcess(
+      requestAsSession(REVIEWS, { cookie, csrfToken }),
+    );
+    expect(listAsEditor.status).toBe(200);
+    expect(v.parse(ReviewListSchema, await listAsEditor.json())).toEqual({
+      reviews: [],
+    });
+
     const postAsEditor = (body: object) =>
       inProcess(
         requestAsSession(

@@ -392,7 +392,6 @@ describeWithEnv("payment booking lines", { db: true }, () => {
         modifierId: 1,
         name: code,
         quantity: 1,
-        scopedSubtotal: listing.unitPrice,
       };
 
       await logActivities(

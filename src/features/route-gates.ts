@@ -7,10 +7,14 @@
  * with its declaration.
  */
 
+import type { RouteTable } from "#routes/admin/route-tables.ts";
+import { notFoundResponse } from "#routes/response.ts";
+import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { Flash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
+import { gateRoutesByFeature } from "#shared/rest/resource-feature.ts";
 import {
   type AuthPolicy,
   type AuthSession,
@@ -75,3 +79,19 @@ export const authResponsePageRoute =
     ({
       [`GET ${pattern}`]: authResponsePage(pageGuardAt(pattern))(build),
     }) as AuthResponsePageRoutes<Pattern>;
+
+const routePath = (route: string): string => {
+  const path = route.slice(route.indexOf(" ") + 1);
+  return path.endsWith("/:tab") ? path.slice(0, -"/:tab".length) : path;
+};
+
+/** Refuse every route in `routes` with 404 while `feature` is off. Run the
+ *  route's role gate first so outsiders keep 403 or login redirects. */
+export const featureRoutes = (
+  feature: AdminFeatureKey,
+  routes: RouteTable,
+): RouteTable =>
+  gateRoutesByFeature(feature, routes, (route) => {
+    const guard = pageGuardAt(routePath(route));
+    return (request) => guard(request, () => notFoundResponse());
+  });

@@ -93,13 +93,9 @@ const dateFilterQueries = async (
   return queries;
 };
 
-/** The capacity reads that used to repeat per package: every statement the
- * page reads `listing_attendees` with (the per-listing day loads and the
- * per-group day loads). */
+/** Count each trip once, even if a batch reads both listings and groups. */
 const capacityReads = (queries: readonly string[]): number =>
-  queries.filter(
-    (sql) => /^SELECT/.test(sql) && sql.includes("listing_attendees"),
-  ).length;
+  queries.filter((sql) => sql.includes("listing_attendees")).length;
 
 describeWithEnv(
   "the date-filtered listings page",
@@ -117,8 +113,8 @@ describeWithEnv(
 
     it("adding daily packages does not add capacity reads or break the budget", async () => {
       await enablePublicSite();
-      const many = await dateFilterQueries(CAPPED_DAILY_PACKAGES);
-      const one = await dateFilterQueries(1, CAPPED_DAILY_PACKAGES);
+      const one = await dateFilterQueries(1);
+      const many = await dateFilterQueries(CAPPED_DAILY_PACKAGES - 1, 1);
 
       expect(capacityReads(many)).toBe(capacityReads(one));
       expect(many.length).toBeLessThanOrEqual(40);

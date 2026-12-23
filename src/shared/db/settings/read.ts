@@ -23,6 +23,7 @@ import { parseListingDefaults } from "#shared/listing-defaults.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
   type AccessorSpec,
+  type JsonSettingKey,
   STRING_ACCESSORS,
   type StringAccessors,
   type StringSettingKey,
@@ -119,6 +120,14 @@ export const paymentProviderGetters = withProperties(
   },
 );
 
+/** Every `kind: "json"` setting in SETTING_CATALOGUE registers a pure decoder
+ *  here. `parsed(...)` memoizes each decoder by stored string value. */
+const JSON_SETTING_PARSERS = {
+  [CONFIG_KEYS.ENABLED_FEATURES]: parseEnabledFeatures,
+  [CONFIG_KEYS.LISTING_DEFAULTS]: parseListingDefaults,
+  [CONFIG_KEYS.TAX]: parseTaxPolicy,
+} satisfies Record<JsonSettingKey, (stored: string) => unknown>;
+
 const storedSettingGetters = snapGetters({
   attendeeColumnLayout: parsed(
     "attendee_column_order",
@@ -127,15 +136,21 @@ const storedSettingGetters = snapGetters({
   bookingFee: "booking_fee",
   country: "country",
   currency: "currency",
-  features: parsed(CONFIG_KEYS.ENABLED_FEATURES, parseEnabledFeatures),
+  features: parsed(
+    CONFIG_KEYS.ENABLED_FEATURES,
+    JSON_SETTING_PARSERS.enabled_features,
+  ),
   listingColumnLayout: parsed(
     "listing_column_order",
     configurableTableLayouts.listing.parse,
   ),
-  listingDefaults: parsed(CONFIG_KEYS.LISTING_DEFAULTS, parseListingDefaults),
+  listingDefaults: parsed(
+    CONFIG_KEYS.LISTING_DEFAULTS,
+    JSON_SETTING_PARSERS.listing_defaults,
+  ),
   orphanPurgeRetention: "orphan_purge_retention",
   phonePrefix: "phone_prefix",
-  tax: parsed(CONFIG_KEYS.TAX, parseTaxPolicy),
+  tax: parsed(CONFIG_KEYS.TAX, JSON_SETTING_PARSERS.tax),
   timezone: "timezone",
 });
 

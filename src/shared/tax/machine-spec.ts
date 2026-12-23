@@ -19,13 +19,13 @@ import {
 } from "#shared/tax/types.ts";
 
 /** Settings are not booking state: changing them never rewrites an assessment. */
-export type TaxMachineState = { booking: TaxState; setting: TaxPolicy };
-export type TaxNodeId = TaxState["kind"];
+type TaxMachineState = { booking: TaxState; setting: TaxPolicy };
+type TaxNodeId = TaxState["kind"];
 export const taxNodeOf = (state: TaxMachineState): TaxNodeId =>
   state.booking.kind;
 
 /* jscpd:ignore-start -- static tax policy fixtures */
-export const TAX_POLICIES = [
+const TAX_POLICIES = [
   { id: "none", policy: NO_TAX },
   { id: "add", policy: { mode: "add_to_total", rateBasisPoints: 2000 } },
   {
@@ -52,7 +52,7 @@ export const TAX_POLICIES = [
  * taxed charge. Every basis holds one charge, so the charge event applies to
  * each of them. */
 /* jscpd:ignore-start -- static data, not code */
-export const TAX_BASES: readonly { id: string; basis: TaxBasisInput }[] = [
+const TAX_BASES: readonly { id: string; basis: TaxBasisInput }[] = [
   {
     basis: {
       charges: [{ gross: 0 }],
@@ -107,98 +107,70 @@ export const TAX_BASES: readonly { id: string; basis: TaxBasisInput }[] = [
 
 /** The amount the charge event sets. It is odd, so a split of included tax
  * has a remainder. */
-export const REVISED_CHARGE_GROSS = 7;
+const REVISED_CHARGE_GROSS = 7;
 
 /** The amount the charge_add event adds as a new charge. */
-export const ADDED_CHARGE_GROSS = 11;
+const ADDED_CHARGE_GROSS = 11;
 
 type SettingEventId = `setting_${(typeof TAX_POLICIES)[number]["id"]}`;
 /** The events that change the booking itself, each with a stale copy. */
 type BookingAction = "save" | "refund" | "charge" | "charge_add";
-export type TaxEventId =
-  | SettingEventId
-  | BookingAction
-  | `${BookingAction}_stale`;
-export type TaxMachineEvent = MachineEvent<TaxMachineState, TaxEventId> & {
-  action: "setting" | BookingAction;
-  stale: boolean;
-  policy?: TaxPolicy;
+type TaxEventId = SettingEventId | BookingAction | `${BookingAction}_stale`;
+
+type BookingChange = (state: TaxMachineState, seen: number) => TaxState;
+const changes: Record<BookingAction, BookingChange> = {
+  charge: (state, seen) =>
+    setTaxCharges(
+      state.booking,
+      [
+        { gross: REVISED_CHARGE_GROSS },
+        ...state.booking.assessment.basis.charges.slice(1),
+      ],
+      seen,
+    ).after,
+  charge_add: (state, seen) =>
+    setTaxCharges(
+      state.booking,
+      [
+        ...state.booking.assessment.basis.charges,
+        { gross: ADDED_CHARGE_GROSS },
+      ],
+      seen,
+    ).after,
+  refund: (state, seen) => refundTax(state.booking, seen),
+  save: (state, seen) => reassessTax(state.booking, state.setting, seen).after,
 };
-const event = (
+
+const taxEvent = (
   id: TaxEventId,
-  action: TaxMachineEvent["action"],
-  stale: boolean,
-  run: TaxMachineEvent["run"],
-  policy?: TaxPolicy,
-): TaxMachineEvent => ({
-  action,
+  run: (state: TaxMachineState) => TaxMachineState,
+): MachineEvent<TaxMachineState, TaxEventId> => ({
   actor: "owner",
   id,
   labelKey: `schema.vat.edge.${id}`,
   movesMoney: false,
-  ...(policy === undefined ? {} : { policy }),
   run,
-  stale,
 });
-/** An event that changes the booking. A stale copy offers the revision before
- * the stored one. */
-const bookingEvent = (
-  action: BookingAction,
-  stale: boolean,
-  change: (state: TaxMachineState, seen: number) => TaxState,
-): TaxMachineEvent =>
-  event(stale ? `${action}_stale` : action, action, stale, (state) => ({
-    ...state,
-    booking: change(state, state.booking.revision - Number(stale)),
-  }));
 
-export const TAX_EVENTS: readonly TaxMachineEvent[] = [
-  ...TAX_POLICIES.map(({ id, policy }) =>
-    event(
-      `setting_${id}`,
-      "setting",
-      false,
-      (state) => ({ ...state, setting: policy }),
-      policy,
+/** A stale form offers the revision before the stored one. */
+const bookingEvent = (action: BookingAction, stale: boolean) =>
+  taxEvent(stale ? `${action}_stale` : action, (state) => {
+    const seen = state.booking.revision - Number(stale);
+    return { ...state, booking: changes[action](state, seen) };
+  });
+
+export const TAX_EVENTS: readonly MachineEvent<TaxMachineState, TaxEventId>[] =
+  [
+    ...TAX_POLICIES.map(({ id, policy }) =>
+      taxEvent(`setting_${id}`, (state) => ({ ...state, setting: policy })),
     ),
-  ),
-  ...([false, true] as const).flatMap((stale) => [
-    bookingEvent(
-      "save",
-      stale,
-      (state, seen) => reassessTax(state.booking, state.setting, seen).after,
-    ),
-    bookingEvent("refund", stale, (state, seen) =>
-      refundTax(state.booking, seen),
-    ),
-    bookingEvent(
-      "charge",
-      stale,
-      (state, seen) =>
-        setTaxCharges(
-          state.booking,
-          [
-            { gross: REVISED_CHARGE_GROSS },
-            ...state.booking.assessment.basis.charges.slice(1),
-          ],
-          seen,
-        ).after,
-    ),
-    bookingEvent(
-      "charge_add",
-      stale,
-      (state, seen) =>
-        setTaxCharges(
-          state.booking,
-          [
-            ...state.booking.assessment.basis.charges,
-            { gross: ADDED_CHARGE_GROSS },
-          ],
-          seen,
-        ).after,
-    ),
-  ]),
-];
+    ...[false, true].flatMap((stale) => [
+      bookingEvent("save", stale),
+      bookingEvent("refund", stale),
+      bookingEvent("charge", stale),
+      bookingEvent("charge_add", stale),
+    ]),
+  ];
 
 export const TAX_NODES: readonly MachineNode<TaxMachineState, TaxNodeId>[] =
   TAX_STATE_KINDS.map((kind) => ({

@@ -50,11 +50,11 @@ import type { CheckoutItem } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { validateSiteAssignmentConfig } from "#shared/site-assignment.ts";
 import {
-  applyQrTokenOverride,
   computeListingAnswerMap,
   parseCustomPrices,
   resolvePageQuantities,
   validateFormState,
+  verifiedQrOverrideOrNull,
 } from "./parse.ts";
 import { publicReservationAmount } from "./paths.ts";
 import {
@@ -150,13 +150,15 @@ export const prepareOrder = async (
   );
   if ("error" in dayResult) return { error: dayResult.error, ok: false };
 
-  // Parse the page listings' pay-more prices, then apply any signed QR
-  // override. Both apply to page listings only, never to folded children.
-  const customPricesResult = parseCustomPrices(form, ctx, pageQuantities);
+  // Parse the page listings' pay-more prices, or use a signed QR override on
+  // a single fixed-price listing. Neither applies to folded children.
+  const qr = await verifiedQrOverrideOrNull(form, ctx);
+  const customPricesResult = qr
+    ? new Map([[qr.listingId, qr.price]])
+    : parseCustomPrices(form, ctx, pageQuantities);
   if (typeof customPricesResult === "string") {
     return { error: customPricesResult, ok: false };
   }
-  await applyQrTokenOverride(form, ctx, customPricesResult);
 
   const fold = await foldSelectedChildren(
     ctx,

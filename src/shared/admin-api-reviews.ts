@@ -28,6 +28,18 @@ export const ReviewRowSchema = v.looseObject({
   url: NullableStringSchema,
 });
 
+export const ReviewListSchema = v.looseObject({
+  external_ids_enabled: v.optional(v.boolean()),
+  reviews: v.array(ReviewRowSchema),
+});
+
+/** Tell owners when the site accepts external IDs on reviews. */
+export const reviewListExtras = (
+  owner: boolean,
+  externalSources: boolean,
+): { external_ids_enabled?: true } =>
+  owner && externalSources ? { external_ids_enabled: true } : {};
+
 const itemsField = sameViews(
   v.optional(v.array(ReviewItemRefSchema, "items must be an array")),
 );

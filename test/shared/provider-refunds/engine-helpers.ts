@@ -1,3 +1,4 @@
+import { spy } from "@std/testing/mock";
 import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
@@ -44,18 +45,24 @@ export const validatedRefundTarget = (
   reference: refundReference(raw, "stripe"),
 });
 
-export const completingProviderThatReads = (
-  readCharge: Parameters<typeof fakeRefundProvider>[1],
+const countingRefundProvider = (
+  provider: PaymentProviderType,
+  read: Parameters<typeof fakeRefundProvider>[1],
+  send: Parameters<typeof fakeRefundProvider>[2],
 ) => {
-  let sendCount = 0;
+  const sent = spy(send);
   return {
-    provider: fakeRefundProvider("stripe", readCharge, (request) => {
-      sendCount++;
-      return Promise.resolve(completedRefund(request.charge));
-    }),
-    sendCount: () => sendCount,
+    provider: fakeRefundProvider(provider, read, sent),
+    sendCount: () => sent.calls.length,
   };
 };
+
+export const completingProviderThatReads = (
+  readCharge: Parameters<typeof fakeRefundProvider>[1],
+) =>
+  countingRefundProvider("stripe", readCharge, (request) =>
+    Promise.resolve(completedRefund(request.charge)),
+  );
 
 export const completingRefundProvider = (
   provider: PaymentProviderType,
@@ -73,16 +80,21 @@ export const notSentRefundProvider = (
   provider: PaymentProviderType,
   read: Parameters<typeof fakeRefundProvider>[1] = () =>
     Promise.resolve(foundCharge()),
-) => {
-  let sendCount = 0;
-  return {
-    provider: fakeRefundProvider(provider, read, () => {
-      sendCount++;
-      return Promise.resolve({ kind: "not_sent", reason: "not_configured" });
-    }),
-    sendCount: () => sendCount,
-  };
-};
+) =>
+  countingRefundProvider(provider, read, () =>
+    Promise.resolve({ kind: "not_sent", reason: "not_configured" }),
+  );
+
+export const uncertainRefundProvider = (
+  provider: PaymentProviderType,
+  read: Parameters<typeof fakeRefundProvider>[1] = () =>
+    Promise.resolve(foundCharge()),
+  beforeSend?: () => void,
+) =>
+  countingRefundProvider(provider, read, () => {
+    beforeSend?.();
+    return Promise.resolve({ kind: "uncertain", reason: "network_error" });
+  });
 
 export const refundDependencies = (
   provider: RefundEngineProvider,

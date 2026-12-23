@@ -4,7 +4,6 @@
  */
 
 import { mapEntries } from "@std/collections/map-entries";
-import { mapValues } from "@std/collections/map-values";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -30,6 +29,25 @@ export const featureOffMessage = (key: AdminFeatureKey): string =>
 export const featureOffResponse = (key: AdminFeatureKey): Response =>
   apiErrorResponse(featureOffMessage(key), 403);
 
+/** Gate every route in `routes` on `feature`, calling `refusalFor(route)` while off. */
+export const gateRoutesByFeature = (
+  feature: AdminFeatureKey,
+  routes: Record<string, RouteHandlerFn>,
+  refusalFor: (
+    route: string,
+  ) => (request: Request) => Response | Promise<Response>,
+): Record<string, RouteHandlerFn> =>
+  Object.fromEntries(
+    Object.entries(routes).map(([route, handler]) => {
+      const refuse = refusalFor(route);
+      const guarded: RouteHandlerFn = (request, params) =>
+        settingsRead.features[feature]
+          ? handler(request, params)
+          : refuse(request);
+      return [route, guarded];
+    }),
+  );
+
 /** The routes of one resource, each one refused while the feature of the
  *  resource is off. A resource of no feature keeps its routes as they are. */
 export const gatedByFeature = (
@@ -38,14 +56,8 @@ export const gatedByFeature = (
 ): Record<string, RouteHandlerFn> => {
   const feature = entry.feature;
   if (feature === undefined) return routes;
-  return mapValues(
-    routes,
-    (handler): RouteHandlerFn =>
-      (request, params) =>
-        settingsRead.features[feature]
-          ? handler(request, params)
-          : featureOffResponse(feature),
-  );
+  const refuse = () => featureOffResponse(feature);
+  return gateRoutesByFeature(feature, routes, () => refuse);
 };
 
 /** Build the feature-gated route map for one resource with custom routes. */
