@@ -19,10 +19,7 @@ import type { ListingWithCount } from "#types";
 /** GET /api/listings — list active, non-hidden listings */
 export const handleListListings = async (): Promise<Response> => {
   const catalog = await loadPackageCatalog();
-  const listings = await toPublicDiscoveryListings(
-    catalog.listings,
-    catalog.classification,
-  );
+  const listings = toPublicDiscoveryListings(catalog);
   const packages = catalog.packageGroups.map(publicGroupListItem);
   return apiResponse({ listings, packages });
 };

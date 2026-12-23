@@ -403,7 +403,7 @@ describeWithEnv(
         }
 
         const { value: catalog, roundTrips } = await runAndCountRoundTrips(() =>
-          loadOrderCatalog(),
+          loadOrderCatalog({ date: null, gallery: false }),
         );
         // One hydration covers every parent's children, so the catalog's
         // reads stay flat in the parent count (a per-parent read costs about

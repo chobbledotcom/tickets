@@ -68,16 +68,18 @@ export const judgedByDay = (
   snapshot: Pick<CapacitySnapshot, "days">,
 ): boolean => countsPerDate(listing.listingType) && snapshot.days.length > 0;
 
-/**
- * Read capacity for `listings` once, covering every day the widest booking
- * span reaches from `date`. Pass `knownMembership` when the caller already
- * knows which groups the listings belong to, to save that lookup.
- */
+/** A total must come from the same request as the group memberships. */
+type KnownGroups = {
+  groupIdsByListingId: CapacitySnapshot["membership"];
+  groupRemainingByGroupId?: CapacitySnapshot["datelessGroupRemaining"];
+};
+
+/** One read covers the widest span. Reuse any group facts the page has. */
 export const capacitySnapshotPart = (
   listings: ListingCapacityRow[],
   date: string | null,
   widestSpanDays: number,
-  knownMembership?: ReadonlyMap<number, number[]>,
+  known?: KnownGroups,
 ) => {
   const days = date
     ? expandDailyRange(
@@ -92,7 +94,7 @@ export const capacitySnapshotPart = (
     byDay.map((listing) => listing.id),
     days,
   );
-  const groups = groupLimits(listings, byTotal, days, knownMembership);
+  const groups = groupLimits(listings, byTotal, days, known);
   return cachedPart<CapacitySnapshot>(
     loads.reads,
     async () => ({ ...(await groups), bookedByDay: await loads.rows(), days }),
@@ -104,15 +106,17 @@ const groupLimits = async (
   listings: ListingCapacityRow[],
   byTotal: ListingCapacityRow[],
   days: string[],
-  knownMembership?: ReadonlyMap<number, number[]>,
+  known?: KnownGroups,
 ) => {
+  const knownMembership = known?.groupIdsByListingId;
   const membership =
     knownMembership ?? (await getListingGroupMembership(listings));
   const groupsOf = (listing: ListingCapacityRow): number[] =>
     listingGroups.idsFor(membership, listing.id);
   // A group check needs the daily totals of every group, even for fixed members.
   const [datelessGroupRemaining, groupByDay] = await Promise.all([
-    getGroupRemainingByGroupId(byTotal.flatMap(groupsOf), null),
+    known?.groupRemainingByGroupId ??
+      getGroupRemainingByGroupId(byTotal.flatMap(groupsOf), null),
     days.length === 0
       ? Promise.resolve(new Map<number, Map<string, number>>())
       : getGroupPerDayRemaining(listings.flatMap(groupsOf), days),
