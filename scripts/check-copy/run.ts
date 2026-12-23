@@ -10,14 +10,12 @@ import { type CopyEntry, findIssues, formatIssue } from "./rules.ts";
 
 export const CATALOG_DIR = "src/locales/en";
 
-const CatalogFileSchema = v.record(v.string(), v.unknown());
+const CatalogFileSchema = v.record(v.string(), v.string());
 
 const entriesFromFile = (dir: string, file: string): CopyEntry[] =>
   Object.entries(
     parseJson(CatalogFileSchema, Deno.readTextFileSync(`${dir}/${file}`)),
-  ).flatMap(([key, value]) =>
-    typeof value === "string" ? [{ file, key, value }] : [],
-  );
+  ).map(([key, value]) => ({ file, key, value }));
 
 /** Read every translatable string from a locale folder's JSON files. */
 export const readCatalog = (dir: string): CopyEntry[] =>
