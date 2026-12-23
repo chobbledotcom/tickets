@@ -119,6 +119,11 @@ export type QuestionWithAnswers = Question & {
   answers: Answer[];
 };
 
+/** An admin API question carries the stored total for each answer. */
+export type QuestionWithAnswerTotals = Question & {
+  answers: (Answer & Pick<DecodedRowOf<"answers">, "timesSelected">)[];
+};
+
 /** One question on one attendee: its wording and answer now and at booking.
  * `question` is null when the question was deleted. `askedAs` is null when
  * the booking did not ask it. */

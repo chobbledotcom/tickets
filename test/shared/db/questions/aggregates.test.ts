@@ -4,8 +4,8 @@ import { queryOne } from "#db/client.ts";
 import {
   answerAggregates,
   answerEditPart,
+  answerSelectionTotalsPart,
   getAnswerAggregateRecalculation,
-  getAnswerSelectionTotals,
   setAnswerModifier,
 } from "#db/questions/aggregates.ts";
 import { sql } from "#db/sql.ts";
@@ -41,11 +41,14 @@ const storedTotal = async (answerId: number): Promise<number | undefined> =>
     )
   )?.times_selected;
 
+const readSelectionTotals = (questionIds: number[]) =>
+  readTestPart(answerSelectionTotalsPart(questionIds));
+
 describeWithEnv("db > answer aggregates", { db: true }, () => {
-  describe("getAnswerSelectionTotals", () => {
+  describe("answerSelectionTotalsPart", () => {
     it("keys every answer of the question by its stored total", async () => {
       const { question, small, large } = await questionWithADriftedTotal();
-      expect(await getAnswerSelectionTotals([question.id])).toEqual(
+      expect(await readSelectionTotals([question.id])).toEqual(
         new Map([
           [small.id, 42],
           [large.id, 0],
@@ -55,7 +58,7 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
 
     it("is empty for a question with no answers", async () => {
       const question = await createQuestion("Nothing?");
-      expect(await getAnswerSelectionTotals([question.id])).toEqual(new Map());
+      expect(await readSelectionTotals([question.id])).toEqual(new Map());
     });
 
     it("reads the answers of every question in one map", async () => {
@@ -65,13 +68,13 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
       await answerAggregates.update(red.id, { timesSelected: 7 });
 
       // The answers of both questions answer in one map, keyed by answer id.
-      const totals = await getAnswerSelectionTotals([question.id, other.id]);
+      const totals = await readSelectionTotals([question.id, other.id]);
       expect([...totals].sort(([left], [right]) => left - right)).toEqual([
         [small.id, 42],
         [large.id, 0],
         [red.id, 7],
       ]);
-      expect(await getAnswerSelectionTotals([])).toEqual(new Map());
+      expect(await readSelectionTotals([])).toEqual(new Map());
     });
   });
 
