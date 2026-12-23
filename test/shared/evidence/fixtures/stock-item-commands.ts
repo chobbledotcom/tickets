@@ -137,6 +137,14 @@ type Places = {
   readonly other: number;
 };
 
+const attachRequiredAccessory = (id: number, accessoryItemId: number) =>
+  attachStockItemAccessory(id, {
+    accessoryItemId,
+    packedInsideParent: false,
+    quantityRequired: 1,
+    requiredInKit: true,
+  });
+
 /** Send one command. `revision` is the revision that the page read. */
 const send = (
   action: Action,
@@ -153,12 +161,7 @@ const send = (
     case "delete":
       return deleteStockItem(id);
     case "attach":
-      return attachStockItemAccessory(id, {
-        accessoryItemId: places.accessoryId,
-        packedInsideParent: false,
-        quantityRequired: 1,
-        requiredInKit: true,
-      });
+      return attachRequiredAccessory(id, places.accessoryId);
     case "detach":
       return kitLinkOps.detach(id, places.accessoryId);
     default:
@@ -183,12 +186,7 @@ const prepare = async (at: number, kase: Case) => {
   );
   if (kase.linked === true) {
     requireSuccess(
-      await attachStockItemAccessory(id, {
-        accessoryItemId: accessory.id,
-        packedInsideParent: false,
-        quantityRequired: 1,
-        requiredInKit: true,
-      }),
+      await attachRequiredAccessory(id, accessory.id),
       `Setup link for ${sku}`,
     );
   }

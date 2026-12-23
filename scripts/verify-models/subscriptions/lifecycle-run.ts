@@ -118,12 +118,15 @@ const runCheck = async (row: number): Promise<string> => {
   return "returned";
 };
 
+const subscribedRow = async (row: number, missing: string) =>
+  requireValue(await getSubscribedRowOrNull(row), missing);
+
 /** The owner cancel of the Subscriptions page, below its route. The outcome
  * is the answer that the route turns into the message for the owner. */
 const runCancel = async (row: number): Promise<string> =>
   cancelOwnerSubscription(
-    requireValue(
-      await getSubscribedRowOrNull(row),
+    await subscribedRow(
+      row,
       "The subscription row is absent before its cancel",
     ),
   );
@@ -144,10 +147,7 @@ const seedState = async (
     plan: { amount: 600, id, interval: "month", status: "active", tax: 0 },
     quantity: 1,
   });
-  const seeded = requireValue(
-    await getSubscribedRowOrNull(row),
-    "The seeded subscription is absent",
-  );
+  const seeded = await subscribedRow(row, "The seeded subscription is absent");
   if (sample.recorded > 0) await recordObserved(seeded, "active");
   await execute(
     sql`UPDATE listing_attendees SET subscription_status = ${sample.stored} WHERE id = ${row}`,
@@ -169,15 +169,15 @@ const observeCommand = async (
 ): Promise<Move> => {
   const { row, provider, paid } = world.get();
   world.patch({ cancels: 0, invoiceReads: 0, reads: 0, reply });
-  const { subscriptionStatus: stored } = requireValue(
-    await getSubscribedRowOrNull(row),
+  const { subscriptionStatus: stored } = await subscribedRow(
+    row,
     "The subscription row is absent before its command",
   );
   const before = await ledgerOf(row);
   const outcome = await COMMAND_RUNNERS[command](row);
   const after = await ledgerOf(row);
-  const result = requireValue(
-    await getSubscribedRowOrNull(row),
+  const result = await subscribedRow(
+    row,
     "The subscription row is absent after its command",
   );
   const finalWorld = world.get();

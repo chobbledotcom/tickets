@@ -29,6 +29,13 @@ const logTo = (lines: string[]) =>
     lines.push(line);
   });
 
+const brokenControl = {
+  ...proof("Broken"),
+  kind: "control",
+  name: "lost money",
+  witnesses: [[{ cash: 0 }]],
+} as const;
+
 const invalidOutcomes = [
   {
     check: proof("Broken"),
@@ -36,22 +43,12 @@ const invalidOutcomes = [
     result: { code: 12, output: "Invariant violated." },
   },
   {
-    check: {
-      ...proof("Broken"),
-      kind: "control",
-      name: "lost money",
-      witnesses: [[{ cash: 0 }]],
-    } as const,
+    check: brokenControl,
     name: "an accepted corruption",
     result: passed,
   },
   {
-    check: {
-      ...proof("Broken"),
-      kind: "control",
-      name: "lost money",
-      witnesses: [[{ cash: 0 }]],
-    } as const,
+    check: brokenControl,
     name: "a crashed negative control",
     result: { code: 150, output: "Parser error." },
   },

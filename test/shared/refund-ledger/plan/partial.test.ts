@@ -4,23 +4,23 @@ import { it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   revenueAccount,
-  WORLD,
   WRITEOFF,
 } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { bookingEventGroup, mapBooking } from "#accounting/mappers.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
-import { legReference } from "#accounting/refs.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { balanceEventGroup } from "#db/attendees/balance.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import {
   ATTENDEE,
   BOOKING_AT,
+  blockSaleRefund,
+  expectNoRefundLegs,
   facts,
   postBooking,
+  postProviderPayment,
   refundCashAmounts,
-  refundLegsOf,
   returnedReference,
   sessionReference,
 } from "#test/shared/refund-ledger/helpers.ts";
@@ -28,20 +28,6 @@ import { accountBalance } from "#test-utils/account-balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { refundLedgerResult } from "#test-utils/refund-ledger.ts";
-
-const postBalancePayment = async (): Promise<void> => {
-  await postTransfers([
-    {
-      amount: 2000,
-      destination: attendeeAccount(ATTENDEE),
-      eventGroup: await balanceEventGroup("balance-session"),
-      kind: KIND.payment,
-      occurredAt: BOOKING_AT,
-      reference: "balance-pay",
-      source: WORLD,
-    },
-  ]);
-};
 
 const postSafeAndUnsafeBookings = async (): Promise<void> => {
   await postBooking({
@@ -58,7 +44,11 @@ const postSafeAndUnsafeBookings = async (): Promise<void> => {
 
 const postMixedSafetyAccount = async () => {
   await postSafeAndUnsafeBookings();
-  await postBalancePayment();
+  await postProviderPayment({
+    amount: 2000,
+    eventGroup: await balanceEventGroup("balance-session"),
+    reference: "balance-pay",
+  });
   return returnedReference("pi-multi", ["safe-session", "unsafe-session"]);
 };
 
@@ -133,9 +123,7 @@ describeWithEnv("refund ledger > partial returns", { db: true }, () => {
     expect(await recordAttendeeRefund(ATTENDEE, [deposit])).toEqual(
       refundLedgerResult([], [deposit], [deposit]),
     );
-    expect(
-      refundLegsOf(await transfersByAccount(attendeeAccount(ATTENDEE))),
-    ).toEqual([]);
+    await expectNoRefundLegs();
     expect(await accountBalance(revenueAccount(1))).toBe(3000);
   });
 
@@ -166,28 +154,7 @@ describeWithEnv("refund ledger > partial returns", { db: true }, () => {
 
   it("keeps the obligation review when a safe reversal cannot be posted", async () => {
     const returned = await postMixedSafetyAccount();
-    const safeEventGroup = await bookingEventGroup("safe-session");
-    const safeSale = (await transfersByAccount(attendeeAccount(ATTENDEE))).find(
-      (leg) => leg.kind === KIND.sale && leg.eventGroup === safeEventGroup,
-    );
-    if (safeSale === undefined) {
-      throw new Error("The safe booking sale is missing");
-    }
-    await postTransfers([
-      {
-        amount: 1,
-        destination: revenueAccount(99),
-        eventGroup: "refund-reference-blocker",
-        kind: KIND.sale,
-        occurredAt: BOOKING_AT,
-        reference: await legReference([
-          "refund",
-          safeSale.eventGroup,
-          safeSale.reference,
-        ]),
-        source: attendeeAccount(99),
-      },
-    ]);
+    await blockSaleRefund({ eventId: "safe-session" });
 
     expect(await recordAttendeeRefund(ATTENDEE, [returned])).toEqual(
       refundLedgerResult([], [returned], [returned]),
@@ -214,30 +181,7 @@ describeWithEnv("refund ledger > partial returns", { db: true }, () => {
     const postFails = sessionReference("post-fails");
     await recordAttendeeRefund(ATTENDEE, [alreadyRecorded]);
 
-    const failedEventGroup = await bookingEventGroup("post-fails");
-    const failedSale = (
-      await transfersByAccount(attendeeAccount(ATTENDEE))
-    ).find(
-      (leg) => leg.kind === KIND.sale && leg.eventGroup === failedEventGroup,
-    );
-    if (failedSale === undefined) {
-      throw new Error("The booking sale whose refund must fail is missing");
-    }
-    await postTransfers([
-      {
-        amount: 1,
-        destination: revenueAccount(98),
-        eventGroup: "sibling-refund-reference-blocker",
-        kind: KIND.sale,
-        occurredAt: BOOKING_AT,
-        reference: await legReference([
-          "refund",
-          failedSale.eventGroup,
-          failedSale.reference,
-        ]),
-        source: attendeeAccount(98),
-      },
-    ]);
+    await blockSaleRefund({ eventId: "post-fails" });
 
     expect(
       await recordAttendeeRefund(ATTENDEE, [alreadyRecorded, postFails]),

@@ -28,6 +28,7 @@ import type { IdentityChange } from "./renewal-cases.ts";
 import {
   cancellationRefusalCases,
   changeIdentity,
+  REJECTED_REQUEST_REFUSAL,
   storedRow,
   WRITE_FAULT,
   withSaleInsertFault,
@@ -66,9 +67,7 @@ const expectedOwnerFailure = (error: unknown, sample: OwnerCase): boolean => {
 };
 
 const cancel = async (sample: OwnerCase, row: SubscribedRow) => {
-  const refusal =
-    sample.refusal ??
-    ({ reason: "rejected_request", status: "invalid" } as const);
+  const refusal = sample.refusal ?? REJECTED_REQUEST_REFUSAL;
   const observed = stateCell<SubscriptionStatus | "unread">("unread");
   const reply = async (id: string, refused: boolean | undefined) => {
     if (refused) return refusal;

@@ -170,17 +170,14 @@ export const findModuleIssues = (
       : undefined;
   return [
     ...declarationIssues(declaration),
-    ...(source.moduleName !== declaration.module ||
-    basename(file, ".tla") !== source.moduleName
-      ? [
-          issue(
-            "module-identity",
-            `The header does not name ${declaration.module}.`,
-            "Match the source file and declared module names.",
-            source.moduleLine,
-          ),
-        ]
-      : []),
+    ...issueIf(
+      source.moduleName !== declaration.module ||
+        basename(file, ".tla") !== source.moduleName,
+      "module-identity",
+      `The header does not name ${declaration.module}.`,
+      "Match the source file and declared module names.",
+      source.moduleLine,
+    ),
     ...(statefulHelper === undefined
       ? []
       : [

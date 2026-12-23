@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import * as v from "valibot";
 import { range } from "#fp";
 import { tlaModule, tlaRecords, tlaSet } from "#scripts/verify-models/data.ts";
 import { finiteData } from "#scripts/verify-models/finite.ts";
@@ -14,7 +13,6 @@ import {
   stillPass,
   values,
 } from "#scripts/verify-models/symbolic.ts";
-import { members, recordPages, records } from "#test-utils/tla-data.ts";
 import { readFinite } from "./successors.ts";
 import { predicate } from "./symbolic-reader.ts";
 
@@ -123,25 +121,6 @@ it("distinguishes a record label from an initial read of the same name", () => {
   const initial = predicate(data)("InitialValues");
   expect(initial({ position: -1 })).toBe(true);
   expect(initial({ position: 1 })).toBe(false);
-});
-
-it("rejects non-string names, non-scalar rows and ambiguous definitions", () => {
-  expect(() => members("Labels == {1}", "Labels")).toThrow(/string/i);
-  expect(() => members("Labels == <<>>", "Labels")).toThrow("Labels");
-  const table = [
-    "Rows == RowsPart0",
-    "RowsPart0 == {Row}",
-    "RowsPages == <<Page>>",
-    "Page == <<Row>>",
-  ].join("\n");
-  for (const value of ["null", "1.5", "9007199254740992", "[n |-> 1]"]) {
-    const data = `${table}\nRow == [n |-> ${value}]`;
-    expect(() => records(data, "Rows")).toThrow(v.ValiError);
-    expect(() => recordPages(data, "Rows")).toThrow(v.ValiError);
-  }
-  const duplicate = `${table}\nRow == [n |-> 1]\nRow == [n |-> 2]`;
-  expect(() => records(duplicate, "Rows")).toThrow("Row");
-  expect(() => recordPages(`${table}\nPage == <<>>`, "Rows")).toThrow("Page");
 });
 
 it("reads quoted delimiters in named domains and symbolic assignments", () => {

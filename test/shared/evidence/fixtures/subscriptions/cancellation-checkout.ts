@@ -38,6 +38,7 @@ import {
 } from "./cancellation-checkout-attempt.ts";
 import {
   cancellationRefusalCases,
+  REJECTED_REQUEST_REFUSAL,
   stubInvoiceRead,
 } from "./renewal-observations.ts";
 
@@ -92,10 +93,7 @@ const checkoutProvider = (sample: CheckoutCase, start: SubscriptionStart) => {
     assertEquals(id, start.id);
     const current = probe.get();
     if (current.retry || refused)
-      return (
-        sample.refusal ??
-        ({ reason: "rejected_request", status: "invalid" } as const)
-      );
+      return sample.refusal ?? REJECTED_REQUEST_REFUSAL;
     const status = sample.end ?? "canceled";
     const ended =
       SUBSCRIPTION_NODE_OF[status] === "ended" && !current.confirmed;

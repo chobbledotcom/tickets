@@ -13,7 +13,6 @@ import { sql } from "#db/sql.ts";
 import {
   applySquareLinkEndEvent,
   claimSquareLinkEnd,
-  type DueSquareLinkEnd,
   forgetSquareLinkEnd,
 } from "#db/square-link-ends.ts";
 import {
@@ -29,6 +28,7 @@ import {
 import { squareLinkEndEventOf } from "#shared/square/link-end.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import {
+  claimDueLink,
   dueRows,
   seedSquareLink,
   theAnswer,
@@ -50,19 +50,6 @@ const paidReply = theAnswer(
   409,
   '{"errors":[{"code":"ORDER_NOT_OPEN","detail":"Order has a PAID payment"}]}',
 );
-
-const claimDueLink = async (): Promise<DueSquareLinkEnd> => {
-  const due = await dueRows();
-  expect(due).toHaveLength(1);
-  const row = requireValue(due[0], "No link is due");
-  expect(row.state).toBe("pending");
-  const lease = await claimSquareLinkEnd(row);
-  return {
-    ...row,
-    claimedAt: requireValue(lease, "The link claim failed"),
-    state: "ending",
-  };
-};
 
 const boundaries = [
   ["just before native expiry", nativeLifetime - 1, true],

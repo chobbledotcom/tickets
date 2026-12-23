@@ -42,8 +42,10 @@ export const expressionTypes = ({
   const typeOf = (node: ts.Node) => checker.getTypeAtLocation(node);
   const fieldType = (field: ts.Symbol) =>
     checker.getTypeOfSymbolAtLocation(field, translator);
+  const constrained = (type: ts.Type) =>
+    checker.getBaseConstraintOfType(type) ?? type;
   const symbolicType = remembered((type: ts.Type): boolean => {
-    const base = checker.getBaseConstraintOfType(type) ?? type;
+    const base = constrained(type);
     if (base.isUnionOrIntersection()) return base.types.some(symbolicType);
     return (
       (base.flags & ts.TypeFlags.Object) !== 0 &&
@@ -134,8 +136,8 @@ export const expressionTypes = ({
     const visit = (type: ts.Type): boolean => {
       if (!unseen(type)) return false;
       if (symbolicType(type)) return true;
-      const constraint = checker.getBaseConstraintOfType(type);
-      if (constraint && constraint !== type) return visit(constraint);
+      const constraint = constrained(type);
+      if (constraint !== type) return visit(constraint);
       if (type.isUnionOrIntersection()) return type.types.some(visit);
       return positions(type, visit);
     };
@@ -149,10 +151,8 @@ export const expressionTypes = ({
       if (!fresh(input)(output)) return false;
       if (input.isUnionOrIntersection())
         return input.types.some((part) => visit(part, output));
-      const shape = checker.getBaseConstraintOfType(input) ?? input;
-      const dest = (
-        checker.getBaseConstraintOfType(output) ?? output
-      ).getNonNullableType();
+      const shape = constrained(input);
+      const dest = constrained(output).getNonNullableType();
       if (dest.isUnion()) {
         const matches = dest.types.filter((part) =>
           checker.isTypeAssignableTo(shape, part),
@@ -200,7 +200,7 @@ export const expressionTypes = ({
     );
   };
   const losesMember = (source: ts.Type, target: ts.Type): boolean => {
-    const shape = checker.getBaseConstraintOfType(source) ?? source;
+    const shape = constrained(source);
     if (shape.isUnionOrIntersection())
       return shape.types.some((part) => losesMember(part, target));
     return positions(shape, (part) => losesType(part, target));

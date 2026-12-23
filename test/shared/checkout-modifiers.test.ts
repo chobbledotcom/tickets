@@ -6,11 +6,12 @@ import {
   lineListPrice,
   type PricedLine,
 } from "#shared/checkout-pricing.ts";
-import { item, modifier } from "./checkout-pricing/fixtures.ts";
+import { checkoutItem } from "#test-utils/checkout-items.ts";
+import { modifier } from "./checkout-pricing/fixtures.ts";
 
 const line = (overrides: Partial<PricedLine> = {}): PricedLine => ({
   chargedUnitAmount: 1000,
-  item: item(),
+  item: checkoutItem(),
   quantity: 1,
   ...overrides,
 });
@@ -19,12 +20,12 @@ describe("applyModifiers", () => {
   const lines: PricedLine[] = [
     line({
       chargedUnitAmount: 1000,
-      item: item({ listingId: 1 }),
+      item: checkoutItem({ listingId: 1 }),
       quantity: 2,
     }),
     line({
       chargedUnitAmount: 2500,
-      item: item({ listingId: 2, slug: "vip" }),
+      item: checkoutItem({ listingId: 2, slug: "vip" }),
       quantity: 1,
     }),
   ];
@@ -122,10 +123,14 @@ describe("applyModifiers", () => {
       modifier({ kind: "percent", listingIds: [1], value: -10 }),
     ]);
     expect(result.lines).toEqual([
-      { chargedUnitAmount: 900, item: item({ listingId: 1 }), quantity: 2 },
+      {
+        chargedUnitAmount: 900,
+        item: checkoutItem({ listingId: 1 }),
+        quantity: 2,
+      },
       {
         chargedUnitAmount: 2500,
-        item: item({ listingId: 2, slug: "vip" }),
+        item: checkoutItem({ listingId: 2, slug: "vip" }),
         quantity: 1,
       },
     ]);
@@ -147,7 +152,7 @@ describe("applyModifiers", () => {
       [modifier({ kind: "fixed", value: -5000 })],
     );
     expect(result.lines).toEqual([
-      { chargedUnitAmount: 0, item: item(), quantity: 2 },
+      { chargedUnitAmount: 0, item: checkoutItem(), quantity: 2 },
     ]);
     expect(result.applications).toEqual([
       {
@@ -187,7 +192,9 @@ describe("allocateDiscount", () => {
 describe("lineListPrice", () => {
   it("is unit price multiplied by quantity (gross list price)", () => {
     expect(
-      lineListPrice(line({ item: item({ unitPrice: 500 }), quantity: 4 })),
+      lineListPrice(
+        line({ item: checkoutItem({ unitPrice: 500 }), quantity: 4 }),
+      ),
     ).toBe(2000);
   });
 });

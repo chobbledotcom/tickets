@@ -109,7 +109,7 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
   };
 
   const typedCallback = (callback: ts.Expression, input?: ts.Type) => {
-    const signatures = checker.getTypeAtLocation(callback).getCallSignatures();
+    const signatures = typeOf(callback).getCallSignatures();
     if (signatures.length !== 1) return false;
     const fn = signatures[0]!.getDeclaration();
     if (identity(fn)) return true;
@@ -235,8 +235,7 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
     );
   };
 
-  const callable = (arg: ts.Node) =>
-    checker.getTypeAtLocation(arg).getCallSignatures().length > 0;
+  const callable = (arg: ts.Node) => typeOf(arg).getCallSignatures().length > 0;
   const scalarRest = (rest: ts.Type) =>
     checker.isArrayType(rest) && symbolicType(rest.getNumberIndexType()!);
   const carriesArgument = (arg: ts.Expression) => {

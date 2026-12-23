@@ -100,15 +100,7 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
   });
 
   it("editing a recorded cost updates the listed amount", async () => {
-    const { id, listing } = await createServicingHold();
-    const { id: costId } = await recordServiceCost({
-      amount: 9000,
-      listingId: listing.id,
-      memo: "Boiler part",
-      occurredAt: SERVICE_DATE,
-      servicingId: id,
-    });
-    await editServiceCost(costId, { amount: 6000, revision: costId }, id);
+    const { costId, id, listing } = await editBoilerCostTo(6000);
     const costs = await getServicingCosts(id);
     expect(costs).toHaveLength(1);
     expect(costs[0]!.amount).toBe(6000);

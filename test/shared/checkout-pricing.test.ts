@@ -4,31 +4,18 @@ import {
   priceCheckout,
   ticketPaymentBreakdown,
 } from "#shared/checkout-pricing.ts";
-import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
+import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
-import { item, modifier } from "./checkout-pricing/fixtures.ts";
-
-/** Build a CheckoutIntent around the given items (and optional overrides). */
-const intentWith = (
-  items: CheckoutItem[],
-  overrides: Partial<CheckoutIntent> = {},
-): CheckoutIntent => ({
-  address: "",
-  date: null,
-  email: "buyer@example.com",
-  items,
-  name: "Buyer",
-  phone: "",
-  special_instructions: "",
-  ...overrides,
-});
+import { modifier } from "./checkout-pricing/fixtures.ts";
 
 describe("priceCheckout", () => {
   testWithSetting(
     "prices ticket lines at the full unit price",
     { booking_fee: "0" },
     () => {
-      const order = priceCheckout(intentWith([item({ quantity: 2 })]));
+      const order = priceCheckout(
+        checkoutIntent({ items: [checkoutItem({ quantity: 2 })] }),
+      );
       expect(order.lines).toHaveLength(1);
       expect(order.lines[0]!.chargedUnitAmount).toBe(1000);
       expect(order.extras).toEqual([]);
@@ -42,7 +29,10 @@ describe("priceCheckout", () => {
     () => {
       // 10% of a £10 ticket = £1 charged per unit; total is the deposit only.
       const order = priceCheckout(
-        intentWith([item({ quantity: 2 })], { reservationAmount: "10%" }),
+        checkoutIntent({
+          items: [checkoutItem({ quantity: 2 })],
+          reservationAmount: "10%",
+        }),
       );
       expect(order.lines[0]!.chargedUnitAmount).toBe(100);
       expect(order.total).toBe(200);
@@ -54,11 +44,22 @@ describe("priceCheckout", () => {
     { booking_fee: "0", currency: "GBP" },
     () => {
       const order = priceCheckout(
-        intentWith([item({ quantity: 3 })], { reservationAmount: "10" }),
+        checkoutIntent({
+          items: [checkoutItem({ quantity: 3 })],
+          reservationAmount: "10",
+        }),
       );
       expect(order.lines).toEqual([
-        { chargedUnitAmount: 334, item: item({ quantity: 3 }), quantity: 1 },
-        { chargedUnitAmount: 333, item: item({ quantity: 3 }), quantity: 2 },
+        {
+          chargedUnitAmount: 334,
+          item: checkoutItem({ quantity: 3 }),
+          quantity: 1,
+        },
+        {
+          chargedUnitAmount: 333,
+          item: checkoutItem({ quantity: 3 }),
+          quantity: 2,
+        },
       ]);
       expect(order.total).toBe(1000);
     },
@@ -69,11 +70,22 @@ describe("priceCheckout", () => {
     { booking_fee: "0", currency: "GBP" },
     () => {
       const order = priceCheckout(
-        intentWith([item({ quantity: 3 })], { reservationAmount: "10.01" }),
+        checkoutIntent({
+          items: [checkoutItem({ quantity: 3 })],
+          reservationAmount: "10.01",
+        }),
       );
       expect(order.lines).toEqual([
-        { chargedUnitAmount: 334, item: item({ quantity: 3 }), quantity: 2 },
-        { chargedUnitAmount: 333, item: item({ quantity: 3 }), quantity: 1 },
+        {
+          chargedUnitAmount: 334,
+          item: checkoutItem({ quantity: 3 }),
+          quantity: 2,
+        },
+        {
+          chargedUnitAmount: 333,
+          item: checkoutItem({ quantity: 3 }),
+          quantity: 1,
+        },
       ]);
       expect(order.total).toBe(1001);
     },
@@ -84,14 +96,15 @@ describe("priceCheckout", () => {
     { booking_fee: "0", currency: "GBP" },
     () => {
       const order = priceCheckout(
-        intentWith([item({ quantity: 2, unitPrice: 300 })], {
+        checkoutIntent({
+          items: [checkoutItem({ quantity: 2, unitPrice: 300 })],
           reservationAmount: "100",
         }),
       );
       expect(order.lines).toEqual([
         {
           chargedUnitAmount: 300,
-          item: item({ quantity: 2, unitPrice: 300 }),
+          item: checkoutItem({ quantity: 2, unitPrice: 300 }),
           quantity: 2,
         },
       ]);
@@ -103,15 +116,19 @@ describe("priceCheckout", () => {
     "allocates mixed flat reservation items exactly without exceeding line prices",
     { booking_fee: "0", currency: "GBP" },
     () => {
-      const general = item({ listingId: 1, quantity: 2, unitPrice: 1000 });
-      const vip = item({
+      const general = checkoutItem({
+        listingId: 1,
+        quantity: 2,
+        unitPrice: 1000,
+      });
+      const vip = checkoutItem({
         listingId: 2,
         name: "VIP",
         quantity: 1,
         slug: "vip",
         unitPrice: 2500,
       });
-      const cheap = item({
+      const cheap = checkoutItem({
         listingId: 3,
         name: "Cheap",
         quantity: 3,
@@ -119,7 +136,10 @@ describe("priceCheckout", () => {
         unitPrice: 500,
       });
       const order = priceCheckout(
-        intentWith([general, vip, cheap], { reservationAmount: "10" }),
+        checkoutIntent({
+          items: [general, vip, cheap],
+          reservationAmount: "10",
+        }),
       );
       expect(order.lines).toEqual([
         { chargedUnitAmount: 167, item: general, quantity: 2 },
@@ -137,7 +157,9 @@ describe("priceCheckout", () => {
     "adds a booking-fee extra line on top of the ticket total",
     { booking_fee: "5" },
     () => {
-      const order = priceCheckout(intentWith([item({ quantity: 2 })]));
+      const order = priceCheckout(
+        checkoutIntent({ items: [checkoutItem({ quantity: 2 })] }),
+      );
       // 5% of the £20 subtotal = £1 fee, as a single extra line.
       expect(order.extras).toEqual([
         { amount: 100, key: "fee", name: "Order fee", quantity: 1 },
@@ -151,7 +173,7 @@ describe("priceCheckout", () => {
     { booking_fee: "0" },
     () => {
       const order = priceCheckout(
-        intentWith([item()], {
+        checkoutIntent({
           modifiers: [modifier({ kind: "fixed", quantity: 3, value: 500 })],
         }),
       );
@@ -175,7 +197,7 @@ describe("priceCheckout", () => {
     "omits the fee extra when the booking fee is zero",
     { booking_fee: "0" },
     () => {
-      const order = priceCheckout(intentWith([item()]));
+      const order = priceCheckout(checkoutIntent());
       expect(order.extras).toEqual([]);
       expect(order.total).toBe(1000);
     },
@@ -188,8 +210,9 @@ describe("priceCheckout", () => {
       // A reservation pays a deposit but the fee is charged on the full order
       // (feeSubtotal override), so the fee line stays at 5% of £20 = £1.
       const order = priceCheckout(
-        intentWith([item({ quantity: 2 })], {
+        checkoutIntent({
           feeSubtotal: 2000,
+          items: [checkoutItem({ quantity: 2 })],
           reservationAmount: "10%",
         }),
       );
@@ -209,8 +232,9 @@ describe("priceCheckout", () => {
       // The ?:-branch must keep the override path; collapsing it to the
       // "unmodified" path would deposit 10% of the items instead.
       const order = priceCheckout(
-        intentWith([item({ quantity: 2 })], {
+        checkoutIntent({
           feeSubtotal: 5000,
+          items: [checkoutItem({ quantity: 2 })],
           reservationAmount: "10%",
         }),
       );
@@ -225,7 +249,10 @@ describe("priceCheckout", () => {
     { booking_fee: "5" },
     () => {
       const order = priceCheckout(
-        intentWith([item({ quantity: 3 })], { reservationAmount: "10" }),
+        checkoutIntent({
+          items: [checkoutItem({ quantity: 3 })],
+          reservationAmount: "10",
+        }),
       );
       expect(order.extras).toEqual([
         { amount: 150, key: "fee", name: "Order fee", quantity: 1 },
@@ -239,10 +266,17 @@ describe("priceCheckout", () => {
     { booking_fee: "0" },
     () => {
       const order = priceCheckout(
-        intentWith([
-          item({ listingId: 1, quantity: 2, unitPrice: 1000 }),
-          item({ listingId: 2, quantity: 1, slug: "vip", unitPrice: 2500 }),
-        ]),
+        checkoutIntent({
+          items: [
+            checkoutItem({ listingId: 1, quantity: 2, unitPrice: 1000 }),
+            checkoutItem({
+              listingId: 2,
+              quantity: 1,
+              slug: "vip",
+              unitPrice: 2500,
+            }),
+          ],
+        }),
       );
       expect(order.total).toBe(4500);
     },
@@ -253,7 +287,8 @@ describe("priceCheckout", () => {
     { booking_fee: "10" },
     () => {
       const order = priceCheckout(
-        intentWith([item({ quantity: 2 })], {
+        checkoutIntent({
+          items: [checkoutItem({ quantity: 2 })],
           modifiers: [modifier({ kind: "fixed", name: "Parking", value: 500 })],
         }),
       );
@@ -272,12 +307,17 @@ describe("priceCheckout", () => {
     () => {
       // £20 order, 10% discount → £18; fee is 10% of £18 = £1.80.
       const order = priceCheckout(
-        intentWith([item({ quantity: 2 })], {
+        checkoutIntent({
+          items: [checkoutItem({ quantity: 2 })],
           modifiers: [modifier({ kind: "percent", value: -10 })],
         }),
       );
       expect(order.lines).toEqual([
-        { chargedUnitAmount: 900, item: item({ quantity: 2 }), quantity: 2 },
+        {
+          chargedUnitAmount: 900,
+          item: checkoutItem({ quantity: 2 }),
+          quantity: 2,
+        },
       ]);
       expect(order.extras).toEqual([
         { amount: 180, key: "fee", name: "Order fee", quantity: 1 },
@@ -290,10 +330,11 @@ describe("priceCheckout", () => {
     "keeps cart lines for the same listing separate when a discount splits a price",
     { booking_fee: "0" },
     () => {
-      const first = item({ quantity: 3 });
-      const second = item();
+      const first = checkoutItem({ quantity: 3 });
+      const second = checkoutItem();
       const order = priceCheckout(
-        intentWith([first, second], {
+        checkoutIntent({
+          items: [first, second],
           modifiers: [modifier({ kind: "fixed", value: -101 })],
         }),
       );
@@ -310,7 +351,7 @@ describe("priceCheckout", () => {
     "computes reservation deposits and balances from modifier-adjusted ticket totals",
     { booking_fee: "10" },
     () => {
-      const intent = intentWith([item()], {
+      const intent = checkoutIntent({
         modifiers: [modifier({ kind: "fixed", value: -500 })],
         reservationAmount: "10%",
       });
@@ -320,7 +361,7 @@ describe("priceCheckout", () => {
       // deposit is 10% of that adjusted total, and the booking fee is charged on
       // the same adjusted subtotal.
       expect(order.lines).toEqual([
-        { chargedUnitAmount: 50, item: item(), quantity: 1 },
+        { chargedUnitAmount: 50, item: checkoutItem(), quantity: 1 },
       ]);
       expect(order.extras).toEqual([
         { amount: 50, key: "fee", name: "Order fee", quantity: 1 },
@@ -338,28 +379,21 @@ describe("priceCheckout", () => {
     "charges a reservation deposit against the modified full subtotal",
     { booking_fee: "10" },
     () => {
-      const order = priceCheckout(
-        intentWith([item()], {
-          modifiers: [
-            modifier({ kind: "fixed", name: "Programme", value: 500 }),
-          ],
-          reservationAmount: "10%",
-        }),
-      );
+      const intent = checkoutIntent({
+        modifiers: [modifier({ kind: "fixed", name: "Programme", value: 500 })],
+        reservationAmount: "10%",
+      });
+      const order = priceCheckout(intent);
       // Full modified subtotal is £15.00; checkout charges a £1.50 deposit
       // plus a £1.50 booking fee, not the full £5.00 add-on.
       expect(order.lines).toEqual([
-        { chargedUnitAmount: 150, item: item(), quantity: 1 },
+        { chargedUnitAmount: 150, item: checkoutItem(), quantity: 1 },
       ]);
       expect(order.extras).toEqual([
         { amount: 150, key: "fee", name: "Order fee", quantity: 1 },
       ]);
       expect(order.total).toBe(300);
 
-      const intent = intentWith([item()], {
-        modifiers: [modifier({ kind: "fixed", name: "Programme", value: 500 })],
-        reservationAmount: "10%",
-      });
       const breakdown = ticketPaymentBreakdown(intent);
       expect(breakdown.paidByItem.size).toBe(1);
       expect(breakdown.paidByItem.get(intent.items[0]!)).toBe(150);
@@ -372,13 +406,13 @@ describe("priceCheckout", () => {
     { booking_fee: "0" },
     () => {
       const order = priceCheckout(
-        intentWith([item()], {
+        checkoutIntent({
           modifiers: [modifier({ kind: "percent", value: -10 })],
           reservationAmount: "10%",
         }),
       );
       expect(order.lines).toEqual([
-        { chargedUnitAmount: 90, item: item(), quantity: 1 },
+        { chargedUnitAmount: 90, item: checkoutItem(), quantity: 1 },
       ]);
       expect(order.total).toBe(90);
     },
@@ -388,9 +422,10 @@ describe("priceCheckout", () => {
     "allocates a modifier-funded reservation deposit for zero-price listings",
     { booking_fee: "0" },
     () => {
-      const freeItem = item({ unitPrice: 0 });
+      const freeItem = checkoutItem({ unitPrice: 0 });
       const order = priceCheckout(
-        intentWith([freeItem], {
+        checkoutIntent({
+          items: [freeItem],
           modifiers: [
             modifier({ kind: "fixed", name: "Donation", value: 500 }),
           ],

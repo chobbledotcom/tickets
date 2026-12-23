@@ -125,74 +125,66 @@ describe("subscription model fixtures", () => {
     });
   });
 
-  const trackTempDir = () => {
+  const withTrackedTempDir = async (
+    run: (createdDir: () => string | null) => Promise<void>,
+  ) => {
     const createdDir = stateCell<string | null>(null);
     const originalMakeTempDir = Deno.makeTempDir;
-    const handle = stub(Deno, "makeTempDir", (async (
-      options?: Deno.MakeTempOptions,
-    ) => {
-      const dir = await originalMakeTempDir(options);
-      createdDir.write(dir);
-      return dir;
-    }) as typeof Deno.makeTempDir);
-    return {
-      createdDir,
-      [Symbol.dispose]: () => handle[Symbol.dispose](),
-    };
+    const originalRemove = Deno.remove;
+    try {
+      using _makeTempDir = stub(Deno, "makeTempDir", (async (
+        options?: Deno.MakeTempOptions,
+      ) => {
+        const dir = await originalMakeTempDir(options);
+        createdDir.write(dir);
+        return dir;
+      }) as typeof Deno.makeTempDir);
+      await run(() => createdDir.get());
+    } finally {
+      const dir = createdDir.get();
+      if (dir !== null) {
+        await originalRemove(dir, { recursive: true }).catch(() => undefined);
+      }
+    }
   };
 
   it("removes the temporary directory when writing the cached schema image fails", async () => {
     await withSubscriptionDb(() => Promise.resolve());
-    using tracked = trackTempDir();
-    using _writeFile = stub(Deno, "writeFile", () =>
-      Promise.reject(new Error("disk full")),
-    );
-
-    try {
+    await withTrackedTempDir(async (createdDir) => {
+      using _writeFile = stub(Deno, "writeFile", () =>
+        Promise.reject(new Error("disk full")),
+      );
       await expect(withSubscriptionDb(() => Promise.resolve())).rejects.toThrow(
         "disk full",
       );
-      const dir = tracked.createdDir.get();
+      const dir = createdDir();
       expect(dir).not.toBeNull();
       expect(await pathExists(dir!)).toBe(false);
-    } finally {
-      const dir = tracked.createdDir.get();
-      if (dir !== null) {
-        await Deno.remove(dir, { recursive: true }).catch(() => undefined);
-      }
-    }
+    });
   });
 
   it("preserves both work and directory-removal errors in an AggregateError", async () => {
     const originalRemove = Deno.remove;
     const workError = new Error("model work failed");
     const removeError = new Error("cleanup busy");
-    const trackedDir = stateCell<string | null>(null);
-
-    const thrown = await (async () => {
-      using tracked = trackTempDir();
+    await withTrackedTempDir(async (createdDir) => {
       using _remove = stub(Deno, "remove", ((
         path: string | URL,
         options?: Deno.RemoveOptions,
-      ) => {
-        const current = tracked.createdDir.get();
-        trackedDir.write(current);
-        return String(path) === current
+      ) =>
+        String(path) === createdDir()
           ? Promise.reject(removeError)
-          : originalRemove(path, options);
-      }) as typeof Deno.remove);
+          : originalRemove(path, options)) as typeof Deno.remove);
 
-      return await withSubscriptionDb(() => Promise.reject(workError)).catch(
-        (error: unknown) => error,
-      );
-    })();
+      const thrown = await withSubscriptionDb(() =>
+        Promise.reject(workError),
+      ).catch((error: unknown) => error);
 
-    const dir = trackedDir.get();
-    if (dir !== null) {
-      await originalRemove(dir, { recursive: true }).catch(() => undefined);
-    }
-
-    expect(thrown).toBeInstanceOf(AggregateError);
-    expect((thrown as AggregateError).errors).toEqual([workError, removeError]);
+      expect(thrown).toBeInstanceOf(AggregateError);
+      expect((thrown as AggregateError).errors).toEqual([
+        workError,
+        removeError,
+      ]);
+    });
   });
 });

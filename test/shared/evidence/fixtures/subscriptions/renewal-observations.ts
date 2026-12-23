@@ -105,8 +105,13 @@ const ledger = async (groups: ReadonlySet<string>) => {
   };
 };
 
+export const REJECTED_REQUEST_REFUSAL = {
+  reason: "rejected_request",
+  status: "invalid",
+} as const;
+
 const refusals = {
-  invalid: { reason: "rejected_request", status: "invalid" },
+  invalid: REJECTED_REQUEST_REFUSAL,
   missing: { status: "missing" },
   unavailable: { reason: "timeout", status: "unavailable" },
 } as const satisfies Record<

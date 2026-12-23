@@ -1,12 +1,23 @@
 import { expect } from "@std/expect";
-import { attendeeAccount, revenueAccount } from "#accounting/accounts.ts";
-import { type BookingFacts, mapBooking } from "#accounting/mappers.ts";
+import {
+  attendeeAccount,
+  revenueAccount,
+  WORLD,
+} from "#accounting/accounts.ts";
+import { KIND } from "#accounting/kinds.ts";
+import {
+  type BookingFacts,
+  bookingEventGroup,
+  mapBooking,
+} from "#accounting/mappers.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
+import { legReference } from "#accounting/refs.ts";
 import { postTransfers } from "#accounting/store.ts";
 import type { RefundPaymentReference } from "#db/payment-references.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { refundReference } from "#test-utils/payment-state.ts";
 import { wrapDbClient } from "#test-utils/record-queries.ts";
@@ -30,6 +41,66 @@ export const postBooking = async (
   overrides: Partial<BookingFacts> = {},
 ): Promise<void> => {
   await postTransfers(await mapBooking(facts(overrides)));
+};
+
+export const postProviderPayment = async ({
+  amount,
+  attendeeId = ATTENDEE,
+  eventGroup,
+  reference,
+}: {
+  amount: number;
+  attendeeId?: number;
+  eventGroup: string;
+  reference: string;
+}): Promise<void> => {
+  await postTransfers([
+    {
+      amount,
+      destination: attendeeAccount(attendeeId),
+      eventGroup,
+      kind: KIND.payment,
+      occurredAt: BOOKING_AT,
+      reference,
+      source: WORLD,
+    },
+  ]);
+};
+
+/** Pre-claim a booking sale's refund reference under an unrelated account so
+ *  posting its refund hits a ledger reference conflict. */
+export const blockSaleRefund = async ({
+  attendeeId = ATTENDEE,
+  eventId,
+}: {
+  attendeeId?: number;
+  eventId?: string;
+} = {}): Promise<void> => {
+  const targetGroup =
+    eventId === undefined ? undefined : await bookingEventGroup(eventId);
+  const sale = requireValue(
+    (await transfersByAccount(attendeeAccount(attendeeId))).find(
+      (leg) =>
+        leg.kind === KIND.sale &&
+        (targetGroup === undefined || leg.eventGroup === targetGroup),
+    ),
+    `Missing sale leg to block for attendee ${attendeeId}`,
+  );
+  await postTransfers([
+    {
+      amount: 1,
+      destination: revenueAccount(99),
+      eventGroup: `refund-blocker-${attendeeId}-${eventId ?? "sale"}`,
+      kind: KIND.sale,
+      occurredAt: BOOKING_AT,
+      reference: await legReference([
+        "refund",
+        sale.eventGroup,
+        sale.reference,
+      ]),
+      source: attendeeAccount(99),
+    },
+  ]);
 };
 
 /** A reference the provider has already returned, on the rows it names. */
@@ -63,6 +134,14 @@ export const refundTarget = (
 
 export const refundLegsOf = (legs: Transfer[]): Transfer[] =>
   legs.filter((leg) => leg.kind?.startsWith("refund_"));
+
+export const expectNoRefundLegs = async (
+  attendeeId = ATTENDEE,
+): Promise<void> => {
+  expect(
+    refundLegsOf(await transfersByAccount(attendeeAccount(attendeeId))),
+  ).toEqual([]);
+};
 
 export const expectSingleRefundCash = async (
   amount: number,

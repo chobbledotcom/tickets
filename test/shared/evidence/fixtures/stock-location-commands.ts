@@ -20,6 +20,7 @@ import {
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
 import {
+  addItem,
   addLocation,
   atBothAges,
   atCurrentAge,
@@ -139,12 +140,9 @@ const prepare = async (
 ): Promise<number> => {
   const { id } = await addLocation(code, "");
   if (child) await addLocation("Z", code);
-  await mapSequential(async (index: number) =>
-    requireSuccess(
-      await stockItemWrites.create(itemForm(`${code}-${index}`, id, null)),
-      `Cannot add stock to ${code}`,
-    ),
-  )(range(0, stock));
+  await mapSequential((index: number) => addItem(`${code}-${index}`, id))(
+    range(0, stock),
+  );
   await sendInOrder(ROUTES[status], code, async (event) =>
     transitionStockLocation(id, {
       event,

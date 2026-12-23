@@ -35,22 +35,36 @@ it("keeps quoted record syntax and reads the signed integer limits", () => {
   expect(members(read, "Labels")).toEqual([label, ""]);
 });
 
-it("refuses JSON booleans and numbers outside the checker grammar", () => {
+it("refuses non-scalar values, JSON booleans, and numbers outside the checker grammar", () => {
   for (const value of [
+    "null",
     "true",
     "false",
     "01",
     "+1",
     "1e2",
     "1.0",
+    "1.5",
     "0x10",
     "-9007199254740992",
+    "9007199254740992",
+    "[n |-> 1]",
   ]) {
     const data = table(`[ok |-> ${value}]`);
     for (const read of [records, recordPages]) {
       expect(() => read(data, "Facts")).toThrow(v.ValiError);
     }
   }
+});
+
+it("rejects non-string names, invalid wrappers, and duplicate definitions", () => {
+  expect(() => members("Labels == {1}", "Labels")).toThrow(/string/i);
+  expect(() => members("Labels == <<>>", "Labels")).toThrow("Labels");
+  const base = table("[n |-> 1]");
+  expect(() => records(`${base}\nSample == [n |-> 2]`, "Facts")).toThrow(
+    "Sample",
+  );
+  expect(() => recordPages(`${base}\nBlock == <<>>`, "Facts")).toThrow("Block");
 });
 
 it("requires one complete record with a unique name for each field", () => {

@@ -1271,7 +1271,7 @@
   "test/shared/refund-ledger/plan/reference-placement.test.ts": 2,
   "test/shared/refund-ledger/plan/tax-chains.test.ts": 11,
   "test/shared/refund-ledger/plan/whole-account.test.ts": 6,
-  "test/shared/refund-ledger/record/batch.test.ts": 4,
+  "test/shared/refund-ledger/record/batch.test.ts": 3,
   "test/shared/refund-ledger/record/single.test.ts": 1,
   "test/shared/registration-package-facts.test.ts": 2,
   "test/shared/renewal-helpers.test.ts": 1,

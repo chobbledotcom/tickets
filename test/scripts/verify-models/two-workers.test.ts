@@ -161,23 +161,14 @@ describe("refund worker fences", () => {
   it("the claim comparison refuses each omitted component on the real claim", () => {
     expect(claimHeldBy(w2Claim, w1Fence)).toBe(false);
     expect(
-      claimHeldBy(w1Claim, {
-        commandId: "refund-run-b",
-        heldSince: W1_WRITTEN,
-        phase: "checking",
-      }),
+      claimHeldBy(w1Claim, { ...w1Fence, commandId: "refund-run-b" }),
     ).toBe(false);
+    expect(claimHeldBy(w1Claim, { ...w1Fence, heldSince: W2_WRITTEN })).toBe(
+      false,
+    );
     expect(
       claimHeldBy(w1Claim, {
-        commandId: "refund-run-a",
-        heldSince: W2_WRITTEN,
-        phase: "checking",
-      }),
-    ).toBe(false);
-    expect(
-      claimHeldBy(w1Claim, {
-        commandId: "refund-run-a",
-        heldSince: W1_WRITTEN,
+        ...w1Fence,
         phase: "other" as RefundClaimPhase,
       }),
     ).toBe(false);

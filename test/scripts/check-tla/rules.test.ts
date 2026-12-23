@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import type { PerFileFinding } from "#scripts/check-runner.ts";
 import {
   findModuleIssues,
   findRegistryIssues,
@@ -28,13 +29,20 @@ const model: VerificationModule = {
 const source = (body: string, name = "Shared"): string =>
   `---- MODULE ${name} ----\n${body}\n====\n`;
 
+const rulesOf = (issues: readonly PerFileFinding[]) =>
+  issues.map(({ rule }) => rule);
+
+const registryRules = (
+  declarations: readonly VerificationModule[],
+  files = declarations.map(({ module }) => `verification/${module}.tla`),
+) => rulesOf(findRegistryIssues(declarations, files));
+
+const lineRules = (issues: readonly PerFileFinding[]) =>
+  issues.map(({ line, rule }) => ({ line, rule }));
+
 describe("maintained model inventory", () => {
   it("refuses unregistered sources and missing declared sources", () => {
-    const issues = findRegistryIssues(
-      [helper],
-      ["verification/Unexpected.tla"],
-    );
-    expect(issues.map((issue) => issue.rule)).toEqual([
+    expect(registryRules([helper], ["verification/Unexpected.tla"])).toEqual([
       "missing-module",
       "unregistered-module",
     ]);
@@ -43,15 +51,9 @@ describe("maintained model inventory", () => {
   it("refuses duplicate declarations and missing negative controls", () => {
     const noControls = Object.assign({}, model, { controls: [] });
     expect(
-      findRegistryIssues([helper, helper], ["verification/Shared.tla"]).map(
-        (issue) => issue.rule,
-      ),
+      registryRules([helper, helper], ["verification/Shared.tla"]),
     ).toEqual(["duplicate-module"]);
-    expect(
-      findRegistryIssues([noControls], ["verification/Example.tla"]).map(
-        (issue) => issue.rule,
-      ),
-    ).toEqual(["missing-control"]);
+    expect(registryRules([noControls])).toEqual(["missing-control"]);
   });
 
   it("refuses ambiguous controls without running their producers", () => {
@@ -70,20 +72,14 @@ describe("maintained model inventory", () => {
       ],
       data: fail,
     });
-    expect(
-      findRegistryIssues([ambiguous], ["verification/Example.tla"]).map(
-        (issue) => issue.rule,
-      ),
-    ).toEqual(["control-name"]);
+    expect(registryRules([ambiguous])).toEqual(["control-name"]);
   });
 
   it("reserves the translator job name for generated samples", () => {
     for (const declaration of [helper, model]) {
-      const issues = findRegistryIssues(
-        [{ ...declaration, module: "Translator" }],
-        ["verification/Translator.tla"],
+      expect(registryRules([{ ...declaration, module: "Translator" }])).toEqual(
+        ["reserved-module"],
       );
-      expect(issues.map(({ rule }) => rule)).toEqual(["reserved-module"]);
     }
   });
 
@@ -108,7 +104,7 @@ describe("maintained model inventory", () => {
         [invalid],
         ["verification/Example.tla"],
       );
-      expect(issues.map(({ rule }) => rule)).toEqual(["control-witness"]);
+      expect(rulesOf(issues)).toEqual(["control-witness"]);
       expect(issues[0]!.problem).toContain("lost money");
     }
   });
@@ -121,53 +117,26 @@ describe("maintained model inventory", () => {
         "scripts/verify-models/sealed-order.ts",
       ],
     };
-    expect(
-      findRegistryIssues([duplicateContext], ["verification/Shared.tla"]).map(
-        (issue) => issue.rule,
-      ),
-    ).toEqual(["duplicate-context"]);
+    expect(registryRules([duplicateContext])).toEqual(["duplicate-context"]);
   });
 
   it("refuses a control phase outside initial and step", () => {
     const invalidPhase = Object.assign({}, model, {
       controls: [{ ...model.controls[0], phase: "reachable" }],
     });
-    expect(
-      findRegistryIssues([invalidPhase], ["verification/Example.tla"]).map(
-        (issue) => issue.rule,
-      ),
-    ).toEqual(["control-phase"]);
+    expect(registryRules([invalidPhase])).toEqual(["control-phase"]);
   });
 
   it("uses the same identifier rules as the emitter", () => {
     for (const module of ["Init", "Safety", "State", "Next", "Advance"]) {
-      const issues = findRegistryIssues(
-        [{ ...model, module }],
-        [`verification/${module}.tla`],
-      );
-      expect(issues.map(({ rule }) => rule)).toEqual(["module-name"]);
+      expect(registryRules([{ ...model, module }])).toEqual(["module-name"]);
     }
     for (const module of ["9Invalid", "_Risk", "Café", "IF", "bound1"]) {
-      const invalid = { ...helper, module };
-      const issues = findRegistryIssues(
-        [invalid],
-        [`verification/${module}.tla`],
-      );
-      expect(issues.map(({ rule }) => rule)).toEqual(["module-name"]);
+      expect(registryRules([{ ...helper, module }])).toEqual(["module-name"]);
     }
     const module = "ModelRules";
-    expect(
-      findRegistryIssues(
-        [{ ...helper, module }],
-        [`verification/${module}.tla`],
-      ),
-    ).toEqual([]);
-    expect(
-      findRegistryIssues(
-        [{ ...model, module }],
-        [`verification/${module}.tla`],
-      ).map(({ rule }) => rule),
-    ).toEqual(["module-name"]);
+    expect(registryRules([{ ...helper, module }])).toEqual([]);
+    expect(registryRules([{ ...model, module }])).toEqual(["module-name"]);
   });
 
   it("refuses context escapes and checks the same policy for grading", () => {
@@ -179,17 +148,15 @@ describe("maintained model inventory", () => {
       "src/customer.db",
     ]) {
       const forbidden = { ...helper, context: [path] };
+      expect(registryRules([forbidden])).toEqual(["review-context"]);
       expect(
-        findRegistryIssues([forbidden], ["verification/Shared.tla"]).map(
-          (issue) => issue.rule,
+        rulesOf(
+          findModuleIssues(
+            "verification/Shared.tla",
+            source("Double(n) == n * 2"),
+            forbidden,
+          ),
         ),
-      ).toEqual(["review-context"]);
-      expect(
-        findModuleIssues(
-          "verification/Shared.tla",
-          source("Double(n) == n * 2"),
-          forbidden,
-        ).map((issue) => issue.rule),
       ).toEqual(["review-context"]);
     }
   });
@@ -214,9 +181,7 @@ describe("TLA module policy", () => {
       source("VARIABLES held\nInit == held = FALSE"),
       helper,
     );
-    expect(
-      issues.map((issue) => ({ line: issue.line, rule: issue.rule })),
-    ).toEqual([{ line: 2, rule: "stateful-helper" }]);
+    expect(lineRules(issues)).toEqual([{ line: 2, rule: "stateful-helper" }]);
   });
 
   it("reports a mismatched module identity at its original source line", () => {
@@ -225,9 +190,7 @@ describe("TLA module policy", () => {
       source("Value == 1"),
       model,
     );
-    expect(
-      issues.map((issue) => ({ line: issue.line, rule: issue.rule })),
-    ).toEqual([{ line: 1, rule: "module-identity" }]);
+    expect(lineRules(issues)).toEqual([{ line: 1, rule: "module-identity" }]);
   });
 
   it("refuses clone exclusions in comments but not inside string values", () => {
@@ -236,8 +199,6 @@ describe("TLA module policy", () => {
       source('Label == "jscpd:ignore-start"\n(* jscpd:ignore-start *)'),
       helper,
     );
-    expect(
-      issues.map((issue) => ({ line: issue.line, rule: issue.rule })),
-    ).toEqual([{ line: 3, rule: "clone-ignore" }]);
+    expect(lineRules(issues)).toEqual([{ line: 3, rule: "clone-ignore" }]);
   });
 });

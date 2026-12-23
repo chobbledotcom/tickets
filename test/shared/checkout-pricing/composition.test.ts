@@ -9,9 +9,9 @@ import {
 import type { CheckoutIntent, ModifierSpec } from "#shared/payments.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import { exactShares } from "#test/shared/exact-shares.ts";
-import { checkoutIntent } from "#test-utils/checkout-items.ts";
+import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
-import { item, modifier } from "./fixtures.ts";
+import { modifier } from "./fixtures.ts";
 
 const settings = { booking_fee: "5", currency: "GBP" };
 
@@ -98,9 +98,9 @@ const expectScopedDiscount = (
   // The two paths for listing 1 cost 1024 together. The middle item is exempt.
   const lastPrice = 1024 - unitPrice * quantity;
   const items = [
-    item({ quantity, unitPrice }),
-    item({ listingId: 2, quantity: 2, unitPrice }),
-    item({ unitPrice: lastPrice }),
+    checkoutItem({ quantity, unitPrice }),
+    checkoutItem({ listingId: 2, quantity: 2, unitPrice }),
+    checkoutItem({ unitPrice: lastPrice }),
   ];
   const spec = modifier({
     listingIds: [1],
@@ -200,9 +200,9 @@ const expectComposition = (length: number): void => {
   const [first, second] = effects.at(-1)?.prices ?? ([500, 500] as const);
   const intent = checkoutIntent({
     items: [
-      item({ quantity: 2, unitPrice: 500 }),
-      item({ listingId: 2, unitPrice: 500 }),
-      item({ unitPrice: 500 }),
+      checkoutItem({ quantity: 2, unitPrice: 500 }),
+      checkoutItem({ listingId: 2, unitPrice: 500 }),
+      checkoutItem({ unitPrice: 500 }),
     ],
     modifiers: effects.map((effect) => effect.spec),
     taxPolicy: NO_TAX,
@@ -239,9 +239,9 @@ describe("checkout composition", () => {
     "keeps ticket prices, extras and deposits separate without an order fee",
     { booking_fee: "0", currency: "GBP" },
     () => {
-      const single = [item()];
-      const pair = [item({ quantity: 2 })];
-      const mixed = [...pair, item({ listingId: 2 })];
+      const single = [checkoutItem()];
+      const pair = [checkoutItem({ quantity: 2 })];
+      const mixed = [...pair, checkoutItem({ listingId: 2 })];
       const effect = (
         spec: Partial<ModifierSpec>,
         delta: number,
@@ -271,7 +271,7 @@ describe("checkout composition", () => {
         1000,
       );
       check(
-        [item({ unitPrice: 500 })],
+        [checkoutItem({ unitPrice: 500 })],
         [effect({ value: -1000 }, -500, 500)],
         [[0]],
         0,

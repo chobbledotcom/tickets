@@ -37,6 +37,7 @@ import type {
 } from "#shared/subscriptions/plan.ts";
 import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 import { readStoredBookings } from "./checkout-storage.ts";
+import { REJECTED_REQUEST_REFUSAL } from "./renewal-observations.ts";
 
 export type CheckoutCase = {
   scenario: string;
@@ -129,7 +130,7 @@ const expectedCheckoutFailure = (
   const start = sample.observedStart ?? checkoutStart(sample.start);
   const observed =
     sample.end === undefined
-      ? (sample.refusal ?? { reason: "rejected_request", status: "invalid" })
+      ? (sample.refusal ?? REJECTED_REQUEST_REFUSAL)
       : {
           resource: providerSubscription({ ...start, status: sample.end }),
           status: "found",
