@@ -4,7 +4,6 @@ import {
   claimUnique,
   collectItems,
   collectItemsAsync,
-  discoverGraph,
   firstDuplicateBy,
   follow,
   hasOwnKey,
@@ -107,28 +106,6 @@ describe("scripts/fp", () => {
       }),
     );
     expect(visited).toEqual(["A", "B", "D"]);
-  });
-
-  it("discovers keyed state graphs with sequential ids", () => {
-    const graph = discoverGraph(
-      "start",
-      (state) => state,
-      (state, source, resolve) =>
-        state === "start"
-          ? [
-              { source, target: resolve("next") },
-              { source, target: resolve("start") },
-            ]
-          : [{ source, target: resolve("next") }],
-    );
-    expect(graph).toEqual({
-      edges: [
-        { source: 0, target: 1 },
-        { source: 0, target: 0 },
-        { source: 1, target: 1 },
-      ],
-      states: ["start", "next"],
-    });
   });
 
   it("finds first duplicate keys and builds unique maps", () => {

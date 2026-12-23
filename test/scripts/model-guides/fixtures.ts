@@ -1,7 +1,9 @@
+import { unreachable } from "@std/assert";
 import type { GuideAccess } from "#scripts/model-guides/access.ts";
 import { findModelGuideIssues } from "#scripts/model-guides/check.ts";
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 import type { VerificationModule } from "#scripts/verify-models/spec.ts";
+import { sampleModelText } from "#test/scripts/verify-models/support/sample-model.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { thrownError } from "#test-utils/errors.ts";
 
@@ -46,18 +48,22 @@ const SOURCE = [
   "",
 ].join("\n");
 
-export const declaration: VerificationModule = {
+export const specification = sampleModelText("Sample");
+
+export const declaration: Extract<VerificationModule, { kind: "model" }> = {
   context: ["src/fake.ts", "scripts/producer.ts"],
   controls: [
     {
-      data: () => Promise.resolve(""),
+      data: unreachable.bind(null, "Guide checks must not run a control"),
       name: "a bad fact",
       phase: "initial",
+      witnesses: [[{ value: -1 }]],
     },
   ],
-  data: () => Promise.resolve(""),
+  data: unreachable.bind(null, "Guide checks must not run a producer"),
   kind: "model",
   module: "Sample",
+  text: specification,
 };
 
 const helperDeclaration: VerificationModule = {
@@ -67,13 +73,13 @@ const helperDeclaration: VerificationModule = {
 };
 
 /* jscpd:ignore-start -- static data, not code */
-export const guide: ModelGuide = {
+export const guide = {
   badOutcome: "A listing takes more places than it holds.",
   cast: [{ meaning: "A bookable item.", term: "listing" }],
   claim: "The edit writes all lines or none.",
   limits: ["The model uses two listings."],
   module: "Sample",
-  safety: "Every accepted edit stays within the limit.",
+  specification,
   steps: [
     {
       code: [
@@ -84,7 +90,7 @@ export const guide: ModelGuide = {
           symbol: "producer",
         },
       ],
-      rules: ["Init", "TypeOK"],
+      rules: ["Init", "TypeOK", "Domain: Values", "Initially: Start"],
       title: "Start",
       values: [{ name: "x", value: "0" }],
       what: "The model starts at zero.",
@@ -94,19 +100,19 @@ export const guide: ModelGuide = {
         { path: "src/fake.ts", symbol: "step" },
         { path: "src/fake.ts", symbol: "step" },
       ],
-      rules: ["Step", "Next"],
+      rules: ["Step", "Next", "Action: Step", "Law: Outcome"],
       title: "Take a step",
       what: "One step moves the value.",
     },
     {
       code: [{ path: "src/fake.ts", symbol: "safety" }],
-      rules: ["Safety"],
+      rules: ["Safety", "Invariant: Outcome", "Fault: a bad fact"],
       title: "Check safety",
       what: "The safety rule joins the promises.",
     },
   ],
   title: "A sample walkthrough",
-};
+} satisfies ModelGuide;
 
 const helperGuide: ModelGuide = {
   badOutcome: "A status is read as the wrong kind.",
@@ -143,7 +149,7 @@ export type State = {
   };
 };
 
-export const state = async (): Promise<State> => {
+export const state = (): State => {
   const access = new MemoryAccess();
   access.files.set("verification/Sample.tla", SAMPLE_TLA);
   access.files.set("verification/SampleHelper.tla", HELPER_TLA);
@@ -154,17 +160,15 @@ export const state = async (): Promise<State> => {
     guides: [guide, helperGuide],
     modules: [declaration, helperDeclaration],
   };
-  await declaration.data();
-  for (const control of declaration.controls) await control.data();
   return { access, context };
 };
 
-export const issues = async (
-  change: (current: State) => void = () => {},
+export const issues = (
+  change?: (current: State) => void,
 ): Promise<string[]> => {
-  const current = await state();
-  change(current);
-  return await findModelGuideIssues(current.access, current.context);
+  const current = state();
+  change?.(current);
+  return findModelGuideIssues(current.access, current.context);
 };
 
 /** Replace the model guide under test, keeping the same state. */
@@ -199,7 +203,7 @@ export const withFirstStep = (
 /** The rendered anchor counts and the message from a failing render. */
 export const renderSummary = (page: string, run: () => unknown): string =>
   [
-    `code=${page.match(/Production code:/g)?.length}`,
+    `code=${page.match(/(?:Production|Model) code:/g)?.length}`,
     `rules=${page.match(/Model rule:/g)?.length}`,
     thrownError(run).message,
   ].join("\n");

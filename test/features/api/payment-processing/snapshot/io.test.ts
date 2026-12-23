@@ -165,7 +165,6 @@ describeWithEnv("paid order snapshot IO", { db: true }, () => {
         modifierId: modifier.id,
         name: "Scoped charge",
         quantity: 1,
-        scopedSubtotal: 1000,
       },
     ]);
     expect(pricing.total).toBe(4100);
@@ -193,7 +192,6 @@ describeWithEnv("paid order snapshot IO", { db: true }, () => {
         modifierId: modifier.id,
         name: "Scoped charge",
         quantity: 1,
-        scopedSubtotal: 3000,
       },
     ]);
     expect(pricing.total).toBe(4300);

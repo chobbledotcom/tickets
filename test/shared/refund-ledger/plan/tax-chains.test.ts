@@ -5,7 +5,6 @@ import {
   attendeeAccount,
   revenueAccount,
   TAX_VAT,
-  WORLD,
 } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
@@ -33,7 +32,11 @@ import { entryRevisionFor } from "#test/integration/server/ledger/helpers.ts";
 import {
   ATTENDEE,
   BOOKING_AT,
+  expectExactRefund,
+  expectNoRefundLegs,
   postBooking,
+  postProviderPayment,
+  refundCashAmounts,
   sessionReference,
 } from "#test/shared/refund-ledger/helpers.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
@@ -55,15 +58,6 @@ const expectAllAssessmentsActive = async () => {
     sql`SELECT state FROM booking_tax_assessments`,
   );
   expect(states.every(({ state }) => state === "active")).toBe(true);
-};
-
-/** No refund leg of any kind has been written for the attendee. */
-const expectNoRefundLegs = async () => {
-  expect(
-    (await transfersByAccount(attendeeAccount(ATTENDEE))).some((leg) =>
-      leg.kind?.startsWith("refund_"),
-    ),
-  ).toBe(false);
 };
 
 const assessment = async (
@@ -160,23 +154,49 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
   it("reverses every physical correction exactly, closes the assessment, and replays without more rows", async () => {
     await postChain();
     const assessedLegs = await transfersByAccount(attendeeAccount(ATTENDEE));
+    const history = () =>
+      queryAll<{ revision: number; state: string; assessment: string }>(
+        sql`SELECT revision, state, assessment FROM booking_tax_assessments
+            WHERE attendee_id = ${ATTENDEE} ORDER BY revision`,
+      );
+    const previous = await history();
+    expect(previous.map((row) => row.revision)).toEqual([0, 1, 2]);
     await updateTaxPolicy({ mode: "add_to_total", rateBasisPoints: 10000 });
+    expect(await history()).toEqual(previous);
     expect(await transfersByAccount(attendeeAccount(ATTENDEE))).toEqual(
       assessedLegs,
     );
     const reference = sessionReference("tax-chain");
+    const request = { attendeeId: ATTENDEE, references: [reference] };
+    const plan = await computeAttendeeRefund(request);
+    expect(plan.groups).toHaveLength(3);
+    expect(plan.result).toEqual(refundLedgerResult([reference]));
+    await expectExactRefund(assessedLegs, plan.groups.flat());
     expect(await recordAttendeeRefund(ATTENDEE, [reference])).toEqual(
       refundLedgerResult([reference]),
     );
     await expectChainCleared();
+    const closed = [
+      ...previous,
+      { ...previous[2]!, revision: 3, state: "refunded" },
+    ];
+    expect(await history()).toEqual(closed);
     const before = await transfersByAccount(attendeeAccount(ATTENDEE));
-    expect(
-      before.filter((leg) => leg.kind === KIND.refundTaxSale),
-    ).toHaveLength(2);
+    const added = before.filter((leg) => leg.reversesGroup !== undefined);
+    await expectExactRefund(assessedLegs, added);
+    expect(before).toHaveLength(assessedLegs.length * 2);
+    expect(added.filter((leg) => leg.kind === KIND.refundTaxSale)).toHaveLength(
+      2,
+    );
+    const replay = await computeAttendeeRefund(request);
+    expect(replay.groups).toEqual([]);
+    expect(replay.statements).toEqual([]);
+    expect(replay.result).toEqual(refundLedgerResult([reference]));
     expect(await recordAttendeeRefund(ATTENDEE, [reference])).toEqual(
       refundLedgerResult([reference]),
     );
     expect(await transfersByAccount(attendeeAccount(ATTENDEE))).toEqual(before);
+    expect(await history()).toEqual(closed);
   });
 
   it("repairs an original-only reversal instead of reporting the tax chain recorded", async () => {
@@ -217,17 +237,11 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
 
   it("keeps balance-payment attribution until both references return", async () => {
     await postChain(true);
-    await postTransfers([
-      {
-        amount: 100,
-        destination: attendeeAccount(ATTENDEE),
-        eventGroup: await balanceEventGroup("tax-balance"),
-        kind: KIND.payment,
-        occurredAt: BOOKING_AT,
-        reference: "tax-balance-payment",
-        source: WORLD,
-      },
-    ]);
+    await postProviderPayment({
+      amount: 100,
+      eventGroup: await balanceEventGroup("tax-balance"),
+      reference: "tax-balance-payment",
+    });
     const booking = sessionReference("tax-chain");
     const balance = sessionReference("tax-balance");
     expect(await recordAttendeeRefund(ATTENDEE, [booking])).toEqual(
@@ -237,12 +251,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
       refundLedgerResult([booking, balance]),
     );
     await expectChainCleared();
-    const cash = (await transfersByAccount(attendeeAccount(ATTENDEE))).filter(
-      (leg) => leg.kind === KIND.refundCash,
-    );
-    expect(cash.map(({ amount }) => amount).sort((a, b) => a - b)).toEqual([
-      100, 1000,
-    ]);
+    expect(await refundCashAmounts()).toEqual([100, 1000]);
   });
 
   it("rejects a stale refund before writing any chain reversal", async () => {
@@ -289,11 +298,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
       ]),
     );
     await expectAllAssessmentsActive();
-    expect(
-      (await transfersByAccount(attendeeAccount(ATTENDEE))).some((leg) =>
-        leg.kind?.startsWith("refund_"),
-      ),
-    ).toBe(false);
+    await expectNoRefundLegs();
   });
 
   it("does not call an incomplete physical correction reversal recorded", async () => {

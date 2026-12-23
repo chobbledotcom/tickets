@@ -5,25 +5,22 @@ import {
   renderIndex,
   renderPage,
 } from "#scripts/model-guides/render.ts";
+import { renderSitePage } from "#scripts/model-guides/site.ts";
 import type { SourceDefinition } from "#scripts/model-guides/source.ts";
 import type { TlaDefinition, TlaModule } from "#scripts/model-guides/tla.ts";
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
+import { parseModel } from "#scripts/verify-models/compiler/language.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { checkRender } from "./fixtures.ts";
 
 const model: TlaModule = {
-  content: "",
   definitions: new Map(),
   extends: [],
   module: "Sample",
 };
 
 const safety: TlaDefinition = {
-  end: 0,
   line: 10,
-  name: "Safety",
-  references: [],
-  start: 0,
   text: "Safety ==\n  TRUE",
 };
 
@@ -33,6 +30,14 @@ const source: SourceDefinition = {
   signature: "export const rule = 1;",
   symbol: "rule",
   text: "export const rule = 1;",
+};
+
+const modelSource: SourceDefinition = {
+  line: 8,
+  path: "scripts/verify-models/sample.ts",
+  signature: "export const sample = 1;",
+  symbol: "sample",
+  text: "export const sample = 1;",
 };
 
 /* jscpd:ignore-start -- static data, not code */
@@ -59,7 +64,8 @@ const guide: ModelGuide = {
 const sources = {
   definition: (name: string) => (name === "Safety" ? safety : undefined),
   model,
-  source: () => source,
+  source: (anchor: { path: string }) =>
+    anchor.path.startsWith("src/") ? source : modelSource,
 };
 
 /* jscpd:ignore-start -- static data, not code */
@@ -95,6 +101,43 @@ const missingRuleGuide = (): ModelGuide => ({
 });
 
 describe("renderPage", () => {
+  it("keeps Markdown links, tags and emphasis literal in every model field", () => {
+    const markup =
+      "](javascript:go) [x](evil.md) <img src=x> **bold** & `code`";
+    const specification = parseModel(
+      "Sample",
+      `Model: Sample
+Assume: ${markup}
+Outside: ${markup}
+Domain: ${markup}
+  ${markup}
+Initially: Start
+  Use zero
+Action: Step
+  Keep zero
+Invariant: ${markup}
+  ${markup}
+Fault: ${markup}
+  ${markup}`,
+    );
+    const { safety: _safety, ...story } = guide;
+    const page = renderPage(
+      {
+        ...story,
+        specification,
+        steps: [{ ...story.steps[0]!, rules: [`Domain: ${markup}`] }],
+      },
+      sources,
+    );
+    expect(page).not.toContain("[x](evil.md)");
+    const html = renderSitePage(page);
+    expect(html).not.toMatch(
+      /<img|href="(?:javascript:|evil.html)|<strong>bold|<code>code/,
+    );
+    expect(html.match(/&lt;img src=x&gt;/g)).toHaveLength(9);
+    expect(html).toContain("verification/Sample.model#L4");
+  });
+
   it("renders every section and both links", () => {
     const page = renderPage(guide, sources);
     expectIncludesAll(page, [...PAGE_FRAGMENTS]);
@@ -134,8 +177,8 @@ describe("renderPage", () => {
               { path: "src/fake.ts", symbol: "rule" },
               {
                 detail: "declaration" as const,
-                path: "src/fake.ts",
-                symbol: "rule",
+                path: "scripts/verify-models/sample.ts",
+                symbol: "sample",
               },
             ],
             rules: ["Safety", "Safety"],
@@ -145,7 +188,8 @@ describe("renderPage", () => {
       sources,
     );
     expect(page.match(/\*\*Model rule: /g)).toHaveLength(2);
-    expect(page.match(/\*\*Production code: /g)).toHaveLength(2);
+    expect(page.match(/\*\*Production code: /g)).toHaveLength(1);
+    expect(page.match(/\*\*Model code: /g)).toHaveLength(1);
     checkRender(page, () => renderPage(missingRuleGuide(), sources));
   });
 });

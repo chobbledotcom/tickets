@@ -11,12 +11,7 @@
 import { encrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { stagedLinkEndStatement } from "#db/checkout-pending-answers.ts";
-import {
-  execute,
-  executeBatch,
-  executeBatchWithResults,
-  queryAll,
-} from "#db/client.ts";
+import { executeBatch, executeBatchWithResults, queryAll } from "#db/client.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
@@ -75,22 +70,19 @@ export const getDueSquareLinkEnds = async (): Promise<DueSquareLinkEnd[]> => {
   }));
 };
 
-/** Arguments that stage a cancel handle once Square accepts a checkout. */
-type StageSquareLinkEndArgs = [
-  sessionId: string,
-  linkId: string,
-  linkEndsAt: string,
-];
-
 /** Statement that stages the cancel handle for a checkout once Square accepts
  * it. The first attempt lands at the window, so no claim can end a link the
  * buyer can still pay. A retried checkout is a new order, so no conflict can
  * name an existing row. */
 export const stageSquareLinkEndStatement = async (
-  ...[sessionId, linkId, linkEndsAt]: StageSquareLinkEndArgs
+  sessionId: string,
+  linkId: string,
+  linkEndsAt: string,
 ): Promise<SqlStatement> => {
-  const sessionIndex = await hmacHash(sessionId);
-  const sealedHandle = await encrypt(linkId);
+  const [sessionIndex, sealedHandle] = await Promise.all([
+    hmacHash(sessionId),
+    encrypt(linkId),
+  ]);
   const state = squareLinkEndMoveTo("unwritten", "checkout_created");
   return insertInto(tables.square_link_ends, {
     createdAt: nowIso(),
@@ -100,13 +92,6 @@ export const stageSquareLinkEndStatement = async (
     sessionIndex,
     state,
   });
-};
-
-/** Stage the cancel handle for a checkout once Square accepts it. */
-export const stageSquareLinkEnd = async (
-  ...args: StageSquareLinkEndArgs
-): Promise<void> => {
-  await execute(await stageSquareLinkEndStatement(...args));
 };
 
 /** Write a state and an attempt time to a row that is still as this worker
