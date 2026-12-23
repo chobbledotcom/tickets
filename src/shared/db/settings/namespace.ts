@@ -12,6 +12,7 @@ import {
   type StringSettingKey,
   snap,
 } from "#db/settings/snapshot.ts";
+import { memoizeLast } from "#shared/remembered.ts";
 
 /** Copy `props` onto `target`, so that a getter stays a getter. */
 export const withProperties = <T extends object, P extends object>(
@@ -36,7 +37,8 @@ type ParsedSpec<TValue> = {
 };
 
 /** One stored-setting getter. A plain read returns the field as its own
- *  type. {@link isSet} checks for a value. {@link parsed} parses a string. */
+ *  type. {@link isSet} checks for a value. {@link parsed} decodes a string
+ *  and memoizes by stored value. */
 type StoredSettingSpec =
   | keyof SettingsData
   | { isSet: StringSettingKey }
@@ -60,11 +62,18 @@ export const isSet = <K extends StringSettingKey>(key: K): { isSet: K } => ({
   isSet: key,
 });
 
-/** Mark a stored string setting as a parsed getter. */
+/** Mark a stored string setting as a memoized parsed getter. */
 export const parsed = <TValue>(
   key: PlainStringKey,
   parse: (stored: string) => TValue,
 ): { parsed: ParsedSpec<TValue> } => ({ parsed: { key, parse } });
+
+const readerFor = (spec: StoredSettingSpec): (() => unknown) => {
+  if (typeof spec === "string") return () => snap(spec);
+  if ("isSet" in spec) return () => snap(spec.isSet) !== "";
+  const decode = memoizeLast(spec.parsed.parse);
+  return () => decode(snap(spec.parsed.key));
+};
 
 /** Live getters for stored settings: one per name, built with defineProperty
  *  so a getter survives every later merge. */
@@ -75,11 +84,7 @@ export const snapGetters = <T extends Record<string, StoredSettingSpec>>(
   for (const [name, spec] of Object.entries(fields)) {
     Object.defineProperty(getters, name, {
       enumerable: true,
-      get: () => {
-        if (typeof spec === "string") return snap(spec);
-        if ("isSet" in spec) return snap(spec.isSet) !== "";
-        return spec.parsed.parse(snap(spec.parsed.key));
-      },
+      get: readerFor(spec),
     });
   }
   return getters;
