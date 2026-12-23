@@ -87,7 +87,7 @@ const loadPackageContext = async (
   const ticketListings = await buildTicketListingsWithGroupCapacity(
     loaded.listings,
   );
-  const sharedCtx = await getTicketContext(ticketListings, loaded.group);
+  const sharedCtx = await getTicketContext(ticketListings, loaded);
   const ctx: TicketCtx = {
     ...sharedCtx,
     listings: ticketListings,

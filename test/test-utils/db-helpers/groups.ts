@@ -1,7 +1,14 @@
+import { buildPagePackage } from "#booking/page-packages.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { getGroupById, getGroupPackagePrices, groups } from "#db/groups.ts";
+import {
+  getGroupById,
+  getGroupPackagePrices,
+  groups,
+  loadPackageMemberPricingByGroupIds,
+} from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
+import { requiredMapValue } from "#fp";
 import type { GroupInput } from "#shared/records/group-fields.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { Group, ListingWithCount } from "#types";
@@ -95,6 +102,20 @@ export const createHiddenPackageGroup = async (
     hidePackageListings: true,
   })) as Group;
 };
+
+const testPackagePrices = async (group: Group) =>
+  requiredMapValue(
+    await loadPackageMemberPricingByGroupIds([group.id]),
+    group.id,
+  );
+
+export const testBookingGroup = async (group: Group) => ({
+  group,
+  pricing: group.isPackage ? await testPackagePrices(group) : null,
+});
+
+export const testPagePackage = async (group: Group, listingIds: number[]) =>
+  buildPagePackage(group, listingIds, await testPackagePrices(group));
 
 /** A package group with one member listing. */
 export const createPackageWithMember = async (

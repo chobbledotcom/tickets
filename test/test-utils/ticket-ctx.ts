@@ -18,6 +18,7 @@ import {
 } from "#routes/public/ticket-submit/prepare.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { testBookingGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { Group, ListingWithCount } from "#types";
 
@@ -32,7 +33,10 @@ export const ticketContext = async (
     ),
   );
   return {
-    ...(await getTicketContext(listings, group)),
+    ...(await getTicketContext(
+      listings,
+      group && (await testBookingGroup(group)),
+    )),
     listings,
     slugs: listings.map((info) => info.listing.slug),
   };
