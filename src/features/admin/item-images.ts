@@ -14,6 +14,7 @@ import {
 } from "#routes/admin/route-tables.ts";
 import {
   type AuthPolicy,
+  type AuthSession,
   CONTENT_FORM,
   CONTENT_MULTIPART,
   formGuard,
@@ -152,7 +153,11 @@ const createItemImageHandlers = <T>(
         action(body, loaded, itemId),
       );
   const setItem = itemAction(
-    async (form: FormParams, item: T, itemId: number) => {
+    async (
+      { form, session }: { form: FormParams; session: AuthSession },
+      item: T,
+      itemId: number,
+    ) => {
       const selected = form.getPositiveIdArray("imageIds");
       if (!selected.ok)
         return redirect(
@@ -163,11 +168,20 @@ const createItemImageHandlers = <T>(
       const saved = await chooseItemImages(
         itemLinkTargets.of(config.itemType)(itemId),
         selected.value,
+        session.adminLevel,
       );
       if (!saved.ok) {
         return saved.error === "notFound"
           ? notFoundResponse()
-          : redirect(config.path(itemId), t("images.item.unavailable"), false);
+          : redirect(
+              config.path(itemId),
+              t(
+                saved.error === "unavailable"
+                  ? "images.item.unavailable"
+                  : saved.error,
+              ),
+              false,
+            );
       }
       await logActivity(
         `Images updated for ${config.itemType} '${config.nameOf(item)}'`,
@@ -194,7 +208,8 @@ const createItemImageHandlers = <T>(
     },
   );
   const set = itemHandler(formGuard(config.auth?.form ?? CONTENT_FORM))(
-    async (item, _session, form, _request, { id }) => setItem(form, item, id),
+    async (item, session, form, _request, { id }) =>
+      setItem({ form, session }, item, id),
   );
   const upload: RouteHandlerFn = (request, { id }) =>
     withAuth(

@@ -131,7 +131,7 @@ const facts = once(() =>
         });
         await settings.loadKeys([CONFIG_KEYS.PUBLIC_KEY]);
         requireSuccess(
-          await chooseItemImages(target, [image.id]),
+          await chooseItemImages(target, [image.id], "owner"),
           `The model cannot add an image to ${kind}`,
         );
         requireValue(
@@ -142,7 +142,7 @@ const facts = once(() =>
           await remove(retired.id),
           `The model cannot delete ${kind}`,
         );
-        const laterImage = await chooseItemImages(target, [image.id]);
+        const laterImage = await chooseItemImages(target, [image.id], "owner");
         const laterNote = await createOwnerNote(target, "After delete");
         return {
           changed: chosen.length !== 1 || chosen[0] !== option.id,
