@@ -17,7 +17,8 @@ export type AggregateRecalculation<F extends string> = Record<
  * needs: write the numbers the operator typed, and rebuild chosen columns from
  * the rows they count. */
 export type AggregateRepairs<F extends string> = {
-  reset: (entityId: number, fields: readonly F[]) => Promise<void>;
+  /** The number of rows that the reset changed. */
+  reset: (entityId: number, fields: readonly F[]) => Promise<number>;
   update: (
     entityId: number,
     values: AggregateValues<F>,
@@ -44,20 +45,23 @@ export const aggregateRepairs = <
     entityId: number,
     changes: Readonly<Record<string, number | SqlStatement>>,
     tx?: TxScope,
-  ): Promise<void> => {
+  ): Promise<number> => {
     const stmt = update(table, changes as Changes<Name>).where(
       rowsWith(table, "id" as ColumnName<Name>, entityId),
     );
-    await (tx ? tx.execute(stmt) : execute(stmt));
+    const result = await (tx ? tx.execute(stmt) : execute(stmt));
+    return result.rowsAffected;
   };
   return {
     reset: async (entityId, fields) => {
-      if (fields.length === 0) return;
-      await write(
+      if (fields.length === 0) return 0;
+      return write(
         entityId,
         Object.fromEntries(fields.map((field) => [field, recount[field]])),
       );
     },
-    update: (entityId, values, tx) => write(entityId, values, tx),
+    update: async (entityId, values, tx) => {
+      await write(entityId, values, tx);
+    },
   };
 };

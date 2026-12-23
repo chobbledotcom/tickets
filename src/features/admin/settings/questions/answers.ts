@@ -11,7 +11,7 @@ import {
   type AnswerAggregateValues,
   answerAggregates,
   answerEditPart,
-  getAnswerAggregateRecalculation,
+  getAnswerAggregateRecalculationOrNull,
   setAnswerModifier,
 } from "#db/questions/aggregates.ts";
 import { deleteAnswer } from "#db/questions/delete.ts";
@@ -135,7 +135,7 @@ type AnswerContext = { answer: Answer; question: QuestionWithAnswers };
  * freshly-snapshotted stored vs attendee-answer values. */
 const renderAnswerRecalculatePage = createRecalculatePageRenderer(
   ({ answer }: AnswerContext) =>
-    runWithPrimaryReads(() => getAnswerAggregateRecalculation(answer.id)),
+    runWithPrimaryReads(() => getAnswerAggregateRecalculationOrNull(answer.id)),
   aggregateRecalculatePage("answer"),
 );
 
