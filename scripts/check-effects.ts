@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-read=deno.json,src
+#!/usr/bin/env -S deno run --allow-read=deno.json,src --allow-env --allow-sys --allow-ffi
 /** Check the pure core against the effect table: every module that carries
  * the `// effects: pure` line must hold no import path — static or dynamic — to a module
  * that opens the database, the network, or the wall clock.
