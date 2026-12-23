@@ -78,7 +78,7 @@ const loadOrderPools = async (
     involved,
     date,
     widestSpanDays,
-    catalog,
+    catalog.groups,
   );
   const dateless = involved.filter(
     (listing) => !judgedByDay(listing, snapshot),

@@ -193,18 +193,13 @@ export const loadDiscovery = async (
       (parentId) => !parentReachesMinimum(listingById.get(parentId)),
     ),
   );
-  return {
-    all,
-    childrenByParent,
-    classification: {
-      addOnChildIds,
-      childIds,
-      nonStandaloneChildIds,
-      soldOutParentIds,
-    },
-    membership,
-    stock,
+  const classification: DiscoveryClassification = {
+    addOnChildIds,
+    childIds,
+    nonStandaloneChildIds,
+    soldOutParentIds,
   };
+  return { all, childrenByParent, classification, membership, stock };
 };
 
 /** Only cards with a standalone path can start an order or appear in the API. */

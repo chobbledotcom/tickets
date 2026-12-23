@@ -13,6 +13,10 @@ import {
   type OptionVerdict,
   widestAlternative,
 } from "#booking/option-demand.ts";
+import {
+  type GroupCapacityInfo,
+  groupCapacityInfo,
+} from "#booking/package-cap.ts";
 import { packageMemberMaps } from "#db/groups/statements.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { requiredMapValue } from "#fp";
@@ -43,8 +47,7 @@ type OrderPackage = {
  * date) — see {@link judgeOrderOptions}. */
 export type OrderCatalog = {
   gallery: Awaited<ReturnType<typeof loadPackageCatalog>>["gallery"];
-  groupIdsByListingId: ReadonlyMap<number, number[]>;
-  groupRemainingByGroupId: ReadonlyMap<number, number>;
+  groups: GroupCapacityInfo;
   /** The children the options' folded demand draws from. */
   childListings: ListingWithCount[];
   childrenByParentId: ChildrenByParentId;
@@ -172,8 +175,7 @@ export const loadOrderCatalog = async (request: {
     childListings: allChildListings(childrenByParentId),
     childrenByParentId,
     gallery,
-    groupIdsByListingId: capacity.groupIdsByListingId,
-    groupRemainingByGroupId: orderRemaining,
+    groups: groupCapacityInfo(orderRemaining, capacity.groupIdsByListingId),
     holidays,
     packages,
     parentInfoById: new Map(

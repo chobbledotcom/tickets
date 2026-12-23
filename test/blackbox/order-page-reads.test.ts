@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { addDays } from "#shared/dates.ts";
 import { assignListing, topLevel } from "#test/blackbox/categories/support.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
 import {
@@ -97,6 +98,39 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
         label: "Remove East hall to add",
         state: "blocked",
       },
+    });
+  });
+
+  it("keeps a daily package on sale after its pool fills on one date", async () => {
+    const pool = await createTestGroup({
+      isPackage: true,
+      maxAttendees: 1,
+      name: "Lake pass",
+    });
+    const boat = await createDailyTestListing({
+      groupId: pool.id,
+      maxAttendees: 5,
+      name: "Boat hire",
+    });
+    const full = orderDate();
+    await bookUnits(boat.id, 1, full);
+
+    await assertPublicHtml("/order", `name="select_package_${pool.id}"`);
+    const packageState = async (query: string) => {
+      const { states } = await fetchAvailability(query);
+      return states[`package:${pool.id}`];
+    };
+    expect(await packageState("")).toEqual({
+      label: "Pick a date to see availability",
+      state: "needs_date",
+    });
+    expect(await packageState(`start_date=${full}`)).toEqual({
+      label: "Sold Out",
+      state: "unavailable",
+    });
+    expect(await packageState(`start_date=${addDays(full, 1)}`)).toEqual({
+      label: "",
+      state: "available",
     });
   });
 
