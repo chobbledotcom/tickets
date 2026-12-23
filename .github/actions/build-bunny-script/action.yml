@@ -1,5 +1,5 @@
 name: Build Bunny edge script
-description: Set up devenv, install dependencies, and build the Bunny Edge script bundle.
+description: Set up Deno, install dependencies, and build the Bunny Edge script bundle.
 inputs:
   build_commit:
     description: Commit SHA to embed in the build.
@@ -35,10 +35,8 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Set up devenv
-      uses: $/.github/actions/setup-devenv
-      with:
-        profile: ci
+    - name: Set up Deno
+      uses: $/.github/actions/setup-deno
 
     # The app links only the videos a publish run already made current. The
     # resolve step reads those pointers, so a deploy needs no browser and no
@@ -46,14 +44,14 @@ runs:
     - name: Resolve guide videos
       id: guides
       if: ${{ inputs.resolve_guide_videos == 'true' }}
-      shell: devenv --profile ci shell bash -- -e {0}
+      shell: bash
       env:
         CDN_URL: ${{ inputs.cdn_url }}
       run: deno task guide:resolve
 
     - name: Build edge script
       id: build-tag
-      shell: devenv --profile ci shell bash -- -e {0}
+      shell: bash
       run: |
         deno task build:edge
         # The build wrote .build-tag so the release workflow can tag the same

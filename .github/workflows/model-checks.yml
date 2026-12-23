@@ -1,13 +1,13 @@
 name: Model checks
 
-# A cached model check is a recorded verdict for the same inputs. This suite
-# deliberately restores no pass cache, so it finds a change to the checker,
-# the runner environment, or the machine. It does not gate merges. Each model
-# runs as its own job on its own runner, and the jobs run in parallel.
-# A passing job saves its passes, and the pull request workflow restores them.
-# A cache that a branch saves is not visible to other branches, but a cache
-# that the default branch saves is.
+# A cached model check is a recorded verdict for the same inputs. The nightly
+# and manual runs restore no pass cache, so they find a change to the checker,
+# the runner environment, or the machine. A push to main refreshes only the
+# uncached models and merges them into the shared pass cache so pull requests
+# stop re-running stale models until the next night.
 on:
+  push:
+    branches: [main]
   schedule:
     # Nightly at 04:11 UTC. The off-the-hour minute is not a peak for
     # scheduled runs.
@@ -17,18 +17,21 @@ on:
 permissions:
   contents: read
 
-# The plan job runs in the ci devenv profile. The model jobs install their
-# tools with scripts/ci/setup-model-tools.sh, because the devenv setup takes
-# longer than most checks.
+concurrency:
+  group: model-checks-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     timeout-minutes: 30
-    defaults:
-      run:
-        shell: devenv --profile ci shell bash -- -e {0}
     outputs:
       models: ${{ steps.list.outputs.models }}
+      has_models: ${{ steps.list.outputs.has_models }}
 
     steps:
       - name: Checkout repository
@@ -36,26 +39,45 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up devenv
-        uses: $/.github/actions/setup-devenv
+      - name: Set up Deno
+        uses: $/.github/actions/setup-deno
+
+      - name: Restore the shared model passes
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/cache/restore@v4.3.0
         with:
-          profile: ci
+          path: .verify-models-passes
+          key: verify-models-all-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            verify-models-all-${{ runner.os }}-
 
       # The registry is the one list of models, so a new model gets a job
-      # without a workflow edit.
-      - name: List the registered models
+      # without a workflow edit. A push to main checks only cache misses;
+      # nightly and manual runs check every model without a cache.
+      - name: List the models to check
         id: list
-        run: echo "models=$(deno task --quiet verify:models --list)" >> "$GITHUB_OUTPUT"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ]; then
+            models=$(deno task --quiet verify:models --plan)
+          else
+            models=$(deno task --quiet verify:models --list)
+          fi
+          echo "models=$models" >> "$GITHUB_OUTPUT"
+          if [ "$models" = "[]" ]; then
+            echo "has_models=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_models=true" >> "$GITHUB_OUTPUT"
+          fi
 
   model-checks:
     needs: plan
+    if: ${{ needs.plan.outputs.has_models == 'true' }}
     name: model-checks (${{ matrix.model }})
     runs-on: ${{ vars[matrix.runner] || 'ubuntu-latest' }}
     # A wedged checker must fail loudly, so the job has a hard limit.
     timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
     strategy:
       # One failed model must not hide the verdict of the others.
       fail-fast: false
@@ -72,21 +94,64 @@ jobs:
       - name: Set up model tools
         uses: $/.github/actions/setup-model-tools
 
-      # The runner reads .verify-models-passes. A restored cache would hide
-      # exactly the environment change this job exists to find.
+      # Nightly and manual runs must start with an empty pass cache so they
+      # catch environment changes.
       - name: Assert the pass cache is empty
+        if: ${{ github.event_name != 'push' }}
         run: test ! -e .verify-models-passes
 
-      # The key never matches an earlier entry, so nothing restores. The post
-      # step saves the passes under a key that the pull request restore keys
-      # match.
-      - name: Save the model passes
-        uses: actions/cache@v4.3.0
+      - name: Restore the shared model passes
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/cache/restore@v4.3.0
         with:
           path: .verify-models-passes
-          key: verify-models-${{ runner.os }}-${{ matrix.model }}-nightly-${{ github.run_id }}
+          key: verify-models-all-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            verify-models-all-${{ runner.os }}-
 
       - name: Run the model checks
         env:
           MODEL: ${{ matrix.model }}
         run: deno task verify:models --model "$MODEL"
+
+      - name: Upload model passes
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: model-passes-${{ matrix.model }}
+          path: .verify-models-passes
+          retention-days: 1
+          if-no-files-found: error
+
+  save-passes:
+    needs: [plan, model-checks]
+    if: ${{ needs.plan.outputs.has_models == 'true' && needs.model-checks.result == 'success' }}
+    runs-on: ${{ vars.RUNNER_2 || 'ubuntu-latest' }}
+    timeout-minutes: 10
+
+    steps:
+      - name: Restore existing shared model passes
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/cache/restore@v4.3.0
+        with:
+          path: .verify-models-passes
+          key: verify-models-all-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            verify-models-all-${{ runner.os }}-
+
+      - name: Download model passes
+        uses: actions/download-artifact@v4.3.0
+        with:
+          pattern: model-passes-*
+          path: downloaded-passes
+          merge-multiple: true
+
+      - name: Merge model passes
+        run: |
+          mkdir -p .verify-models-passes
+          cp -f downloaded-passes/* .verify-models-passes/
+
+      - name: Save the shared model passes
+        uses: actions/cache/save@v4.3.0
+        with:
+          path: .verify-models-passes
+          key: verify-models-all-${{ runner.os }}-${{ github.event_name }}-${{ github.run_id }}

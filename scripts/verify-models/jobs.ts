@@ -25,6 +25,10 @@ export type ModelCheck = CheckInput &
 /** The checker command. */
 export const CHECKER = "apalache-mc";
 
+/** The pinned Apalache release version. Held in sync with devenv.nix by
+ *  test/scripts/ci/setup-model-tools.test.ts. */
+export const APALACHE_VERSION = "0.62.1";
+
 /** Each producer needs its own garbage collector flag. */
 export const prepareArgs = (module: string, work: string): string[] => [
   "run",

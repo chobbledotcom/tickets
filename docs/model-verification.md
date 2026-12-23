@@ -246,10 +246,14 @@ At the limit, the runner sends a stop signal. It allows five seconds for exit,
 then sends a forced stop signal and allows five more seconds for exit.
 A timeout is a failure, even if the output contains a counterexample.
 The error retains the command output and names the work directory.
-The pull request workflow runs one `model-checks` job for each model, with a
-30-minute limit. A `model-plan` job lists the models
-from the registry. The required `checks` job runs last. It fails unless the
-`static` job and every model job passed.
+The pull request workflow uses a `model-plan` job to restore the shared pass
+cache and run `deno task --quiet verify:models --plan`. That command prepares
+every model and prints only the models with a cache miss. The `model-checks`
+job runs only for those models, with a 30-minute limit. When every check hits
+the cache, `model-checks` skips and zero model runners start. The required
+`checks` job runs last. It fails unless `static` and `model-plan` passed, and
+`model-checks` either passed or skipped because `model-plan` found no uncached
+model.
 Each model job reads its runner from the Actions variable that `scripts/verify-models/runners.ts` names.
 When that variable is unset, the job runs on `ubuntu-latest`.
 A model that the file does not name uses `RUNNER_2`.
@@ -272,14 +276,16 @@ The runner still plans both proof obligations and every declared negative contro
 
 The `Model checks` workflow runs the same task each night and restores no pass cache.
 It finds a change to the checker environment or the machine.
-It saves the passes of each model that passes, under a key that the pull request
-workflow restores. A cache that a branch saves is not visible to other branches.
-A cache that the default branch saves is visible to all branches and to the merge queue.
+A push to `main` restores the shared pass cache and runs only uncached models.
+Each passing `model-checks` job uploads its passes as an artifact. The
+`save-passes` job merges those passes into the shared pass cache on `main`,
+which every branch and the merge queue restore.
 A new branch and a merge queue run therefore skip every model that has the same inputs as `main`.
-A plan job runs `deno task verify:models --list`, which prints the model names
-as JSON. The workflow starts one job for each name. Each job runs on its own
-runner and runs `deno task verify:models --model <name>`. The jobs run in
-parallel, and one failed model does not stop the others.
+The `plan` job runs `deno task verify:models --list` on nightly and manual runs,
+or `deno task verify:models --plan` on pushes to `main`. The workflow starts
+one job for each listed model. Each job runs on its own runner and runs
+`deno task verify:models --model <name>`. The jobs run in parallel, and one
+failed model does not stop the others.
 
 If a check fails, the runner stops new work and awaits the active processes.
 It propagates the failure and retains the input and checker artifacts.

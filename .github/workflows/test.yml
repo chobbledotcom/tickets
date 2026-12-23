@@ -13,19 +13,19 @@ name: Test
 # the three names, and `deno task check:required-checks` fails when this
 # ruleset and the manifest disagree (issue #2671).
 on:
-  push:
-    branches-ignore: [main, "gh-readonly-queue/**"]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
 
 env:
   STRIPE_MOCK_VERSION: "0.188.0"
 
-# One run for each branch. A new push cancels the older run of the same branch,
-# because the older run tests a commit that is out of date. A merge queue run
-# never cancels: the queue needs every entry to finish and report.
+# One run for each pull request ref. A new commit cancels the older run of the
+# same branch, because the older run tests a commit that is out of date. A merge
+# queue run never cancels: the queue needs every entry to finish and report.
 concurrency:
   group: test-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Both jobs only read the checkout. Caching and artifact upload use the Actions
 # runtime token, not this one. The required-checks gate reads the branch
@@ -34,14 +34,12 @@ concurrency:
 permissions:
   contents: read
 
-# The default shell enters the `ci` devenv profile evaluated by setup-devenv
-# (used by `static`, while `browser-contracts` uses `browser`). Jobs that need
-# only Deno (`test-shards`, `test`, `specs`, `model-plan`) or model tools
-# (`model-checks`) override `shell: bash` and use `setup-deno` or
-# `setup-model-tools` instead.
+# Most jobs need only Deno (and Biome in `static`), so the default shell is
+# bash and jobs use `setup-deno` or `setup-model-tools`. `browser-contracts`
+# overrides this to enter the `browser` devenv profile for Chromium.
 defaults:
   run:
-    shell: devenv --profile ci shell bash -- -e {0}
+    shell: bash
 
 # The jobs run side by side. The static checks, the model checks, and the
 # suite mirror `getSteps()` in scripts/precommit/steps.ts; the suite holds both
@@ -57,6 +55,7 @@ defaults:
 # shards (issues #2761 and #3424). The lockfile job checks the action pins.
 jobs:
   static:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     timeout-minutes: 30
 
@@ -69,10 +68,10 @@ jobs:
           # needs the branch's history.
           fetch-depth: 0
 
-      - name: Set up devenv
-        uses: $/.github/actions/setup-devenv
+      - name: Set up Deno and Biome
+        uses: $/.github/actions/setup-deno
         with:
-          profile: ci
+          install_biome: "true"
 
       # Each check is its own step so a failure is attributed individually in
       # the Actions UI.
@@ -166,8 +165,8 @@ jobs:
         run: deno task build:edge
 
   typecheck-cost:
-    if: github.event_name == 'push'
-    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    runs-on: ${{ vars.RUNNER_2 || 'ubuntu-latest' }}
     timeout-minutes: 15
     continue-on-error: true
     steps:
@@ -177,22 +176,19 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Set up devenv
-        uses: $/.github/actions/setup-devenv
-        with:
-          profile: ci
+      - name: Set up Deno
+        uses: $/.github/actions/setup-deno
 
       - name: Compare compiler statistics with the merge base
         run: deno task typecheck:cost >> "$GITHUB_STEP_SUMMARY"
 
   model-plan:
-    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
     outputs:
       models: ${{ steps.list.outputs.models }}
+      has_models: ${{ steps.list.outputs.has_models }}
 
     steps:
       - name: Checkout repository
@@ -203,25 +199,40 @@ jobs:
       - name: Set up Deno
         uses: $/.github/actions/setup-deno
 
-      # The registry is the one list of models, so a new model gets a job
-      # without a workflow edit.
-      - name: List the registered models
+      # A combined pass cache from main lets this single job skip every model
+      # whose generated inputs match an earlier pass.
+      - name: Restore the shared model passes
+        uses: actions/cache/restore@v4.3.0
+        with:
+          path: .verify-models-passes
+          key: verify-models-all-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            verify-models-all-${{ runner.os }}-
+
+      # The registry is the one list of models, so a new model gets checked
+      # without a workflow edit. Only models with a cache miss fan out.
+      - name: List the uncached models
         id: list
-        run: echo "models=$(deno task --quiet verify:models --list)" >> "$GITHUB_OUTPUT"
+        run: |
+          models=$(deno task --quiet verify:models --plan)
+          echo "models=$models" >> "$GITHUB_OUTPUT"
+          if [ "$models" = "[]" ]; then
+            echo "has_models=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_models=true" >> "$GITHUB_OUTPUT"
+          fi
 
   model-checks:
     needs: model-plan
+    if: ${{ needs.model-plan.outputs.has_models == 'true' }}
     name: model-checks (${{ matrix.model }})
     runs-on: ${{ vars[matrix.runner] || 'ubuntu-latest' }}
     # A wedged checker must fail loudly, so the job has a hard limit.
     timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
     strategy:
       # One failed model must not hide the verdict of the others.
       fail-fast: false
-      # The plan job lists each model with its runner.
+      # The plan job lists each uncached model with its runner.
       matrix:
         include: ${{ fromJSON(needs.model-plan.outputs.models) }}
 
@@ -234,7 +245,18 @@ jobs:
       - name: Set up model tools
         uses: $/.github/actions/setup-model-tools
 
-      # A pass names its inputs, so a restored pass is safe.
+      # Restore the shared passes from main so checks within a partially
+      # dirty model skip work that already passed.
+      - name: Restore the shared model passes
+        uses: actions/cache/restore@v4.3.0
+        with:
+          path: .verify-models-passes
+          key: verify-models-all-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            verify-models-all-${{ runner.os }}-
+
+      # A pass names its inputs, so a restored per-model branch pass is safe
+      # across pushes on a model-editing branch.
       - name: Restore the model passes
         uses: actions/cache@v4.3.0
         with:
@@ -248,42 +270,50 @@ jobs:
           MODEL: ${{ matrix.model }}
         run: deno task verify:models --model "$MODEL"
 
-  # The required status check. A skipped or cancelled job is not a pass, so
-  # this job runs on every outcome and reads each result.
+  # The required status check. A skipped or cancelled job is not a pass, except
+  # that `model-checks` skips when `model-plan` reports zero uncached models.
   checks:
     needs: [static, model-plan, model-checks]
-    if: ${{ always() }}
+    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    defaults:
-      run:
-        shell: bash
 
     steps:
       - name: Require every check job to pass
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          STATIC_RESULT: ${{ needs.static.result }}
+          PLAN_RESULT: ${{ needs.model-plan.result }}
+          MODELS_RESULT: ${{ needs.model-checks.result }}
+          HAS_MODELS: ${{ needs.model-plan.outputs.has_models }}
         run: |
-          for result in $RESULTS; do
-            if [ "$result" != success ]; then
-              echo "::error::A check job finished with the result $result."
-              exit 1
-            fi
-          done
+          if [ "$STATIC_RESULT" != success ]; then
+            echo "::error::static finished with the result $STATIC_RESULT."
+            exit 1
+          fi
+          if [ "$PLAN_RESULT" != success ]; then
+            echo "::error::model-plan finished with the result $PLAN_RESULT."
+            exit 1
+          fi
+          if [ "$MODELS_RESULT" = success ]; then
+            exit 0
+          fi
+          if [ "$HAS_MODELS" = false ] && [ "$MODELS_RESULT" = skipped ]; then
+            exit 0
+          fi
+          echo "::error::model-checks finished with the result $MODELS_RESULT (has_models=$HAS_MODELS)."
+          exit 1
 
   test-shards:
-    name: test (${{ matrix.shard }}/4)
-    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    name: test (${{ matrix.shard }}/2)
+    runs-on: ${{ vars.RUNNER_8 || 'ubuntu-latest' }}
     # A wedged test can hold a runner for hours with no failure text (issue
     # #2225), so each shard gives up loudly instead.
     timeout-minutes: 15
-    defaults:
-      run:
-        shell: bash
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
 
     steps:
       - name: Checkout repository
@@ -311,11 +341,12 @@ jobs:
       - name: Test with coverage
         env:
           DB_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+          DENO_JOBS: ${{ vars.RUNNER_8 && '8' || '4' }}
         # The parallel `specs` job runs every Cucumber journey with coverage
         # and uploads its profiles separately. Each shard collects raw V8
         # coverage profiles for the `test` gate job to merge with
         # `deno coverage`.
-        run: deno task test:coverage --skip-specs --skip-coverage-check --shard "${{ matrix.shard }}/4"
+        run: deno task test:coverage --skip-specs --skip-coverage-check --shard "${{ matrix.shard }}/2"
 
       - name: Pack shard coverage
         run: tar -czf "coverage-shard-${{ matrix.shard }}.tar.gz" -C coverage .
@@ -332,12 +363,9 @@ jobs:
   # 100% line and branch coverage across the whole suite.
   test:
     needs: [test-shards, specs]
-    if: ${{ always() }}
+    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    defaults:
-      run:
-        shell: bash
 
     steps:
       - name: Require every test shard and spec run to pass
@@ -373,7 +401,7 @@ jobs:
 
       - name: Unpack shard and spec coverage
         run: |
-          for shard in 1 2 3 4; do
+          for shard in 1 2; do
             mkdir -p "coverage/shard-$shard"
             tar -xzf "coverage-shards/coverage-shard-$shard/coverage-shard-$shard.tar.gz" -C "coverage/shard-$shard"
           done
@@ -395,12 +423,14 @@ jobs:
         with:
           name: coverage-report
           path: coverage/html/
+          retention-days: 1
 
   # The served-page browser contracts need Chromium, and no other job runs
   # `test:screenshot-contract`. This is the one place a broken or flaky
   # journey on a served page goes red (issue #2743).
   browser-contracts:
-    runs-on: ${{ vars.RUNNER_8 || 'ubuntu-latest' }}
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     timeout-minutes: 20
 
     # The browser profile carries Chromium, whose path the contracts read
@@ -433,14 +463,12 @@ jobs:
         run: deno task test:screenshot-contract
 
   specs:
-    runs-on: ${{ vars.RUNNER_8 || 'ubuntu-latest' }}
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     # The whole journey suite runs in seconds on a developer machine. A wedged
     # scenario can hold a runner for hours with no failure text (issue #2225),
     # so the job gives up loudly instead.
     timeout-minutes: 10
-    defaults:
-      run:
-        shell: bash
 
     steps:
       - name: Checkout repository
@@ -487,10 +515,8 @@ jobs:
   # commit is still in upstream history. The job uses bash, not devenv, so a
   # stale or corrupt lockfile fails in seconds without any setup.
   lockfile:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        shell: bash
 
     steps:
       - name: Checkout repository

@@ -7,6 +7,10 @@ import {
   workflowJobBody,
 } from "./test-workflow.ts";
 
+/** A GitHub expression, built without a template placeholder in the source. */
+const githubValue = (expression: string): string =>
+  ["$", "{{ ", expression, " }}"].join("");
+
 /** The `on:` block, which ends at the next top-level key. */
 const triggers = (workflow: string): string => {
   const start = workflow.indexOf("\non:\n");
@@ -17,14 +21,19 @@ const triggers = (workflow: string): string => {
 };
 
 describe("Test workflow triggers", () => {
-  it("does not run the suite twice on a merge queue branch", async () => {
-    // A queue branch arrives as a push, so without this the suite runs once
-    // for `push` and again for `merge_group`. A stalled duplicate once timed
-    // the queue out an hour after the real run had passed.
+  it("runs on non-draft pull requests and never duplicates on push", async () => {
+    const onBlock = triggers(await readTestWorkflow());
+    expectIncludesAll(onBlock, [
+      "pull_request:",
+      "types: [opened, synchronize, reopened, ready_for_review]",
+    ]);
     assertStringIncludes(
-      triggers(await readTestWorkflow()),
-      'branches-ignore: [main, "gh-readonly-queue/**"]',
+      workflowJobBody(await readTestWorkflow(), "static"),
+      `if: ${githubValue("github.event_name != 'pull_request' || !github.event.pull_request.draft")}`,
     );
+    if (onBlock.includes("push:")) {
+      throw new Error("test.yml must trigger on pull_request instead of push");
+    }
   });
 
   it("still reports on a merge queue branch", async () => {
@@ -35,12 +44,27 @@ describe("Test workflow triggers", () => {
     assertStringIncludes(triggers(await readTestWorkflow()), "merge_group:");
   });
 
-  it("still runs on every branch a person pushes", async () => {
-    assertStringIncludes(triggers(await readTestWorkflow()), "push:");
+  it("skips model-checks only when model-plan reports no uncached models", async () => {
+    const workflow = await readTestWorkflow();
+    expectIncludesAll(workflowJobBody(workflow, "model-plan"), [
+      "verify:models --plan",
+      "has_models:",
+    ]);
+    expectIncludesAll(workflowJobBody(workflow, "model-checks"), [
+      `if: ${githubValue("needs.model-plan.outputs.has_models == 'true'")}`,
+    ]);
+    expectIncludesAll(workflowJobBody(workflow, "checks"), [
+      `HAS_MODELS: ${githubValue("needs.model-plan.outputs.has_models")}`,
+      'if [ "$HAS_MODELS" = false ] && [ "$MODELS_RESULT" = skipped ]; then',
+    ]);
   });
 
-  it("merges Cucumber spec coverage into the test gate job", async () => {
+  it("runs two test shards and merges Cucumber spec coverage into the test gate job", async () => {
     const workflow = await readTestWorkflow();
+    expectIncludesAll(workflowJobBody(workflow, "test-shards"), [
+      "shard: [1, 2]",
+      `--shard "${githubValue("matrix.shard")}/2"`,
+    ]);
     expectIncludesAll(workflowJobBody(workflow, "specs"), [
       "run: deno task specs --coverage",
       "run: tar -czf coverage-specs.tar.gz -C coverage .",
@@ -53,6 +77,7 @@ describe("Test workflow triggers", () => {
       "path: coverage-specs",
       "tar -xzf coverage-specs/coverage-specs.tar.gz -C coverage",
       "needs.test-shards.result == 'success' && needs.specs.result == 'success'",
+      "for shard in 1 2; do",
     ]);
   });
 });
