@@ -26,6 +26,7 @@ import {
 } from "#routes/admin/route-tables.ts";
 import { formPolicyFor } from "#routes/auth.ts";
 import { redirect } from "#routes/response.ts";
+import { featureRoutes } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
@@ -464,7 +465,6 @@ export const adminHandlers = defineAdminRoutes({
       get: handleAdminResendNotificationGet,
       post: handleResendNotification,
     },
-    attendeeStock: { post: handleReservation },
     attendees: { get: handleAttendeesListGet },
     attendeesCsv: { get: handleAttendeesCsvExport },
     listingAttendeeAdd: { post: handleAddAttendee },
@@ -475,4 +475,10 @@ export const adminHandlers = defineAdminRoutes({
     },
     listingAttendeeDeleteIncomplete: { post: handleDeleteIncomplete },
   }),
+  ...featureRoutes(
+    "warehouse",
+    destinationRoutes({
+      attendeeStock: { post: handleReservation },
+    }),
+  ),
 });

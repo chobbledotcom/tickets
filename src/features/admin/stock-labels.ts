@@ -7,8 +7,8 @@ import {
   defineAdminRoutes,
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
-import { warehousePageGuard } from "#routes/admin/stock-scanner.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
+import { featureRoutes, pageGuardRun } from "#routes/route-gates.ts";
 import {
   DEFAULT_LABEL_PRESET,
   STOCK_LABEL_PRESETS,
@@ -25,9 +25,8 @@ const EMPTY_SHEET: StockLabelPage = {
   total: 0,
 };
 
-const handleStockLabelsGet = warehousePageGuard(
-  "stockLabels",
-  async (request, session) => {
+const handleStockLabelsGet = (request: Request) =>
+  pageGuardRun("stockLabels", request, async (session) => {
     const params = new URL(request.url).searchParams;
     const loaded = await loadStockLabelsForParams(params);
     if (!loaded.ok) {
@@ -50,11 +49,12 @@ const handleStockLabelsGet = warehousePageGuard(
         sheet: loaded.value,
       }),
     );
-  },
-);
+  });
 
-export const adminHandlers = defineAdminRoutes({
+const stockLabelRoutes = defineAdminRoutes({
   ...destinationRoutes({
     stockLabels: { get: handleStockLabelsGet },
   }),
 });
+
+export const adminHandlers = featureRoutes("warehouse", stockLabelRoutes);

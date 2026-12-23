@@ -9,9 +9,8 @@
 import { settingsRead } from "#db/settings/read.ts";
 import { agentUsers } from "#db/user-agents.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
-import { pageGuardRun } from "#routes/route-gates.ts";
+import { htmlResponse } from "#routes/response.ts";
+import { authPageAt, featureRoutes } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
@@ -61,28 +60,11 @@ const pages = recordPages(logisticsAgentRecord, {
   updateSavePath: (id) => adminPath("logisticsAgent", { id }),
 });
 
-const logisticsTabGet =
-  (
-    path: string,
-    render: (
-      session: Parameters<typeof adminLogisticsAgentsPage>[0],
-    ) => Promise<string> | string,
-  ) =>
-  (request: Request): Promise<Response> =>
-    pageGuardRun(path, request, async (session) => {
-      if (!settingsRead.features.logistics) return notFoundResponse();
-      applyFlash(request);
-      return htmlResponse(await render(session));
-    });
-
-const handleLogisticsAgentsGet = logisticsTabGet(
-  LOGISTICS_PATH,
-  async (session) =>
-    adminLogisticsAgentsPage(session, await logisticsAgentRecord.getAll()),
+const handleLogisticsAgentsGet = authPageAt(LOGISTICS_PATH)(async (session) =>
+  adminLogisticsAgentsPage(session, await logisticsAgentRecord.getAll()),
 );
 
-const handleLogisticsRunSheetGet = logisticsTabGet(
-  LOGISTICS_RUN_SHEET_PATH,
+const handleLogisticsRunSheetGet = authPageAt(LOGISTICS_RUN_SHEET_PATH)(
   (session) =>
     adminLogisticsRunSheetPage(session, settingsRead.theme, {
       logisticsRunSheetBody: settingsRead.logisticsRunSheetBody,
@@ -93,6 +75,8 @@ const handleLogisticsRunSheetGet = logisticsTabGet(
 /** Logistics settings and agent routes. */
 export const adminHandlers = defineAdminRoutes({
   ...recordRoutes(logisticsAgentRecord, pages, logisticsAgentPage),
-  "GET /admin/logistics": handleLogisticsAgentsGet,
-  "GET /admin/logistics/run-sheet": handleLogisticsRunSheetGet,
+  ...featureRoutes("logistics", {
+    "GET /admin/logistics": handleLogisticsAgentsGet,
+    "GET /admin/logistics/run-sheet": handleLogisticsRunSheetGet,
+  }),
 });

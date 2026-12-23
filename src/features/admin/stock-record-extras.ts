@@ -10,8 +10,8 @@ import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { destinationRoutes } from "#routes/admin/route-tables.ts";
 import { STAFF_FORM, STAFF_MULTIPART } from "#routes/auth.ts";
 import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
-import { notFoundResponse, redirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
+import { redirect } from "#routes/response.ts";
+import { featureRoutes, formGuardAt } from "#routes/route-gates.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -95,7 +95,6 @@ export const stockRecordExtras = <
   const attributesPost = createIdEntityHandler(load)(
     formGuardAt(attributeDestination),
   )(async (row, _session, form) => {
-    if (!settingsRead.features.attributes) return notFoundResponse();
     const path = `${meta.basePath}/${row.id}/attributes`;
     const submitted = form.getPositiveIdArray("optionIds");
     if (!submitted.ok)
@@ -118,9 +117,12 @@ export const stockRecordExtras = <
       load,
       nameOf: (row: Row) => row.name,
     }),
-    ...destinationRoutes({
-      [attributeDestination]: { post: attributesPost },
-    }),
+    ...featureRoutes(
+      "attributes",
+      destinationRoutes({
+        [attributeDestination]: { post: attributesPost },
+      }),
+    ),
   };
 
   return {
