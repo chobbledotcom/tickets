@@ -8,6 +8,7 @@ import {
   destinationRoutes,
   recordRoutes,
 } from "#routes/admin/route-tables.ts";
+import { featureRoutes } from "#routes/route-gates.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { stockPoolRecord } from "#shared/records/stock-pools.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
@@ -48,10 +49,12 @@ const pages = recordPages(stockPoolRecord, {
   toInput: formInput(STOCK_SYSTEM.fields.pool),
 });
 
-export const adminHandlers = defineAdminRoutes({
+const stockPoolRoutes = defineAdminRoutes({
   ...recordRoutes(stockPoolRecord, pages, stockPoolPage),
   ...destinationRoutes({
     stockPoolListingAttach: { post: poolListingForms.attach },
     stockPoolListingDetach: { post: poolListingForms.detach },
   }),
 });
+
+export const adminHandlers = featureRoutes("warehouse", stockPoolRoutes);

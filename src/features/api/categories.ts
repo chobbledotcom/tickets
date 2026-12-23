@@ -98,21 +98,15 @@ export const handleListCategories = async (): Promise<Response> => {
  *  and public listings in stored order. */
 export const handleGetCategory = withPublicCategory(
   async (_request, category) => {
-    const [
-      allCategories,
-      { listings: visibleListings, groups, classification },
-    ] = await Promise.all([
+    const [allCategories, catalog] = await Promise.all([
       getAllCategories(),
       publicCategoryReads(category.id),
     ]);
-    const listings = await toPublicDiscoveryListings(
-      visibleListings,
-      classification,
-    );
+    const listings = toPublicDiscoveryListings(catalog);
     const detail: PublicCategoryDetail = {
       ...categoryBase(category),
       children: categoryChildren(allCategories, category.id).map(categoryBase),
-      groups: groups.map(publicGroupListItem),
+      groups: catalog.groups.map(publicGroupListItem),
       listings,
       parentSlug: parentSlugOf(
         slugsById(allCategories),

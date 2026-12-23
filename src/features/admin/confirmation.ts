@@ -118,12 +118,12 @@ export const createVerifiedFormRoute = <TParams, TContext>(
  * catalog read to request time, like every label. */
 export const verifiedDelete =
   <TContext>(
-    del: (context: TContext) => Promise<unknown>,
+    del: (context: TContext) => Promise<boolean>,
     redirectTo: (context: TContext) => string,
     flashMessage: string | (() => string),
   ): AuthedHandleStep<unknown, TContext> =>
   async ({ context }: AuthedHandlerArgs<unknown, TContext>) => {
-    await del(context);
+    if (!(await del(context))) return notFoundResponse();
     return redirect(redirectTo(context), confirmLabel(flashMessage), true);
   };
 

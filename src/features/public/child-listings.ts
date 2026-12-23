@@ -53,13 +53,25 @@ export const loadPackageCapacity = async (
     groupIdsByListingId,
     groupRemainingByGroupId,
   );
+  return ticketCapacity(all, children, remaining, {
+    groupIdsByListingId,
+    groupRemainingByGroupId,
+  });
+};
+
+/** Cards and packages share these rows but keep their own display order. */
+export const ticketCapacity = (
+  all: readonly ListingWithCount[],
+  children: ReadonlyMap<number, ListingWithCount[]>,
+  remaining: ReadonlyMap<number, number>,
+  groups: GroupCapacityInfo,
+): PackageCapacity => {
   const ticketsFor = ticketsFrom(
     mapById(ticketListingWithCapacity(remaining))(all),
   );
   return {
+    ...groups,
     childrenByParentId: mapMapValues(children, ticketsFor),
-    groupIdsByListingId,
-    groupRemainingByGroupId,
     ticketsFor,
   };
 };

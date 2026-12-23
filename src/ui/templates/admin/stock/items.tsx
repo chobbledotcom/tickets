@@ -1,6 +1,5 @@
 /** Stock collection, item Overview, and record forms. */
 
-import { settingsRead } from "#db/settings/read.ts";
 import type {
   StockItemChoices,
   StockItemSummary,
@@ -138,12 +137,6 @@ const emptyListKey = ({ errors, filters }: StockFilterBarView): string => {
 };
 
 const stockListWords = (bar: StockFilterBarView, hasItems: boolean) => {
-  if (!settingsRead.features.warehouse) {
-    return {
-      empty: catalogParagraph(emptyListKey(bar)),
-      intro: catalogParagraph("stock.item.intro"),
-    };
-  }
   if (
     bar.errors.length === 0 &&
     bar.filters.statuses.length === 1 &&

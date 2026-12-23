@@ -15,9 +15,7 @@ import {
   loadCapacitySnapshot,
   perDayRemainingFromSnapshot,
 } from "#db/attendees/capacity/snapshot.ts";
-import { listingAttributes } from "#db/attributes.ts";
-import { readPage } from "#db/fill-together.ts";
-import { listingGroups } from "#db/groups/table.ts";
+import { readPart } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { compact, requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -39,15 +37,14 @@ import {
   selectedStartDate,
 } from "#shared/order-select.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
 import { orderGalleryPage } from "#templates/public/order-gallery.tsx";
+import { orderGalleryPart } from "./catalog.ts";
 import {
   judgeOrderOptions,
   loadOrderCatalog,
   type OrderCatalog,
 } from "./order-catalog.ts";
-import { pageLayout } from "./page-media.ts";
-import { listingBatch } from "./ticket-listings.ts";
+import { distinctListings } from "./ticket-listings.ts";
 
 const orderUnavailable = async (): Promise<Response | null> => {
   if (!settingsRead.features.site) return redirectResponse("/admin/login");
@@ -66,14 +63,13 @@ const loadOrderPools = async (
   options: readonly OrderOption[],
   date: string | null,
 ): Promise<OrderPools> => {
-  const { all: involved, ids } = listingBatch([
+  const involved = distinctListings([
     ...catalog.ticketListings.map((info) => info.listing),
     ...catalog.packages.flatMap((pkg) => pkg.members),
     // The folded children join the pools: their remaining (and their groups'
     // remaining) is what the folded demand draws from.
     ...catalog.childListings,
   ]);
-  const groupIdsByListingId = await listingGroups.getIdsByKeys(ids);
   const widestSpanDays = Math.max(
     1,
     ...options.flatMap((option) => [...option.spanDaysByListingId.values()]),
@@ -82,14 +78,14 @@ const loadOrderPools = async (
     involved,
     date,
     widestSpanDays,
-    groupIdsByListingId,
+    catalog.groups,
   );
   const dateless = involved.filter(
     (listing) => !judgedByDay(listing, snapshot),
   );
   return {
     days: snapshot.days,
-    groupIdsByListingId,
+    groupIdsByListingId: snapshot.membership,
     remainingByGroupDay: snapshot.groupByDay,
     remainingByGroupId: snapshot.datelessGroupRemaining,
     remainingByListingDay: perDayRemainingFromSnapshot(snapshot, involved),
@@ -99,8 +95,6 @@ const loadOrderPools = async (
 
 type OrderEvaluation = {
   states: Map<string, OrderOptionState>;
-  selectedKeys: string[];
-  date: string | null;
   /** Whether any option can only be judged once a date is chosen. */
   anyNeedsDate: boolean;
   dateNeeded: boolean;
@@ -109,10 +103,9 @@ type OrderEvaluation = {
 /** Evaluate the request's selection against the catalog. */
 const evaluateRequest = async (
   catalog: OrderCatalog,
-  params: URLSearchParams,
+  date: string | null,
+  selectedKeys: string[],
 ): Promise<OrderEvaluation> => {
-  const date = selectedStartDate(params) || null;
-  const selectedKeys = orderedSelectionKeys(params);
   // The judge reads holidays only when a date is chosen. Without one it
   // answers in the form's render phase, which is date-less.
   const holidays = date === null ? [] : catalog.holidays;
@@ -126,9 +119,7 @@ const evaluateRequest = async (
     );
   return {
     anyNeedsDate: options.some((option) => option.needsDate),
-    date,
     dateNeeded,
-    selectedKeys,
     states,
   };
 };
@@ -202,39 +193,16 @@ const bookingUrlFor = (
   }`;
 };
 
-/** The order handlers' shared preamble: the availability gate, then the
- * loaded catalog and the request's evaluation handed to the handler body. */
-const withEvaluatedOrder =
-  (
-    handle: ResponseHandler<
-      [catalog: OrderCatalog, evaluation: OrderEvaluation]
-    >,
-  ) =>
-  async (request: Request): Promise<Response> => {
-    const blocked = await orderUnavailable();
-    if (blocked) return blocked;
-    const catalog = await loadOrderCatalog();
-    const params = new URL(request.url).searchParams;
-    return handle(catalog, await evaluateRequest(catalog, params));
-  };
-
-/**
- * GET /order — render the gallery, or (when the cart carried a selection)
- * redirect into the pre-filled booking page.
- */
-const handleOrder = withEvaluatedOrder(async (catalog, evaluation) => {
-  const bookingUrl = bookingUrlFor(
-    catalog,
-    evaluation.selectedKeys,
-    evaluation.date,
-  );
-  if (bookingUrl !== null) return redirectResponse(bookingUrl);
-
-  const listingIds = catalog.ticketListings.map((info) => info.listing.id);
-  const { attributesByListing, nav } = await readPage({
-    attributesByListing: listingAttributes(listingIds),
-    ...pageLayout(settingsRead.orderIntroText),
-  });
+/** A selection with no valid item falls back to the full gallery. */
+const showGallery = async (
+  catalog: OrderCatalog,
+  evaluation: OrderEvaluation,
+) => {
+  const { attributesByListing, nav } =
+    catalog.gallery ??
+    (await readPart(
+      orderGalleryPart(catalog.ticketListings.map((info) => info.listing.id)),
+    ));
   return htmlResponse(
     orderGalleryPage(
       catalog.ticketListings,
@@ -251,7 +219,7 @@ const handleOrder = withEvaluatedOrder(async (catalog, evaluation) => {
       catalog.holidays,
     ),
   );
-});
+};
 
 /**
  * GET /order/availability — the live evaluation behind the gallery's greying,
@@ -259,7 +227,7 @@ const handleOrder = withEvaluatedOrder(async (catalog, evaluation) => {
  * show. Only rendered options are judged, no numbers are returned, and a
  * "blocked" label only names an item the visitor selected.
  */
-const handleOrderAvailability = withEvaluatedOrder((_catalog, evaluation) =>
+const orderAvailability = (evaluation: OrderEvaluation) =>
   jsonResponse({
     dateNeeded: evaluation.dateNeeded,
     states: Object.fromEntries(
@@ -268,13 +236,36 @@ const handleOrderAvailability = withEvaluatedOrder((_catalog, evaluation) =>
         { label: stateLabel(state), state: state.kind },
       ]),
     ),
-  }),
-);
+  });
+
+/** The redirect uses the card limits, not the full availability ledger. */
+const orderHandler =
+  (surface: "gallery" | "availability") =>
+  async (request: Request): Promise<Response> => {
+    const blocked = await orderUnavailable();
+    if (blocked) return blocked;
+    const params = new URL(request.url).searchParams;
+    const date = selectedStartDate(params) || null;
+    const selectedKeys = orderedSelectionKeys(params);
+    const gallery = surface === "gallery";
+    const catalog = await loadOrderCatalog({
+      date,
+      gallery: gallery && selectedKeys.length === 0,
+    });
+    if (gallery && selectedKeys.length) {
+      const url = bookingUrlFor(catalog, selectedKeys, date);
+      if (url !== null) return redirectResponse(url);
+    }
+    const evaluation = await evaluateRequest(catalog, date, selectedKeys);
+    return gallery
+      ? showGallery(catalog, evaluation)
+      : orderAvailability(evaluation);
+  };
 
 /** Route public order requests. */
 export const routeOrder = createRouter(
   defineRoutes({
-    [PUBLIC_PAGES.order.get]: handleOrder,
-    "GET /order/availability": handleOrderAvailability,
+    [PUBLIC_PAGES.order.get]: orderHandler("gallery"),
+    "GET /order/availability": orderHandler("availability"),
   }),
 );

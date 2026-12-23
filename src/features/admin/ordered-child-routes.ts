@@ -73,7 +73,7 @@ export const orderedTextChildWrites = <
   Parent extends IdRow,
   Child extends TextChildRow,
 >(config: {
-  deleteRow: (id: number) => Promise<unknown>;
+  deleteRow: (id: number) => Promise<boolean>;
   noun: string;
   order: OrderedCollection<"id", string>;
   parentRef: (parent: Parent) => string;
@@ -117,8 +117,9 @@ export const orderedTextChildWrites = <
       );
     },
     remove: async (parent, child) => {
-      await config.deleteRow(child.id);
+      if (!(await config.deleteRow(child.id))) return false;
       await log(child.text, "deleted from", parent);
+      return true;
     },
     rename: (parent, child, text) =>
       update(parent, child, { text } as RecordChanges<Name> & { text: string }),

@@ -4,6 +4,7 @@
  * attributes. Both /listings and category pages read this shape.
  */
 
+import type { GroupCapacityInfo } from "#booking/package-cap.ts";
 import { listingAttributes } from "#db/attributes.ts";
 import { combinePageParts } from "#db/fill-together.ts";
 import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
@@ -27,12 +28,12 @@ import { applyParentSoldOut } from "./discovery.ts";
 import {
   addCatalogPageImageUrls,
   type CatalogRows,
+  loadCatalog,
   loadGroupCardImages,
   soldOutPackageIds,
-  startCatalog,
 } from "./group-liveness.ts";
 import { loadDailyDateAvailability } from "./listing-date-availability.ts";
-import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
+import { publicMenu } from "./site-nav.ts";
 
 /** Resolve the `?date=` availability snapshot for a public discovery page.
  *  Present whenever daily cards are on the page so the form renders and
@@ -42,6 +43,7 @@ const loadPublicDateFilter = async (
   listings: readonly ListingWithCount[],
   holidays: readonly Holiday[],
   publicGroups: readonly GroupWithMembers[],
+  capacity: GroupCapacityInfo,
 ): Promise<{
   dateFilter: DailyDateFilter | null;
   requestedDate: string | null;
@@ -65,6 +67,7 @@ const loadPublicDateFilter = async (
           ],
           requestedDate,
           holidays,
+          capacity,
         );
   const dateFilter =
     dailyListings.length > 0
@@ -78,7 +81,7 @@ export const loadCatalogPageCards = async (
   request: Request,
   catalog: Promise<CatalogRows>,
   intro: string | null,
-  interleaveGroups: boolean,
+  activeCategoryId?: number,
 ) => {
   const contents = await catalog;
   const rows = contents.listings;
@@ -86,22 +89,28 @@ export const loadCatalogPageCards = async (
     {
       attributesByListing: listingAttributes(rows.map((row) => row.id)),
       holidays: activeHolidaysPart(),
+      nav: publicMenu(
+        null,
+        activeCategoryId === undefined ? {} : { activeCategoryId },
+      ),
     },
     (values) => values,
   );
   const {
-    decision,
-    details: { attributesByListing, holidays },
-  } = await startCatalog(contents, details);
-  const [{ groups: publicGroups, classification }, tickets] = await Promise.all(
-    [decision, buildTicketListingsWithGroupCapacity(rows)],
-  );
+    capacity,
+    classification,
+    groups: publicGroups,
+    details: { attributesByListing, holidays, nav },
+  } = await loadCatalog(contents, details);
   const { nonStandaloneChildIds, addOnChildIds } = classification;
-  const listings = applyParentSoldOut(tickets, classification);
+  const listings = applyParentSoldOut(
+    capacity.ticketsFor(rows),
+    classification,
+  );
   const groups = publicGroups.map(({ group }) => group);
   const galleryView = settingsRead.listingMode === "image";
   const [dates, images] = await Promise.all([
-    loadPublicDateFilter(request, rows, holidays, publicGroups),
+    loadPublicDateFilter(request, rows, holidays, publicGroups, capacity),
     loadGroupCardImages(galleryView, groups),
     addCatalogPageImageUrls(rows, groups, intro),
   ]);
@@ -111,27 +120,28 @@ export const loadCatalogPageCards = async (
   const packages = sortGroups(packageGroups, holidays).map(
     ({ group }) => group,
   );
-  const entries: CatalogCardItem[] = interleaveGroups
-    ? sortWithCatalogKeys<CatalogCardItem>([
-        ...regularGroups.map(({ group, members }) => ({
-          item: { group, kind: "group" as const },
-          key: groupSortKey(group, members, holidays),
-        })),
-        ...listings.map((listing) => ({
-          item: { kind: "listing" as const, listing },
-          key: listingSortKey(listing.listing, holidays),
-        })),
-      ])
-    : [
-        ...sortGroups(regularGroups, holidays).map(({ group }) => ({
-          group,
-          kind: "group" as const,
-        })),
-        ...listings.map((listing) => ({
-          kind: "listing" as const,
-          listing,
-        })),
-      ];
+  const entries: CatalogCardItem[] =
+    activeCategoryId === undefined
+      ? sortWithCatalogKeys<CatalogCardItem>([
+          ...regularGroups.map(({ group, members }) => ({
+            item: { group, kind: "group" as const },
+            key: groupSortKey(group, members, holidays),
+          })),
+          ...listings.map((listing) => ({
+            item: { kind: "listing" as const, listing },
+            key: listingSortKey(listing.listing, holidays),
+          })),
+        ])
+      : [
+          ...sortGroups(regularGroups, holidays).map(({ group }) => ({
+            group,
+            kind: "group" as const,
+          })),
+          ...listings.map((listing) => ({
+            kind: "listing" as const,
+            listing,
+          })),
+        ];
   return {
     attributesByListing,
     childStateOf: childCardState(nonStandaloneChildIds, addOnChildIds),
@@ -146,6 +156,7 @@ export const loadCatalogPageCards = async (
         dates.unavailableOnDate,
       ),
     },
+    nav,
     requestedDate: dates.requestedDate,
   };
 };
