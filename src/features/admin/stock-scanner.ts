@@ -9,6 +9,7 @@ import { findStockIdByScanToken } from "#db/stock/scan.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
+  type RouteTable,
 } from "#routes/admin/route-tables.ts";
 import {
   htmlResponse,
@@ -16,6 +17,7 @@ import {
   redirectResponse,
 } from "#routes/response.ts";
 import { pageGuardAt } from "#routes/route-gates.ts";
+import type { RouteHandlerFn } from "#routes/router.ts";
 import { type AdminDestinationId, adminPath } from "#shared/admin-surface.ts";
 import { StockScanTokenSchema } from "#shared/stock/primitives.ts";
 import {
@@ -43,6 +45,25 @@ export const warehousePageGuard =
         ? render(request, session, params)
         : notFoundResponse(),
     );
+
+const warehousePath = (route: string): string => {
+  const path = route.slice(route.indexOf(" ") + 1);
+  return path.endsWith("/:tab") ? path.slice(0, -"/:tab".length) : path;
+};
+
+/** Refuse every warehouse route with 404 while Warehouse is off. Run the
+ *  route's role gate first so outsiders keep 403 or login redirects. */
+export const warehouseRoutes = (routes: RouteTable): RouteTable =>
+  Object.fromEntries(
+    Object.entries(routes).map(([route, handler]) => {
+      const guard = pageGuardAt(warehousePath(route));
+      const guarded: RouteHandlerFn = (request, params) =>
+        settingsRead.features.warehouse
+          ? handler(request, params)
+          : guard(request, () => notFoundResponse());
+      return [route, guarded];
+    }),
+  );
 
 const handleStockScannerGet = warehousePageGuard(
   "stockScanner",

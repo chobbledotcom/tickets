@@ -26,6 +26,7 @@ import {
 import { recordPanelPage } from "./record-edit-page.ts";
 import { revisionForm } from "./stock-form-input.ts";
 import { stockRecordExtras } from "./stock-record-extras.ts";
+import { warehouseRoutes } from "./stock-scanner.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
 
 const locationExtras = stockRecordExtras(
@@ -52,7 +53,7 @@ const pages = recordPages(stockLocationRecord, {
   ...pageRenders(getStockLocationPages),
 });
 
-export const adminHandlers = defineAdminRoutes({
+const stockLocationRoutes = defineAdminRoutes({
   ...stockRecordRoutes({
     pages,
     record: stockLocationRecord,
@@ -61,3 +62,5 @@ export const adminHandlers = defineAdminRoutes({
   }),
   ...locationExtras.routes,
 });
+
+export const adminHandlers = warehouseRoutes(stockLocationRoutes);

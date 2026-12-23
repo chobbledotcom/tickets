@@ -22,6 +22,7 @@ import {
   stockPoolDeletePage,
 } from "#templates/admin/stock/pools.tsx";
 import { poolListingForms } from "./stock-link-actions.ts";
+import { warehouseRoutes } from "./stock-scanner.ts";
 
 const stockPoolPage = recordPanelPage(stockPoolRecord, StockPoolEditPanel, {
   overview: async (pool) =>
@@ -48,10 +49,12 @@ const pages = recordPages(stockPoolRecord, {
   toInput: formInput(STOCK_SYSTEM.fields.pool),
 });
 
-export const adminHandlers = defineAdminRoutes({
+const stockPoolRoutes = defineAdminRoutes({
   ...recordRoutes(stockPoolRecord, pages, stockPoolPage),
   ...destinationRoutes({
     stockPoolListingAttach: { post: poolListingForms.attach },
     stockPoolListingDetach: { post: poolListingForms.detach },
   }),
 });
+
+export const adminHandlers = warehouseRoutes(stockPoolRoutes);
