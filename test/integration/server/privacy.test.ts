@@ -16,6 +16,7 @@ import { nowMs } from "#shared/now.ts";
 import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { cachedAdminPage } from "#test-utils/assertions/html.ts";
+import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -310,17 +311,20 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
   });
 
   describe("POST /admin/privacy/erase", () => {
-    it("rejects an unknown contact type", async () => {
+    it("rejects an unknown contact type without keeping the identifier", async () => {
       const { response } = await adminFormPost("/admin/privacy/erase", {
         contactType: "fax",
         identifier: "123456",
       });
 
       await expectFlashRedirect(
-        "/admin/privacy",
+        "/admin/privacy?form=privacy-erase#privacy-erase",
         "Please choose whether you are entering an email or a phone number.",
         false,
       )(response);
+      expect(parseFlashCookie(response)).toMatchObject({
+        formToken: undefined,
+      });
     });
   });
 });

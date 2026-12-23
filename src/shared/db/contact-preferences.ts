@@ -28,18 +28,12 @@ import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
 import { chunk, mapFields } from "#fp";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
+import type { ContactChannel } from "#shared/contact-channel.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { normalizePhone } from "#shared/phone.ts";
-import { guardFor } from "#shared/validation/guard.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 import { OptionalStringSchema } from "#shared/validation/string.ts";
-
-export const ContactChannelSchema = v.picklist(["email", "sms"]);
-export type ContactChannel = v.InferOutput<typeof ContactChannelSchema>;
-
-/** Type guard: narrows an arbitrary string to a {@link ContactChannel}. */
-export const isContactChannel = guardFor(ContactChannelSchema);
 
 const normalizeFor = (channel: ContactChannel, id: string): string =>
   channel === "email"

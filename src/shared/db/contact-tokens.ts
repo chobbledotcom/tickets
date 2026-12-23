@@ -11,11 +11,7 @@ import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
 import { openEach } from "#crypto/open-each.ts";
 import type { BlindIndex, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import type { TxScope } from "#db/client.ts";
-import {
-  type ContactChannel,
-  contactHash,
-  preferenceOf,
-} from "#db/contact-preferences.ts";
+import { contactHash, preferenceOf } from "#db/contact-preferences.ts";
 import { executeOn, queryOneOn } from "#db/on-tx.ts";
 import {
   type Condition,
@@ -30,6 +26,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { chunk, firstMatch, mapNotNullish } from "#fp";
+import type { ContactChannel } from "#shared/contact-channel.ts";
 import { nowMs } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 

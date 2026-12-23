@@ -1,11 +1,5 @@
-/**
- * Pure unit tests for the contact-channel picklist guard that
- * `contact-preferences.ts` exports. Table-driven and deterministic — no DB
- * needed.
- */
-
 import { describe } from "@std/testing/bdd";
-import { isContactChannel } from "#db/contact-preferences.ts";
+import { isContactChannel } from "#shared/contact-channel.ts";
 import { checkBothArms } from "#test-utils/picklist-guard.ts";
 
 describe("ContactChannel picklist", () => {
