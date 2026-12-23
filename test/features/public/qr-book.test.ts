@@ -31,6 +31,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasInputWithValue } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import {
   createDailyTestListing,
   createTestListing,
@@ -306,17 +307,89 @@ describeWithEnv("QR booking", { db: true }, () => {
       });
     }
 
-    it("a signed zero value skips to checkout", async () => {
+    it("falls through to the booking form when payments are off", async () => {
       const listing = await fixedListing();
+      const response = await scanRequest(listing);
+      expect(response.status).toBe(200);
+      assertStringIncludes(await response.text(), `name="name"`);
+    });
 
+    it("falls through to the booking form for a signed zero value", async () => {
+      const listing = await fixedListing();
+      const html = await expectScanFormOnly(listing, {
+        name: "Ada",
+        value: 0,
+      });
+      assertStringIncludes(html, `name="name"`);
+    });
+
+    const expectScanRefused = async (
+      listing: { slug: string },
+      message: string,
+      payload?: Parameters<typeof bookToken>[1],
+    ): Promise<void> => {
       await scanWithStripe(
         listing,
         async ({ response, stripe }) => {
-          expectStripeRedirect(response, stripe);
-          expect(stripe.getCaptured()!.items[0]!.unitPrice).toBe(0);
+          expect(response.status).toBe(400);
+          expect(stripe.calls()).toBe(0);
+          expectIncludesAll(await response.text(), [
+            message,
+            `/ticket/${listing.slug}`,
+          ]);
         },
-        { name: "Ada", value: 0 },
+        payload,
       );
+    };
+
+    it("refuses a closed listing before contacting the payment provider", async () => {
+      const listing = await createTestListing({
+        closesAt: "2020-01-01T00:00",
+        fields: "",
+        maxAttendees: 10,
+        unitPrice: 500,
+      });
+      await expectScanRefused(listing, "This listing is closed.");
+    });
+
+    it("refuses a sold-out listing before contacting the payment provider", async () => {
+      const listing = await createTestListing({
+        fields: "",
+        maxAttendees: 2,
+        maxQuantity: 2,
+        unitPrice: 500,
+      });
+      await createTestAttendee(listing.id, listing.slug, "First", "a@b.test");
+      await expectScanRefused(listing, "Sold Out", {
+        name: "Ada",
+        quantity: 2,
+        value: 500,
+      });
+    });
+
+    it("refuses a multi-day daily listing when a later stay day is full", async () => {
+      const listing = await createDailyTestListing({
+        durationDays: 2,
+        fields: "",
+        maxAttendees: 1,
+        unitPrice: 500,
+      });
+      const tomorrow = addDays(testDate(todayInTz(settings.timezone)), 1);
+      const dayTwo = addDays(tomorrow, 1);
+      await createTestAttendee(
+        listing.id,
+        listing.slug,
+        "First",
+        "a@b.test",
+        1,
+        "",
+        { date: dayTwo },
+      );
+      await expectScanRefused(listing, "Sold Out", {
+        date: tomorrow,
+        name: "Ada",
+        value: 500,
+      });
     });
 
     it("daily listing with a bookable date skips straight to Stripe with the date set", async () => {

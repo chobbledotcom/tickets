@@ -8,10 +8,12 @@
  */
 
 import { buildTicketListing, quantityBelowMin } from "#booking/model.ts";
+import { attendeesApi } from "#db/attendees/api.ts";
 import { getGroupRemainingForListing } from "#db/attendees/capacity/groups.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { anyNonStandaloneChild, listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
+import { t } from "#i18n";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { publicPageResponse } from "#routes/response.ts";
 import { getSearchParam } from "#routes/url.ts";
@@ -19,7 +21,11 @@ import { capacityDateFor } from "#shared/capacity-rules.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { saleProviderOrNull } from "#shared/config.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
-import { type CheckoutIntent, checkoutItem } from "#shared/payments.ts";
+import {
+  type CheckoutIntent,
+  checkoutItem,
+  paymentsApi,
+} from "#shared/payments.ts";
 import { listingSupportsDirectCheckout } from "#shared/qr.ts";
 import { type QrBookPayload, verifyQrBookToken } from "#shared/qr-token.ts";
 import { subscriptionOrderError } from "#shared/subscriptions/checkout-rules.ts";
@@ -70,6 +76,12 @@ const canSkipToCheckout = async (
   payload: QrBookPayload,
 ): Promise<boolean> => {
   if (!payload.n || payload.v < 0) return false;
+  // A site with no configured payment provider falls through to the booking
+  // form so the buyer can reserve an owed booking.
+  if (paymentsApi.getConfiguredProvider() === null) return false;
+  // A zero-amount non-subscription scan falls through to the booking form for
+  // a free booking. Subscription listings keep their refusal in skipToCheckout.
+  if (payload.v === 0 && listing.recurringPrice === 0) return false;
   // A token minted before an owner raised the minimum carries a quantity the
   // listing no longer sells. Never skip to a fixed-price checkout with it —
   // the booking form re-derives the valid choices and lets the buyer pick.
@@ -112,7 +124,7 @@ const buildCheckoutIntent = (
 /** Redirect directly to Stripe checkout using the signed values. Pass the
  * payment flow's error straight to the page so the visitor sees why it failed.
  * This covers both a provider 400 refusal and a failed session 500. */
-const skipToCheckout = (
+const skipToCheckout = async (
   request: Request,
   listing: ListingWithCount,
   payload: QrBookPayload,
@@ -123,6 +135,20 @@ const skipToCheckout = (
       () => qrBookCheckoutErrorPage(listing.slug, msg),
       status,
     );
+  if (isRegistrationClosed(listing)) {
+    return onError(t("public.ticket.registration_closed"), 400);
+  }
+  const hasSpots = await attendeesApi.checkBatchAvailability(
+    [
+      {
+        durationDays: listing.durationDays,
+        listingId: listing.id,
+        quantity: payload.q,
+      },
+    ],
+    intent.date,
+  );
+  if (!hasSpots) return onError(t("public.sold_out"), 400);
   const refusal = subscriptionOrderError(
     saleProviderOrNull(),
     intent,
