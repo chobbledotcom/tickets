@@ -16,12 +16,11 @@ import type {
   TicketPrefill,
 } from "#templates/public/reservations/types.ts";
 import type { ListingWithCount } from "#types";
-import type { BookingGroup } from "./groups.ts";
 import { dropChildListings, withActiveListings } from "./page-listings.ts";
 import { renderCtx } from "./render-context.ts";
 import { ticketResponse } from "./ticket-form.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
-import { getTicketContext } from "./ticket-payment.ts";
+import { type BookingGroup, getTicketContext } from "./ticket-payment.ts";
 import { calculateTicket, submitTicket } from "./ticket-submit/submit.ts";
 import {
   applyHiddenNoindex,
@@ -169,7 +168,8 @@ export const renderTicketFlow =
     // exactly for the all-children case.
     if (withoutChildren.length === 0) return notFoundResponse();
     const activeListings =
-      await buildTicketListingsWithGroupCapacity(withoutChildren);
+      options.bookingGroup?.capacity?.ticketsFor(withoutChildren) ??
+      (await buildTicketListingsWithGroupCapacity(withoutChildren));
     return handleTicket({
       getContext: async (e) => ({
         ...(await getTicketContext(e, options.bookingGroup)),

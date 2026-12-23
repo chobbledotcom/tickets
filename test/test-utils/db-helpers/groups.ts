@@ -103,16 +103,11 @@ export const createHiddenPackageGroup = async (
   })) as Group;
 };
 
-const testPackagePrices = async (group: Group) =>
+export const testPackagePrices = async (group: Group) =>
   requiredMapValue(
     await loadPackageMemberPricingByGroupIds([group.id]),
     group.id,
   );
-
-export const testBookingGroup = async (group: Group) => ({
-  group,
-  pricing: group.isPackage ? await testPackagePrices(group) : null,
-});
 
 export const testPagePackage = async (group: Group, listingIds: number[]) =>
   buildPagePackage(group, listingIds, await testPackagePrices(group));

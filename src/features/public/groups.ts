@@ -15,13 +15,9 @@ import { compact, requiredMapValue, uniqueBy } from "#fp";
 import { notFoundResponse } from "#routes/response.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import type { Group, ListingWithCount } from "#types";
-import { buyerSeesMember, groupBookable } from "./group-liveness.ts";
+import { buyerSeesMember, packageFits } from "./group-liveness.ts";
+import { prepareBookingGroup } from "./ticket-payment.ts";
 import { renderTicketFlow } from "./ticket-submit.ts";
-
-export type BookingGroup = {
-  group: Group;
-  pricing: PackagePrices | null;
-};
 
 export type CartPackage = {
   group: Group;
@@ -65,18 +61,26 @@ const loadActiveGroupListingsBySlug = async (slug: string) => {
   const listings = listingsFor(group);
   if (!listings.length) return null;
   await primeBookingLinks(listings);
-  if (!group.isPackage) return { group, listings, pricing: null };
-  const prices = requiredMapValue(pricing, group.id);
-  const rows = new Map([[group.id, prices.rows]]);
-  return (await groupBookable(group, listings, rows))
-    ? { group, listings, pricing: prices }
-    : null;
+  const booking = await prepareBookingGroup(
+    group,
+    group.isPackage ? requiredMapValue(pricing, group.id) : null,
+    listings,
+  );
+  if (
+    booking.pricing &&
+    !packageFits(group, listings, booking.pricing, booking.capacity)
+  ) {
+    return null;
+  }
+  return { ...booking, listings };
 };
 
 /** The package API applies the same checks as the direct ticket page. */
 export const loadBookablePackageBySlug = async (slug: string) => {
   const loaded = await loadActiveGroupListingsBySlug(slug);
-  return loaded?.pricing ? loaded : null;
+  return loaded?.capacity
+    ? { ...loaded, listings: loaded.capacity.ticketsFor(loaded.listings) }
+    : null;
 };
 
 /** A cart keeps sold-out bundles so the buyer can still book other items.

@@ -2,11 +2,67 @@
  * map the booking pages, the fold, and the order gallery share. */
 
 import type { TicketListing } from "#booking/model.ts";
+import type { GroupCapacityInfo } from "#booking/package-cap.ts";
+import {
+  getDatelessGroupRemaining,
+  remainingByListingOverGroups,
+} from "#db/attendees/capacity/groups.ts";
+import { listingGroups } from "#db/groups/table.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
-import { requiredMapValue, unique, uniqueBy } from "#fp";
+import { mapById, requiredMapValue, unique } from "#fp";
+import { mapMapValues } from "#shared/fp-records.ts";
 import type { ListingWithCount } from "#types";
-import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
+import {
+  buildTicketListingsWithGroupCapacity,
+  distinctListings,
+  listingBatch,
+  ticketListingWithCapacity,
+} from "./ticket-listings.ts";
 import type { ChildrenByParentId } from "./types.ts";
+
+const childRows = async (ids: number[]) =>
+  (await hydrateListingLinks(listingChildren, ids)).listingsByKey;
+
+const ticketsFrom =
+  (byId: ReadonlyMap<number, TicketListing>) =>
+  (listings: readonly ListingWithCount[]) =>
+    listings.map((listing) => requiredMapValue(byId, listing.id));
+
+export type PackageCapacity = GroupCapacityInfo & {
+  childrenByParentId: ChildrenByParentId;
+  ticketsFor: (members: readonly ListingWithCount[]) => TicketListing[];
+};
+
+/** One set of limits for the whole bundle, including shared child choices.
+ * A new request reads the current stock. Checkout checks the chosen dates. */
+export const loadPackageCapacity = async (
+  members: readonly ListingWithCount[],
+): Promise<PackageCapacity> => {
+  const children = await childRows(members.map((member) => member.id));
+  const { all, ids } = listingBatch([
+    ...members,
+    ...[...children.values()].flat(),
+  ]);
+  const groupIdsByListingId = await listingGroups.getIdsByKeys(ids);
+  const groupRemainingByGroupId = await getDatelessGroupRemaining(
+    all,
+    groupIdsByListingId,
+  );
+  const remaining = remainingByListingOverGroups(
+    ids,
+    groupIdsByListingId,
+    groupRemainingByGroupId,
+  );
+  const ticketsFor = ticketsFrom(
+    mapById(ticketListingWithCapacity(remaining))(all),
+  );
+  return {
+    childrenByParentId: mapMapValues(children, ticketsFor),
+    groupIdsByListingId,
+    groupRemainingByGroupId,
+    ticketsFor,
+  };
+};
 
 /**
  * Children are loaded by relationship only. Bookability is evaluated at render
@@ -21,36 +77,13 @@ import type { ChildrenByParentId } from "./types.ts";
 export const loadChildrenByParentId = async (
   listings: TicketListing[],
 ): Promise<ChildrenByParentId> => {
-  const childLinks = await hydrateListingLinks(
-    listingChildren,
-    listings.map((e) => e.listing.id),
-  );
-  const childrenByParent = childLinks.listingsByKey;
-  // One hydration for every parent's children. A per-parent call re-reads a
-  // shared capped group's remaining once per parent and trips the N+1 guard
-  // on a parent-rich catalog.
+  const children = await childRows(listings.map((e) => e.listing.id));
   const hydrated = await buildTicketListingsWithGroupCapacity(
-    uniqueBy((child: ListingWithCount) => child.id)(
-      [...childrenByParent.values()].flat(),
-    ),
+    distinctListings([...children.values()].flat()),
   );
-  const hydratedById = new Map(hydrated.map((info) => [info.listing.id, info]));
-  return mappedChildrenByParentId(childrenByParent, (_parentId, child) =>
-    requiredMapValue(hydratedById, child.id),
-  );
+  const byId = new Map(hydrated.map((info) => [info.listing.id, info]));
+  return mapMapValues(children, ticketsFrom(byId));
 };
-
-/** Each parent's children mapped through `toChild`, keyed as before. */
-export const mappedChildrenByParentId = <Child, Mapped>(
-  childrenByParent: ReadonlyMap<number, readonly Child[]>,
-  toChild: (parentId: number, child: Child) => Mapped,
-): Map<number, Mapped[]> =>
-  new Map(
-    [...childrenByParent].map(([parentId, children]) => [
-      parentId,
-      children.map((child) => toChild(parentId, child)),
-    ]),
-  );
 
 /** Every parent's children flattened to their listings, in parent order. */
 export const allChildListings = (

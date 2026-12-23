@@ -42,7 +42,6 @@ import {
   listingsWithQuantity,
   resolvePageDate,
 } from "#routes/public/ticket-form.ts";
-import { buildTicketListingsWithGroupCapacity } from "#routes/public/ticket-listings.ts";
 import {
   ctxToBuildTreeInput,
   getTicketContext,
@@ -84,20 +83,17 @@ const loadPackageContext = async (
 ): Promise<PackageContext | null> => {
   const loaded = await loadBookablePackageBySlug(slug);
   if (!loaded) return null;
-  const ticketListings = await buildTicketListingsWithGroupCapacity(
-    loaded.listings,
-  );
-  const sharedCtx = await getTicketContext(ticketListings, loaded);
+  const { listings } = loaded;
   const ctx: TicketCtx = {
-    ...sharedCtx,
-    listings: ticketListings,
+    ...(await getTicketContext(listings, loaded)),
+    listings,
     slugs: [slug],
   };
   const tree = buildBookingTree(ctxToBuildTreeInput(ctx));
   const limit = packageBundleLimit(
     tree,
     packageLimitInfo(
-      ticketListings,
+      listings,
       ctx.childrenByParentId,
       ctx.packageGroupRemainingByGroupId,
       ctx.packageMemberGroupIds,

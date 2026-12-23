@@ -20,11 +20,11 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,
   createTestGroup,
-  testBookingGroup,
 } from "#test-utils/db-helpers/groups.ts";
 import { allDays, createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { makeParent } from "#test-utils/parents.ts";
 import { withSetting } from "#test-utils/settings.ts";
+import { testTicketContext } from "#test-utils/ticket-ctx.ts";
 
 const ticketListing = async (listingId: number) =>
   buildTicketListing((await getListingWithCount(listingId))!, false, undefined);
@@ -106,11 +106,7 @@ const termsShownFor = async (termsCase: TermsCase): Promise<string> => {
 
   const ctx = await withSetting(
     { terms_and_conditions: termsCase.siteTerms },
-    async () =>
-      getTicketContext(
-        [await ticketListing(listing.id)],
-        group && (await testBookingGroup(group)),
-      ),
+    async () => testTicketContext([await ticketListing(listing.id)], group),
   );
   return ctx.terms;
 };
@@ -193,9 +189,9 @@ describeWithEnv("ticket context branches", { db: true }, () => {
       name: "Hidden listing",
     });
 
-    const ctx = await getTicketContext(
+    const ctx = await testTicketContext(
       [await ticketListing(listing.id)],
-      await testBookingGroup(group),
+      group,
     );
 
     expect(ctx.pageHidden).toBe(false);
@@ -225,9 +221,9 @@ describeWithEnv("ticket context branches", { db: true }, () => {
       { listingId: companion.id, price: null },
     ]);
 
-    const ctx = await getTicketContext(
+    const ctx = await testTicketContext(
       [await ticketListing(parent.id), await ticketListing(companion.id)],
-      await testBookingGroup(group),
+      group,
     );
 
     expect(ctx.dates.length).toBeGreaterThan(0);
