@@ -59,11 +59,11 @@ describe("Test workflow triggers", () => {
     ]);
   });
 
-  it("runs two test shards and merges Cucumber spec coverage into the test gate job", async () => {
+  it("runs three test shards and merges Cucumber spec coverage into the test gate job", async () => {
     const workflow = await readTestWorkflow();
     expectIncludesAll(workflowJobBody(workflow, "test-shards"), [
-      "shard: [1, 2]",
-      `--shard "${githubValue("matrix.shard")}/2"`,
+      "shard: [1, 2, 3]",
+      `--shard "${githubValue("matrix.shard")}/3"`,
     ]);
     expectIncludesAll(workflowJobBody(workflow, "specs"), [
       "run: deno task specs --coverage",
@@ -77,7 +77,7 @@ describe("Test workflow triggers", () => {
       "path: coverage-specs",
       "tar -xzf coverage-specs/coverage-specs.tar.gz -C coverage",
       "needs.test-shards.result == 'success' && needs.specs.result == 'success'",
-      "for shard in 1 2; do",
+      "for shard in 1 2 3; do",
     ]);
   });
 });

@@ -6,10 +6,10 @@
 set -euo pipefail
 
 BIOME_VERSION="2.4.16"
-BIOME_SHA256="90f442bb7445d39447ebc4aefe4a3923e634e54c5727420424cdb5b8c659baf3"
+BIOME_SHA256="ec7600bbe80d257aacd6ebc9d7e8e7b29c0c58771c67dcfe9e35831c04d2c12c"
 
 bash "$(dirname "$0")/verified-download.sh" Biome biome-tools \
-  "https://registry.npmjs.org/@biomejs/cli-linux-x64-musl/-/cli-linux-x64-musl-${BIOME_VERSION}.tgz" \
+  "https://registry.npmjs.org/@biomejs/cli-linux-x64/-/cli-linux-x64-${BIOME_VERSION}.tgz" \
   "$BIOME_SHA256" biome.tgz
 
 tools="${RUNNER_TEMP}/biome-tools"

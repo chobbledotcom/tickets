@@ -51,7 +51,7 @@ const preparePlannedChecks = async (
   workersFor: (cores: number) => number,
   log: (line: string) => void,
 ) => {
-  if ((await checkVerification()) !== 0) {
+  if ((await checkVerification({ log, logError: console.error })) !== 0) {
     throw new Error(
       "The TLA source declarations failed their standards check.",
     );

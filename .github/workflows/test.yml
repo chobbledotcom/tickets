@@ -166,7 +166,7 @@ jobs:
 
   typecheck-cost:
     if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
-    runs-on: ${{ vars.RUNNER_2 || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     timeout-minutes: 15
     continue-on-error: true
     steps:
@@ -305,15 +305,15 @@ jobs:
 
   test-shards:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    name: test (${{ matrix.shard }}/2)
-    runs-on: ${{ vars.RUNNER_8 || 'ubuntu-latest' }}
+    name: test (${{ matrix.shard }}/3)
+    runs-on: ${{ vars.RUNNER_4 || 'ubuntu-latest' }}
     # A wedged test can hold a runner for hours with no failure text (issue
     # #2225), so each shard gives up loudly instead.
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
 
     steps:
       - name: Checkout repository
@@ -341,12 +341,11 @@ jobs:
       - name: Test with coverage
         env:
           DB_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
-          DENO_JOBS: ${{ vars.RUNNER_8 && '8' || '4' }}
         # The parallel `specs` job runs every Cucumber journey with coverage
         # and uploads its profiles separately. Each shard collects raw V8
         # coverage profiles for the `test` gate job to merge with
         # `deno coverage`.
-        run: deno task test:coverage --skip-specs --skip-coverage-check --shard "${{ matrix.shard }}/2"
+        run: deno task test:coverage --skip-specs --skip-coverage-check --shard "${{ matrix.shard }}/3"
 
       - name: Pack shard coverage
         run: tar -czf "coverage-shard-${{ matrix.shard }}.tar.gz" -C coverage .
@@ -401,7 +400,7 @@ jobs:
 
       - name: Unpack shard and spec coverage
         run: |
-          for shard in 1 2; do
+          for shard in 1 2 3; do
             mkdir -p "coverage/shard-$shard"
             tar -xzf "coverage-shards/coverage-shard-$shard/coverage-shard-$shard.tar.gz" -C "coverage/shard-$shard"
           done
