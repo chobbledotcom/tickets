@@ -27,7 +27,7 @@ const runStage = wording({ stage });
 const leaseState = wording({ lease });
 const staleMark = wording({ mark });
 const outcome = {
-  refusal: phrase("On refusal, keep every field", {}),
+  refusal: "On refusal, keep every field",
   success: phrase("On success, make the run {stage} and the lease {lease}", {
     lease,
     stage,
@@ -99,7 +99,7 @@ const vocabulary = {
         "the run's own claim": "own",
       },
     }),
-    row: phrase("On success, read the new owner from the returned row", {}),
+    row: "On success, read the new owner from the returned row",
     ...outcome,
     stale: staleMark(
       "If a run other than the owner succeeds, turn the stale release mark {mark}",
@@ -114,15 +114,15 @@ const vocabulary = {
   }),
   take: section("Action", "Take", {
     cutoff: leaseState(
-      "If the lease is {lease}, use the claim's write time as the cutoff",
+      "If a claim exists and the lease is {lease}, use the claim's write time as the cutoff",
     ),
     empty: leaseState("Try an unowned row when the lease is {lease}"),
     guard: runStage("Require a run that is {stage}"),
-    later: phrase("Otherwise use a later cutoff", {}),
+    later: "Otherwise use a cutoff after both runs' write times",
     other: phrase("Try the other run's row when its lease is {leases}", {
       leases: { ...ages, current: [false], expired: [true] },
     }),
-    row: phrase("On success, read the new owner from the stored claim", {}),
+    row: "On success, read the new owner from the claim that the grant returns",
     ...outcome,
     replace: phrase(
       "If the old lease was {lease}, mark the previous owner as {stage} on success",

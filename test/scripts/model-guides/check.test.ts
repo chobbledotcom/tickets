@@ -56,8 +56,37 @@ it("shows the TypeScript laws and example failure in each published walkthrough"
 
 it("puts the English safety rules and fault phases before the technical evidence", async () => {
   const pages = await generateModelGuidePages();
+  const order = pages.get("SealedOrder.md")!;
+  const [model, claim] = order.split("## The safety claim");
+  expect(model).toMatch(
+    /### \[Action: Deliver a payment message[^\n]*\n(?:[^#\n]*\n)*### \[Law: Every delivery/,
+  );
+  expectIncludesAll(model!, [
+    "A law checks the result of an action.",
+    "### [Law: Missing order reply]",
+    "### [Law: Whole order reply]",
+    "### [Law: Receipt reply]",
+    "### [Law: Every refund attempt]",
+  ]);
+  expect(claim).not.toContain("### [Law:");
+  expect(claim!.split("### [Invariant:")[0]).toContain(
+    "The model checks two things:",
+  );
+  for (const name of ["SealedOrder", "SubscriptionLifecycle"]) {
+    expect(pages.get(`${name}.md`)!.match(/Next == Advance/g)).toHaveLength(1);
+  }
+  const [, story] = pages.get("TwoWorkers.md")!.split("## The walkthrough");
+  expectIncludesAll(story!, [
+    "[Action: Restart](../../verification/TwoWorkers.model#L",
+    "done to ready",
+  ]);
   const page = pages.get("SubscriptionLifecycle.md")!;
-  const [rules] = page.split("## The walkthrough");
+  const [rules, walkthrough] = page.split("## The walkthrough");
+  expectIncludesAll(walkthrough!, [
+    "A duplicate cannot replace a missing move.",
+    "[Fault: duplicate lifecycle move]",
+    "#requiredInputs",
+  ]);
   expectIncludesAll(rules!, [
     "Commands run one at a time.",
     "Keep the paid count or raise it to one",

@@ -1,14 +1,14 @@
 import { join } from "@std/path";
 import * as v from "valibot";
 import type { ModelCheck } from "#scripts/verify-models/jobs.ts";
-import { tlaScalar } from "#scripts/verify-models/scalars.ts";
 import {
   CHECK_PHASES,
   type CheckPhase,
   controlEvidence,
 } from "#scripts/verify-models/spec.ts";
-import { explainTrace } from "#scripts/verify-models/trace.ts";
 import { parseJson } from "#shared/validation/parse.ts";
+import { tlaScalar } from "./scalars.ts";
+import type { explainTrace } from "./trace.ts";
 
 export type CheckerResult = {
   readonly code: number;
@@ -88,14 +88,11 @@ const readTrace = async (
   }
 };
 
-export const requireVerdict = async (
-  result: CheckerResult,
-  check: ModelCheck,
-): Promise<void> => {
-  const { directory, module, phase } = check;
+const needsTrace = (result: CheckerResult, check: ModelCheck) => {
+  const { directory, phase } = check;
   if (check.kind === "control") controlEvidence(check);
   if (result.code === 0) {
-    if (check.kind === "proof") return;
+    if (check.kind === "proof") return false;
     throw new Error(
       `The checker accepted ${check.name}. Read the artifacts in ${directory}.`,
     );
@@ -106,34 +103,45 @@ export const requireVerdict = async (
       `The checker produced no invariant violation and trace for ${check.name}. Read ${directory}.\n${result.output}`,
     );
   }
-  const file = join(directory, "artifacts", "violation1.itf.json");
-  const { states, vars } = await readTrace(file, check, result);
-  const complete =
-    vars.length > 0 &&
-    states.length === CHECK_PHASES[phase].length + 1 &&
-    states.every((state, index) => state["#meta"].index === index);
-  const valueAt = (index: number, key: string) => states[index]![key]!;
-  const detail = complete
-    ? explainTrace(module, phase, vars, valueAt)
-    : `The trace does not match the ${phase} check.`;
-  if (check.kind === "proof") {
-    throw new Error(proofFailure(check, result, `${detail}\n`));
-  }
-  if (
-    !complete ||
-    !check.witnesses.some((expected) =>
-      expected.every((pattern, index) =>
-        Object.entries(pattern).every(
-          ([key, value]) => vars.includes(key) && valueAt(index, key) === value,
-        ),
-      ),
-    )
-  ) {
-    throw new Error(
-      `The trace does not show ${check.name}. Read ${file}.\n${detail}`,
-    );
-  }
-  console.log(
-    `Expected counterexample for ${module}: ${check.name}.\n${detail}`,
-  );
+  return true;
 };
+
+/** The report describes the evidence. Only this module decides whether to accept it. */
+export const verdictReader =
+  (explain: typeof explainTrace) =>
+  async (result: CheckerResult, check: ModelCheck): Promise<void> => {
+    if (!needsTrace(result, check)) return;
+    const { directory, module, phase } = check;
+    const file = join(directory, "artifacts", "violation1.itf.json");
+    const { states, vars } = await readTrace(file, check, result);
+    const complete =
+      vars.length > 0 &&
+      states.length === CHECK_PHASES[phase].length + 1 &&
+      states.every((state, index) => state["#meta"].index === index);
+    const valueAt = (index: number, key: string) => states[index]![key]!;
+    const matched =
+      check.kind === "control" &&
+      complete &&
+      check.witnesses.some((expected) =>
+        expected.every((pattern, index) =>
+          Object.entries(pattern).every(
+            ([key, value]) =>
+              vars.includes(key) && valueAt(index, key) === value,
+          ),
+        ),
+      );
+    const detail = complete
+      ? explain(module, phase, vars, valueAt)
+      : `The trace does not match the ${phase} check.`;
+    if (check.kind === "proof") {
+      throw new Error(proofFailure(check, result, `${detail}\n`));
+    }
+    if (!matched) {
+      throw new Error(
+        `The trace does not show ${check.name}. Read ${file}.\n${detail}`,
+      );
+    }
+    console.log(
+      `Expected counterexample for ${module}: ${check.name}.\n${detail}`,
+    );
+  };

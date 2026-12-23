@@ -7,6 +7,7 @@ import {
   type DefinitionReader,
   definitions,
   members,
+  pairedRecords,
   recordPages,
   records,
 } from "#test-utils/tla-data.ts";
@@ -162,7 +163,11 @@ const group = (tokens: Tokens): Read => {
 const lookup = (tokens: Tokens): Read => {
   const local = word(tokens);
   take(tokens, "==");
-  const value = call(tokens, word(tokens));
+  const source = take(tokens);
+  assert(isWord(source.split(".")[0]), `Invalid identifier: ${source}`);
+  const value = source.includes(".")
+    ? read(tokens, source)
+    : call(tokens, source);
   take(tokens, "IN");
   const body = read(tokens);
   return relation(
@@ -336,7 +341,13 @@ const constantsOf = (data: string, definition: DefinitionReader) => {
     assert(name && isWord(name), `Invalid identifier: ${name}`);
     return [name, members(definition, name)];
   });
-  return Object.fromEntries([...names, ...constants]);
+  const pairs = Array.from(
+    data.matchAll(
+      /^\\\* @type: Set\(\{ actual: .+\n(\w+) == (?:\{\}|\w+Part0.*)$/gm,
+    ),
+    ([, name]) => [name!, pairedRecords(definition, name!)],
+  );
+  return Object.fromEntries([...names, ...constants, ...pairs]);
 };
 
 export const predicate = (data: string, rules = modelRules()) => {

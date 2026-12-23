@@ -1,9 +1,14 @@
 import type { TlaRecord } from "#scripts/verify-models/data.ts";
+import type { VERIFICATION_MODULES } from "#scripts/verify-models/registry.ts";
 import type { CheckPhase } from "#scripts/verify-models/spec.ts";
 import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
 
 type Meanings = readonly (readonly [TlaRecord[string], string])[];
 type Fields = Readonly<Record<string, readonly [string, Meanings?]>>;
+type ModelName = Extract<
+  (typeof VERIFICATION_MODULES)[number],
+  { kind: "model" }
+>["module"];
 
 /* jscpd:ignore-start -- static data, not code */
 const checks: Meanings = [
@@ -11,27 +16,27 @@ const checks: Meanings = [
   [false, "fail"],
 ];
 const stages: Meanings = [
-  ["ready", "ready to request the claim"],
+  ["ready", "ready"],
   ["active", "active"],
-  ["replaced", "displaced, with the old claim"],
-  ["done", "finished"],
+  ["replaced", "replaced"],
+  ["done", "done"],
 ];
 const flags: Meanings = [
   [PENDING_NOTIFICATION.none, "clear (0)"],
-  [PENDING_NOTIFICATION.online, "owed for an online booking (1, red)"],
-  [PENDING_NOTIFICATION.admin, "owed for a person an admin added (2, orange)"],
+  [PENDING_NOTIFICATION.online, "online (1, red)"],
+  [PENDING_NOTIFICATION.admin, "admin (2, orange)"],
 ];
 const leases: Meanings = [
-  ["none", "no claim or accepted send"],
-  ["w1", "recovery run w1 holds the claim"],
-  ["w2", "recovery run w2 holds the claim"],
-  ["sent", "send accepted"],
+  ["none", "unclaimed"],
+  ["w1", "with the first recovery"],
+  ["w2", "with the second recovery"],
+  ["sent", "sent"],
 ];
 const statuses: Meanings = [
   ["active", "active"],
   ["canceled", "cancelled"],
   ["incomplete", "incomplete"],
-  ["incomplete_expired", "expired before the first payment"],
+  ["incomplete_expired", "incomplete expired"],
   ["past_due", "past due"],
   ["paused", "paused"],
   ["trialing", "on trial"],
@@ -40,71 +45,83 @@ const statuses: Meanings = [
 const models: Readonly<Record<string, Fields>> = {
   NotificationFlagLease: {
     email: ["Stored email flag", flags],
-    emailLease: ["Email in the model", leases],
+    emailLease: ["Email lease", leases],
     webhooks: ["Stored webhook flag", flags],
-    webhooksLease: ["Webhook in the model", leases],
+    webhooksLease: ["Webhook lease", leases],
   },
   SealedOrder: {
-    age: ["Time on the cleanup clock (milliseconds)"],
+    age: ["Age on the cleanup clock (milliseconds)"],
     bookings: ["Places ever granted"],
     bundle: [
-      "Checkout details",
+      "Bundle",
       [
-        ["order", "sealed order with buyer details"],
-        ["receipt", "receipt without buyer details"],
-        ["gone", "no order or receipt"],
+        ["order", "the order"],
+        ["receipt", "a receipt"],
+        ["gone", "a lost bundle"],
       ],
     ],
     ledger: [
-      "Payment in the ledger",
+      "Ledger",
       [
-        ["unrecorded", "no entry"],
-        ["booked", "entry for a live ticket"],
-        ["orphaned", "entry without a live ticket"],
+        ["unrecorded", "an empty ledger"],
+        ["booked", "a live ticket"],
+        ["orphaned", "an ownerless payment"],
       ],
     ],
     provider: [
-      "Provider for the cleanup clock",
+      "Cleanup clock",
       [
         ["stripe", "Stripe"],
         ["square", "Square"],
       ],
     ],
-    refunds: ["Refund requests to the provider"],
+    refunds: ["Refund requests"],
     row: [
-      "Temporary payment row",
+      "Payment row",
       [
         ["none", "no row"],
-        ["reserved", "hold"],
-        ["finalized", "confirmed booking"],
-        ["failed", "final result without a booking"],
-        ["refund_pending", "failure with an open refund claim"],
+        ["reserved", "a reservation"],
+        ["finalized", "a final row"],
+        ["failed", "a failed row"],
+        ["refund_pending", "a refund claim"],
       ],
     ],
     safe: ["Order checks that the model records", checks],
   },
   SubscriptionLifecycle: {
     movesSafe: ["Subscription checks that the model records", checks],
-    paid: ["Renewals that Stripe marks as paid"],
-    provider: ["Subscription status at Stripe", statuses],
-    recorded: ["Renewal payments in the ledger"],
-    stored: ["Subscription status on the local row", statuses],
+    paid: ["Paid renewals at Stripe"],
+    provider: ["Stripe status", statuses],
+    recorded: ["Recorded renewals in the ledger"],
+    stored: ["Booking status", statuses],
   },
   TwoWorkers: {
-    expired: ["Claim expired"],
-    owner: [
-      "Claim on the payment row",
+    expired: [
+      "Lease",
       [
-        ["none", "no owner"],
-        ["w1", "refund run w1"],
-        ["w2", "refund run w2"],
+        [false, "current"],
+        [true, "expired"],
       ],
     ],
-    staleRelease: ["The model records a release by a displaced run"],
-    w1: ["Refund run w1", stages],
-    w2: ["Refund run w2", stages],
+    owner: [
+      "Owner",
+      [
+        ["none", "nobody"],
+        ["w1", "the first run"],
+        ["w2", "the second run"],
+      ],
+    ],
+    staleRelease: [
+      "Stale release mark",
+      [
+        [false, "off"],
+        [true, "on"],
+      ],
+    ],
+    w1: ["First run", stages],
+    w2: ["Second run", stages],
   },
-};
+} satisfies Record<ModelName, Fields>;
 /* jscpd:ignore-end */
 
 const meaning = (value: TlaRecord[string], names?: Meanings) =>

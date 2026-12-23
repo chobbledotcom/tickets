@@ -10,6 +10,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { factControls } from "#test/scripts/verify-models/control-history.ts";
 import { registeredModel } from "#test/scripts/verify-models/registered-model.ts";
 import { records } from "#test-utils/tla-data.ts";
+import { expectedMove } from "./expectations.ts";
 
 /** Each row names a test, the move, and the fields that the move must hold.
  * A move name is command/reply/stored/provider/paid/recorded. */
@@ -171,35 +172,14 @@ const CONTROL_CASES: readonly (readonly [
     "check/answers/active/active/0/0",
     null,
   ],
+  [
+    "duplicate lifecycle move",
+    "initial",
+    "check/answers/active/active/1/1",
+    { recorded: 0, scenario: "check/answers/active/active/1/0" },
+  ],
 ];
 /* jscpd:ignore-end */
-
-const expectedOutcome = (
-  { command, reply }: LifecycleFacts["moves"][number],
-  live: boolean,
-) => {
-  if (command === "check") return "returned";
-  if (!live) return "ended";
-  if (reply === "subscription-refused") return "not_cancelled";
-  return reply === "answers" ? "cancelled" : "behind";
-};
-
-const expectedMove = (fact: LifecycleFacts["moves"][number]) => {
-  const ended = ["canceled", "incomplete_expired"];
-  const live = !ended.includes(fact.stored);
-  const cancel = fact.command === "cancel";
-  const answered = live && fact.reply !== "subscription-refused";
-  const accepted = cancel && answered && !ended.includes(fact.provider);
-  return {
-    cancels: Number(cancel && live),
-    committed: live && fact.reply === "answers",
-    invoiceReads: Number(answered),
-    otherLegs: 0,
-    outcome: expectedOutcome(fact, live),
-    providerAfter: accepted ? "canceled" : fact.provider,
-    reads: Number(live && !accepted),
-  };
-};
 
 describe("SubscriptionLifecycle production evidence", () => {
   it("runs every command against every state and reply, in the expected order", async () => {
@@ -255,12 +235,7 @@ describe("SubscriptionLifecycle production evidence", () => {
   it("checks each reply, row and ledger even when the initial states disagree", async () => {
     const { moves } = await lifecycleFacts();
     for (const fact of moves) {
-      const { committed, ...expected } = expectedMove(fact);
-      expect(fact).toMatchObject({
-        ...expected,
-        recordedAfter: committed ? fact.paid : fact.recorded,
-        storedAfter: committed ? expected.providerAfter : fact.stored,
-      });
+      expect(fact).toMatchObject(expectedMove(fact));
     }
   });
 
@@ -332,7 +307,7 @@ describe("SubscriptionLifecycle negative controls", () => {
 
   const expectChange = factControls(
     "SubscriptionLifecycle",
-    ["Moves"],
+    ["Moves", "RequiredInputs"],
     ["Statuses"],
   );
   for (const [name, phase, scenario, patch] of CONTROL_CASES) {

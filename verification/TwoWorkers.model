@@ -35,10 +35,10 @@ Action: Take
   Require a run that is ready
   Try an unowned row when the lease is current
   Try the other run's row when its lease is current or expired
-  If the lease is current, use the claim's write time as the cutoff
-  Otherwise use a later cutoff
+  If a claim exists and the lease is current, use the claim's write time as the cutoff
+  Otherwise use a cutoff after both runs' write times
   On refusal, keep every field
-  On success, read the new owner from the stored claim
+  On success, read the new owner from the claim that the grant returns
   On success, make the run active and the lease current
   If the old lease was expired, mark the previous owner as replaced on success
 
@@ -48,7 +48,7 @@ Invariant: Only the active run owns the row
   A run without the row must not be active
   A run with the row must be active
 
-Fault: a stale worker releasing a replacement claim
+Fault: a stale run releasing a replacement claim
   Reject the step
-Fault: a worker taking a live claim
+Fault: a run taking a live claim
   Reject the step

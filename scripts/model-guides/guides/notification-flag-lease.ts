@@ -1,7 +1,7 @@
-import type { ModelGuide } from "#scripts/model-guides/types.ts";
+import type { GuideStory } from "#scripts/model-guides/types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-export const notificationFlagLease: Omit<ModelGuide, "safety"> = {
+export const notificationFlagLease: GuideStory = {
   badOutcome:
     "A recovery loses a message or restores it with the wrong origin.",
   cast: [
@@ -35,7 +35,11 @@ export const notificationFlagLease: Omit<ModelGuide, "safety"> = {
           symbol: "notificationMachine",
         },
       ],
-      rules: ["Init"],
+      rules: [
+        "Domain: Email and webhook debts",
+        "Initially: Before the first recovery",
+        "Init",
+      ],
       title: "Start with both flags up",
       what: "The initial state gives each flag its own colour. The producer uses a separate test database and reads both columns after each operation.",
     },
@@ -46,9 +50,9 @@ export const notificationFlagLease: Omit<ModelGuide, "safety"> = {
           symbol: "claimOutstandingNotificationFlags",
         },
       ],
-      rules: ["Next"],
+      rules: ["Action: Claim", "Fault: a claim without capture", "Next"],
       title: "Take the outstanding sides",
-      what: "The transaction captures each positive flag and sets it to zero. Another claim finds no work on that side until a return. The first control drops the email from the result.",
+      what: "The transaction captures each positive flag and sets it to zero. The producer checks each capture and its colour before it builds the moves. Another claim finds no work on that side until a return. The first control drops the email after the capture checks.",
     },
     {
       code: [
@@ -65,7 +69,13 @@ export const notificationFlagLease: Omit<ModelGuide, "safety"> = {
           symbol: "clearPendingFlagStatement",
         },
       ],
-      rules: ["Safety"],
+      rules: [
+        "Action: Restore",
+        "Action: Send",
+        "Invariant: Keep each debt and its original colour until success",
+        "Fault: an invented restore colour",
+        "Safety",
+      ],
       title: "Return a side or accept a send",
       what: "A return uses the colours that the claim captured. Only one holder of both sides can return them together. The second control changes the email colour before the write. An accepted recovery send ends its lease without another write. A normal send clears its own stored flag.",
     },

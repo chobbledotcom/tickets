@@ -21,10 +21,7 @@ import { subscriptionRules } from "./lifecycle-rules.ts";
 import { lifecycleMoves, lostCancelMove } from "./lifecycle-run.ts";
 
 const cases = lifecycleCases();
-const rules = subscriptionRules(
-  cases.length,
-  subscriptionLanguage(readModel("SubscriptionLifecycle")),
-);
+const rules = subscriptionLanguage(readModel("SubscriptionLifecycle"));
 export const lifecycleFacts = once(
   async (): Promise<LifecycleFacts> => ({ moves: await lifecycleMoves(cases) }),
 );
@@ -34,8 +31,7 @@ type Move = LifecycleFacts["moves"][number];
 const moduleFor = (moves: readonly Move[]): string =>
   tlaModule("SubscriptionLifecycleData", [
     tlaSet("Statuses", SubscriptionStatusSchema.options),
-    tlaRecords("Moves", MOVE_FIELDS, moves),
-    ...rules,
+    ...subscriptionRules(rules, tlaRecords("Moves", MOVE_FIELDS, moves)),
   ]);
 
 export const modelData = async () => moduleFor((await lifecycleFacts()).moves);
@@ -66,6 +62,11 @@ export const lostRenewal = changedMove("check/answers/active/canceled/1/0", {
 });
 export const duplicateRenewal = changedMove("check/answers/active/active/1/1", {
   recordedAfter: 2,
+});
+/** Keep the booking id and a correct result. Only the input repeats. */
+export const duplicateMove = changedMove("check/answers/active/active/1/1", {
+  recorded: 0,
+  scenario: "check/answers/active/active/1/0",
 });
 export const reopened = changedMove("check/answers/canceled/canceled/0/0", {
   storedAfter: "active",

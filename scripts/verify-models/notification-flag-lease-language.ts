@@ -1,6 +1,7 @@
 import { PENDING_NOTIFICATION_SIDES } from "#shared/attendees/notification-flags.ts";
 import {
   type Bound,
+  distinct,
   phrase,
   section,
   vocabularyFor,
@@ -8,7 +9,8 @@ import {
 } from "./language.ts";
 
 const colour = { admin: 2, online: 1 } as const;
-const flag = { clear: 0, ...colour } as const;
+const clear = { clear: 0 } as const;
+const flag = { ...clear, ...colour } as const;
 const lease = {
   sent: "sent",
   unclaimed: "none",
@@ -26,27 +28,27 @@ const original = wording({ colour, lease });
 const vocabulary = {
   claim: section("Action", "Claim", {
     captures: phrase(
-      "Require one capture for each flag above {limit} and no other captures",
+      "Before the proof, the producer checks for one capture per flag above {limit} and no other captures",
       { limit: { one: 1, zero: 0 } },
     ),
-    colour: phrase("Require the original colour in each capture", {}),
+    colour:
+      "Before the proof, the producer checks each capture against the flag value before the claim",
     request: phrase("Let {workers} claim the outstanding flags", {
       workers: recoveries,
     }),
-    write: phrase(
-      "Read both flags and give each captured lease to the recovery",
-      {},
-    ),
+    write:
+      "Read both flags after the claim and give the recovery a lease for each capture",
   }),
   domain: section("Domain", "Email and webhook debts", {
-    flags: phrase("Each flag can be {values}", {
+    flags: phrase("Each flag is {values}", {
       values: {
-        "clear, online or admin": [flag.clear, flag.online, flag.admin],
+        "clear (zero) or shows a debt in its badge colour: online (one, red) or admin (two, orange)":
+          [flag.clear, flag.online, flag.admin],
       },
     }),
     inputs: phrase(
-      "Observe every combination of {flag} flags and their original colours",
-      { flag },
+      "Observe all four pairs of flags, each {flag} or at its original colour from the initial state",
+      { flag: clear },
     ),
     leases: phrase("Each lease can be {values}", {
       values: {
@@ -67,7 +69,8 @@ const vocabulary = {
     size: phrase("Return {minimum} from a claim, in any combination", {
       minimum: { "at least one side": 1, "both sides": 2 },
     }),
-    write: phrase("Restore the captured colours and read both flags", {}),
+    write:
+      "Ask the database to restore the captured colours and read both flags",
   }),
   safety: section(
     "Invariant",
@@ -105,7 +108,7 @@ const vocabulary = {
         "only the webhook": ["webhooks"],
       },
     }),
-    write: phrase("Otherwise clear only that flag and read both flags", {}),
+    write: "Otherwise ask the database to clear that flag and read both flags",
   }),
   start: section("Initially", "Before the first recovery", {
     email: original("The email flag is {colour} and its lease is {lease}"),
@@ -115,4 +118,12 @@ const vocabulary = {
 
 export type NotificationRules = Bound<typeof vocabulary>;
 
-export const bindNotificationFlagLease = vocabularyFor(vocabulary);
+export const bindNotificationFlagLease = vocabularyFor(
+  vocabulary,
+  ({ start }) => {
+    distinct("Initial notification colours", [
+      start.email.colour,
+      start.webhooks.colour,
+    ]);
+  },
+);

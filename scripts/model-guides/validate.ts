@@ -1,7 +1,14 @@
+import { isDeepStrictEqual } from "node:util";
 import { formatFinding } from "#scripts/check-report.ts";
 import type { TlaDefinition, TlaModule } from "#scripts/model-guides/tla.ts";
 import type { CodeAnchor, ModelGuide } from "#scripts/model-guides/types.ts";
+import {
+  faultPlan,
+  heading,
+  type ModelText,
+} from "#scripts/verify-models/language.ts";
 import type { VerificationModule } from "#scripts/verify-models/spec.ts";
+import { errorMessage } from "#shared/error-message.ts";
 
 /** One model and the rules that its guide may name. */
 export type ModuleRun = {
@@ -49,8 +56,10 @@ export const fieldIssues = (guide: ModelGuide): string[] => {
       ["title", guide.title],
       ["claim", guide.claim],
       ["bad outcome", guide.badOutcome],
-      ["safety claim", guide.safety],
     ]),
+    ...(guide.specification === undefined
+      ? textProblem(where, empty(guide.safety, "safety claim"))
+      : []),
     ...issueIf(
       guide.cast.length === 0,
       where,
@@ -130,10 +139,54 @@ export const stepIssues = (guide: ModelGuide, isModel: boolean): string[] => {
   ];
 };
 
-export const coverageIssues = (guide: ModelGuide, run: ModuleRun): string[] => {
+/** Scope notes have no executable rule or control to demonstrate. */
+export const sectionIndex = (text: ModelText | undefined) =>
+  new Map(
+    text?.sections
+      .filter(({ kind }) => kind !== "Assume" && kind !== "Outside")
+      .map((section) => [heading(section), section] as const),
+  );
+
+const specificationIssues = (
+  guide: ModelGuide,
+  declaration: VerificationModule,
+): string[] => {
   const where = `guide ${guide.module}`;
+  const text = guide.specification;
+  const registered =
+    declaration.kind === "model" ? declaration.text : undefined;
+  if (!isDeepStrictEqual(text, registered)) {
+    return [
+      issue(
+        where,
+        "guide-specification",
+        "The guide does not match the registered English model.",
+        "Use the registered specification for this walkthrough.",
+      ),
+    ];
+  }
+  if (declaration.kind === "model" && text !== undefined) {
+    try {
+      faultPlan(text, declaration.controls);
+    } catch (error) {
+      return [
+        issue(
+          where,
+          "guide-fault",
+          errorMessage(error),
+          "Match every fault to its control and phase.",
+        ),
+      ];
+    }
+  }
+  return [];
+};
+
+export const ruleIssues = (guide: ModelGuide, run: ModuleRun): string[] => {
+  const where = `guide ${guide.module}`;
+  const sections = sectionIndex(guide.specification);
   const covered = new Set(guide.steps.flatMap((step) => step.rules));
-  const missing = [...run.module.definitions.keys()]
+  const missing = [...run.module.definitions.keys(), ...sections.keys()]
     .filter((name) => !covered.has(name))
     .map((name) =>
       issue(
@@ -143,37 +196,22 @@ export const coverageIssues = (guide: ModelGuide, run: ModuleRun): string[] => {
         "Add the rule to a step, or remove the rule from the model.",
       ),
     );
-  const required =
-    run.declaration.kind !== "model"
-      ? []
-      : ["Init", "Next", "Safety"]
-          .filter(
-            (name) => !covered.has(name) && run.module.definitions.has(name),
-          )
-          .map((name) =>
-            issue(
-              where,
-              "guide-coverage",
-              `The guide does not name ${name}.`,
-              "Walk the start state, the steps, and the safety claim.",
-            ),
-          );
-  return [...missing, ...required];
-};
-
-export const ruleIssues = (guide: ModelGuide, run: ModuleRun): string[] =>
-  guide.steps.flatMap((step) =>
-    step.rules
-      .filter((name) => !run.index.has(name))
-      .map((name) =>
-        issue(
-          `guide ${guide.module}`,
-          "guide-anchor",
-          `The guide names a rule that the model does not define: ${name}.`,
-          "Use a top-level rule name from the model or a local helper module.",
-        ),
+  const unknown = [...covered]
+    .filter((name) => !run.index.has(name) && !sections.has(name))
+    .map((name) =>
+      issue(
+        where,
+        "guide-anchor",
+        `The guide names a rule that the model does not define: ${name}.`,
+        "Use an exact English heading or a top-level TLA rule name.",
       ),
-  );
+    );
+  return [
+    ...specificationIssues(guide, run.declaration),
+    ...missing,
+    ...unknown,
+  ];
+};
 
 export const sourceIssues = (guide: ModelGuide, run: ModuleRun): string[] => {
   if (run.declaration.kind !== "model") return [];

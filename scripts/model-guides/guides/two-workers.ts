@@ -1,7 +1,7 @@
-import type { ModelGuide } from "#scripts/model-guides/types.ts";
+import type { GuideStory } from "#scripts/model-guides/types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-export const twoWorkers: Omit<ModelGuide, "safety"> = {
+export const twoWorkers: GuideStory = {
   badOutcome:
     "An old refund run clears a replacement claim or settles after the replacement finishes.",
   cast: [
@@ -42,7 +42,11 @@ export const twoWorkers: Omit<ModelGuide, "safety"> = {
           symbol: "refundMachine",
         },
       ],
-      rules: ["Init"],
+      rules: [
+        "Domain: Two runs and one payment row",
+        "Initially: Before either run takes the row",
+        "Init",
+      ],
       title: "Start before either run takes the row",
       what: "Read the TypeScript declaration below. The state of each run records its history. Only the owner field represents the stored claim.",
     },
@@ -51,7 +55,12 @@ export const twoWorkers: Omit<ModelGuide, "safety"> = {
         { path: "src/shared/payment/claim.ts", symbol: "decideClaim" },
         { path: "src/shared/payment/row-transitions.ts", symbol: "grantClaim" },
       ],
-      rules: ["Next"],
+      rules: [
+        "Action: Take",
+        "Action: Expire",
+        "Fault: a run taking a live claim",
+        "Next",
+      ],
       title: "Let the second run try before and after expiry",
       what: "The claim decision sees a cutoff at the write time or after it. A live claim refuses takeover. A successful takeover replaces the old run but does not stop it.",
     },
@@ -61,15 +70,27 @@ export const twoWorkers: Omit<ModelGuide, "safety"> = {
           path: "src/shared/payment/row-transitions.ts",
           symbol: "settledRowState",
         },
+      ],
+      rules: [
+        "Action: Settle",
+        "Invariant: Only the active run owns the row",
+        "Fault: a stale run releasing a replacement claim",
+        "Safety",
+      ],
+      title: "Let the old run return",
+      what: "A refusal changes nothing, even after the new run finishes. An empty row alone cannot show who settled it. The model records any success by a displaced run. The controls borrow the new run's identity or permit an early takeover.",
+    },
+    {
+      code: [
         {
           detail: "declaration",
           path: "scripts/verify-models/finite.ts",
           symbol: "finiteData",
         },
       ],
-      rules: ["Safety"],
-      title: "Let the old run return",
-      what: "A refusal changes nothing, even after the new run finishes. An empty row alone cannot show who settled it. The model records any success by a displaced run. The controls borrow the new run's identity or permit an early takeover.",
+      rules: ["Action: Restart"],
+      title: "Reuse a completed slot",
+      what: "The second run can finish and leave the row empty. Restart changes its slot from done to ready. It can now take the row again. The first run is still replaced and cannot restart.",
     },
   ],
   title: "A paused refund run cannot release a new claim",

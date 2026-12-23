@@ -74,28 +74,30 @@ describe("recorded model check passes", () => {
     expect(await checkKey(second, "0.62.1", "rule")).toBe(key);
   });
 
-  it("reuses a verdict across producer and comment edits but not a new acceptance rule", async () => {
+  it("hashes trace validation but not trace text, comments or unused producers", async () => {
     using dir = tempDir();
     const entry = join(dir.path, "check.ts");
-    const dependency = join(dir.path, "rules.ts");
-    await Deno.writeTextFile(
+    await Deno.copyFile(
+      new URL(import.meta.resolve("#scripts/verify-models/check.ts")),
       entry,
-      `import { ok } from "./rules.ts";
-       export const accept = (code: number) => ok(code);`,
     );
-    const digest = async (accept: number, allocation: number) => {
+    const digest = async (accept: string, label: string) => {
       await Deno.writeTextFile(
-        dependency,
-        `// Worker count: ${allocation}
-         export const workers = ${allocation};
-         export const produce = () => "facts for ${allocation}";
-         export const ok = (code: number) => code === ${accept};`,
+        join(dir.path, "scalars.ts"),
+        `import * as v from "valibot";
+         // Label: ${label}
+         export const produce = () => "${label}";
+         export const tlaScalar = v.literal("${accept}");`,
+      );
+      await Deno.writeTextFile(
+        join(dir.path, "trace.ts"),
+        `export const explainTrace = () => "${label}";`,
       );
       return verdictDigest(entry);
     };
-    const first = await digest(0, 2);
-    expect(await digest(0, 8)).toBe(first);
-    expect(await digest(12, 8)).not.toBe(first);
+    const first = await digest("none", "unclaimed");
+    expect(await digest("none", "no owner")).toBe(first);
+    expect(await digest("sent", "no owner")).not.toBe(first);
   });
 
   it("reuses a renamed fault only when the expected trace still matches", async () => {

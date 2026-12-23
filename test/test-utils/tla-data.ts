@@ -8,6 +8,7 @@ import {
   literal,
   separated,
   take,
+  word,
   words,
 } from "#test/scripts/verify-models/reader-tokens.ts";
 
@@ -70,12 +71,33 @@ const decodeGroups = (read: DefinitionReader, groups: string[], wrap: RegExp) =>
     references(read(name, wrap)).map((key) => record(read(key))),
   );
 
+const partsOf = (read: DefinitionReader, name: string) => {
+  const whole = read(name);
+  return whole === "{}" ? [] : whole.split(" \\cup ");
+};
+
 export const records = (data: string | DefinitionReader, name: string) => {
   const read = reader(data);
-  const whole = read(name);
-  const parts = whole === "{}" ? [] : whole.split(" \\cup ");
-  return decodeGroups(read, parts, braces).flat();
+  return decodeGroups(read, partsOf(read, name), braces).flat();
 };
+
+/** Resolve the two references in each pair from their own definitions. */
+export const pairedRecords = (read: DefinitionReader, name: string) =>
+  partsOf(read, name).flatMap((part) =>
+    separated(words(read(part, braces)).values(), undefined, ",", (tokens) => {
+      take(tokens, "[");
+      const field = (key: string) => {
+        take(tokens, key);
+        take(tokens, "|->");
+        return record(read(word(tokens)));
+      };
+      const actual = field("actual");
+      take(tokens, ",");
+      const expected = field("expected");
+      take(tokens, "]");
+      return { actual, expected };
+    }),
+  );
 
 export const recordPages = (data: string | DefinitionReader, name: string) => {
   const read = reader(data);

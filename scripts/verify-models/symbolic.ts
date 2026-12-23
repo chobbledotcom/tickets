@@ -1,20 +1,26 @@
 import { assert } from "@std/assert";
 import { associateWith } from "@std/collections/associate-with";
-import { iterateUntil } from "#fp";
 import {
   atom,
   atomType,
+  type Table,
   type TlaFact,
   type TlaRecord,
   type TlaRecordSchema,
 } from "./data.ts";
 import {
   assignments,
+  type Bound,
+  checkBounds,
   checkFields,
   type DataSource,
+  domainOrder,
   fieldsOf,
+  type Input,
+  independent,
   modelBlock,
   modelName,
+  orderedRows,
 } from "./emission.ts";
 
 /** A string in a rule is always a literal. A binding has its own private key. */
@@ -22,9 +28,7 @@ const render = Symbol("expression");
 const project = Symbol("bound value");
 const members = Symbol("domain");
 type Source = (scope: readonly symbol[]) => string;
-type Input = DataSource | { name: string; owner: symbol };
 type Dependencies = { readonly inputs: readonly Input[] };
-type Bound = { field: string; inputs: readonly Input[] };
 type Expression<T> = Dependencies & {
   readonly [render]: Source;
   readonly sort: TlaRecordSchema[string] | "Relation";
@@ -362,40 +366,12 @@ export const facts = <S extends TlaRecordSchema>(table: string, spec: S) => {
   };
 };
 
-const independent = (inputs: readonly Input[]) => {
-  for (const input of inputs) {
-    assert(!("owner" in input), `An initial value reads state: ${input.name}`);
-  }
-};
-
-const canBind = ({ inputs }: Bound, ready: ReadonlySet<string>) =>
-  inputs.every((input) => !("owner" in input) || ready.has(input.name));
-
-/** Apalache reads Safety as an initial assignment. Only earlier bounds can supply a field. */
-const checkBounds = (fields: readonly string[], bounds: readonly Bound[]) => {
-  const ready = new Set<string>();
-  for (const bound of bounds) {
-    // single-assignment-ignore: track available fields in one pass
-    if (canBind(bound, ready)) ready.add(bound.field);
-  }
-  const missing = fields.filter((field) => !ready.has(field));
-  assert(missing.length === 0, `Missing domain: ${missing.join(", ")}`);
-};
-
-const domainOrder = (fields: readonly string[], bounds: readonly Bound[]) => {
-  const all = new Set(fields);
-  return iterateUntil(new Set<string>(), (ready) => {
-    const missing = all.difference(ready);
-    const resolved = bounds.filter((b) => canBind(b, ready));
-    const next = ready.union(new Set(resolved.map((b) => b.field)));
-    assert(
-      next.size > ready.size,
-      `Missing domain: ${[...missing].join(", ")}`,
-    );
-    return all.isSubsetOf(next)
-      ? { done: true, value: [...next] }
-      : { done: false, next };
-  });
+export const matchesInOrder = <S extends TlaRecordSchema>(
+  { provides: actual }: Table<S>,
+  { provides: expected }: Table<TlaRecordSchema & Partial<NoInfer<S>>>,
+) => {
+  const { compare, inputs } = orderedRows(actual, expected);
+  return term<boolean>("Bool", compare, inputs);
 };
 
 export const machine = <S extends TlaRecordSchema>(fieldsSpec: S) => {
@@ -438,6 +414,8 @@ export const machine = <S extends TlaRecordSchema>(fieldsSpec: S) => {
       [...inputsOf(tests), ...inputs],
     );
   };
+  const step = (when: Condition, write: Partial<Writes>) =>
+    assign("step", write, [condition(when)]);
   return {
     domains: (spec: Domains) => {
       checkFields(fields, spec, "domain");
@@ -484,7 +462,7 @@ export const machine = <S extends TlaRecordSchema>(fieldsSpec: S) => {
     },
     start: (initial: Writes) => assign("start", initial, []),
     state,
-    step: (when: Condition, write: Partial<Writes>) =>
-      assign("step", write, [condition(when)]),
+    step,
+    unchanged: (when: Condition) => step(when, {}),
   };
 };

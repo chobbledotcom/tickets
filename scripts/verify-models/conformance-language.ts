@@ -1,6 +1,8 @@
+import { identity } from "#fp";
 import { finiteData } from "./finite.ts";
 import {
   bindModel,
+  distinct,
   faultPlan,
   parseModel,
   phrase,
@@ -73,32 +75,37 @@ const grammar = {
 };
 
 const panel = (source: string) => parseModel("FiniteSample", source);
-const compile = (source: string) => {
-  const rules = bindModel(panel(source), grammar);
+export const finiteSample = (edit: (source: string) => string = identity) => {
+  const rules = bindModel(panel(edit(example)), grammar);
+  const domain = Object.values(rules.panel.levels);
+  distinct("Panel levels", domain);
   const { bit, level } = rules.start.state;
   const { before, after } = rules.flip.set;
   const { choices } = rules.select;
+  const selected = [choices.a, choices.b];
+  distinct("Level choices", selected);
   const switches = Object.values(bits);
   return finiteData("FiniteSample", {
     actions: {
       Flip: [{ when: { x: before }, write: { x: after } }],
       Refuse: [{ when: { z: rules.refuse.keep.level }, write: {} }],
-      SelectLevel: [choices.a, choices.b].map((z) => ({
+      SelectLevel: selected.map((z) => ({
         when: { y: choices.bit },
         write: { z },
       })),
     },
-    domains: { x: switches, y: switches, z: Object.values(rules.panel.levels) },
+    domains: { x: switches, y: switches, z: domain },
     forbidden: [rules.bans.switches, rules.bans.level],
     initial: { x: bit, y: bit, z: level },
   });
 };
 
-export const finiteSample = () => compile(example);
 export const languageFaults = faultPlan<ModelControl>(panel(example), [
   {
     data: async () =>
-      compile(example.replace("at the middle level", "at the high level")),
+      finiteSample((source) =>
+        source.replace("at the middle level", "at the high level"),
+      ),
     name: "a different first level in English",
     phase: "initial",
     witnesses: [

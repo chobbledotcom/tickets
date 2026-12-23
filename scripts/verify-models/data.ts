@@ -7,6 +7,7 @@ import {
   emitModule,
   fieldsOf,
   modelName,
+  RECORD_PAGE_SIZE,
 } from "./emission.ts";
 import { scalars, type tlaScalar } from "./scalars.ts";
 
@@ -115,7 +116,14 @@ const record = (
 // named operator carries each page of at most 32 rows. An indexed lookup
 // selects a page, then a row within that page. The semantic set is the union
 // of one small set for each page.
-const RECORD_PAGE_SIZE = 32;
+export type Table<S extends TlaRecordSchema> = Definition & {
+  readonly provides: {
+    readonly name: string;
+    readonly schema: S;
+    readonly alias: string;
+    readonly rows: readonly string[];
+  };
+};
 
 const numberedDefinitions = (
   prefix: string,
@@ -136,7 +144,7 @@ export const tlaRecords = <const Schema extends TlaRecordSchema>(
   name: string,
   fieldsSpec: Schema,
   values: readonly TlaFact<Schema>[],
-): Definition => {
+): Table<Schema> => {
   modelName(name);
   const schema = { ...fieldsSpec };
   const keys = fieldsOf(schema);
@@ -167,7 +175,7 @@ export const tlaRecords = <const Schema extends TlaRecordSchema>(
   );
   const whole = parts.names.length === 0 ? "{}" : parts.names.join(" \\cup ");
   return {
-    provides: { name, schema },
+    provides: { alias: type, name, rows: rows.names, schema },
     symbols: [
       type,
       ...rows.names,

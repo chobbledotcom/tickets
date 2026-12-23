@@ -1,11 +1,12 @@
+import { unreachable } from "@std/assert";
 import { expect } from "@std/expect";
 import { join } from "@std/path";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { requireVerdict } from "#scripts/verify-models/check.ts";
 import { checkArgs, type ModelCheck } from "#scripts/verify-models/jobs.ts";
-import { runChecks } from "#scripts/verify-models/run.ts";
-import { hasValidWitnesses, modelFrom } from "#scripts/verify-models/spec.ts";
+import { modelFrom } from "#scripts/verify-models/registry.ts";
+import { requireVerdict, runChecks } from "#scripts/verify-models/run.ts";
+import { hasValidWitnesses } from "#scripts/verify-models/spec.ts";
 import { tempDir } from "#test-utils/files.ts";
 
 const control = (directory: string) =>
@@ -137,6 +138,10 @@ describe("negative control evidence", () => {
           data: "clean",
           module: invalid.module,
         },
+        unreachable.bind(
+          null,
+          "Invalid controls must fail before the model loads.",
+        ),
       ),
     ).toThrow("Invalid step witness for lost money.");
     await expect(requireVerdict(report, invalid)).rejects.toThrow(
@@ -250,10 +255,10 @@ describe("counterexamples in the checker report", () => {
         `SubscriptionLifecycle: initial state failed. Read ${dir.path}.`,
         "The initial state violates Safety.",
         "  Subscription checks that the model records: fail",
-        "  Renewals that Stripe marks as paid: 0",
-        "  Subscription status at Stripe: past due",
-        "  Renewal payments in the ledger: 0",
-        "  Subscription status on the local row: past due",
+        "  Paid renewals at Stripe: 0",
+        "  Stripe status: past due",
+        "  Recorded renewals in the ledger: 0",
+        "  Booking status: past due",
         initialReport.output,
       ].join("\n"),
     );
@@ -282,13 +287,13 @@ describe("counterexamples in the checker report", () => {
     await expect(requireVerdict(report, check)).rejects.toThrow(
       [
         stepHeading,
-        "  Time on the cleanup clock (milliseconds): 345600000 (unchanged)",
+        "  Age on the cleanup clock (milliseconds): 345600000 (unchanged)",
         "  Places ever granted: 1 -> 2",
-        "  Checkout details: sealed order with buyer details -> receipt without buyer details",
-        "  Payment in the ledger: entry for a live ticket (unchanged)",
-        "  Provider for the cleanup clock: Stripe (unchanged)",
-        "  Refund requests to the provider: 0 (unchanged)",
-        "  Temporary payment row: no row -> confirmed booking",
+        "  Bundle: the order -> a receipt",
+        "  Ledger: a live ticket (unchanged)",
+        "  Cleanup clock: Stripe (unchanged)",
+        "  Refund requests: 0 (unchanged)",
+        "  Payment row: no row -> a final row",
         "  Order checks that the model records: pass -> fail",
         report.output,
       ].join("\n"),
@@ -300,7 +305,7 @@ describe("counterexamples in the checker report", () => {
     const check = {
       ...control(dir.path),
       module: "TwoWorkers",
-      name: "a worker taking a live claim",
+      name: "a run taking a live claim",
       witnesses: [[{ owner: "w1" }, { owner: "w2" }]],
     } as const;
     const file = await saveTrace(
@@ -324,11 +329,11 @@ describe("counterexamples in the checker report", () => {
       [
         `The trace does not show ${check.name}. Read ${file}.`,
         stepHeading,
-        "  Claim expired: false (unchanged)",
-        "  Claim on the payment row: refund run w1 -> no owner",
-        "  The model records a release by a displaced run: false -> true",
-        "  Refund run w1: active (unchanged)",
-        "  Refund run w2: displaced, with the old claim -> finished",
+        "  Lease: current (unchanged)",
+        "  Owner: the first run -> nobody",
+        "  Stale release mark: off -> on",
+        "  First run: active (unchanged)",
+        "  Second run: replaced -> done",
       ].join("\n"),
     );
   });
@@ -361,24 +366,28 @@ describe("counterexamples in the checker report", () => {
     const message = [
       "Expected counterexample for NotificationFlagLease: a claim without capture.",
       stepHeading,
-      "  Stored email flag: owed for a person an admin added (2, orange) -> clear (0)",
-      "  Email in the model: no claim or accepted send (unchanged)",
-      "  Stored webhook flag: owed for an online booking (1, red) -> clear (0)",
-      "  Webhook in the model: no claim or accepted send -> recovery run w2 holds the claim",
+      "  Stored email flag: admin (2, orange) -> clear (0)",
+      "  Email lease: unclaimed (unchanged)",
+      "  Stored webhook flag: online (1, red) -> clear (0)",
+      "  Webhook lease: unclaimed -> with the second recovery",
     ].join("\n");
     expect(log.calls.map(({ args }) => args)).toEqual([[message]]);
   });
 
   it("quotes unfamiliar values and fields without a guessed meaning", async () => {
     using dir = tempDir();
-    await saveTrace(dir.path, { email: "2", extra: "bad\nvalue" });
+    await saveTrace(dir.path, {
+      email: "2",
+      emailLease: "sent",
+      extra: "bad\nvalue",
+    });
     const run = (module: string) =>
       requireVerdict(initialReport, proof(dir.path, module, "initial"));
     await expect(run("NotificationFlagLease")).rejects.toThrow(
-      '  Stored email flag: "2"\n  "extra": "bad\\nvalue"',
+      '  Stored email flag: "2"\n  Email lease: sent\n  "extra": "bad\\nvalue"',
     );
     await expect(run("WordSample")).rejects.toThrow(
-      '  "email": "2", "extra": "bad\\nvalue"',
+      '  "email": "2", "emailLease": "sent", "extra": "bad\\nvalue"',
     );
   });
 

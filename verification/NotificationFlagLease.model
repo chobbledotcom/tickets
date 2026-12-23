@@ -7,9 +7,9 @@ Outside: This model excludes forced sends, crashes and normal sends already in f
 Outside: This model does not prove eventual delivery.
 
 Domain: Email and webhook debts
-  Each flag can be clear, online or admin
+  Each flag is clear (zero) or shows a debt in its badge colour: online (one, red) or admin (two, orange)
   Each lease can be unclaimed, with the first recovery, with the second recovery or sent
-  Observe every combination of clear flags and their original colours
+  Observe all four pairs of flags, each clear or at its original colour from the initial state
 
 Initially: Before the first recovery
   The email flag is admin and its lease is unclaimed
@@ -17,21 +17,21 @@ Initially: Before the first recovery
 
 Action: Claim
   Let either recovery claim the outstanding flags
-  Require one capture for each flag above zero and no other captures
-  Require the original colour in each capture
-  Read both flags and give each captured lease to the recovery
+  Before the proof, the producer checks for one capture per flag above zero and no other captures
+  Before the proof, the producer checks each capture against the flag value before the claim
+  Read both flags after the claim and give the recovery a lease for each capture
 
 Action: Restore
   Return at least one side from a claim, in any combination
   Require a clear flag for each side in the return
   Choose either recovery and require it to hold every lease in the return
-  Restore the captured colours and read both flags
+  Ask the database to restore the captured colours and read both flags
   Mark each returned lease as unclaimed
 
 Action: Send
   Send one side at a time
   If its flag is clear, require a lease with either recovery
-  Otherwise clear only that flag and read both flags
+  Otherwise ask the database to clear that flag and read both flags
   Mark the lease as sent
 
 Invariant: Keep each debt and its original colour until success

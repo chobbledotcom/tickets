@@ -21,6 +21,7 @@ import {
   lte,
   machine,
   matches,
+  matchesInOrder,
   matchingValues,
   names,
   neq,
@@ -76,6 +77,7 @@ const enabled = { enabled: "Bool" } as const;
 const symbolicSample = () => {
   const fields = { x: "Bool", y: "Bool", z: "Int" } as const;
   const m = machine(fields);
+  const { unchanged } = m;
   const limits = facts("Limits", fields);
   const { x, y, z } = m.state;
   const signs = values(-1, 1);
@@ -95,8 +97,8 @@ const symbolicSample = () => {
     ]),
     ...m.rules({
       actions: {
-        Filtered: m.step(inSet(z, selected), {}),
-        Implication: m.step(implies(x, y), {}),
+        Filtered: unchanged(inSet(z, selected)),
+        Implication: unchanged(implies(x, y)),
         Increment: m.step(lte(z, 0), {
           x: stillPass(x, y),
           y: select(x, not(y), y),
@@ -107,9 +109,8 @@ const symbolicSample = () => {
             x: eq(index, 2),
           }),
         ),
-        Nested: m.step(
+        Nested: unchanged(
           every(offsets, (a) => some(offsets, (b) => eq(add(a, b), z))),
-          {},
         ),
         Pick: choose(signs, (n) => m.step(and(x, y), { z: n })),
         Reset: m.step(or(not(x), gt(z, 0)), { y: not(y), z: 0 }),
@@ -150,10 +151,13 @@ const words = relationModule({
     AnyEmpty: () => [],
     ChooseEmpty: () => [],
     Dispatch: (s) => bits.flatMap((x) => [s.z, 1].map((z) => ({ ...s, x, z }))),
+    EqualInputs: (s) => [s],
     Follow: (s) => [{ ...s, y: s.x, z: s.x ? 1 : -1 }],
     Match: (s) => (s.z === (s.x ? 1 : -1) ? [s] : []),
     NoMatch: () => [],
     Ready: (s) => (s.x ? [s] : []),
+    ShortInputs: () => [],
+    UnequalInputs: () => [],
   },
   domain: "Allowed",
   initial: zero,
@@ -163,10 +167,13 @@ const words = relationModule({
 
 const wordSample = () => {
   const m = machine({ x: "Str", y: "Bool", z: "Int" });
+  const { unchanged } = m;
   const { x, z } = m.state;
   const [idle, ready] = labels;
   const modes = names("Modes");
-  const schema = { ...enabled, mode: "Str", score: "Int" } as const;
+  const inputs = { mode: "Str", score: "Int" } as const;
+  const schema = { ...enabled, ...inputs };
+  const first = { mode: idle, score: -1 };
   const rows = facts("Decisions", schema);
   const empty = facts("Vacant", schema);
   const matching = matchingValues(
@@ -179,36 +186,46 @@ const wordSample = () => {
     (row) => eq(row.score, 0),
     (row) => row.score,
   );
+  const required = tlaRecords("Required", inputs, [
+    first,
+    { mode: ready, score: 1 },
+  ]);
+  const partial = tlaRecords("Partial", inputs, [first]);
+  const different = tlaRecords("Different", inputs, [
+    first,
+    { mode: idle, score: 1 },
+  ]);
+  const decisions = tlaRecords("Decisions", schema, [
+    { enabled: false, mode: idle, score: -1 },
+    { enabled: true, mode: ready, score: 1 },
+  ]);
   return tlaModule("WordSampleData", [
     tlaSet("Modes", labels),
     tlaSet("NoModes", []),
     tlaRecords("Vacant", schema, []),
-    tlaRecords("Decisions", schema, [
-      { enabled: false, mode: idle, score: -1 },
-      { enabled: true, mode: ready, score: 1 },
-    ]),
+    required,
+    partial,
+    different,
+    decisions,
     ...m.rules({
       actions: {
-        AllEmpty: m.step(
-          every(empty, (row) => row.enabled),
-          {},
-        ),
-        AnyEmpty: m.step(
-          some(names("NoModes"), (word) => eq(word, x)),
-          {},
-        ),
-        ChooseEmpty: choose(empty, (row) => m.step(row.enabled, {})),
+        AllEmpty: unchanged(every(empty, (row) => row.enabled)),
+        AnyEmpty: unchanged(some(names("NoModes"), (word) => eq(word, x))),
+        ChooseEmpty: choose(empty, (row) => unchanged(row.enabled)),
         Dispatch: choose(modes, (word) =>
           choose(values(z, 1), (score) =>
             m.step(eq(rows.count, 2), { x: word, z: score }),
           ),
         ),
+        EqualInputs: unchanged(matchesInOrder(decisions, required)),
         Follow: choose(rows, (row) =>
           m.step(eq(row.mode, x), { y: row.enabled, z: row.score }),
         ),
-        Match: m.step(inSet(z, matching), {}),
-        NoMatch: m.step(inSet(z, absent), {}),
-        Ready: m.step(eq(x, ready), {}),
+        Match: unchanged(inSet(z, matching)),
+        NoMatch: unchanged(inSet(z, absent)),
+        Ready: unchanged(eq(x, ready)),
+        ShortInputs: unchanged(matchesInOrder(decisions, partial)),
+        UnequalInputs: unchanged(matchesInOrder(decisions, different)),
       },
       safety: m.domains({ x: modes, y: booleans, z: values(...levels) }),
       start: m.start({ x: idle, y: false, z: 0 }),

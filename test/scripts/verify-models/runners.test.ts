@@ -10,7 +10,7 @@ import {
 
 describe("model runners", () => {
   it("names only registered models, so a rename cannot leave a stale entry", () => {
-    const registered = VERIFICATION_MODULES.filter(
+    const registered: readonly string[] = VERIFICATION_MODULES.filter(
       (entry) => entry.kind === "model",
     ).map((entry) => entry.module);
 

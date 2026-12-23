@@ -100,16 +100,26 @@ Use one instruction per line. Give each section a distinct title within its kind
 | `Domain` | Name the possible values and their units. |
 | `Initially` | Give the starts and the evidence that they need. |
 | `Action` | Name the inputs, guard, possible results and changes. Unmentioned fields keep their values. |
+| `Law` | Check the result of a particular action. A failure must not prevent the action. |
 | `Invariant` | State what must hold at the start and after every permitted step. |
 | `Fault` | Name a deliberate error. Use `Reject the initial state` or `Reject the step`. |
 
-Use all eight kinds. Only `Assume` and `Outside` take no instructions.
+Use all seven required kinds. Add `Law` for a separate check on an action.
+Only `Assume` and `Outside` take no instructions.
+In `SealedOrder`, the delivery laws check the reply at the time of delivery.
+The history invariant checks that no step lost an earlier failure.
 Keep expected results separate from the observations that supply the next state.
 Never omit an observation because it breaks the rule.
 
 The grammar in `scripts/verify-models/language.ts` uses exact phrases, not an interpreter for arbitrary English.
 Each model supplies a typed vocabulary. A slot selects one value from a finite list.
 For example, `must equal` selects equality for the two counts.
+Use a plain string for a fixed instruction. Use `phrase` for an instruction with slots.
+A fixed instruction names a rule that the TypeScript code implements directly.
+The parser requires the instruction but cannot check that the code does what it says.
+For example, the notification producer checks the captured flags against the database before it emits the moves.
+That check can stop the job. It is not a condition that lets Apalache skip a claim.
+Test these fixed rules at the point that supplies or checks the evidence.
 The compiler rejects unknown, ambiguous, duplicate and absent rules.
 Each fault must select one registered producer with an independent trace pattern for the same phase.
 These checks precede the pass cache.
@@ -140,6 +150,9 @@ It also shows the example values.
 Do not edit a generated page.
 The specification supplies the scope, actions, safety rules and faults.
 The guides under `scripts/model-guides/guides/` add examples and source links.
+In each step, list the exact English headings in `rules`, for example `Action: Restart`.
+Map each fault to the step that explains the risk. Include the TLA rule names for the wrapper.
+The guide reads `Assume` and `Outside` directly from the specification.
 Run `deno task model-guides` to write the pages to `docs-output/models/` for a
 local preview.
 The GitHub Pages build publishes the same pages at
@@ -148,7 +161,8 @@ The GitHub Pages build publishes the same pages at
 `deno task check:model-guides` fails when:
 
 - a guide names a rule or a declaration that no longer exists.
-- a rule has no step.
+- an executable section or a TLA rule has no step.
+- the fault list and the registered controls disagree.
 - a guide names a production file outside the model's review context.
 
 Repair a finding in this order.
@@ -198,37 +212,29 @@ Distinguish people, places, line rows, and stored totals.
 Define each state label in application terms.
 Use a small numerical example when it makes a quantity or law clear.
 
-Each model must explain:
+Put the evidence where a reviewer can check it:
 
 | Location | Required explanation |
 | --- | --- |
-| Header | State the real operation, the bad outcome, and one concrete example. |
-| Imports and facts | Name the data producer and the production functions that supply its facts. Separate observed, derived, and assumed facts. |
-| Variables | Explain each value, its units, and whether it represents stored data or a model-only record. |
-| Helpers and laws | Explain the business meaning and the failure that each rule detects. |
-| `Init` | State where the model starts relative to the real operation. |
-| Actions | Explain the guards, the changes, and the result of a refusal. |
-| `Safety` | Explain the combined claim and the initial and inductive checks. |
-| `Next` | Explain the possible events, the choice between them, and steps that change no value. |
-| Limits | State the selected domain, assumptions, and boundaries that require separate tests. |
+| `Assume` and `Outside` | Define the premises and the cases that need separate tests. |
+| `Domain` and `Initially` | Give the units and possible starts. Distinguish a stored value from evidence that only the model keeps. |
+| `Action` | Say which inputs permit the change. Name the result of a refusal and the fields that it preserves. |
+| `Law` and `Invariant` | Distinguish a check on one response from a claim about every safe state. |
+| `Fault` | Name the broken behaviour and the check that must detect it. |
+| TypeScript vocabulary and producer | Identify the source of each observation. Explain the independent expectation and how the fields join. |
+| Walkthrough | Show one concrete example of the risk. Link each step to its English rules and the relevant source. |
 
-Explain notation near its first important use in each file.
-For example, explain that a prime names the value after a step.
-Explain that `==` defines a rule rather than an assignment.
-Explain that a model describes possible states, not a program that performs its steps in order.
-Put each variable explanation directly above its type annotation.
-Explain that an existential choice permits any matching fact, not only the first.
-Distinguish a rule over every generated fact from a rule over the current state.
-Identify a flag that retains a failed check as model evidence, not application data.
+Keep the TLA entry point small. It connects the generated rules to `Init`, `Safety` and `Next`.
+Do not repeat the business rules in the wrapper.
+Explain a new translation operation once beside its implementation and test its output independently.
+Distinguish a choice of any one matching observation from a check on every observation.
 
 Keep source paths and symbols as evidence, not substitutes for an explanation.
 Read the producer and relevant production code before you describe their relationship.
 Do not copy an existing diagnosis or claim without that check.
 Replace a misleading comment instead of an extra comment that contradicts it.
 Do not narrate each assignment or repeat the same explanation above every clause.
-Keep Apalache type annotations directly attached to their declarations.
-Use the words "type annotation" in prose, not a reserved annotation marker.
-The checker reads those markers even inside explanation comments.
+The generator must keep each Apalache type annotation next to its declaration.
 
 A helper module explains its operators and caller obligations instead of an invented lifecycle.
 A model must not claim that a safety check establishes eventual completion.
@@ -378,8 +384,9 @@ At the limit, the runner sends a stop signal. It allows five seconds for exit,
 then sends a forced stop signal and allows five more seconds for exit.
 A timeout is a failure, even if the output contains a counterexample.
 The error retains the command output and names the work directory.
-The pull request workflow runs one `model-checks` job for each model, with a
-30-minute limit. A `model-plan` job lists the models from the registry.
+The pull request and nightly workflows allow 45 minutes for each `model-checks` job.
+The job can run several groups of checks. Each checker still has a 30-minute limit.
+A `model-plan` job lists the models from the registry for the pull request.
 The required `checks` job needs the static checks, the model plan, every model and the translator checks to pass.
 Each model job reads its runner from the Actions variable that `scripts/verify-models/runners.ts` names.
 When that variable is unset, the job runs on `ubuntu-latest`.
@@ -402,6 +409,7 @@ A pass applies only when all these inputs match:
 
 A change to any of these inputs requires a new result.
 A new runner size, a comment or a producer edit that leaves these inputs intact does not cancel a pass.
+The words that explain a trace do not decide the verdict. A change to those words alone preserves the pass.
 The job keeps the verdict code in memory. The GitHub Actions cache holds only empty files that record passes.
 A cached pass records an earlier result, not a fresh execution or a copy of the trace.
 The runner removes a record that no run used for 30 days.
@@ -533,6 +541,7 @@ If you write separate bounds, put each field before the bounds that read it.
 | `values(...)` | A non-empty set of scalar choices of one type. |
 | `names("Statuses")` | The string set that `tlaSet("Statuses", statuses)` declares in the data module, not the literal word. |
 | `facts(name, schema)` | A table of distinct records. `count` counts those records. `indexed` binds a record and its one-based index for a step. |
+| `matchesInOrder(actual, expected)` | Both tables must have the same length. Every field in the expected table must agree at every position. |
 | `matchingValues(table, keep, value)` | The values that `value` selects from rows that pass `keep`. For example, select ages for the current provider only. |
 | `booleans` | The set of both boolean values. |
 | `inSet`, `eq`, `neq` | Membership, equality and inequality. |
@@ -551,6 +560,7 @@ Do not spread `machine.state` into a start.
 Test required coverage as a law, not a filter that can remove all starts.
 
 `step(guard, write)` reads the state before the step. All assignments take effect together.
+Use `unchanged(guard)` for a step that preserves every field.
 `start` and `step` capture each assignment at the call. A later change to the input record cannot change the rule.
 Use the guard to select inputs, not to reject an observed result that breaks the law.
 For example, match a command to the stored status. Check its reply in the law.
@@ -614,6 +624,18 @@ The model uses Stripe delivery observations with either clock. It does not verif
 It does not check a separate `reserved` to `refund_pending` step or the possible events inside that callback.
 See the [proof preservation audit](proof-preservation.md#bookingreplay) for the exact sequence.
 `SubscriptionLifecycle` joins a command to both status words and both renewal counts.
+The initial check requires one observation for each combination of:
+
+- a check or a cancellation,
+- one of three Stripe replies,
+- one of eight local statuses and one of eight Stripe statuses,
+- zero paid and zero recorded, one paid and zero recorded, or one paid and one recorded.
+
+The 1,152 inputs exclude a recorded renewal without a paid renewal.
+The expected table comes from the domains, not the observations.
+Apalache compares the six inputs at each position before it accepts the initial state.
+One control removes an observation. Another repeats an input in place of a different input.
+The second control keeps the count correct. The initial check must reject both.
 A failed invoice read can leave Stripe ahead of the local row.
 A later check must see that gap.
 
@@ -635,6 +657,7 @@ For each small domain, require:
 - A filter and an indexed lookup inside another choice. Give the outer value, inner row and index different roles.
 - At least two prohibited combinations. Include a state that violates only one of them.
 - Exact record membership, count and legal indices. Check every lookup, including the first and last rows and both sides of each page boundary.
+- Tables of equal length with one different input. Also check a shorter table and an exact match.
 
 ### Require deliberate translator faults
 
@@ -692,7 +715,8 @@ not detect all corrupt stored data and does not establish provider truth.
    owns its lazy data producer and nonempty named controls with `initial` or
    `step` phases. A helper has no invented machine or control obligations.
 3. Declare the generator, local helper, and production source needed for review.
-   Include `verification/<Module>.model` and the TypeScript vocabulary.
+   Include the TypeScript vocabulary. The registry adds `verification/<Module>.model` automatically.
+   Do not add that file to the context a second time.
    Use only TypeScript or TLA for other sources under `src/`, `scripts/` or `verification/`.
    Do not use symlinks or paths outside those roots. Keep credentials, customer records and generated facts out of context.
    A registry read must not execute a producer or load application IO.
@@ -720,6 +744,7 @@ deno task grade:code verification --no-jev
 ```
 
 `check:tla` checks registration, module identity, model and helper roles, control declarations and context paths.
+Each model needs one English specification. A helper cannot own one.
 It checks each English instruction against its vocabulary and each fault against the registry.
 It also checks how TypeScript rules use symbolic expressions.
 It does not establish TLA semantics or prove that the model matches production.

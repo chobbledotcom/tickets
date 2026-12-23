@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { ModelDataSource } from "#scripts/verify-models/data.ts";
+import { modelFrom } from "#scripts/verify-models/registry.ts";
 import { verificationCommand } from "#scripts/verify-models/runners.ts";
 import type {
   ModelControl,
@@ -282,6 +283,33 @@ describe("model selection", () => {
     () => Promise.resolve("corrupt"),
   ]);
   const modules = [helper, first, second];
+
+  it("lists metadata without a specification but will not plan or load unchecked facts", async () => {
+    const unavailable = modelFrom(
+      async () => {
+        throw new Error("The producer ran before validation.");
+      },
+      {
+        context: [],
+        controls: [["bad price", "initial", "wrong", [[{ price: -1 }]]]],
+        data: "clean",
+        module: "AbsentSpecification",
+      },
+      () => {
+        throw new Error("Expected a missing file.");
+      },
+    );
+    const listing = verificationCommand([unavailable], "/models", ["--list"]);
+    expect(listing).toMatchObject({
+      kind: "list",
+      runs: [{ model: "AbsentSpecification" }, { model: "Translator" }],
+    });
+    const [job] = checkJobs([unavailable]);
+    expect(() => job!.checks("/work")).toThrow(/AbsentSpecification\.model/);
+    await expect(unavailable.data()).rejects.toThrow(
+      /AbsentSpecification\.model/,
+    );
+  });
 
   it("runs precisely the listed jobs together or one at a time", () => {
     const all = checkJobs(modules);

@@ -53,7 +53,7 @@ it("rejects invalid names, lost state fields and empty choice domains", () => {
     "Missing initial value: key",
   );
   const start = example.start({ count: 1, key: "x", ok: true });
-  const event = example.step(ok, {});
+  const event = example.unchanged(ok);
   const compile = (actions: Record<string, typeof event>) =>
     example.rules({ actions, safety: complete, start });
   expect(() => compile({})).toThrow("actions");
@@ -131,7 +131,7 @@ it("rejects reads from another machine even when the column names match", () => 
   expect(() => rules(complete, other.start({ ok: false }))).toThrow("machine");
   expect(() =>
     example.rules({
-      actions: { Keep: other.step(other.state.ok, {}) },
+      actions: { Keep: other.unchanged(other.state.ok) },
       safety: complete,
       start: example.start(initial),
     }),
@@ -172,7 +172,7 @@ it("refuses current state in a start, even through nested choices and filters", 
 
 it("rejects accidental JavaScript conditions, but accepts scalar updates", () => {
   const accidental = false as boolean & Condition;
-  expect(() => example.step(accidental, {})).toThrow("condition");
+  expect(() => example.unchanged(accidental)).toThrow("condition");
   expect(() => rules(accidental)).toThrow("condition");
   expect(() => and(ok, accidental)).toThrow("condition");
   expect(() => some(keys, () => accidental)).toThrow("condition");
@@ -193,7 +193,7 @@ it("requires one scalar type across literals, expressions and bound choices", ()
   expect(() =>
     choose(keys, (k) => {
       // @ts-expect-error A bound string cannot share a domain with a flag.
-      return choose(values(k, ok), () => example.step(ok, {}));
+      return choose(values(k, ok), () => example.unchanged(ok));
     }),
   ).toThrow("one type");
   // @ts-expect-error A choice cannot change its type with the condition.
@@ -203,7 +203,7 @@ it("requires one scalar type across literals, expressions and bound choices", ()
 it("rejects invalid conditions, operands and updates before emission", () => {
   for (const invalid of [null, {}, count, example.start(initial)]) {
     // @ts-expect-error Only a boolean expression can guard a step.
-    expect(() => example.step(invalid, {})).toThrow("condition");
+    expect(() => example.unchanged(invalid)).toThrow("condition");
     // @ts-expect-error The key needs text or a symbolic string.
     expect(() => example.step(ok, { key: invalid })).toThrow(/key|symbolic/);
   }

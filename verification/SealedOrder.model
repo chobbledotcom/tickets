@@ -3,7 +3,9 @@ Model: SealedOrder
 Assume: One paid checkout costs 600 pence for one place.
 Assume: The sale is atomic but the receipt can follow it.
 Assume: Both clocks use Stripe callback observations and the supplied provider replies.
-Assume: A refusal without a refund claim starts at the start of the cleanup clock.
+Assume: Refund attempts use a subscription plan for a listing that no longer exists.
+Assume: A cancellation refusal means that Stripe refuses both cancellation and a check of the subscription status.
+Assume: A failed payment without a refund claim dates from the start of the cleanup clock.
 Assume: A holder can finish from the order it read before cleanup.
 Outside: The model does not prove database isolation or eventual delivery.
 Outside: The model does not check provider truth or Square callbacks.
@@ -32,8 +34,8 @@ Initially: Required deliveries
   Cover the order, a receipt and a lost bundle
   Cover no row, a reservation, a final row and a failed row
   Cover an empty ledger, a live ticket and an ownerless payment
-  Require a delivery for each compatible combination
-  Cover both stale and current holds but permit stale only for a reservation
+  Require a current delivery for each compatible combination
+  Also require a stale delivery for a reservation in each compatible combination
 
 Initially: Required refund attempts
   Cover attempts one to four
@@ -71,25 +73,25 @@ Action: Delete the attendee
 
 Action: Deliver a payment message
   Choose any delivery for the current bundle, ledger and row
-  Add the observed change in places and the observed refund requests to their totals
+  Add the observed change in places and the new refund requests to their totals
   Take the bundle, ledger and row from the observed result
   Keep all earlier checks and check the delivery
 
-Invariant: Every delivery
-  Require a correct ticket link, zero entries outside the sale and zero refund requests
+Law: Every delivery
+  Require a correct ticket link, zero entries outside the sale and zero new refund requests
   For a lost bundle check the missing order reply
   Otherwise require no alarm
   For the order check the whole order reply and for the rest check the receipt reply
   A live hold means a reservation that is current
   No change means the same bundle, ledger and row with the same ticket and zero extra places
 
-Invariant: Missing order reply
+Law: Missing order reply
   Require no change
   If the ledger is not an empty ledger or the row is failed expect settled
   Otherwise expect held for a live hold and unreadable for the rest
   Require an alarm exactly for the answer unreadable
 
-Invariant: Whole order reply
+Law: Whole order reply
   For a live hold expect held and no change
   Otherwise require a receipt
   A new sale needs an empty ledger and a row that is not failed
@@ -98,7 +100,7 @@ Invariant: Whole order reply
   On replay with a live ticket expect booked and a final row
   On any other replay expect settled and a failed row
 
-Invariant: Receipt reply
+Law: Receipt reply
   Require no change
   For a final row expect booked
   For other receipt rows expect settled
@@ -123,20 +125,20 @@ Action: Prune the failure
 
 Action: Process a refund attempt
   Require the Stripe clock
-  Choose any attempt for this age, bundle, refund count and row
+  Choose any attempt for this age, bundle, refund request total and row
   With zero prior requests require an empty ledger and otherwise require an ownerless payment
   With zero payment entries set an empty ledger and otherwise set an ownerless payment
-  Take the bundle, refund count and row from the observed result
+  Take the bundle, refund request total and row from the observed result
   Keep all earlier checks and check the refund
 
-Invariant: Every refund attempt
-  Require no alarm, the same bundle, zero places and one plan
+Law: Every refund attempt
+  Require no alarm, the same bundle, zero places and one subscription plan
   On cancellation refusal expect retry, a refund claim and one held claim
-  On refusal require zero payment entries, refund entries and requests each
-  On refusal return 0 pence both at the provider and in the ledger
+  On refusal the totals for payment entries, refund entries and refund requests must each be zero
+  On refusal require a total refund of 0 pence in both the provider record and the ledger
   Otherwise expect settled, a failed row and zero held claims
-  On completion or replay require one payment entry, refund entry and request each
-  On completion or replay return 600 pence both at the provider and in the ledger
+  On completion or replay the totals for payment entries, refund entries and refund requests must each be one
+  On completion or replay require a total refund of 600 pence in both the provider record and the ledger
   Require the original payment reference unless cancellation failed
 
 Action: Release the reservation

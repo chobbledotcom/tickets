@@ -1,3 +1,5 @@
+import { range } from "#fp";
+import { type Table, tlaRecords } from "#scripts/verify-models/data.ts";
 import {
   and,
   booleans,
@@ -13,15 +15,16 @@ import {
   lte,
   machine,
   matches,
+  matchesInOrder,
   names,
   neq,
-  not,
   select,
   some,
   stillPass,
   values,
 } from "#scripts/verify-models/symbolic.ts";
-import { MOVE_FIELDS } from "./lifecycle-facts.ts";
+import { itemAt } from "#shared/required-value.ts";
+import { INPUT_FIELDS, MOVE_FIELDS } from "./lifecycle-facts.ts";
 import type { SubscriptionRules } from "./lifecycle-language.ts";
 
 /** One monthly plan at 600 with no tax. A scheduled check and an owner
@@ -52,10 +55,47 @@ const statusSets = ({ domain }: SubscriptionRules) => {
 };
 type StatusSets = ReturnType<typeof statusSets>;
 
-const checkWitness = (result: (m: Columns<typeof MOVE_FIELDS>) => Condition) =>
-  some(moves, (m) => and(eq(m.command, "check"), result(m)));
+/** Decode each slot from the English domains, independently of the command
+ * runs. Renewal pairs vary first, then Stripe status, booking status, reply
+ * and command. The status codes use alphabetical order. */
+const requiredInputs = ({ domain }: SubscriptionRules) => {
+  const commands = Object.values(domain.commands);
+  const replies = Object.values(domain.replies);
+  const codes = [
+    ...Object.values(domain.live),
+    ...Object.values(domain.ended),
+  ].toSorted();
+  const counts = Object.values(domain.range);
+  const pairs = counts.flatMap((paid) =>
+    counts
+      .filter((recorded) => recorded <= paid)
+      .map((recorded) => ({ paid, recorded })),
+  );
+  const size =
+    commands.length * replies.length * codes.length ** 2 * pairs.length;
+  const at = <T>(choices: readonly T[], index: number) =>
+    itemAt(choices, index % choices.length, "Missing subscription input.");
+  return range(0, size).map((index) => {
+    const stripe = Math.floor(index / pairs.length);
+    const booking = Math.floor(stripe / codes.length);
+    const reply = Math.floor(booking / codes.length);
+    return {
+      ...at(pairs, index),
+      command: at(commands, Math.floor(reply / replies.length)),
+      provider: at(codes, stripe),
+      reply: at(replies, reply),
+      stored: at(codes, booking),
+    };
+  });
+};
+
+const witness = (
+  command: "check" | "cancel",
+  result: (m: Columns<typeof MOVE_FIELDS>) => Condition,
+) => some(moves, (m) => and(eq(m.command, command), result(m)));
 
 const coverage = (
+  complete: Condition,
   expected: number,
   {
     expected: allStatuses,
@@ -67,20 +107,21 @@ const coverage = (
     every(statuses, (status) => inSet(status, allStatuses)),
     every(allStatuses, (status) => inSet(status, statuses)),
     eq(moves.count, expected),
-    some(moves, (m) =>
+    complete,
+    witness("cancel", (m) =>
       and(eq(m.outcome, "cancelled"), gt(m.recordedAfter, m.recorded)),
     ),
     every(values("behind", "not_cancelled", "ended"), (result) =>
-      some(moves, (m) => eq(m.outcome, result)),
+      witness("cancel", (m) => eq(m.outcome, result)),
     ),
-    checkWitness((m) =>
+    witness("check", (m) =>
       and(
         inSet(m.stored, liveStatuses),
         inSet(m.storedAfter, endedStatuses),
         gt(m.recordedAfter, m.recorded),
       ),
     ),
-    checkWitness((m) =>
+    witness("check", (m) =>
       and(inSet(m.storedAfter, liveStatuses), neq(m.storedAfter, m.stored)),
     ),
   );
@@ -107,13 +148,17 @@ const commandLaw = (
     cancels: select(
       active,
       select(cancel, rule.cancel.owner, rule.cancel.check),
-      0,
+      rule.inactive.cancel,
     ),
     invoiceReads: select(replied, rule.invoices.accepted, rule.invoices.other),
     otherLegs: rule.unrelated.count,
     outcome: select(cancel, cancelResult, "returned"),
     providerAfter: select(endedNow, rule.end.status, provider),
-    reads: select(and(active, not(endedNow)), rule.reads.count, 0),
+    reads: select(
+      active,
+      select(endedNow, 0, rule.reads.count),
+      rule.inactive.read,
+    ),
     recordedAfter: select(
       committed,
       subscription.state[rule.commit.total],
@@ -177,11 +222,14 @@ const subscriptionSafety = (rules: SubscriptionRules, groups: StatusSets) => {
 };
 
 export const subscriptionRules = (
-  expected: number,
   rules: SubscriptionRules,
+  observed: Table<typeof MOVE_FIELDS>,
 ) => {
   const groups = statusSets(rules);
-  return subscription.rules({
+  const inputs = requiredInputs(rules);
+  const required = tlaRecords("RequiredInputs", INPUT_FIELDS, inputs);
+  const complete = matchesInOrder(observed, required);
+  const model = subscription.rules({
     actions: {
       CommandStep: commandStep(rules, groups),
       ProviderStep: providerStep(rules, groups),
@@ -189,7 +237,7 @@ export const subscriptionRules = (
     safety: subscriptionSafety(rules, groups),
     start: choose(groups.expected, (status) =>
       subscription.start({
-        movesSafe: coverage(expected, groups),
+        movesSafe: coverage(complete, inputs.length, groups),
         paid: rules.start.paid.count,
         provider: status,
         recorded: rules.start.recorded.count,
@@ -197,4 +245,5 @@ export const subscriptionRules = (
       }),
     ),
   });
+  return [observed, required, ...model];
 };

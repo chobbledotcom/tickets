@@ -118,6 +118,9 @@ it("preserves identifier and assignment text inside a quoted value", () => {
   expect(read("AnyEmpty")(state, state)).toBe(false);
   expect(read("AllEmpty")(state, state)).toBe(true);
   expect(read("ChooseEmpty")(state, state)).toBe(false);
+  expect(read("EqualInputs")(state, state)).toBe(true);
+  expect(read("UnequalInputs")(state, state)).toBe(false);
+  expect(read("ShortInputs")(state, state)).toBe(false);
   expect(read("NoMatch")(state, state)).toBe(false);
   const idle = { ...state, x: "idle", z: -1 };
   expect(read("Dispatch")(idle, { ...idle, x: state.x })).toBe(true);
@@ -226,4 +229,7 @@ it("detects changed choices, frames, domains and record filters", async () => {
   expect(words("an unknown word")("Allowed")(outsider)).toBe(true);
   expect(clean("NoMatch")(idle, idle)).toBe(false);
   expect(words("a false match")("NoMatch")(idle, idle)).toBe(true);
+  expect(
+    words("one matching row instead of all")("UnequalInputs")(idle, idle),
+  ).toBe(true);
 });

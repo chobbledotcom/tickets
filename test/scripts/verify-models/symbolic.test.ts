@@ -15,6 +15,7 @@ import {
   lte,
   machine,
   matches,
+  matchesInOrder,
   matchingValues,
   names,
   neq,
@@ -130,6 +131,54 @@ it("exposes a missing input and a misindexed observation instead of disabling th
   const next = { ...first, count: 1, ok: false };
   expect(read("Advance")(first, next)).toBe(true);
   expect(read("Allowed")(next)).toBe(false);
+});
+
+it("compares every selected field at the same index and rejects either extra tail", () => {
+  const inputs = { delta: "Int", key: "Str" } as const;
+  const expected = rows.map(({ delta, key }) => ({ delta, key }));
+  const actual = tlaRecords("Changes", schema, rows);
+  const compare = (required: typeof expected) => {
+    const table = tlaRecords("Inputs", inputs, required);
+    const same = matchesInOrder(actual, table);
+    const data = tlaModule("Ordered", [
+      actual,
+      table,
+      ...rules(complete, example.start({ ...initial, ok: same })),
+    ]);
+    return predicate(data)("InitialValues")({ ...initial, ok: true });
+  };
+  expect(compare(expected)).toBe(true);
+  expect(compare(expected.toReversed())).toBe(false);
+  expect(compare(expected.with(1, { delta: 2, key: "y" }))).toBe(false);
+  expect(compare(expected.with(1, { delta: 3, key: "x" }))).toBe(false);
+  expect(compare(expected.slice(0, 2))).toBe(false);
+  expect(compare([...expected, { delta: 3, key: "x" }])).toBe(false);
+  expect(compare([])).toBe(false);
+});
+
+it("requires a nonempty projection with the same field types as the observations", () => {
+  const actual = tlaRecords("Changes", schema, rows);
+  expect(() =>
+    matchesInOrder(actual, tlaRecords("Needed", { unknown: "Int" }, [])),
+  ).toThrow("unknown");
+  expect(() =>
+    // @ts-expect-error The key is a string in the observed table.
+    matchesInOrder(actual, tlaRecords("Needed", { key: "Int" }, [])),
+  ).toThrow("key");
+});
+
+it("cannot drop a row between a comparison and the emitted evidence", () => {
+  const actual = tlaRecords("Changes", schema, rows);
+  const shortened = tlaRecords("Changes", schema, rows.slice(1));
+  const required = tlaRecords("Inputs", schema, rows);
+  const same = matchesInOrder(actual, required);
+  expect(() =>
+    tlaModule("Drift", [
+      shortened,
+      required,
+      ...rules(complete, example.start({ ...initial, ok: same })),
+    ]),
+  ).toThrow("Different table for Changes");
 });
 
 it("keeps the state types for writes and declarations after the caller changes its schema", () => {

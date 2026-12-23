@@ -1,4 +1,4 @@
-import type { ModelGuide } from "#scripts/model-guides/types.ts";
+import type { GuideStory } from "#scripts/model-guides/types.ts";
 
 const PRODUCER = "scripts/verify-models/sealed-order.ts";
 const RULES = "scripts/verify-models/sealed-order-rules.ts";
@@ -8,7 +8,7 @@ const PAYMENT = "src/features/api/payment-processing/index.ts";
 const RECEIPT = "src/features/api/payment-processing/settled-order.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-export const sealedOrder: Omit<ModelGuide, "safety"> = {
+export const sealedOrder: GuideStory = {
   badOutcome:
     "The site sells a ticket for £6. The operator raises the price to £9. A second message refunds the £6 but leaves the ticket valid.",
   cast: [
@@ -78,7 +78,15 @@ export const sealedOrder: Omit<ModelGuide, "safety"> = {
         { detail: "declaration", path: RULES, symbol: "orderCoverage" },
         { detail: "declaration", path: RULES, symbol: "deliveryCoverage" },
       ],
-      rules: ["Init"],
+      rules: [
+        "Domain: One checkout",
+        "Initially: Before the first message",
+        "Initially: Required deliveries",
+        "Initially: Required refund attempts",
+        "Initially: Required cleanup samples",
+        "Fault: a missing replay edge",
+        "Init",
+      ],
       title: "Start with the order and no payment row",
       values: [
         { name: "bundle", value: "order" },
@@ -96,7 +104,13 @@ export const sealedOrder: Omit<ModelGuide, "safety"> = {
         },
         { path: PAYMENT, symbol: "processPaymentSession" },
       ],
-      rules: ["Next"],
+      rules: [
+        "Action: Reserve the checkout",
+        "Action: Release the reservation",
+        "Action: Complete a sale",
+        "Action: Refuse a sale",
+        "Next",
+      ],
       title: "Allow another message before settlement",
       values: [
         { name: "at the limit", value: "held" },
@@ -121,7 +135,14 @@ export const sealedOrder: Omit<ModelGuide, "safety"> = {
         { detail: "declaration", path: OUTCOMES, symbol: "deliveryLaw" },
         { detail: "declaration", path: OUTCOMES, symbol: "wholeOrder" },
       ],
-      rules: ["Next"],
+      rules: [
+        "Action: Deliver a payment message",
+        "Law: Every delivery",
+        "Law: Whole order reply",
+        "Fault: a duplicate ticket after row loss",
+        "Fault: a refund of a live ticket after row loss",
+        "Fault: a payment in another group on receipt replay",
+      ],
       title: "Book once and recover the same owner",
       values: [
         { name: "first sale", value: "1 place, 600 pence" },
@@ -142,7 +163,14 @@ export const sealedOrder: Omit<ModelGuide, "safety"> = {
         { path: PRODUCER, symbol: "bookedRejectedReceiptData" },
         { path: PRODUCER, symbol: "receiptBooksData" },
       ],
-      rules: ["Next", "Safety"],
+      rules: [
+        "Initially: Receipt writers",
+        "Action: Keep a receipt",
+        "Law: Receipt reply",
+        "Fault: a booking made from a receipt",
+        "Fault: a rejected charge receipt beside a racing hold",
+        "Fault: a rejected charge receipt over a booked ticket",
+      ],
       title: "Keep the buyer details until the holder finishes",
       what: "The receipt write is separate from the sale. A rejected order with unreadable items can leave a receipt and no payment row. One control lets a rejection replace the order while a holder needs the buyer details. Another permits the same mistake after a sale. The initial check must catch that case because the sale itself can write a receipt.",
     },
@@ -159,7 +187,15 @@ export const sealedOrder: Omit<ModelGuide, "safety"> = {
         { detail: "declaration", path: RULES, symbol: "orderRules" },
         { detail: "declaration", path: RULES, symbol: "compileOrder" },
       ],
-      rules: ["Next"],
+      rules: [
+        "Action: Advance time",
+        "Action: Delete the attendee",
+        "Action: Lose the booking row",
+        "Action: Prune the bundle",
+        "Action: Prune the failure",
+        "Fault: cleanup at the Stripe retry deadline",
+        "Fault: cleanup at the failed payment cutoff",
+      ],
       title: "Lose the order or the row in either order",
       values: [
         { name: "Stripe payment and retries", value: "4 days" },
@@ -188,7 +224,14 @@ export const sealedOrder: Omit<ModelGuide, "safety"> = {
         { detail: "declaration", path: OUTCOMES, symbol: "missingAnswer" },
         { detail: "declaration", path: OUTCOMES, symbol: "noWrite" },
       ],
-      rules: ["Next"],
+      rules: [
+        "Law: Missing order reply",
+        "Fault: a lost-order alarm for a settled session",
+        "Fault: a lost order that raises no alarm",
+        "Fault: a refund of a lost order",
+        "Fault: a refund of a settled session with no order",
+        "Fault: an acknowledgement of a lost order with an alarm",
+      ],
       title: "Check the alarm when the order is gone",
       what: "The producer reads the stored note and counts provider requests. An earlier settlement takes priority over a reservation. Without a settlement, a live hold waits. A stale hold or no row needs an alarm and a retry. Neither answer permits a refund on its own.",
     },
@@ -206,7 +249,11 @@ export const sealedOrder: Omit<ModelGuide, "safety"> = {
         { detail: "declaration", path: RULES, symbol: "refundStep" },
         { detail: "declaration", path: OUTCOMES, symbol: "refundLaw" },
       ],
-      rules: ["Next"],
+      rules: [
+        "Action: Process a refund attempt",
+        "Law: Every refund attempt",
+        "Fault: an acknowledgement of an unfinished refund",
+      ],
       title: "Finish a saved refund after cleanup",
       values: [
         { name: "first two attempts", value: "claim held, no refund" },
@@ -219,7 +266,11 @@ export const sealedOrder: Omit<ModelGuide, "safety"> = {
     },
     {
       code: [{ detail: "declaration", path: RULES, symbol: "orderSafety" }],
-      rules: ["Safety", "Next"],
+      rules: [
+        "Invariant: Compatible records",
+        "Invariant: The checkout history",
+        "Safety",
+      ],
       title: "Keep the history across steps",
       what: "A step reads the previous order, payment row and sale. Each change must preserve both counts and all earlier verdicts. Time can pass without a delivery. The checker tests the start and then a step from any safe state.",
     },

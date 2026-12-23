@@ -207,6 +207,13 @@ const faults: Record<Sample, Record<string, readonly Fault[]>> = {
         `Ready == ((x = "State = x'`,
       ],
     ],
+    UnequalInputs: [
+      [
+        "one matching row instead of all",
+        String.raw`\A bound0 \in Pairs9_Decisions_Different`,
+        String.raw`\E bound0 \in Pairs9_Decisions_Different`,
+      ],
+    ],
   },
 };
 /* jscpd:ignore-end */

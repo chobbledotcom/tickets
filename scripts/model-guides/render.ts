@@ -3,6 +3,7 @@ import { escapeHtml } from "#jsx/escape-html.ts";
 import type { SourceDefinition } from "#scripts/model-guides/source.ts";
 import type { TlaDefinition, TlaModule } from "#scripts/model-guides/tla.ts";
 import type { CodeAnchor, ModelGuide } from "#scripts/model-guides/types.ts";
+import { sectionIndex } from "#scripts/model-guides/validate.ts";
 import type { ModelText } from "#scripts/verify-models/language.ts";
 
 /** Everything that a renderer needs, already read from the repository. */
@@ -98,15 +99,31 @@ const MODEL_GUIDE_NOTE = [
   "method and its limits.",
 ] as const;
 
+/** Character references stay literal in link labels, lists and HTML. */
+const modelText = (text: string): string =>
+  escapeHtml(text).replace(
+    /[\\`*_[\](){}~!#|+:@\r\n]|^-|(?<=www)\.|(?<=^\d+)\./gi,
+    (character) => `&#${character.charCodeAt(0)};`,
+  );
+
+const sectionLink = (
+  module: string,
+  { kind, title, line }: ModelText["sections"][number],
+) =>
+  `[${kind}: ${modelText(title)}](${sourceLink(`verification/${module}.model`, line)})`;
+
 const stepLines = (
   guide: ModelGuide,
   sources: GuideSources,
+  sections: ReadonlyMap<string, ModelText["sections"][number]>,
   step: ModelGuide["steps"][number],
   index: number,
 ): string[] => [
   stepSection(step, index + 1),
   "",
   ...step.rules.flatMap((name) => {
+    const section = sections.get(name);
+    if (section) return [`- ${sectionLink(guide.module, section)}`, ""];
     const definition = sources.definition(name);
     if (definition === undefined) {
       throw new Error(`${guide.module} has no rule named ${name}.`);
@@ -116,16 +133,16 @@ const stepLines = (
   ...step.code.flatMap((anchor) => [codeSection(sources.source(anchor)), ""]),
 ];
 
-export const ruleBlocks = (
+const ruleBlocks = (
   model: ModelText,
   ...kinds: ModelText["sections"][number]["kind"][]
 ) =>
   model.sections
     .filter((s) => kinds.includes(s.kind))
-    .flatMap(({ kind, title, lines, line }) => [
-      `### [${kind}: ${escapeHtml(title)}](${sourceLink(`verification/${model.module}.model`, line)})`,
+    .flatMap((section) => [
+      `### ${sectionLink(model.module, section)}`,
       "",
-      ...lines.map(({ text }) => `- ${escapeHtml(text)}`),
+      ...section.lines.map(({ text }) => `- ${modelText(text)}`),
       "",
     ]);
 
@@ -136,9 +153,15 @@ const executable = (model: ModelText): string[] => [
   "",
   ...model.sections
     .filter((s) => s.kind === "Assume" || s.kind === "Outside")
-    .map(({ kind, title }) => `- **${kind}:** ${escapeHtml(title)}`),
+    .map(({ kind, title }) => `- **${kind}:** ${modelText(title)}`),
   "",
-  ...ruleBlocks(model, "Domain", "Initially", "Action"),
+  ...(model.sections.some((section) => section.kind === "Law")
+    ? [
+        "A law checks the result of an action. It does not apply to every state.",
+        "",
+      ]
+    : []),
+  ...ruleBlocks(model, "Domain", "Initially", "Action", "Law"),
 ];
 
 const faults = (model: ModelText): string[] => [
@@ -149,17 +172,33 @@ const faults = (model: ModelText): string[] => [
   ...model.sections
     .filter((s) => s.kind === "Fault")
     .map(
-      ({ title, lines, line }) =>
-        `- [${escapeHtml(title)}](${sourceLink(`verification/${model.module}.model`, line)}): ${lines[0]!.text}.`,
+      (section) =>
+        `- ${sectionLink(model.module, section)}: ${modelText(section.lines[0]!.text)}.`,
     ),
   "",
 ];
 
-const page = (guide: ModelGuide, sources: GuideSources): string =>
-  [
+const safetyClaim = (model: ModelText): string[] => [
+  "The model checks two things:",
+  "",
+  "- The first state satisfies the claim.",
+  "- Every allowed step from a state that satisfies the claim keeps it.",
+  "",
+  "Together, these checks cover every finite run of the model.",
+  "",
+  ...ruleBlocks(model, "Invariant"),
+];
+
+export const renderPage = (
+  guide: ModelGuide,
+  sources: GuideSources,
+): string => {
+  const model = guide.specification;
+  const sections = sectionIndex(model);
+  return [
     `# ${guide.title}`,
     "",
-    guide.specification
+    model
       ? `[Read the English model](../../verification/${guide.module}.model) · [TLA+ entry point](../../verification/${guide.module}.tla)`
       : `[Read the model](../../verification/${guide.module}.tla).`,
     "",
@@ -177,19 +216,11 @@ const page = (guide: ModelGuide, sources: GuideSources): string =>
       (entry) => `| **${cell(entry.term)}** | ${cell(entry.meaning)} |`,
     ),
     "",
-    ...(guide.specification ? executable(guide.specification) : []),
+    ...(model ? executable(model) : []),
     "## The safety claim",
     "",
-    guide.safety,
-    "",
-    "The model checks two things:",
-    "",
-    "- The first state satisfies the claim.",
-    "- Every allowed step from a state that satisfies the claim keeps it.",
-    "",
-    "Together, these checks cover every finite run of the model.",
-    "",
-    ...(guide.specification ? faults(guide.specification) : []),
+    ...(model ? safetyClaim(model) : [guide.safety, ""]),
+    ...(model ? faults(model) : []),
     "## What this model does not prove",
     "",
     ...guide.limits.map((limit) => `- ${limit}`),
@@ -197,7 +228,7 @@ const page = (guide: ModelGuide, sources: GuideSources): string =>
     "## The walkthrough",
     "",
     ...guide.steps.flatMap((step, index) =>
-      stepLines(guide, sources, step, index),
+      stepLines(guide, sources, sections, step, index),
     ),
     "## How to read the model text",
     "",
@@ -206,6 +237,7 @@ const page = (guide: ModelGuide, sources: GuideSources): string =>
     ...MODEL_GUIDE_NOTE,
     "",
   ].join("\n");
+};
 
 /* jscpd:ignore-start -- static data, not code */
 const INDEX_HEAD = [
@@ -224,7 +256,8 @@ const INDEX_HEAD = [
   "names. It uses the current model and source text. The check fails when:",
   "",
   "- a guide names a rule or a declaration that no longer exists.",
-  "- a rule in the model has no step.",
+  "- an executable section, fault or TLA rule has no step.",
+  "- a fault does not match its control and phase.",
   "- a guide names a production file outside the model's review context.",
   "",
   "After a change, run `deno task model-guides` to review the page.",
@@ -246,7 +279,7 @@ const INDEX_TAIL = [
 ] as const;
 /* jscpd:ignore-end */
 
-const indexPage = (guides: readonly ModelGuide[]): string =>
+export const renderIndex = (guides: readonly ModelGuide[]): string =>
   [
     ...INDEX_HEAD,
     ...guides.map(
@@ -255,9 +288,3 @@ const indexPage = (guides: readonly ModelGuide[]): string =>
     ),
     ...INDEX_TAIL,
   ].join("\n");
-
-export const renderPage = (guide: ModelGuide, sources: GuideSources): string =>
-  page(guide, sources);
-
-export const renderIndex = (guides: readonly ModelGuide[]): string =>
-  indexPage(guides);

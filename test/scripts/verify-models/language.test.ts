@@ -32,7 +32,7 @@ const remove = phrase("Remove {quantity} {unit}", {
 });
 const rules = {
   action: section("Action", "Sell", {
-    guard: phrase("When the shelf has stock", {}),
+    guard: "When the shelf has stock",
     remove,
   }),
   domain: section("Domain", "Stock", {
@@ -66,7 +66,10 @@ describe("executable model language", () => {
     expect(check(changed)).toEqual({
       plan: [controls[1], controls[0]],
       rules: {
-        action: { guard: {}, remove: { quantity: 2, unit: "bulk" } },
+        action: {
+          guard: "When the shelf has stock",
+          remove: { quantity: 2, unit: "bulk" },
+        },
         domain: { limit: { n: 2 } },
         safe: { compare: { op: "lte" } },
         start: { boxes: { n: 1 } },
@@ -102,6 +105,20 @@ describe("executable model language", () => {
       /Stock.model:6: unknown heading/,
     ],
     ["extra indent", "  At most", "   At most", /Stock.model:5: indent/],
+    ["one space", "  At most", " At most", /Stock.model:5: indent/],
+    ["a tab", "  At most", "\tAt most", /Stock.model:5: indent/],
+    [
+      "a repeated assumption with trailing spaces",
+      "One shelf.",
+      "One shelf. \nAssume: One shelf.",
+      /Stock.model:3: duplicate Assume: One shelf/,
+    ],
+    [
+      "a repeated limit with a trailing tab",
+      "Delivery.",
+      "Delivery.\nOutside: Delivery.\t",
+      /Stock.model:4: duplicate Outside: Delivery/,
+    ],
     ["wrong event", "Sell", "Replenish", /unknown Action: Replenish/],
     [
       "new instruction",
@@ -115,7 +132,7 @@ describe("executable model language", () => {
       "conflicting writes",
       "Remove one box",
       "Remove one box\n  Remove two crates",
-      /duplicate remove/,
+      /Stock.model:10: duplicate remove/,
     ],
     ["extra fault", "missing box", "unknown", /unknown fault unknown/],
     [
@@ -140,13 +157,19 @@ describe("executable model language", () => {
       "one fault twice",
       "duplicate sale",
       "missing box",
-      /duplicate Fault: missing box/,
+      /Stock.model:15: duplicate Fault: missing box/,
     ],
   ] as const) {
     it(`refuses ${description}`, () => {
       expect(() => check(source.replace(from, to))).toThrow(issue);
     });
   }
+
+  it("rejects two producers for the same fault before it can choose one", () => {
+    expect(() => faultPlan(stock(source), [...controls, controls[0]])).toThrow(
+      "Stock: duplicate duplicate sale.",
+    );
+  });
 
   it("refuses two readings, including two ways to split one phrase", () => {
     const parsed = stock(source);

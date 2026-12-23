@@ -12,7 +12,6 @@ import { renderIndex, renderPage } from "#scripts/model-guides/render.ts";
 import type { SourceDefinition } from "#scripts/model-guides/source.ts";
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 import {
-  coverageIssues,
   fieldIssues,
   issue,
   type ModuleRun,
@@ -52,7 +51,6 @@ const prepareGuide = async (
     findings: [
       ...fieldIssues(guide),
       ...stepIssues(guide, run.declaration.kind === "model"),
-      ...coverageIssues(guide, run),
       ...ruleIssues(guide, run),
       ...sourceIssues(guide, run),
       ...loaded.findings,

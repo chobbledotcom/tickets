@@ -31,6 +31,7 @@ export const verdictDigest = (entry: string): Promise<string> =>
     return sha256Hex(requireValue(bundle, "Missing verdict bundle.").contents);
   }, [() => esbuild.stop()]);
 
+/** The runner supplies the trace text outside the verdict bundle. */
 const runnerRule = once(() =>
   verdictDigest(fromFileUrl(new URL("./check.ts", import.meta.url))),
 );

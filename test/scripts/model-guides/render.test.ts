@@ -5,9 +5,11 @@ import {
   renderIndex,
   renderPage,
 } from "#scripts/model-guides/render.ts";
+import { renderSitePage } from "#scripts/model-guides/site.ts";
 import type { SourceDefinition } from "#scripts/model-guides/source.ts";
 import type { TlaDefinition, TlaModule } from "#scripts/model-guides/tla.ts";
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
+import { parseModel } from "#scripts/verify-models/language.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { checkRender } from "./fixtures.ts";
 
@@ -95,6 +97,43 @@ const missingRuleGuide = (): ModelGuide => ({
 });
 
 describe("renderPage", () => {
+  it("keeps Markdown links, tags and emphasis literal in every model field", () => {
+    const markup =
+      "](javascript:go) [x](evil.md) <img src=x> **bold** & `code`";
+    const specification = parseModel(
+      "Sample",
+      `Model: Sample
+Assume: ${markup}
+Outside: ${markup}
+Domain: ${markup}
+  ${markup}
+Initially: Start
+  Use zero
+Action: Step
+  Keep zero
+Invariant: ${markup}
+  ${markup}
+Fault: ${markup}
+  ${markup}`,
+    );
+    const { safety: _safety, ...story } = guide;
+    const page = renderPage(
+      {
+        ...story,
+        specification,
+        steps: [{ ...story.steps[0]!, rules: [`Domain: ${markup}`] }],
+      },
+      sources,
+    );
+    expect(page).not.toContain("[x](evil.md)");
+    const html = renderSitePage(page);
+    expect(html).not.toMatch(
+      /<img|href="(?:javascript:|evil.html)|<strong>bold|<code>code/,
+    );
+    expect(html.match(/&lt;img src=x&gt;/g)).toHaveLength(9);
+    expect(html).toContain("verification/Sample.model#L4");
+  });
+
   it("renders every section and both links", () => {
     const page = renderPage(guide, sources);
     expectIncludesAll(page, [...PAGE_FRAGMENTS]);

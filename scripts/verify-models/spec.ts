@@ -3,6 +3,7 @@ import type {
   ModelDataSource,
   TlaRecord,
 } from "#scripts/verify-models/data.ts";
+import type { ModelText } from "#scripts/verify-models/language.ts";
 import { tlaScalar } from "#scripts/verify-models/scalars.ts";
 
 export const TRANSLATOR = "Translator";
@@ -75,6 +76,7 @@ export type VerificationModule = ModuleContext &
     | { readonly kind: "helper" }
     | {
         readonly kind: "model";
+        readonly text?: ModelText;
         readonly data: ModelDataSource;
         readonly controls: readonly [ModelControl, ...ModelControl[]];
       }
@@ -98,38 +100,6 @@ export type ModelDeclaration<ControlName extends string> = {
     ...ControlDefinition<ControlName>[],
   ];
   readonly module: string;
-};
-
-/** Declare a model whose facts come from the exports of one lazy producer. The
- * declaration names each export. Nothing loads until the checker asks. */
-export const modelFrom = <
-  const Name extends string,
-  Producer extends Record<Name, ModelDataSource>,
->(
-  load: () => Promise<Producer>,
-  declaration: ModelDeclaration<Name>,
-): Extract<VerificationModule, { readonly kind: "model" }> => {
-  const lazy =
-    (name: Name): ModelDataSource =>
-    async () =>
-      (await load())[name]();
-  const control = ([
-    name,
-    phase,
-    data,
-    witnesses,
-  ]: ControlDefinition<Name>): ModelControl => ({
-    ...controlEvidence({ name, phase, witnesses }),
-    data: lazy(data),
-  });
-  const [first, ...rest] = declaration.controls;
-  return {
-    context: declaration.context,
-    controls: [control(first), ...rest.map(control)],
-    data: lazy(declaration.data),
-    kind: "model",
-    module: declaration.module,
-  };
 };
 
 /** Review context is source code under the declared repository roots. */

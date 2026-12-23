@@ -4,22 +4,25 @@ import type { TlaFact } from "#scripts/verify-models/data.ts";
 import { SubscriptionStatusSchema } from "#shared/subscriptions/plan.ts";
 
 /* jscpd:ignore-start -- a list of strings, not code */
-export const MOVE_FIELDS = {
-  cancels: "Int",
+export const INPUT_FIELDS = {
   command: "Str",
+  paid: "Int",
+  provider: "Str",
+  recorded: "Int",
+  reply: "Str",
+  stored: "Str",
+} as const;
+export const MOVE_FIELDS = {
+  ...INPUT_FIELDS,
+  cancels: "Int",
   invoiceReads: "Int",
   otherLegs: "Int",
   outcome: "Str",
-  paid: "Int",
   position: "Int",
-  provider: "Str",
   providerAfter: "Str",
   reads: "Int",
-  recorded: "Int",
   recordedAfter: "Int",
-  reply: "Str",
   scenario: "Str",
-  stored: "Str",
   storedAfter: "Str",
 } as const;
 /* jscpd:ignore-end */
@@ -77,8 +80,7 @@ const statesStoredAs = (stored: Status): State[] =>
 const repliesTo = (command: LifecycleCase["command"]) =>
   LIFECYCLE_REPLIES.map((reply) => ({ command, reply }));
 
-/** Every command against every state and reply. The list exists before any
- * command runs, so a lost outcome cannot leave the expectation. */
+/** The order of the database runs also sets the booking ids. */
 export const lifecycleCases = (): LifecycleCase[] => {
   const states = SubscriptionStatusSchema.options.flatMap(statesStoredAs);
   return LIFECYCLE_COMMANDS.flatMap(repliesTo).flatMap((run) =>

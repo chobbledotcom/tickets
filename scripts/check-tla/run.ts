@@ -2,6 +2,7 @@ import { join } from "@std/path";
 import {
   type CheckOutput,
   consoleOutput,
+  formatFinding,
   reportCheck,
 } from "#scripts/check-report.ts";
 import { fileFindingLines } from "#scripts/check-runner.ts";
@@ -35,12 +36,45 @@ const report = (output: CheckOutput, found: string[]): number =>
       "TLA standards: every maintained model and helper has a valid declaration.",
   });
 
+const specificationIssues = (sources: readonly string[]) => {
+  const declared = new Set(
+    VERIFICATION_MODULES.flatMap((entry) =>
+      entry.kind === "model" ? [`verification/${entry.module}.model`] : [],
+    ),
+  );
+  const found = new Set(
+    sources.filter((path) => path.endsWith(".model")).map(rel),
+  );
+  return [
+    ...Array.from(found.difference(declared), (path) =>
+      formatFinding(path, {
+        fix: "Register the model or remove this file.",
+        problem: "No model owns this specification.",
+        rule: "unregistered-model",
+      }),
+    ),
+    ...Array.from(declared.difference(found), (path) =>
+      formatFinding(path, {
+        fix: "Supply the English specification.",
+        problem: "A registered model has no specification.",
+        rule: "missing-model",
+      }),
+    ),
+  ];
+};
+
 /** Read declarations and sources without loading or running a fact producer. */
 export const checkVerification = async (
   output: CheckOutput = consoleOutput,
   access: SourceFiles = sourceFiles,
 ): Promise<number> => {
-  const files = await access.collect([join(projectRoot, "verification")]);
+  const sourcesOnDisk = await access.collect(
+    [join(projectRoot, "verification")],
+    true,
+  );
+  const inventory = specificationIssues(sourcesOnDisk);
+  if (inventory.length > 0) return report(output, inventory);
+  const files = sourcesOnDisk.filter((path) => path.endsWith(".tla"));
   const registryFound = fileFindingLines(
     "scripts/verify-models/registry.ts",
     findRegistryIssues(VERIFICATION_MODULES, files),

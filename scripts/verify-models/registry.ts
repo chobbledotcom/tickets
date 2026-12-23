@@ -1,6 +1,8 @@
+import { once } from "#fp";
 import {
+  controlEvidence,
+  type ModelControl,
   type ModelDeclaration,
-  modelFrom,
   type VerificationModule,
 } from "#scripts/verify-models/spec.ts";
 import type { ModelDataSource } from "./data.ts";
@@ -27,6 +29,7 @@ const sealedOrder = {
   context: [
     ...symbolic,
     "scripts/verify-models/sealed-order-language.ts",
+    "scripts/verify-models/sealed-order-reply-language.ts",
     "scripts/verify-models/sealed-order-outcomes.ts",
     "scripts/verify-models/sealed-order-rules.ts",
     "scripts/verify-models/sealed-order.ts",
@@ -225,7 +228,7 @@ const twoWorkers = {
   ],
   controls: [
     [
-      "a stale worker releasing a replacement claim",
+      "a stale run releasing a replacement claim",
       "step",
       "corruptSettleData",
       [
@@ -240,7 +243,7 @@ const twoWorkers = {
       ],
     ],
     [
-      "a worker taking a live claim",
+      "a run taking a live claim",
       "step",
       "earlyExpiryData",
       [
@@ -352,6 +355,12 @@ const lifecycle = {
       [[{ movesSafe: false, paid: 0, recorded: 0 }]],
     ],
     [
+      "duplicate lifecycle move",
+      "initial",
+      "duplicateMove",
+      [[{ movesSafe: false, paid: 0, recorded: 0 }]],
+    ],
+    [
       "renewal recorded twice",
       "step",
       "duplicateRenewal",
@@ -388,34 +397,59 @@ const producers = {
   TwoWorkers: () => import("#scripts/verify-models/two-workers.ts"),
 };
 
-/** Validate the whole plan before a job can load a producer or reuse a pass. */
-const specified = <const Name extends string>(
-  declaration: ModelDeclaration<Name>,
-  bind: (text: ModelText) => unknown,
+/** Metadata queries do not read English files. A job must bind before it can
+ * load a producer or reuse a pass. */
+export const modelFrom = <
+  const Name extends string,
+  const Module extends string,
+>(
   load: () => Promise<Record<Name, ModelDataSource>>,
+  declaration: ModelDeclaration<Name> & { readonly module: Module },
+  bind: (text: ModelText) => unknown,
 ) => {
-  const model = modelFrom(load, declaration);
-  const text = readModel(model.module);
-  bind(text);
+  const { module } = declaration;
+  const lazy =
+    (name: Name): ModelDataSource =>
+    async () => {
+      plan();
+      return (await load())[name]();
+    };
+  const controls = declaration.controls.map(
+    ([name, phase, data, witnesses]): ModelControl => ({
+      ...controlEvidence({ name, phase, witnesses }),
+      data: lazy(data),
+    }),
+  );
+  const plan = once(() => {
+    const text = readModel(module);
+    bind(text);
+    return { controls: faultPlan(text, controls), text };
+  });
   return {
-    ...model,
-    context: [...model.context, `verification/${model.module}.model`],
-    controls: faultPlan(text, model.controls),
-    text,
+    context: [...declaration.context, `verification/${module}.model`],
+    get controls() {
+      return plan().controls;
+    },
+    data: lazy(declaration.data),
+    kind: "model" as const,
+    module,
+    get text() {
+      return plan().text;
+    },
   };
 };
 
 /** A single declaration supplies source context, observations and fault controls. */
 export const VERIFICATION_MODULES = [
   { context: [], kind: "helper", module: "ModelRules" },
-  specified(sealedOrder, sealedOrderLanguage, producers.SealedOrder),
-  specified(twoWorkers, bindTwoWorkers, producers.TwoWorkers),
-  specified(
+  modelFrom(producers.SealedOrder, sealedOrder, sealedOrderLanguage),
+  modelFrom(producers.TwoWorkers, twoWorkers, bindTwoWorkers),
+  modelFrom(
+    producers.NotificationFlagLease,
     notificationFlagLease,
     bindNotificationFlagLease,
-    producers.NotificationFlagLease,
   ),
-  specified(lifecycle, subscriptionLanguage, producers.SubscriptionLifecycle),
+  modelFrom(producers.SubscriptionLifecycle, lifecycle, subscriptionLanguage),
 ] as const satisfies readonly VerificationModule[];
 
 /** A maintained source must declare its role before the tools can assess it. */

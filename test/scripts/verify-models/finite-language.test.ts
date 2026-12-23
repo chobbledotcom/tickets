@@ -1,8 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { finiteSample } from "#scripts/verify-models/conformance-language.ts";
 import { finiteData } from "#scripts/verify-models/finite.ts";
 import { parseModel } from "#scripts/verify-models/language.ts";
 import { notificationMachine } from "#scripts/verify-models/notification-flag-lease.ts";
+import { bindNotificationFlagLease } from "#scripts/verify-models/notification-flag-lease-language.ts";
 import { withSubscriptionDb } from "#scripts/verify-models/subscriptions/environment.ts";
 import { refundMachine } from "#scripts/verify-models/two-workers.ts";
 import { readFinite } from "./successors.ts";
@@ -31,6 +33,37 @@ const notifications = (...edits: Edit[]) =>
     return readFinite(finiteData(text.module, machine));
   });
 
+it("rejects a panel that loses a level even when no action needs it", () => {
+  expect(() =>
+    finiteSample((source) =>
+      source
+        .replace("low, middle and high", "low, middle and middle")
+        .replace("middle or high", "middle or low"),
+    ),
+  ).toThrow("Panel levels must contain distinct values.");
+});
+
+it("rejects two level choices that produce the same step", () => {
+  expect(() =>
+    finiteSample((source) =>
+      source.replace("middle or high", "middle or middle"),
+    ),
+  ).toThrow("Level choices must contain distinct values.");
+});
+
+it("limits expiry to the selected owner and changes the direction of the clock", () => {
+  const { initial, moves } = workers([
+    "If either run owns the row, change the lease from current to expired",
+    "If the second run owns the row, change the lease from expired to current",
+  ]);
+  const live = { ...initial, owner: "w2", w2: "active" };
+  expect(moves({ ...live, expired: true }, "Expire")).toEqual([live]);
+  expect(moves(live, "Expire")).toEqual([]);
+  expect(
+    moves({ ...initial, expired: true, owner: "w1", w1: "active" }, "Expire"),
+  ).toEqual([]);
+});
+
 it("changes the start and the stage after a restart", () => {
   const { initial, moves } = workers(
     ["The first run is ready", "The first run is done"],
@@ -45,8 +78,8 @@ it("changes the start and the stage after a restart", () => {
 
 it("moves the cutoff but keeps the production decision and the ownership law", () => {
   const { initial, moves, allowed } = workers([
-    "If the lease is current, use",
-    "If the lease is expired, use",
+    "and the lease is current, use",
+    "and the lease is expired, use",
   ]);
   const live = { ...initial, owner: "w1", w1: "active" };
   const expired = { ...live, expired: true };
@@ -54,6 +87,22 @@ it("moves the cutoff but keeps the production decision and the ownership law", (
   expect(moves(live, "Take")).toEqual([stolen]);
   expect(moves(expired, "Take")).toEqual([expired]);
   expect(allowed(stolen)).toBe(false);
+});
+
+it("restricts takeover to the selected lease and writes both run stages on success", () => {
+  const { initial, moves } = workers(
+    ["when its lease is current or expired", "when its lease is expired"],
+    [
+      "make the run active and the lease current",
+      "make the run done and the lease expired",
+    ],
+    ["mark the previous owner as replaced", "mark the previous owner as ready"],
+  );
+  const held = { ...initial, owner: "w1", w1: "active" };
+  expect(moves(held, "Take")).toEqual([]);
+  expect(moves({ ...held, expired: true }, "Take")).toEqual([
+    { ...initial, expired: true, owner: "w2", w2: "done" },
+  ]);
 });
 
 it("uses the selected settlement claim and checks the new owner requirement", () => {
@@ -71,18 +120,62 @@ it("uses the selected settlement claim and checks the new owner requirement", ()
   ]);
 });
 
-it("returns the new email colour from SQL but retains the independent colour ban", async () => {
+const bindFlags = (edit: Edit) =>
+  bindNotificationFlagLease(change("NotificationFlagLease", [edit]));
+
+it("refuses a positive flag in place of clear before the SQL observations", () => {
+  for (const colour of ["online", "admin"]) {
+    expect(() => bindFlags(["each clear or", `each ${colour} or`])).toThrow(
+      /Observe all four pairs.*found 0/,
+    );
+  }
+});
+
+it("requires two different positive colours at the start", () => {
+  expect(() =>
+    bindFlags(["email flag is admin", "email flag is clear"]),
+  ).toThrow(/email flag is clear.*found 0/);
+  expect(() =>
+    bindFlags(["webhook flag is online", "webhook flag is admin"]),
+  ).toThrow("Initial notification colours must contain distinct values.");
+});
+
+it("returns the new colours from SQL but retains the independent colour bans", async () => {
   const { initial, moves, allowed } = await notifications(
     ["The email flag is admin", "The email flag is online"],
+    ["The webhook flag is online", "The webhook flag is admin"],
     ["Let either recovery claim", "Let the second recovery claim"],
     ["Return at least one side", "Return both sides"],
   );
   const held = { email: 0, emailLease: "w2", webhooks: 0, webhooksLease: "w2" };
-  expect(initial.email).toBe(1);
+  expect(initial).toEqual({
+    email: 1,
+    emailLease: "none",
+    webhooks: 2,
+    webhooksLease: "none",
+  });
   expect(allowed(initial)).toBe(false);
+  expect(allowed({ ...held, email: 1, emailLease: "none" })).toBe(false);
+  expect(allowed({ ...held, webhooks: 2, webhooksLease: "none" })).toBe(false);
   expect(moves(initial, "Claim")).toEqual([held]);
   expect(moves(held, "Restore")).toEqual([initial]);
   expect(moves({ ...held, emailLease: "w1" }, "Restore")).toEqual([]);
+});
+
+it("restricts a return to the selected recovery and records its new lease", async () => {
+  const { moves, initial, allowed } = await notifications(
+    ["Choose either recovery", "Choose the first recovery"],
+    [
+      "Mark each returned lease as unclaimed",
+      "Mark each returned lease as sent",
+    ],
+    ["unless the lease is unclaimed", "unless the lease is sent"],
+  );
+  const held = { email: 0, emailLease: "w1", webhooks: 0, webhooksLease: "w2" };
+  const returned = { ...held, email: 2, emailLease: "sent" };
+  expect(moves(held, "Restore")).toEqual([returned]);
+  expect(allowed(returned)).toBe(true);
+  expect(allowed(initial)).toBe(false);
 });
 
 it("changes send ownership, the result and the forbidden lease", async () => {

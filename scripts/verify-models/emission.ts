@@ -1,6 +1,9 @@
 import { assert } from "@std/assert";
+import { chunk, iterateUntil } from "#fp";
 import { firstDuplicateBy } from "#scripts/fp.ts";
-import type { TlaRecordSchema } from "./data.ts";
+import type { Table, TlaRecordSchema } from "./data.ts";
+
+export const RECORD_PAGE_SIZE = 32;
 
 // TLA keywords, built-ins and operators from the modules that the models extend.
 const reserved = new Set(
@@ -64,10 +67,59 @@ const distinct = (names: readonly string[]) => {
   }
 };
 
+export type Input = DataSource | { name: string; owner: symbol };
+export type Bound = { field: string; inputs: readonly Input[] };
+
+export const independent = (inputs: readonly Input[]) => {
+  for (const input of inputs) {
+    assert(!("owner" in input), `An initial value reads state: ${input.name}`);
+  }
+};
+
+const canBind = ({ inputs }: Bound, ready: ReadonlySet<string>) =>
+  inputs.every((input) => !("owner" in input) || ready.has(input.name));
+
+type DomainCheck<T> = (
+  fields: readonly string[],
+  bounds: readonly Bound[],
+) => T;
+
+/** Apalache reads Safety as an initial assignment. Only earlier bounds can supply a field. */
+export const checkBounds: DomainCheck<void> = (fields, bounds) => {
+  const ready = new Set<string>();
+  for (const bound of bounds) {
+    // single-assignment-ignore: track available fields in one pass
+    if (canBind(bound, ready)) ready.add(bound.field);
+  }
+  const missing = fields.filter((field) => !ready.has(field));
+  assert(missing.length === 0, `Missing domain: ${missing.join(", ")}`);
+};
+
+export const domainOrder: DomainCheck<string[]> = (fields, bounds) => {
+  const all = new Set(fields);
+  return iterateUntil(new Set<string>(), (ready) => {
+    const missing = all.difference(ready);
+    const resolved = bounds.filter((b) => canBind(b, ready));
+    const next = ready.union(new Set(resolved.map((b) => b.field)));
+    assert(
+      next.size > ready.size,
+      `Missing domain: ${[...missing].join(", ")}`,
+    );
+    return all.isSubsetOf(next)
+      ? { done: true, value: [...next] }
+      : { done: false, next };
+  });
+};
+
 /** A named set holds strings. A table also declares its record fields. */
 export type DataSource = {
   readonly name: string;
   readonly schema?: TlaRecordSchema;
+  readonly rows?: readonly string[];
+  readonly generated?: {
+    readonly symbols: readonly string[];
+    readonly text: string;
+  };
 };
 
 export type Definition = {
@@ -89,7 +141,18 @@ export const emitModule = (
   base: "ModelRules" | "Apalache, Integers",
   blocks: readonly Definition[],
 ): string => {
-  distinct([modelName(name), ...blocks.flatMap((block) => block.symbols)]);
+  const derived = new Map(
+    blocks.flatMap((block) =>
+      (block.requires ?? []).flatMap((input) =>
+        input.generated ? [[input.name, input.generated] as const] : [],
+      ),
+    ),
+  );
+  distinct([
+    modelName(name),
+    ...blocks.flatMap((block) => block.symbols),
+    ...Array.from(derived.values()).flatMap((block) => block.symbols),
+  ]);
   const sources = new Map(
     blocks.flatMap(({ provides }) =>
       provides ? [[provides.name, provides] as const] : [],
@@ -97,18 +160,24 @@ export const emitModule = (
   );
   for (const block of blocks) {
     for (const input of block.requires ?? []) {
+      if (input.generated) continue;
       const source = sources.get(input.name);
       assert(source, `Undeclared data source: ${input.name}`);
       assert(
         sameSchema(source.schema, input.schema),
         `Wrong schema for ${input.name}`,
       );
+      if (input.rows) {
+        assert(source.rows === input.rows, `Different table for ${input.name}`);
+      }
     }
   }
   return [
     `---- MODULE ${name} ----`,
     `EXTENDS ${base}`,
-    ...blocks.map((block) => block.text),
+    ...blocks.filter((block) => block.provides).map((block) => block.text),
+    ...Array.from(derived.values(), (block) => block.text),
+    ...blocks.filter((block) => !block.provides).map((block) => block.text),
     "====\n",
   ].join("\n");
 };
@@ -126,6 +195,48 @@ export const checkFields = (
       assert(Object.hasOwn(row, field), `Missing ${required}: ${field}`);
     }
   }
+};
+
+/** Reference the row definitions directly. A variable lookup inside the
+ * universal check makes Apalache expand both full tables for each index. */
+export const orderedRows = (
+  actual: Table<TlaRecordSchema>["provides"],
+  expected: Table<TlaRecordSchema>["provides"],
+) => {
+  const keys = fieldsOf(expected.schema);
+  for (const key of keys) {
+    assert(
+      actual.schema[key] === expected.schema[key],
+      `Expected the same type for ${actual.name}.${key} and ${expected.name}.${key}.`,
+    );
+  }
+  const name = `Pairs${actual.name.length}_${actual.name}_${expected.name}`;
+  const pairs = Array.from(
+    { length: Math.min(actual.rows.length, expected.rows.length) },
+    (_, index) =>
+      `[actual |-> ${actual.rows[index]}, expected |-> ${expected.rows[index]}]`,
+  );
+  const pages = chunk(RECORD_PAGE_SIZE)(pairs);
+  const parts = pages.map((_, i) => `${name}Part${i}`);
+  const type = `\\* @type: Set({ actual: ${actual.alias}, expected: ${expected.alias} });`;
+  const generated = {
+    symbols: [...parts, name],
+    text: [
+      ...pages.map(
+        (page, index) => `${type}\n${parts[index]} == {${page.join(", ")}}`,
+      ),
+      `${type}\n${name} == ${parts.length === 0 ? "{}" : parts.join(" \\cup ")}`,
+    ].join("\n"),
+  };
+  const compare = (scope: readonly symbol[]) => {
+    const pair = `bound${scope.length}`;
+    const left = `bound${scope.length + 1}`;
+    const right = `bound${scope.length + 2}`;
+    const tests = keys.map((key) => `(${left}.${key} = ${right}.${key})`);
+    const body = `LET ${left} == ${pair}.actual IN LET ${right} == ${pair}.expected IN (${tests.join(" /\\ ")})`;
+    return `((${actual.name}Count = ${expected.name}Count) /\\ (\\A ${pair} \\in ${name} : ${body}))`;
+  };
+  return { compare, inputs: [actual, expected, { generated, name }] };
 };
 
 /** A start must set all fields. A step must preserve each omitted field. */

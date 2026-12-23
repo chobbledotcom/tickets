@@ -26,4 +26,4 @@ export const rules = (
   start = example.start(initial),
   when: Condition = ok,
 ) =>
-  example.rules({ actions: { Keep: example.step(when, {}) }, safety, start });
+  example.rules({ actions: { Keep: example.unchanged(when) }, safety, start });

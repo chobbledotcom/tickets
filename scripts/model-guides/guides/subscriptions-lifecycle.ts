@@ -1,11 +1,11 @@
-import type { ModelGuide } from "#scripts/model-guides/types.ts";
+import type { GuideStory } from "#scripts/model-guides/types.ts";
 
 const RULES = "scripts/verify-models/subscriptions/lifecycle-rules.ts";
 
 /** The everyday story of one subscription row across the scheduled check and
  * the owner cancel. */
 /* jscpd:ignore-start -- static data, not code */
-export const subscriptionLifecycle: Omit<ModelGuide, "safety"> = {
+export const subscriptionLifecycle: GuideStory = {
   badOutcome:
     "An ended row holds a paid renewal out of the ledger, or a refused read removes money that the row already holds.",
   cast: [
@@ -68,9 +68,16 @@ export const subscriptionLifecycle: Omit<ModelGuide, "safety"> = {
           symbol: "lifecycleCases",
         },
         { detail: "declaration", path: RULES, symbol: "subscriptionRules" },
+        { detail: "declaration", path: RULES, symbol: "requiredInputs" },
         { detail: "declaration", path: RULES, symbol: "coverage" },
       ],
-      rules: ["Init"],
+      rules: [
+        "Domain: One subscription",
+        "Initially: First checkout",
+        "Fault: missing lifecycle move",
+        "Fault: duplicate lifecycle move",
+        "Init",
+      ],
       title: "Start at the first checkout",
       values: [
         { name: "stored", value: "active" },
@@ -83,7 +90,7 @@ export const subscriptionLifecycle: Omit<ModelGuide, "safety"> = {
             "2 commands, 3 Stripe replies, 8 stored statuses, 8 Stripe statuses, and 3 ledger pairs. That makes 1152 moves.",
         },
       ],
-      what: "The model starts at the first checkout. The row holds the status that Stripe reported. The plan has no renewal yet. The producer prepares one move for each command, reply, status pair, and ledger pair. Coverage requires every status and each important result to exist. The seed data is not a live subscription.",
+      what: "At checkout the row holds the status that Stripe reported. The plan has no renewal yet. The checker compares each move with the expected inputs at that position. The inputs cover every combination of command, reply, booking status, Stripe status and renewal counts. The allowed pairs of paid and recorded counts are (0, 0), (1, 0) and (1, 1). A duplicate cannot replace a missing move.",
     },
     {
       code: [
@@ -94,7 +101,7 @@ export const subscriptionLifecycle: Omit<ModelGuide, "safety"> = {
         },
         { detail: "declaration", path: RULES, symbol: "providerStep" },
       ],
-      rules: ["Next"],
+      rules: ["Action: Stripe changes the subscription", "Next"],
       title: "Stripe moves on its own",
       values: [
         { name: "provider", value: "active, then canceled" },
@@ -116,10 +123,9 @@ export const subscriptionLifecycle: Omit<ModelGuide, "safety"> = {
         },
         { detail: "declaration", path: RULES, symbol: "commandStep" },
       ],
-      rules: ["Next"],
-      title: "One move runs at its own position",
+      rules: ["Action: The scheduled check or the owner cancels"],
+      title: "Choose a move for the current row",
       values: [
-        { name: "move position", value: "1" },
         {
           name: "state",
           value: "active stored, active provider, 0 paid, 0 recorded",
@@ -140,7 +146,11 @@ export const subscriptionLifecycle: Omit<ModelGuide, "safety"> = {
         },
         { detail: "declaration", path: RULES, symbol: "commandLaw" },
       ],
-      rules: ["Next"],
+      rules: [
+        "Action: The scheduled check or the owner cancels",
+        "Fault: end before the last renewal",
+        "Fault: local end before the Stripe end",
+      ],
       title: "The check records the last renewal with the end",
       values: [
         { name: "command", value: "check" },
@@ -164,7 +174,11 @@ export const subscriptionLifecycle: Omit<ModelGuide, "safety"> = {
           symbol: "adminHandlers",
         },
       ],
-      rules: ["Next"],
+      rules: [
+        "Action: The scheduled check or the owner cancels",
+        "Fault: cancelled answer without an end",
+        "Fault: invoice refusal changed the row",
+      ],
       title: "The owner cancels from the Subscriptions page",
       values: [
         { name: "command", value: "cancel" },
@@ -194,7 +208,12 @@ export const subscriptionLifecycle: Omit<ModelGuide, "safety"> = {
         },
         { detail: "declaration", path: RULES, symbol: "subscriptionSafety" },
       ],
-      rules: ["Safety"],
+      rules: [
+        "Invariant: Never invent money",
+        "Invariant: Never lose a final payment",
+        "Fault: renewal recorded twice",
+        "Fault: ended row opened again",
+      ],
       title: "An ended row holds all its money",
       values: [
         { name: "stored", value: "canceled" },
@@ -216,8 +235,8 @@ export const subscriptionLifecycle: Omit<ModelGuide, "safety"> = {
           symbol: "runSubscriptionCheck",
         },
       ],
-      rules: ["Safety", "Next"],
-      title: "Safety keeps every earlier refusal",
+      rules: ["Invariant: Keep every failure", "Safety"],
+      title: "A later success cannot hide an earlier failure",
       values: [
         { name: "movesSafe", value: "TRUE" },
         { name: "Next", value: "A Stripe change, one command, or no change." },

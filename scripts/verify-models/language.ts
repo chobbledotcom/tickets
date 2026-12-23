@@ -4,7 +4,7 @@ import { requiredMapValue } from "#fp";
 import { uniqueMapBy } from "#scripts/fp.ts";
 import type { ControlEvidence } from "./spec.ts";
 
-const kinds = v.picklist([
+const requiredKinds = [
   "Assume",
   "Outside",
   "Domain",
@@ -12,7 +12,8 @@ const kinds = v.picklist([
   "Action",
   "Invariant",
   "Fault",
-]);
+] as const;
+const kinds = v.picklist([...requiredKinds, "Law"]);
 type Kind = v.InferOutput<typeof kinds>;
 type Rule = Exclude<Kind, "Assume" | "Outside" | "Fault">;
 type Line = { readonly number: number; readonly text: string };
@@ -27,17 +28,24 @@ export type ModelText = {
   readonly sections: readonly Section[];
 };
 
-const heading = (block: Pick<Section, "kind" | "title">) =>
+export const heading = (block: Pick<Section, "kind" | "title">) =>
   `${block.kind}: ${block.title}`;
 
 const uniqueIndex = <T>(
   items: readonly T[],
   key: (item: T) => string,
-  where: string,
+  where: (item: T) => string,
 ) =>
-  uniqueMapBy(items, key, (name) => {
-    throw new Error(`${where}: duplicate ${name}.`);
+  uniqueMapBy(items, key, (name, group) => {
+    throw new Error(`${where(group[1]!)}: duplicate ${name}.`);
   });
+
+export const distinct = (label: string, items: readonly unknown[]): void => {
+  assert(
+    new Set(items).size === items.length,
+    `${label} must contain distinct values.`,
+  );
+};
 
 /** An assumption describes the boundary. It can never remove a state. */
 const readSection = (
@@ -56,12 +64,7 @@ const readSection = (
   );
   const body = lines.slice(line, end).flatMap((text, index) => {
     if (text === "") return [];
-    const number = line + index + 1;
-    assert(
-      /^ {2}\S/.test(text),
-      `${module}.model:${number}: indent a rule by two spaces.`,
-    );
-    return [{ number, text: text.slice(2) }];
+    return [{ number: line + index + 1, text: text.slice(2) }];
   });
   const note = kind === "Assume" || kind === "Outside";
   assert(
@@ -72,14 +75,20 @@ const readSection = (
 };
 
 export const parseModel = (module: string, source: string): ModelText => {
-  const lines = source.split(/\r?\n/);
+  const lines = source.split(/\r?\n/).map((line) => line.trimEnd());
   assert(
     lines[0] === `Model: ${module}`,
     `Expected Model: ${module} on line 1.`,
   );
-  const headings = lines.flatMap((text, index) =>
-    index > 0 && text !== "" && !text.startsWith("  ") ? [index] : [],
-  );
+  const headings = lines.flatMap((text, index) => {
+    if (index === 0 || !text) return [];
+    if (/^\S/.test(text)) return [index];
+    assert(
+      /^ {2}\S/.test(text),
+      `${module}.model:${index + 1}: indent a rule by two spaces.`,
+    );
+    return [];
+  });
   const sections = headings.map((start, index) =>
     readSection(module, lines, start, headings[index + 1] ?? lines.length),
   );
@@ -87,8 +96,8 @@ export const parseModel = (module: string, source: string): ModelText => {
     lines.slice(1, headings[0]).every((line) => !line),
     `${module}: rule before first heading.`,
   );
-  uniqueIndex(sections, heading, module);
-  for (const kind of kinds.options) {
+  uniqueIndex(sections, heading, ({ line }) => `${module}.model:${line}`);
+  for (const kind of requiredKinds) {
     assert(
       sections.some((s) => s.kind === kind),
       `${module}: missing ${kind} section.`,
@@ -113,7 +122,7 @@ export const faultPlan = <T extends Pick<ControlEvidence, "name" | "phase">>(
   const available = uniqueIndex(
     controls,
     (control) => control.name,
-    text.module,
+    () => text.module,
   );
   const faults = text.sections.filter((s) => s.kind === "Fault");
   const [first, ...rest] = faults.map(({ line, title, lines }) => {
@@ -190,15 +199,16 @@ export const wording =
   (template: string) =>
     phrase(template, slots);
 
-type Phrases = Readonly<Record<string, (line: string) => readonly unknown[]>>;
+type Reader = (line: string) => readonly unknown[];
+type Phrases = Readonly<Record<string, string | Reader>>;
 type Vocabulary = Readonly<
   Record<string, { kind: Rule; title: string; phrases: Phrases }>
 >;
 export type Bound<V extends Vocabulary> = {
   readonly [K in keyof V]: {
-    readonly [P in keyof V[K]["phrases"]]: ReturnType<
-      V[K]["phrases"][P]
-    >[number];
+    readonly [P in keyof V[K]["phrases"]]: V[K]["phrases"][P] extends Reader
+      ? ReturnType<V[K]["phrases"][P]>[number]
+      : string;
   };
 };
 
@@ -208,23 +218,31 @@ export const section = <P extends Phrases>(
   phrases: P,
 ) => ({ kind, phrases, title });
 
+/** A literal names a fixed instruction. Only a phrase can select values. */
+const readings = (rule: string | Reader, text: string) =>
+  typeof rule === "string" ? (rule === text ? [text] : []) : rule(text);
+
 const bindSection = (module: string, block: Section, phrases: Phrases) => {
   const definitions = Object.entries(phrases);
   const where = `${module}.model:${block.line}`;
   const assignments = block.lines.map(({ number, text }) => {
     const matches = definitions.flatMap(([key, read]) =>
-      read(text).map((value) => [key, value] as const),
+      readings(read, text).map((value) => [key, value] as const),
     );
     assert(
       matches.length === 1,
       `${module}.model:${number}: expected one meaning for "${text}", found ${matches.length}.`,
     );
-    return matches[0]!;
+    return { entry: matches[0]!, number };
   });
-  const rows = uniqueIndex(assignments, ([key]) => key, where);
+  const rows = uniqueIndex(
+    assignments,
+    ({ entry }) => entry[0],
+    ({ number }) => `${module}.model:${number}`,
+  );
   for (const [key] of definitions)
     assert(rows.has(key), `${where}: missing ${key} rule in ${block.title}.`);
-  return Object.fromEntries(assignments);
+  return Object.fromEntries(assignments.map(({ entry }) => entry));
 };
 
 /** Match in both directions. Unused definitions can hide a deleted law. */
@@ -235,7 +253,7 @@ export const bindModel = <V extends Vocabulary>(
   const definitions = uniqueIndex(
     Object.entries(vocabulary),
     ([, rule]) => heading(rule),
-    text.module,
+    () => text.module,
   );
   const rules = text.sections.filter(
     ({ kind }) => kind !== "Assume" && kind !== "Outside" && kind !== "Fault",
@@ -258,6 +276,9 @@ export const bindModel = <V extends Vocabulary>(
 };
 
 export const vocabularyFor =
-  <V extends Vocabulary>(rules: V) =>
-  (text: ModelText) =>
-    bindModel(text, rules);
+  <V extends Vocabulary>(rules: V, validate?: (model: Bound<V>) => void) =>
+  (text: ModelText) => {
+    const model = bindModel(text, rules);
+    validate?.(model);
+    return model;
+  };

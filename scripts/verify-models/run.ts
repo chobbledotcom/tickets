@@ -5,9 +5,10 @@ import { makeScratchDir } from "#scripts/scratch.ts";
 import {
   type CheckerResult,
   checkLabel,
-  requireVerdict,
+  verdictReader,
 } from "#scripts/verify-models/check.ts";
 import type { ModelCheck } from "#scripts/verify-models/jobs.ts";
+import { explainTrace } from "./trace.ts";
 
 /** Keep all available inputs on failure, even if no checker could start. */
 export const withProofDirectory = async (
@@ -71,6 +72,8 @@ export const outputOf = async (
     clearTimeout(timer);
   }
 };
+
+export const requireVerdict = verdictReader(explainTrace);
 
 type CheckRunner = (check: ModelCheck) => Promise<CheckerResult>;
 

@@ -47,7 +47,7 @@ const SOURCE = [
   "",
 ].join("\n");
 
-export const declaration: VerificationModule = {
+export const declaration: Extract<VerificationModule, { kind: "model" }> = {
   context: ["src/fake.ts", "scripts/producer.ts"],
   controls: [
     {

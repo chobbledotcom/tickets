@@ -4,24 +4,21 @@ import { modelRules } from "#scripts/model-guides/guides/rules.ts";
 import { sealedOrder } from "#scripts/model-guides/guides/sealed-order.ts";
 import { subscriptionLifecycle } from "#scripts/model-guides/guides/subscriptions-lifecycle.ts";
 import { twoWorkers } from "#scripts/model-guides/guides/two-workers.ts";
-import type { ModelGuide } from "#scripts/model-guides/types.ts";
+import type { GuideStory, ModelGuide } from "#scripts/model-guides/types.ts";
 import { VERIFICATION_MODULES } from "#scripts/verify-models/registry.ts";
-import { ruleBlocks } from "./render.ts";
 
 const specifications = new Map(
   VERIFICATION_MODULES.flatMap((entry) =>
-    entry.kind === "model" ? [[entry.module, entry.text] as const] : [],
+    entry.kind === "model" ? [[entry.module, entry] as const] : [],
   ),
 );
 
-const walkthrough = (story: Omit<ModelGuide, "safety">): ModelGuide => {
-  const specification = requiredMapValue(specifications, story.module);
-  return {
-    ...story,
-    safety: ruleBlocks(specification, "Invariant").join("\n"),
-    specification,
-  };
-};
+const walkthrough = (story: GuideStory): ModelGuide => ({
+  ...story,
+  get specification() {
+    return requiredMapValue(specifications, story.module).text;
+  },
+});
 
 export const GUIDES: readonly ModelGuide[] = [
   modelRules,
