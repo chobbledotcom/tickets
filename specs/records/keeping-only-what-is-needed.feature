@@ -113,4 +113,4 @@ Feature: The organiser keeps only the personal details the site still needs
     @case:privacy.not-saying-whose-record
     Scenario: The organiser presses delete without saying whose record
       When the organiser deletes a record without saying whose
-      Then the organiser is told to enter an email or phone number
+      Then the delete form asks for an email or phone number and keeps Phone number selected

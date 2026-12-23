@@ -949,7 +949,6 @@
   "test/shared/db/common-schema.test.ts": 2,
   "test/shared/db/contact-preferences.test.ts": 4,
   "test/shared/db/contact-preferences/activity.test.ts": 2,
-  "test/shared/db/contact-preferences/contact-channel.test.ts": 1,
   "test/shared/db/contact-tokens.test.ts": 3,
   "test/shared/db/database-client.test.ts": 1,
   "test/shared/db/database-client/budget.test.ts": 2,
