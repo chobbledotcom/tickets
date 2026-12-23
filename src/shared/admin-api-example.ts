@@ -13,6 +13,7 @@ import {
 } from "#routes/admin/api-attendee-body.ts";
 import type { AdminApiAttendee } from "#routes/admin/api-attendees.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { reviewListExtras } from "#shared/admin-api-reviews.ts";
 import { API_EXAMPLE_LISTING } from "#shared/api-example.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
@@ -324,7 +325,13 @@ const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
     ...warehouseDocs(view),
     ...settingsDocs(),
     ...IMAGE_ENDPOINTS,
-    ...recordDocs("reviews", "a review", REVIEW_DOCS).map((doc) =>
+    ...recordDocs("reviews", "a review", {
+      ...REVIEW_DOCS,
+      listExtras: reviewListExtras(
+        !access.locks.nonOwner,
+        view.features.externalSources,
+      ),
+    }).map((doc) =>
       doc.method === "POST"
         ? {
             ...doc,
