@@ -3,6 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import {
+  applyAdminApiCacheHeaders,
   applySecurityHeaders,
   buildCspHeader,
   contentTypeRejectionResponse,
@@ -317,6 +318,27 @@ describe("getSecurityHeaders", () => {
       undefined,
     );
   });
+});
+
+describe("admin API cache policy", () => {
+  for (const [path, expected] of [
+    ["/api/admin/listings", ["private, no-store", "no-store"]],
+    ["/api/admin-summary", ["no-cache", "max-age=60"]],
+  ] as const) {
+    it(`sets the appropriate policy on ${path} with existing headers`, () => {
+      const response = new Response(null, {
+        headers: {
+          "cache-control": "no-cache",
+          "cdn-cache-control": "max-age=60",
+        },
+      });
+      applyAdminApiCacheHeaders(response, path);
+      expect([
+        response.headers.get("cache-control"),
+        response.headers.get("cdn-cache-control"),
+      ]).toEqual(expected);
+    });
+  }
 });
 
 describeWithEnv("applySecurityHeaders", { db: true }, () => {
