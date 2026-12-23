@@ -1,10 +1,16 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { addDays } from "#shared/dates.ts";
-import { assignListing, topLevel } from "#test/blackbox/categories/support.ts";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
+import {
+  assignListing,
+  CATEGORIES,
+  topLevel,
+} from "#test/blackbox/categories/support.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
 import {
   enablePublicOrder,
+  expectState,
   fetchAvailability,
   orderDate,
   selectOrder,
@@ -27,7 +33,10 @@ import {
   expectWarmPage,
   visitPage,
 } from "#test-utils/public/page-reads.ts";
-import { recordQueries } from "#test-utils/record-queries.ts";
+import {
+  measureWarmRequest,
+  recordQueries,
+} from "#test-utils/record-queries.ts";
 import { enableFeature } from "#test-utils/settings.ts";
 
 describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
@@ -99,6 +108,79 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
         state: "blocked",
       },
     });
+  });
+
+  it("keeps one night on sale when another member fills the second night", async () => {
+    await enableFeature("categories");
+    const owner = await loggedIn();
+    const category = await topLevel(owner, "Camps");
+    const group = await createTestGroup({
+      maxAttendees: 2,
+      name: "Site places",
+    });
+    const options = { groupId: group.id, maxAttendees: 8 };
+    const stay = await createDailyTestListing({
+      ...options,
+      durationDays: 2,
+      name: "Two nights",
+    });
+    const short = await createDailyTestListing({
+      ...options,
+      name: "One night",
+    });
+    const pass = await createTestListing({
+      groupId: group.id,
+      maxAttendees: 12,
+      name: "Season pass",
+    });
+    // Only the two-night stay appears in this category. All three share the limit.
+    const saved = await owner.submit(`${CATEGORIES}/${category.id}/edit`, {
+      listingIds: String(stay.id),
+    });
+    expect(saved.status).toBe(302);
+    const start = orderDate();
+    const next = addDays(start, 1);
+    const link = `href="/ticket/${stay.slug}?date=${start}"`;
+    const live = () => fetchAvailability(`start_date=${start}`);
+    const calendar = checkAdminPage(owner);
+    const available = { label: "", state: "available" };
+    const soldOut = { label: "Sold Out", state: "unavailable" };
+    await bookUnits(pass.id, 1);
+
+    const checkStay = async (full: boolean) => {
+      const cards = async (path: string, limit: number) => {
+        const html = await expectWarmPage(
+          `${path}?date=${start}`,
+          limit,
+          stay.name,
+        );
+        expect(html.includes(link), path).toBe(!full);
+      };
+      await cards("/listings", 8);
+      await cards(`/category/${category.slug}`, 7);
+      const gallery = await expectWarmPage(
+        `/order?start_date=${start}`,
+        7,
+        stay.name,
+        short.name,
+      );
+      expect(gallery.includes("data-order-state-label>Sold Out</span>")).toBe(
+        full,
+      );
+      const { calls, result } = await measureWarmRequest(live, live);
+      expect(calls).toBeLessThanOrEqual(4);
+      expectState(result.states, stay, full ? soldOut : available);
+      expectState(result.states, short, available);
+      await calendar(
+        `/admin/calendar?date=${next}`,
+        3,
+        full ? "0/8" : "1/8",
+        full ? "0/12" : "1/12",
+      );
+    };
+    await checkStay(false);
+    await bookUnits(short.id, 1, next);
+    await checkStay(true);
   });
 
   it("keeps a daily package on sale after its pool fills on one date", async () => {

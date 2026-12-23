@@ -8,8 +8,9 @@
  */
 
 import {
-  cachedPart,
+  combinePageParts,
   knownPart,
+  type PagePart,
   projectPageRows,
   readPart,
 } from "#db/fill-together.ts";
@@ -21,33 +22,29 @@ import { countsPerDate } from "#shared/capacity-rules.ts";
 import { foldGroupedForKeys, mapMapValues } from "#shared/fp-records.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";
-import {
-  getGroupPerDayRemaining,
-  getGroupRemainingByGroupId,
-} from "./groups.ts";
-import { getListingGroupMembership } from "./listing.ts";
+import { groupPerDayPart, groupRemainingPart } from "./groups.ts";
+import { dailyCountsPart, getListingGroupMembership } from "./listing.ts";
 import { expandDailyRange, perDayLoads, spanLoadsOf } from "./range.ts";
 import type { ListingCapacityRow } from "./types.ts";
 
 /** Booked units per day for each listing, in one query. */
-const listingLoadsPart = (listingIds: number[], days: string[]) => {
-  if (!listingIds.length)
-    return knownPart(new Map<number, Map<string, number>>());
-  const statement = spanLoadsOf(
-    from(tables.listing_attendees)
-      .as("attendee")
-      .where({ listingId: listingIds }),
-    days,
-    (line) => line.listingId,
-  );
-  return projectPageRows(statement, (rows) =>
-    foldGroupedForKeys(
-      listingIds,
-      (row: (typeof rows)[number]) => row.owner_id,
-      (listingRows) => perDayLoads(listingRows, days),
-    )(rows),
-  );
-};
+const listingLoadsPart = (ids: number[], days: string[]) =>
+  dailyCountsPart(ids, (listingIds) => {
+    const statement = spanLoadsOf(
+      from(tables.listing_attendees)
+        .as("attendee")
+        .where({ listingId: listingIds }),
+      days,
+      (line) => line.listingId,
+    );
+    return projectPageRows(statement, (rows) =>
+      foldGroupedForKeys(
+        listingIds,
+        (row: (typeof rows)[number]) => row.owner_id,
+        (listingRows) => perDayLoads(listingRows, days),
+      )(rows),
+    );
+  });
 
 /**
  * Everything a span calculation reads, loaded once for the widest span in play.
@@ -75,12 +72,12 @@ type KnownGroups = {
 };
 
 /** One read covers the widest span. Reuse any group facts the page has. */
-export const capacitySnapshotPart = (
+export const capacitySnapshotPart = async (
   listings: ListingCapacityRow[],
   date: string | null,
   widestSpanDays: number,
   known?: KnownGroups,
-) => {
+): Promise<PagePart<CapacitySnapshot>> => {
   const days = date
     ? expandDailyRange(
         parseDateStringOrThrow(date, "a capacity snapshot date"),
@@ -90,16 +87,15 @@ export const capacitySnapshotPart = (
   const [byDay, byTotal] = partition((listing: ListingCapacityRow) =>
     judgedByDay(listing, { days }),
   )(listings);
-  const loads = listingLoadsPart(
+  const bookedByDay = listingLoadsPart(
     byDay.map((listing) => listing.id),
     days,
   );
-  const groups = groupLimits(listings, byTotal, days, known);
-  return cachedPart<CapacitySnapshot>(
-    loads.reads,
-    async () => ({ ...(await groups), bookedByDay: await loads.rows(), days }),
-    groups,
-  );
+  const groups = await groupLimits(listings, byTotal, days, known);
+  return combinePageParts({ bookedByDay, ...groups }, (values) => ({
+    ...values,
+    days,
+  }));
 };
 
 const groupLimits = async (
@@ -113,20 +109,22 @@ const groupLimits = async (
     knownMembership ?? (await getListingGroupMembership(listings));
   const groupsOf = (listing: ListingCapacityRow): number[] =>
     listingGroups.idsFor(membership, listing.id);
-  // A group check needs the daily totals of every group, even for fixed members.
-  const [datelessGroupRemaining, groupByDay] = await Promise.all([
-    known?.groupRemainingByGroupId ??
-      getGroupRemainingByGroupId(byTotal.flatMap(groupsOf), null),
-    days.length === 0
-      ? Promise.resolve(new Map<number, Map<string, number>>())
-      : getGroupPerDayRemaining(listings.flatMap(groupsOf), days),
-  ]);
-  return { datelessGroupRemaining, groupByDay, membership };
+  return {
+    datelessGroupRemaining: known?.groupRemainingByGroupId
+      ? knownPart(known.groupRemainingByGroupId)
+      : groupRemainingPart(byTotal.flatMap(groupsOf)),
+    // Fixed members also need the daily totals of their groups.
+    groupByDay: groupPerDayPart(
+      days.length ? listings.flatMap(groupsOf) : [],
+      days,
+    ),
+    membership: knownPart(membership),
+  };
 };
 
-export const loadCapacitySnapshot = (
+export const loadCapacitySnapshot = async (
   ...args: Parameters<typeof capacitySnapshotPart>
-) => readPart(capacitySnapshotPart(...args));
+) => readPart(await capacitySnapshotPart(...args));
 
 /** The snapshot's first `span` days. Clamping matches stored bookings, so a
  * zero-day request still reads the start day. */

@@ -1,3 +1,4 @@
+import { knownPart, type PagePart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import type { ListingWithCount } from "#types";
@@ -13,6 +14,13 @@ export const useListingById = async <Result>(
   const listing = await getListingWithCount(listingId);
   return listing ? useListing(listing) : missing;
 };
+
+/** Skip the date queries if no listing or group needs a count. */
+export const dailyCountsPart = (
+  ids: number[],
+  read: (ids: number[]) => PagePart<Map<number, Map<string, number>>>,
+) =>
+  ids.length ? read(ids) : knownPart(new Map<number, Map<string, number>>());
 
 /** Group membership for a set of listings. */
 export const getListingGroupMembership = (

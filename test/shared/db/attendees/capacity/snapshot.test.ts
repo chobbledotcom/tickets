@@ -32,8 +32,8 @@ import type { ListingWithCount } from "#types";
 /** A start date comfortably inside every test listing's booking window. */
 const startDate = (): DateString => addDays(testDate(todayInTz("UTC")), 2);
 
-/** Enough for the snapshot's fixed reads, far below one read per length. */
-const SNAPSHOT_CALL_LIMIT = 10;
+/** One membership lookup and one capacity batch. */
+const SNAPSHOT_CALL_LIMIT = 2;
 
 /** The listing as stored now, with its booked total up to date. */
 const reload = async (listingId: number): Promise<ListingWithCount> =>
