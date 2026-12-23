@@ -10,8 +10,8 @@
  */
 
 import * as v from "valibot";
-import { execute, queryAll, type TxScope } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import { execute, type TxScope } from "#db/client.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { requireTouchingRelationshipsTx } from "#db/listing-relationship-validation.ts";
 import {
   dayPricesFromRows,
@@ -39,7 +39,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
-import { mapNotNullish, requiredMapValue } from "#fp";
+import { mapNotNullish } from "#fp";
 import { foldGroupedForKeys, loadByUniqueIds } from "#shared/fp-records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import type { PackageMemberInput } from "#shared/records/group-fields.ts";
@@ -227,10 +227,8 @@ const foldGroupDayRows = groupToNestedMap(
  * membership JOIN hides leftover rows from removed members until the next
  * package save clears them. Listing edits delete only `group_listings`, so
  * re-adding a removed member must start with no overrides. */
-export const getGroupDayPrices = async (
-  groupId: number,
-): Promise<Map<number, Map<number, number>>> =>
-  requiredMapValue(await getGroupDayPricesByGroupIds([groupId]), groupId);
+export const getGroupDayPrices = (groupId: number) =>
+  readPart(groupDayPricesPart(groupId));
 
 const groupDayPriceRows = (ids: readonly number[]) =>
   typedSql<RowsStatement<DayPriceRow>>(
@@ -246,21 +244,19 @@ const groupDayPriceRows = (ids: readonly number[]) =>
 export const groupDayPricesPart = (groupId: number) =>
   projectPageRows(groupDayPriceRows([groupId]), foldGroupDayRows);
 
-/** Per-day member overrides for several groups in one query, keyed by group id.
- * Every requested group is present. Joins `group_listings` to read only current
- * members' `group_day` rows, matching {@link getGroupDayPrices}. Splits results
- * by the `price_id` group prefix for the requested groups. */
-export const getGroupDayPricesByGroupIds = (
-  groupIds: readonly number[],
-): Promise<Map<number, Map<number, Map<number, number>>>> =>
-  loadByUniqueIds(groupIds, async (ids) => {
-    const rows = await queryAll(groupDayPriceRows(ids));
-    return foldGroupedForKeys(
+/** Include each requested group, even when no member has a day price. */
+export const groupDayPricesByGroupPart = (ids: readonly number[]) =>
+  projectPageRows(
+    ids.length ? groupDayPriceRows(ids) : null,
+    foldGroupedForKeys(
       ids,
       (row: DayPriceRow) => parseGroupDayPriceId(row.price_id).groupId,
       foldGroupDayRows,
-    )(rows);
-  });
+    ),
+  );
+
+export const getGroupDayPricesByGroupIds = (groupIds: readonly number[]) =>
+  loadByUniqueIds(groupIds, (ids) => readPart(groupDayPricesByGroupPart(ids)));
 
 /** A full replace of a listing's per-day prices. These rows are the SOURCE of
  * truth, so the write paths pass the submitted prices rather than re-derive

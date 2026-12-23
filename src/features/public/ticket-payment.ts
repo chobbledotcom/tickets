@@ -19,14 +19,10 @@ import {
 import type { BookingTree } from "#booking/tree.ts";
 import type { LineBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
-import { getDatelessGroupRemaining } from "#db/attendees/capacity/groups.ts";
-import { listingGroups } from "#db/groups/table.ts";
-import { loadPackageMemberPricingByGroupIds } from "#db/groups.ts";
+import type { PackagePrices } from "#db/groups/statements.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
-import { getImageFilenamesForItem } from "#db/images.ts";
 import { getBookingFields } from "#db/modifier-resolve.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { requiredMapValue } from "#fp";
 import {
   type CheckoutOutcome,
   startCheckoutWith,
@@ -42,7 +38,7 @@ import {
   type PaymentProvider,
 } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { Group } from "#types";
+import type { Group, ListingWithCount } from "#types";
 import {
   buildChildDatesById,
   dailyDateItems,
@@ -50,15 +46,15 @@ import {
   keepPackageDatesChildrenCanServe,
   singleDailyParent,
 } from "./booking-dates.ts";
-import { childListingIdsOf, loadChildrenByParentId } from "./child-listings.ts";
+import {
+  childListingIdsOf,
+  loadChildrenByParentId,
+  loadPackageCapacity,
+  type PackageCapacity,
+} from "./child-listings.ts";
 import { judgeSubmittedCart } from "./judge-cart.ts";
 import { listingsWithQuantity } from "./ticket-form.ts";
-import type {
-  ChildrenByParentId,
-  ListingQty,
-  TicketCtx,
-  TicketSharedContext,
-} from "./types.ts";
+import type { ListingQty, TicketCtx, TicketSharedContext } from "./types.ts";
 
 /** What starting a checkout with the site's provider answered. */
 export type CheckoutStart = { kind: "no_provider" } | CheckoutOutcome;
@@ -159,42 +155,6 @@ export const checkAvailability = (
     date,
   );
 
-/** One package on a booking page: the group, and the members that survived the
- * page's own drops. */
-export type PagePackageEntry = {
-  group: Group;
-  memberListingIds: readonly number[];
-};
-
-/** Load every listed package's pricing in one batch and build each
- * {@link PagePackage} for the booking flow. Each package holds the group's
- * display fields plus member quantity and price maps for members on the page.
- * A cart naming many packages costs the same two reads as one. */
-export const loadPagePackages = async (
-  entries: readonly PagePackageEntry[],
-): Promise<PagePackage[]> => {
-  const pricingByGroup = await loadPackageMemberPricingByGroupIds(
-    entries.map((entry) => entry.group.id),
-  );
-  return entries.map((entry) =>
-    buildPagePackage(
-      entry.group,
-      entry.memberListingIds,
-      requiredMapValue(pricingByGroup, entry.group.id),
-    ),
-  );
-};
-
-/** One group's page package, through the shared many-package path. */
-export const loadPagePackage = async (
-  group: Group,
-  memberListingIds: readonly number[],
-): Promise<PagePackage> =>
-  requireValue(
-    (await loadPagePackages([{ group, memberListingIds }]))[0],
-    `Missing page package for group ${group.id}`,
-  );
-
 const buildBookings = (
   selected: ListingQty[],
   date: string | null,
@@ -266,29 +226,19 @@ export const foldSelectedChildren = async (
   return foldBookingTree(tree, resolved, choices, base, holidays);
 };
 
-/** Group info needed to check a package's whole-package limit. */
-export const loadPackageLimitGroupMaps = async (
-  members: TicketListing[],
-  childrenByParentId: ChildrenByParentId,
-): Promise<{
-  groupIdsByListingId: Map<number, number[]>;
-  groupRemainingByGroupId: ReadonlyMap<number, number>;
-}> => {
-  const limitListings = [
-    ...members.map((e) => e.listing),
-    ...[...childrenByParentId.values()].flat().map((e) => e.listing),
-  ];
-  const groupIdsByListingId = await listingGroups.getIdsByKeys(
-    limitListings.map((l) => l.id),
-  );
-  return {
-    groupIdsByListingId,
-    groupRemainingByGroupId: await getDatelessGroupRemaining(
-      limitListings,
-      groupIdsByListingId,
-    ),
-  };
-};
+export type BookingGroup = { group: Group } & (
+  | { pricing: null; capacity: null }
+  | { pricing: PackagePrices; capacity: PackageCapacity }
+);
+
+export const prepareBookingGroup = async (
+  group: Group,
+  pricing: PackagePrices | null,
+  members: readonly ListingWithCount[],
+): Promise<BookingGroup> =>
+  pricing
+    ? { capacity: await loadPackageCapacity(members), group, pricing }
+    : { capacity: null, group, pricing: null };
 
 /** The page header whose gallery is shown: a group takes priority, otherwise a
  * sole listing supplies the header. A multi-listing page has no one gallery. */
@@ -307,40 +257,53 @@ export const ticketGalleryTarget = (
   return null;
 };
 
-const ticketPageHidden = (listings: TicketListing[], group?: Group): boolean =>
-  group?.hidden ?? listings.some(({ listing }) => listing.hidden);
+type CartSelection = {
+  capacity: PackageCapacity;
+  packages: PagePackage[];
+  roots: readonly { hidden: boolean }[];
+};
 
-const pageHiddenFor = (
-  activeListings: TicketListing[],
-  group: Group | undefined,
-  roots: readonly { hidden: boolean }[] | undefined,
-): boolean =>
-  roots === undefined
-    ? ticketPageHidden(activeListings, group)
-    : roots.some((root) => root.hidden);
-
-const loadGroupFields = async (group: Group) => ({
-  groupDescription: group.description,
-  groupImage: await getImageFilenamesForItem("group", group.id),
-  groupName: group.name,
-});
+/** Only the roots the visitor chose decide the page's robots policy. */
+const bookingSelection = (
+  listings: TicketListing[],
+  listingIds: number[],
+  selection: BookingGroup | CartSelection | undefined,
+) => {
+  if (selection && "roots" in selection) {
+    return {
+      group: undefined,
+      packages: selection.packages,
+      pageHidden: selection.roots.some((root) => root.hidden),
+    };
+  }
+  const group = selection?.group;
+  return {
+    group,
+    packages: selection?.pricing
+      ? [buildPagePackage(selection.group, listingIds, selection.pricing)]
+      : [],
+    pageHidden: group?.hidden ?? listings.some(({ listing }) => listing.hidden),
+  };
+};
 
 export const getTicketContext = async (
   activeListings: TicketListing[],
-  group?: Group,
-  pagePackages?: PagePackage[],
-  // A mixed cart passes its selected package groups and standalone listings
-  // explicitly. Expanded package members must not decide the robots policy for
-  // the roots the visitor chose.
-  roots?: readonly { hidden: boolean }[],
+  selection?: BookingGroup | CartSelection,
 ): Promise<TicketSharedContext> => {
   const listingIds = activeListings.map((e) => e.listing.id);
-  const childrenByParentId = await loadChildrenByParentId(activeListings);
+  const { group, packages, pageHidden } = bookingSelection(
+    activeListings,
+    listingIds,
+    selection,
+  );
+  const capacity = selection?.capacity;
+  const childrenByParentId =
+    capacity?.childrenByParentId ??
+    (await loadChildrenByParentId(activeListings));
   const globalTerms = settingsRead.terms;
-  const [cartDateItems, fields, groupFields] = await Promise.all([
+  const [cartDateItems, fields] = await Promise.all([
     dailyDateItems(activeListings),
     getBookingFields(listingIds, childListingIdsOf(childrenByParentId)),
-    group ? loadGroupFields(group) : undefined,
   ]);
   // Keep only the header reference here. The render path reads images lazily in
   // renderCtx, so submit, quote, and API pay nothing.
@@ -350,15 +313,6 @@ export const getTicketContext = async (
   // child's serveable dates. Both are holiday-aware, so fetch holidays once
   // when the page has any parents. Pages with none skip it entirely.
   const holidays = childrenByParentId.size > 0 ? await getActiveHolidays() : [];
-  // A mixed cart passes its already-loaded packages in. A single-group package
-  // page builds its one PagePackage from the group ("a single item is an array
-  // of one"). Load once here so quote and submit reuse the maps with no extra
-  // query.
-  const packages =
-    pagePackages ??
-    (group?.isPackage === true
-      ? [await loadPagePackage(group, listingIds)]
-      : []);
   // The dates the page can offer start from what EVERY daily listing supports.
   const sharedDates = intersect(...cartDateItems.map((item) => item.dates));
   const dailyParent = singleDailyParent(activeListings, childrenByParentId);
@@ -383,13 +337,6 @@ export const getTicketContext = async (
   const terms = group
     ? group.termsAndConditions || globalTerms || ""
     : combinedPackageTerms(packages, globalTerms || "");
-  const packageCapMaps =
-    packages.length > 0
-      ? await loadPackageLimitGroupMaps(activeListings, childrenByParentId)
-      : {
-          groupIdsByListingId: new Map<number, number[]>(),
-          groupRemainingByGroupId: new Map<number, number>(),
-        };
   return {
     ...fields,
     cartDateItems,
@@ -398,11 +345,15 @@ export const getTicketContext = async (
     dates,
     galleryImages: [],
     galleryTarget,
-    packageGroupRemainingByGroupId: packageCapMaps.groupRemainingByGroupId,
-    packageMemberGroupIds: packageCapMaps.groupIdsByListingId,
+    packageGroupRemainingByGroupId:
+      capacity?.groupRemainingByGroupId ?? new Map<number, number>(),
+    packageMemberGroupIds:
+      capacity?.groupIdsByListingId ?? new Map<number, number[]>(),
     packages,
-    pageHidden: pageHiddenFor(activeListings, group, roots),
+    pageHidden,
     terms,
-    ...groupFields,
+    ...(group
+      ? { groupDescription: group.description, groupName: group.name }
+      : {}),
   };
 };

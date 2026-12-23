@@ -1,13 +1,31 @@
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
 import { getGroupRemainingByListingId } from "#db/attendees/capacity/groups.ts";
+import { uniqueBy } from "#fp";
 import { isRegistrationClosed } from "#routes/format.ts";
 import type { ListingWithCount } from "#types";
+
+export const distinctListings = uniqueBy(
+  (listing: ListingWithCount) => listing.id,
+);
+
+/** Shared members keep their first place and count once in a capacity read. */
+export const listingBatch = (rows: ListingWithCount[]) => {
+  const all = distinctListings(rows);
+  return { all, ids: all.map((listing) => listing.id) };
+};
+
+export const ticketListingWithCapacity =
+  (remaining: ReadonlyMap<number, number>) =>
+  (listing: ListingWithCount): TicketListing =>
+    buildTicketListing(
+      listing,
+      isRegistrationClosed(listing),
+      remaining.get(listing.id),
+    );
 
 export const buildTicketListingsWithGroupCapacity = async (
   listings: ListingWithCount[],
 ): Promise<TicketListing[]> => {
   const groupRemaining = await getGroupRemainingByListingId(listings);
-  return listings.map((e) =>
-    buildTicketListing(e, isRegistrationClosed(e), groupRemaining.get(e.id)),
-  );
+  return listings.map(ticketListingWithCapacity(groupRemaining));
 };

@@ -11,6 +11,7 @@ import {
 import type { StripeRefund } from "#shared/stripe/schemas.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { gbp } from "#test-utils/payment-state.ts";
 import {
@@ -23,6 +24,8 @@ import { describeStripe } from "#test-utils/stripe/harness.ts";
 import { stripeRefund } from "#test-utils/stripe/payloads.ts";
 
 describeStripe("Stripe refund outcomes", () => {
+  const errors = setupErrorSpy();
+
   it("names an unconfigured provider without sending", async () => {
     expect(await stripeApi.refundCharge(stripeRefundRequest())).toEqual({
       kind: "not_sent",
@@ -195,6 +198,10 @@ describeStripe("Stripe refund outcomes", () => {
           expect(
             await stripeApi.refundCharge(stripeRefundRequest("pi_refund")),
           ).toEqual({ kind: "uncertain", reason });
+          expect(errors.contains("E_STRIPE_REFUND")).toBe(true);
+          expect(errors.contains(`outcome=uncertain reason=${reason}`)).toBe(
+            true,
+          );
         },
       );
     });
@@ -212,6 +219,10 @@ describeStripe("Stripe refund outcomes", () => {
           expect(
             await stripeApi.refundCharge(stripeRefundRequest("pi_refund")),
           ).toEqual({ kind: "rejected", reason: "rejected" });
+          expect(errors.contains("E_STRIPE_REFUND")).toBe(true);
+          expect(errors.contains("outcome=rejected reason=rejected")).toBe(
+            true,
+          );
         },
       );
     });
@@ -241,6 +252,10 @@ describeStripe("Stripe refund outcomes", () => {
         await expect(
           stripeApi.refundCharge(stripeRefundRequest("pi_refund")),
         ).rejects.toThrow("broken adapter");
+        expect(errors.contains("E_STRIPE_REFUND")).toBe(true);
+        expect(errors.contains("outcome=thrown reason=internal_error")).toBe(
+          true,
+        );
       },
     );
   });

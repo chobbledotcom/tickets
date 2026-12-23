@@ -17,13 +17,13 @@ import {
   prefetchVersion,
 } from "#db/settings/cache.ts";
 import { withCurrentTask } from "#db/settings/current-task.ts";
+import { writeEmailConnection } from "#db/settings/email-connection.ts";
 import { invalidateCache, loadKeys } from "#db/settings/load.ts";
 import { withProperties } from "#db/settings/namespace.ts";
 import { updateUserPassword } from "#db/settings/password.ts";
 import { paymentProviderUpdaters } from "#db/settings/payment-provider.ts";
 import {
   encryptedUpdate,
-  plaintextUpdate,
   writeEncrypted,
   writeOrDelete,
   writeRaw,
@@ -133,9 +133,7 @@ const settingsIo = {
 
     // --- Email writes ---
     email: {
-      apiKey: encryptedUpdate(CONFIG_KEYS.EMAIL_API_KEY),
-      fromAddress: encryptedUpdate(CONFIG_KEYS.EMAIL_FROM_ADDRESS),
-      provider: plaintextUpdate(CONFIG_KEYS.EMAIL_PROVIDER),
+      connection: writeEmailConnection,
       template: async (
         type: EmailTemplateType,
         format: EmailTemplateFormat,

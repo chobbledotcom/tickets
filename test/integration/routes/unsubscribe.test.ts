@@ -12,13 +12,14 @@ import {
 import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import type { TestFormValues } from "#test-utils/form-values.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 
 const getUnsubscribe = (query = ""): Promise<Response> =>
   handleRequest(mockRequest(`/unsubscribe${query}`));
 
 const postUnsubscribe = async (
-  data: Record<string, string>,
+  data: TestFormValues,
   csrf?: string,
 ): Promise<Response> => {
   const token = csrf ?? (await signCsrfToken());
@@ -85,15 +86,26 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
       );
     });
 
-    it("an operator rebrand changes the route flash copy", async () => {
+    it("refuses an unknown, empty or repeated action without changing preferences", async () => {
+      const email = await hashEmail("reader@example.com");
+      const expectRefused = expectRedirectWithFlash(
+        `/unsubscribe?email=${encodeURIComponent(email)}`,
+        t("unsubscribe.invalid_action_flash"),
+        false,
+      );
+      for (const action of ["other", "", ["unsubscribe", "forget"]]) {
+        expectRefused(await postUnsubscribe({ action, email }));
+        expect(await isHashUnsubscribed(email)).toBe(false);
+      }
+    });
+
+    it("shows the rebranded opt-out confirmation for a legacy form", async () => {
       const hash = await hashEmail("rebrand@example.com");
       using _env = withEnv({ I18N_REPLACEMENTS: "marketing|newsletter" });
       resetI18nForTest();
       try {
-        const response = await postUnsubscribe({
-          action: "unsubscribe",
-          email: hash,
-        });
+        const response = await postUnsubscribe({ email: hash });
+        expect(await isHashUnsubscribed(hash)).toBe(true);
         const followed = await followRedirectWithFlash(response, handleRequest);
         await expectHtmlResponse(
           followed,

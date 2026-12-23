@@ -111,7 +111,7 @@ it("keeps the current option on stale saves and removes all links on deletion", 
         filenameThumb: filename,
         name: kind,
       });
-      const attach = () => chooseItemImages(target, [image.id]);
+      const attach = () => chooseItemImages(target, [image.id], "owner");
       requireSuccess(await attach(), `Cannot add an image to ${kind}`);
       // The image write invalidates the settings cache. Notes need the owner key.
       await settings.loadKeys([CONFIG_KEYS.PUBLIC_KEY]);

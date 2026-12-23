@@ -9,14 +9,14 @@ import type {
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { packageDisplaysForRows } from "#db/groups/package-display.ts";
-import { getListingWithCount } from "#db/listings/records.ts";
+import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
   clearTokenAttempts,
   isTokenRateLimited,
   recordTokenFailure,
 } from "#db/token-attempts.ts";
-import { compact, unique } from "#fp";
+import { byId, compact, unique } from "#fp";
 import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
 import type { WalletPassData } from "#shared/apple-wallet.ts";
@@ -190,33 +190,15 @@ const entriesForAttendee =
         : [];
     });
 
-/**
- * Resolve attendees with bookings to token entries.
- * Expands each attendee × booking into a separate TokenEntry.
- * Listings are batch-fetched via cache (getListingWithCount).
- */
+/** Fetch all cache misses together. Keep each booking under its own token. */
 export const resolveEntries = async (
   attendeesWithBookings: AttendeeWithBookings[],
 ): Promise<TokenEntry[]> => {
-  // Collect all listing IDs and batch-fetch (getListingWithCount is cached)
-  const allListingIds = unique(
+  const ids = unique(
     attendeesWithBookings.flatMap((a) => a.bookings.map((b) => b.listing_id)),
   );
-  const fetchedListings = await Promise.all(
-    allListingIds.map(
-      async (id) => [id, await getListingWithCount(id)] as const,
-    ),
-  );
-  const listings = new Map<number, ListingWithCount>(
-    fetchedListings.flatMap(([id, listing]) =>
-      listing ? [[id, listing]] : [],
-    ),
-  );
-
-  // Expand each attendee × booking into a TokenEntry, dropping no-quantity
-  // sentinel lines (quantity 0) — they must not render, produce a wallet pass, or
-  // be checkable. Filtering here (not in the shared getAttendeesByTokens, which
-  // the webhook/merge flows also use) keeps entries[0] a real line, never a ghost.
+  const rows = await getListingsWithCountsByIds(ids);
+  const listings = byId(compact(rows));
   return attendeesWithBookings.flatMap(entriesForAttendee(listings));
 };
 
@@ -254,7 +236,7 @@ export const verifyTokensWithRealLine = async (
   /** Group 0 retains the evidence of a standalone booking. */
   bookingGroupIds: number[];
 }> => {
-  const attendees = tokens.length > 0 ? await getAttendeesByTokens(tokens) : [];
+  const attendees = await getAttendeesByTokens(tokens);
   const verified = tokens
     .map((token, i) => ({
       realBookings: (attendees[i]?.bookings ?? []).filter(hasTicketQuantity),

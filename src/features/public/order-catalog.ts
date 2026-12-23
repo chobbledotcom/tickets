@@ -15,7 +15,7 @@ import {
 } from "#booking/option-demand.ts";
 import { packageMemberMaps } from "#db/groups/statements.ts";
 import type { Holiday } from "#db/holidays.ts";
-import { requiredMapValue, uniqueBy } from "#fp";
+import { requiredMapValue } from "#fp";
 import {
   listingOption,
   type OrderOption,
@@ -25,7 +25,10 @@ import type { Group, ListingWithCount } from "#types";
 import { loadPackageCatalog } from "./catalog.ts";
 import { allChildListings, loadChildrenByParentId } from "./child-listings.ts";
 import { applyParentSoldOut } from "./discovery.ts";
-import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
+import {
+  buildTicketListingsWithGroupCapacity,
+  distinctListings,
+} from "./ticket-listings.ts";
 import type { ChildrenByParentId } from "./types.ts";
 
 /** One selectable package with everything its card and its option need. */
@@ -151,7 +154,7 @@ export const loadOrderCatalog = async (): Promise<OrderCatalog> => {
   );
   // Every option's children load once here, so the judge can answer the
   // demand the form will fold for each option without reading again.
-  const memberListings = uniqueBy((listing: ListingWithCount) => listing.id)(
+  const memberListings = distinctListings(
     packages.flatMap((pkg) => pkg.members),
   );
   const cardIds = new Set(ticketListings.map((info) => info.listing.id));

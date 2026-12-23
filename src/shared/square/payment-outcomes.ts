@@ -8,8 +8,9 @@ import {
   type RefundAttemptResult,
   type RefundRequest,
 } from "#payment/refund-attempt.ts";
+import { loggedRefundFailure } from "#payment/refund-failure-log.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger.ts";
 import type { SquareClient } from "#shared/square/client.ts";
 import {
   readSquareById,
@@ -77,21 +78,6 @@ const refundResult = (
     },
   );
 
-/** Record every failed send, whether or not Square owns the failure. */
-const loggedSquareRefundFailure = (
-  error: unknown,
-): RefundAttemptResult | undefined => {
-  const failure = squareRefundFailure(error);
-  logError({
-    code: ErrorCode.SQUARE_REFUND,
-    detail: failure
-      ? `outcome=${failure.kind} reason=${failure.reason}`
-      : "outcome=thrown reason=internal_error",
-    error,
-  });
-  return failure;
-};
-
 /** Send the exact admitted charge and keep Square's evidence as a tagged
  * result. Unknown internal errors still propagate. */
 export const refundSquareCharge = async (
@@ -109,7 +95,7 @@ export const refundSquareCharge = async (
         idempotencyKey: request.authorization.idempotencyKey,
         paymentId: request.paymentReference,
       }),
-    failure: loggedSquareRefundFailure,
+    failure: loggedRefundFailure(ErrorCode.SQUARE_REFUND, squareRefundFailure),
     judge: (answer) => refundResult(answer.refund, request),
     unconfigured: REFUND_NOT_SENT,
   });

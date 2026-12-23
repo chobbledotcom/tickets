@@ -24,6 +24,7 @@ import { withEnv } from "#test-utils/env.ts";
 import { installRecordingFetch } from "#test-utils/mocks.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
+import { connectResendProvider } from "#test-utils/settings.ts";
 
 const ADMIN_ENV = { ADMIN_EMAIL_ADDRESS: "host@support.test" };
 
@@ -36,8 +37,7 @@ const installSupportFetch = () =>
 /** Configure the email provider so support messages can be delivered. */
 const configureEmail = async (): Promise<void> => {
   await settings.update.businessEmail("owner@example.com");
-  await settings.update.email.provider("resend");
-  await settings.update.email.apiKey("re_test_key");
+  await connectResendProvider();
 };
 
 describeWithEnv(

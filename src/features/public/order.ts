@@ -19,7 +19,7 @@ import { listingAttributes } from "#db/attributes.ts";
 import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { compact, requiredMapValue, uniqueBy } from "#fp";
+import { compact, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
   htmlResponse,
@@ -41,13 +41,13 @@ import {
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { orderGalleryPage } from "#templates/public/order-gallery.tsx";
-import type { ListingWithCount } from "#types";
 import {
   judgeOrderOptions,
   loadOrderCatalog,
   type OrderCatalog,
 } from "./order-catalog.ts";
 import { pageLayout } from "./page-media.ts";
+import { listingBatch } from "./ticket-listings.ts";
 
 const orderUnavailable = async (): Promise<Response | null> => {
   if (!settingsRead.features.site) return redirectResponse("/admin/login");
@@ -66,16 +66,14 @@ const loadOrderPools = async (
   options: readonly OrderOption[],
   date: string | null,
 ): Promise<OrderPools> => {
-  const involved = uniqueBy((listing: ListingWithCount) => listing.id)([
+  const { all: involved, ids } = listingBatch([
     ...catalog.ticketListings.map((info) => info.listing),
     ...catalog.packages.flatMap((pkg) => pkg.members),
     // The folded children join the pools: their remaining (and their groups'
     // remaining) is what the folded demand draws from.
     ...catalog.childListings,
   ]);
-  const groupIdsByListingId = await listingGroups.getIdsByKeys(
-    involved.map((listing) => listing.id),
-  );
+  const groupIdsByListingId = await listingGroups.getIdsByKeys(ids);
   const widestSpanDays = Math.max(
     1,
     ...options.flatMap((option) => [...option.spanDaysByListingId.values()]),

@@ -12,7 +12,10 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
-import { withSuccessfulStripeWebhook } from "#test-utils/settings.ts";
+import {
+  seedEmailSettings,
+  withSuccessfulStripeWebhook,
+} from "#test-utils/settings.ts";
 
 /** POST a settings form with a valid CSRF token and the admin cookie. */
 const postSettings = async (
@@ -77,8 +80,10 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
     });
 
     it("shows mask sentinel for configured email API key", async () => {
-      await settings.update.email.provider("resend");
-      await settings.update.email.apiKey("re_real_secret_key");
+      await seedEmailSettings({
+        apiKey: "re_real_secret_key",
+        provider: "resend",
+      });
       await expectMaskedAt("/admin/settings/emails", "re_real_secret_key");
     });
 

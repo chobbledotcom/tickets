@@ -2,7 +2,6 @@
 
 import { expect } from "@std/expect";
 import { execute } from "#db/client.ts";
-import { settings } from "#db/settings.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { t } from "#i18n";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
@@ -13,6 +12,7 @@ import {
 } from "#test-utils/db-helpers/attendees.ts";
 import { updateTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { seedEmailSettings } from "#test-utils/settings.ts";
 
 /** The press's form. The send choice is optional: a press without one uses
  * the page's default, the email. */
@@ -61,7 +61,7 @@ export const recoverAllSides = async (
   name: string,
   sides = "both",
 ): Promise<void> => {
-  await settings.update.email.provider("resend");
+  await seedEmailSettings({ provider: "resend" });
   const repaired = await resend(attendeeId, name, sides);
   expectRedirectWithFlash(
     `/admin/attendees/${attendeeId}/actions`,

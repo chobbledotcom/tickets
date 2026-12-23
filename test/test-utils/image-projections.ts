@@ -6,7 +6,7 @@
 
 import { expect } from "@std/expect";
 import {
-  getImageFilenamesForItem,
+  getListingImage,
   insertImageRecord,
   setImagesForItem,
 } from "#db/images.ts";
@@ -80,7 +80,7 @@ export const projectionCases: readonly {
   {
     broken: true,
     expected: BROKEN_IMAGE_FIELDS,
-    read: (listingId) => getImageFilenamesForItem("listing", listingId),
+    read: getListingImage,
     report: ({ imageId }) =>
       `image ${imageId} filename decrypted to an empty value`,
     title: "projects the broken-image marker for an item's first image",
@@ -98,7 +98,7 @@ export const projectionCases: readonly {
       imageThumbUrl: "primary-thumb.webp",
       imageUrl: "primary.webp",
     },
-    read: (listingId) => getImageFilenamesForItem("listing", listingId),
+    read: getListingImage,
     title: "projects the primary image filenames and alt text for an item",
   },
   {
