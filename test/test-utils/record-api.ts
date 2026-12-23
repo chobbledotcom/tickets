@@ -30,7 +30,13 @@ export type Shape = RecordShapeOf<Row, Input>;
 export const WIDGET_ENTRY = {
   children: { options: ADMIN_API_RESOURCES.attributes.children.options },
   createBodySchema: v.object({ name: v.string("name must be a string") }),
-  custom: { archive: { method: "POST", subpath: ":widgetId/archive" } },
+  custom: {
+    archive: {
+      method: "POST",
+      responseSchema: v.unknown(),
+      subpath: ":widgetId/archive",
+    },
+  },
   label: "Widget",
   path: "widgets",
   singleSchema: v.looseObject({}),

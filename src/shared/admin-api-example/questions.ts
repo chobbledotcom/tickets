@@ -5,16 +5,16 @@
  */
 
 import { DEFAULT_ANSWER_LEVEL } from "#db/question-types.ts";
-import {
-  ADMIN_API_RESOURCES,
-  type AdminApiCreateQuestionBody,
-  type AdminApiUpdateQuestionBody,
-} from "#shared/admin-api-resources.ts";
+import type {
+  AdminApiCreateQuestionBody,
+  AdminApiUpdateQuestionBody,
+} from "#shared/admin-api-questions.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   choiceWriteDocs,
   crudDocs,
+  customRouteDoc,
   type EndpointDoc,
-  json,
 } from "./endpoint-doc.ts";
 
 const QUESTION_CREATE_BODY = {
@@ -52,9 +52,6 @@ const ADMIN_API_EXAMPLE_QUESTION = {
 const ADMIN_API_QUESTION_UPDATE_BODY = {
   text: "Which T-shirt size do you wear?",
 } satisfies AdminApiUpdateQuestionBody;
-
-/** The documented base path of the question routes. */
-const QUESTIONS_BASE = `/api/admin/${ADMIN_API_RESOURCES.questions.path}`;
 
 /** Example answer to the bookings read: two bookings that gave a choice
  *  answer to the example question. */
@@ -103,13 +100,11 @@ export const QUESTION_ENDPOINTS: EndpointDoc[] = [
     updateBody: ADMIN_API_QUESTION_UPDATE_BODY,
   }),
   /* jscpd:ignore-end */
-  {
-    description:
-      "List the bookings that answered a question, newest booking first (owner only). A row names the booking, the listings it holds, and the answer it gave. A line question gives one row for each line or ticket, and `line` names that line. An answer for a ticket that is no longer booked is left out. `line` is null for an answer to the booking.",
-    method: "GET",
-    path: `${QUESTIONS_BASE}/:questionId/bookings`,
-    response: json(ADMIN_API_EXAMPLE_QUESTION_BOOKINGS),
-  },
+  customRouteDoc(ADMIN_API_RESOURCES.questions.path)(
+    ADMIN_API_RESOURCES.questions.custom.bookings,
+    "List the bookings that answered a question, newest booking first (owner only). A row names the booking, the listings it holds, and the answer it gave. A line question gives one row for each line or ticket, and `line` names that line. An answer for a ticket that is no longer booked is left out. `line` is null for an answer to the booking.",
+    ADMIN_API_EXAMPLE_QUESTION_BOOKINGS,
+  ),
   ...choiceWriteDocs([ADMIN_API_RESOURCES.questions, "answers"], {
     added: {
       active: true,

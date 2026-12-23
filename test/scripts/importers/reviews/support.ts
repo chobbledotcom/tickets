@@ -115,14 +115,13 @@ export const externalLink = (
   externalId: string,
   linkId: number,
   sourceId = 3,
-) =>
-  reviewLinkRow(
-    date,
-    externalId,
-    linkId,
-    sourceId,
-    options(sourceId === 3 ? "google" : "facebook").collectionUrl,
-  );
+) => {
+  const provider = sourceId === 3 ? "google" : "facebook";
+  return {
+    ...reviewLinkRow(date, externalId, linkId, sourceId, collections[provider]),
+    source_name: sourceNames[provider],
+  };
+};
 
 export const site = (
   sources: readonly unknown[],
