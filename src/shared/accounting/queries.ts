@@ -47,11 +47,14 @@ import {
   type LedgerRange,
   occurredAtRange,
 } from "#accounting/range.ts";
-import { selectTransfers, transfersPart } from "#accounting/rows.ts";
-import { queryAll, queryBatch, resultRows, type TxScope } from "#db/client.ts";
+import {
+  byColumnIn,
+  selectTransfers,
+  transfersPart,
+} from "#accounting/rows.ts";
+import { queryBatch, resultRows, type TxScope } from "#db/client.ts";
 import { type PagePart, projectPageRows, readPart } from "#db/fill-together.ts";
 import {
-  among,
   type Condition,
   desc,
   type Expr,
@@ -136,6 +139,10 @@ export const transfersByAccountPart = (account: AccountRef) =>
 export const transfersByAccount = (account: AccountRef): Promise<Transfer[]> =>
   readPart(transfersByAccountPart(account));
 
+/** Keep each sale and its price changes under the order that posted them. */
+export const orderLegs = (groups: readonly string[]) =>
+  byColumnIn("eventGroup", groups)(ledgerLegs());
+
 /** One modifier's signed effect on one booking order: a surcharge adds, and a
  *  discount reduces. */
 export type OrderModifierLine = { amount: number; modifierId: number };
@@ -149,31 +156,32 @@ type OrderModifierRow = {
 /** The modifiers that changed the price of each booking order, keyed by the
  *  order's event group. It reads the order's `modifier` legs, so each figure is
  *  the one the sale posted, and a discount keeps its minus sign. */
-export const orderModifierLines = async (
-  eventGroups: readonly string[],
-): Promise<Map<string, OrderModifierLine[]>> => {
-  const groups = unique([...eventGroups]);
-  if (groups.length === 0) return new Map();
+export const orderModifierLinesPart = (
+  eventGroups: string[],
+): PagePart<Map<string, OrderModifierLine[]>> => {
+  const groups = unique(eventGroups);
   const modifierId = (leg: Leg): Expr<number> =>
     valued(sql`CAST(${modifierLeg.accountId(leg)} AS INTEGER)`);
-  const rows = await queryAll(
-    ledgerLegs()
-      .where((leg) => [modifierLeg.filter(leg), among(leg.eventGroup, groups)])
-      .groupBy((leg) => [leg.eventGroup, modifierId(leg)])
-      .orderBy((leg) => [leg.eventGroup, modifierId(leg)])
-      .select((leg) => ({
-        amount: modifierLeg.signedAmount(leg),
-        event_group: leg.eventGroup,
-        modifier_id: modifierId(leg),
-      })),
+  return projectPageRows(
+    groups.length
+      ? orderLegs(groups)
+          .where(modifierLeg.filter)
+          .groupBy((leg) => [leg.eventGroup, modifierId(leg)])
+          .orderBy((leg) => [leg.eventGroup, modifierId(leg)])
+          .select((leg) => ({
+            amount: modifierLeg.signedAmount(leg),
+            event_group: leg.eventGroup,
+            modifier_id: modifierId(leg),
+          }))
+      : null,
+    groupToMap(
+      (row: OrderModifierRow) => row.event_group,
+      (row: OrderModifierRow): OrderModifierLine => ({
+        amount: Number(row.amount),
+        modifierId: Number(row.modifier_id),
+      }),
+    ),
   );
-  return groupToMap(
-    (row: OrderModifierRow) => row.event_group,
-    (row: OrderModifierRow): OrderModifierLine => ({
-      amount: Number(row.amount),
-      modifierId: Number(row.modifier_id),
-    }),
-  )(rows);
 };
 
 /** The whole ledger. For tests and small reports. Scoped reads are preferred on

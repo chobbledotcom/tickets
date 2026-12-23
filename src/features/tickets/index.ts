@@ -4,10 +4,14 @@
  * The SVG endpoint serves individual QR codes for CDN caching.
  */
 
-import { orderModifierLines } from "#accounting/queries.ts";
+import {
+  type OrderModifierLine,
+  orderModifierLinesPart,
+} from "#accounting/queries.ts";
 import { hmacHash } from "#crypto/hashing.ts";
-import { packageDisplaysForRows } from "#db/groups/package-display.ts";
-import { addPageImageUrls } from "#db/image-urls.ts";
+import { readPage } from "#db/fill-together.ts";
+import { packageDisplaysPart } from "#db/groups/package-display.ts";
+import { pageImageUrls } from "#db/image-urls.ts";
 import { getModifierNamesByIds } from "#db/modifiers.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue, unique } from "#fp";
@@ -29,7 +33,7 @@ import { signAttachmentUrl } from "#shared/attachment-url.ts";
 import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
 import { generateQrSvg } from "#shared/qr.ts";
 import { addedTaxByOrder } from "#shared/tax/added.ts";
-import { readTaxAssessments } from "#shared/tax/store.ts";
+import { taxAssessmentsPart } from "#shared/tax/store.ts";
 import { buildCheckinUrl } from "#shared/ticket-url.ts";
 import { type TicketCard, ticketViewPage } from "#templates/tickets.tsx";
 
@@ -56,19 +60,17 @@ const buildTicketCard = async (
   };
 };
 
-/** Reads what each of a page's cards shows for one kind of price change. */
-type SharesFor<Share> = (
+/** A deleted modifier keeps its amount under the generic price change label. */
+const modifierSharesFor = async (
   entries: readonly TokenEntry[],
-) => Promise<Map<TokenEntry, Share>>;
-
-/** The modifier lines each card shows. A modifier that an owner deleted has
- *  no name left, so its card names it with the plain price-change label. */
-const modifierSharesFor: SharesFor<ModifierLine[]> = async (entries) => {
-  const lines = await orderModifierLines(
-    entries.map((entry) => entry.ledgerEventGroup),
-  );
+  lines: Map<string, OrderModifierLine[]>,
+) => {
   const names = await getModifierNamesByIds(
-    unique([...lines.values()].flat().map((line) => line.modifierId)),
+    unique(
+      [...lines.values()].flatMap((order) =>
+        order.map((line) => line.modifierId),
+      ),
+    ),
   );
   const named = new Map(
     [...lines].map(([order, orderLines]) => [
@@ -84,16 +86,6 @@ const modifierSharesFor: SharesFor<ModifierLine[]> = async (entries) => {
   return splitModifiersAcrossCards(entries, named);
 };
 
-/** The tax each card shows, for the orders whose tax the buyer paid on top of
- *  the listed prices. */
-const taxSharesFor: SharesFor<number> = async (entries) =>
-  splitTaxAcrossCards(
-    entries,
-    addedTaxByOrder(
-      await readTaxAssessments(entries.map((entry) => entry.attendee.id)),
-    ),
-  );
-
 const withResolvedEntries =
   (render: (entries: TokenEntry[], tokens: string[]) => Promise<Response>) =>
   (_request: Request, tokens: string[]): Promise<Response> =>
@@ -106,8 +98,21 @@ const handleTicketView = withResolvedEntries(async (entries, tokens) => {
   const tokenByIndex = new Map(
     await Promise.all(tokens.map(async (t) => [await hmacHash(t), t] as const)),
   );
-  const shares = await modifierSharesFor(entries);
-  const taxShares = await taxSharesFor(entries);
+  const { lines, taxes, packageDisplays } = await readPage({
+    images: pageImageUrls([
+      ...entries.map((entry) => entry.listing.description),
+      settingsRead.siteFooter,
+    ]),
+    lines: orderModifierLinesPart(
+      entries.map((entry) => entry.ledgerEventGroup),
+    ),
+    packageDisplays: packageDisplaysPart(
+      entries.map((entry) => entry.attendee.package_group_id),
+    ),
+    taxes: taxAssessmentsPart(entries.map((entry) => entry.attendee.id)),
+  });
+  const shares = await modifierSharesFor(entries, lines);
+  const taxShares = splitTaxAcrossCards(entries, addedTaxByOrder(taxes));
   const cards = await Promise.all(
     entries.map((entry) =>
       buildTicketCard(
@@ -118,22 +123,6 @@ const handleTicketView = withResolvedEntries(async (entries, tokens) => {
       ),
     ),
   );
-  // Collapse each package's rows into one card (members grouped, or hidden),
-  // keyed by (token, package). Each card carries its own attendee token, so a
-  // multi-token URL (`/t/a+b`) keeps distinct attendees' cards — and check-in
-  // QRs — separate while still collapsing each package. Disabling collapsing for
-  // multi-token pages renders a hidden package's member rows as normal cards
-  // and leaks the concealed names, so it is always enabled.
-  // The cards' listing descriptions and the site footer can carry the editor's
-  // img#N references. The lookup does not feed the package reads, so both run
-  // in parallel.
-  const [packageDisplays] = await Promise.all([
-    packageDisplaysForRows(entries),
-    addPageImageUrls([
-      ...entries.map((entry) => entry.listing.description),
-      settingsRead.siteFooter,
-    ]),
-  ]);
   return htmlResponse(
     ticketViewPage(
       cards,
