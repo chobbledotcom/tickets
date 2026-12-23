@@ -332,7 +332,7 @@ const handleAdminCalendarGet = (request: Request) =>
         holidays,
       );
       const { questionData, pairBookings, capacity } = await readPage({
-        capacity: capacitySnapshotPart(bookable, dateFilter, 1),
+        capacity: await capacitySnapshotPart(bookable, dateFilter, 1),
         pairBookings: pairBookingsPart(attendees.map(linePair)),
         questionData: attendeeQuestionDataPart(
           unique(attendees.map((a) => a.listingId)),
