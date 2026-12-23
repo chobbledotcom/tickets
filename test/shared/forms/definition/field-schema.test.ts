@@ -245,4 +245,48 @@ describe("form field schema", () => {
 
     assert(!form.renderField("name").includes("value="));
   });
+
+  it("omits hidden fields and marks conditionally visible fields optional in FormValuesFor", () => {
+    const makeForm = (showExtra: boolean) =>
+      defineForm({
+        fields: [
+          { label: "Name", name: "name", required: true, type: "text" },
+          {
+            label: "Hidden",
+            name: "hidden",
+            type: "text",
+            visible: false,
+          },
+          {
+            label: "Extra",
+            name: "extra",
+            type: "text",
+            visible: showExtra,
+          },
+        ] as const,
+      });
+
+    const hidden = makeForm(false).validate(
+      new FormParams({ extra: "ignored", hidden: "secret", name: "Ada" }),
+    );
+    assert(hidden.valid);
+    expect(hidden.values).toEqual({ name: "Ada" });
+    const readHidden = () =>
+      // @ts-expect-error visible: false fields are absent from FormValuesFor.
+      hidden.values.hidden;
+    const extraWhenHidden: string | undefined = hidden.values.extra;
+    // @ts-expect-error visible: boolean fields are optional in FormValuesFor.
+    const mustBeOptional: string = hidden.values.extra;
+    expect([readHidden(), extraWhenHidden, mustBeOptional]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+
+    const shown = makeForm(true).validate(
+      new FormParams({ extra: "notes", hidden: "secret", name: "Ada" }),
+    );
+    assert(shown.valid);
+    expect(shown.values).toEqual({ extra: "notes", name: "Ada" });
+  });
 });
