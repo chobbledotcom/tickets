@@ -165,10 +165,28 @@ describe("estimating how many tests a run will report", () => {
     }
   });
 
-  it("gives no estimate when a named file cannot be read", async () => {
-    // A file mode cannot stop root, so the link names a file that stats as
-    // regular but fails every read, whoever runs the test.
-    await Deno.symlink("/proc/self/mem", `${dir.path}/c.test.ts`);
+  it("propagates non-NotFound errors from Deno.stat", async () => {
+    using _stat = stub(Deno, "stat", () =>
+      Promise.reject(new Deno.errors.PermissionDenied("stat denied")),
+    );
+
+    await expect(estimate(["a.test.ts"])).rejects.toThrow("stat denied");
+  });
+
+  it("propagates non-NotFound errors when a named file cannot be read", async () => {
+    write("c.test.ts", 'Deno.test("a", () => {});');
+    using _read = stub(Deno, "readTextFile", () =>
+      Promise.reject(new Deno.errors.PermissionDenied("read denied")),
+    );
+
+    await expect(estimate(["c.test.ts"])).rejects.toThrow("read denied");
+  });
+
+  it("ignores a test file that vanishes before it is read", async () => {
+    write("c.test.ts", 'Deno.test("a", () => {});');
+    using _read = stub(Deno, "readTextFile", () =>
+      Promise.reject(new Deno.errors.NotFound("vanished")),
+    );
 
     expect(await estimate(["c.test.ts"])).toBe(undefined);
   });
