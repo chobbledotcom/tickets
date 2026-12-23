@@ -9,7 +9,12 @@
 import { blindIndexFor } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { inOneBatch, removalWithChildren } from "#db/child-rows.ts";
-import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import {
+  queryOnePrimary,
+  resultRows,
+  type TxScope,
+  withTransaction,
+} from "#db/client.ts";
 import { encoded } from "#db/codecs/decode.ts";
 import { pageRows, readPage } from "#db/fill-together.ts";
 import { readRows } from "#db/read.ts";
@@ -153,24 +158,14 @@ export const lookupExternalLinks = async (
   }));
 };
 
-export const getExternalSourceLink = (
+/** Edits and delete checks need the current link. A different source or a
+ *  previous delete gives no match. */
+export const getExternalSourceLinkOrNull = (
   sourceId: number,
-  linkId: number,
+  id: number,
 ): Promise<ExternalSourceLink | null> =>
-  records.external_source_links.findWhere({
-    id: linkId,
-    sourceId,
-  });
-
-/** One link a caller just asked to read or write. Its absence is a broken
- *  read-your-writes path, so the caller fails loudly. */
-export const requireExternalSourceLink = async (
-  sourceId: number,
-  linkId: number,
-): Promise<ExternalSourceLink> =>
-  requireValue(
-    await getExternalSourceLink(sourceId, linkId),
-    `External source link ${linkId} is missing from source ${sourceId}`,
+  queryOnePrimary(
+    from(tables.external_source_links).where({ id, sourceId }).everyColumn(),
   );
 
 /** Why a link write is refused, and the status the API answers with. */
@@ -343,26 +338,20 @@ const insertExternalLink = async (tx: TxScope, input: ExternalLinkInput) => {
   return { ...input, ...row };
 };
 
-/** Store a changed link. The caller re-reads the row it answers with. Like
- *  the create, the write needs no session, so it reads back no sealed value. */
+/** A concurrent delete can remove the link before the transaction starts. */
 export const updateExternalSourceLink = (
   link: ExternalSourceLink,
   write: ExternalLinkWrite,
-): Promise<Result<true, LinkRefusal>> =>
-  withPreparedLinkWrite<true>(
-    link.sourceId,
-    write,
-    link.id,
-    async (tx, input) => {
-      await tx.execute(
-        update(
-          tables.external_source_links,
-          await encoded(tables.external_source_links, input),
-        ).where({ id: link.id }),
-      );
-      return true;
-    },
-  );
+): Promise<Result<ExternalSourceLink | null, LinkRefusal>> =>
+  withPreparedLinkWrite(link.sourceId, write, link.id, async (tx, input) => {
+    const result = await tx.execute(
+      update(
+        tables.external_source_links,
+        await encoded(tables.external_source_links, input),
+      ).where({ id: link.id }),
+    );
+    return result.rowsAffected === 0 ? null : { ...link, ...input };
+  });
 
 export const deleteExternalSourceLink = (
   link: ExternalSourceLink,
