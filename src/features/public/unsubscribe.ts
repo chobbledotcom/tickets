@@ -21,6 +21,7 @@ import {
   redirect,
 } from "#routes/response.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
+import { unsubscribeActionOrNull } from "#shared/forms/unsubscribe-action.ts";
 import { unsubscribePage } from "#templates/public/unsubscribe.tsx";
 
 const pagePath = encodedAfter("/unsubscribe?email=");
@@ -63,7 +64,7 @@ export const handleUnsubscribePost = (request: Request): Promise<Response> =>
           }),
         status,
       ),
-    async (form) => {
+    async (form): Promise<Response> => {
       const hash = contactHashOrNull(form);
       if (!hash) {
         return redirect(
@@ -72,19 +73,30 @@ export const handleUnsubscribePost = (request: Request): Promise<Response> =>
           false,
         );
       }
-      if (form.getString("action") === "resubscribe") {
-        await resubscribeHash(hash);
-        return redirect(
-          pagePath(hash),
-          t("unsubscribe.resubscribed_flash"),
-          true,
-        );
+      switch (unsubscribeActionOrNull(form)) {
+        case null:
+          return redirect(
+            pagePath(hash),
+            t("unsubscribe.invalid_action_flash"),
+            false,
+            { form: new URLSearchParams() },
+          );
+        case "resubscribe":
+          await resubscribeHash(hash);
+          return redirect(
+            pagePath(hash),
+            t("unsubscribe.resubscribed_flash"),
+            true,
+          );
+        case "forget":
+          await forgetContact(hash);
+          return redirect("/unsubscribe", t("unsubscribe.deleted_flash"), true);
+        case "unsubscribe":
+          await unsubscribeHash(hash);
+          return infoRedirect(
+            pagePath(hash),
+            t("unsubscribe.unsubscribed_flash"),
+          );
       }
-      if (form.getString("action") === "forget") {
-        await forgetContact(hash);
-        return redirect("/unsubscribe", t("unsubscribe.deleted_flash"), true);
-      }
-      await unsubscribeHash(hash);
-      return infoRedirect(pagePath(hash), t("unsubscribe.unsubscribed_flash"));
     },
   );
