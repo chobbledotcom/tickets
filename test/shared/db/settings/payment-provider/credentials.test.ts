@@ -129,10 +129,15 @@ describeWithEnv("db > settings payment credentials", { db: true }, () => {
       expect(settings.square.webhookSignatureKey).toBe("");
     });
 
-    it("update.square.locationId with empty string sets empty string", async () => {
+    it("update.square.locationId with empty string removes the stored row", async () => {
       await settings.update.square.locationId("loc_123");
       expect(settings.square.locationId).toBe("loc_123");
       await settings.update.square.locationId("");
+      expect(settings.square.locationId).toBe("");
+      expect(settings.getCachedRaw(CONFIG_KEYS.SQUARE_LOCATION_ID)).toBeNull();
+      settings.invalidateCache();
+      await settings.loadKeys([CONFIG_KEYS.SQUARE_LOCATION_ID]);
+      expect(settings.getCachedRaw(CONFIG_KEYS.SQUARE_LOCATION_ID)).toBeNull();
       expect(settings.square.locationId).toBe("");
     });
   });

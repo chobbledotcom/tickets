@@ -13,7 +13,7 @@ import * as v from "valibot";
 
 import { encrypt } from "#crypto/encryption.ts";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
-import { boolUpdate, rawUpdate } from "#db/settings/accessors.ts";
+import { boolUpdate } from "#db/settings/accessors.ts";
 import {
   deleteRaw,
   encryptedUpdate,
@@ -215,7 +215,7 @@ export const paymentProviderUpdaters = {
   // --- Square writes ---
   square: {
     accessToken: encryptedUpdate(CONFIG_KEYS.SQUARE_ACCESS_TOKEN),
-    locationId: rawUpdate(CONFIG_KEYS.SQUARE_LOCATION_ID),
+    locationId: plaintextUpdate(CONFIG_KEYS.SQUARE_LOCATION_ID),
     sandbox: boolUpdate(CONFIG_KEYS.SQUARE_SANDBOX),
     webhookSignatureKey: encryptedUpdate(
       CONFIG_KEYS.SQUARE_WEBHOOK_SIGNATURE_KEY,
