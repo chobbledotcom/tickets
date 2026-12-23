@@ -393,7 +393,7 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
     expect(user).not.toBeNull();
     const token = generateSecureToken();
     const csrf = await signCsrfToken();
-    await createSession(token, csrf, Date.now() + 60_000, null, user!.id);
+    await createSession(token, csrf, Date.now() + 60_000, null, user!);
     const cookie = buildSessionCookie(token);
     const response = await handleRequest(
       mockFormRequest(

@@ -6,9 +6,26 @@
 
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { tables } from "#db/select/tables.ts";
+import { createSession } from "#db/sessions.ts";
+import {
+  getUserById,
+  getUserByUsername,
+  invalidateUsersCache,
+} from "#db/users.ts";
 import { insertInto, type NewValues } from "#db/write.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import type { AdminLevel } from "#types";
+
+/** A session without a data key for an existing account. */
+export const createSessionWithoutKey = async (
+  token: string,
+  csrfToken: string,
+  expires: number,
+  userId = 1,
+): Promise<void> => {
+  const user = await getUserById(userId);
+  await createSession(token, csrfToken, expires, null, user!);
+};
 
 /** Insert a user row and open a live session for it. */
 const createUserWithSession = async (
@@ -21,20 +38,17 @@ const createUserWithSession = async (
   },
 ): Promise<number> => {
   const { getDb } = await import("#db/client.ts");
-  const { createSession } = await import("#db/sessions.ts");
-  const { getUserByUsername, invalidateUsersCache: invalidateUsers } =
-    await import("#db/users.ts");
   await getDb().execute(insertInto(tables.users, row));
-  invalidateUsers();
-  const userId = (await getUserByUsername(username))!.id;
+  invalidateUsersCache();
+  const user = (await getUserByUsername(username))!;
   await createSession(
     session.token,
     session.csrfToken,
     Date.now() + 60_000,
     session.wrappedKey,
-    userId,
+    user,
   );
-  return userId;
+  return user.id;
 };
 
 /** Options for creating a restricted-role user and live session. */

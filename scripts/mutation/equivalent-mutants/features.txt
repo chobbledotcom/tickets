@@ -193,7 +193,7 @@ src/features/admin/scan-answer.ts::listingScope.checkInEveryListing~0fgw13m  fal
 src/features/admin/scan-answer.ts::personLoader.token~15m14rg  ?? → || audited:1rb0zgh # The token lookup gives an AttendeeWithBookings object or undefined. Only undefined selects the fallback.
 src/features/admin/scan-answer.ts::personLoader.attendee_id~0idmeoo  ?? → || audited:1rb0zgh # The id lookup gives an AttendeeWithBookings object or undefined. Only undefined selects the fallback.
 src/features/admin/scan-decision.ts::decideScan.share~1r19kyt  ?? → || audited:0wj9zfs # count reaches decideScan only through isAdmitCount, a positive safe integer or undefined; the falsy 0 never occurs, so ?? and || agree
-src/features/admin/auth.ts::createLoginSession~11fciup  ?? → || audited:1k77c4b # returnPath answers null or a target whose decoded path starts with "/admin/", and that prefix makes every target truthy
+src/features/admin/auth.ts::handleAdminLogin.completeLogin~11fciup  ?? → || audited:15ieal3 # returnPath answers null or a target whose decoded path starts with "/admin/", and that prefix makes every target truthy
 
 # Contact history editor (features/admin/contact-history.ts): the counter
 # fallback runs on a strict non-negative integer or null.

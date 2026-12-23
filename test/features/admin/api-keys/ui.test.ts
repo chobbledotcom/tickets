@@ -4,7 +4,6 @@ import { describe, it } from "@std/testing/bdd";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { getApiKeysForUser, touchApiKeyLastUsed } from "#db/api-keys.ts";
-import { createSession } from "#db/sessions.ts";
 import { handleRequest } from "#routes";
 import { buildSessionCookie } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
@@ -22,6 +21,7 @@ import {
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockRequest } from "#test-utils/request.ts";
+import { createSessionWithoutKey } from "#test-utils/role-sessions.ts";
 import {
   adminFormPost,
   createTestApiKeyFull,
@@ -247,7 +247,7 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
       const token = generateSecureToken();
       const csrfToken = await signCsrfToken();
       const expires = Date.now() + 86400000;
-      await createSession(token, csrfToken, expires, null, 1);
+      await createSessionWithoutKey(token, csrfToken, expires);
       const cookie = buildSessionCookie(token);
 
       const body = new URLSearchParams({
