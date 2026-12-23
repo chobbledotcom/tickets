@@ -7,8 +7,8 @@ Feature: The owner connects the site to an email provider
   The site does not send email of its own. It hands each message to a provider
   the owner has an account with, so nothing reaches an attendee until the owner
   has named that provider, given it a key, and said which address the mail goes
-  out from. A key cannot be read back once it is saved, so the owner is never
-  asked to type it again to change something else. A test send tells the owner
+  out from. The site does not show a saved key again. The owner can keep a saved
+  key while they keep the same provider. A test send tells the owner
   what really happened, in the provider's own words when it has any, because a
   provider that quietly refuses is how an owner finds out weeks later that
   nobody was told anything.
@@ -33,19 +33,22 @@ Feature: The owner connects the site to an email provider
       And the activity log says the email settings were updated
 
   @rule:email.changing-the-provider-keeps-the-key-already-given
-  Rule: Leaving the key box empty keeps the key already given
-    A saved key is never shown back to the owner. The site cannot ask for it
-    again, because the owner cannot see what to type. An empty key box means
-    "leave it as it is", not "forget it".
+  Rule: The owner gives a new key when they change provider
+    A key belongs to one provider. If the owner changes provider, the site
+    keeps the old connection until the owner gives a key for the new provider.
 
     @case:email.switching-provider-without-retyping-the-key
-    Scenario: The owner changes provider and leaves the key box empty
+    Scenario: The owner tries to change provider without a new key
       Given the site sends through "resend" from "from@example.com"
       Then the from-address box still shows "from@example.com"
       When the owner changes the provider to "postmark", filling nothing else in
-      Then the owner is told the email settings were updated
-      And the site is set to send through "postmark" from "from@example.com"
+      Then the owner is asked for a key for the new provider
+      And the site is set to send through "resend" from "from@example.com"
       And the key the owner gave earlier is still the one on file
+      When the owner connects "postmark" sending from "new@example.com"
+      Then the owner is told the email settings were updated
+      And the site is set to send through "postmark" from "new@example.com"
+      And the key the owner typed is the one on file
 
   @rule:email.choosing-no-provider-disconnects-and-forgets
   Rule: Choosing no provider disconnects the site and forgets the key

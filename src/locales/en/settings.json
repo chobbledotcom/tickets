@@ -333,6 +333,7 @@
   "error.email_format": "Invalid email format. Please use format: name@domain.com",
   "error.invalid_theme": "Invalid theme selection",
   "error.invalid_email_provider": "Invalid email provider",
+  "error.email_provider_key_required": "Enter an API key for this email provider.",
   "error.from_address_format": "Invalid from-address format. Please use format: name@domain.com",
   "error.email_not_configured": "Email not configured",
   "error.no_business_email": "No business email set",

@@ -6,16 +6,12 @@
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
-  saveSecret,
   settingsHandler,
   settingsPageRoute,
 } from "#routes/admin/settings/helpers.ts";
 import { isEmailProvider } from "#shared/email/providers.ts";
 import { getEmailConfig, sendTestEmail } from "#shared/email.ts";
-import {
-  processSecretField,
-  type SecretFieldResult,
-} from "#shared/forms/secret.ts";
+import { processSecretField } from "#shared/forms/secret.ts";
 import { ok } from "#shared/response.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
 import { isValidEmail, parseEmail } from "#shared/validation/email.ts";
@@ -25,39 +21,48 @@ const EMAILS_PATH = settingsPagePath("emails");
 /** Handle POST /admin/settings/email - owner only */
 type EmailFormData = {
   provider: string;
-  apiKey: SecretFieldResult;
+  apiKey: string;
+  expectedVersion: number | null | undefined;
   fromAddress: string;
 };
 
 export const handleEmailPost = settingsHandler<EmailFormData>({
   endpoint: "email",
-  extract: (form) => ({
-    apiKey: processSecretField(form, "emailApiKey"),
-    fromAddress: form.getString("emailFromAddress"),
-    provider: form.getString("emailProvider"),
-  }),
+  extract: (form) => {
+    const key = processSecretField(form, "emailApiKey");
+    return {
+      apiKey: key.action === "provided" ? key.value : "",
+      expectedVersion: form.has("settingsVersion")
+        ? form.getOptionalInt("settingsVersion")
+        : undefined,
+      fromAddress: form.getString("emailFromAddress"),
+      provider: form.getString("emailProvider"),
+    };
+  },
   log: ({ provider }) =>
     provider === ""
       ? t("success.email_provider_disabled")
       : t("success.email_settings_updated"),
-  save: async ({ provider, apiKey, fromAddress }) => {
-    if (provider === "") {
-      await settings.update.email.provider("");
-      await settings.update.email.apiKey("");
-      await settings.update.email.fromAddress("");
-      return;
+  save: async ({ provider, fromAddress, ...change }) => {
+    if (provider !== "") {
+      if (!isEmailProvider(provider)) return t("error.invalid_email_provider");
+      if (fromAddress && !isValidEmail(fromAddress)) {
+        return t("error.from_address_format");
+      }
     }
-    await settings.update.email.provider(provider);
-    await saveSecret(apiKey, settings.update.email.apiKey);
-    if (fromAddress) await settings.update.email.fromAddress(fromAddress);
-  },
-  validate: ({ provider, fromAddress }) => {
-    if (provider === "") return null;
-    if (!isEmailProvider(provider)) return t("error.invalid_email_provider");
-    if (fromAddress && !isValidEmail(fromAddress)) {
-      return t("error.from_address_format");
+    const result = await settings.update.email.connection({
+      ...change,
+      fromAddress,
+      provider,
+    });
+    switch (result) {
+      case "stale":
+        return t("error.settings_changed");
+      case "key-required":
+        return t("error.email_provider_key_required");
+      case "saved":
+        return null;
     }
-    return null;
   },
 });
 
