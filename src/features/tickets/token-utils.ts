@@ -222,6 +222,15 @@ export type TokenLookupResult =
   | { ok: true; attendees: AttendeeWithBookings[] }
   | { ok: false; response: Response };
 
+/** The tokens that resolved to a real (quantity > 0) line, plus those lines'
+ * listing and package IDs. */
+export type TokenVerification = {
+  verifiedTokens: string[];
+  listingIds: number[];
+  /** Group 0 retains the evidence of a standalone booking. */
+  bookingGroupIds: number[];
+};
+
 /**
  * Keep only the tokens whose attendee has at least one real (quantity > 0) line,
  * plus those lines' listing and package IDs. A token resolving solely to
@@ -230,12 +239,7 @@ export type TokenLookupResult =
  */
 export const verifyTokensWithRealLine = async (
   tokens: string[],
-): Promise<{
-  verifiedTokens: string[];
-  listingIds: number[];
-  /** Group 0 retains the evidence of a standalone booking. */
-  bookingGroupIds: number[];
-}> => {
+): Promise<TokenVerification> => {
   const attendees = await getAttendeesByTokens(tokens);
   const verified = tokens
     .map((token, i) => ({
@@ -276,15 +280,21 @@ export const withResolvedTokenEntries = async (
   return entries.length === 0 ? notFoundResponse() : handler(entries);
 };
 
-/**
- * Run a token handler under rate-limit protection. Returns 429 when the IP is
- * locked out. Otherwise runs the handler, then records a failure on 404 or
- * clears prior failures on 2xx. Successful lookups do not count toward the
- * limit and clear the IP's mistake history.
- */
-export const withTokenRateLimit = async (
+/** The action a token lookup takes after it runs. */
+type TokenAttemptOutcome = "failed" | "cleared" | "none";
+
+/** What a token lookup returns with its rate-limit outcome. */
+type TokenLimitResult = {
+  response: Response;
+  outcome: TokenAttemptOutcome;
+};
+
+/** Run a token lookup under the per-IP distinct-token limit. Returns 429 when
+ * the IP is locked out. Otherwise records a failed lookup's tokens or clears
+ * prior failures after a successful lookup. */
+const runWithTokenAttempts = async (
   tokens: string[],
-  run: ResponseHandler,
+  lookup: () => Promise<TokenLimitResult>,
 ): Promise<Response> => {
   const ip = getRequestClientIp();
   // No Retry-After: exposing the lockout duration gives brute-force clients a
@@ -293,13 +303,59 @@ export const withTokenRateLimit = async (
     return publicPageResponse(rateLimitedPage, 429);
   }
 
-  const response = await run();
-  if (response.status === 404 && tokens.length > 0) {
+  const { response, outcome } = await lookup();
+  if (outcome === "failed") {
     addPendingWork(recordTokenFailure(ip, tokens));
-  } else if (response.ok) {
+  } else if (outcome === "cleared") {
     addPendingWork(clearTokenAttempts(ip));
   }
   return response;
+};
+
+/**
+ * Run a token handler under rate-limit protection. Returns 429 when the IP is
+ * locked out. Otherwise runs the handler, then records a failure on 404 or
+ * clears prior failures on 2xx. Successful lookups do not count toward the
+ * limit and clear the IP's mistake history.
+ */
+export const withTokenRateLimit = (
+  tokens: string[],
+  run: ResponseHandler,
+): Promise<Response> =>
+  runWithTokenAttempts(tokens, async () => {
+    const response = await run();
+    const outcome: TokenAttemptOutcome =
+      response.status === 404 && tokens.length > 0
+        ? "failed"
+        : response.ok
+          ? "cleared"
+          : "none";
+    return { outcome, response };
+  });
+
+/**
+ * Run a query-string token lookup under the same per-IP distinct-token limit
+ * as the /t routes. `verify` resolves the tokens and `render` builds the
+ * response. If nothing verifies, the run records the tokens like a 404 on a
+ * token path does, because these pages answer misses with 200 or 400. If a
+ * token verifies, the run clears prior failures. If there are no tokens, the
+ * page renders without the limit check because the lookup cannot leak.
+ */
+export const withTokenLookupRateLimit = async (
+  tokens: string[],
+  verify: () => Promise<TokenVerification>,
+  render: (verification: TokenVerification) => Promise<Response>,
+): Promise<Response> => {
+  if (tokens.length === 0) {
+    return render(await verify());
+  }
+  return runWithTokenAttempts(tokens, async () => {
+    const verification = await verify();
+    const response = await render(verification);
+    const outcome: TokenAttemptOutcome =
+      verification.verifiedTokens.length === 0 ? "failed" : "cleared";
+    return { outcome, response };
+  });
 };
 
 /**

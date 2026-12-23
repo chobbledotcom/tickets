@@ -36,6 +36,7 @@ import {
 import {
   parseTokens,
   verifyTokensWithRealLine,
+  withTokenLookupRateLimit,
 } from "#routes/tickets/token-utils.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
@@ -314,33 +315,34 @@ const processSessionAndRedirect = async (
 };
 
 /** Render the success page from a verified tokens query parameter. */
-const renderSuccessFromTokens = async (
-  tokensParam: string,
-): Promise<Response> => {
+const renderSuccessFromTokens = (tokensParam: string): Promise<Response> => {
   const tokens = parseTokens(tokensParam);
-  // Only tokens with a real (quantity > 0) line are valid. An all-ghost token's
-  // /t link returns 404, and a ghost line must not inflate the single-listing
-  // thank-you check.
-  const { verifiedTokens, listingIds, bookingGroupIds } =
-    await verifyTokensWithRealLine(tokens);
+  return withTokenLookupRateLimit(
+    tokens,
+    () => verifyTokensWithRealLine(tokens),
+    async ({ verifiedTokens, listingIds, bookingGroupIds }) => {
+      // Only tokens with a real (quantity > 0) line are valid. An all-ghost
+      // token's /t link returns 404, and a ghost line must not inflate the
+      // single-listing thank-you check.
+      if (verifiedTokens.length === 0) {
+        return paymentErrorResponse("Invalid payment callback");
+      }
 
-  if (verifiedTokens.length === 0) {
-    return paymentErrorResponse("Invalid payment callback");
-  }
+      const ticketUrl = `/t/${verifiedTokens.join("+")}`;
 
-  const ticketUrl = `/t/${verifiedTokens.join("+")}`;
+      // Only use thank_you_url for one listing on paths that show listing names.
+      const [firstListingId, ...otherListingIds] = firstOf(
+        unique(listingIds),
+        "Verified tokens have no listings",
+      );
+      const thankYouUrl =
+        otherListingIds.length === 0
+          ? await singleListingThankYou(firstListingId, bookingGroupIds)
+          : "";
 
-  // Only use thank_you_url for one listing on paths that show listing names.
-  const [firstListingId, ...otherListingIds] = firstOf(
-    unique(listingIds),
-    "Verified tokens have no listings",
+      return renderPaidSuccessPage(thankYouUrl, ticketUrl);
+    },
   );
-  const thankYouUrl =
-    otherListingIds.length === 0
-      ? await singleListingThankYou(firstListingId, bookingGroupIds)
-      : "";
-
-  return renderPaidSuccessPage(thankYouUrl, ticketUrl);
 };
 
 /** Handle GET /payment/success after a successful payment. */

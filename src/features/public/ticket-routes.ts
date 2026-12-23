@@ -7,7 +7,10 @@ import { getGroupBySlugIndex } from "#db/groups.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
 import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
-import { verifyTokensWithRealLine } from "#routes/tickets/token-utils.ts";
+import {
+  verifyTokensWithRealLine,
+  withTokenLookupRateLimit,
+} from "#routes/tickets/token-utils.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getEmailConfig, hostEmail } from "#shared/email.ts";
 import { generateQrSvg } from "#shared/qr.ts";
@@ -29,20 +32,26 @@ export const getFromEmailIfConfigured = async (): Promise<string> => {
 };
 
 /** Handle GET /ticket/reserved - reservation success page */
-const handleReservedGet = async (request: Request): Promise<Response> => {
+const handleReservedGet = (request: Request): Promise<Response> => {
   const url = new URL(request.url);
   const tokensParam = url.searchParams.get("tokens");
   const normalizedTokens = tokensParam?.replaceAll(" ", "+") ?? "";
   const tokens = splitParts("+")(normalizedTokens);
-  // Resolve and filter the tokens like /payment/success. Show the "booking
-  // confirmed" CTA only when a quantity > 0 line exists. That prevents a
-  // no-quantity token from linking to a 404.
-  const { verifiedTokens } = await verifyTokensWithRealLine(tokens);
-  const ticketUrl =
-    verifiedTokens.length > 0 ? `/t/${verifiedTokens.join("+")}` : null;
-  const fromEmail = ticketUrl ? await getFromEmailIfConfigured() : "";
-
-  return publicPageResponse(() => successPage({ fromEmail, ticketUrl }));
+  // Resolve and filter the tokens like /payment/success, under the same
+  // per-IP distinct-token limit as the /t routes. A miss still renders this
+  // page with 200, so the limit keys off verification, not the status. Show
+  // the "booking confirmed" CTA only when a quantity > 0 line exists. That
+  // prevents a no-quantity token from linking to a 404.
+  return withTokenLookupRateLimit(
+    tokens,
+    () => verifyTokensWithRealLine(tokens),
+    async ({ verifiedTokens }) => {
+      const ticketUrl =
+        verifiedTokens.length > 0 ? `/t/${verifiedTokens.join("+")}` : null;
+      const fromEmail = ticketUrl ? await getFromEmailIfConfigured() : "";
+      return publicPageResponse(() => successPage({ fromEmail, ticketUrl }));
+    },
+  );
 };
 
 /**

@@ -10,8 +10,10 @@ import {
   lookupSingleTokenPassData,
   resolveEntries,
   type TokenEntry,
+  type TokenVerification,
   verifyTokensWithRealLine,
   withResolvedTokenEntries,
+  withTokenLookupRateLimit,
   withTokenRateLimit,
 } from "#routes/tickets/token-utils.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
@@ -415,5 +417,82 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     });
     expect(out.status).toBe(429);
     expect(ran).toBe(false);
+  });
+
+  const runLookupRateLimited = (
+    tokens: string[],
+    render: (verification: TokenVerification) => Promise<Response>,
+  ): Promise<Response> =>
+    withRequestContext(
+      async () => {
+        const out = await withTokenLookupRateLimit(
+          tokens,
+          () => verifyTokensWithRealLine(tokens),
+          render,
+        );
+        await flushPendingWork();
+        return out;
+      },
+      { clientIp: "direct" },
+    );
+
+  it("withTokenLookupRateLimit locks the IP after MAX_TOKEN_404S distinct misses", async () => {
+    let renders = 0;
+    // The /payment/success miss answers 400, like paymentErrorResponse.
+    const missPage = async (): Promise<Response> => {
+      renders += 1;
+      return new Response("miss", { status: 400 });
+    };
+
+    for (const token of atLimit) {
+      const out = await runLookupRateLimited([token], missPage);
+      expect(out.status).toBe(400);
+    }
+    expect(renders).toBe(MAX_TOKEN_404S);
+
+    // The next distinct miss is refused before any lookup or render.
+    const out = await runLookupRateLimited(["fresh-token"], missPage);
+    expect(out.status).toBe(429);
+    expect(renders).toBe(MAX_TOKEN_404S);
+  });
+
+  it("withTokenLookupRateLimit clears failures when a token verifies", async () => {
+    const listing = await createTestListing({ maxAttendees: 10 });
+    const { token } = await createTestAttendeeDirect(
+      listing.id,
+      "Res",
+      "res@example.com",
+      2,
+    );
+    await recordTokenFailure("direct", belowLimit);
+    expect(await isTokenRateLimited("direct")).toBe(false);
+
+    const renderedWith: string[] = [];
+    const out = await runLookupRateLimited([token], async (verification) => {
+      renderedWith.push(...verification.verifiedTokens);
+      return new Response("page", { status: 200 });
+    });
+
+    expect(out.status).toBe(200);
+    expect(renderedWith).toEqual([token]);
+    // The verified lookup wiped the mistake history, so one fresh miss cannot
+    // lock the IP.
+    if (MAX_TOKEN_404S > 1) {
+      await recordTokenFailure("direct", ["after-clear"]);
+      expect(await isTokenRateLimited("direct")).toBe(false);
+    }
+  });
+
+  it("withTokenLookupRateLimit skips the limit when there are no tokens", async () => {
+    await recordTokenFailure("direct", atLimit);
+    expect(await isTokenRateLimited("direct")).toBe(true);
+
+    let renders = 0;
+    const out = await runLookupRateLimited([], async () => {
+      renders += 1;
+      return new Response("page", { status: 200 });
+    });
+    expect(out.status).toBe(200);
+    expect(renders).toBe(1);
   });
 });
