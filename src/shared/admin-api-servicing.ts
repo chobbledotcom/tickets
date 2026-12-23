@@ -2,6 +2,7 @@
 import * as v from "valibot";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import { BOOKING_DAY_LIMITS } from "#shared/booking-timing.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import {
@@ -17,7 +18,10 @@ const days = v.pipe(
   v.maxValue(BOOKING_DAY_LIMITS.max),
 );
 const held = { listing_id: positive, quantity: positive };
-const eventFields = { date, name: RequiredTextSchema };
+const eventFields = {
+  date,
+  name: v.pipe(RequiredTextSchema, v.maxLength(MAX_INPUT_LENGTH)),
+};
 const createEvent = v.object({
   ...eventFields,
   days,
