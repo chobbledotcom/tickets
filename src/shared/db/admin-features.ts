@@ -1,6 +1,9 @@
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
-import { enabledFeaturesAreValidSql } from "#db/admin-feature-sql.ts";
+import {
+  ENABLED_FEATURES_ROW,
+  enabledFeaturesAreValidSql,
+} from "#db/admin-feature-sql.ts";
 import {
   executeBatchWithoutCacheInvalidation,
   queryOne,
@@ -183,7 +186,7 @@ const logisticsDisableStatements = (
     featureResultIndex: beforeFeature.length,
     statements: [
       ...beforeFeature,
-      sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
+      ENABLED_FEATURES_ROW,
       settingsVersionIncrement(),
     ],
   };
@@ -219,9 +222,7 @@ const saveLogisticsDisable = async (
 };
 
 const validateStoredFeatureSetting = async (): Promise<void> => {
-  const stored = await requireOnePrimary<unknown>(
-    sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
-  );
+  const stored = await requireOnePrimary(ENABLED_FEATURES_ROW);
   parseEnabledFeatures(parseStoredValue(stored));
 };
 
