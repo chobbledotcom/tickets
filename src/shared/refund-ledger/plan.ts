@@ -1,4 +1,3 @@
-import { isInverseOf } from "#shared/ledger/reverse.ts";
 /** Decide which ledger groups an observed provider refund can reverse. */
 
 import { attendeeAccount, WORLD } from "#accounting/accounts.ts";
@@ -15,6 +14,7 @@ import { requiredMapValue } from "#fp";
 import { accountKey } from "#shared/ledger/account.ts";
 import { legMatches } from "#shared/ledger/legs.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
+import { isInverseOf } from "#shared/ledger/reverse.ts";
 import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";

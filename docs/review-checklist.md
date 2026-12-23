@@ -180,6 +180,7 @@ the state or input that exposes the problem, its effect, and the preferred fix.
 Apply the [model verification standard](model-verification.md) to each changed claim.
 
 - What event order or history makes a model necessary?
+- Does the `.model` specification express the rules in exact controlled-English phrases, and do tests check that changing a phrase changes the generated predicate?
 - Which production call supplies each observation? What independent law can reject it?
 - Which real defect breaks the check before a fact reaches the model?
 - Does each field have an explicit domain? Can a start read the state that it must create?

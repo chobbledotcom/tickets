@@ -1,7 +1,8 @@
 ---------------------- MODULE SubscriptionLifecycle ----------------------
 EXTENDS SubscriptionLifecycleData
 
-\* Read subscriptionRules in scripts/verify-models/subscriptions/lifecycle-rules.ts.
+\* Read verification/SubscriptionLifecycle.model and subscriptionRules in
+\* scripts/verify-models/models/subscription-lifecycle/rules.ts.
 \* The checkout status can be any supported Stripe status.
 Init == InitialValues
 

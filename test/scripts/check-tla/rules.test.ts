@@ -6,7 +6,7 @@ import {
   findRegistryIssues,
 } from "#scripts/check-tla/rules.ts";
 import type { VerificationModule } from "#scripts/verify-models/spec.ts";
-import { sampleModelText } from "#test/scripts/verify-models/sample-model.ts";
+import { sampleModelText } from "#test/scripts/verify-models/support/sample-model.ts";
 
 const helper: VerificationModule = {
   context: [],
@@ -14,7 +14,7 @@ const helper: VerificationModule = {
   module: "Shared",
 };
 const model: VerificationModule = {
-  context: ["scripts/verify-models/sealed-order.ts"],
+  context: ["scripts/verify-models/models/sealed-order/model.ts"],
   controls: [
     {
       data: async () => "control",

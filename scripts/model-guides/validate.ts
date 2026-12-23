@@ -6,7 +6,7 @@ import {
   faultPlan,
   heading,
   type ModelText,
-} from "#scripts/verify-models/language.ts";
+} from "#scripts/verify-models/compiler/language.ts";
 import type { VerificationModule } from "#scripts/verify-models/spec.ts";
 import { errorMessage } from "#shared/error-message.ts";
 

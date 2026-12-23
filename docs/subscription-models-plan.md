@@ -33,7 +33,7 @@ Observe stored rows and transfers separately from that return value.
 ## Valid states and shared identities
 
 The subscription machine remains `src/shared/payment/subscription-machine-spec.ts`.
-The models consume its production vocabulary and outcomes. They do not introduce another runtime machine.
+The lifecycle model and direct tests consume its production vocabulary and outcomes. They do not introduce another runtime machine.
 
 | State | Required facts |
 | --- | --- |
@@ -48,7 +48,7 @@ Cancellation does not remove the booking or refund an ordinary successful purcha
 
 Keep scenario, attempt, booking, attendee, listing, subscription, invoice, event-group, and leg identities where each law needs them.
 Keep the pass or stage identity when the same event appears more than once.
-TLA sets must not collapse distinct attempts or equal-value invoices.
+The model and tests must not collapse distinct attempts or equal-value invoices.
 
 ## Five evidence boundaries
 
@@ -63,7 +63,7 @@ Only the lifecycle needs a model. The other four rows name direct TypeScript tes
 | `SubscriptionRecords` | The production edit, delete, merge, and subscriber-read paths | No permitted operation loses a live plan. Safe moves preserve it. Subscriber reads include live, ended, and quantity-zero plans exactly once per stored booking. |
 
 Each group needs an independent law and an explicit domain.
-Share fixture setup, fact schemas, and model plumbing where their meanings match.
+Share fixture setup and test helpers where their meanings match.
 Do not share the business oracle with production merely to reduce duplicate code.
 
 The subscriber-page test checks its database projection and plan identity.
@@ -104,8 +104,8 @@ The domain must include:
 - Exact replay, a conflicting invoice replay, and repeated callback or cancellation attempts.
 - Returned invoice lists at zero, one, and the production limit of 100 entries.
 
-The producer must explain which monetary cases reach Stripe and which check local arithmetic only.
-It must not present local arithmetic cases as proof of provider admission.
+Each test group and producer must explain which monetary cases reach Stripe and which check local arithmetic only.
+They must not present local arithmetic cases as proof of provider admission.
 Invalid external shapes must fail boundary validation, not disappear from the fact set.
 
 ## Failures, retries, and replay
@@ -173,19 +173,19 @@ Its charge join compares the charge of the first invoice with the charge that th
 
 Reuse the existing record renderers and the lazy model registry.
 Keep the registry free of application IO at import time.
-Declare each producer and relevant production source as review context.
+Declare the lifecycle producer, vocabulary bindings, and relevant production source as review context.
 Use the existing SQLite fault and payment observer patterns. Add no production test hooks.
 Database tests install the isolated client through the existing `setDb` seam and restore it afterwards.
 The lifecycle producer runs the owner cancel below its route. The route needs the built stylesheet, and the model job does not build it. The function gives each answer that the route turns into a message.
 
-The lifecycle model has one registry entry. Direct tests share the fixtures.
-`scripts/verify-models/subscriptions/lifecycle-rules.ts` declares the ledger law and command choices.
+The lifecycle model has one registry entry and its specification lives at `verification/SubscriptionLifecycle.model`. Direct tests live under `test/shared/subscriptions/` and share the fixtures.
+`scripts/verify-models/models/subscription-lifecycle/rules.ts` declares the ledger law and command choices.
 The direct tests also check every command result outside the induction premise.
 Keep each file near 400 lines and below the enforced 500-line limit.
 Renewal VAT uses exact integer arithmetic.
 Every subscription status write checks the original booking identity.
 The schema, environment keys, and provider call budgets remain unchanged.
-Producers use isolated synthetic databases and local provider fixtures only.
+The producer and direct tests use isolated synthetic databases and local provider fixtures only.
 No new generic verification framework, compatibility export, or baseline increase is in scope.
 No production purity declaration or effect root changes are planned.
 
@@ -205,7 +205,7 @@ Model registration context excludes environment files, databases, generated fact
 | A set removes two equal payments? | Keep separate invoice and attempt identities until all count and attribution laws finish. |
 | A total is correct but money belongs to the wrong ticket? | Check each leg and its attendee, listing, invoice, and time before totals. |
 | Floating-point multiplication changes VAT? | Compare the production result with exact integer arithmetic over the stated domain. |
-| Separate models pass but their assumptions differ? | Check explicit identity, amount, time, and multiplicity joins on shared fixtures. |
+| Separate evidence groups pass but their assumptions differ? | Check explicit identity, amount, time, and multiplicity joins on shared fixtures. |
 | Stripe changes outside the site after cancellation? | State the existing operational limit. Do not claim later manual collection is covered. |
 | A new checker exposes a production defect? | Keep the law and domain. Pin the defect with a regression test and correct its owning layer before the final proof. |
 
@@ -217,8 +217,8 @@ Inspect the proof results and the control violation and trace results.
 
 Also run:
 
-- `deno task test:files` for changed producer tests and affected subscription regressions.
-- `deno task check:tla` and `deno task cpd:tla`.
+- `deno task test:files` for changed lifecycle model tests and affected subscription regressions.
+- `deno task check:tla`, `deno task check:model-guides`, and `deno task cpd:tla`.
 - The repository light gates, including Markdown and comment STE checks.
 - The existing subscription scenarios when a production boundary changes.
 - `deno task grade:code` for `verification/SubscriptionLifecycle.tla` with declared context.

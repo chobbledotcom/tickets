@@ -22,15 +22,14 @@ export const twoWorkers: GuideStory = {
     {
       meaning:
         "A record that the model keeps if a displaced run settles the row. The database does not store this field.",
-      term: "staleRelease",
+      term: "stale release mark",
     },
   ],
   claim:
     "The stored claim must agree with the active refund run, even if the first run pauses and returns after takeover.",
   limits: [
-    "Two slots represent distinct runs for attendee 7. Only a completed slot can start afresh. A displaced run can still return with its old claim.",
-    "The two slots use distinct sample command ids and write times. A new run in a completed slot reuses its sample. The model does not test how the app generates ids.",
-    "The model tests the claim decisions. It assumes atomic writes. It does not establish SQL isolation, a lease duration, eventual progress or a single provider payout.",
+    "Two slots represent distinct runs for attendee 7. A new run in a completed slot reuses its sample command id and write time. The model does not test how the app generates ids.",
+    "The model tests claim decisions in memory. Separate database tests cover SQL isolation and row locking.",
   ],
   module: "TwoWorkers",
   steps: [
@@ -38,7 +37,7 @@ export const twoWorkers: GuideStory = {
       code: [
         {
           detail: "declaration",
-          path: "scripts/verify-models/two-workers.ts",
+          path: "scripts/verify-models/models/two-workers/model.ts",
           symbol: "refundMachine",
         },
       ],
@@ -84,7 +83,7 @@ export const twoWorkers: GuideStory = {
       code: [
         {
           detail: "declaration",
-          path: "scripts/verify-models/finite.ts",
+          path: "scripts/verify-models/compiler/finite.ts",
           symbol: "finiteData",
         },
       ],

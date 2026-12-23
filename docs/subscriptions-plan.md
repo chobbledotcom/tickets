@@ -452,6 +452,6 @@ the only coverage. The tests for each layer are:
   check, and the delete refusal.
 - Layer 5: each delivery outcome through the real webhook route, the endpoint
   events, and the connection test for an endpoint that lacks one.
-- Layer 6: `test/scripts/verify-models/subscriptions/` checks production calls and stored results.
+- Layer 6: `test/shared/subscriptions/` and `test/scripts/verify-models/models/subscription-lifecycle/` check production calls and stored results.
   `deno task verify:models --model SubscriptionLifecycle` checks initial safety, induction and the lifecycle controls.
   The model covers one plan and at most one renewal. It assumes serial commands and supplied Stripe replies.

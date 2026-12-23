@@ -12,37 +12,37 @@ import type { MoveRequest } from "#scripts/registry-ratchet/run.ts";
 import { parseJson } from "#shared/validation/parse.ts";
 import { type InternalsContext, internalImports } from "./rules.ts";
 
-const EVIDENCE = "test/shared/evidence";
 const MODELS = "scripts/verify-models";
-const RESERVATIONS = "test/shared/db/stock/reservations.ts";
-const FIXTURES = `${EVIDENCE}/fixtures`;
-const SUBSCRIPTIONS = `${FIXTURES}/subscriptions`;
+const CAPACITY = "test/shared/db/attendees/capacity";
+const STOCK = "test/shared/db/stock";
+const SUBSCRIPTIONS = "test/shared/subscriptions";
 
 /** A source has one destination. Several sources can share a destination. */
 const DESTINATIONS = {
-  "attendee-capacity": `${FIXTURES}/attendee-capacity.ts`,
-  "attendee-capacity-service": `${FIXTURES}/attendee-capacity-service.ts`,
-  "hidden-answers": `${FIXTURES}/hidden-answers.ts`,
-  "invoice-flow": `${EVIDENCE}/invoice-flow.test.ts`,
-  "stock-allocations": RESERVATIONS,
-  "stock-extras": `${EVIDENCE}/stock-extras.test.ts`,
-  "stock-fixtures": `${FIXTURES}/stock-fixtures.ts`,
-  "stock-item-commands": `${FIXTURES}/stock-item-commands.ts`,
-  "stock-kit-observed": `${FIXTURES}/stock-kit-observed.ts`,
-  "stock-link-model": `${FIXTURES}/stock-links.ts`,
-  "stock-listing-observed": `${FIXTURES}/stock-listing-observed.ts`,
-  "stock-location-commands": `${FIXTURES}/stock-location-commands.ts`,
-  "subscriptions/cancellation-checkout": `${SUBSCRIPTIONS}/cancellation-checkout.ts`,
-  "subscriptions/cancellation-checkout-attempt": `${SUBSCRIPTIONS}/cancellation-checkout-attempt.ts`,
-  "subscriptions/cancellation-owner": `${SUBSCRIPTIONS}/cancellation-owner.ts`,
-  "subscriptions/cancellation-owner-fixture": `${SUBSCRIPTIONS}/cancellation-owner.ts`,
-  "subscriptions/checkout-provider": `${SUBSCRIPTIONS}/checkout-provider.ts`,
-  "subscriptions/checkout-storage": `${SUBSCRIPTIONS}/checkout-storage.ts`,
-  "subscriptions/journey": `${SUBSCRIPTIONS}/journey.ts`,
-  "subscriptions/records-observation": `${SUBSCRIPTIONS}/records-operations.ts`,
-  "subscriptions/records-operations": `${SUBSCRIPTIONS}/records-operations.ts`,
-  "subscriptions/records-projection": `${SUBSCRIPTIONS}/records-projection.ts`,
-  "subscriptions/renewal-observations": `${SUBSCRIPTIONS}/renewal-observations.ts`,
+  "attendee-capacity": `${CAPACITY}/booking-fixture.ts`,
+  "attendee-capacity-service": `${CAPACITY}/booking-service.ts`,
+  "hidden-answers":
+    "test/shared/db/questions/attendee-answers/hidden-fixture.ts",
+  "invoice-flow": "test/shared/db/invoices/flow.test.ts",
+  "stock-allocations": `${STOCK}/reservations.ts`,
+  "stock-extras": `${STOCK}/extras.test.ts`,
+  "stock-fixtures": `${STOCK}/fixtures.ts`,
+  "stock-item-commands": `${STOCK}/item-commands-fixture.ts`,
+  "stock-kit-observed": `${STOCK}/kit-links-fixture.ts`,
+  "stock-link-model": `${STOCK}/links-fixture.ts`,
+  "stock-listing-observed": `${STOCK}/listing-links-fixture.ts`,
+  "stock-location-commands": `${STOCK}/location-commands-fixture.ts`,
+  "subscriptions/cancellation-checkout": `${SUBSCRIPTIONS}/cancellation/checkout-fixture.ts`,
+  "subscriptions/cancellation-checkout-attempt": `${SUBSCRIPTIONS}/cancellation/checkout-attempt.ts`,
+  "subscriptions/cancellation-owner": `${SUBSCRIPTIONS}/cancellation/owner-fixture.ts`,
+  "subscriptions/cancellation-owner-fixture": `${SUBSCRIPTIONS}/cancellation/owner-fixture.ts`,
+  "subscriptions/checkout-provider": `${SUBSCRIPTIONS}/checkout/provider.ts`,
+  "subscriptions/checkout-storage": `${SUBSCRIPTIONS}/checkout/storage.ts`,
+  "subscriptions/journey": `${SUBSCRIPTIONS}/checkout/journey.ts`,
+  "subscriptions/records-observation": `${SUBSCRIPTIONS}/records/operations.ts`,
+  "subscriptions/records-operations": `${SUBSCRIPTIONS}/records/operations.ts`,
+  "subscriptions/records-projection": `${SUBSCRIPTIONS}/records/projection.ts`,
+  "subscriptions/renewal-observations": `${SUBSCRIPTIONS}/renewals/observations.ts`,
 };
 
 interface Move {
@@ -76,6 +76,7 @@ export const evidenceMoves = async (
   );
   const candidates = moves.filter(({ to }) => added.has(to));
   if (candidates.length === 0) return {};
+  const destinations = unique(candidates.map(({ to }) => to)).toSorted();
   const paths = await gitNullPaths(run, [
     "ls-tree",
     "-rz",
@@ -83,8 +84,7 @@ export const evidenceMoves = async (
     mergeBase,
     "--",
     MODELS,
-    EVIDENCE,
-    RESERVATIONS,
+    ...destinations,
   ]);
   const original = new Set(paths);
   const replacements = candidates.filter(

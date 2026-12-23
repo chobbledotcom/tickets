@@ -1,9 +1,9 @@
 import type { GuideStory } from "#scripts/model-guides/types.ts";
 
-const PRODUCER = "scripts/verify-models/sealed-order.ts";
-const RULES = "scripts/verify-models/sealed-order-rules.ts";
-const OUTCOMES = "scripts/verify-models/sealed-order-outcomes.ts";
-const DELIVERIES = "scripts/verify-models/sealed-order-deliveries.ts";
+const PRODUCER = "scripts/verify-models/models/sealed-order/model.ts";
+const RULES = "scripts/verify-models/models/sealed-order/rules.ts";
+const OUTCOMES = "scripts/verify-models/models/sealed-order/laws.ts";
+const DELIVERIES = "scripts/verify-models/models/sealed-order/deliveries.ts";
 const PAYMENT = "src/features/api/payment-processing/index.ts";
 const RECEIPT = "src/features/api/payment-processing/settled-order.ts";
 
@@ -24,12 +24,12 @@ export const sealedOrder: GuideStory = {
     {
       meaning:
         "The stored items and buyer details. After settlement a receipt replaces the order without the personal details.",
-      term: "sealed order",
+      term: "the order",
     },
     {
       meaning:
-        "The temporary payment record. It can hold a reservation, a ticket owner or a refusal. A refusal can still need refund work.",
-      term: "row",
+        "The temporary payment record. It can hold no row, a reservation, a final row, a failed row or a refund claim.",
+      term: "payment row",
     },
     {
       meaning:
@@ -38,13 +38,13 @@ export const sealedOrder: GuideStory = {
     },
     {
       meaning:
-        "This sale has a live ticket owner. A payment row that says finalized must name that owner.",
-      term: "booked",
+        "This sale has a live ticket owner. A final row must name that owner.",
+      term: "live ticket",
     },
     {
       meaning:
         "The ledger has entries but no live ticket. An attendee delete or a refund of a zero-place order can leave this state.",
-      term: "orphaned",
+      term: "ownerless payment",
     },
     {
       meaning:
@@ -56,14 +56,10 @@ export const sealedOrder: GuideStory = {
     "A paid checkout grants at most one place. After the temporary row goes, a replay respects the original sale. A refund claim survives loss of the order in the selected retry sequence.",
   limits: [
     "The TypeScript rules join observations on one checkout. Time advances only to the ages that the producer tested.",
-    "Both clocks use Stripe callback results and supplied provider answers. Only cleanup uses Square. The model excludes SumUp and the buyer's return page.",
-    "The clock starts the unprotected refusal at checkout or link creation. It does not track the age of a later refusal separately.",
-    "On the Square clock, a refusal can expire before the order. Without a receipt or ledger entry, the model permits a later sale. This is not a test of a Square callback.",
-    "The model treats a pending refund as one state. Cleanup cannot erase it in one step. The database check follows the separate refund claim, not the lifetime of the callback row.",
-    "The model assumes an atomic sale. It permits a gap before the receipt write but does not prove SQL race safety.",
-    "Legacy row loss is an input. The cleanup test does not say that a live payment reference can expire.",
-    "The rejection observations check receipt writes, not the refund decision. The refund sequence covers one deleted listing and one charge.",
-    "If both temporary records go and no leg remains, a late delivery raises the alarm. No rule promises that a retry will arrive.",
+    "On the Square clock, a failed row can expire before the order. Without a receipt or ledger entry, the model permits a later sale. This is not a test of a Square callback.",
+    "The model treats a refund claim as one state. Cleanup cannot erase it in one step. The database check follows the separate refund claim, not the lifetime of the callback row.",
+    "Payment row loss is an input. The cleanup test does not say that a live payment reference can expire.",
+    "The rejection observations check receipt writes, not the refund decision.",
   ],
   module: "SealedOrder",
   steps: [
@@ -73,7 +69,7 @@ export const sealedOrder: GuideStory = {
           path: "src/shared/db/checkout-bundles.ts",
           symbol: "sealCheckoutBundle",
         },
-        { path: PRODUCER, symbol: "sealedOrderModelData" },
+        { path: PRODUCER, symbol: "modelData" },
         { path: PRODUCER, symbol: "missingReplayData" },
         { detail: "declaration", path: RULES, symbol: "orderCoverage" },
         { detail: "declaration", path: RULES, symbol: "deliveryCoverage" },
@@ -89,10 +85,10 @@ export const sealedOrder: GuideStory = {
       ],
       title: "Start with the order and no payment row",
       values: [
-        { name: "bundle", value: "order" },
-        { name: "row", value: "none" },
-        { name: "ledger", value: "unrecorded" },
-        { name: "places and refunds", value: "0" },
+        { name: "bundle", value: "the order" },
+        { name: "payment row", value: "no row" },
+        { name: "ledger", value: "empty ledger" },
+        { name: "places and refund requests", value: "0" },
       ],
       what: "The model starts on each provider clock even if an observation is absent. It requires a delivery for each allowed combination of order, row and sale. It also requires the refund attempts and both cleanup results. One control removes the replay of a live sale after row loss.",
     },
@@ -156,7 +152,7 @@ export const sealedOrder: GuideStory = {
         { path: RECEIPT, symbol: "keepOrderReceipt" },
         { path: RECEIPT, symbol: "keepRejectedOrderReceipt" },
         {
-          path: "scripts/verify-models/sealed-order-receipts.ts",
+          path: "scripts/verify-models/models/sealed-order/receipts.ts",
           symbol: "observeReceipts",
         },
         { path: PRODUCER, symbol: "racingRejectedReceiptData" },
@@ -179,8 +175,8 @@ export const sealedOrder: GuideStory = {
         { path: "src/shared/db/prune.ts", symbol: "runDatabasePruning" },
         { path: "src/shared/db/attendees/delete.ts", symbol: "deleteAttendee" },
         {
-          path: "scripts/verify-models/sealed-order-observed.ts",
-          symbol: "observeSealedOrder",
+          path: "scripts/verify-models/models/sealed-order/retention.ts",
+          symbol: "observeRetention",
         },
         { path: PRODUCER, symbol: "pruneControls" },
         { path: PRODUCER, symbol: "earlyCleanup" },
@@ -205,7 +201,7 @@ export const sealedOrder: GuideStory = {
           value: "90 days",
         },
       ],
-      what: "Cleanup must keep the order through the payment window and the webhook retries. An unprotected refusal must survive its own cutoff. Two controls remove the Stripe order at four days or the refusal at 90 days. Loss of a legacy payment row leaves the ticket owner intact. An attendee delete removes the owner but not the sale or the count of places already granted. A separate reservation stays because it names no owner.",
+      what: "Cleanup must keep the order through the payment window and the webhook retries. An unprotected refusal must survive its own cutoff. Two controls remove the Stripe order at four days or the refusal at 90 days. Loss of a booking payment row leaves the ticket owner intact. An attendee delete removes the owner but not the sale or the count of places already granted. A separate reservation stays because it names no owner.",
     },
     {
       code: [
@@ -238,7 +234,7 @@ export const sealedOrder: GuideStory = {
     {
       code: [
         {
-          path: "scripts/verify-models/sealed-order-replay.ts",
+          path: "scripts/verify-models/models/sealed-order/refunds.ts",
           symbol: "observeRefunds",
         },
         {

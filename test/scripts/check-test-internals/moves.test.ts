@@ -12,10 +12,10 @@ import { gitShow, holds, lsTree, stubRun } from "#test-utils/git-stub.ts";
 const registry = REGISTRIES["test-internals"].file;
 const sourceRoot = "test/scripts/check-test-internals/fixtures/src";
 const aliases = JSON.stringify({ imports: { "#db/": `./${sourceRoot}/app/` } });
-const evidence = "test/shared/evidence";
-const stock = `${evidence}/fixtures/stock-links.ts`;
-const kit = `${evidence}/fixtures/stock-kit-observed.ts`;
-const records = `${evidence}/fixtures/subscriptions/records-operations.ts`;
+const stockDir = "test/shared/db/stock";
+const stock = `${stockDir}/links-fixture.ts`;
+const kit = `${stockDir}/kit-links-fixture.ts`;
+const records = "test/shared/subscriptions/records/operations.ts";
 const oldStock = "scripts/verify-models/stock-link-model.ts";
 const oldKit = "scripts/verify-models/stock-kit-observed.ts";
 const subscriptions = "scripts/verify-models/subscriptions";
@@ -64,14 +64,30 @@ const check = async (tree: Tree, update = true) => {
     gitShow("base", file),
     answer(text),
   ]);
+  const knownDestinations = [
+    stock,
+    kit,
+    records,
+    `${stockDir}/reservations.ts`,
+  ];
+  const candidateTargets = knownDestinations
+    .filter(
+      (file) =>
+        !(file in (tree.base ?? {})) &&
+        (file in tree.files || file in (tree.recorded ?? {})),
+    )
+    .toSorted();
+  const lsTreeKey = [
+    "git ls-tree -rz --name-only base -- scripts/verify-models",
+    ...candidateTargets,
+  ].join(" ");
   const run = stubRun({
     "git merge-base HEAD origin/main": answer("base"),
     [lsTree("base", registry)]: holds(registry),
     [gitShow("base", registry)]: answer(
       JSON.stringify(absolute(tree.base ?? {})),
     ),
-    "git ls-tree -rz --name-only base -- scripts/verify-models test/shared/evidence test/shared/db/stock/reservations.ts":
-      answer(Object.keys(tree.original).join("\0")),
+    [lsTreeKey]: answer(Object.keys(tree.original).join("\0")),
     [gitShow("base", "deno.json")]: answer(tree.config ?? aliases),
     [gitShow("base", `${sourceRoot}/app/db.ts`)]: answer(
       tree.pure ? "// effects: pure\n" : "export {};",
@@ -161,7 +177,7 @@ describe("the imports of retired model helpers", () => {
   });
 
   it("cannot spend a dropped import on a different file", async () => {
-    for (const file of [other, records, `${evidence}/fixtures/stock-new.ts`]) {
+    for (const file of [other, records, `${stockDir}/new-fixture.ts`]) {
       const result = await check(
         {
           files: { [stock]: db, [file]: read },

@@ -1,6 +1,6 @@
 import ts from "typescript";
 import { follow } from "#scripts/fp.ts";
-import type { expressionTypes } from "./types.ts";
+import type { ExpressionTypes } from "./types.ts";
 
 export const calleeOf = (node: ts.CallExpression | ts.NewExpression) =>
   follow<ts.Expression>(node.expression, (part) =>
@@ -21,16 +21,14 @@ export const receiverOf = (callee: ts.Expression) =>
 export const constant = (binding: ts.VariableDeclaration) =>
   (binding.parent.flags & ts.NodeFlags.Const) !== 0;
 
-type Tests = ReturnType<typeof expressionTypes>;
-
 const variable = (
   node: ts.VariableDeclaration,
   value: ts.Expression,
-  { holds, loses }: Tests,
+  { holds, loses }: ExpressionTypes,
 ) =>
   (!constant(node) && holds(value)) || (!!node.type && loses(value, node.type));
 
-const binding = (node: ts.Node, tests: Tests) => {
+const binding = (node: ts.Node, tests: ExpressionTypes) => {
   if (ts.isObjectBindingPattern(node)) return tests.symbolic(node);
   if (ts.isVariableDeclaration(node) && node.initializer)
     return variable(node, node.initializer, tests);
@@ -44,7 +42,10 @@ const binding = (node: ts.Node, tests: Tests) => {
   return;
 };
 
-const conversion = (node: ts.Node, { holds, loses, losesReturn }: Tests) => {
+const conversion = (
+  node: ts.Node,
+  { holds, loses, losesReturn }: ExpressionTypes,
+) => {
   if (ts.isReturnStatement(node) && node.expression) {
     return (
       holds(node.expression) &&
@@ -66,7 +67,7 @@ const conversion = (node: ts.Node, { holds, loses, losesReturn }: Tests) => {
 
 const access = (
   node: ts.Node,
-  { holds, symbolic, typeOf, losesMember }: Tests,
+  { holds, symbolic, typeOf, losesMember }: ExpressionTypes,
 ) => {
   if (ts.isPropertyAccessExpression(node)) return symbolic(node.expression);
   if (ts.isElementAccessExpression(node))
@@ -123,7 +124,7 @@ const metadata = new Set([
 
 const container = (
   node: ts.Node,
-  { holds, symbolic, loses, losesItem, losesMember, typeOf }: Tests,
+  { holds, symbolic, loses, losesItem, losesMember, typeOf }: ExpressionTypes,
 ) => {
   if (ts.isArrayLiteralExpression(node)) return losesItem(node);
   if (ts.isObjectLiteralExpression(node)) {
@@ -160,7 +161,7 @@ const container = (
 /** Calls have a separate policy. Other expressions consume their operands natively. */
 export const unsafeUse = (
   node: ts.Node,
-  tests: Tests,
+  tests: ExpressionTypes,
   internal: boolean,
 ): boolean => {
   if (transparent.has(node.kind) || (internal && metadata.has(node.kind)))

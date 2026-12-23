@@ -1,8 +1,4 @@
-import {
-  lexTla,
-  type TlaComment,
-  type TlaToken,
-} from "#scripts/tla-cpd/lex.ts";
+import { lexTla, type TlaComment, type TlaToken } from "./lex.ts";
 
 export type TlaSource = {
   readonly moduleName: string;

@@ -1,7 +1,8 @@
 -------------------------- MODULE SealedOrder --------------------------
 EXTENDS SealedOrderData
 
-\* Read orderRules in scripts/verify-models/sealed-order-rules.ts.
+\* Read verification/SealedOrder.model and orderRules in
+\* scripts/verify-models/models/sealed-order/rules.ts.
 \* The initial verdict includes the required callback and cleanup evidence.
 Init == InitialValues
 

@@ -1,15 +1,18 @@
 /** Check every declared model with the pinned Apalache package from devenv. */
-import { join } from "node:path";
+import { join } from "@std/path";
 import { checkVerification } from "#scripts/check-tla/run.ts";
 import { projectRoot } from "#scripts/project-root.ts";
+import { VERIFICATION_MODULES } from "#scripts/verify-models/registry.ts";
 import {
   CHECKER,
   checkArgs,
   prepareArgs,
   type VerificationJob,
-} from "#scripts/verify-models/jobs.ts";
-import { forgetOldPasses, passStore } from "#scripts/verify-models/passes.ts";
-import { VERIFICATION_MODULES } from "#scripts/verify-models/registry.ts";
+} from "#scripts/verify-models/runner/jobs.ts";
+import {
+  forgetOldPasses,
+  passStore,
+} from "#scripts/verify-models/runner/passes.ts";
 import {
   COMMAND_TIMEOUT_MS,
   outputOf,
@@ -17,9 +20,9 @@ import {
   runPool,
   secondsSince,
   withProofDirectory,
-} from "#scripts/verify-models/run.ts";
-import { verificationCommand } from "#scripts/verify-models/runners.ts";
-import { workerCount } from "#scripts/verify-models/workers.ts";
+} from "#scripts/verify-models/runner/run.ts";
+import { verificationCommand } from "#scripts/verify-models/runner/runners.ts";
+import { workerCount } from "#scripts/verify-models/runner/workers.ts";
 
 const sources = join(projectRoot, "verification");
 

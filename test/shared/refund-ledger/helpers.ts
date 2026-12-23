@@ -11,11 +11,11 @@ import {
   mapBooking,
 } from "#accounting/mappers.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
-import { legReference } from "#accounting/refs.ts";
+import { eventGroup, legReference } from "#accounting/refs.ts";
 import { postTransfers } from "#accounting/store.ts";
 import type { RefundPaymentReference } from "#db/payment-references.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import type { Transfer } from "#shared/ledger/types.ts";
+import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
@@ -202,4 +202,29 @@ export const expectRecordedRefundClearsAttendeeAndRevenue = async (
   );
   expect(await accountBalance(attendeeAccount(attendeeId))).toBe(0);
   expect(await accountBalance(revenueAccount(listingId))).toBe(0);
+};
+
+/** Two identical amounts can belong to different sales. Match each stored
+ * reference once, then check its direction, physical group and amount. */
+export const expectExactRefund = async (
+  originals: readonly Transfer[],
+  refunds: readonly TransferInput[],
+) => {
+  expect(refunds).toHaveLength(originals.length);
+  const byReference = new Map(refunds.map((leg) => [leg.reference, leg]));
+  for (const leg of originals) {
+    const reference = await legReference([
+      "refund",
+      leg.eventGroup,
+      leg.reference,
+    ]);
+    expect(byReference.get(reference)).toMatchObject({
+      amount: leg.amount,
+      destination: leg.source,
+      eventGroup: await eventGroup(["refund", leg.eventGroup]),
+      kind: leg.kind === "payment" ? "refund_cash" : `refund_${leg.kind}`,
+      reversesGroup: leg.eventGroup,
+      source: leg.destination,
+    });
+  }
 };

@@ -22,7 +22,7 @@ export const observedSteps = <Snapshot extends { state: object }, Command>(
 };
 
 /** Each patch names every permitted change. A refusal keeps the entire row set. */
-export const expectStockChanges = async <Command, State extends object>(
+export const expectStepChanges = async <Command, State extends object>(
   observe: (commands: readonly Command[]) => Promise<Step<State>[]>,
   initial: NoInfer<State>,
   steps: readonly (readonly [

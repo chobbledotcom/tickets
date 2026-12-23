@@ -4,7 +4,7 @@ import type { SourceDefinition } from "#scripts/model-guides/source.ts";
 import type { TlaDefinition, TlaModule } from "#scripts/model-guides/tla.ts";
 import type { CodeAnchor, ModelGuide } from "#scripts/model-guides/types.ts";
 import { sectionIndex } from "#scripts/model-guides/validate.ts";
-import type { ModelText } from "#scripts/verify-models/language.ts";
+import type { ModelText } from "#scripts/verify-models/compiler/language.ts";
 
 /** Everything that a renderer needs, already read from the repository. */
 export type GuideSources = {
@@ -47,8 +47,11 @@ const ruleSection = (
 
 const codeSection = (definition: SourceDefinition): string => {
   const fence = codeFence(definition.signature);
+  const label = definition.path.startsWith("src/")
+    ? "Production code"
+    : "Model code";
   return [
-    `**Production code: [\`${definition.path}#${definition.symbol}\`](${sourceLink(definition.path, definition.line)})**`,
+    `**${label}: [\`${definition.path}#${definition.symbol}\`](${sourceLink(definition.path, definition.line)})**`,
     "",
     `${fence}ts`,
     definition.signature,
@@ -243,7 +246,7 @@ export const renderPage = (
 const INDEX_HEAD = [
   "# Model walkthroughs",
   "",
-  "These pages explain each maintained TLA model in everyday words.",
+  "These pages explain each maintained safety model in everyday words.",
   "Each page maps the model rules to the TypeScript code that supplies or",
   "writes the facts.",
   "",

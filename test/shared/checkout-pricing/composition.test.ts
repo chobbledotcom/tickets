@@ -8,8 +8,8 @@ import {
 } from "#shared/checkout-pricing.ts";
 import type { CheckoutIntent, ModifierSpec } from "#shared/payments.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
-import { exactShares } from "#test/shared/exact-shares.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
+import { exactShares } from "#test-utils/exact-money.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
 import { modifier } from "./fixtures.ts";
 

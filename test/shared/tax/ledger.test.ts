@@ -4,13 +4,12 @@ import * as v from "valibot";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { TAX_EVENTS, TAX_NODES } from "#shared/tax/machine-spec.ts";
 import type { TaxAssessment, TaxBasis, TaxPolicy } from "#shared/tax/types.ts";
-import { exactShares } from "#test/shared/exact-shares.ts";
-import { roundedRatio } from "#test/shared/rounded-ratio.ts";
 import {
   bases,
   SETTINGS,
   taxEvent,
 } from "#test/shared/tax/machine-spec/examples.ts";
+import { exactShares, roundedRatio } from "#test-utils/exact-money.ts";
 
 type TaxMachineEvent = (typeof TAX_EVENTS)[number];
 type TaxMachineState = Parameters<TaxMachineEvent["run"]>[0];

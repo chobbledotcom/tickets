@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { range, sum } from "#fp";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
-import { exactShares } from "./exact-shares.ts";
+import { exactShares } from "#test-utils/exact-money.ts";
 
 const expectSplit = (
   weights: number[],

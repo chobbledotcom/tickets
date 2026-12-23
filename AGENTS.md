@@ -879,12 +879,19 @@ automatic.
   Run `git fetch origin main` first for a current explicit base. Drift is a
   report, not a gate: paste it in the pull request
   description when the branch touches a machine spec
-- `deno task check:tla` — check maintained TLA registration, model/helper roles,
-  control declarations, and source-context boundaries without an ignore list
+- `deno task check:tla` — check maintained model registration, `.model`
+  specification bindings, model/helper roles, control declarations, symbolic
+  rule safety, and source-context boundaries without an ignore list
+- `deno task check:model-guides` — check that every maintained safety model has
+  a walkthrough with mapped rules, faults, and readable code anchors
+- `deno task model-guides` — generate the model walkthrough pages under
+  `docs-output/models/`
+- `deno task cpd:tla` — check maintained TLA files for duplicate token
+  sequences at a zero-percent threshold
 - `deno task verify:models` — check each registered model's initial safety and
-  unrestricted inductive step, then require a counterexample and trace for each
-  declared negative control. Devenv supplies pinned Apalache and Java. CI and
-  precommit use the same task. See the
+  unrestricted inductive step, require a counterexample and trace for each
+  declared negative control, and run the `Translator` conformance suite. Devenv
+  supplies pinned Apalache and Java. CI and precommit use the same task. See the
   [model verification guide](docs/model-verification.md) before you add or review
   a model. It defines the evidence boundaries and author procedure
 - `deno task check:effects` — hold the pure core to the effect table: a

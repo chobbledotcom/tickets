@@ -26,7 +26,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import {
-  expectStockChanges,
+  expectStepChanges,
   observedSteps,
 } from "#test-utils/observed-steps.ts";
 
@@ -183,7 +183,7 @@ const oneLead = { leads: [expectedClaim(2, 1, 1)], leadVersion: 2, rows: 1 };
 describeWithEnv("Kit reservation storage", { db: true }, () => {
   it("requires two leads per lamp for a kit but no leads for lamps alone", async () => {
     const lamps = [expectedClaim(1, 2, 1)];
-    await expectStockChanges(observeKitReservations, initial, [
+    await expectStepChanges(observeKitReservations, initial, [
       [["lead", 2, 1], "written", oneLead],
       [["kit", 1, 2], "refused"],
       [["lamp", 1, 2], "written", { lamps, lampVersion: 2, rows: 2 }],
@@ -212,7 +212,7 @@ describeWithEnv("Kit reservation storage", { db: true }, () => {
     };
     const returnedLamps = [...lamps, expectedClaim(1, 2, 4, true)];
     const returnedLeads = [...leads, expectedClaim(1, 4, 5, true)];
-    await expectStockChanges(observeKitReservations, initial, [
+    await expectStepChanges(observeKitReservations, initial, [
       [["lead", 2, 1], "written", oneLead],
       [["kit", 1, 2], "refused"],
       [["cancelLead", 2], "written", { leads: [releasedLead], leadVersion: 3 }],

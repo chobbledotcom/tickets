@@ -2,9 +2,14 @@ import * as v from "valibot";
 import type {
   ModelDataSource,
   TlaRecord,
-} from "#scripts/verify-models/data.ts";
-import type { ModelText } from "#scripts/verify-models/language.ts";
+} from "#scripts/verify-models/compiler/data.ts";
+import type { ModelText } from "#scripts/verify-models/compiler/language.ts";
 import { tlaScalar } from "#scripts/verify-models/scalars.ts";
+
+export type TraceMeanings = readonly (readonly [TlaRecord[string], string])[];
+export type TraceFields = Readonly<
+  Record<string, readonly [string, TraceMeanings?]>
+>;
 
 export const TRANSLATOR = "Translator";
 
@@ -79,6 +84,7 @@ export type VerificationModule = ModuleContext &
         readonly text: ModelText;
         readonly data: ModelDataSource;
         readonly controls: readonly [ModelControl, ...ModelControl[]];
+        readonly trace?: TraceFields;
       }
   );
 
@@ -93,6 +99,7 @@ type ControlDefinition<Name extends string> = {
 }[CheckPhase];
 
 export type ModelDeclaration<ControlName extends string> = {
+  readonly compiler: "finite" | "symbolic";
   readonly data: ControlName;
   readonly context: readonly string[];
   readonly controls: readonly [
@@ -100,6 +107,7 @@ export type ModelDeclaration<ControlName extends string> = {
     ...ControlDefinition<ControlName>[],
   ];
   readonly module: string;
+  readonly trace: TraceFields;
 };
 
 /** Review context is source code under the declared repository roots. */

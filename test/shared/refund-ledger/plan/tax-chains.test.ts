@@ -32,13 +32,13 @@ import { entryRevisionFor } from "#test/integration/server/ledger/helpers.ts";
 import {
   ATTENDEE,
   BOOKING_AT,
+  expectExactRefund,
   expectNoRefundLegs,
   postBooking,
   postProviderPayment,
   refundCashAmounts,
   sessionReference,
 } from "#test/shared/refund-ledger/helpers.ts";
-import { expectExactRefund } from "#test/shared/refund-ledger/inverses.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

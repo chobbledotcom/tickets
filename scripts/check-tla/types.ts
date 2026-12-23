@@ -239,3 +239,5 @@ export const expressionTypes = ({
     typeOf,
   };
 };
+
+export type ExpressionTypes = ReturnType<typeof expressionTypes>;

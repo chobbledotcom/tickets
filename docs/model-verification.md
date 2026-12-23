@@ -4,6 +4,21 @@ Use this guide when you add or review a model under `verification/`.
 A model checks a stated abstract system. It does not prove the whole application.
 Keep the claim, the source evidence, and the limits together in the review.
 
+## Where things live
+
+| Location | Role |
+| --- | --- |
+| `verification/*.model` | Controlled-English specifications for each maintained safety model. |
+| `verification/*.tla` | Thin TLA entry points (`Init`, `Safety`, `Next`) and shared `ModelRules.tla`. |
+| `scripts/verify-models/compiler/` | Shared `.model` parser, finite and symbolic compilers, and TLA emitter. |
+| `scripts/verify-models/runner/` | Apalache runner, pass cache, worker budget, and counterexample explanations. |
+| `scripts/verify-models/conformance/` | Independent `Translator` conformance examples, oracles, and mutants. |
+| `scripts/verify-models/fixtures/` | Shared isolated database and checkout helpers for model producers and tests. |
+| `scripts/verify-models/models/<name>/` | Per-model declaration, vocabulary bindings, rules, observations, and controls. |
+| `scripts/model-guides/` | Walkthrough generator and `check:model-guides` validator. |
+| `scripts/check-tla/` | Static checker for registration, `.model` bindings, and symbolic TypeScript rules. |
+| `test/scripts/verify-models/` | Compiler, runner, conformance, and per-model tests that mirror `scripts/verify-models/`. |
+
 ## Decide what needs a proof
 
 Start with a failure that a buyer or operator can suffer.
@@ -85,7 +100,7 @@ Invariant: Never lose a final payment
 
 Change `must not exceed` to `must equal` in the first rule.
 The model now rejects that gap even for a live subscription.
-The tests in `test/scripts/verify-models/subscriptions/english.test.ts` check this difference in the generated predicates.
+The tests in `test/scripts/verify-models/models/subscription-lifecycle/language.test.ts` check this difference in the generated predicates.
 
 ### Write a rule
 
@@ -111,7 +126,7 @@ The history invariant checks that no step lost an earlier failure.
 Keep expected results separate from the observations that supply the next state.
 Never omit an observation because it breaks the rule.
 
-The grammar in `scripts/verify-models/language.ts` uses exact phrases, not an interpreter for arbitrary English.
+The grammar in `scripts/verify-models/compiler/language.ts` uses exact phrases, not an interpreter for arbitrary English.
 Each model supplies a typed vocabulary. A slot selects one value from a finite list.
 For example, `must equal` selects equality for the two counts.
 Use a plain string for a fixed instruction. Use `phrase` for an instruction with slots.
@@ -124,7 +139,7 @@ The compiler rejects unknown, ambiguous, duplicate and absent rules.
 Each fault must select one registered producer with an independent trace pattern for the same phase.
 These checks precede the pass cache.
 
-To extend the vocabulary, define the phrase and its slots in the model's `-language.ts` file.
+To extend the vocabulary, define the phrase and its slots in the model's `language.ts` file.
 Connect its values to a guard, update or comparison.
 Keep observation joins and exact witness fields in TypeScript.
 Test a change of words against an independent reader of the emitted model.
@@ -161,7 +176,7 @@ The GitHub Pages build publishes the same pages at
 `deno task check:model-guides` fails when:
 
 - a guide names a rule or a declaration that no longer exists.
-- an executable section or a TLA rule has no step.
+- an executable section, a fault or a TLA rule has no step.
 - the fault list and the registered controls disagree.
 - a guide names a production file outside the model's review context.
 
@@ -343,7 +358,7 @@ For each control:
 
 Give each control at least one witness. Each witness lists the fields that must match in each state.
 An `initial` witness has one nonempty record. A `step` witness has two, in time order.
-For example, `[{ ledger: "booked", row: "none" }, { bookings: 2, safe: false }]` identifies a duplicate after cleanup.
+For example, `[{ ledger: "booked", row: "none" }, { bookings: 2, safe: false }]` identifies a duplicate after row loss.
 If more than one outcome exposes the fault, give each alternative a complete witness.
 
 A report that names a trace is not a trace. Reject an absent, empty, unreadable or unrelated trace.
@@ -388,7 +403,7 @@ The pull request and nightly workflows allow 45 minutes for each `model-checks` 
 The job can run several groups of checks. Each checker still has a 30-minute limit.
 A `model-plan` job lists the models from the registry for the pull request.
 The required `checks` job needs the static checks, the model plan, every model and the translator checks to pass.
-Each model job reads its runner from the Actions variable that `scripts/verify-models/runners.ts` names.
+Each model job reads its runner from the Actions variable that `scripts/verify-models/runner/runners.ts` names.
 When that variable is unset, the job runs on `ubuntu-latest`.
 A model that the file does not name uses `RUNNER_2`.
 `SubscriptionLifecycle` uses `RUNNER_8`. Compare the cost per check, not only the time per check.
@@ -477,22 +492,22 @@ Use these rules for names and values:
 
 ### Finite moves in TypeScript
 
-Read `refundMachine` in `scripts/verify-models/two-workers.ts`.
+Read `refundMachine` in `scripts/verify-models/models/two-workers/model.ts`.
 It uses the production claim decision, grant and settlement.
 The stored owner comes from the returned claim.
 Each run also has its own history.
 After a takeover, the old run can still return.
 If it can release the row, the new run stays active without a stored claim.
 
-`notificationMachine` in `scripts/verify-models/notification-flag-lease.ts`
+`notificationMachine` in `scripts/verify-models/models/notification-flag-lease/model.ts`
 runs the claim, restore and clear operations against an isolated database.
 It reads both flags after each write.
-One worker can return just the email. Another worker can then claim it.
-The model permits a combined return only when one worker holds both sides.
+One recovery can return just the email. Another recovery can then claim it.
+The model permits a combined return only when one recovery holds both sides.
 It assumes that the caller returns only sides that it still holds. It does not compare a separate caller identity.
 For the selected attendee, `restorePendingFlagStatement` tests only that the flag is zero, not who holds it.
 
-In `scripts/verify-models/finite.ts`, `domains` gives each field a non-empty list of values of one type.
+In `scripts/verify-models/compiler/finite.ts`, `domains` gives each field a non-empty list of values of one type.
 `initial` assigns one value from each domain. Use only declared fields and values throughout the machine.
 
 - Give each action at least one move. Two moves with the same guard give the checker two choices.
@@ -500,7 +515,7 @@ In `scripts/verify-models/finite.ts`, `domains` gives each field a non-empty lis
   An omitted field permits any value in its domain. The empty guard `when: {}` is invalid.
 - In `write`, name only the fields to change. `write: {}` preserves the whole state, for example on refusal.
 - Give `forbidden` at least one non-empty combination. No state can match all the fields of any one combination.
-  For example, `{ owner: "none", w1: "active" }` rules out an active first worker without a stored claim.
+  For example, `{ owner: "none", w1: "active" }` rules out an active first run without a stored claim.
 
 The translator writes the following operators into the data module:
 
@@ -513,15 +528,15 @@ The translator does not compute which states the model can reach.
 Apalache checks the initial assignment and preservation from any allowed state.
 The walkthrough includes the TypeScript declaration itself.
 The tests in `test/scripts/verify-models/` read the emitted choices independently.
-Keep a real database test for races. A worker label does not prove a lock.
+Keep a real database test for races. A run or recovery label does not prove a lock.
 A successful release does not prove that the provider sent the money once.
 
 ### Symbolic moves in TypeScript
 
-Read `scripts/verify-models/sealed-order-rules.ts` and
-`scripts/verify-models/subscriptions/lifecycle-rules.ts`.
+Read `scripts/verify-models/models/sealed-order/rules.ts` and
+`scripts/verify-models/models/subscription-lifecycle/rules.ts`.
 The producers supply observations, not an order of execution.
-The declarations in `scripts/verify-models/symbolic.ts` translate the laws into the same data module as the observations.
+The declarations in `scripts/verify-models/compiler/symbolic.ts` translate the laws into the same data module as the observations.
 The TLA entry points connect `Init`, `Safety` and `Next` to these rules.
 
 `machine` declares types, not bounds. Use `Str`, `Bool` or `Int` for each field.
@@ -645,7 +660,7 @@ A correct safety proof can use an incorrect translation.
 The translator needs its own required check, separate from the four application models.
 Use small examples with independent expected results. Keep the test readers independent of the emitter.
 Read the actual output, not the original rows or an index that the test reconstructs.
-`test/scripts/verify-models/symbolic.test.ts` compares emitted predicates with examples.
+`test/scripts/verify-models/compiler/symbolic.test.ts` compares emitted predicates with examples.
 The history tests check joins and deadlines in the application models.
 
 Give Apalache the actual generated modules. Check both directions: no extra result and no absent result.
@@ -682,15 +697,15 @@ Use these tests instead of a model that inspects one result at a time.
 | Largest remainder split | `test/shared/largest-remainder.test.ts` compares the allocator with exact arithmetic for selected inputs. |
 | Door scan | `test/features/admin/door-scan.test.ts` checks admissions, split rows and refusals. |
 | Modal focus and lifecycle | `test/ui/client/admin/modal-lifecycle.test.ts` explores reachable screens through the reducer. |
-| Hidden answers | `test/shared/evidence/hidden-answers.test.ts` checks stored answers and rollback. |
+| Hidden answers | `test/shared/db/questions/attendee-answers/hidden.test.ts` checks stored answers and rollback. |
 | Payment review, SumUp recovery and joint payment state | The machine tests in `test/shared/payment/` check real transitions. `test/test-utils/payment-seam.test.ts` checks the write guards. |
 | Square link expiry | `test/shared/db/prune/square-retention.test.ts` checks both orders of cleanup and a paid reply. |
-| Subscription checkout, renewals, cancellation and records | `test/shared/evidence/subscriptions/` checks production commands, invoice amounts, record identities and stored results. |
-| Attendee and shared group capacity | `test/shared/evidence/attendee-capacity.test.ts` and `test/shared/shared-group-capacity.test.ts` check admission, stored totals, refused batches and rollback. |
+| Subscription checkout, renewals, cancellation and records | `test/shared/subscriptions/` checks production commands, invoice amounts, record identities and stored results. |
+| Attendee and shared group capacity | `test/shared/db/attendees/capacity/booking-rules.test.ts` and `test/shared/group-capacity.test.ts` check admission, stored totals, refused batches and rollback. |
 | VAT and refund reversals | `test/shared/tax/ledger.test.ts` and `test/shared/refund-ledger/plan/` check tax transitions, signed amounts, reversals and replay. |
-| Service costs and invoices | `test/shared/db/attendees/servicing/service-cost-history.test.ts` checks correction plans with synthetic transfer IDs. `test/shared/db/attendees/balance.test.ts` and `test/shared/db/invoices.test.ts` check invoice writes. `test/shared/evidence/invoice-flow.test.ts` checks the invoice life cycle. |
-| Stock allocations, supply, kit reservations and catalogue impact | Direct tests check the stored effects of command sequences, including refusals. |
-| Stock item and location commands, kit and listing links, record extras | Direct tests compare the complete affected records and their identities. |
+| Service costs and invoices | `test/shared/db/attendees/servicing/service-cost-history.test.ts` checks correction plans with synthetic transfer IDs. `test/shared/db/attendees/balance.test.ts` and `test/shared/db/invoices.test.ts` check invoice writes. `test/shared/db/invoices/flow.test.ts` checks the invoice life cycle. |
+| Stock allocations, supply, kit reservations and catalogue impact | `test/shared/db/stock/allocation-evidence.test.ts`, `test/shared/db/stock/kit-reservation-evidence.test.ts`, `test/blackbox/stock/supply-evidence.test.ts`, and `test/shared/stock/catalogue-impact.test.ts` check stored effects and refusals. |
+| Stock item and location commands, kit and listing links, record extras | `test/shared/db/stock/item-commands.test.ts`, `location-commands.test.ts`, `kit-links.test.ts`, `listing-links.test.ts`, and `extras.test.ts` compare complete affected records and identities. |
 
 Do not infer a rule for every input or schedule from a set of direct examples.
 The stock command and link rules and the subscription rules belong with their callers.

@@ -2,7 +2,7 @@ import { it } from "@std/testing/bdd";
 import { MAX_STOCK_QUANTITY } from "#shared/stock/primitives.ts";
 import { observeSupply } from "#test/blackbox/stock/supply.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { expectStockChanges } from "#test-utils/observed-steps.ts";
+import { expectStepChanges } from "#test-utils/observed-steps.ts";
 
 const available = (quantity: number) => ({
   free: quantity,
@@ -29,7 +29,7 @@ describeWithEnv("Stock on hand and live holds", { db: true }, () => {
       const cara = { ...ada, heldFor: "Cara" };
       const full = held(0, ada);
       const free = available(quantity);
-      await expectStockChanges(observeSupply(quantity), free, [
+      await expectStepChanges(observeSupply(quantity), free, [
         [["claim", "Ada", quantity, "a"], "written", full],
         [["claim", "Ada", quantity, "a"], "replayed"],
         [["claim", "Ben", quantity, "a"], "idempotency_conflict"],
@@ -51,7 +51,7 @@ describeWithEnv("Stock on hand and live holds", { db: true }, () => {
     const ada = { heldFor: "Ada", quantity: 2, revision: 1 };
     const ben = { heldFor: "Ben", quantity: 1, revision: 1 };
     const shared = held(2, ada, ben);
-    await expectStockChanges(observeSupply(5), available(5), [
+    await expectStepChanges(observeSupply(5), available(5), [
       [["claim", "Ada", 2, "a"], "written", held(3, ada)],
       [["claim", "Ben", 1, "b"], "written", shared],
       [["claim", "Cara", 3, "c"], "hold_unavailable"],
@@ -65,7 +65,7 @@ describeWithEnv("Stock on hand and live holds", { db: true }, () => {
     const ada = { heldFor: "Ada", quantity: 999_999, revision: 1 };
     const ben = { heldFor: "Ben", quantity: 1, revision: 1 };
     const partial = held(1, ada);
-    await expectStockChanges(observeSupply(1_000_000), available(1_000_000), [
+    await expectStepChanges(observeSupply(1_000_000), available(1_000_000), [
       [["claim", "Ada", 999_999, "a"], "written", partial],
       [["claim", "Ben", 2, "b"], "hold_unavailable"],
       [["claim", "Ben", 1, "b"], "written", held(0, ada, ben)],
@@ -76,7 +76,7 @@ describeWithEnv("Stock on hand and live holds", { db: true }, () => {
   });
 
   it("refuses the first unit of an empty batch", async () => {
-    await expectStockChanges(observeSupply(0), available(0), [
+    await expectStepChanges(observeSupply(0), available(0), [
       [["claim", "Ada", 1, "a"], "hold_unavailable"],
     ]);
   });

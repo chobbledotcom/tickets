@@ -7,23 +7,20 @@ export const notificationFlagLease: GuideStory = {
   cast: [
     {
       meaning:
-        "A stored message debt. Zero means no stored debt. One means online and two means an admin added the attendee.",
+        "A stored message debt. Zero (clear) means no stored debt. One (online, red badge) means online checkout and two (admin, orange badge) means an admin added the attendee.",
       term: "flag",
     },
     {
       meaning:
-        "A worker holds the debt while the flag is zero. This is model memory, not a stored lock.",
+        "A recovery holds the debt while the flag is clear. This is model memory, not a stored lock.",
       term: "lease",
     },
   ],
   claim:
-    "One worker can restore the email and keep the webhook. Another worker can then take only the email.",
+    "One recovery can restore the email and keep the webhook. Another recovery can then take only the email.",
   limits: [
-    "One attendee starts with an admin email and an online webhook. The model checks one positive colour per side. Two worker labels represent recoveries.",
-    "The model assumes that each caller returns only the sides that it still holds. The restore step has no separate caller identity.",
-    "For this attendee, the database checks only that the flag is zero before a return. It does not check who holds the lease.",
-    "The model excludes a normal send that is already in flight when a recovery claims the same message.",
-    "The model assumes serial transactions, successful writes and truthful send results. It excludes forced sends, crashes and eventual delivery.",
+    "One attendee starts with an admin email and an online webhook. The model checks one positive colour per side, with two recovery labels.",
+    "For this attendee, the database checks only that the flag is clear before a return. It does not check which recovery holds the lease.",
   ],
   module: "NotificationFlagLease",
   steps: [
@@ -31,7 +28,7 @@ export const notificationFlagLease: GuideStory = {
       code: [
         {
           detail: "declaration",
-          path: "scripts/verify-models/notification-flag-lease.ts",
+          path: "scripts/verify-models/models/notification-flag-lease/model.ts",
           symbol: "notificationMachine",
         },
       ],

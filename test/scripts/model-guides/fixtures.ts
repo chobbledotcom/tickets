@@ -3,7 +3,7 @@ import type { GuideAccess } from "#scripts/model-guides/access.ts";
 import { findModelGuideIssues } from "#scripts/model-guides/check.ts";
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 import type { VerificationModule } from "#scripts/verify-models/spec.ts";
-import { sampleModelText } from "#test/scripts/verify-models/sample-model.ts";
+import { sampleModelText } from "#test/scripts/verify-models/support/sample-model.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { thrownError } from "#test-utils/errors.ts";
 
@@ -203,7 +203,7 @@ export const withFirstStep = (
 /** The rendered anchor counts and the message from a failing render. */
 export const renderSummary = (page: string, run: () => unknown): string =>
   [
-    `code=${page.match(/Production code:/g)?.length}`,
+    `code=${page.match(/(?:Production|Model) code:/g)?.length}`,
     `rules=${page.match(/Model rule:/g)?.length}`,
     thrownError(run).message,
   ].join("\n");

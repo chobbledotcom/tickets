@@ -199,14 +199,6 @@ exact integer calculations. It also checks changes to charges, policy changes an
 The [refund tests](test/shared/refund-ledger/plan/) check reversals and replay.
 These examples do not establish legal tax compliance.
 
-For model authors and reviewers, the
-[model verification guide](docs/model-verification.md) explains the commands,
-focused exemplars, evidence boundaries, and limits of advisory code grades.
-The
-[model walkthroughs](https://chobbledotcom.github.io/tickets/models/) explain
-each model in everyday words and map its rules to the production TypeScript
-code.
-
 ### Check-in
 
 - Each ticket gets a unique URL (`/t/:token`) with a QR code
@@ -736,8 +728,22 @@ deno task restore <backup.zip> # Restore the database at DB_URL from a local bac
 deno task snapshot --out <path.sqlite> # Copy the complete remote database to a local SQLite file
 deno task migrate:turso   # Copy a remote database into a new Turso database
 deno task rotate:db-key   # Replace one built site's database key through Turso or Bunny, wait a minute, then send the new key to the site
+deno task check:tla       # Check model registration, .model bindings, symbolic rules, and context paths
+deno task check:model-guides # Check that every maintained safety model has a current walkthrough
+deno task model-guides    # Generate the model walkthrough pages under docs-output/models/
+deno task cpd:tla         # Check maintained TLA files for duplicate token sequences
+deno task verify:models   # Run Apalache safety proofs, negative controls, and Translator conformance checks
 deno task precommit      # All checks (typecheck, lint, cpd, build:edge, test:coverage)
 ```
+
+### Safety models
+
+Controlled-English specifications in `verification/*.model` state the maintained
+safety rules. TypeScript bindings compile those rules for Apalache. The
+[model verification guide](docs/model-verification.md) explains the commands,
+the `Translator` check, evidence boundaries, and code grade limits. The
+[model walkthroughs](https://chobbledotcom.github.io/tickets/models/) explain
+each safety model in everyday words and link its rules to code.
 
 ### Database key rotation
 

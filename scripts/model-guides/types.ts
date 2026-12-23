@@ -1,4 +1,4 @@
-import type { ModelText } from "#scripts/verify-models/language.ts";
+import type { ModelText } from "#scripts/verify-models/compiler/language.ts";
 
 /** One production declaration that supplies or writes the facts of a step. */
 export type CodeAnchor = {

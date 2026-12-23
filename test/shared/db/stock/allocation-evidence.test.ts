@@ -27,7 +27,7 @@ import {
 } from "#test/shared/db/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
-  expectStockChanges,
+  expectStepChanges,
   observedSteps,
 } from "#test-utils/observed-steps.ts";
 import { runWrite } from "#test-utils/raw-db.ts";
@@ -123,7 +123,7 @@ describeWithEnv("Unit reservation storage", { db: true }, () => {
     const released = expectedClaim(1, 1, 1, true);
     const second = expectedClaim(2, 1, 3);
     const returned = expectedClaim(2, 1, 3, true);
-    await expectStockChanges(observeAllocations, initial, [
+    await expectStepChanges(observeAllocations, initial, [
       [["reserve", 1], "written", { claims: [first], revision: 2, rows: 1 }],
       [["reserve", 2], "refused"],
       [["cancel", 2], "refused"],
@@ -144,7 +144,7 @@ describeWithEnv("Unit reservation storage", { db: true }, () => {
 
   it("allows the first booking to change when only the second reserved the unit", async () => {
     const claims = [expectedClaim(2, 1, 1)];
-    await expectStockChanges(observeAllocations, initial, [
+    await expectStepChanges(observeAllocations, initial, [
       [["reserve", 2], "written", { claims, revision: 2, rows: 1 }],
       [["reserve", 1], "refused"],
       [["cancel", 1], "refused"],

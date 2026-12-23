@@ -1,6 +1,6 @@
 # Proof preservation audit
 
-Compare the models at `76808d05d` with the tests and specifications in this branch.
+Compare the models at `76808d05d` with the current tests and specifications.
 The five sections cover 30 retired models. They also account for the three shared helpers.
 Each entry names the observations, actions, limits and former controls.
 A control name identifies the fault, not a claim that the new test still runs the old injector.
@@ -15,6 +15,8 @@ The [verification standard](model-verification.md) gives the requirements for ne
 
 ## Changes to the four active models
 
+Each active model compiles from a controlled-English specification under `verification/*.model`, backed by the `Translator` conformance suite.
+
 - `SealedOrder` keeps the cumulative ticket and refund counts after either temporary record goes.
   The callback examples use Stripe fixtures. `DeliveryStep` uses those observations with either provider clock.
   Only the retention observations also cover Square. The model does not establish Square callback behaviour.
@@ -23,10 +25,10 @@ The [verification standard](model-verification.md) gives the requirements for ne
 - `TwoWorkers` uses two slots for concurrent refund runs. A completed slot can start again while a displaced run retains its old claim.
   `claimAttendeeRows` in `src/shared/db/payment-claim/take.ts` allocates a new command id on each call.
   The model compares distinct identities, not UUID generation. The same live invocation cannot acquire a second claim under its own id.
-  `test/scripts/verify-models/two-workers.test.ts` checks repeated acquisition and the command, time and phase separately.
+  `test/scripts/verify-models/models/two-workers/model.test.ts` checks repeated acquisition and the command, time and phase separately.
 - `NotificationFlagLease` checks real writes for email colour 2 and webhook colour 1.
-  `test/scripts/verify-models/notification-flag-lease.test.ts` checks claims, returns and accepted sends.
-  The two workers can hold different sides. The model permits a combined return only for one holder.
+  `test/scripts/verify-models/models/notification-flag-lease/model.test.ts` checks claims, returns and accepted sends.
+  The two recoveries can hold different sides. The model permits a combined return only for one holder.
   It assumes that the caller returns only sides that it still holds. The restore action has no separate caller identity.
   For the selected attendee, `restorePendingFlagStatement` tests only that the flag is zero. It does not check ownership.
 
@@ -132,15 +134,15 @@ The initial state had no path to `orphaned`.
 
 **Redundant for sealed orders.** `SealedOrder` checks the compatible pairs through `settlePaymentCallback` for one 600-pence Stripe ticket.
 A final success requires a live owner. No valid final success pairs with `unrecorded` or `orphaned`.
-`observeDeliveries` in `scripts/verify-models/sealed-order-deliveries.ts` covers 30 compatible sources.
+`observeDeliveries` in `scripts/verify-models/models/sealed-order/deliveries.ts` covers 30 compatible sources.
 It includes a price rise to 900 pence, the exact hold limit and one millisecond past it.
 `deliveryCoverage` and `deliveryLaw` check the alternatives and their effects.
 `wholeOrder` and `orderSafety` relate the sale to its history across reservation, release, settlement, row loss and attendee deletion.
 It assumes an atomic sale. `test/shared/db/processed-payments/staleness.test.ts` checks actual stale cleanup.
 
 **Different refund boundary.** The former `SealedOrder` action `StartRefund` took `reserved` to `refund_pending`. It did not belong to `BookingReplay`.
-`observeRefunds` in `scripts/verify-models/sealed-order-replay.ts` observes four callbacks on one failed checkout.
-`test/scripts/verify-models/sealed-order.test.ts` checks the results:
+`observeRefunds` in `scripts/verify-models/models/sealed-order/refunds.ts` observes four callbacks on one failed checkout.
+`test/scripts/verify-models/models/sealed-order/model.test.ts` checks the results:
 
 1. The first refusal takes `none` to `refund_pending` with a held claim.
 2. After cleanup removes the order, another refusal leaves that claim intact.
@@ -157,36 +159,36 @@ A deleted listing leaves no ticket to recreate. The handler records a terminal r
 
 Controls `a duplicate booking` and `a refund after temporary-row deletion` — **strengthened**.
 `observeFaultyReplay` adds a place or requests a refund before readback.
-`test/scripts/verify-models/sealed-order-control-history.test.ts` checks both effects on a live sale without its temporary row.
+`test/scripts/verify-models/models/sealed-order/control-history.test.ts` checks both effects on a live sale without its temporary row.
 The legacy webhook tests count tickets and refund calls independently.
 
 ## Subscriptions
 
-Test paths below start at `test/shared/evidence/subscriptions/`, except for the active lifecycle model.
-`withSubscriptionDb` uses a local copy of the production schema.
+Test paths below start at `test/shared/subscriptions/`, except for the active lifecycle model.
+`withModelDb` uses a local copy of the production schema.
 The examples assume truthful Stripe replies and atomic database commits.
 They do not prove network behaviour, all concurrent orders or eventual retries.
 
 ### SubscriptionRules and the lifecycle boundary
 
 **Preserved.** The helper had no state, actions or controls.
-`test/shared/evidence/fixtures/subscriptions/records-facts.ts` classifies all eight words independently of the production machine.
+`records/facts.ts` classifies all eight words independently of the production machine.
 Only `canceled` and `incomplete_expired` mean an end.
-`assertScenario` in `records.test.ts` checks the classification against the actual guards.
+`assertScenario` in `records/records.test.ts` checks the classification against the actual guards.
 
 **Strengthened.** The old `MoveLaw` inspected every observation, even if its start broke `StateSafe`.
 `CommandStep` now requires the same start.
-`test/scripts/verify-models/subscriptions/lifecycle.test.ts` enumerates both commands, three replies, both sets of eight statuses and three paid/recorded pairs.
+`test/scripts/verify-models/models/subscription-lifecycle/model.test.ts` enumerates both commands, three replies, both sets of eight statuses and three paid/recorded pairs.
 It checks the positions and inputs of all 1,152 observations.
 Of these, 264 start with an ended row that disagrees with the provider or lacks a payment. The safety premise excludes those starts.
 `expectedMove` and `expectedOutcome` check every call count, both statuses, ledger counts and the exact answer without a state guard.
-`lifecycleTrace` tests both command orders across an invoice refusal on one row.
+`observeLifecycleHistory` tests both command orders across an invoice refusal on one row.
 The active model retains the separate claim about successive provider changes and commands.
 
 ### SubscriptionCancellation
 
-`cancellation-owner.test.ts` checks `Coverage` by identity for 28 owner calls and 384 guarded writes.
-`cancellation.test.ts` checks 39 deliveries across 31 checkout cases.
+`cancellation/owner.test.ts` checks `Coverage` by identity for 28 owner calls and 384 guarded writes.
+`cancellation/checkout.test.ts` checks 39 deliveries across 31 checkout cases.
 `OwnerStep`, `WriteStep` and `CheckoutStep` selected complete observations.
 The producer, not the order of those selections, carried the database across deliveries.
 The tests check each result:
@@ -209,14 +211,14 @@ The tests check each result:
 **Preserved.** The tests check the original answers, provider calls, invoice groups and rows, not copies with a fault added after the read.
 The names below identify former controls. These tests do not claim a checker trace.
 
-- `cancellation-owner.test.ts` and `cancellation-checkout.ts`: `cancellation sent to another subscription`, `owner fallback read sent to another subscription`, `owner invoice read sent to another subscription`, `failed checkout fallback read sent to another subscription`.
-- `cancellation-owner.test.ts`: `cancelled answer on a live row`, `local end without final returned money`, `zero-renewal cancellation bypasses booking identity`, `ended status overwritten by a stale live write`.
-- `cancellation.test.ts`: `refund before confirmed external end`, `anchorless retry lost its retained plan`, `duplicate failed checkout refund on replay`, `false local refund completion`.
-- `cancellation-owner.test.ts` checks the exact owner list and the result of `owner-final`: `missing owner cancellation evidence`.
+- `cancellation/owner.test.ts` and `cancellation/checkout.test.ts`: `cancellation sent to another subscription`, `owner fallback read sent to another subscription`, `owner invoice read sent to another subscription`, `failed checkout fallback read sent to another subscription`.
+- `cancellation/owner.test.ts`: `cancelled answer on a live row`, `local end without final returned money`, `zero-renewal cancellation bypasses booking identity`, `ended status overwritten by a stale live write`.
+- `cancellation/checkout.test.ts`: `refund before confirmed external end`, `anchorless retry lost its retained plan`, `duplicate failed checkout refund on replay`, `false local refund completion`.
+- `cancellation/owner.test.ts` checks the exact owner list and the result of `owner-final`: `missing owner cancellation evidence`.
 
 ### SubscriptionCheckout
 
-`checkout.test.ts` checks `IdentityCoverage` and `Coverage` with explicit case and row identities.
+`checkout/flow.test.ts` checks `IdentityCoverage` and `Coverage` with explicit case and row identities.
 The three steps inspected separate results. None consumed the previous selection.
 
 - `AdmissionStep` and `AdmissionLaw`: ten shapes across Stripe, Square, SumUp and no provider.
@@ -233,10 +235,10 @@ The three steps inspected separate results. None consumed the previous selection
 **Theatrical.** The producer invented `request_N` for `request /= session`.
 The replacement checks the actual session read and returned id instead.
 
-**Preserved.** The provider and shape lists in `checkout.test.ts` catch `missing-refused-outcome` and `unsupported-order-admitted`.
+**Preserved.** The provider and shape lists in `checkout/flow.test.ts` catch `missing-refused-outcome` and `unsupported-order-admitted`.
 
-**Strengthened.** `checkout-boundaries.test.ts` varies the provider reply, with a different amount, invoice, subscription or listing.
-`checkout.test.ts` checks the requests and the stored plan fields on every clean example.
+**Strengthened.** `checkout/boundaries.test.ts` varies the provider reply, with a different amount, invoice, subscription or listing.
+`checkout/flow.test.ts` checks the requests and the stored plan fields on every clean example.
 
 - Request lines: `extra-recurring-line`, `wrong-recurring-quantity`, `wrong-recurring-interval`, `wrong-recurring-amount`, `wrong-recurring-time`, `wrong-request-listing`.
 - First charge: `missing-one-time-line`, `wrong-initial-amount`, `wrong-initial-quantity`, `wrong-ordinary-initial-line`, `wrong-subscribed-initial-line`.
@@ -245,7 +247,7 @@ The replacement checks the actual session read and returned id instead.
 
 ### SubscriptionRecords
 
-`records.test.ts` checks `OperationCoverage` across eight operations, eight statuses plus ordinary rows, and quantities 0, 1 and 3.
+`records/records.test.ts` checks `OperationCoverage` across eight operations, eight statuses plus ordinary rows, and quantities 0, 1 and 3.
 Two extra cases give 218 attempts on two people and three offers.
 `OperationStep` and `ProjectionStep` shared only a verdict.
 
@@ -258,14 +260,14 @@ Two extra cases give 218 attempts on two people and three offers.
   A live row after an admitted delete preview blocks the writer.
   A late merge fault must undo the person, row and ledger writes.
   Validation must precede apply. The test assumes the same diff and choice in both calls.
-- `projectionFacts` checks `ProjectionCoverage` and `ProjectionLaw` against 24 dated rows across three intervals.
-  List and single reads must agree. Two rows share a provider id.
+- `projectionFacts` checks `ProjectionCoverage` and `ProjectionLaw` against 25 dated rows across three intervals.
+  List and single reads must agree. Three rows share a provider id.
   Both reads must reject each of four absent or invalid interval and status values.
 
 **Preserved.** The exact operation list, delete preview and ordered projection catch `missing-required-record-domain`, `delete-race-without-admitted-preview` and `duplicate-projected-booking`.
 A separate SQL example adds a distinct row with the same provider id, not a duplicate of the same row id.
 
-**Strengthened.** `records.test.ts` checks complete snapshots on refusal and the actual writes on success.
+**Strengthened.** `records/records.test.ts` checks complete snapshots on refusal and the actual writes on success.
 These assertions cover the former faults:
 
 - Refusals: `lost-live-plan-delete`, `lost-live-plan-merge`, `lost-live-plan-remove`, `partial-refusal`, `partial-refusal-money`.
@@ -274,13 +276,13 @@ These assertions cover the former faults:
 
 ### SubscriptionRenewals
 
-`renewals.test.ts` covers 21 scenarios, 25 attempts and 129 invoice observations, not all possible invoice histories.
+`renewals/renewals.test.ts` covers 21 scenarios, 25 attempts and 129 invoice observations, not all possible invoice histories.
 `InspectPass` carried the status and pass index, not ledger state.
 The tests compare the first commit with the next snapshot and the actual prior legs for all four two-pass cases.
 These cover exact replay, a changed amount, a retry after rollback and a final owner cancel.
 
 - `Coverage`, `ReadCoverage` and `InspectReads`: each input attempt needs one result and one read of its own subscription, even on refusal.
-- `AttemptSafe` and `LegsSafe`: `assertRenewals` in `renewal-laws.ts` checks `recordObserved` and the final owner call.
+- `AttemptSafe` and `LegsSafe`: `assertRenewals` in `renewals/laws.ts` checks `recordObserved` and the final owner call.
   Only positive home invoices after checkout post. Examples include manual, update, threshold and unknown reasons.
   Cash must equal sale plus VAT. Each positive role needs one exact leg with its accounts, group, reference and paid time.
   The 100-invoice case requires 100 groups and 300 references. Older invoices lie outside this test.
@@ -292,14 +294,14 @@ These cover exact replay, a changed amount, a retry after rollback and a final o
   Three failed checkout deliveries retain one zero-place row and the original charge through refusal, refund and replay.
   These are component calls, not HTTP delivery tests.
 
-**Preserved.** `renewals.test.ts` checks the input and read lists, literal ledger examples, arithmetic and both journeys:
+**Preserved.** `renewals/renewals.test.ts` checks the input and read lists, literal ledger examples, arithmetic and both journeys:
 
 - `missing-renewal-scenario`, `missing-renewal-attempt`, `missing-renewal-currency`, `missing-renewal-arithmetic`.
 - `duplicate-provider-read`, `missing-provider-read`, `wrong-renewal-subscription-read`.
 - `foreign-renewal-currency-accepted`, `replaced-booking-accepted`, `partial-renewal-status-commit`, `wrong-exact-renewal-tax`.
 - `rewritten-joined-plan`, `wrong-joined-trial-time`, `broken-failed-checkout-identity-join`.
 
-**Strengthened.** `renewal-boundaries.test.ts` checks a refused invoice read after a successful payment. The prior payment and live status must survive.
+**Strengthened.** `renewals/boundaries.test.ts` checks a refused invoice read after a successful payment. The prior payment and live status must survive.
 `assertRenewals` checks actual leg counts, accounts, times, cash and VAT against the invoice inputs.
 This covers `wrong-renewal-attendee`, `wrong-renewal-listing`, `wrong-renewal-paid-time`, `wrong-renewal-cash`, `duplicate-renewal-cash-leg` and `corrupt-stored-renewal-vat`.
 
@@ -308,7 +310,7 @@ Direct assertions cannot erase an earlier failure. The tests do not reproduce th
 
 ## Prices, tax and ledger records
 
-All test paths in this section start at `test/shared/`.
+Test paths in this section start at `test/shared/` unless they start with `test/`.
 The former producers and their tests had the same base names under `scripts/verify-models/` and `test/scripts/verify-models/`.
 The checks below target the production calls, not the text of the former fact tables.
 Pauses, proof flags and checks for absent control victims are redundant without those tables.
@@ -340,7 +342,7 @@ Deposits cover zero, fixed, per-ticket, 10% and 101% requests. These examples as
 
 **Strengthened for the selected splits.** `largest-remainder.test.ts` retains all 13 production examples, even the `-0.5` amount outside the 12 integer cases.
 They include zero amounts or weights, fractional weights, deposits, tax and a product beyond safe integer precision.
-`expectSplit` checks the total and caps. `exact-shares.ts` uses integer division and ranks eligible parts by exact remainder, priority and index.
+`expectSplit` checks the total and caps. `test/test-utils/exact-money.ts` uses integer division and ranks eligible parts by exact remainder, priority and index.
 `expectEighths` checks every ordered triple of non-negative weights with sum eight for amounts zero through nine.
 The arbitrary award order is redundant for this deterministic function. These tests do not prove all ties. Issue [#3644](https://github.com/chobbledotcom/tickets/issues/3644) covers unequal floors for `[1, 4, 1]` and amount four.
 
@@ -362,7 +364,7 @@ Review is a subset of unrecorded here. The old `ReferencePartition` gave each in
 The examples assume that the provider returned the named references, not that concurrent requests cannot overlap.
 
 - `an operator-money reversal` — strengthened. `partial.test.ts` checks both settled and part-paid groups, the complete account before and after, and no error fallback.
-- `a non-inverse refund leg` — strengthened. `refund-ledger/inverses.ts` checks the amount and both ends on plans and stored transfers. `ledger/reverse.test.ts` rejects wrong amounts and directions.
+- `a non-inverse refund leg` — strengthened. `refund-ledger/helpers.ts` checks the amount and both ends on plans and stored transfers. `ledger/reverse.test.ts` rejects wrong amounts and directions.
 - `an unpaired refund leg` — strengthened. `expectExactRefund` requires one refund reference per original and the correct physical group. `tax-chains.test.ts` checks two corrections and an incomplete reversal.
 - `a double refund record` — strengthened. The mixed ledger yields an empty replay plan. Reverse reference order leaves all transfers intact. Tax replay adds no assessment.
 
@@ -404,7 +406,7 @@ It also checks one and the largest safe integer. The plans assume valid amounts 
 `invoice-flow.ts` tested both invoice numbers for each of the 15 possible pairs of statuses with at most one open invoice.
 `AttemptStep` matched both statuses. Each refusal had to preserve both rows. A draft needed a free number and a current positive balance.
 
-**Preserved.** `test/shared/evidence/invoice-flow.test.ts` checks the production writes on the same domain, with real balances of zero, one and two pence.
+**Preserved.** `db/invoices/flow.test.ts` checks the production writes on the same domain, with real balances of zero, one and two pence.
 It checks each response and both stored results directly. A database error fails the test. It does not count as a refusal.
 Settlement targets the open invoice for the customer, not a number of the operator’s choice.
 Cancellation of an absent number must fail. If neither invoice is open, settlement must change no rows.
@@ -425,7 +427,7 @@ These cases do not prove all amounts or concurrent schedules.
 
 ### AttendeeCapacity
 
-- **Strengthened.** `test/shared/evidence/attendee-capacity.test.ts` checks two undated listings with limits 3 and 2. `customerEdit` tries each `lineStatementFor` write alone, rolls it back, then runs `buildAttendeeEditBatch`. The tests compare affected rows and guard choices with each expected commit or refusal. They check exact holds, package paths, row identities, place totals and ticket counts. This covers `NoOverfill`, `NoPartialCommit`, `RefusalKeepsRows`, `CommittedHoldsLine` and `PreserveOnlyCommits` for those edits. Cases include a zero-place row, an inactive listing and a removal before an increase and a failed insert.
+- **Strengthened.** `test/shared/db/attendees/capacity/booking-rules.test.ts` checks two undated listings with limits 3 and 2. `customerEdit` tries each `lineStatementFor` write alone, rolls it back, then runs `buildAttendeeEditBatch`. The tests compare affected rows and guard choices with each expected commit or refusal. They check exact holds, package paths, row identities, place totals and ticket counts. This covers `NoOverfill`, `NoPartialCommit`, `RefusalKeepsRows`, `CommittedHoldsLine` and `PreserveOnlyCommits` for those edits. Cases include a zero-place row, an inactive listing and a removal before an increase and a failed insert.
 - **Strengthened.** `serviceEdit` calls `updateServicingEvent`. Each test pairs its result with the database before and after the batch. This replaces `ServiceCoverage` and `ServiceEditOK` without a join by name. A save must replace the encrypted details and set the requested name, date and holds. Release can leave no holds. A rival can change the date, holds or whole event after preflight. It can also save identical details, change and restore them, delete the event or take places. Refusal must keep the rival's result. A stale save takes priority over a capacity loss.
 - **Preserved controls.** `removeCustomerLines` with the service rule gives a customer the service exception and exposes the lost last line (`emptyCustomerData`). The default `applyAttendeeAtomicEdit` must return `no_lines`. `releaseWithDetachedGuard` runs the real guard before a rival changes and restores the event (`earlyGuardData`). The stale release then erases both holds. The intact batch must refuse the same release despite equal visible revisions.
 - **Strengthened controls.** The package insert test refuses four places against three (`overfillInsertData`). The two-insert test checks both the refusal and the absence of a partial commit (`partialCommitData`). The `capacity` case checks that no earlier service insert survives (`lostRollbackData`). The release test checks the stored date and the date that staff read (`lostServiceDateData`). A trigger also forces a separate insert error after the first write.
@@ -433,9 +435,9 @@ These cases do not prove all amounts or concurrent schedules.
 
 ### SharedGroupCapacity
 
-- **Strengthened.** `test/shared/shared-group-capacity.test.ts` crosses absent limits, 0–5, 10 and the largest safe integer. `sharedGroupCapacity` and `sharedGroupRemaining` must ignore tighter groups that only one listing uses. `test/shared/group-capacity.test.ts` also checks no common group and different minima across several shared groups. An absent free count need not mean a missing date.
+- **Strengthened.** `test/shared/group-capacity.test.ts` crosses absent limits, 0–5, 10 and the largest safe integer. `sharedGroupCapacity` and `sharedGroupRemaining` must ignore tighter groups that only one listing uses. It also checks no common group and different minima across several shared groups. An absent free count need not mean a missing date.
 - **Strengthened controls.** `ticketsThatFitInPool` must equal exact integer division by two, not just avoid overfill (`overfillCapacityData`). `parentAndChildFitGroup` must refuse either known limit below two, even without a free count (`dateLessSoldOutPairData`). The zero limit here describes a map entry. The database supplies only positive caps.
-- **Theatrical as a sale.** `SellStep` started at zero sales and required two free places before it subtracted two. Five places permitted at most two pairs. A missing count gave it zero. It never called a sale operation. `shared places at the SQL boundary` in `test/shared/evidence/attendee-capacity.test.ts` checks real two-line inserts at limits 1–3. It checks both group balances after success or rollback. This does not cover arbitrary child choices or concurrent sales.
+- **Theatrical as a sale.** `SellStep` started at zero sales and required two free places before it subtracted two. Five places permitted at most two pairs. A missing count gave it zero. It never called a sale operation. `shared places at the SQL boundary` in `test/shared/db/attendees/capacity/booking-rules.test.ts` checks real two-line inserts at limits 1–3. It checks both group balances after success or rollback. This does not cover arbitrary child choices or concurrent sales.
 
 ### DoorScan
 
@@ -445,7 +447,7 @@ These cases do not prove all amounts or concurrent schedules.
 
 ### HiddenAnswers
 
-- **Strengthened.** `test/shared/evidence/hidden-answers.test.ts` covers one line and one question. The model starts with two tickets and Amy in both tables for the second ticket. Quantities 1–2, current text absent/Amy/Ben and original text absent/Amy give 12 states. Three snapshots give 36 delete cases. `seedTicketAnswers` reads both scopes with `sealedLineAnswersPart` and `openBookedLineAnswers`. It runs `countHiddenLineAnswers` and `deleteHiddenLineAnswers`. The tests check the count, both scopes, exact text, string IDs and delete counts. They try stale snapshots first, then a match and a repeat. Ticket zero must survive. A fault on the second delete must restore the original.
+- **Strengthened.** `test/shared/db/questions/attendee-answers/hidden.test.ts` covers one line and one question. The model starts with two tickets and Amy in both tables for the second ticket. Quantities 1–2, current text absent/Amy/Ben and original text absent/Amy give 12 states. Three snapshots give 36 delete cases. `seedTicketAnswers` reads both scopes with `sealedLineAnswersPart` and `openBookedLineAnswers`. It runs `countHiddenLineAnswers` and `deleteHiddenLineAnswers`. The tests check the count, both scopes, exact text, string IDs and delete counts. They try stale snapshots first, then a match and a repeat. Ticket zero must survive. A fault on the second delete must restore the original.
 - **Preserved actions and controls.** `test/blackbox/bookings/attendee-warnings.test.ts` lowers then raises quantity before confirmation (`bookedDeleteData`). Another admin restores the ticket, edits the answer and hides it again (`staleSnapshotDeleteData`). `test/blackbox/answers/cleared-hidden.test.ts` clears the answer before the quantity falls (`missedHiddenWarningData`). `specs/attendees/warnings-about-a-booking.feature` checks restoration before and after deletion.
 - **Redundant.** `ObserveWarning` and `ConfirmDelete` chose from the same finite states and permitted any snapshot. The quantity and edit actions assumed their effects. The SQL checks cover that whole product, not arbitrary transaction schedules. A snapshot identifies the current text, not the history of edits.
 
@@ -468,19 +470,19 @@ They did not execute new commands at those joins.
 Each law checked one observation and its source or result, not the whole path to it.
 The tests check each observation directly. They do not prove induction over new histories, locks or eventual progress.
 
-`test/shared/evidence/stock-command-evidence.ts` and `test/test-utils/observed-steps.ts` supply two checks:
+`test/shared/db/stock/command-helpers.ts` and `test/test-utils/observed-steps.ts` supply two checks:
 
 - `expectCommand` replaces `StockCommandRules`. Independent move tables specify the legal sources and target of each event.
   An absent row takes precedence over a stale page. A stale page takes precedence over an illegal move.
   Only retired rows can go. Saves, moves and events advance the revision once. Deletion leaves revision zero.
   A refusal must keep the whole observed record. Each test also checks the set of cases with multiplicity.
-- `expectStockChanges` checks a fixed start, each verdict and each subsequent snapshot against explicit changes.
+- `expectStepChanges` checks a fixed start, each verdict and each subsequent snapshot against explicit changes.
   A refusal permits no change. An earlier failure cannot disappear after a later success.
   This replaces the failure flags and idle steps, not the production transactions.
 
 ### StockItemCommands
 
-`test/shared/evidence/stock-item-commands.test.ts` checks 193 cases from `observeItemCommands`.
+`test/shared/db/stock/item-commands.test.ts` checks 193 cases from `observeItemCommands`.
 A new item starts available without a link. Seven physical statuses exclude the separate availability label `reserved`.
 Each status faces nine events, save and move on current and old pages, plus delete and attach.
 Four statuses also face retirement, attach and detach with a link. A deleted item faces all commands except detach.
@@ -495,7 +497,7 @@ Only available, damaged and maintenance items can move to the second open site. 
 
 ### StockLocationCommands
 
-`test/shared/evidence/stock-location-commands.test.ts` checks 157 cases from `observeLocationCommands`.
+`test/shared/db/stock/location-commands.test.ts` checks 157 cases from `observeLocationCommands`.
 A new location starts active and empty. Five statuses cover five events, 13 legal moves, save and delete.
 The matrix includes old pages, a deleted location and one child in each non-retired status.
 `stockLocationWrites` can add or move a child into a live parent. Child removal and stock changes keep the parent revision.
@@ -510,7 +512,7 @@ The matrix includes old pages, a deleted location and one child in each non-reti
 
 ### StockKitLinks
 
-`test/shared/evidence/stock-kit-links.test.ts` checks `observeKitLinks` with bulk A and B, unit C and six initially empty directed pairs.
+`test/shared/db/stock/kit-links.test.ts` checks `observeKitLinks` with bulk A and B, unit C and six initially empty directed pairs.
 Both link tests replace `StockLinkRules` with exact endpoint states and revisions after each command.
 They cover bulk, unit, retired and absent items. Only the target can change. A multi-unit requirement prevents a switch to unit.
 Each link has one or two units. The fixtures assume current revisions and no bookings.
@@ -524,7 +526,7 @@ Each link has one or two units. The fixtures assume current revisions and no boo
 
 ### StockListingLinks
 
-`test/shared/evidence/stock-listing-links.test.ts` checks `observeLinks` with bulk A, unit B, two listings X and Y and four initially empty pairs.
+`test/shared/db/stock/listing-links.test.ts` checks `observeLinks` with bulk A, unit B, two listings X and Y and four initially empty pairs.
 `itemListingLinks` must detect a duplicate before a unit quantity error. Update and detach require the exact pair.
 `performListingDelete` needs a live listing and no links to it. A link to the other listing does not block deletion.
 
@@ -572,7 +574,7 @@ The former join ignored dates, keys and revisions. The test also checks replay a
 
 ### StockCatalogueImpact
 
-`test/shared/stock-catalogue-impact.test.ts` calls `reviewImpact` for kit 1 and lamp 2.
+`test/shared/stock/catalogue-impact.test.ts` calls `reviewImpact` for kit 1 and lamp 2.
 The twelve original cases assume complete input rows in stable order. The sample changes three lamps to six across two bookings.
 `changedAssignment` requires a new review when only the assigned quantity changes.
 The last sample name did not affect the next decision. `test/blackbox/stock/impact-api.test.ts` separately checks real edits after a new booking and concurrent changes.
@@ -583,7 +585,7 @@ The last sample name did not affect the next decision. `test/blackbox/stock/impa
 
 ### StockRecordExtras
 
-`test/shared/evidence/stock-extras.test.ts` checks the links for one item and one location.
+`test/shared/db/stock/extras.test.ts` checks the links for one item and one location.
 Each observation spans a current save, stale clear, retirement, image and note writes, deletion and late writes.
 The model retained only the verdict flag between observations. It did not interleave transactions.
 

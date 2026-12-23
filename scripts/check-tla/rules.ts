@@ -3,8 +3,11 @@ import type { PerFileFinding } from "#scripts/check-runner.ts";
 import { claimUnique } from "#scripts/fp.ts";
 import { projectRoot, rel } from "#scripts/project-root.ts";
 import { readTlaSource } from "#scripts/tla/source.ts";
-import { isIdentifier, isModelName } from "#scripts/verify-models/emission.ts";
-import { faultPlan } from "#scripts/verify-models/language.ts";
+import {
+  isIdentifier,
+  isModelName,
+} from "#scripts/verify-models/compiler/emission.ts";
+import { faultPlan } from "#scripts/verify-models/compiler/language.ts";
 import {
   hasValidWitnesses,
   isReviewSourcePath,

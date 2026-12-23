@@ -24,6 +24,7 @@ import {
   ATTENDEE,
   BOOKING_AT,
   blockSaleRefund,
+  expectExactRefund,
   expectNoRefundLegs,
   expectRecordedRefundClearsAttendeeAndRevenue,
   expectSingleRefundCash,
@@ -34,7 +35,6 @@ import {
   refundLegsOf,
   sessionReference,
 } from "#test/shared/refund-ledger/helpers.ts";
-import { expectExactRefund } from "#test/shared/refund-ledger/inverses.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
