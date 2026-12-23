@@ -119,7 +119,12 @@ describe("findModelGuideIssues", () => {
         steps: [
           first.steps[0]!,
           first.steps[1]!,
-          { ...first.steps[2]!, rules: ["TypeOK"] },
+          {
+            ...first.steps[2]!,
+            rules: first.steps[2]!.rules.map((name) =>
+              name === "Safety" ? "TypeOK" : name,
+            ),
+          },
         ],
       }));
     });

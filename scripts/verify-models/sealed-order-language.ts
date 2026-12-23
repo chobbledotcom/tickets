@@ -278,5 +278,9 @@ export const sealedOrderLanguage = vocabularyFor(vocabulary, (rules) => {
   const { settled, rejected, required } = rules.writers;
   distinct("Settlement rows", Object.values(settled));
   distinct("Rejection rows", [required.first, required.second, rejected.row]);
+  distinct("Delivery reply bundles", [
+    rules.delivery.missing.bundle,
+    rules.delivery.whole.bundle,
+  ]);
   checkAttempts(rules.attempts);
 });

@@ -76,7 +76,7 @@ export type VerificationModule = ModuleContext &
     | { readonly kind: "helper" }
     | {
         readonly kind: "model";
-        readonly text?: ModelText;
+        readonly text: ModelText;
         readonly data: ModelDataSource;
         readonly controls: readonly [ModelControl, ...ModelControl[]];
       }

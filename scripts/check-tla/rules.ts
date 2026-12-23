@@ -4,6 +4,7 @@ import { claimUnique } from "#scripts/fp.ts";
 import { projectRoot, rel } from "#scripts/project-root.ts";
 import { readTlaSource } from "#scripts/tla/source.ts";
 import { isIdentifier, isModelName } from "#scripts/verify-models/emission.ts";
+import { faultPlan } from "#scripts/verify-models/language.ts";
 import {
   hasValidWitnesses,
   isReviewSourcePath,
@@ -11,6 +12,7 @@ import {
   TRANSLATOR,
   type VerificationModule,
 } from "#scripts/verify-models/spec.ts";
+import { errorMessage } from "#shared/error-message.ts";
 
 const issue = (
   rule: string,
@@ -66,17 +68,40 @@ const witnessIssues = (
   ];
 };
 
+const tryCheck = <T>(
+  run: () => T,
+): { ok: true; value: T } | { ok: false; finding: PerFileFinding } => {
+  try {
+    return { ok: true, value: run() };
+  } catch (error) {
+    return {
+      finding: issue(
+        "model-specification",
+        errorMessage(error),
+        "Fix the English specification, its vocabulary, or its fault declarations.",
+      ),
+      ok: false,
+    };
+  }
+};
+
 const controlIssues = (declaration: VerificationModule): PerFileFinding[] => {
   if (declaration.kind === "helper") return [];
+  const loaded = tryCheck(() => ({
+    controls: declaration.controls,
+    text: declaration.text,
+  }));
+  if (!loaded.ok) return [loaded.finding];
+  const { controls, text } = loaded.value;
   const first = claimUnique<string>();
-  return [
+  const found = [
     ...issueIf(
-      declaration.controls.length === 0,
+      controls.length === 0,
       "missing-control",
       `${declaration.module} has no negative control.`,
       "Declare a corruption that produces a real counterexample.",
     ),
-    ...declaration.controls.flatMap((control) => [
+    ...controls.flatMap((control) => [
       ...issueIf(
         control.name.trim() === "" || !first(control.name),
         "control-name",
@@ -86,6 +111,9 @@ const controlIssues = (declaration: VerificationModule): PerFileFinding[] => {
       ...witnessIssues(declaration.module, control),
     ]),
   ];
+  if (found.length > 0) return found;
+  const checked = tryCheck(() => faultPlan(text, controls));
+  return checked.ok ? [] : [checked.finding];
 };
 
 const declarationIssues = (

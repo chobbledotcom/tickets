@@ -102,6 +102,11 @@ const invalid: readonly [string, string, RegExp][] = [
     "Cover attempts one to three",
     /last refund attempt/,
   ],
+  [
+    "For a lost bundle check the missing order reply",
+    "For the order check the missing order reply",
+    /Delivery reply bundles must contain distinct values/,
+  ],
 ];
 
 for (const [from, to, error] of invalid) {

@@ -205,15 +205,16 @@ describe("executable model language", () => {
     expect(() => bindModel(parsed, { ...rules, sell: rules.action })).toThrow(
       /duplicate Action: Sell/,
     );
-    for (const template of [
-      "Set {n} to {n}",
-      "Set {other}",
-      "Set {n} {",
-      "Set",
-    ]) {
-      expect(() => phrase(template, { n: amounts })).toThrow(
-        /Invalid vocabulary slots/,
-      );
+    for (const [template, slots] of [
+      ["Set", {}],
+      ["Set {n}", { m: amounts, n: amounts }],
+      ["Set {n} to {n}", { m: amounts, n: amounts }],
+      ["Set {other}", { n: amounts }],
+      ["Set {n} {", { n: amounts }],
+      ["Set {n}", { n: {} }],
+      ["Set {n}", { n: { "": 0 } }],
+    ] as const) {
+      expect(() => phrase(template, slots)).toThrow(/Invalid vocabulary slots/);
     }
   });
 });

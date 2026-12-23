@@ -1,5 +1,6 @@
 import { unreachable } from "@std/assert";
 import type { VerificationModule } from "#scripts/verify-models/spec.ts";
+import { sampleModelText } from "#test/scripts/verify-models/sample-model.ts";
 import { depsOver } from "./support.ts";
 
 export const MODEL_SOURCE = [
@@ -37,6 +38,7 @@ export const declaration = (
         data: unreachable.bind(null, "Grading must not execute a generator"),
         kind,
         module: "Sample",
+        text: sampleModelText("Sample", [["negative", "initial"]]),
       };
 
 export const tlaDeps = (

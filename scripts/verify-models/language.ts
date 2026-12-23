@@ -155,9 +155,14 @@ export const phrase = <const S extends Slots>(template: string, slots: S) => {
   const parts = template.split(/\{([A-Za-z]\w*)\}/);
   const names = parts.filter((_, i) => i % 2 === 1);
   assert(
-    names.length === Object.keys(slots).length &&
+    names.length > 0 &&
+      names.length === Object.keys(slots).length &&
       new Set(names).size === names.length &&
-      names.every((name) => Object.hasOwn(slots, name)) &&
+      names.every((name) => {
+        if (!Object.hasOwn(slots, name)) return false;
+        const words = Object.keys(slots[name]!);
+        return words.length > 0 && words.every((word) => word !== "");
+      }) &&
       !/[{}]/.test(parts.join("")),
     `Invalid vocabulary slots: ${template}.`,
   );

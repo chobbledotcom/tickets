@@ -727,7 +727,7 @@ not detect all corrupt stored data and does not establish provider truth.
    Use isolated temporary directories for file fixtures. Keep fixtures outside maintained source roots.
 5. Add a walkthrough to `scripts/model-guides/guides/`. Register it in `GUIDES` in `scripts/model-guides/registry.ts`.
    Show a concrete history. Name the production calls, controls, limits and excluded cases.
-6. Use the pinned devenv environment and the check procedure in `CLAUDE.md`.
+6. Use the pinned devenv environment and the check procedure in `AGENTS.md`.
    Run the commands below. Inspect traces and artefacts, not
    only exit codes. Report the commands actually run and their results.
    If the owner delegates checks to CI, inspect the results for the exact pushed commit.

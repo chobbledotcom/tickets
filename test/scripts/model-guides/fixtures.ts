@@ -3,6 +3,7 @@ import type { GuideAccess } from "#scripts/model-guides/access.ts";
 import { findModelGuideIssues } from "#scripts/model-guides/check.ts";
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 import type { VerificationModule } from "#scripts/verify-models/spec.ts";
+import { sampleModelText } from "#test/scripts/verify-models/sample-model.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { thrownError } from "#test-utils/errors.ts";
 
@@ -47,6 +48,8 @@ const SOURCE = [
   "",
 ].join("\n");
 
+export const specification = sampleModelText("Sample");
+
 export const declaration: Extract<VerificationModule, { kind: "model" }> = {
   context: ["src/fake.ts", "scripts/producer.ts"],
   controls: [
@@ -60,6 +63,7 @@ export const declaration: Extract<VerificationModule, { kind: "model" }> = {
   data: unreachable.bind(null, "Guide checks must not run a producer"),
   kind: "model",
   module: "Sample",
+  text: specification,
 };
 
 const helperDeclaration: VerificationModule = {
@@ -69,13 +73,13 @@ const helperDeclaration: VerificationModule = {
 };
 
 /* jscpd:ignore-start -- static data, not code */
-export const guide: ModelGuide = {
+export const guide = {
   badOutcome: "A listing takes more places than it holds.",
   cast: [{ meaning: "A bookable item.", term: "listing" }],
   claim: "The edit writes all lines or none.",
   limits: ["The model uses two listings."],
   module: "Sample",
-  safety: "Every accepted edit stays within the limit.",
+  specification,
   steps: [
     {
       code: [
@@ -86,7 +90,7 @@ export const guide: ModelGuide = {
           symbol: "producer",
         },
       ],
-      rules: ["Init", "TypeOK"],
+      rules: ["Init", "TypeOK", "Domain: Values", "Initially: Start"],
       title: "Start",
       values: [{ name: "x", value: "0" }],
       what: "The model starts at zero.",
@@ -96,19 +100,19 @@ export const guide: ModelGuide = {
         { path: "src/fake.ts", symbol: "step" },
         { path: "src/fake.ts", symbol: "step" },
       ],
-      rules: ["Step", "Next"],
+      rules: ["Step", "Next", "Action: Step", "Law: Outcome"],
       title: "Take a step",
       what: "One step moves the value.",
     },
     {
       code: [{ path: "src/fake.ts", symbol: "safety" }],
-      rules: ["Safety"],
+      rules: ["Safety", "Invariant: Outcome", "Fault: a bad fact"],
       title: "Check safety",
       what: "The safety rule joins the promises.",
     },
   ],
   title: "A sample walkthrough",
-};
+} satisfies ModelGuide;
 
 const helperGuide: ModelGuide = {
   badOutcome: "A status is read as the wrong kind.",

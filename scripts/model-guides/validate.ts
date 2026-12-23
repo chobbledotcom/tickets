@@ -165,9 +165,9 @@ const specificationIssues = (
       ),
     ];
   }
-  if (declaration.kind === "model" && text !== undefined) {
+  if (declaration.kind === "model") {
     try {
-      faultPlan(text, declaration.controls);
+      faultPlan(declaration.text, declaration.controls);
     } catch (error) {
       return [
         issue(

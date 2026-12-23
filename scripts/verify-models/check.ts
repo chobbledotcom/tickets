@@ -81,7 +81,7 @@ const readTrace = async (
     const message = `Cannot read the ITF trace for ${name}. Read ${file}.`;
     throw new Error(
       check.kind === "control"
-        ? message
+        ? `${message}\n${result.output}`
         : proofFailure(check, result, `${message}\n`),
       { cause },
     );
@@ -138,7 +138,7 @@ export const verdictReader =
     }
     if (!matched) {
       throw new Error(
-        `The trace does not show ${check.name}. Read ${file}.\n${detail}`,
+        `The trace does not show ${check.name}. Read ${file}.\n${detail}\n${result.output}`,
       );
     }
     console.log(

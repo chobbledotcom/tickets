@@ -9,6 +9,7 @@ import type {
   VerificationModule,
 } from "#scripts/verify-models/spec.ts";
 import { directoryNames, withTempDir } from "#test-utils/files.ts";
+import { sampleModelText } from "./sample-model.ts";
 
 const writeSources = async (
   modules: readonly VerificationModule[],
@@ -58,15 +59,20 @@ const modelWith = (
     witnesses: [[{ cash: 0 }]],
   });
   const [first, ...rest] = controls;
+  const list: readonly [ModelControl, ...ModelControl[]] = [
+    control(first, 0),
+    ...rest.map((source, index) => control(source, index + 1)),
+  ];
   return {
     context: [],
-    controls: [
-      control(first, 0),
-      ...rest.map((source, index) => control(source, index + 1)),
-    ],
+    controls: list,
     data,
     kind: "model",
     module,
+    text: sampleModelText(
+      module,
+      list.map(({ name, phase }) => [name, phase] as const),
+    ),
   };
 };
 
@@ -341,6 +347,7 @@ describe("model selection", () => {
       data: firstData,
       kind: "model",
       module: "Payments",
+      text: sampleModelText("Payments", [["lost cash", "step"]]),
     } as const;
     function firstData(): Promise<string> {
       throw new Error("The plan ran a producer.");

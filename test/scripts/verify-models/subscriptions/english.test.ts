@@ -63,6 +63,28 @@ it("a stricter English comparison rejects the gap between payment and its first 
   }
 });
 
+it("the final payment invariant responds to its status group and renewal comparison", () => {
+  const endedUnpaid = { ...ended, recorded: 0 };
+  const allowed = clean()("Allowed");
+  expect(allowed(ended)).toBe(true);
+  expect(allowed(endedUnpaid)).toBe(false);
+
+  const onLive = interpret(
+    source.replace("When the booking has ended", "When the booking is live"),
+  )("Allowed");
+  expect(onLive(before)).toBe(false);
+  expect(onLive(endedUnpaid)).toBe(true);
+
+  const relaxed = interpret(
+    source.replace(
+      "Recorded renewals must equal paid renewals",
+      "Recorded renewals must not exceed paid renewals",
+    ),
+  )("Allowed");
+  expect(relaxed(endedUnpaid)).toBe(true);
+  expect(relaxed({ ...ended, paid: 0, recorded: 1 })).toBe(false);
+});
+
 it("an English action guard and its choices constrain the provider independently", () => {
   const edge = (text: string) =>
     interpret(text)("ProviderStep")(before, behind);

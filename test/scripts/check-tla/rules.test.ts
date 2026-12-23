@@ -6,6 +6,7 @@ import {
   findRegistryIssues,
 } from "#scripts/check-tla/rules.ts";
 import type { VerificationModule } from "#scripts/verify-models/spec.ts";
+import { sampleModelText } from "#test/scripts/verify-models/sample-model.ts";
 
 const helper: VerificationModule = {
   context: [],
@@ -25,6 +26,7 @@ const model: VerificationModule = {
   data: async () => "clean",
   kind: "model",
   module: "Example",
+  text: sampleModelText("Example", [["lost money", "initial"]]),
 };
 const source = (body: string, name = "Shared"): string =>
   `---- MODULE ${name} ----\n${body}\n====\n`;
@@ -159,6 +161,32 @@ describe("maintained model inventory", () => {
         ),
       ).toEqual(["review-context"]);
     }
+  });
+
+  it("reports malformed English specifications and mismatched faults as findings", () => {
+    const unreadable: VerificationModule = {
+      ...model,
+      get controls(): never {
+        throw new Error("Example.model:4: unknown heading Bad: x.");
+      },
+    };
+    const mismatched: VerificationModule = {
+      ...model,
+      text: sampleModelText("Example", [["lost money", "step"]]),
+    };
+    const loadIssues = findRegistryIssues(
+      [unreadable],
+      ["verification/Example.tla"],
+    );
+    expect(rulesOf(loadIssues)).toEqual(["model-specification"]);
+    expect(loadIssues[0]!.problem).toContain("Example.model:4");
+
+    const faultIssues = findRegistryIssues(
+      [mismatched],
+      ["verification/Example.tla"],
+    );
+    expect(rulesOf(faultIssues)).toEqual(["model-specification"]);
+    expect(faultIssues[0]!.problem).toContain("Reject the initial state");
   });
 });
 

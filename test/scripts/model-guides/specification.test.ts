@@ -2,28 +2,14 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { findModelGuideIssues } from "#scripts/model-guides/check.ts";
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
-import { parseModel } from "#scripts/verify-models/language.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { declaration, guide, joinFindings, state } from "./fixtures.ts";
-
-const specification = parseModel(
-  "Sample",
-  `Model: Sample
-Assume: One value
-Outside: Races
-Domain: Values
-  Zero or one
-Initially: Start
-  Use zero
-Action: Step
-  Change to one
-Law: Outcome
-  Check the change
-Invariant: Outcome
-  Stay in range
-Fault: a bad fact
-  Reject the initial state`,
-);
+import {
+  declaration,
+  guide,
+  joinFindings,
+  specification,
+  state,
+} from "./fixtures.ts";
 
 const assess = (story: ModelGuide, text = specification) =>
   findModelGuideIssues(state().access, {
@@ -31,19 +17,8 @@ const assess = (story: ModelGuide, text = specification) =>
     modules: [{ ...declaration, text }],
   });
 
-const { safety: _safety, ...story } = guide;
-const sections = [
-  ["Domain: Values", "Initially: Start"],
-  ["Action: Step", "Law: Outcome"],
-  ["Invariant: Outcome", "Fault: a bad fact"],
-];
-const steps = story.steps.map((step, index) => ({
-  ...step,
-  rules: [...step.rules, ...sections[index]!],
-}));
-
 const modelIssues = (text = specification, registered = text) =>
-  assess({ ...story, specification: text, steps }, registered);
+  assess({ ...guide, specification: text }, registered);
 
 const changeSection = (kind: string, title: string) => ({
   ...specification,
@@ -86,7 +61,11 @@ describe("English walkthrough coverage", () => {
       specification,
       changeSection("Assume", "Two values"),
     );
-    const missing = await assess(guide);
+    const { specification: _specification, ...withoutSpecification } = guide;
+    const missing = await assess({
+      ...withoutSpecification,
+      safety: "Every accepted edit stays within the limit.",
+    });
     for (const found of [stale, missing]) {
       expect(found.join("\n")).toContain("[guide-specification]");
     }

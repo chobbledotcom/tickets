@@ -159,7 +159,9 @@ describe("negative control evidence", () => {
     const balance = { "#bigint": "-1" };
     const file = await saveTrace(dir.path, { cash: balance, paid: "paid" });
     await expect(requireVerdict(initialReport, check)).rejects.toThrow(
-      `The trace does not show lost money. Read ${file}.`,
+      new RegExp(
+        `The trace does not show lost money\\. Read .*\\n[\\s\\S]*${initialReport.output.replaceAll(".", "\\.")}`,
+      ),
     );
     await Deno.writeTextFile(file, trace([{ cash: balance, paid: "pending" }]));
     const recorded: string[] = [];
@@ -192,7 +194,7 @@ describe("negative control evidence", () => {
           passes.push(entry.module);
         },
       );
-    const unreadable = `Cannot read the ITF trace for lost money. Read ${file}.`;
+    const unreadable = `Cannot read the ITF trace for lost money. Read ${file}.\n${report.output}`;
     await expect(run()).rejects.toThrow(unreadable);
     for (const content of [
       "",
@@ -223,7 +225,9 @@ describe("negative control evidence", () => {
     ]) {
       await Deno.writeTextFile(file, content);
       await expect(run()).rejects.toThrow(
-        `The trace does not show lost money. Read ${file}.`,
+        new RegExp(
+          `The trace does not show lost money\\. Read .*\\n[\\s\\S]*${report.output.replaceAll(".", "\\.")}`,
+        ),
       );
     }
     expect(passes).toEqual([]);
@@ -334,6 +338,7 @@ describe("counterexamples in the checker report", () => {
         "  Stale release mark: off -> on",
         "  First run: active (unchanged)",
         "  Second run: replaced -> done",
+        report.output,
       ].join("\n"),
     );
   });
