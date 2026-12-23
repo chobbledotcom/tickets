@@ -359,7 +359,7 @@ export interface RecordSpec<
     id: number,
     input: unknown,
     actor?: RecordActor,
-  ) => Promise<void>;
+  ) => Promise<unknown>;
   /** The create-time order append. Inside the row write's transaction, so a
    * row never exists unplaced. */
   readonly order?: RecordOrder;

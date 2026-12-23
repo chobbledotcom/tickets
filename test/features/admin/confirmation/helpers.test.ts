@@ -133,7 +133,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       const step = verifiedDelete<string>(
         (context) => {
           deleted.push(context);
-          return Promise.resolve();
+          return Promise.resolve(true);
         },
         (context) => `/admin/${context}`,
         () => "Thing deleted.",
@@ -152,12 +152,22 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
 
     it("takes a plain text flash message as well as a getter", async () => {
       const step = verifiedDelete<string>(
-        () => Promise.resolve(),
+        () => Promise.resolve(true),
         () => "/admin/things",
         "Gone.",
       );
 
       expectFlash(await step(stepArgs("things")), "Gone.", true);
+    });
+
+    it("returns 404 when the delete finds nothing to remove", async () => {
+      const step = verifiedDelete<string>(
+        () => Promise.resolve(false),
+        () => "/admin/things",
+        "Gone.",
+      );
+
+      expect((await step(stepArgs("things"))).status).toBe(404);
     });
   });
 });

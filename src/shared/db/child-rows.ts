@@ -4,12 +4,13 @@
  * no child outlives its parent.
  */
 
-import { executeBatch } from "#db/client.ts";
+import { executeBatchWithResults } from "#db/client.ts";
 import type { RecordTarget, RecordTargets } from "#db/record-target.ts";
 import { idAmong, named, type ValuesStatement } from "#db/select/expression.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteWhere } from "#db/write.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** A table whose rows belong to a row of another table, and the column that
  *  holds the id of that row. */
@@ -27,11 +28,17 @@ export const removalWithChildren =
       deleteWhere(rows, idAmong(named<number>(`${rows.name}.${column}`), ids)),
     );
 
-/** Run the deletes of one row and its child rows as one batch. */
+/** Run the deletes of one row and its child rows as one batch. Return true
+ *  when the batch removes the parent row, or false when it is already gone. */
 export const inOneBatch =
   (removal: (id: number) => SqlStatement[]) =>
-  (id: number): Promise<void> =>
-    executeBatch(removal(id));
+  async (id: number): Promise<boolean> => {
+    const results = await executeBatchWithResults(removal(id));
+    return (
+      requireValue(results.at(-1), "Missing parent delete result")
+        .rowsAffected > 0
+    );
+  };
 
 /** The delete of every row of `table` that hangs off one record. */
 export const targetRowsRemoval =
