@@ -49,6 +49,7 @@ import {
 } from "#shared/ordered-list-routes.ts";
 import type { ParamsRoute } from "#shared/response-steps.ts";
 import type { TextChildMutations } from "#shared/rest/crud-api-types.ts";
+import type { LoadAfterWriteCommand } from "#shared/rest/record-contract.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
 import type { AdminSession } from "#types";
 
@@ -172,11 +173,11 @@ export const orderedTextChildRoutes = <
   childrenOf: (parent: Parent) => readonly Child[];
   form: FormValidator<{ text: string }>;
   list: OrderedListSpec<string, RowPath, IdRow, number>;
-  loadParent: (id: number) => Promise<Parent | null>;
   /** Shared catalog key prefix for `_added`, `_deleted`, `_label`, `_updated`. */
   messagePrefix: string;
   onEdit?: ChildEditSave<Parent, Child>;
   order: OrderedCollection<"id", string>;
+  parent: { readonly loadAfterWrite: LoadAfterWriteCommand<Parent> };
   refuseAdd?: (parent: Parent) => string | null;
   renderDelete: (
     context: { parent: Parent; row: Child },
@@ -197,6 +198,8 @@ export const orderedTextChildRoutes = <
   type Params = RowParams<RowPath>;
   type Context = ChildRouteContext<Parent, Child>;
 
+  // A replica can miss a new child or still include a deleted one.
+  const { loadAfterWrite } = config.parent;
   const { rowPath } = config.list;
   const collectionPath = rowPath.slice(0, rowPath.lastIndexOf("/"));
   const deletePattern = `${rowPath}/delete`;
@@ -217,7 +220,7 @@ export const orderedTextChildRoutes = <
 
   const loadContext = (params: Params) =>
     throughParent(
-      config.loadParent(config.list.parentOf(params)),
+      loadAfterWrite(config.list.parentOf(params)),
       (parent): Context | null => {
         const childId = config.list.keyOf(params);
         const child = config
@@ -237,7 +240,7 @@ export const orderedTextChildRoutes = <
     onInvalid: ({ error, params }) =>
       errorRedirect(parentPath(params.id), error),
     onValid: ({ params, values: { text } }) =>
-      orNotFound(config.loadParent(params.id), async (parent) => {
+      orNotFound(loadAfterWrite(params.id), async (parent) => {
         const refusal = config.refuseAdd?.(parent);
         if (refusal) return errorRedirect(parentPath(parent.id), refusal);
         await add(parent, text);
@@ -311,7 +314,7 @@ export const orderedTextChildRoutes = <
   const orderRoutes = orderedListRoutes<RowPath, IdRow, number>(config.list, {
     order: config.order,
     rows: async (parentId: number) => {
-      const parent = await config.loadParent(parentId);
+      const parent = await loadAfterWrite(parentId);
       return parent ? config.childrenOf(parent) : null;
     },
   } as OrderedListStore<RowPath, IdRow>);
