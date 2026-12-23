@@ -160,7 +160,7 @@ src/shared/db/attendees/create.ts::capacityFailure.listingIds.durationDays~04izj
 src/shared/db/attendees/create.ts::capacityFailure.listingIds.durationDays~04izj82  1→0 audited:052sxay # a 0 default clamps to 1 day inside expandDailyRange
 
 src/shared/db/listings/records.ts::withDayPrices~12esd4i  ?? → || audited:111fbze # DayPrices is a record. Only undefined selects the fetch.
-src/shared/db/listings/records.ts::withDayPrices~0jasiuh  ?? → || audited:111fbze # An image projection is an object. Only undefined selects the fetch.
+src/shared/db/listings/records.ts::withDayPrices~0bvguyx  ?? → || audited:0w2a4ze # An image projection is an object. Only undefined selects the fetch.
 src/shared/db/listings/records.ts::getStoredListingWithCount~0s7oh7g  ?? → || audited:111fbze # The array element is a listing object or undefined. Every listing object is truthy.
 
 src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:0tbuehr # readOneRow returns a row object or null. Each row object is truthy.

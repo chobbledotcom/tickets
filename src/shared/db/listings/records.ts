@@ -6,7 +6,7 @@ import { executeBatch, queryOnePrimary, type TxScope } from "#db/client.ts";
 import { normalizeUtcDatetime } from "#db/codecs/fields.ts";
 import { json } from "#db/codecs/kinds.ts";
 import { projectPageRows } from "#db/fill-together.ts";
-import { getImageFilenamesForItem, openItemImages } from "#db/images.ts";
+import { getListingImage, imageColumns, openItemImages } from "#db/images.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
 import {
@@ -160,11 +160,7 @@ const listingsCache = tableCache(
     { table: "images" },
   ],
 );
-const EMPTY_LISTING_IMAGE: ItemImageColumns = {
-  imageAltText: "",
-  imageThumbUrl: "",
-  imageUrl: "",
-};
+const EMPTY_LISTING_IMAGE = imageColumns(null);
 
 const withDayPrices = async (
   row: DecodedRowOf<"listings">,
@@ -173,7 +169,7 @@ const withDayPrices = async (
 ): Promise<Listing> => {
   const [dayPrices, imageFilenames] = await Promise.all([
     provided ?? getListingDayPrices(row.id),
-    projectedImage ?? getImageFilenamesForItem("listing", row.id),
+    projectedImage ?? getListingImage(row.id),
   ]);
   return { ...row, ...imageFilenames, dayPrices };
 };

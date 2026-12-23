@@ -4,7 +4,7 @@
 
 import * as v from "valibot";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { execute, executeBatch, queryAll, type TxScope } from "#db/client.ts";
+import { execute, executeBatch, type TxScope } from "#db/client.ts";
 import {
   combinePageParts,
   pageRows,
@@ -26,8 +26,8 @@ import {
 import { groupListings, listingGroups } from "#db/groups/table.ts";
 import { linkIdsOf } from "#db/listing-parents.ts";
 import {
-  getGroupDayPricesByGroupIds,
   groupDayPriceStatements,
+  groupDayPricesByGroupPart,
   groupFlatPriceStatements,
   removeGroupPricesStatement,
 } from "#db/listing-prices.ts";
@@ -152,22 +152,24 @@ const groupListingRows = (groupIds: readonly number[], activeOnly: boolean) =>
     }),
   );
 
+const memberPolicies = [groupListings.needsPrimary, listingReadsNeedPrimary];
+
+export const groupMembersNeedPrimary = () =>
+  memberPolicies.some((check) => check());
+
 /** A single group's pages need no index of members by group. */
 export const groupListingsPart = (groupId: number) =>
   projectPageRows(
     groupListingRows([groupId], false),
     mapParallel(decryptListingWithCount),
-    listingReadsNeedPrimary,
+    groupMembersNeedPrimary,
   );
 
-/** Load members of several groups in one batched query, keyed by group id. */
-export const getListingsByGroupIds = async (
+const indexGroupListings = async (
   groupIds: readonly number[],
-  activeOnly = false,
-): Promise<Map<number, ListingWithCount[]>> => {
-  if (groupIds.length === 0) return new Map();
+  rows: GroupListingRow[],
+) => {
   type ListingGroups = { groupIds: number[]; member: ListingWithCount };
-  const rows = await queryAll(groupListingRows(groupIds, activeOnly));
   const listingsWithGroups: ListingGroups[] = await mapParallel(
     async (row: GroupListingRow): Promise<ListingGroups> => ({
       groupIds: groupIdsJson.read(
@@ -188,19 +190,21 @@ export const getListingsByGroupIds = async (
   )(entries);
 };
 
-/** Read several groups' members alongside one extra group-keyed read. */
-export const readGroupMembersWith = async <Extra>(
-  groupList: readonly Group[],
-  readMore: (groupIds: number[]) => Promise<Extra>,
+/** A shared member needs one decryption, even when several groups include it. */
+export const listingsByGroupPart = (
+  groupIds: readonly number[],
   activeOnly: boolean,
-): Promise<{ members: Map<number, ListingWithCount[]>; more: Extra }> => {
-  const groupIds = groupList.map((group) => group.id);
-  const [members, more] = await Promise.all([
-    getListingsByGroupIds(groupIds, activeOnly),
-    readMore(groupIds),
-  ]);
-  return { members, more };
-};
+) =>
+  projectPageRows(
+    groupIds.length ? groupListingRows(groupIds, activeOnly) : null,
+    (rows) => indexGroupListings(groupIds, rows),
+    groupMembersNeedPrimary,
+  );
+
+export const getListingsByGroupIds = (
+  groupIds: readonly number[],
+  activeOnly = false,
+) => readPart(listingsByGroupPart(groupIds, activeOnly));
 
 /** Load one group's members with attendee counts, including inactive rows. */
 export const getListingsByGroupId = async (
@@ -311,29 +315,6 @@ export const getGroupPackagePrices = async (
 ): Promise<GroupListing[]> =>
   (await getGroupPackagePricesByGroupIds([groupId])).get(groupId) ?? [];
 
-/** Load full package pricing state for several groups in two queries. */
-export const loadPackageMemberPricingByGroupIds = async (
-  groupIds: number[],
-): Promise<Map<number, PackageMemberPricing>> => {
-  const [rowsByGroup, dayPricesByGroup] = await Promise.all([
-    getGroupPackagePricesByGroupIds(groupIds),
-    getGroupDayPricesByGroupIds(groupIds),
-  ]);
-  return new Map(
-    groupIds.map((groupId) => {
-      const rows = rowsByGroup.get(groupId) ?? [];
-      return [
-        groupId,
-        {
-          ...packageMemberMaps(rows),
-          dayPrices: requiredMapValue(dayPricesByGroup, groupId),
-          rows,
-        },
-      ];
-    }),
-  );
-};
-
 const memberPrices = (scope: SqlStatement) =>
   typedSql<RowsStatement<GroupListing>>(
     sql`SELECT groupListing.group_id AS groupId, groupListing.listing_id AS listingId,
@@ -385,6 +366,32 @@ export const groupPackagePricesPart = (groupIds: readonly number[]) =>
 
 export const getGroupPackagePricesByGroupIds = (groupIds: number[]) =>
   readPart(groupPackagePricesPart(groupIds));
+
+/** The membership rows include inactive listings. A partial package cannot sell. */
+export const packageMemberPricingPart = (groupIds: readonly number[]) =>
+  combinePageParts(
+    {
+      dayPricesByGroup: groupDayPricesByGroupPart(groupIds),
+      rowsByGroup: groupPackagePricesPart(groupIds),
+    },
+    ({ rowsByGroup, dayPricesByGroup }) =>
+      new Map<number, PackageMemberPricing>(
+        groupIds.map((groupId) => {
+          const rows = rowsByGroup.get(groupId) ?? [];
+          return [
+            groupId,
+            {
+              ...packageMemberMaps(rows),
+              dayPrices: requiredMapValue(dayPricesByGroup, groupId),
+              rows,
+            },
+          ];
+        }),
+      ),
+  );
+
+export const loadPackageMemberPricingByGroupIds = (groupIds: number[]) =>
+  readPart(packageMemberPricingPart(groupIds));
 
 const applyPackageMembers = async (
   groupId: number,

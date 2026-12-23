@@ -15,7 +15,8 @@ import type {
   BookingPrefill,
   TicketPrefill,
 } from "#templates/public/reservations/types.ts";
-import type { Group, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
+import type { BookingGroup } from "./groups.ts";
 import { dropChildListings, withActiveListings } from "./page-listings.ts";
 import { renderCtx } from "./render-context.ts";
 import { ticketResponse } from "./ticket-form.ts";
@@ -146,7 +147,7 @@ export const renderTicketFlow =
     request: Request,
     slugs: string[],
     options: {
-      group?: Group;
+      bookingGroup?: BookingGroup;
       overrides?: Partial<TicketSharedContext>;
       prefill?: BookingPrefill;
       mode?: "calculate";
@@ -171,7 +172,7 @@ export const renderTicketFlow =
       await buildTicketListingsWithGroupCapacity(withoutChildren);
     return handleTicket({
       getContext: async (e) => ({
-        ...(await getTicketContext(e, options.group)),
+        ...(await getTicketContext(e, options.bookingGroup)),
         ...options.overrides,
       }),
       listings: activeListings,

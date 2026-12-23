@@ -6,10 +6,12 @@ import { childQuantityFieldName } from "#booking/tree.ts";
 import { getGroupById } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { records } from "#db/record-table.ts";
-import { loadPagePackage } from "#routes/public/ticket-payment.ts";
 import { prepareOrder } from "#routes/public/ticket-submit/prepare.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
+import {
+  createHiddenPackageGroup,
+  testPagePackage,
+} from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedListingLevelQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import {
@@ -44,7 +46,7 @@ const packageParent = async (
       ...new Set([parent.id, ...standalone.map((listing) => listing.id)]),
     ];
     const ctx = await ticketContext(ids, group);
-    ctx.packages = [await loadPagePackage(group, [parent.id])];
+    ctx.packages = [await testPagePackage(group, [parent.id])];
     ctx.slugs = [group.slug, ...standalone.map((listing) => listing.slug)];
     return ctx;
   };
@@ -168,8 +170,8 @@ describeWithEnv("selected package names", { db: true }, () => {
     await listingChildren.setIds(otherParent.id, [child.id]);
     const ctx = await ticketContext([parent.id, otherParent.id], group);
     ctx.packages = [
-      await loadPagePackage(group, [parent.id]),
-      await loadPagePackage(other, [otherParent.id]),
+      await testPagePackage(group, [parent.id]),
+      await testPagePackage(other, [otherParent.id]),
     ];
     ctx.slugs = [group.slug, other.slug];
     const result = await prepareTestOrder(

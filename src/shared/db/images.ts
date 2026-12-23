@@ -166,21 +166,27 @@ const imagesOfItem = (target: ItemLinkTarget) =>
     ])
     .orderBy((use) => [use.sortOrder, use.imageId]);
 
-export const getImageFilenamesForItem = async (
-  itemType: ItemLinkType,
-  itemId: number,
-): Promise<ItemImageColumns> => {
-  const image = await readOneRow(
-    imagesOfItem(itemLinkTargets.of(itemType)(itemId))
-      .limit(1)
-      .select((use) => imageFileColumns(use.image)),
-  );
+export const imageColumns = (
+  image:
+    | Pick<Image, "altText" | "filename" | "filenameThumb">
+    | null
+    | undefined,
+): ItemImageColumns => {
   if (!image) return { imageAltText: "", imageThumbUrl: "", imageUrl: "" };
   return {
     imageAltText: image.altText,
     imageThumbUrl: image.filenameThumb,
     imageUrl: image.filename,
   };
+};
+
+export const getListingImage = async (listingId: number) => {
+  const image = await readOneRow(
+    imagesOfItem(itemLinkTargets.of("listing")(listingId))
+      .limit(1)
+      .select((use) => imageFileColumns(use.image)),
+  );
+  return imageColumns(image);
 };
 
 const itemImagesWith =

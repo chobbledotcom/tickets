@@ -9,6 +9,7 @@ import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
+import { imageColumns } from "#db/images.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { allChildListings } from "./child-listings.ts";
@@ -68,6 +69,9 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
     ...ctx,
     attributesByListing,
     galleryImages,
+    ...(ctx.galleryTarget?.type === "group"
+      ? { groupImage: imageColumns(galleryImages[0]) }
+      : {}),
     // The PER-GROUP remaining drives the per-parent quantity clamp. The clamp
     // keys on the SPECIFIC group a parent and child share. A parent sharing
     // a capped group with its child offers only floor(sharedRemaining / 2)

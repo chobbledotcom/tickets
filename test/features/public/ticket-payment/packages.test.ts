@@ -11,12 +11,15 @@ import { setGroupPackageMembers, setListingGroups } from "#db/groups.ts";
 import { settings } from "#db/settings.ts";
 import {
   getTicketContext,
-  loadPagePackage,
   ticketGalleryTarget,
 } from "#routes/public/ticket-payment.ts";
 import type { CheckoutItem } from "#shared/payments.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
+import {
+  createTestGroup,
+  testBookingGroup,
+  testPagePackage,
+} from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { treePackage } from "#test-utils/package-cap-fixtures.ts";
@@ -112,7 +115,7 @@ describeWithEnv(
       });
     });
 
-    describe("loadPagePackage / getTicketContext packages", () => {
+    describe("booking page packages", () => {
       it("ticketGalleryTarget chooses the page's one header entity", async () => {
         const group = await createTestGroup({ name: "Gallery group" });
         const first = buildTicketListing(
@@ -137,7 +140,7 @@ describeWithEnv(
         });
       });
 
-      it("loadPagePackage keeps overrides incl. free, skips no-override, and every quantity", async () => {
+      it("keeps free and paid overrides and the quantity of each member", async () => {
         const group = await createTestGroup({ isPackage: true, name: "Pk" });
         const a = await createTestListing({ name: "PA" });
         const b = await createTestListing({ name: "PB" });
@@ -151,7 +154,7 @@ describeWithEnv(
           { listingId: c.id, price: null },
         ]);
 
-        const pkg = await loadPagePackage(group, [a.id, b.id, c.id]);
+        const pkg = await testPagePackage(group, [a.id, b.id, c.id]);
         expect(pkg.groupId).toBe(group.id);
         expect(pkg.memberListingIds).toEqual([a.id, b.id, c.id]);
         const { prices, quantities } = pkg;
@@ -188,7 +191,7 @@ describeWithEnv(
               undefined,
             ),
           ],
-          group,
+          await testBookingGroup(group),
         );
         expect(ctx.packages).toHaveLength(1);
         expect(ctx.packages[0]!.groupId).toBe(group.id);
@@ -200,7 +203,7 @@ describeWithEnv(
       it("getTicketContext carries no packages for a non-package group", async () => {
         await settings.update.terms("Global terms");
         const group = await createTestGroup({ name: "Plain" });
-        const ctx = await getTicketContext([], group);
+        const ctx = await getTicketContext([], await testBookingGroup(group));
         expect(ctx.packages).toEqual([]);
         expect(ctx.terms).toBe("Global terms");
       });

@@ -7,15 +7,20 @@
  * line and row. The cart never restricts what can be booked beyond stock.
  */
 
+import { buildPagePackage } from "#booking/page-packages.ts";
 import { getListingsBySlugs } from "#db/listings/records.ts";
 import { unique, uniqueBy } from "#fp";
 import { notFoundResponse } from "#routes/response.ts";
 import { idSet } from "#shared/fp-records.ts";
-import type { Group, ListingWithCount } from "#types";
-import { type GroupWithListings, loadCartPackagesBySlugs } from "./groups.ts";
+import type { ListingWithCount } from "#types";
+import {
+  type CartPackage,
+  loadCartPackagesBySlugs,
+  primeBookingLinks,
+} from "./groups.ts";
 import { dropChildListings } from "./page-listings.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
-import { getTicketContext, loadPagePackages } from "./ticket-payment.ts";
+import { getTicketContext } from "./ticket-payment.ts";
 import {
   type BySlugsHandler,
   handleTicket,
@@ -25,7 +30,7 @@ import {
 /** One resolved cart item: a standalone listing or a whole package. */
 type CartItem =
   | { kind: "listing"; listing: ListingWithCount }
-  | { kind: "package"; group: Group; members: ListingWithCount[] };
+  | ({ kind: "package" } & CartPackage);
 
 /** The complete package behind each slug that names no listing, keyed by slug.
  * Slugs are unique across listings and packages, so only leftovers can name a
@@ -33,7 +38,7 @@ type CartItem =
 const cartPackagesBySlug = async (
   slugs: string[],
   listings: (ListingWithCount | null)[],
-): Promise<Map<string, GroupWithListings>> => {
+): Promise<Map<string, CartPackage>> => {
   const packageSlugs = unique(
     slugs.filter((_, index) => (listings[index] ?? null) === null),
   );
@@ -49,14 +54,12 @@ const cartPackagesBySlug = async (
 /** One resolved cart item for a slug, or null when unbookable or missing. */
 const cartItemFor = (
   listing: ListingWithCount | null,
-  pkg: GroupWithListings | undefined,
+  pkg: CartPackage | undefined,
 ): CartItem | null => {
   if (listing !== null) {
     return listing.active ? { kind: "listing", listing } : null;
   }
-  return pkg === undefined
-    ? null
-    : { group: pkg.group, kind: "package", members: pkg.listings };
+  return pkg === undefined ? null : { ...pkg, kind: "package" };
 };
 
 /** Stable deduplication key that keeps standalone and package paths separate. */
@@ -87,7 +90,7 @@ const resolveCartSlugs = async (
 const cartListings = (items: CartItem[]): ListingWithCount[] =>
   uniqueBy((listing: ListingWithCount) => listing.id)(
     items.flatMap((item) =>
-      item.kind === "listing" ? [item.listing] : item.members,
+      item.kind === "listing" ? [item.listing] : item.listings,
     ),
   );
 
@@ -115,45 +118,27 @@ export const handleCartBySlugs: BySlugsHandler<
     ),
   );
   const listings = cartListings(items);
-  const dropped = new Set(
-    (await dropChildListings(listings)).map((listing) => listing.id),
-  );
+  await primeBookingLinks(listings);
+  const topLevelIds = idSet(await dropChildListings(listings));
   const withoutChildren = listings.filter(
-    (listing) => dropped.has(listing.id) || soloChildIds.has(listing.id),
+    (listing) => topLevelIds.has(listing.id) || soloChildIds.has(listing.id),
   );
   if (withoutChildren.length === 0) return notFoundResponse();
   const survivingIds = idSet(withoutChildren);
   const activeListings =
     await buildTicketListingsWithGroupCapacity(withoutChildren);
-  const packages = await loadPagePackages(
-    items.flatMap((item) =>
-      item.kind === "package"
-        ? [
-            {
-              group: item.group,
-              memberListingIds: item.members
-                .map((member) => member.id)
-                .filter((id) => survivingIds.has(id)),
-            },
-          ]
-        : [],
-    ),
+  const packages = items.flatMap((item) => {
+    if (item.kind === "listing") return [];
+    const members = item.listings
+      .map((member) => member.id)
+      .filter((id) => survivingIds.has(id));
+    return [buildPagePackage(item.group, members, item.pricing)];
+  });
+  const roots = items.map((item) =>
+    item.kind === "package" ? item.group : item.listing,
   );
   return handleTicket({
-    // The page's robots policy follows the SELECTED roots: each package group
-    // and explicit standalone listing the visitor picked. It ignores the
-    // listings the packages expand into.
-    getContext: (listings) =>
-      getTicketContext(
-        listings,
-        undefined,
-        packages,
-        items.map((item) =>
-          item.kind === "package"
-            ? { hidden: item.group.hidden }
-            : { hidden: item.listing.hidden },
-        ),
-      ),
+    getContext: (listings) => getTicketContext(listings, { packages, roots }),
     listings: activeListings,
     mode,
     prefill: parseQuantityPrefill(request, activeListings),

@@ -20,6 +20,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,
   createTestGroup,
+  testBookingGroup,
 } from "#test-utils/db-helpers/groups.ts";
 import { allDays, createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { makeParent } from "#test-utils/parents.ts";
@@ -105,7 +106,11 @@ const termsShownFor = async (termsCase: TermsCase): Promise<string> => {
 
   const ctx = await withSetting(
     { terms_and_conditions: termsCase.siteTerms },
-    async () => getTicketContext([await ticketListing(listing.id)], group),
+    async () =>
+      getTicketContext(
+        [await ticketListing(listing.id)],
+        group && (await testBookingGroup(group)),
+      ),
   );
   return ctx.terms;
 };
@@ -190,7 +195,7 @@ describeWithEnv("ticket context branches", { db: true }, () => {
 
     const ctx = await getTicketContext(
       [await ticketListing(listing.id)],
-      group,
+      await testBookingGroup(group),
     );
 
     expect(ctx.pageHidden).toBe(false);
@@ -222,7 +227,7 @@ describeWithEnv("ticket context branches", { db: true }, () => {
 
     const ctx = await getTicketContext(
       [await ticketListing(parent.id), await ticketListing(companion.id)],
-      group,
+      await testBookingGroup(group),
     );
 
     expect(ctx.dates.length).toBeGreaterThan(0);
