@@ -10,7 +10,7 @@ import {
   type ParamFault,
   paramSpec,
   picklistOr,
-  readParam,
+  readParams,
   requiredSingle,
   SingleTextParamSchema,
   singleOr,
@@ -280,43 +280,62 @@ const PageSpec = asWholeNumber(
   singleOr(PositiveIntSchema, POSITIVE_WHOLE_NUMBER_RULE, 1),
 );
 
+const SHEET_QUERY_PARAMS = {
+  page: PageSpec,
+  preset: PresetSpec,
+  source: SourceSpec,
+};
+
+const ITEM_DETAIL_PARAMS = {
+  id: IdSpec,
+  include_kit: FlagSpec,
+};
+
+const LOCATION_DETAIL_PARAMS = {
+  id: IdSpec,
+  include_children: FlagSpec,
+};
+
+const readDetailParams = (
+  params: URLSearchParams,
+  source: "item" | "location",
+): Result<
+  { readonly id: number; readonly includeRelated: boolean },
+  StockLabelFault
+> => {
+  const detail =
+    source === "item"
+      ? readParams(params, ITEM_DETAIL_PARAMS)
+      : readParams(params, LOCATION_DETAIL_PARAMS);
+  if (!detail.ok) return detail;
+  const include =
+    "include_kit" in detail.value
+      ? detail.value.include_kit
+      : detail.value.include_children;
+  return okResult({ id: detail.value.id, includeRelated: include !== "0" });
+};
+
 /** Parse query params for `/admin/stock/labels` and `/api/admin/warehouse/labels`. */
 export const parseStockLabelQuery = (
   params: URLSearchParams,
   options: { readonly attributesEnabled: boolean },
 ): Result<StockLabelQuery, StockLabelFault> => {
-  const preset = readParam(params, "preset", PresetSpec);
-  if (!preset.ok) return preset;
-  const page = readParam(params, "page", PageSpec);
-  if (!page.ok) return page;
-  const source = readParam(params, "source", SourceSpec);
-  if (!source.ok) return source;
-  const sheet = { page: page.value, preset: preset.value };
-  if (source.value === "locations") {
+  const base = readParams(params, SHEET_QUERY_PARAMS);
+  if (!base.ok) return base;
+  const { page, preset, source } = base.value;
+  const sheet = { page, preset };
+  if (source === "locations") {
     return okResult({ ...sheet, source: "locations" });
   }
-  if (source.value === "items") {
+  if (source === "items") {
     const { errors, filters } = parseStockItemFilters(params, options);
     const [first] = errors;
     return first === undefined
       ? okResult({ ...sheet, filters, source: "items" })
       : errorResult(first);
   }
-  const id = readParam(params, "id", IdSpec);
-  if (!id.ok) return id;
-  const include = readParam(
-    params,
-    RELATED_INCLUDE_PARAM[source.value],
-    FlagSpec,
-  );
-  return include.ok
-    ? okResult({
-        ...sheet,
-        id: id.value,
-        includeRelated: include.value !== "0",
-        source: source.value,
-      })
-    : include;
+  const detail = readDetailParams(params, source);
+  return detail.ok ? okResult({ ...sheet, ...detail.value, source }) : detail;
 };
 
 /** The URL of the same sheet with one parameter changed. */
