@@ -1,16 +1,3 @@
-import { identity, mapById, requiredMapValue } from "#fp";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
-
-/**
- * The group-wide actions the group page's Actions tab links to.
- *
- * Each action has its own form page and handler. "Duplicate Group" creates a
- * new group and clones every listing into it. The clone applies a shared
- * find/replace on the listing name and a date shift derived from two reference
- * dates. "Deactivate Group" and "Reactivate Group" flip every member listing.
- */
-
 import { logActivity } from "#db/activity-log.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import { categoryGroupLinks, categoryListingLinks } from "#db/categories.ts";
@@ -41,13 +28,16 @@ import {
 import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
 import { freshSlugs } from "#db/slug-registry.ts";
+import { identity, isNotNullish, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { createVerifiedFormRoute } from "#routes/admin/confirmation.ts";
 import { groupFormPost } from "#routes/admin/group-form-post.ts";
 import { groupConfirmBase } from "#routes/admin/group-listing-forms.ts";
 import { withGroup } from "#routes/admin/groups.ts";
+import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
 import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
+import type { TypedRouteHandler } from "#routes/router.ts";
 import { deactivationOrphanedAddOnError } from "#shared/add-on-reachability.ts";
 import { adminDestination, adminPath } from "#shared/admin-surface.ts";
 import {
@@ -235,16 +225,22 @@ const handleDuplicateGroupPost = groupFormPost(
     // A copy inherits stored fields, not the defaults in the displayed row.
     const cloneInputs = listings.map((listing, index) => {
       const stored = requiredMapValue(storedById, listing.id);
+      const date = shiftUtcIsoByDays(stored.date, dayOffset);
+      const closesAt = shiftUtcIsoByDays(stored.closesAt ?? "", dayOffset);
+      if (date === null || closesAt === null) return null;
       return {
         input: buildDuplicateListingInput(stored, {
           ...itemAt(slugs, index + 1, "Listing slug missing"),
-          closesAt: shiftUtcIsoByDays(stored.closesAt ?? "", dayOffset),
-          date: shiftUtcIsoByDays(stored.date, dayOffset),
+          closesAt,
+          date,
           name: applyNameReplacement(stored.name, nameFind, nameReplace),
         }),
         sourceId: listing.id,
       };
     });
+    if (!cloneInputs.every(isNotNullish)) {
+      return errorRedirect(formUrl, t("group_actions.copy_date_range"));
+    }
     const unnamed = cloneInputs.find(({ input }) => !input.name.trim());
     if (unnamed) {
       const source = requiredMapValue(storedById, unnamed.sourceId);

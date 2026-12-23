@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
   getAllModifiers,
@@ -17,6 +17,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 import {
   createAcceptanceTests,
   createModifier,
@@ -183,6 +184,8 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
   });
 
   describe("trigger and promo code", () => {
+    beforeEach(() => enableFeature("questions"));
+
     createAcceptanceTests([
       [
         "stores the chosen trigger",

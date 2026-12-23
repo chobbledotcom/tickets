@@ -3,11 +3,15 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { transfersByEventGroup } from "#accounting/queries.ts";
 import { postTransferGroups, postTransfers } from "#accounting/store.ts";
 import { account } from "#shared/ledger/account.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
-import { saleAndPayment, tx, useTransactionalDb } from "#test-utils/ledger.ts";
+import {
+  saleAndPayment,
+  transfersByEventGroup,
+  tx,
+  useTransactionalDb,
+} from "#test-utils/ledger.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
 
 /** Every recorded statement that reads the ledger. `recordQueries` writes a

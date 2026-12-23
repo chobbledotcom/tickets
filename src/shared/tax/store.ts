@@ -58,12 +58,17 @@ export const taxAssessmentGuard = abortUnless(
   sql`NULL`,
 );
 
+/** A legacy order must still have no assessment when its first save commits. */
 export const taxRevisionFence = (
-  bookingGroup: string,
-  revision: number,
-  attendeeId: number,
+  { bookingGroup, attendeeId, state }: StoredTaxAssessment,
+  persisted = true,
 ): SqlStatement =>
-  sql`COALESCE((SELECT MAX(assessment.revision) FROM booking_tax_assessments AS assessment WHERE assessment.booking_group = ${bookingGroup} AND assessment.attendee_id = ${attendeeId}), -1) = ${revision}`;
+  taxAssessmentGuard(
+    sql`COALESCE((SELECT MAX(assessment.revision)
+                    FROM booking_tax_assessments AS assessment
+                   WHERE assessment.booking_group = ${bookingGroup}
+                     AND assessment.attendee_id = ${attendeeId}), -1) = ${persisted ? state.revision : -1}`,
+  );
 
 export const taxStateInsert = async (
   record: StoredTaxAssessment,
@@ -137,13 +142,7 @@ export const taxRefundStatements = async (
     await mapSequential(async (record: StoredTaxAssessment) => {
       const state = refundTax(record.state, record.state.revision);
       return [
-        taxAssessmentGuard(
-          taxRevisionFence(
-            record.bookingGroup,
-            record.state.revision,
-            record.attendeeId,
-          ),
-        ),
+        taxRevisionFence(record),
         await taxRevisionInsert(record, state, occurredAt),
       ];
     })(latest.filter((record) => record.state.kind !== "refunded"))

@@ -37,6 +37,7 @@ import {
   SetupAlreadyCompleteError,
 } from "#db/settings/setup.ts";
 import {
+  type BoolSettingKey,
   clearTestOverrides,
   dropTestOverrides,
   type SettingsData,
@@ -45,7 +46,6 @@ import {
 } from "#db/settings/snapshot.ts";
 import { updateTaxPolicy } from "#db/settings/tax.ts";
 import { cssUsesBunnyFonts } from "#routes/public/bunny-fonts.ts";
-import type { AddressLookupSetting } from "#shared/address-lookup/types.ts";
 import {
   type ListingDefaults,
   serializeListingDefaults,
@@ -53,11 +53,7 @@ import {
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { appleWallet } from "#shared/wallets/apple-wallet-settings.ts";
 import { googleWallet } from "#shared/wallets/google-wallet-settings.ts";
-import type {
-  EmailTemplateFormat,
-  EmailTemplateType,
-  SuperuserChoice,
-} from "#types";
+import type { EmailTemplateFormat, EmailTemplateType } from "#types";
 
 export type { SettingsData };
 export {
@@ -67,6 +63,19 @@ export {
   getCurrentSettingsVersion,
   SetupAlreadyCompleteError,
   SNAPSHOT_KEYS,
+};
+
+type PlainSetting =
+  | [BoolSettingKey, boolean]
+  | [
+      typeof CONFIG_KEYS.CUSTOM_CSS | typeof CONFIG_KEYS.ORPHAN_PURGE_RETENTION,
+      string,
+    ];
+
+/** Other requests must see one version for the whole set. */
+const saveTogether = async (...changes: PlainSetting[]): Promise<void> => {
+  await writeRawBatch(changes.map(([key, value]) => [key, String(value)]));
+  for (const [key, value] of changes) setSnapshotField(key, value);
 };
 
 const settingsIo = {
@@ -104,9 +113,7 @@ const settingsIo = {
     // --- Address lookup writes ---
     addressLookup: {
       apiKey: encryptedUpdate(CONFIG_KEYS.ADDRESS_LOOKUP_API_KEY),
-      provider: plaintextUpdate(CONFIG_KEYS.ADDRESS_LOOKUP_PROVIDER) as (
-        v: AddressLookupSetting,
-      ) => Promise<void>,
+      provider: rawUpdate(CONFIG_KEYS.ADDRESS_LOOKUP_PROVIDER),
     },
     // --- Apple Wallet writes ---
     appleWallet: appleWallet.createUpdateSettings(encryptedUpdate),
@@ -115,15 +122,11 @@ const settingsIo = {
       setSnapshotField("booking_fee", v || "0");
     },
     /** Save the stylesheet and the fonts flag it derives in one batch. */
-    customCss: async (v: string): Promise<void> => {
-      const bunnyFonts = cssUsesBunnyFonts(v);
-      await writeRawBatch([
+    customCss: (v: string) =>
+      saveTogether(
         [CONFIG_KEYS.CUSTOM_CSS, v],
-        [CONFIG_KEYS.CUSTOM_CSS_BUNNY_FONTS, bunnyFonts ? "true" : "false"],
-      ]);
-      setSnapshotField(CONFIG_KEYS.CUSTOM_CSS, v);
-      setSnapshotField(CONFIG_KEYS.CUSTOM_CSS_BUNNY_FONTS, bunnyFonts);
-    },
+        [CONFIG_KEYS.CUSTOM_CSS_BUNNY_FONTS, cssUsesBunnyFonts(v)],
+      ),
     customDomainLastValidated: timestampUpdate(
       CONFIG_KEYS.CUSTOM_DOMAIN_LAST_VALIDATED,
     ),
@@ -150,24 +153,22 @@ const settingsIo = {
       await writeEncrypted(CONFIG_KEYS.LISTING_DEFAULTS, json);
       setSnapshotField(CONFIG_KEYS.LISTING_DEFAULTS, json);
     },
-    orphanPurgeRetention: rawUpdate(CONFIG_KEYS.ORPHAN_PURGE_RETENTION),
-    promoteChobbleTickets: async ({
+    orphanPolicy: (retention: string, autoPurge: boolean) =>
+      saveTogether(
+        [CONFIG_KEYS.ORPHAN_PURGE_RETENTION, retention],
+        [CONFIG_KEYS.AUTO_PURGE_ORPHANS, autoPurge],
+      ),
+    promoteChobbleTickets: ({
       chobbleCreditInEmails,
       chobbleCreditOnSite,
     }: {
       chobbleCreditInEmails: boolean;
       chobbleCreditOnSite: boolean;
-    }): Promise<void> => {
-      const choices = [
+    }) =>
+      saveTogether(
         [CONFIG_KEYS.CHOBBLE_CREDIT_IN_EMAILS, chobbleCreditInEmails],
         [CONFIG_KEYS.CHOBBLE_CREDIT_ON_SITE, chobbleCreditOnSite],
-      ] as const;
-      await writeRawBatch(choices.map(([key, value]) => [key, String(value)]));
-      for (const [key, value] of choices) setSnapshotField(key, value);
-    },
-    superuserChoice: plaintextUpdate(CONFIG_KEYS.SUPERUSER_CHOICE) as (
-      v: SuperuserChoice,
-    ) => Promise<void>,
+      ),
     supportFormLastSubmitted: timestampUpdate(
       CONFIG_KEYS.SUPPORT_FORM_LAST_SUBMITTED,
     ),

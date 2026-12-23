@@ -360,7 +360,7 @@ describeWithEnv("loadSortedListings", { db: true }, () => {
   it("keeps every listing when no filter is passed", async () => {
     const created = await createTestListing({ name: "Unfiltered listing" });
 
-    const { listings } = await loadSortedListings();
+    const listings = await loadSortedListings();
     assertArrayIncludes(
       listings.map((listing) => listing.id),
       [created.id],

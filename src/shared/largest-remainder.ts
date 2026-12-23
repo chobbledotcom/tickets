@@ -1,55 +1,73 @@
 // effects: pure
-import { sum } from "#fp";
-import { requireValue } from "#shared/required-value.ts";
-
-type LargestRemainderOptions = {
-  canReceive?: ((index: number) => boolean) | undefined;
-  tieBreaker?: ((index: number) => number) | undefined;
-};
+import { sum, sumOf } from "#fp";
 
 type LargestRemainderAllocationOptions = {
   canReceive?: (index: number, floor: number) => boolean;
   tieBreaker?: (index: number) => number;
 };
 
-const largestRemainderIndexes = (
-  shares: readonly number[],
-  count: number,
-  options: LargestRemainderOptions = {},
-): Set<number> => {
-  const canReceive = options.canReceive ?? (() => true);
-  const tieBreaker = options.tieBreaker ?? ((index: number) => index);
-  const candidates = shares
-    .map((share, index) => ({
-      index,
-      remainder: share - Math.floor(share),
-      tieBreaker: tieBreaker(index),
-    }))
-    .filter(({ index }) => canReceive(index));
-  const sorted = candidates.toSorted(
-    (a, b) => b.remainder - a.remainder || a.tieBreaker - b.tieBreaker,
-  );
-  return new Set(sorted.slice(0, count).map(({ index }) => index));
+type Share = {
+  floor: number;
+  index: number;
+  remainder: number | bigint;
+  tie: number;
+};
+
+const byRemainder = (a: Share, b: Share): number => {
+  if (a.remainder === b.remainder) return a.tie - b.tie;
+  return a.remainder > b.remainder ? -1 : 1;
+};
+
+// BigInt division gives the floor for non-negative weights.
+const wholeWeight = (weight: number): boolean =>
+  Number.isInteger(weight) && weight >= 0;
+
+/** All shares have the same denominator. Compare whole-unit remainders
+ * before division can round equal fractions in different ways. */
+const sharesFor = (
+  weights: readonly number[],
+  amount: number,
+  tieBreaker: (index: number) => number,
+): Share[] => {
+  if (Number.isInteger(amount) && weights.every(wholeWeight)) {
+    const total = weights.reduce((n, weight) => n + BigInt(weight), 0n);
+    if (total <= 0n) return [];
+    const units = BigInt(amount);
+    return weights.map((weight, index) => {
+      const product = units * BigInt(weight);
+      return {
+        floor: Number(product / total),
+        index,
+        remainder: product % total,
+        tie: tieBreaker(index),
+      };
+    });
+  }
+
+  const total = sum(weights);
+  if (total <= 0) return [];
+  return weights.map((weight, index) => {
+    const share = (amount * weight) / total;
+    const floor = Math.floor(share);
+    return { floor, index, remainder: share - floor, tie: tieBreaker(index) };
+  });
 };
 
 export const largestRemainderAllocation = (
   weights: readonly number[],
   amount: number,
-  options: LargestRemainderAllocationOptions = {},
+  {
+    canReceive = () => true,
+    tieBreaker = (index) => index,
+  }: LargestRemainderAllocationOptions = {},
 ): number[] => {
-  const total = sum(weights);
-  if (amount <= 0 || total <= 0) return weights.map(() => 0);
-  const shares = weights.map((weight) => (amount * weight) / total);
-  const floors = shares.map((share) => Math.floor(share));
-  const leftover = amount - sum(floors);
-  const { canReceive } = options;
-  const indexOptions: LargestRemainderOptions = {
-    canReceive: canReceive
-      ? (index) =>
-          canReceive(index, requireValue(floors[index], "Missing floor value"))
-      : undefined,
-    tieBreaker: options.tieBreaker,
-  };
-  const bumped = largestRemainderIndexes(shares, leftover, indexOptions);
-  return floors.map((value, index) => value + (bumped.has(index) ? 1 : 0));
+  const shares = amount > 0 ? sharesFor(weights, amount, tieBreaker) : [];
+  if (shares.length === 0) return weights.map(() => 0);
+  const leftover = amount - sumOf((share: Share) => share.floor)(shares);
+  if (leftover === 0) return shares.map((share) => share.floor);
+  const eligible = shares.filter(({ index, floor }) =>
+    canReceive(index, floor),
+  );
+  const bumped = new Set(eligible.toSorted(byRemainder).slice(0, leftover));
+  return shares.map((share) => share.floor + (bumped.has(share) ? 1 : 0));
 };

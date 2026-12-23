@@ -8,7 +8,7 @@
  */
 
 import { queryIdColumn, resultRows, type TxScope } from "#db/client.ts";
-import { projectPageRows, readPart } from "#db/fill-together.ts";
+import { type PagePart, projectPageRows, readPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { type LinkTableSide, selfLinkTableSides } from "#db/link-table.ts";
 import { guardEdgeWriteTx } from "#db/listing-edge-write.ts";
@@ -123,6 +123,19 @@ export const nonStandaloneChildIdsPart = (ids: readonly number[]) =>
     listingReadsNeedPrimary,
   );
 
+/** Both directions of the child links and the selected group memberships
+ * enter the request cache before any capacity check. */
+export const readWithListingLinks = <T>(
+  ids: readonly number[],
+  groupKeys: readonly number[],
+  part: PagePart<T>,
+) =>
+  listingChildren.withLinks(ids, (children) =>
+    listingGroups.withLinks(groupKeys, (groups) =>
+      readPart(part, [...children, ...groups]),
+    ),
+  );
+
 /** Read the live sale rule with the links for child choices and group limits.
  * Daily listings do not use a group limit until the visitor picks a date. */
 export const canBookDirectly = async (
@@ -132,10 +145,10 @@ export const canBookDirectly = async (
   const groupKeys = mapNotNullish((listing: ListingWithCount) =>
     countsPerDate(listing.listingType) ? null : listing.id,
   )(listings);
-  const blocked = await listingChildren.withLinks(ids, (children) =>
-    listingGroups.withLinks(groupKeys, (groups) =>
-      readPart(nonStandaloneChildIdsPart(ids), [...children, ...groups]),
-    ),
+  const blocked = await readWithListingLinks(
+    ids,
+    groupKeys,
+    nonStandaloneChildIdsPart(ids),
   );
   return blocked.size === 0;
 };

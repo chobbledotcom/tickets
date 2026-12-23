@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { spy, stub } from "@std/testing/mock";
 import { bookingEventGroup, refundEventGroup } from "#accounting/mappers.ts";
-import { transfersByEventGroup } from "#accounting/queries.ts";
 import { settings } from "#db/settings.ts";
 import type {
   RefundAttemptResult,
@@ -14,6 +13,7 @@ import type { MalformedRejection } from "#payment/validated-session.ts";
 import type { SessionMetadata } from "#shared/payments.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { signedMeta } from "#test-utils/factories.ts";
+import { transfersByEventGroup } from "#test-utils/ledger.ts";
 import { completedStripeRefund } from "#test-utils/stripe/fixtures.ts";
 import { foundStripeIntent } from "#test-utils/stripe/responses.ts";
 import type { PaymentProviderType } from "#types";

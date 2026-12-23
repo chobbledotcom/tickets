@@ -13,6 +13,7 @@ import type { AttendeeCreationWork } from "#db/attendees/create-batch.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
 import { linkNewAttendee } from "#db/external-sources/new-record-link.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { byId } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -129,6 +130,10 @@ const linkCreationWork =
  *  guarded link insert then refuses the loser, whose idempotent answer is the
  *  booking the winner stored. Any other failure is re-raised. */
 const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
+  const retry = () =>
+    runWithPrimaryReads(() => retriedAttendeeResponse(parsed));
+  const existing = await retry();
+  if (existing !== null) return existing;
   const {
     adjustments,
     answers,
@@ -160,7 +165,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
       receipts: { adjustments, payments },
       statusId,
     },
-    () => retriedAttendeeResponse(parsed),
+    retry,
   );
   if (!outcome.ok) {
     return outcome.reason === "recovered"
@@ -181,17 +186,13 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
  *  attendee create surface (areas-a-l.ts "attendees"). */
 export const handleCreateAttendee: RouteHandlerFn = (request) =>
   withAuth(request, ADMIN_API, async (_session, body) =>
-    answerParsed(parseCreateBody(body), async (parsedValue) => {
+    answerParsed(parseCreateBody(body), (parsedValue) => {
       if (
         parsedValue.externalLink !== undefined &&
         !settingsRead.features.externalSources
       ) {
         return featureOffResponse("externalSources");
       }
-      // A caller token or external id makes a retry a no-op. The booking
-      // exists under it, so nothing is written. The existing attendee is
-      // returned.
-      const retried = await retriedAttendeeResponse(parsedValue);
-      return retried !== null ? retried : createFromParsed(parsedValue);
+      return createFromParsed(parsedValue);
     }),
   );

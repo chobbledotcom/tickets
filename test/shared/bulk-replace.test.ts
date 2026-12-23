@@ -85,6 +85,31 @@ describe("bulk-replace", () => {
     it("returns empty string for empty input", () => {
       expect(shiftUtcIsoByDays("", 5)).toBe("");
     });
+
+    it("leaves the preview blank for a date outside the supported years", () => {
+      const copies = buildDuplicatePreview(
+        [{ date: "2026-06-15T10:00:00Z", id: 1, name: "Summer" }],
+        {
+          dateFind: "2020-01-01",
+          dateReplace: "9999-01-01",
+          nameFind: "",
+          nameReplace: "",
+        },
+      );
+      const dates = copies.map((row) =>
+        formatIsoForPreview(row.newDate, "UTC"),
+      );
+      expect(dates).toEqual([""]);
+    });
+
+    it("accepts the first and last UTC days but not the days outside them", () => {
+      const first = "0001-01-01T00:00:00.000Z";
+      const last = "9999-12-31T23:59:59.999Z";
+      expect(shiftUtcIsoByDays("0001-01-02T00:00:00Z", -1)).toBe(first);
+      expect(shiftUtcIsoByDays("9999-12-30T23:59:59.999Z", 1)).toBe(last);
+      expect(shiftUtcIsoByDays(first, -1)).toBeNull();
+      expect(shiftUtcIsoByDays(last, 1)).toBeNull();
+    });
   });
 
   describe("buildDuplicatePreview", () => {

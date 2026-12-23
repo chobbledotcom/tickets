@@ -7,8 +7,6 @@ import {
   defineEntityPage,
   deleteActionTab,
   type EntityPageDef,
-  type PageCtx,
-  prepareOwnerFields,
 } from "#routes/admin/entity-pages.ts";
 import { defineEditEntityPage } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
@@ -29,29 +27,6 @@ const SESSION: AuthSession = {
   userId: 1,
   wrappedDataKey: null,
 };
-
-/** The parts of a page context the owner-fields loader reads. */
-const ctxFor = (adminLevel: AuthSession["adminLevel"]): PageCtx =>
-  ({ session: { ...SESSION, adminLevel } }) as PageCtx;
-
-describe("prepareOwnerFields", () => {
-  const withPaid = prepareOwnerFields<Fixture>((entity) =>
-    Promise.resolve({ paid: !entity.paid }),
-  );
-  const UNPAID: Fixture = { id: 1, name: "Fixture", paid: false };
-
-  it("loads the extra fields for an owner", async () => {
-    expect(await withPaid(UNPAID, ctxFor("owner"))).toEqual({
-      id: 1,
-      name: "Fixture",
-      paid: true,
-    });
-  });
-
-  it("leaves the record alone for every other role", async () => {
-    expect(await withPaid(UNPAID, ctxFor("manager"))).toEqual(UNPAID);
-  });
-});
 
 const ACTIONS: readonly ActionDef<Fixture>[] = [
   {
@@ -85,27 +60,8 @@ const def: EntityPageDef<Fixture> = {
           rows: (entity) =>
             Promise.resolve([{ labelKey: "common.name", value: entity.name }]),
         },
-        {
-          kind: "activity",
-          load: () =>
-            Promise.resolve([
-              {
-                attendeeId: null,
-                created: "2026-01-01T00:00:00Z",
-                id: 1,
-                listingId: null,
-                message: "made",
-              },
-            ]),
-          viewAllTab: "activity",
-        },
       ],
       slug: "",
-    },
-    {
-      labelKey: "entity.tab.activity",
-      sections: [{ kind: "activity", load: () => Promise.resolve([]) }],
-      slug: "activity",
     },
     {
       labelKey: "entity.tab.actions",
@@ -172,21 +128,13 @@ describe("defineEntityPage", () => {
     const html = await response.text();
     expectIncludesAll(html, [
       "<h1>Widget: Widget</h1>",
-      // Summary row + activity preview with a view-all link into the full tab.
       '<th scope="row">Name</th>',
-      "made",
-      'href="/admin/holidays/7/activity"',
+      'href="/admin/holidays/7/actions"',
     ]);
     // The hidden tab is absent from the strip; the actions tab's content is
     // not rendered on this tab (per-tab loading).
     assert(!html.includes("/admin/holidays/7/hidden"));
     assert(!html.includes("/admin/holidays/7/refund"));
-  });
-
-  it("the full activity tab renders without a view-all link", async () => {
-    const html = await (await page.renderPage(SESSION, 7, "activity")).text();
-    assertStringIncludes(html, "No activity recorded yet");
-    assert(!html.includes("View all activity"));
   });
 
   it("active sections load concurrently without changing their declared order", async () => {
@@ -297,7 +245,7 @@ describe("defineEntityPage", () => {
 
   it("tab labels render translated, never as raw locale keys", async () => {
     const html = await (await page.renderPage(SESSION, 7, "")).text();
-    expectIncludesAll(html, [">Overview</a>", ">Activity</a>", ">Actions</a>"]);
+    expectIncludesAll(html, [">Overview</a>", ">Actions</a>", ">Edit</a>"]);
     assert(!html.includes("entity.tab."));
   });
 

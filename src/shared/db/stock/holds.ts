@@ -1,3 +1,4 @@
+import { ENABLED_FEATURES_ROW } from "#db/admin-feature-sql.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
@@ -22,7 +23,6 @@ import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
   checkStockHold,
   type HoldRequest,
@@ -39,9 +39,6 @@ const table = tables.stock_holds;
 const holds = recordsOf(table);
 const logItem = logNameActivity(STOCK_ITEM_ACTIVITY_NAME);
 const today = () => todayDateInTz(settingsRead.timezone);
-const features = from(tables.settings)
-  .where({ key: CONFIG_KEYS.ENABLED_FEATURES })
-  .pick("value");
 
 /** Check the switch and the command's rows in one round trip under the write lock. */
 export const warehouseReads = async <
@@ -50,7 +47,10 @@ export const warehouseReads = async <
   tx: TxScope,
   reads: Reads,
 ) => {
-  const [[setting], ...rows] = await readBatchOn(tx, [features, ...reads]);
+  const [[setting], ...rows] = await readBatchOn(tx, [
+    ENABLED_FEATURES_ROW,
+    ...reads,
+  ]);
   const stored = requireValue(setting, "Missing enabled features");
   return parseEnabledFeatures(stored.value).warehouse
     ? okResult(rows)

@@ -47,11 +47,7 @@ import {
   type LedgerRange,
   occurredAtRange,
 } from "#accounting/range.ts";
-import {
-  selectByEventGroup,
-  selectTransfers,
-  transfersPart,
-} from "#accounting/rows.ts";
+import { selectTransfers, transfersPart } from "#accounting/rows.ts";
 import { queryAll, queryBatch, resultRows, type TxScope } from "#db/client.ts";
 import { type PagePart, projectPageRows, readPart } from "#db/fill-together.ts";
 import {
@@ -139,11 +135,6 @@ export const transfersByAccountPart = (account: AccountRef) =>
 
 export const transfersByAccount = (account: AccountRef): Promise<Transfer[]> =>
   readPart(transfersByAccountPart(account));
-
-/** Every leg of one business event (booking, refund, …). */
-export const transfersByEventGroup = (
-  eventGroup: string,
-): Promise<Transfer[]> => selectByEventGroup(queryBatch, eventGroup);
 
 /** One modifier's signed effect on one booking order: a surcharge adds, and a
  *  discount reduces. */

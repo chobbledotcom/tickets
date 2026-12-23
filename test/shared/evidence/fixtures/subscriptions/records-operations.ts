@@ -21,6 +21,7 @@ import {
   resultRows,
   type TxScope,
 } from "#db/client.ts";
+import { knownPart } from "#db/fill-together.ts";
 import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
 import { from } from "#db/select/query.ts";
 import {
@@ -244,7 +245,7 @@ const merge = async (
       targetId: 2,
       targetPii: pii,
     },
-    [],
+    knownPart([]),
   );
   const takeSource =
     input.operation === "merge-take-source" ||

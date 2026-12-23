@@ -3,7 +3,6 @@
  */
 
 import { imageTargetsPart } from "#db/images.ts";
-import { records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
@@ -53,7 +52,7 @@ const MODAL_VIEW = "modal";
 const withStorageEnabled = featureGate(isStorageEnabled, () =>
   adminRedirect("images", {}, t("images.storage_off"), false),
 );
-const imageHandler = createIdEntityHandler<Image>(records.images.find);
+const imageHandler = createIdEntityHandler<Image>(imageRecord.load);
 type ImagePost = (
   image: Image,
   form: FormParams,

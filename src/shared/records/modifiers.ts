@@ -5,6 +5,8 @@
  * writes.
  */
 
+import { ENABLED_FEATURES_ROW } from "#db/admin-feature-sql.ts";
+import type { TxScope } from "#db/client.ts";
 import {
   getAllModifiers,
   getModifier,
@@ -13,8 +15,15 @@ import {
   modifierGroups,
   modifierListings,
 } from "#db/modifiers.ts";
+import { queryOneOn } from "#db/on-tx.ts";
+import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
+import { refuseTheWriteOn } from "#db/transaction-error.ts";
+import { t } from "#i18n";
 import { childAddOnSaveError } from "#routes/admin/modifier-add-on-reachability.ts";
+import { parseEnabledFeatures } from "#shared/admin-features.ts";
+import { modifierTriggerNeedsQuestions } from "#shared/price-modifier.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
@@ -72,13 +81,35 @@ const modifierRule = ruleFromValidator<ModifierInput, ModifierRow>(
   validateModifier,
 );
 
+type PreviousTrigger = Pick<ModifierRow, "trigger">;
+
+const checkAnswerTrigger = async (
+  tx: TxScope,
+  _id: number,
+  input: ModifierInput,
+  previous: PreviousTrigger | null,
+): Promise<void> => {
+  if (!modifierTriggerNeedsQuestions(input.trigger, previous?.trigger)) return;
+  const setting = await queryOneOn(ENABLED_FEATURES_ROW, tx);
+  const stored = requireValue(
+    setting,
+    "The enabled features setting is missing",
+  );
+  if (!parseEnabledFeatures(stored.value).questions) {
+    refuseTheWriteOn(t("modifiers.error.answer_needs_questions"));
+  }
+};
+
 export const modifierRecord = defineNamedRowRecord<
-  RecordShapeOf<ModifierRow, ModifierInput, Modifier, never, Modifier>
+  RecordShapeOf<ModifierRow, ModifierInput, Modifier, PreviousTrigger, Modifier>
 >()({
   activityName: "Modifier",
+  afterWrite: checkAnswerTrigger,
   getAll: getAllModifiers,
   load: getModifier,
   nameLabel: "modifiers.name_label",
+  readState: (tx, id) =>
+    queryOneOn(records.modifiers.byId(id).pick("trigger"), tx),
   rule: modifierRule,
   storedValues: (modifier) => modifier,
   surface: "modifiers",

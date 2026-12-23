@@ -19,6 +19,7 @@ import {
   remainingBalanceFromLedger,
 } from "#db/attendees/select.ts";
 import { queryAll } from "#db/client.ts";
+import { primaryPageRows, projectPart } from "#db/fill-together.ts";
 import { readBatch } from "#db/read.ts";
 import {
   type RowsStatement,
@@ -221,17 +222,31 @@ const resolveByTokens = async <Row extends TokenResultRow, Booking, Result>(
 
 const IS_ATTENDEE_KIND = sql`attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}`;
 
-/** The attendee columns a scan needs: identity, the token index its ticket
- * resolves by, the PII blob for the name, and the ledger balance. The
- * pending-notification flags ride along with the email badge's read-time
- * rule, so the merge preview's badges resolve like every other read. */
+const notificationColumns = sqlCommas([
+  sql`attendee.email_pending`,
+  sql`attendee.webhooks_pending`,
+]);
+
 const ATTENDEE_SCAN_COLUMNS = sqlCommas([
   ...ATTENDEE_IDENTITY_COLUMNS,
   remainingBalanceFromLedger(ATTENDEE_ROW.id),
-  sql`attendee.email_pending`,
-  sql`attendee.webhooks_pending`,
-  emailOwedColumn(),
+  notificationColumns,
 ]);
+
+type MergeCustomer = Pick<
+  AttendeeWithBookings,
+  "id" | "pii_blob" | "email_pending" | "webhooks_pending"
+> & { email_owed: number };
+
+/** A merge needs the contact and badges, not the balance or the scan data. */
+export const mergeCustomerPart = (token: string) => {
+  const read = typedSql<RowsStatement<MergeCustomer>>(
+    sql`SELECT attendee.id, attendee.pii_blob, ${notificationColumns}, ${emailOwedColumn()}
+        FROM attendees AS attendee
+        WHERE attendee.ticket_token_index = ${hmacHashSync(token)} AND ${IS_ATTENDEE_KIND}`,
+  );
+  return projectPart(primaryPageRows(read), ([row]) => row ?? null);
+};
 
 type AttendeeScanRow = Omit<AttendeeWithBookings, "bookings" | "ticket_token">;
 

@@ -1,6 +1,7 @@
 import { isAbsolute } from "node:path";
 import { sum } from "#fp";
 import { mapFileIo, walkGraphAsync } from "#scripts/fp.ts";
+import { readTextFileOrNull, statOrNull } from "./not-found.ts";
 import { directoryEntries } from "./walk-files.ts";
 
 /** Deno test flags that take a separate value, which is never a file path. */
@@ -74,7 +75,7 @@ const countDeclarations = (text: string): number =>
 const visitPath = async (
   path: string,
 ): Promise<{ item?: string; next: readonly string[] }> => {
-  const stat = await Deno.stat(path).catch(() => null);
+  const stat = await statOrNull(path);
   if (stat?.isFile) {
     return TEST_FILE_RE.test(path) ? { item: path, next: [] } : { next: [] };
   }
@@ -86,8 +87,8 @@ const visitPath = async (
 };
 
 const countInFile = async (path: string): Promise<number> => {
-  const text = await Deno.readTextFile(path).catch(() => "");
-  return countDeclarations(text);
+  const text = await readTextFileOrNull(path);
+  return text === null ? 0 : countDeclarations(text);
 };
 
 export const estimateTapEventCount = async (

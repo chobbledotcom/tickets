@@ -9,7 +9,6 @@
  * and never depends on the best-effort form stash to reach the next GET.
  */
 
-import type { ActivityLogEntry } from "#db/activity-log.ts";
 import { type AuthSession, recordPageGuardFor } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
@@ -37,7 +36,7 @@ import {
   type SummaryRow,
 } from "#templates/admin/entity-pages.tsx";
 import type { IconName } from "#templates/components/actions.tsx";
-import { type AdminLevel, isOwnerRole } from "#types";
+import type { AdminLevel } from "#types";
 
 /** Entity row key: numeric ids for ordinary tables, strings for blind-index
  * keyed pages like /admin/history/:hmac. */
@@ -59,16 +58,6 @@ export interface PageCtx {
    * Activity tab). The only sanctioned way to build a tab URL. */
   tabHref: (slug: string) => string;
 }
-
-/** Add Actions-tab fields only owners need to load. */
-export const prepareOwnerFields =
-  <E>(
-    load: (entity: E) => Promise<Partial<E>>,
-  ): ((entity: E, ctx: PageCtx) => Promise<E>) =>
-  async (entity, ctx) =>
-    isOwnerRole(ctx.session.adminLevel)
-      ? { ...entity, ...(await load(entity)) }
-      : entity;
 
 /** A loader for one of a page's optional element slots (banner, guide footer,
  * prose extra) or a custom section. It turns the entity into markup, or null
@@ -113,20 +102,9 @@ export type Section<E> =
       rows: (entity: E, ctx: PageCtx) => Promise<SummaryRow[]>;
     }
   | {
-      kind: "activity";
-      load: (entity: E) => Promise<ActivityLogEntry[]>;
-      /** Link "view all" into this tab (an Overview preview sets it). */
-      viewAllTab?: string;
-    }
-  | {
       kind: "actions";
       titleKey: string;
       actions: readonly ActionDef<E>[];
-      /** Optional per-tab augmentation run only when this (Actions) tab renders.
-       * It lets an action's `visible` predicate gate on data too expensive to
-       * gather in the page-wide `load` — for example, a decrypt that only the
-       * Actions surface needs. Returns the entity the action predicates see. */
-      prepare?: (entity: E, ctx: PageCtx) => Promise<E>;
     }
   | {
       kind: "custom";
@@ -175,11 +153,12 @@ export type TabDef<E> = AdminGatedItem<E> & { slug: string } & (
     | BannerPanel<E>
   );
 
+export const OVERVIEW_TAB = { labelKey: "entity.tab.overview", slug: "" };
+
 export const overviewTab = <E>(
   content: readonly Section<E>[] | PanelLoader<E>,
 ): TabDef<E> => ({
-  labelKey: "entity.tab.overview",
-  slug: "",
+  ...OVERVIEW_TAB,
   ...(typeof content === "function"
     ? { loadPanel: content }
     : { sections: content }),
@@ -203,12 +182,13 @@ export interface EntityPageDef<E, Id extends EntityId = number> {
   destination: AdminDestinationId;
   /** The guide link under the body. */
   guide?: AdminPageSpec["guide"];
-  /** The requested slug can narrow record fields. Only the resolved tab
-   * can load a panel. */
+  /** Only a visible tab can share the record read. A replacement panel owns
+   * its data after a refused save. */
   load: (
     id: Id,
     session: AuthSession,
     requestedTab: string,
+    opts: RenderPageOpts<E>,
   ) => Promise<E | null>;
   /** The route that the nav marks. It defaults to the page's own route, which
    * puts a single-item page within its section: the top link lights, and the
@@ -280,25 +260,12 @@ const loadSection = async <E>(
   switch (section.kind) {
     case "summary":
       return { kind: "summary", rows: await section.rows(entity, ctx) };
-    case "activity":
-      return {
-        entries: await section.load(entity),
-        kind: "activity",
-        viewAllHref:
-          section.viewAllTab === undefined
-            ? null
-            : ctx.tabHref(section.viewAllTab),
-      };
-    case "actions": {
-      const prepared = section.prepare
-        ? await section.prepare(entity, ctx)
-        : entity;
+    case "actions":
       return actionSection(section.actions, section.titleKey, {
         ctx,
-        entity: prepared,
+        entity,
         recordId,
       });
-    }
     case "custom":
       return { html: await section.load(entity, ctx), kind: "custom" };
   }
@@ -361,6 +328,14 @@ const loadTab = async <E>(
   return { banner: heading, sections };
 };
 
+/** A tab that can join the record read must pass the same gate as its link. */
+export const visibleTab = <E>(entity: E, session: AuthSession) => {
+  const readOnly = isReadOnly();
+  return (tab: AdminGatedItem<E>): boolean =>
+    !(readOnly && tab.intent === "write-form") &&
+    tab.visible?.(entity, session) !== false;
+};
+
 export const defineEntityPage = <E, Id extends EntityId = number>(
   def: EntityPageDef<E, Id>,
 ): EntityPage<E, Id> => {
@@ -375,15 +350,12 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
     requestedTab: string,
     opts: RenderPageOpts<E> = {},
   ): Promise<Response> => {
-    const entity = await def.load(id, session, requestedTab);
+    const entity = await def.load(id, session, requestedTab, opts);
     if (!entity) return notFoundResponse();
     const base = basePath(id);
-    const readOnly = isReadOnly();
     const tab = resolveTabsOrNull(
       def.tabs,
-      (tab) =>
-        !(readOnly && tab.intent === "write-form") &&
-        tab.visible?.(entity, session) !== false,
+      visibleTab(entity, session),
       requestedTab,
       base,
     );

@@ -5,7 +5,6 @@ import {
   bookingLegBatchInsert,
   byColumnIn,
   insertStatement,
-  selectByEventGroup,
   selectById,
   selectTransfers,
   selectTransfersMany,
@@ -230,16 +229,8 @@ describe("accounting > rows > selectTransfersMany", () => {
   });
 });
 
-describe("accounting > rows > readers for one event and one row", () => {
+describe("accounting > rows > one row", () => {
   useTransactionalDb();
-
-  it("selectByEventGroup reads that event's legs and not its neighbour's", async () => {
-    await storeTwoLegs();
-
-    const legs = await selectByEventGroup(queryBatch, "evt-a");
-
-    expect(legs.map((row) => row.reference)).toEqual(["ref-a"]);
-  });
 
   it("selectById reads the transfer stored under that id", async () => {
     await storeTwoLegs();

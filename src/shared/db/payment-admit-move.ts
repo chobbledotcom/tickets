@@ -7,7 +7,12 @@
  */
 
 import type { TxScope } from "#db/client.ts";
-import { primaryPageRows, projectPart, readPart } from "#db/fill-together.ts";
+import {
+  type FillableRead,
+  primaryPageRows,
+  projectPart,
+  readPart,
+} from "#db/fill-together.ts";
 import { primaryBatchPart, readBatchOn } from "#db/read.ts";
 import { inQuery, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -144,8 +149,10 @@ export const hasRefundWork = (attendeeId: number | SqlStatement) =>
 export const paymentMovePart = (attendeeIds: readonly number[]) =>
   projectPart(primaryBatchPart(moveReads(attendeeIds)), moveSnapshot);
 
-export const loadPaymentMoveSnapshot = (attendeeIds: readonly number[]) =>
-  readPart(paymentMovePart(attendeeIds));
+export const loadPaymentMoveSnapshot = (
+  attendeeIds: readonly number[],
+  prime?: readonly FillableRead[],
+) => readPart(paymentMovePart(attendeeIds), prime);
 
 /** Raised when payment rows are in the middle of work the operator has to
  *  settle first. The message is written for whoever asked for the merge or the

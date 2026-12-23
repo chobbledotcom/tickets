@@ -4,12 +4,10 @@ import {
   WORLD,
 } from "#accounting/accounts.ts";
 import { postTransfers } from "#accounting/store.ts";
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
-import { queryAll } from "#db/client.ts";
+import { mergeBookingsPart } from "#db/attendees/queries.ts";
+import { knownPart, readPart } from "#db/fill-together.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { records } from "#db/record-table.ts";
-import { sql } from "#db/sql.ts";
 import {
   applyAttendeeMerge,
   buildAttendeeMergeDiff,
@@ -44,12 +42,7 @@ export const createAttendeeOn = (
 /** Get bookings for an attendee — `refunded` is projected from the ledger, the
  *  same shape production's merge loader returns. */
 export const getBookings = (attendeeId: number) =>
-  queryAll<ListingAttendeeRow>(
-    sql`SELECT ${LISTING_ATTENDEE_ROW_COLS}
-     FROM listing_attendees
-     WHERE attendee_id = ${attendeeId}
-     ORDER BY start_at, listing_id`,
-  );
+  readPart(mergeBookingsPart(attendeeId));
 
 /** Create a question with answers and assign to listing */
 export const createQuestionWithAnswers = <
@@ -126,7 +119,7 @@ export const buildMergeDiff = async (args: {
       targetId: args.target.id,
       targetPii: args.targetPii ?? pii("Alice", "alice@test.com"),
     },
-    args.questions ?? [],
+    knownPart(args.questions ?? []),
   );
 
 /** Apply a merge with a test private key, so each test only supplies the

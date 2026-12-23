@@ -28,6 +28,7 @@ import { computeAttendeeRefund } from "#shared/refund-ledger/plan.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { NO_TAX, type TaxPolicy } from "#shared/tax/types.ts";
+import { entryRevisionFor } from "#test/integration/server/ledger/helpers.ts";
 import {
   ATTENDEE,
   BOOKING_AT,
@@ -341,6 +342,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
       `/admin/ledger/entries/${charge.id}/edit`,
       {
         amount: "9.00",
+        entryRevision: await entryRevisionFor(charge.id),
         occurredAt: "2026-06-23T10:15",
         returnUrl: "/admin/ledger",
         taxRevision: "1",

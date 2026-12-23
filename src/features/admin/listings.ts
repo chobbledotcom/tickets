@@ -45,7 +45,7 @@ import { itemListingForms, poolListingForms } from "./stock-link-actions.ts";
  *  so a listing that a filter hides keeps its place beside its neighbours. */
 const listingOrderRoutes = orderedListRoutes(ORDERED_LISTS.listing, {
   order: listingOrder,
-  rows: async () => (await loadSortedListings()).listings,
+  rows: loadSortedListings,
 });
 
 /** Listing routes.

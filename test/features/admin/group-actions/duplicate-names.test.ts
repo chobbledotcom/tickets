@@ -46,9 +46,37 @@ const duplicateForm = (
 });
 
 describeWithEnv(
-  "Group actions — duplicate name invariant",
+  "Group actions — duplicate name and date checks",
   { db: true },
   () => {
+    it("refuses the whole copy for an out-of-range date or closing time", async () => {
+      const group = await createTestGroup({ name: "Shows" });
+      await createTestListing({
+        closesAt: "2026-01-01T09:00",
+        date: "2026-01-02T10:00",
+        groupId: group.id,
+        name: "First show",
+      });
+      // The first two cases isolate the start and the closing time.
+      for (const [dateFind, dateReplace] of [
+        ["2026-01-01", "9999-12-31"],
+        ["2026-01-02", "0001-01-01"],
+        ["2020-01-01", "9999-01-01"],
+        ["9999-01-01", "2020-01-01"],
+      ] as const) {
+        await expectDuplicateRejected(
+          group.id,
+          duplicateForm({
+            dateFind,
+            dateReplace,
+            nameFind: "First",
+            nameReplace: "Next",
+          }),
+          "Choose dates that keep all listing dates and closing times between the years 0001 and 9999.",
+        );
+      }
+    });
+
     it("refuses the whole copy if a listing name becomes empty or only spaces", async () => {
       const { group } = await createGroupWithListings("Shows", [
         "An Encore Encore Show",

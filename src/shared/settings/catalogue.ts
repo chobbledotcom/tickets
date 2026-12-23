@@ -85,8 +85,8 @@ const boolSetting = <const Key extends string>(key: Key, fallback: boolean) =>
   definition({ default: fallback, key, kind: "bool" });
 
 /** A switch stored by a separate writer. */
-const readOnlySwitch = <const Key extends string>(key: Key) =>
-  definition({ access: "readOnly", default: false, key, kind: "bool" });
+const readOnlySwitch = <const Key extends string>(key: Key, fallback = false) =>
+  definition({ ...boolSetting(key, fallback), access: "readOnly" });
 
 /** A setting that holds one value from a fixed list. The settings form shows
  *  the values in the list order. */
@@ -101,7 +101,7 @@ const choiceSetting = <
 
 /* jscpd:ignore-start -- static settings registry data, not code */
 export const SETTING_CATALOGUE = [
-  boolSetting("auto_purge_orphans", true),
+  readOnlySwitch("auto_purge_orphans", true),
   boolSetting("calendar_feeds_enabled", false),
   readOnlySwitch("chobble_credit_in_emails"),
   readOnlySwitch("chobble_credit_on_site"),
@@ -137,11 +137,19 @@ export const SETTING_CATALOGUE = [
     ["default", "submenu", "categories", "hidden"],
     "default",
   ),
+  definition({
+    ...choiceSetting(
+      "address_lookup_provider",
+      ["none", "easypostcodes"],
+      "none",
+    ),
+    access: "none",
+  }),
+  choiceSetting("superuser_choice", ["", "self-managed", "enabled"], ""),
   choiceSetting("theme", ["light", "dark"], "light"),
   accessorSetting("plaintext", "terms", "terms_and_conditions"),
   accessorSetting("plaintext", "bulkEmailDraft", "bulk_email_draft"),
   stringSettingPlaintext("email_provider"),
-  stringSettingPlaintext("address_lookup_provider"),
   stringSettingEncrypted("address_lookup_api_key"),
   stringSettingPlaintext("enabled_features"),
   stringSettingPlaintext("tax"),
@@ -167,7 +175,6 @@ export const SETTING_CATALOGUE = [
   // in-flight completions of payments that already exist keep running against
   // the provider that captured them. The money does not get stranded.
   stringSettingPlaintext("last_active_payment_provider"),
-  stringSettingPlaintext("superuser_choice"),
   readOnlySetting("supportFormLastSubmitted", "support_form_last_submitted"),
   accessorSetting("plaintext", "listingColumnOrder", "listing_column_order"),
   accessorSetting("plaintext", "attendeeColumnOrder", "attendee_column_order"),

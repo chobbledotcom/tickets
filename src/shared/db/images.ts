@@ -13,7 +13,7 @@ import {
   type TxScope,
   useTransaction,
 } from "#db/client.ts";
-import { pageIds, pageRows } from "#db/fill-together.ts";
+import { pageIds, pageRows, primaryPageRows } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { columnsNamed, pickedColumns } from "#db/picked-columns.ts";
@@ -254,7 +254,7 @@ export const getImageUsesForImages = async (
   imageIds: readonly number[],
 ): Promise<Map<number, ImageUse[]>> => {
   const rows = await readForIds(imageIds, () =>
-    readRows(
+    queryAllPrimary(
       from(tables.image_uses)
         .where((use) => among(use.imageId, imageIds))
         .orderBy((use) => [use.imageId, use.itemType, use.itemId])
@@ -268,7 +268,7 @@ const imageUses = (imageId: number) =>
   itemLinksOfOwner(tables.image_uses, tables.images, imageId);
 
 export const imageTargetsPart = (imageId: number) =>
-  pageRows(imageUses(imageId).pick("itemType", "itemId"));
+  primaryPageRows(imageUses(imageId).pick("itemType", "itemId"));
 
 const imageUseQuery = (imageId: number) =>
   imageUses(imageId).select(imageUseColumns);

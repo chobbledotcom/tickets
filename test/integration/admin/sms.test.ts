@@ -140,6 +140,35 @@ describeWithEnv("admin sms", { db: true }, () => {
     );
   });
 
+  it("POST does not report a failed send when recording the gateway id throws", async () => {
+    await configureGateway();
+    const { attendee, form } = await setup();
+    await getDb().execute(sql`
+      CREATE TRIGGER fail_sms_message_insert
+      BEFORE INSERT ON sms_messages
+      BEGIN
+        SELECT RAISE(ABORT, 'sms_messages write failed');
+      END
+    `);
+    using fetchStub = stubFetch(new Response('{"id":"msg-9"}'));
+    try {
+      await expect(
+        adminFormPost("/admin/sms", {
+          ...form,
+          message: "Hello Jane",
+        }),
+      ).rejects.toThrow("sms_messages write failed");
+    } finally {
+      await getDb().execute(sql`DROP TRIGGER fail_sms_message_insert`);
+    }
+
+    expect(fetchStub.calls).toHaveLength(1);
+    const log = await getAttendeeActivityLog(attendee.id);
+    expect(log.some((e) => e.message.includes("could not be queued"))).toBe(
+      false,
+    );
+  });
+
   it("POST refuses to send when the gateway is unconfigured", async () => {
     // The page offers no compose form without a gateway, so this send is one
     // no browser could have made. The story owns what that page shows.

@@ -198,8 +198,9 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     `/admin/ledger/entries/${legId}/${action}`;
   const editPage = (legId: number) =>
     `${entry(legId, "edit")}?return_url=%2Fadmin%2Fledger`;
-  const editCharge = (legId: number, fields: Record<string, string>) =>
+  const editCharge = async (legId: number, fields: Record<string, string>) =>
     adminFormPost(entry(legId, "edit"), {
+      entryRevision: await entryRevisionFor(legId),
       occurredAt: "2026-06-23T10:15",
       returnUrl: "/admin/ledger",
       ...fields,
@@ -212,6 +213,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     fields: Record<string, string>,
   ) => {
     const { response } = await adminFormPost(entry(legId, action), {
+      entryRevision: await entryRevisionFor(legId),
       occurredAt: "2026-06-23T10:15",
       returnUrl: "/admin/ledger",
       taxRevision: "0",
@@ -276,10 +278,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
       [300, "4.00", 400],
     ] as const) {
       const leg = await chargeLeg(id, from);
-      await editCharge(leg.id, {
-        amount: typed,
-        entryRevision: await entryRevisionFor(leg.id),
-      });
+      await editCharge(leg.id, { amount: typed });
       expect((await chargeLeg(id, to)).id).toBe(leg.id);
     }
     await changeFromFirstPage((await chargeLeg(id, 1000)).id, "edit", {

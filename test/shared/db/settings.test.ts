@@ -2,7 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { decrypt } from "#crypto/encryption.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
-import { CONFIG_KEYS, settings } from "#db/settings.ts";
+import {
+  CONFIG_KEYS,
+  getCurrentSettingsVersion,
+  settings,
+} from "#db/settings.ts";
 import { getUserByUsername, verifyUserPassword } from "#db/users.ts";
 import { DEFAULT_ORPHAN_RETENTION } from "#shared/orphan-retention.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -222,6 +226,7 @@ describeWithEnv("db > settings", { db: true }, () => {
       await expectStoredSetting(superuserChoice, "enabled");
       await settings.update.superuserChoice("");
       expect(settings.superuserChoice).toBe("");
+      expect(settings.getCachedRaw(CONFIG_KEYS.SUPERUSER_CHOICE)).toBeNull();
     });
   });
 
@@ -276,11 +281,15 @@ describeWithEnv("db > settings", { db: true }, () => {
       expect(settings.autoPurgeOrphans).toBe(true);
     });
 
-    it("update.autoPurgeOrphans persists across a round-trip", async () => {
-      await settings.update.autoPurgeOrphans(false);
+    it("publishes one version when automatic purge stops and retention falls to zero", async () => {
+      const before = await getCurrentSettingsVersion();
+      await settings.update.orphanPolicy("0", false);
+      expect(await getCurrentSettingsVersion()).toBe(before + 1);
       expect(settings.autoPurgeOrphans).toBe(false);
+      expect(settings.orphanPurgeRetention).toBe("0");
       await reloadSettings(orphanKeys);
       expect(settings.autoPurgeOrphans).toBe(false);
+      expect(settings.orphanPurgeRetention).toBe("0");
     });
 
     it("orphanPurgeRetention defaults to 6 months (182 days)", async () => {
@@ -298,13 +307,6 @@ describeWithEnv("db > settings", { db: true }, () => {
       await settings.setRaw(CONFIG_KEYS.ORPHAN_PURGE_RETENTION, "not-an-age");
       await reloadSettings(orphanKeys);
       expect(settings.orphanPurgeRetention).toBe(DEFAULT_ORPHAN_RETENTION);
-    });
-
-    it("update.orphanPurgeRetention persists across a round-trip", async () => {
-      await settings.update.orphanPurgeRetention("730");
-      expect(settings.orphanPurgeRetention).toBe("730");
-      await reloadSettings(orphanKeys);
-      expect(settings.orphanPurgeRetention).toBe("730");
     });
   });
 });

@@ -5,7 +5,10 @@
 import { ledgerLegs, saleLeg } from "#accounting/projection-sql.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { SUBSCRIPTION_PLAN_COLUMNS } from "#db/attendee-types.ts";
+import {
+  type ListingAttendeeRow,
+  SUBSCRIPTION_PLAN_COLUMNS,
+} from "#db/attendee-types.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { decryptAttendeeFields, decryptPiiBlob } from "#db/attendees/pii.ts";
 import { attendeeIdOfToken, sealedContactsOf } from "#db/attendees/reads.ts";
@@ -22,7 +25,12 @@ import {
   refundedFromLedger,
   refundedRowOf,
 } from "#db/attendees/select.ts";
-import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
+import {
+  pageRows,
+  primaryPageRows,
+  projectPageRows,
+  readPart,
+} from "#db/fill-together.ts";
 import { columnFrom } from "#db/query.ts";
 import { readExists } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
@@ -79,6 +87,15 @@ export const listingAttendeeRowColumnsFrom = (
 
 export const LISTING_ATTENDEE_ROW_COLS =
   listingAttendeeRowColumnsFrom("listing_attendees");
+
+export const mergeBookingsPart = (attendeeId: number) =>
+  primaryPageRows(
+    typedSql<RowsStatement<ListingAttendeeRow>>(
+      sql`SELECT ${LISTING_ATTENDEE_ROW_COLS}
+          FROM listing_attendees WHERE attendee_id = ${attendeeId}
+          ORDER BY start_at, listing_id`,
+    ),
+  );
 
 /**
  * The fields the browsing tables (the dashboard's newest attendees and the

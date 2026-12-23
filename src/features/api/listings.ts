@@ -1,6 +1,4 @@
 import { getActiveHolidays } from "#db/holidays.ts";
-import { getAllListings } from "#db/listings/records.ts";
-import { filter, pipe } from "#fp";
 import { apiResponse } from "#routes/api/cors.ts";
 import { withGuardedListing } from "#routes/api/guards.ts";
 import {
@@ -11,36 +9,21 @@ import {
 } from "#routes/api/public-listing.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { keepParentDailyDatesChildrenCanServe } from "#routes/public/booking-dates.ts";
-import { classifyForDiscovery } from "#routes/public/discovery.ts";
-import {
-  loadBookablePackages,
-  publicGroupListItem,
-} from "#routes/public/group-liveness.ts";
+import { loadPackageCatalog } from "#routes/public/catalog.ts";
+import { publicGroupListItem } from "#routes/public/group-liveness.ts";
 import { listingHasSpots } from "#shared/booking.ts";
-import { sortGroups } from "#shared/catalog-order.ts";
 import { getAvailableDates, getBookableStartDates } from "#shared/dates.ts";
-import { isPublicListing } from "#shared/listing-visibility.ts";
-import { sortListings } from "#shared/sort-listings.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import type { ListingWithCount } from "#types";
 
 /** GET /api/listings — list active, non-hidden listings */
 export const handleListListings = async (): Promise<Response> => {
-  const allListings = await getAllListings();
-  const holidays = await getActiveHolidays();
-  const visibleListings = pipe(
-    filter<ListingWithCount>(isPublicListing),
-    (active) => sortListings(active, holidays),
-  )(allListings);
+  const catalog = await loadPackageCatalog();
   const listings = await toPublicDiscoveryListings(
-    visibleListings,
-    classifyForDiscovery(visibleListings),
+    catalog.listings,
+    catalog.classification,
   );
-  // Packages are first-class products: a bookable package bundle is listed by
-  // name/slug and is booked whole at /ticket/<group-slug>.
-  const packages = sortGroups(await loadBookablePackages(), holidays).map(
-    publicGroupListItem,
-  );
+  const packages = catalog.packageGroups.map(publicGroupListItem);
   return apiResponse({ listings, packages });
 };
 

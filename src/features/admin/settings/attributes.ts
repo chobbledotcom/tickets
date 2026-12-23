@@ -134,9 +134,9 @@ const optionCrud = orderedTextChildRoutes({
   childrenOf: (attribute) => attribute.options,
   form: attributeOptionForm,
   list: ORDERED_LISTS.attributeOption,
-  loadParent: getAttributeWithOptions,
   messagePrefix: "attributes.option",
   order: attributeOptionsOrder,
+  parent: attributeRecord,
   renderDelete: adminAttributeOptionDeletePage,
   renderEdit: async (attribute, option, session, error) => {
     const { groupsFor } = await loadAttributeUse(attribute);

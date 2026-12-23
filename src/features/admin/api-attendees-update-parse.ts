@@ -1,7 +1,7 @@
 /** Body parsing for PUT /api/admin/attendees/:attendeeId. Every field is
  * optional, and a field the body leaves out keeps its stored value. `payments`
  * and `adjustments` are the complete lists, in the shape the create takes.
- * `ticketToken` and `created` name the booking, so an update refuses both.
+ * An update refuses fields that only a new booking accepts.
  * Pure data-in/data-out. The route owns the writes. */
 
 import type { DesiredListingLine } from "#db/attendee-types.ts";
@@ -17,7 +17,10 @@ import type { CreateReceipts } from "#shared/checkout-complete.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Attendee, ContactInfo } from "#types";
 import { withApiAnswers } from "./api-attendee-answers.ts";
-import type { AttendeeBody } from "./api-attendee-body.ts";
+import {
+  ATTENDEE_CREATE_ONLY_FIELDS,
+  type AttendeeBody,
+} from "./api-attendee-body.ts";
 import { namedLines } from "./api-attendee-lines.ts";
 import {
   parseCheckedLines,
@@ -47,9 +50,6 @@ export type ParsedApiUpdate = {
   statusId: number | null;
 };
 
-/** The fields that name the booking. An update never changes them. */
-const FIXED_FIELDS = ["created", "ticketToken"] as const;
-
 /** The lines the attendee holds after the update, or the refusal. */
 const parseDesiredLines = async (
   raw: unknown,
@@ -68,7 +68,9 @@ export const parseUpdateBody = async (
   body: AttendeeBody,
   { attendee, existing }: AttendeeToUpdate,
 ): Promise<Result<ParsedApiUpdate>> => {
-  const fixed = FIXED_FIELDS.find((field) => body[field] !== undefined);
+  const fixed = ATTENDEE_CREATE_ONLY_FIELDS.find((key) =>
+    Object.hasOwn(body, key),
+  );
   if (fixed !== undefined) return errorResult(`${fixed} cannot be changed`);
   const contact = parseContact({ ...attendee, ...body });
   if (!contact.ok) return contact;

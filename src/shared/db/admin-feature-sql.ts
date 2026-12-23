@@ -1,6 +1,19 @@
 // effects: pure
-import { type SqlStatement, sql, sqlJoin, sqlLiteral } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlJoin,
+  sqlLiteral,
+  typedSql,
+} from "#db/sql.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+
+export const ENABLED_FEATURES_ROW = typedSql<RowsStatement<{ value: string }>>(
+  sql`SELECT setting.value FROM settings AS setting
+      WHERE setting.key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
+);
 
 /** SQL that accepts a stored enabled-feature JSON object when every key it
  *  names is a boolean. A newer release can add a feature key that is absent.

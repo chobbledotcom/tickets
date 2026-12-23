@@ -27,13 +27,7 @@ export type LabeledLink = {
   href: string;
 };
 
-export const SuperuserChoiceSchema = v.picklist([
-  "",
-  "self-managed",
-  "enabled",
-]);
-export type SuperuserChoice = v.InferOutput<typeof SuperuserChoiceSchema>;
-export const isSuperuserChoice = guardFor(SuperuserChoiceSchema);
+export type SuperuserChoice = SettingChoice<"superuser_choice">;
 
 /** Schema for an individual contact field name. */
 export const ContactFieldSchema = v.picklist([

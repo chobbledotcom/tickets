@@ -118,9 +118,9 @@ export const resolvedToPublicListing = (
  *  surfaces report identical bookability. */
 export const toPublicDiscoveryListings = async (
   visibleListings: ListingWithCount[],
-  classification: Promise<DiscoveryClassification>,
+  classification: DiscoveryClassification,
 ): Promise<PublicListing[]> => {
-  const { nonStandaloneChildIds, soldOutParentIds } = await classification;
+  const { nonStandaloneChildIds, soldOutParentIds } = classification;
   const bookableListings = visibleListings.filter(
     (e) => !nonStandaloneChildIds.has(e.id),
   );

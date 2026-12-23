@@ -5,12 +5,17 @@ import {
   LedgerConflictError,
   reversalConflict,
 } from "#accounting/conflicts.ts";
-import { allTransfers, transfersByEventGroup } from "#accounting/queries.ts";
+import { allTransfers } from "#accounting/queries.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { account } from "#shared/ledger/account.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import { rejectedError } from "#test-utils/errors.ts";
-import { saleAndPayment, tx, useTransactionalDb } from "#test-utils/ledger.ts";
+import {
+  saleAndPayment,
+  transfersByEventGroup,
+  tx,
+  useTransactionalDb,
+} from "#test-utils/ledger.ts";
 
 describe("db > accounting > conflicts", () => {
   useTransactionalDb();

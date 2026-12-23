@@ -110,8 +110,8 @@ export const groupPage: EntityPage<Group> = defineEntityPage<Group>({
   proseExtra: groupNoteFeature.page.noteLinkFor((group) => group),
   tabs: [
     ...catalogTabs({
-      attendees: loadGroupRoster,
-      overview: loadGroupOverview,
+      attendees: { loadPanel: loadGroupRoster },
+      overview: { loadPanel: loadGroupOverview },
     }),
     {
       // The scanner route owns the panel. Only its link belongs here.

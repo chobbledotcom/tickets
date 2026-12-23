@@ -10,11 +10,7 @@
 
 import { assert } from "@std/assert";
 import { logActivity } from "#db/activity-log.ts";
-import {
-  contactHash,
-  forgetContact,
-  isContactChannel,
-} from "#db/contact-preferences.ts";
+import { contactHash, forgetContact } from "#db/contact-preferences.ts";
 import { readPage } from "#db/fill-together.ts";
 import {
   orphanPaymentWorkPart,
@@ -51,7 +47,12 @@ import {
 } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import { formHandlerAt } from "#shared/app-forms.ts";
+import { createAuthedFormRoute, formHandlerAt } from "#shared/app-forms.ts";
+import { isContactChannel } from "#shared/contact-channel.ts";
+import {
+  getPrivacyEraseForm,
+  PRIVACY_ERASE_FORM_ID,
+} from "#shared/forms/privacy-erase.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import {
   isOrphanRetentionValue,
@@ -72,6 +73,7 @@ import { adminPrivacyPage } from "#templates/admin/settings/privacy.tsx";
 import { adminProviderRefundCasePage } from "#templates/admin/settings/provider-refund-cases.tsx";
 
 const PRIVACY_PATH = adminPattern("privacy");
+const ERASE_PATTERN = adminPattern("privacyErase");
 const REFUND_CASE_PATTERN = adminPattern("privacyRefund");
 const refundCasePath = (id: number): string => `${PRIVACY_PATH}/refunds/${id}`;
 const refundCaseChanged = (id: number): Response =>
@@ -286,8 +288,7 @@ const handleOrphansPost = formHandlerAt("/admin/privacy/orphans")(
     if (!isOrphanRetentionValue(retention)) {
       return privacyRedirect(t("privacy.orphans.error_retention"), false);
     }
-    await settings.update.orphanPurgeRetention(retention);
-    await settings.update.autoPurgeOrphans(form.has("autoPurge"));
+    await settings.update.orphanPolicy(retention, form.has("autoPurge"));
 
     if (form.getString("action") === "purge") {
       const deleted = await purgeOrphanedAttendees(
@@ -307,24 +308,29 @@ const handleOrphansPost = formHandlerAt("/admin/privacy/orphans")(
  * POST /admin/privacy/erase — delete one contact's recognition record, found
  * by hashing the entered email or phone the same way bookings record it.
  */
-const handleErasePost = formHandlerAt("/admin/privacy/erase")(
-  async ({ form }) => {
-    const channel = form.getString("contactType");
-    const identifier = form.getString("identifier").trim();
-    if (!identifier) {
-      return privacyRedirect(t("privacy.erase.error_identifier"), false);
-    }
-    if (!isContactChannel(channel)) {
-      return adminRedirect("privacy", {}, t("privacy.erase.error_type"), false);
-    }
-    const deleted = await forgetContact(await contactHash(channel, identifier));
+const handleErasePost = createAuthedFormRoute({
+  auth: formPolicyAt(ERASE_PATTERN),
+  form: getPrivacyEraseForm,
+  onInvalid: ({ error, form }) => {
+    const contactType = form.getString("contactType");
+    return adminRedirect("privacy", {}, error, false, {
+      form: new URLSearchParams(
+        isContactChannel(contactType) ? { contactType } : {},
+      ),
+      formId: PRIVACY_ERASE_FORM_ID,
+    });
+  },
+  onValid: async ({ values: { contactType, identifier } }) => {
+    const deleted = await forgetContact(
+      await contactHash(contactType, identifier),
+    );
     if (deleted === 0) {
       return infoRedirect(PRIVACY_PATH, t("privacy.erase.flash_none"));
     }
     await logActivity(t("privacy.erase.log_done"));
     return adminRedirect("privacy", {}, t("privacy.erase.flash_done"), true);
   },
-);
+});
 
 /** Privacy routes */
 export const adminHandlers = defineAdminRoutes({

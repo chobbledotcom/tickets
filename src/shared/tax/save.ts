@@ -129,13 +129,7 @@ const planAssessmentRecord = async (
   occurredAt: string,
 ): Promise<PlannedRecord> => {
   const isPersisted = persisted.has(record.bookingGroup);
-  const before = taxAssessmentGuard(
-    taxRevisionFence(
-      record.bookingGroup,
-      isPersisted ? record.state.revision : -1,
-      record.attendeeId,
-    ),
-  );
+  const before = taxRevisionFence(record, isPersisted);
   const seedAfter = isPersisted ? [] : [await taxStateInsert(record)];
   if (record.state.kind === "refunded") {
     return {

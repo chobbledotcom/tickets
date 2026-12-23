@@ -15,7 +15,7 @@ import {
   existingByKeyMap,
   loadExistingLines,
 } from "#db/attendees/atomic-update.ts";
-import { withDecryptedAttendee } from "#routes/admin/attendees-route-helpers.ts";
+import { loadCurrentCustomerOrNull } from "#routes/admin/attendees-route-helpers.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { ADMIN_API } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
@@ -52,14 +52,13 @@ const REFUSALS: Record<AttendeeEditFailure, string> = {
 
 /** The attendee with its decrypted contact fields and its stored lines, or
  *  null when no attendee has the id. */
-const loadAttendeeToUpdate: (
+const loadAttendeeToUpdate = async (
   attendeeId: number,
-) => Promise<AttendeeToUpdate | null> = withDecryptedAttendee(
-  async (attendee) => ({
-    attendee,
-    existing: await loadExistingLines(attendee.id),
-  }),
-);
+): Promise<AttendeeToUpdate | null> => {
+  const customer = await loadCurrentCustomerOrNull(attendeeId);
+  if (customer === null) return null;
+  return { ...customer, existing: await loadExistingLines(attendeeId) };
+};
 
 /** Save a validated update and answer with the stored attendee. */
 const updateFromParsed = async (
@@ -86,7 +85,7 @@ const updateFromParsed = async (
   });
   if (!saved.ok) return apiErrorResponse(REFUSALS[saved.reason]);
   const stored = requireValue(
-    await loadAttendeeToUpdate(attendee.id),
+    await loadCurrentCustomerOrNull(attendee.id),
     "Customer vanished after its update",
   );
   return jsonResponse({ attendee: toApiAttendee(stored.attendee) });

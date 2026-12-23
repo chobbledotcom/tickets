@@ -12,10 +12,13 @@ import { sql } from "#db/sql.ts";
 import {
   listingActivityPreviewPart,
   listingHasEmailableAttendees,
-  loadListingActivity,
   loadListingForPage,
 } from "#routes/admin/listing-page-data.ts";
 import type { AuthSession } from "#routes/auth.ts";
+import {
+  getListingActivityLog,
+  logActivity,
+} from "#test-utils/activity-log.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -169,28 +172,30 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("the activity log", () => {
+    const previewFor = async (id: number) => {
+      const found = await loaded(id);
+      return withTestSession(() =>
+        readTestPart(listingActivityPreviewPart(found)),
+      );
+    };
+
     it("records the listing being created", async () => {
       const listing = await createTestListing({ name: "Logged Listing" });
-      const found = await loaded(listing.id);
-      const entries = await withTestSession(() => loadListingActivity(found));
-      expect(entries.length).toBeGreaterThan(0);
-    });
-
-    it("the preview shows the same story, just shorter", async () => {
-      const listing = await createTestListing({});
-      const found = await loaded(listing.id);
-      const [preview, full] = await withTestSession(async () => [
-        await readTestPart(listingActivityPreviewPart(found)),
-        await loadListingActivity(found),
+      const entries = await getListingActivityLog(listing.id);
+      expect(entries.map((entry) => entry.message)).toEqual([
+        "Listing 'Logged Listing' created",
       ]);
-      expect(preview).toEqual(full.slice(0, 5));
     });
-  });
 
-  describe("the activity preview", () => {
-    it("stops at five entries however long the full log is", async () => {
+    it("shows the whole log in the preview for a short history", async () => {
       const listing = await createTestListing({});
-      // Every booking writes activity, so this takes the log well past five.
+      const full = await getListingActivityLog(listing.id);
+      expect(await previewFor(listing.id)).toEqual(full);
+    });
+
+    it("shows only the newest five entries in the preview, not on the Activity tab", async () => {
+      const listing = await createTestListing({});
+      await logActivity("Before the bookings", listing.id);
       for (let index = 0; index < 7; index++) {
         await createTestAttendee(
           listing.id,
@@ -199,13 +204,15 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
           `guest${index}@example.com`,
         );
       }
-      const found = await loaded(listing.id);
-      const [preview, full] = await withTestSession(async () => [
-        await readTestPart(listingActivityPreviewPart(found)),
-        await loadListingActivity(found),
-      ]);
+      await logActivity("Site-wide activity");
+      const full = await getListingActivityLog(listing.id);
       expect(full.length).toBeGreaterThan(5);
-      expect(preview.length).toBe(5);
+      expect(await previewFor(listing.id)).toEqual(full.slice(0, 5));
+
+      const response = await adminGet(`/admin/listing/${listing.id}/activity`);
+      const html = await response.text();
+      assertStringIncludes(html, "Before the bookings");
+      assert(!html.includes("Site-wide activity"));
     });
   });
 

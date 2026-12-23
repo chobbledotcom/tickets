@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { CONFIG_KEYS } from "#shared/settings/registry.ts";
 import {
+  choiceOrDefault,
   choiceSettingOptions,
   VALUE_SETTING_DEFAULTS,
   VALUE_SETTING_DEFINITIONS,
@@ -19,7 +20,7 @@ const valueRow = (definition: (typeof VALUE_SETTING_DEFINITIONS)[number]) => [
 
 /* jscpd:ignore-start -- static data, not code */
 const EXPECTED_VALUE_ROWS = [
-  ["auto_purge_orphans", "bool", true, null, null],
+  ["auto_purge_orphans", "bool", true, null, "readOnly"],
   ["calendar_feeds_enabled", "bool", false, null, null],
   ["chobble_credit_in_emails", "bool", false, null, "readOnly"],
   ["chobble_credit_on_site", "bool", false, null, "readOnly"],
@@ -48,6 +49,14 @@ const EXPECTED_VALUE_ROWS = [
     ["default", "submenu", "categories", "hidden"],
     null,
   ],
+  [
+    "address_lookup_provider",
+    "choice",
+    "none",
+    ["none", "easypostcodes"],
+    "none",
+  ],
+  ["superuser_choice", "choice", "", ["", "self-managed", "enabled"], null],
   ["theme", "choice", "light", ["light", "dark"], null],
 ];
 /* jscpd:ignore-end */
@@ -63,6 +72,19 @@ describe("settings values", () => {
     expect(VALUE_SETTING_DEFAULTS).toEqual(
       Object.fromEntries(EXPECTED_VALUE_ROWS.map((row) => [row[0], row[2]])),
     );
+  });
+
+  it("does not grant access for a near match to a superuser choice", () => {
+    const choice = choiceOrDefault(CONFIG_KEYS.SUPERUSER_CHOICE);
+    for (const raw of [
+      "disabled",
+      "Enabled",
+      "self managed",
+      "self_managed",
+      "superuser",
+    ]) {
+      expect(choice(raw)).toBe("");
+    }
   });
 
   it("lists choice options in the declared order with their labels", () => {

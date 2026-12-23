@@ -6,8 +6,8 @@ import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import {
   getAttendeeActivityLog,
-  getListingActivityLog,
   globalActivityReads,
+  listingActivityPart,
   logActivities,
   logActivity,
 } from "#db/activity-log.ts";
@@ -17,6 +17,7 @@ import { sql } from "#db/sql.ts";
 import { nowIso } from "#shared/now.ts";
 import {
   getAllActivityLog,
+  getListingActivityLog,
   insertLegacyActivity,
 } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -143,7 +144,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect(entries[0]!.attendeeId).toBe(0);
   });
 
-  it("getListingActivityLog returns entries for specific listing", async () => {
+  it("returns only the selected listing's activity, newest first", async () => {
     const listing1 = await createTestListing({
       maxAttendees: 50,
       name: "Listing One",
@@ -159,23 +160,20 @@ describeWithEnv("db > activity log", { db: true }, () => {
     await logActivity("Another action for listing 1", listing1.id);
     await logActivity("Action for listing 2", listing2.id);
 
-    const listing1Log = await withTestSession(() =>
-      getListingActivityLog(listing1.id),
-    );
-    // REST API also logs listing creation, so we have 3 entries for listing 1
-    expect(listing1Log.length).toBe(3);
-    expect(listing1Log[0]?.message).toBe("Another action for listing 1");
-    expect(listing1Log[1]?.message).toBe("Action for listing 1");
+    const listing1Log = await getListingActivityLog(listing1.id);
+    expect(listing1Log.map((entry) => entry.message)).toEqual([
+      "Another action for listing 1",
+      "Action for listing 1",
+      "Listing 'Listing One' created",
+    ]);
   });
 
-  it("getListingActivityLog returns empty array when no entries", async () => {
-    const entries = await getListingActivityLog(999);
+  it("reads an empty listing log without a session", async () => {
+    const entries = await readTestPart(listingActivityPart(999));
     expect(entries).toEqual([]);
   });
 
-  // Listing 0 is still a listing filter, not "no filter" — asking for a listing
-  // that cannot exist must return nothing rather than every listing's entries.
-  it("getListingActivityLog for listing 0 returns no entries", async () => {
+  it("keeps the listing filter for id 0", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       name: "Has entries",
@@ -183,25 +181,26 @@ describeWithEnv("db > activity log", { db: true }, () => {
     });
     await logActivity("Action for a real listing", listing.id);
 
-    const entries = await withTestSession(() => getListingActivityLog(0));
+    const entries = await getListingActivityLog(0);
 
     expect(entries).toEqual([]);
   });
 
-  it("getListingActivityLog respects limit", async () => {
+  it("limits listing activity to the newest entries", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       thankYouUrl: "https://example.com",
     });
 
     await logActivity("Action 1", listing.id);
-    await logActivity("Action 2", listing.id);
-    await logActivity("Action 3", listing.id);
+    const second = await logActivity("Action 2", listing.id);
+    const third = await logActivity("Action 3", listing.id);
 
-    const entries = await withTestSession(() =>
-      getListingActivityLog(listing.id, 2),
-    );
-    expect(entries.length).toBe(2);
+    const entries = await getListingActivityLog(listing.id, 2);
+    expect(entries.map((entry) => entry.message)).toEqual([
+      third.message,
+      second.message,
+    ]);
   });
 
   it("getAllActivityLog returns all entries", async () => {

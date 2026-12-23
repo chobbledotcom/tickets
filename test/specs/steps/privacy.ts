@@ -2,7 +2,10 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { scenarioBrowser } from "#test/specs/support/browser.ts";
-import { expectFlashBanner } from "#test/specs/support/flash.ts";
+import {
+  expectFlashBanner,
+  expectFormFlashBanner,
+} from "#test/specs/support/flash.ts";
 import {
   adaBooks,
   listingStillLists,
@@ -169,13 +172,18 @@ Then(
 );
 
 Then(
-  "the organiser is told to enter an email or phone number",
+  "the delete form asks for an email or phone number and keeps Phone number selected",
   function (this: TicketsWorld): void {
-    expectFlashBanner(
-      scenarioBrowser(this),
+    const browser = scenarioBrowser(this);
+    expectFormFlashBanner(
+      browser,
+      "privacy-erase",
       "/admin/privacy",
       "error",
       t("privacy.erase.error_identifier"),
+    );
+    expect(browser.wouldSendAt("/admin/privacy/erase", "contactType")).toBe(
+      "sms",
     );
   },
 );

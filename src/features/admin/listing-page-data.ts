@@ -1,28 +1,19 @@
-/**
- * Data loaders for the listing entity page. Most serve the read-only tabs —
- * Overview, Attendees (roster), and Activity. Each one gathers exactly what
- * its own tab renders. The expensive decrypted-attendee fetch therefore runs
- * for the two tabs that show the roster, and for no other.
- *
- * `getListingAndGroups` is the exception, because the edit form and the edit
- * tab's panels both need it. It sits here rather than inside either of them.
- *
- * The panels themselves (ListingOverviewPanel / ListingRosterPanel) live in
- * the listings template. These loaders assemble their props from the DB.
- */
+/** A listing tab shares its first batch with the notes and public page state. */
 
 import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
 import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
-import {
-  type ActivityLogEntry,
-  getListingActivityLog,
-  listingActivityPart,
-} from "#db/activity-log.ts";
+import { listingActivityPart } from "#db/activity-log.ts";
 import { listingGroupPart } from "#db/attendees/capacity/groups.ts";
 import { hasListingRecipientEmail } from "#db/attendees/pii.ts";
 import { categoryListingLinks } from "#db/categories.ts";
-import { type FillableRead, readPage } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  type FillableRead,
+  type PagePart,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
 import { listingOverviewStatsPart } from "#db/listing-overview-stats.ts";
@@ -46,11 +37,7 @@ import { listingChoiceAnswersPart } from "#db/questions/attendee-answers/reads.t
 import { listingQuestionsPart } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { loadAttendeeListDetails } from "#routes/admin/attendee-warnings.ts";
-import {
-  type PageCtx,
-  panelWithBanner,
-  type SlotLoader,
-} from "#routes/admin/entity-pages.ts";
+import type { SlotLoader } from "#routes/admin/entity-pages.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import {
   type ListingPublicPageState,
@@ -125,56 +112,63 @@ export const getListingAndGroups = async (
     : null;
 };
 
-/**
- * The listing entity page's loaded row: the listing plus the derived flags any
- * tab can gate on. `publicPage` is the one share-eligibility state from
- * {@link listingPublicPageState}. It explains why share, QR, and
- * booking-link actions are suppressed. `hasEmailableAttendees` gates the
- * owner-only Email action, so it never links to the compose page's
- * empty-recipient 404. It resolves lazily in the Actions tab's `prepare` hook
- * (via {@link listingHasEmailableAttendees}), not in the page-wide load. The
- * recipient decrypt therefore never runs for a tab with no Email action.
- */
 export type LoadedListing = {
   listing: ListingWithCount;
   publicPage: ListingPublicPageState;
   notes: SystemNote[];
+  panel: JSX.Element | null;
   hasEmailableAttendees: boolean;
 };
 
-/** Load the listing and its cheap gating flags, or null when it is gone.
- *  `hasEmailableAttendees` defaults to false here — the decrypt behind it is
- *  deferred to the Actions tab, the only surface that reads it. */
+export type ListingPanel = (listing: ListingWithCount) => PagePart<JSX.Element>;
+
+/** The overview can render its links once the batch gives the public state. */
+export type ListingRead = (input: {
+  listing: ListingWithCount;
+  session: AuthSession;
+  query: URLSearchParams;
+  prime: readonly FillableRead[];
+}) => Promise<{
+  render?: (publicPage: ListingPublicPageState) => JSX.Element;
+  hasEmailableAttendees?: boolean;
+} | null>;
+
 export const loadListingForPage = (
   id: number,
   session: AuthSession,
+  load?: ListingRead,
+  query = new URLSearchParams(),
 ): Promise<LoadedListing | null> =>
   loadListingOr(id, async (listing) => {
-    const { blocked, notes } = await readPage({
-      blocked: nonStandaloneChildIdsPart([id]),
-      notes: listingNoteFeature.page.notesPartFor(
+    const header = combinePageParts(
+      {
+        blocked: nonStandaloneChildIdsPart([id]),
+        notes: listingNoteFeature.page.notesPartFor(
+          listing,
+          await getSessionPrivateKey(session),
+        ),
+      },
+      ({ blocked, notes }) => ({
         listing,
-        await getSessionPrivateKey(session),
-      ),
-    });
+        notes,
+        publicPage: listingPublicPageState(listing, blocked.has(id)),
+      }),
+    );
+    const tab = await load?.({ listing, prime: header.reads, query, session });
+    const frame = tab ? await header.rows() : await readPart(header);
     return {
-      hasEmailableAttendees: false,
-      listing,
-      notes,
-      publicPage: listingPublicPageState(listing, blocked.has(id)),
+      ...frame,
+      hasEmailableAttendees: tab?.hasEmailableAttendees ?? false,
+      panel: tab?.render?.(frame.publicPage) ?? null,
     };
   });
 
-/** Whether the listing has at least one attendee with an email on file. This
- *  is the same recipient resolution the bulk-email compose route uses. The
- *  Email action's visibility then matches that page: it 404s on zero
- *  recipients. Runs only from the Actions tab's `prepare` hook, and only for
- *  owners. */
 export const listingHasEmailableAttendees = async (
   listingId: number,
+  prime?: readonly FillableRead[],
 ): Promise<boolean> => {
   const pk = await requireRequestPrivateKey();
-  return hasListingRecipientEmail(listingId, pk);
+  return hasListingRecipientEmail(listingId, pk, prime);
 };
 
 export const loadListingBanner: SlotLoader<LoadedListing> = async (
@@ -189,29 +183,36 @@ export const loadListingBanner: SlotLoader<LoadedListing> = async (
   });
 
 /** Overview needs counts for the whole listing but names only for notes. */
-const overviewDetails = (loaded: LoadedListing) => {
-  const { listing } = loaded;
-  return readPage({
-    activity: listingActivityPreviewPart(loaded),
-    attendeeAnswerMap: listingChoiceAnswersPart(listing.id),
-    groupContext: listingGroupPart(listing.id, null),
-    moneyTotals: listingMoneyTotalsPart(emptyRange, [listing.id]),
-    notes: listingNotesPart(listing.id, requireRequestPrivateKey),
-    questions: listingQuestionsPart(listing.id),
-    stats: listingOverviewStatsPart(listing),
-    totals: listingAggregatePart(listing.id),
-  });
-};
+const overviewDetails = (
+  listing: ListingWithCount,
+  prime: readonly FillableRead[],
+) =>
+  readPage(
+    {
+      activity: listingActivityPreviewPart({ listing }),
+      attendeeAnswerMap: listingChoiceAnswersPart(listing.id),
+      groupContext: listingGroupPart(listing.id, null),
+      moneyTotals: listingMoneyTotalsPart(emptyRange, [listing.id]),
+      notes: listingNotesPart(listing.id, requireRequestPrivateKey),
+      questions: listingQuestionsPart(listing.id),
+      stats: listingOverviewStatsPart(listing),
+      totals: listingAggregatePart(listing.id),
+    },
+    prime,
+  );
 
-const listingOverviewData = async (loaded: LoadedListing) => {
-  const { listing } = loaded;
+export const loadListingOverview: ListingRead = async ({
+  listing,
+  session,
+  prime,
+}) => {
   const [details] = await Promise.all([
-    overviewDetails(loaded),
+    overviewDetails(listing, prime),
     deleteAllStaleReservations(),
   ]);
   const { attendeeAnswerMap, notes, questions, stats, totals, ...rest } =
     details;
-  return {
+  const data = {
     ...rest,
     ...notes,
     aggregateRecalculation: compareListingAggregates(listing, totals),
@@ -223,30 +224,28 @@ const listingOverviewData = async (loaded: LoadedListing) => {
       isPaidListing(listing),
     ),
   };
+  const isOwner = isOwnerRole(session.adminLevel);
+  return {
+    render: (publicPage) =>
+      ListingOverviewPanel({
+        ...data,
+        allowedDomain: getEffectiveDomain(),
+        isOwner,
+        listing,
+        publicPage,
+        ...(isOwner ? { ledgerHref: listingLedgerHref(listing.id) } : {}),
+      }),
+  };
 };
-
-export const loadListingOverview = panelWithBanner({
-  banner: loadListingBanner,
-  load: listingOverviewData,
-  render: ({ listing, publicPage }, ctx, details) => {
-    const isOwner = isOwnerRole(ctx.session.adminLevel);
-    return ListingOverviewPanel({
-      ...details,
-      allowedDomain: getEffectiveDomain(),
-      isOwner,
-      listing,
-      publicPage,
-      ...(isOwner ? { ledgerHref: listingLedgerHref(listing.id) } : {}),
-    });
-  },
-});
 
 /** Build the Attendees (roster) tab: the filtered attendee table plus the
  *  failed-payments split-out and the quick add-attendee form. */
-const listingRosterData = async (
-  { listing }: LoadedListing,
-  { query }: PageCtx,
-) => {
+export const loadListingRoster: ListingRead = async ({
+  listing,
+  prime,
+  query,
+  session,
+}) => {
   const privateKey = await requireRequestPrivateKey();
   const ids = [listing.id];
   const { controls, state } = rosterSelection(listing, query);
@@ -258,7 +257,7 @@ const listingRosterData = async (
           ...rosterCustomerParts(listing.id),
           questions: listingQuestionsPart(listing.id),
         },
-        children,
+        [...prime, ...children],
       ),
     );
   const setup = { ...controls, dates: dateOptionsFor(listing, raw) };
@@ -273,41 +272,30 @@ const listingRosterData = async (
       questions,
     }),
   ]);
+  const children = childrenLinks.listingsByKey.get(listing.id) ?? [];
   return {
-    ...details,
-    attendees: filteredByDate,
-    childNames: (childrenLinks.listingsByKey.get(listing.id) ?? []).map(
-      (child) => child.name,
-    ),
-    groupContext,
-    list: { setup, state },
-    pairBookings: rosterBookings(raw),
+    render: () =>
+      ListingRosterPanel({
+        ...details,
+        allowedDomain: getEffectiveDomain(),
+        attendees: filteredByDate,
+        childNames: children.map((child) => child.name),
+        groupContext,
+        isOwner: isOwnerRole(session.adminLevel),
+        list: { setup, state },
+        listing,
+        pairBookings: rosterBookings(raw),
+        phonePrefix: settingsRead.phonePrefix,
+      }),
   };
 };
-
-export const loadListingRoster = panelWithBanner({
-  banner: loadListingBanner,
-  load: listingRosterData,
-  render: ({ listing }, ctx, details) =>
-    ListingRosterPanel({
-      ...details,
-      allowedDomain: getEffectiveDomain(),
-      isOwner: isOwnerRole(ctx.session.adminLevel),
-      listing,
-      phonePrefix: settingsRead.phonePrefix,
-    }),
-});
 
 /** How many recent entries the Overview tab's activity preview shows before
  *  "View all activity" links into the full Activity tab. */
 const ACTIVITY_PREVIEW_LIMIT = 5;
 
 /** The Overview tab's short activity preview. */
-export const listingActivityPreviewPart = ({ listing }: LoadedListing) =>
-  listingActivityPart(listing.id, ACTIVITY_PREVIEW_LIMIT);
-
-/** The full activity log for the Activity tab. */
-export const loadListingActivity = ({
+export const listingActivityPreviewPart = ({
   listing,
-}: LoadedListing): Promise<ActivityLogEntry[]> =>
-  getListingActivityLog(listing.id);
+}: Pick<LoadedListing, "listing">) =>
+  listingActivityPart(listing.id, ACTIVITY_PREVIEW_LIMIT);
