@@ -8,7 +8,6 @@ import {
   executeBatchWithoutCacheInvalidation,
   queryOne,
   queryOnePrimary,
-  requireOnePrimary,
   resultRows,
 } from "#db/client.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
@@ -222,8 +221,9 @@ const saveLogisticsDisable = async (
 };
 
 const validateStoredFeatureSetting = async (): Promise<void> => {
-  const stored = await requireOnePrimary(ENABLED_FEATURES_ROW);
-  parseEnabledFeatures(parseStoredValue(stored));
+  const stored = await queryOnePrimary(ENABLED_FEATURES_ROW);
+  // The defaults guard can fail before the first feature choice reaches disk.
+  if (stored !== null) parseEnabledFeatures(parseStoredValue(stored));
 };
 
 const disableLogisticsFeature = async (): Promise<boolean> => {
