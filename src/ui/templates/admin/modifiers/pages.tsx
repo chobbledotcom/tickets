@@ -1,7 +1,10 @@
 import type { ModifierRow } from "#db/modifiers.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
+import { modifierTriggerNeedsQuestions } from "#shared/price-modifier.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
+import { firstOf } from "#shared/required-value.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
@@ -49,15 +52,45 @@ const MODIFIER_SECTIONS = {
 } as const;
 /* jscpd:ignore-end */
 
+const fieldsWithoutAnswerTrigger = (
+  fields: ReturnType<typeof getModifierForm>["fields"],
+) =>
+  fields
+    .filter((field) => field.name !== "maxPerOrder")
+    .map((field) =>
+      field.name !== "trigger"
+        ? field
+        : {
+            ...field,
+            hint: t("modifiers.form.trigger_hint_no_questions"),
+            options: firstOf(
+              field.options.filter(
+                ({ value }) => !modifierTriggerNeedsQuestions(value),
+              ),
+              "A modifier needs a trigger choice",
+            ),
+          },
+    );
+
 const renderModifierFormFields = (
   modifier?: Modifier,
   values?: Record<string, string | number | null>,
 ): JSX.Element => {
-  const form = getModifierForm();
+  const { fields } = getModifierForm();
+  const showAnswers =
+    settingsRead.features.questions ||
+    !modifierTriggerNeedsQuestions("answer", modifier?.trigger);
+  const draft = values ?? modifierToFieldValues(modifier, fields);
+  const renderedValues =
+    modifier !== undefined &&
+    !showAnswers &&
+    modifierTriggerNeedsQuestions(draft.trigger)
+      ? { ...draft, trigger: modifier.trigger }
+      : draft;
   return groupedRecordFields(
-    form.fields,
+    showAnswers ? fields : fieldsWithoutAnswerTrigger(fields),
     ({ name }) => MODIFIER_SECTIONS[name],
-    values ?? modifierToFieldValues(modifier, form.fields),
+    renderedValues,
   );
 };
 
