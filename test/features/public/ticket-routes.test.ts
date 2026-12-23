@@ -24,6 +24,7 @@ import { mockRequest } from "#test-utils/request.ts";
 import {
   connectResendProvider,
   enablePublicSite,
+  seedEmailSettings,
 } from "#test-utils/settings.ts";
 import type { ListingWithCount } from "#types";
 
@@ -407,9 +408,11 @@ describeWithEnv("public ticket routes", { db: true }, () => {
         fromAddress: validEmail("host@example.com"),
         provider: "resend",
       });
-      await settings.update.email.provider("resend");
-      await settings.update.email.apiKey("re_test_key");
-      await settings.update.email.fromAddress("site@example.com");
+      await seedEmailSettings({
+        apiKey: "re_test_key",
+        from: "site@example.com",
+        provider: "resend",
+      });
       expect(await getFromEmailIfConfigured()).toBe("site@example.com");
     });
   });

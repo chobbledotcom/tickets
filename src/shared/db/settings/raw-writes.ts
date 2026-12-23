@@ -49,10 +49,15 @@ const afterSettingChange = async (sync: () => void): Promise<void> => {
 };
 
 /** Mirror a committed setting and keep later reads on this request in memory. */
-export const syncStoredSetting = (key: string, value: string | null): void => {
-  recordSettingsLoaded([key]);
-  mergeCacheEntries([[key, value]]);
+export const syncStoredSettings = (
+  values: readonly (readonly [key: string, value: string | null])[],
+): void => {
+  recordSettingsLoaded(values.map(([key]) => key));
+  mergeCacheEntries(values);
 };
+
+export const syncStoredSetting = (key: string, value: string | null): void =>
+  syncStoredSettings([[key, value]]);
 
 /** Mirror a setting value already written by a specialised database statement
  * into this isolate's cache, then notify other isolates. */
@@ -84,20 +89,13 @@ const settingsBatchStatements = (values: SettingsBatch): SqlStatement[] => [
   settingsVersionIncrement(),
 ];
 
-/** Mirror a batch of committed settings writes into the in-memory cache.
- *  Shared by every batch write path. */
-const syncWrittenBatch = (values: SettingsBatch): void => {
-  recordSettingsLoaded(values.map(([key]) => key));
-  mergeCacheEntries(values);
-};
-
 /** Persist several related settings in one transaction and one version bump. */
 export const writeRawBatch = async (values: SettingsBatch): Promise<void> => {
   if (values.length === 0) {
     throw new Error("Cannot write an empty settings batch");
   }
   await executeBatchWithoutCacheInvalidation(settingsBatchStatements(values));
-  syncWrittenBatch(values);
+  syncStoredSettings(values);
 };
 
 /** Delete a setting from the DB, drop it from the raw cache, and bump the

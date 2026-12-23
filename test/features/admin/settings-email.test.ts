@@ -3,7 +3,7 @@
  * `@story:settings.connecting-an-email-provider`.
  *
  * The story owns the owner's journey: connecting a provider and being told it
- * was kept, switching provider without retyping the key, disconnecting, and
+ * was kept, changing provider with a new key, disconnecting, and
  * every answer a test send can get back (including its form anchor and flash).
  *
  * These own crafted POSTs a browser cannot make: an unknown provider, an
@@ -15,7 +15,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { adminFormPost } from "#test-utils/session.ts";
+import { adminFormPost, postFormAs, testCookie } from "#test-utils/session.ts";
+import {
+  seedEmailSettings,
+  storedEmailSettings,
+} from "#test-utils/settings.ts";
 
 /** Where the connection form's redirect lands: the messages page, anchored to
  * the form that was sent, so the flash appears beside the boxes it is about. */
@@ -41,12 +45,24 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
     it("treats a send with no provider field as turning email off", async () => {
       // The form always carries the field, so this send is one no browser
       // could have made. The story owns choosing "no provider" on the page.
-      const { response } = await adminFormPost("/admin/settings/email");
-
+      await seedEmailSettings({
+        apiKey: "key-on-file",
+        from: "tickets@example.com",
+        provider: "resend",
+      });
+      const response = await postFormAs(
+        "/admin/settings/email",
+        await testCookie(),
+      );
       expectRedirectWithFlash(
         SETTINGS_FORM_URL,
-        expect.stringContaining("Email provider disabled"),
+        "Email provider disabled",
       )(response);
+      expect(await storedEmailSettings()).toEqual({
+        apiKey: "",
+        from: "",
+        provider: "",
+      });
     });
   });
 

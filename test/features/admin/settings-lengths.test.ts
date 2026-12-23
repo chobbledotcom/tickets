@@ -13,6 +13,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { seedEmailSettings } from "#test-utils/settings.ts";
 
 describeWithEnv("settings length refusals", { db: true }, () => {
   const cases = [
@@ -119,7 +120,7 @@ describeWithEnv("settings length refusals", { db: true }, () => {
 
   it("keeps a masked email key that exceeds the new limit", async () => {
     const oldKey = "x".repeat(MAX_INPUT_LENGTH + 1);
-    await settings.update.email.apiKey(oldKey);
+    await seedEmailSettings({ apiKey: oldKey, provider: "resend" });
     const { response } = await adminFormPost("/admin/settings/email", {
       emailApiKey: MASK_SENTINEL,
       emailProvider: "resend",

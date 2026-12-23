@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import type { Stub } from "@std/testing/mock";
 import { updateBusinessEmail } from "#db/settings/business-email.ts";
-import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
+import { settings } from "#db/settings.ts";
 import { resetEffectiveDomain } from "#shared/config.ts";
 import {
   type EmailConfig,
@@ -14,6 +14,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 import { type EnvScope, withEnv } from "./env.ts";
 import { type FetchReply, stubFetch } from "./fetch-stub.ts";
+import { seedEmailSettings } from "./settings.ts";
 
 /**
  * Brand a known-valid address as ValidEmail for tests. Throws when the literal
@@ -50,12 +51,12 @@ export const sendWithProvider = (
 export const configureTestEmail = async (
   opts: { businessEmail?: string } = {},
 ): Promise<void> => {
-  await settings.update.email.provider("resend");
-  await settings.update.email.apiKey("test-key");
-  await settings.update.email.fromAddress("from@test.com");
   if (opts.businessEmail) await updateBusinessEmail(opts.businessEmail);
-  settings.invalidateCache();
-  await settings.loadKeys(ALL_SETTINGS_KEYS);
+  await seedEmailSettings({
+    apiKey: "test-key",
+    from: "from@test.com",
+    provider: "resend",
+  });
 };
 
 /** Decode a base64 SVG attachment back to its UTF-8 source. */
