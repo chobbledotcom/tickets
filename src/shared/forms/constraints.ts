@@ -3,6 +3,7 @@ import { isMaskSentinel } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { effectiveMaxLength, type Field } from "#shared/forms/field.ts";
+import { readSubmittedText } from "#shared/forms/submitted-value.ts";
 
 /** The range refusal for a parsed number, from the field's declared min/max.
  *  The browser applies the same attributes. The server answers with the
@@ -50,7 +51,7 @@ export const formFieldError = (
   fields: readonly Field[],
 ): string | null => {
   for (const field of fields) {
-    const value = form.getString(field.name);
+    const value = readSubmittedText(form, field);
     if ((field.type === "password" || field.secret) && isMaskSentinel(value)) {
       continue;
     }
