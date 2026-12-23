@@ -13,13 +13,14 @@ import { unique, uniqueBy } from "#fp";
 import { notFoundResponse } from "#routes/response.ts";
 import { idSet } from "#shared/fp-records.ts";
 import type { ListingWithCount } from "#types";
+import { loadPackageCapacity } from "./child-listings.ts";
 import {
   type CartPackage,
   loadCartPackagesBySlugs,
   primeBookingLinks,
 } from "./groups.ts";
 import { dropChildListings } from "./page-listings.ts";
-import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
+import { distinctListings } from "./ticket-listings.ts";
 import { getTicketContext } from "./ticket-payment.ts";
 import {
   type BySlugsHandler,
@@ -88,7 +89,7 @@ const resolveCartSlugs = async (
 /** The cart's listings in item order, with packages expanded to their members.
  * Each listing stays once. Its package and standalone paths remain separate. */
 const cartListings = (items: CartItem[]): ListingWithCount[] =>
-  uniqueBy((listing: ListingWithCount) => listing.id)(
+  distinctListings(
     items.flatMap((item) =>
       item.kind === "listing" ? [item.listing] : item.listings,
     ),
@@ -125,8 +126,8 @@ export const handleCartBySlugs: BySlugsHandler<
   );
   if (withoutChildren.length === 0) return notFoundResponse();
   const survivingIds = idSet(withoutChildren);
-  const activeListings =
-    await buildTicketListingsWithGroupCapacity(withoutChildren);
+  const capacity = await loadPackageCapacity(withoutChildren);
+  const activeListings = capacity.ticketsFor(withoutChildren);
   const packages = items.flatMap((item) => {
     if (item.kind === "listing") return [];
     const members = item.listings
@@ -138,7 +139,8 @@ export const handleCartBySlugs: BySlugsHandler<
     item.kind === "package" ? item.group : item.listing,
   );
   return handleTicket({
-    getContext: (listings) => getTicketContext(listings, { packages, roots }),
+    getContext: (listings) =>
+      getTicketContext(listings, { capacity, packages, roots }),
     listings: activeListings,
     mode,
     prefill: parseQuantityPrefill(request, activeListings),

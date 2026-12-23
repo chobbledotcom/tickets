@@ -1,19 +1,17 @@
 /** Loads public group members and decides which group booking links work. */
 
 import { buildBookingTree } from "#booking/build-tree.ts";
-import { buildTicketListing, type TicketListing } from "#booking/model.ts";
 import {
   packageBundleLimit,
   packageLimitInfo,
   treePackageBundleMinimum,
 } from "#booking/package-cap.ts";
-import {
-  getDatelessGroupRemaining,
-  remainingByListingOverGroups,
-} from "#db/attendees/capacity/groups.ts";
+import { buildPagePackage } from "#booking/page-packages.ts";
 import { combinePageParts, type PagePart } from "#db/fill-together.ts";
-import { packageMemberMaps } from "#db/groups/statements.ts";
-import { listingGroups } from "#db/groups/table.ts";
+import {
+  type PackagePrices,
+  packageMemberMaps,
+} from "#db/groups/statements.ts";
 import {
   getGroupPackagePricesByGroupIds,
   getListingsByGroupIds,
@@ -23,16 +21,13 @@ import {
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getGroupCardImages } from "#db/images.ts";
 import {
-  hydrateListingLinks,
-  listingChildren,
   listingIdsWithLinks,
   listingParents,
   nonStandaloneChildIdsPart,
   readWithListingLinks,
 } from "#db/listing-parents.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { partition, requiredMapValue, uniqueBy } from "#fp";
-import { isRegistrationClosed } from "#routes/format.ts";
+import { partition, requiredMapValue } from "#fp";
 import type {
   Group,
   GroupListing,
@@ -40,11 +35,12 @@ import type {
   ItemImageColumns,
   ListingWithCount,
 } from "#types";
-import { mappedChildrenByParentId } from "./child-listings.ts";
+import { loadPackageCapacity, type PackageCapacity } from "./child-listings.ts";
 import {
   classifyForDiscovery,
   type DiscoveryClassification,
 } from "./discovery.ts";
+import { distinctListings, listingBatch } from "./ticket-listings.ts";
 
 type MembersByGroup = ReadonlyMap<number, readonly ListingWithCount[]>;
 
@@ -132,7 +128,7 @@ const uniqueMembersFor = (
   groupList: readonly Group[],
   membersByGroup: MembersByGroup,
 ): ListingWithCount[] =>
-  uniqueBy((member: ListingWithCount) => member.id)(
+  distinctListings(
     groupList.flatMap((group) => membersOf(group, membersByGroup)),
   );
 
@@ -149,6 +145,34 @@ export const getVisibleGroupMembers = async (
 
 const NO_BLOCKED_MEMBERS: ReadonlySet<number> = new Set();
 
+/** The direct page and the catalogue must agree on the smallest whole bundle. */
+export const packageFits = (
+  group: Group,
+  members: readonly ListingWithCount[],
+  prices: PackagePrices,
+  capacity: PackageCapacity,
+): boolean => {
+  if (members.length < prices.quantities.size) return false;
+  const listings = capacity.ticketsFor(members);
+  const ids = members.map((member) => member.id);
+  const { childrenByParentId, groupRemainingByGroupId, groupIdsByListingId } =
+    capacity;
+  const tree = buildBookingTree({
+    childrenByParentId,
+    listings,
+    packages: [buildPagePackage(group, ids, prices)],
+  });
+  const limits = packageLimitInfo(
+    listings,
+    childrenByParentId,
+    groupRemainingByGroupId,
+    groupIdsByListingId,
+  );
+  return (
+    treePackageBundleMinimum(tree, listings) <= packageBundleLimit(tree, limits)
+  );
+};
+
 /** Shows every complete package whose whole bundle still fits. Member prices,
  * children, memberships, and capacity load once for the full package set. Each
  * package then runs the same booking-tree limit over its own members. */
@@ -159,75 +183,18 @@ const bookablePackageIds = async (
 ): Promise<number[]> => {
   if (packages.length === 0) return [];
   const packageMembers = uniqueMembersFor(packages, membersByGroup);
-  const [rowsByGroup, childLinks] = await Promise.all([
+  const [rowsByGroup, capacity] = await Promise.all([
     pricesByGroup ??
       getGroupPackagePricesByGroupIds(packages.map((group) => group.id)),
-    hydrateListingLinks(
-      listingChildren,
-      packageMembers.map((member) => member.id),
-    ),
+    loadPackageCapacity(packageMembers),
   ]);
-  const childrenByParent = childLinks.listingsByKey;
-  const limitListings = uniqueBy((listing: ListingWithCount) => listing.id)([
-    ...packageMembers,
-    ...[...childrenByParent.values()].flat(),
-  ]);
-  const groupIdsByListingId = await listingGroups.getIdsByKeys(
-    limitListings.map((listing) => listing.id),
-  );
-  const remaining = await getDatelessGroupRemaining(
-    limitListings,
-    groupIdsByListingId,
-  );
-  const remainingByListingId = remainingByListingOverGroups(
-    limitListings.map((listing) => listing.id),
-    groupIdsByListingId,
-    remaining,
-  );
-  const toTicketListing = (listing: ListingWithCount): TicketListing =>
-    buildTicketListing(
-      listing,
-      isRegistrationClosed(listing),
-      remainingByListingId.get(listing.id),
-    );
-  const childrenByParentId = mappedChildrenByParentId(
-    childrenByParent,
-    (_parentId, child) => toTicketListing(child),
-  );
   return packages
     .filter((group) => {
       const members = membersOf(group, membersByGroup);
       if (members.length === 0) return false;
       const rows = requiredMapValue(rowsByGroup, group.id);
-      if (members.length < rows.length) return false;
-      const ticketListings = members.map(toTicketListing);
-      const maps = packageMemberMaps(rows);
-      const tree = buildBookingTree({
-        childrenByParentId,
-        listings: ticketListings,
-        packages: [
-          {
-            dayPrices: new Map(),
-            groupId: group.id,
-            hideListings: group.hidePackageListings,
-            memberListingIds: members.map((member) => member.id),
-            prices: maps.prices,
-            quantities: maps.quantities,
-          },
-        ],
-      });
-      return (
-        treePackageBundleMinimum(tree, ticketListings) <=
-        packageBundleLimit(
-          tree,
-          packageLimitInfo(
-            ticketListings,
-            childrenByParentId,
-            remaining,
-            groupIdsByListingId,
-          ),
-        )
-      );
+      const prices = { ...packageMemberMaps(rows), dayPrices: new Map() };
+      return packageFits(group, members, prices, capacity);
     })
     .map((group) => group.id);
 };
@@ -380,11 +347,10 @@ export const startCatalog = async <T>(
 ) => {
   const { membersByGroup, visibleGroups } =
     await publicGroupMembers(candidates);
-  const all = uniqueBy((listing: ListingWithCount) => listing.id)([
-    ...uniqueMembersFor(visibleGroups, membersByGroup),
+  const { all, ids } = listingBatch([
+    ...visibleGroups.flatMap((group) => membersOf(group, membersByGroup)),
     ...listings,
   ]);
-  const ids = all.map((listing) => listing.id);
   const packages = visibleGroups.filter(isPackage);
   const part = combinePageParts(
     {

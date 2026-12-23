@@ -28,7 +28,6 @@ import {
   mapNotNullish,
   requiredMapValue,
   unique,
-  uniqueBy,
 } from "#fp";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { childIdsMatching } from "#shared/child-parents.ts";
@@ -41,6 +40,7 @@ import {
   evaluateParentPairs,
   type ParentPairEvaluation,
 } from "./discovery/combined-capacity.ts";
+import { distinctListings } from "./ticket-listings.ts";
 
 /**
  * Four sets, because a child is treated differently by structure, by whether it
@@ -133,7 +133,7 @@ export const classifyForDiscovery = async (
     .flatMap(([, parents]) =>
       parents.filter((p) => parentBookable(p, parentGroupRemaining.get(p.id))),
     );
-  const evaluatedParents = uniqueBy((parent: ListingWithCount) => parent.id)([
+  const evaluatedParents = distinctListings([
     ...bookableParentsForNonStandalone,
     ...mapNotNullish((id: number) => listingById.get(id))([
       ...childrenByParent.keys(),

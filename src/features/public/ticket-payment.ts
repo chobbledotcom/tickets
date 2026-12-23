@@ -19,8 +19,7 @@ import {
 import type { BookingTree } from "#booking/tree.ts";
 import type { LineBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
-import { getDatelessGroupRemaining } from "#db/attendees/capacity/groups.ts";
-import { listingGroups } from "#db/groups/table.ts";
+import type { PackagePrices } from "#db/groups/statements.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { getBookingFields } from "#db/modifier-resolve.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -39,7 +38,7 @@ import {
   type PaymentProvider,
 } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { Group } from "#types";
+import type { Group, ListingWithCount } from "#types";
 import {
   buildChildDatesById,
   dailyDateItems,
@@ -47,16 +46,15 @@ import {
   keepPackageDatesChildrenCanServe,
   singleDailyParent,
 } from "./booking-dates.ts";
-import { childListingIdsOf, loadChildrenByParentId } from "./child-listings.ts";
-import type { BookingGroup } from "./groups.ts";
+import {
+  childListingIdsOf,
+  loadChildrenByParentId,
+  loadPackageCapacity,
+  type PackageCapacity,
+} from "./child-listings.ts";
 import { judgeSubmittedCart } from "./judge-cart.ts";
 import { listingsWithQuantity } from "./ticket-form.ts";
-import type {
-  ChildrenByParentId,
-  ListingQty,
-  TicketCtx,
-  TicketSharedContext,
-} from "./types.ts";
+import type { ListingQty, TicketCtx, TicketSharedContext } from "./types.ts";
 
 /** What starting a checkout with the site's provider answered. */
 export type CheckoutStart = { kind: "no_provider" } | CheckoutOutcome;
@@ -228,29 +226,19 @@ export const foldSelectedChildren = async (
   return foldBookingTree(tree, resolved, choices, base, holidays);
 };
 
-/** Group info needed to check a package's whole-package limit. */
-export const loadPackageLimitGroupMaps = async (
-  members: TicketListing[],
-  childrenByParentId: ChildrenByParentId,
-): Promise<{
-  groupIdsByListingId: Map<number, number[]>;
-  groupRemainingByGroupId: ReadonlyMap<number, number>;
-}> => {
-  const limitListings = [
-    ...members.map((e) => e.listing),
-    ...[...childrenByParentId.values()].flat().map((e) => e.listing),
-  ];
-  const groupIdsByListingId = await listingGroups.getIdsByKeys(
-    limitListings.map((l) => l.id),
-  );
-  return {
-    groupIdsByListingId,
-    groupRemainingByGroupId: await getDatelessGroupRemaining(
-      limitListings,
-      groupIdsByListingId,
-    ),
-  };
-};
+export type BookingGroup = { group: Group } & (
+  | { pricing: null; capacity: null }
+  | { pricing: PackagePrices; capacity: PackageCapacity }
+);
+
+export const prepareBookingGroup = async (
+  group: Group,
+  pricing: PackagePrices | null,
+  members: readonly ListingWithCount[],
+): Promise<BookingGroup> =>
+  pricing
+    ? { capacity: await loadPackageCapacity(members), group, pricing }
+    : { capacity: null, group, pricing: null };
 
 /** The page header whose gallery is shown: a group takes priority, otherwise a
  * sole listing supplies the header. A multi-listing page has no one gallery. */
@@ -270,6 +258,7 @@ export const ticketGalleryTarget = (
 };
 
 type CartSelection = {
+  capacity: PackageCapacity;
   packages: PagePackage[];
   roots: readonly { hidden: boolean }[];
 };
@@ -307,7 +296,10 @@ export const getTicketContext = async (
     listingIds,
     selection,
   );
-  const childrenByParentId = await loadChildrenByParentId(activeListings);
+  const capacity = selection?.capacity;
+  const childrenByParentId =
+    capacity?.childrenByParentId ??
+    (await loadChildrenByParentId(activeListings));
   const globalTerms = settingsRead.terms;
   const [cartDateItems, fields] = await Promise.all([
     dailyDateItems(activeListings),
@@ -345,13 +337,6 @@ export const getTicketContext = async (
   const terms = group
     ? group.termsAndConditions || globalTerms || ""
     : combinedPackageTerms(packages, globalTerms || "");
-  const packageCapMaps =
-    packages.length > 0
-      ? await loadPackageLimitGroupMaps(activeListings, childrenByParentId)
-      : {
-          groupIdsByListingId: new Map<number, number[]>(),
-          groupRemainingByGroupId: new Map<number, number>(),
-        };
   return {
     ...fields,
     cartDateItems,
@@ -360,8 +345,10 @@ export const getTicketContext = async (
     dates,
     galleryImages: [],
     galleryTarget,
-    packageGroupRemainingByGroupId: packageCapMaps.groupRemainingByGroupId,
-    packageMemberGroupIds: packageCapMaps.groupIdsByListingId,
+    packageGroupRemainingByGroupId:
+      capacity?.groupRemainingByGroupId ?? new Map<number, number>(),
+    packageMemberGroupIds:
+      capacity?.groupIdsByListingId ?? new Map<number, number[]>(),
     packages,
     pageHidden,
     terms,

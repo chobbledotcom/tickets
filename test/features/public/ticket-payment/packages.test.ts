@@ -9,20 +9,17 @@ import {
 } from "#booking/order-lines.ts";
 import { setGroupPackageMembers, setListingGroups } from "#db/groups.ts";
 import { settings } from "#db/settings.ts";
-import {
-  getTicketContext,
-  ticketGalleryTarget,
-} from "#routes/public/ticket-payment.ts";
+import { ticketGalleryTarget } from "#routes/public/ticket-payment.ts";
 import type { CheckoutItem } from "#shared/payments.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestGroup,
-  testBookingGroup,
   testPagePackage,
 } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { treePackage } from "#test-utils/package-cap-fixtures.ts";
+import { testTicketContext } from "#test-utils/ticket-ctx.ts";
 import type { ListingWithCount } from "#types";
 
 /** Per-path line assembly and the package-aware ticket context, split from
@@ -183,7 +180,7 @@ describeWithEnv(
           { listingId: a.id, price: 2000 },
         ]);
 
-        const ctx = await getTicketContext(
+        const ctx = await testTicketContext(
           [
             buildTicketListing(
               testListingWithCount({ id: a.id }),
@@ -191,7 +188,7 @@ describeWithEnv(
               undefined,
             ),
           ],
-          await testBookingGroup(group),
+          group,
         );
         expect(ctx.packages).toHaveLength(1);
         expect(ctx.packages[0]!.groupId).toBe(group.id);
@@ -203,7 +200,7 @@ describeWithEnv(
       it("getTicketContext carries no packages for a non-package group", async () => {
         await settings.update.terms("Global terms");
         const group = await createTestGroup({ name: "Plain" });
-        const ctx = await getTicketContext([], await testBookingGroup(group));
+        const ctx = await testTicketContext([], group);
         expect(ctx.packages).toEqual([]);
         expect(ctx.terms).toBe("Global terms");
       });

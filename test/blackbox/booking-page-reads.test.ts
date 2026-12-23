@@ -1,6 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { addQuestion } from "#test/blackbox/bookings/discos.ts";
+import {
+  addPartyPack,
+  addQuestion,
+  openDiscos,
+} from "#test/blackbox/bookings/discos.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { createGroup } from "#test/blackbox/feeds/support.ts";
 import { expectOrder } from "#test/blackbox/record-pages.ts";
@@ -117,14 +121,10 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
     expect(saved.status).toBe(200);
     const extra = await addListing(api, { max_attendees: 10, name: "Lantern" });
     const field = `packageQuantity${group.id}`;
-    const checkPackage = async (
-      slug: string,
-      limit: number,
-      ...names: string[]
-    ) => {
+    const checkPackage = async (slug: string, ...names: string[]) => {
       await expectWarmPage(
         `/ticket/${slug}`,
-        limit,
+        7,
         `name="${field}"`,
         "Camp kit",
         "Tent",
@@ -134,8 +134,37 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
       const quote = await quoteTicketHtml(slug, { [field]: "1" });
       expectIncludesAll(quote, ["2× Tent", "<td>£25</td>"]);
     };
-    await checkPackage(group.slug, 9);
-    await checkPackage(`${group.slug}+${extra.slug}`, 8, "Lantern");
+    await checkPackage(group.slug);
+    await checkPackage(`${group.slug}+${extra.slug}`, "Lantern");
+  });
+
+  it("counts both members against the package cap and reads it again after a sale", async () => {
+    const shop = await openDiscos();
+    const pack = await addPartyPack(shop, [shop.discoA, shop.discoB]);
+    const path = `/ticket/${pack.slug}`;
+    const field = `packageQuantity${pack.id}`;
+    const buyer = createApp(inProcess);
+    const buy = async (count: number) => {
+      const sent = await buyer.submit(path, {
+        email: "pta@example.com",
+        name: "PTA Parent",
+        [field]: String(count),
+      });
+      expect(sent.status).toBe(302);
+    };
+    const maxOption = (count: number) =>
+      `<option value="${count}">${count}</option>`;
+    await expectWarmPage(path, 7, `name="${field}"`, maxOption(5));
+    await buy(3);
+    const remaining = await expectWarmPage(
+      path,
+      7,
+      `name="${field}"`,
+      maxOption(2),
+    );
+    expect(remaining).not.toContain(maxOption(3));
+    await buy(2);
+    expect((await buyer.get(path)).status).toBe(404);
   });
 
   it("checks the current standalone flag even with a warm listing", async () => {
