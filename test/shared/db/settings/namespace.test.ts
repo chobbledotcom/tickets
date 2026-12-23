@@ -1,11 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  isSet,
-  known,
-  snapGetters,
-  withProperties,
-} from "#db/settings/namespace.ts";
+import { isSet, snapGetters, withProperties } from "#db/settings/namespace.ts";
 import { settings } from "#db/settings.ts";
 
 describe("db > settings namespace", () => {
@@ -46,32 +41,13 @@ describe("db > settings namespace", () => {
   });
 
   it("reads an is-set getter from the snapshot", () => {
-    const getters = snapGetters({ hasKey: isSet("superuser_choice") });
+    const getters = snapGetters({ hasKey: isSet("email_api_key") });
 
-    settings.setForTest({ superuser_choice: "enabled" });
+    settings.setForTest({ email_api_key: "secret" });
     try {
       expect(getters.hasKey).toBe(true);
-      settings.setForTest({ superuser_choice: "" });
+      settings.setForTest({ email_api_key: "" });
       expect(getters.hasKey).toBe(false);
-    } finally {
-      settings.clearTestOverrides();
-    }
-  });
-
-  it("reads a known-value getter through its guard and fallback", () => {
-    const getters = snapGetters({
-      country: known({
-        fallback: "US",
-        isKnown: (candidate): candidate is "US" => candidate === "US",
-        key: "country",
-      }),
-    });
-
-    settings.setForTest({ country: "US" });
-    try {
-      expect(getters.country).toBe("US");
-      settings.setForTest({ country: "Mars" });
-      expect(getters.country).toBe("US");
     } finally {
       settings.clearTestOverrides();
     }

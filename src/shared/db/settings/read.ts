@@ -11,14 +11,12 @@ import { getCacheState, getRawCached } from "#db/settings/cache-state.ts";
 import { keyModeOf } from "#db/settings/constants.ts";
 import {
   isSet,
-  known,
   parsed,
   snapGetters,
   withProperties,
 } from "#db/settings/namespace.ts";
 import { type SettingsData, snap } from "#db/settings/snapshot.ts";
 import { parseTaxPolicy } from "#db/settings/tax-codec.ts";
-import { isAddressLookupSetting } from "#shared/address-lookup/types.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { type CamelWord, fieldName } from "#shared/column-names.ts";
 import { parseListingDefaults } from "#shared/listing-defaults.ts";
@@ -41,7 +39,6 @@ import {
   type EmailTemplateFormat,
   type EmailTemplateType,
   isPaymentProvider,
-  isSuperuserChoice,
   type PaymentProviderType,
 } from "#types";
 
@@ -138,11 +135,6 @@ const storedSettingGetters = snapGetters({
   listingDefaults: parsed(CONFIG_KEYS.LISTING_DEFAULTS, parseListingDefaults),
   orphanPurgeRetention: "orphan_purge_retention",
   phonePrefix: "phone_prefix",
-  superuserChoice: known({
-    fallback: "",
-    isKnown: isSuperuserChoice,
-    key: "superuser_choice",
-  }),
   tax: parsed(CONFIG_KEYS.TAX, parseTaxPolicy),
   timezone: "timezone",
 });
@@ -151,11 +143,7 @@ const settingsReadBase = {
   addressLookup: snapGetters({
     apiKey: "address_lookup_api_key",
     hasKey: isSet("address_lookup_api_key"),
-    provider: known({
-      fallback: "none",
-      isKnown: isAddressLookupSetting,
-      key: "address_lookup_provider",
-    }),
+    provider: "address_lookup_provider",
   }),
   appleWallet: appleWallet.createReadSettings(snap as (k: string) => string),
   email: withProperties(

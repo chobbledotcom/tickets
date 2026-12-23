@@ -8,7 +8,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
-import { settings } from "#db/settings.ts";
+import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderField, renderFields } from "#shared/forms/rendering.tsx";
 import { storedListingFields } from "#shared/listing-fields.ts";
@@ -16,6 +16,8 @@ import { renderAddressLookupPanel } from "#templates/components/address-lookup.t
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import { getTicketFields } from "#templates/fields/ticket.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { loadRawSetting } from "#test-utils/settings-load.ts";
 
 const enableProviderForTest = (): void => {
   settings.setForTest({ address_lookup_provider: "easypostcodes" });
@@ -30,9 +32,11 @@ describe("renderAddressLookupPanel", () => {
     expect(renderAddressLookupPanel()).toBe("");
   });
 
-  it("renders nothing for an unrecognised stored provider value", () => {
-    settings.setForTest({ address_lookup_provider: "surprise" });
-    expect(renderAddressLookupPanel()).toBe("");
+  describeWithEnv("stored provider", { db: true }, () => {
+    it("renders nothing for an unrecognised value", async () => {
+      await loadRawSetting(CONFIG_KEYS.ADDRESS_LOOKUP_PROVIDER, "surprise");
+      expect(renderAddressLookupPanel()).toBe("");
+    });
   });
 
   it("renders a hidden panel with the provider's search copy", () => {

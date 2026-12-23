@@ -27,11 +27,7 @@ import {
   type ValueSettings,
 } from "#shared/settings/values.ts";
 import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
-import type {
-  PaymentProviderSetting,
-  PaymentProviderType,
-  SuperuserChoice,
-} from "#types";
+import type { PaymentProviderSetting, PaymentProviderType } from "#types";
 
 export type { StringSettingKey };
 
@@ -63,7 +59,6 @@ type SpecificFields = {
   payment_provider: PaymentProviderType | null;
   payment_provider_setting: PaymentProviderSetting | null;
   booking_fee: string;
-  superuser_choice: SuperuserChoice;
   currency: string;
   timezone: string;
   phone_prefix: string;
@@ -90,7 +85,6 @@ const defaults: Readonly<SettingsData> = {
   timezone: DEFAULT_TIMEZONE,
   ...VALUE_SETTING_DEFAULTS,
   ...stringSettingDefaults,
-  superuser_choice: "",
 };
 
 const snapshotStore = publicPageValue<SettingsData>(() => ({ ...defaults }));
