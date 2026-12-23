@@ -8,6 +8,7 @@ import {
   destinationRoutes,
   recordRoutes,
 } from "#routes/admin/route-tables.ts";
+import { featureRoutes } from "#routes/route-gates.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { stockPoolRecord } from "#shared/records/stock-pools.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
@@ -22,7 +23,6 @@ import {
   stockPoolDeletePage,
 } from "#templates/admin/stock/pools.tsx";
 import { poolListingForms } from "./stock-link-actions.ts";
-import { warehouseRoutes } from "./stock-scanner.ts";
 
 const stockPoolPage = recordPanelPage(stockPoolRecord, StockPoolEditPanel, {
   overview: async (pool) =>
@@ -57,4 +57,4 @@ const stockPoolRoutes = defineAdminRoutes({
   }),
 });
 
-export const adminHandlers = warehouseRoutes(stockPoolRoutes);
+export const adminHandlers = featureRoutes("warehouse", stockPoolRoutes);

@@ -34,7 +34,11 @@ import {
   infoRedirect,
   redirect,
 } from "#routes/response.ts";
-import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
+import {
+  featureRoutes,
+  formGuardAt,
+  pageGuardAt,
+} from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
@@ -68,7 +72,6 @@ import { recordEditPage } from "./record-edit-page.ts";
 import { revisionForm, singleFields } from "./stock-form-input.ts";
 import { itemListingForms, stockLinkHandlers } from "./stock-link-actions.ts";
 import { stockRecordExtras } from "./stock-record-extras.ts";
-import { warehouseRoutes } from "./stock-scanner.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
 
 const itemExtras = stockRecordExtras("stock_item", stockItemRecord.load);
@@ -291,4 +294,4 @@ const stockItemRoutes = defineAdminRoutes({
   }),
 });
 
-export const adminHandlers = warehouseRoutes(stockItemRoutes);
+export const adminHandlers = featureRoutes("warehouse", stockItemRoutes);
