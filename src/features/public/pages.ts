@@ -32,7 +32,6 @@ import { homepagePage } from "#templates/public/homepage.tsx";
 import { loadCatalogRows } from "./catalog.ts";
 import { pageLayout } from "./page-media.ts";
 import { loadCatalogPageCards } from "./public-listing-cards.ts";
-import { publicNavProps } from "./site-nav.ts";
 import { definePageRead } from "./verified-page-read.ts";
 
 /** One entry per page. Only the menu and picture URLs outlive a request. */
@@ -82,15 +81,11 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     ) {
       return notFoundResponse();
     }
-    const [cards, nav] = await Promise.all([
-      loadCatalogPageCards(
-        request,
-        loadCatalogRows("all"),
-        settingsRead.listingsIntroText,
-        true,
-      ),
-      publicNavProps(null),
-    ]);
+    const cards = await loadCatalogPageCards(
+      request,
+      loadCatalogRows("all"),
+      settingsRead.listingsIntroText,
+    );
     return htmlResponse(
       homepagePage(
         cards.entries,
@@ -98,7 +93,7 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
         cards.groupView.packages,
         cards.childStateOf,
         cards.dateFilter,
-        nav,
+        cards.nav,
         cards.groupView.soldOutPackageIds,
         cards.requestedDate,
         cards.attributesByListing,

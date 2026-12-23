@@ -1,10 +1,8 @@
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
-import { getGroupRemainingByListingId } from "#db/attendees/capacity/groups.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
 import { compact } from "#fp";
-import { isRegistrationClosed } from "#routes/format.ts";
-import type { DiscoveryClassification } from "#routes/public/discovery.ts";
+import { selectableCards } from "#routes/public/discovery.ts";
 import { buildTicketListingsWithGroupCapacity } from "#routes/public/ticket-listings.ts";
 import { getAvailableDates } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -116,27 +114,12 @@ export const resolvedToPublicListing = (
  *  children, clamp group capacity, and mark parents with no bookable child as
  *  sold out. Shared by `/api/listings` and `/api/categories/:slug` so both
  *  surfaces report identical bookability. */
-export const toPublicDiscoveryListings = async (
-  visibleListings: ListingWithCount[],
-  classification: DiscoveryClassification,
-): Promise<PublicListing[]> => {
-  const { nonStandaloneChildIds, soldOutParentIds } = classification;
-  const bookableListings = visibleListings.filter(
-    (e) => !nonStandaloneChildIds.has(e.id),
+export const toPublicDiscoveryListings = (
+  catalog: Parameters<typeof selectableCards>[0],
+): PublicListing[] =>
+  selectableCards(catalog).map((ticket) =>
+    resolvedToPublicListing(ticket, undefined),
   );
-  const groupRemaining = await getGroupRemainingByListingId(bookableListings);
-  return bookableListings.map((e) => {
-    const publicListing = toPublicListing(
-      e,
-      isRegistrationClosed(e),
-      undefined,
-      groupRemaining.get(e.id),
-    );
-    return soldOutParentIds.has(e.id)
-      ? { ...publicListing, isSoldOut: true, maxPurchasable: 0 }
-      : publicListing;
-  });
-};
 
 /** Resolve a listing row to its public shape with its closed flag and
  * group-remaining clamp. The caller supplies only `availableDates`, which

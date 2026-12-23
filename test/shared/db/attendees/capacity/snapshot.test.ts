@@ -245,7 +245,9 @@ describeWithEnv(
         loadCapacitySnapshot(listings, date, 2),
       );
       const withKnown = await countDatabaseCalls(SNAPSHOT_CALL_LIMIT, () =>
-        loadCapacitySnapshot(listings, date, 2, membership),
+        loadCapacitySnapshot(listings, date, 2, {
+          groupIdsByListingId: membership,
+        }),
       );
 
       expect(withKnown).toBe(withLookup - 1);

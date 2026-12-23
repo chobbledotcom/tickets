@@ -16,6 +16,7 @@ import {
 import { packageMemberMaps } from "#db/groups/statements.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { requiredMapValue } from "#fp";
+import { mapDefinedBy } from "#shared/fp-records.ts";
 import {
   listingOption,
   type OrderOption,
@@ -23,12 +24,9 @@ import {
 } from "#shared/order/options.ts";
 import type { Group, ListingWithCount } from "#types";
 import { loadPackageCatalog } from "./catalog.ts";
-import { allChildListings, loadChildrenByParentId } from "./child-listings.ts";
-import { applyParentSoldOut } from "./discovery.ts";
-import {
-  buildTicketListingsWithGroupCapacity,
-  distinctListings,
-} from "./ticket-listings.ts";
+import { allChildListings } from "./child-listings.ts";
+import { selectableCards } from "./discovery.ts";
+import { distinctListings } from "./ticket-listings.ts";
 import type { ChildrenByParentId } from "./types.ts";
 
 /** One selectable package with everything its card and its option need. */
@@ -44,6 +42,9 @@ type OrderPackage = {
  * themselves are judged per request (their demand depends on the chosen
  * date) — see {@link judgeOrderOptions}. */
 export type OrderCatalog = {
+  gallery: Awaited<ReturnType<typeof loadPackageCatalog>>["gallery"];
+  groupIdsByListingId: ReadonlyMap<number, number[]>;
+  groupRemainingByGroupId: ReadonlyMap<number, number>;
   /** The children the options' folded demand draws from. */
   childListings: ListingWithCount[];
   childrenByParentId: ChildrenByParentId;
@@ -127,22 +128,20 @@ export const judgeOrderOptions = (
  * packages with their members, and the children the options' demand folds.
  * Reads are flat in the catalog's size: one hydration covers every parent's
  * children, and judging adds no reads. */
-export const loadOrderCatalog = async (): Promise<OrderCatalog> => {
-  const { classification, listings, holidays, packageGroups, pricesByGroup } =
-    await loadPackageCatalog();
-  // Drop non-standalone children (not selectable). Then build the cards, and
-  // project a parent to sold out when no child can be booked. A
-  // `bookable_alone` child keeps its card and joins the cart like any listing.
-  // When its parent reaches a booking page, alone or inside a package, the
-  // form re-folds it there. The parent's child selector then chooses its
-  // units.
-  const offered = listings.filter(
-    (e) => !classification.nonStandaloneChildIds.has(e.id),
-  );
-  const ticketListings = applyParentSoldOut(
-    await buildTicketListingsWithGroupCapacity(offered),
-    classification,
-  );
+export const loadOrderCatalog = async (request: {
+  gallery: boolean;
+  date: string | null;
+}): Promise<OrderCatalog> => {
+  const catalog = await loadPackageCatalog(request);
+  const {
+    capacity,
+    gallery,
+    holidays,
+    orderRemaining,
+    packageGroups,
+    pricesByGroup,
+  } = catalog;
+  const ticketListings = selectableCards(catalog);
   // A bookable bundle always has membership price rows.
   const packages = packageGroups.map(
     ({ group, members }): OrderPackage => ({
@@ -160,14 +159,21 @@ export const loadOrderCatalog = async (): Promise<OrderCatalog> => {
   const cardIds = new Set(ticketListings.map((info) => info.listing.id));
   const parentInfos = [
     ...ticketListings,
-    ...(await buildTicketListingsWithGroupCapacity(
+    ...capacity.ticketsFor(
       memberListings.filter((listing) => !cardIds.has(listing.id)),
-    )),
+    ),
   ];
-  const childrenByParentId = await loadChildrenByParentId(parentInfos);
+  const childrenByParentId = mapDefinedBy(
+    parentInfos,
+    (info) => info.listing.id,
+    (info) => capacity.childrenByParentId.get(info.listing.id),
+  );
   return {
     childListings: allChildListings(childrenByParentId),
     childrenByParentId,
+    gallery,
+    groupIdsByListingId: capacity.groupIdsByListingId,
+    groupRemainingByGroupId: orderRemaining,
     holidays,
     packages,
     parentInfoById: new Map(

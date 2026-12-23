@@ -199,27 +199,47 @@ export const getGroupRemainingByListingId: RemainingLookup<
   );
 };
 
-/** The live total already includes the cap. A group that only has daily
- * children needs its cap but no total until the visitor picks a date. */
+/** A daily child needs the fixed cap, not the sum of sales on every date.
+ * The order ledger without a date also needs totals for daily groups. */
 export const getSharedGroupCapacities = async (
   listings: ListingForGroupLookup[],
+  options?: {
+    membership: ReadonlyMap<number, number[]>;
+    dailyChildren: ListingForGroupLookup[];
+    includeDailyTotals: boolean;
+  },
 ) => {
-  const membership = await getListingGroupMembership(listings);
+  const membership =
+    options?.membership ?? (await getListingGroupMembership(listings));
   const [members, perDate] = partition(cumulative)(listings);
   const groupIds = groupsOf(membership);
   const counted = uniquePositiveGroupIds(groupIds(members));
   const countedIds = new Set(counted);
-  const daily = uniquePositiveGroupIds(groupIds(perDate)).filter(
-    (id) => !countedIds.has(id),
-  );
+  const daily = uniquePositiveGroupIds(
+    groupIds(
+      options?.includeDailyTotals
+        ? perDate
+        : (options?.dailyChildren ?? perDate),
+    ),
+  ).filter((id) => !countedIds.has(id));
+  const withTotals = options?.includeDailyTotals
+    ? [...counted, ...daily]
+    : counted;
   const { totals, caps } = await readPage({
     caps: pageRows(
-      daily.length ? cappedGroupsAmong(daily).pick("id", "maxAttendees") : null,
+      !options?.includeDailyTotals && daily.length
+        ? cappedGroupsAmong(daily).pick("id", "maxAttendees")
+        : null,
     ),
-    totals: pageRows(counted.length ? bookedGroups(counted, null) : null),
+    totals: pageRows(withTotals.length ? bookedGroups(withTotals, null) : null),
   });
-  const remaining = remainingOf(totals);
+  const allRemaining = remainingOf(totals);
+  const remaining =
+    options?.includeDailyTotals && daily.length
+      ? remainingOf(totals.filter(({ id }) => countedIds.has(id)))
+      : allRemaining;
   return {
+    allRemaining,
     ownRemaining: remainingByListingOverGroups(
       members.map((member) => member.id),
       membership,
