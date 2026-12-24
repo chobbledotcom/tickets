@@ -4,6 +4,7 @@
 
 import * as v from "valibot";
 import type { BlindIndex } from "#crypto/sealed.ts";
+import { visibleCategoryGroups } from "#db/category-catalog.ts";
 import { execute, executeBatch, type TxScope } from "#db/client.ts";
 import {
   combinePageParts,
@@ -38,6 +39,7 @@ import {
 import {
   LISTING_ORDER_SQL,
   type ListingRecordRow,
+  type ListingWhere,
   listingReader,
 } from "#db/listings/select.ts";
 import { executeOn } from "#db/on-tx.ts";
@@ -144,13 +146,13 @@ export const generateUniqueGroupSlug = (): Promise<SlugWithIndex<BlindIndex>> =>
 
 type GroupListingRow = ListingRecordRow & { group_ids: string };
 
-const groupListingRows = (groupIds: readonly number[], activeOnly: boolean) =>
+const groupListingStatement = (where: ListingWhere) =>
   typedSql<RowsStatement<GroupListingRow>>(
-    listingReader.statement({
-      order: "created_desc",
-      where: { activeOnly, inGroups: [...groupIds] },
-    }),
+    listingReader.statement({ order: "created_desc", where }),
   );
+
+const groupListingRows = (groupIds: readonly number[], activeOnly: boolean) =>
+  groupListingStatement({ activeOnly, inGroups: [...groupIds] });
 
 const memberPolicies = [groupListings.needsPrimary, listingReadsNeedPrimary];
 
@@ -165,7 +167,7 @@ export const groupListingsPart = (groupId: number) =>
     groupMembersNeedPrimary,
   );
 
-type ListingGroups = { groupIds: number[]; member: ListingWithCount };
+export type ListingGroups = { groupIds: number[]; member: ListingWithCount };
 
 /** Both catalogue links and the scoped member query keep the listing order. */
 export const indexGroupMembers = (
@@ -201,6 +203,19 @@ export const listingsByGroupPart = (
   projectPageRows(
     groupIds.length ? groupListingRows(groupIds, activeOnly) : null,
     async (rows) => indexGroupMembers(groupIds, await openGroupMembers(rows)),
+    groupMembersNeedPrimary,
+  );
+
+/** Active members of the category's visible groups, with their group links. */
+export const categoryGroupListingsPart = (categoryId: number) =>
+  projectPageRows(
+    groupListingStatement({
+      activeOnly: true,
+      inGroupIdsQuery: visibleCategoryGroups(categoryId).values(
+        (link) => link.groupId,
+      ),
+    }),
+    openGroupMembers,
     groupMembersNeedPrimary,
   );
 

@@ -105,7 +105,7 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
     }
   });
 
-  it("keeps hidden members off a regular group page in six calls", async () => {
+  it("keeps hidden members off a regular group page in five calls", async () => {
     const { api } = await openShop();
     const group = await createGroup(api, {
       name: "Workshops",
@@ -117,7 +117,7 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
     await addListing(api, { ...member, hidden: true, name: "Private class" });
     const html = await expectWarmPage(
       `/ticket/${group.slug}`,
-      6,
+      5,
       "Workshops",
       "Pottery",
       "Weaving",

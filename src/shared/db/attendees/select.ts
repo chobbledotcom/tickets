@@ -29,7 +29,7 @@ import {
   equal,
   given,
   greaterThan,
-  inQuery,
+  idsOrQuery,
   inStatement,
   lessThan,
   literal,
@@ -417,8 +417,11 @@ const whereConditions = (
   given(where.attendeeIdsSubquery, (chosen) =>
     inStatement(ATTENDEE_ROW.id, chosen),
   ),
-  given(where.listingIds, (ids) => among(BOOKING_ROW.listingId, ids)),
-  given(where.listingIdsSubquery, (ids) => inQuery(BOOKING_ROW.listingId, ids)),
+  ...idsOrQuery(
+    BOOKING_ROW.listingId,
+    where.listingIds,
+    where.listingIdsSubquery,
+  ),
   where.realLinesOnly ? realLinesCondition(join) : true,
   given(where.upcomingFrom, (day) =>
     wholeCondition(sql`COALESCE(${lastServiceDay} >= ${day}, 1)`),

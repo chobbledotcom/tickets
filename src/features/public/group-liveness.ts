@@ -102,7 +102,7 @@ export const buyerSeesMember = (
   member: ListingWithCount,
 ): boolean => group.isPackage || group.showHiddenListings || !member.hidden;
 
-const withMembers = (
+export const withMembers = (
   candidates: readonly Group[],
   members: ReadonlyMap<number, ListingWithCount[]>,
 ): GroupWithMembers[] =>

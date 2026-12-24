@@ -25,6 +25,8 @@ export type KeyedCache<T> = CacheReadPolicy & {
   getByIds: (ids: number[]) => Promise<(T | null)[]>;
   getByKey: (key: string) => Promise<T | null>;
   getByKeys: (keys: string[]) => Promise<(T | null)[]>;
+  /** A cached row by secondary key, without starting a lookup. */
+  peekByKey: (key: string) => T | undefined;
   size: () => number;
 };
 
@@ -147,6 +149,7 @@ const keyedRows = <T>(
       byKey.invalidate();
       setFull(null);
     },
+    peekByKey: (key: string) => byKey.get(key),
     size: () => byId.size(),
     snapshot,
   };
@@ -176,6 +179,7 @@ export const createKeyedCache = <T>(
       rows.clearAll((entry) => entry.invalidate(cause));
     },
     needsPrimary: primaryRefill.needsPrimary,
+    peekByKey: (key: string) => rows.current().peekByKey(key),
     size: () => rows.current().size(),
     snapshot: () => rows.current().snapshot(),
   };
