@@ -3,11 +3,7 @@ import {
   isRowAccountType,
   type RowAccountType,
 } from "#accounting/accounts.ts";
-import {
-  combinePageParts,
-  type PagePart,
-  readPart,
-} from "#db/fill-together.ts";
+import { combinePageParts, type PagePart } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import type { IdFilter } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
@@ -102,9 +98,6 @@ export const ledgerNamesPart = (
     known,
   );
 };
-
-export const loadLedgerNames = (source: LedgerSource) =>
-  readPart(ledgerNamesPart(source));
 
 /** Name the accounts selected by queries in the same batch as their reads. */
 export const ledgerNamesForQueriesPart = (
