@@ -2,7 +2,7 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
-import { getAttendeeOrderSummary } from "#db/attendees/balance.ts";
+import { storedOrderSummaryPart } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
@@ -19,6 +19,7 @@ import {
   modifierUsageAmount,
   modifierUsageCount,
 } from "#test-utils/modifiers.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import {
   createProgrammeCharge,
@@ -76,7 +77,7 @@ describeWithEnv(
       expect(await modifierUsageCount(promo.id)).toBe(1);
       expect(await modifierUsageAmount(promo.id)).toBe(100);
 
-      const summary = await getAttendeeOrderSummary(attendee.id);
+      const summary = await readTestPart(storedOrderSummaryPart(attendee.id));
       expect(summary.depositPaid).toBe(90);
       expect(summary.fullPrice).toBe(900);
 
@@ -166,7 +167,7 @@ describeWithEnv(
       // Gross sale leg is the full £10 even though £0 was collected up front;
       // the whole £10 is owed. (price_paid no longer tracks cash — concern 5.)
       expectReservationFigures(attendee, 1000);
-      const summary = await getAttendeeOrderSummary(attendee.id);
+      const summary = await readTestPart(storedOrderSummaryPart(attendee.id));
       expect(summary.fullPrice).toBe(1100);
       expect(summary.reservationSubtotal).toBe(1000);
     });

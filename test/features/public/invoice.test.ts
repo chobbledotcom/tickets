@@ -14,6 +14,7 @@ import {
   legacyInvoiceWithoutCustomer,
   storeInvoice,
 } from "#test-utils/invoices.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
@@ -25,7 +26,9 @@ describeWithEnv("server (public invoice page)", { db: true }, () => {
     const { attendeeId } = await createReservedAttendee(1500);
     const { shareToken } = await storeInvoice(attendeeId);
 
-    const response = await getShare(shareToken);
+    const read = () => getShare(shareToken);
+    const { calls, result: response } = await measureWarmRequest(read, read);
+    expect(calls).toBeLessThanOrEqual(3);
 
     expect(response.status).toBe(200);
     expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");

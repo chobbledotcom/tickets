@@ -1,7 +1,6 @@
 /** Public invoice share page: GET /invoice/:token. */
 
-import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
-import { getInvoiceByShareToken } from "#db/invoices.ts";
+import { getSharedInvoiceOrNull } from "#db/invoices.ts";
 import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
 import { signBalanceToken } from "#shared/balance-link.ts";
@@ -13,21 +12,17 @@ import { applyNoindex } from "./types.ts";
 const SHARE_PREFIX = "/invoice/";
 
 const handleInvoiceGet = async (token: string): Promise<Response> => {
-  const invoice = await getInvoiceByShareToken(token);
+  const invoice = await getSharedInvoiceOrNull(token);
   if (!invoice) return notFoundResponse();
-  const [body, state] = await Promise.all([
-    openInvoiceBody(invoice.body, token),
-    getAttendeeBalanceState(invoice.attendeeId),
-  ]);
-  // A customer delete can land between the invoice and balance reads.
-  if (!state) return notFoundResponse();
-  const payable = invoice.status === "new" && state.remainingBalance > 0;
+  const body = await openInvoiceBody(invoice.body, token);
+  const amount = Number(invoice.amountDue);
+  const payable = invoice.status === "new" && amount > 0;
   const payToken = payable ? await signBalanceToken(invoice.attendeeId) : null;
   if (payToken !== null) await signCsrfToken();
   return applyNoindex(
     await publicPageResponse(() =>
       invoiceSharePage({
-        amount: state.remainingBalance,
+        amount,
         body,
         invoice,
         payToken,

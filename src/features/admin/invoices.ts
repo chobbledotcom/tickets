@@ -175,11 +175,11 @@ const loadInvoiceDraft = async (
 };
 
 /** The facts an invoice for a draft states, ready for the site's template. */
-const draftBodyData = async (draft: InvoiceDraft): Promise<InvoiceBodyData> =>
+const draftBodyData = (draft: InvoiceDraft): InvoiceBodyData =>
   buildInvoiceBodyData({
     created: nowIso(),
     customer: draft.attendee,
-    lines: await orderLineItems(draft.summary.lines, t("invoices.package")),
+    lines: orderLineItems(draft.summary.lines, t("invoices.package")),
     number: draft.number,
     totals: {
       due: draft.amountDue,
@@ -228,7 +228,7 @@ const handleInvoicePreviewPost: TypedRouteHandler<
         ? INVOICE_BODY_TEMPLATE
         : settings.invoiceBodyTemplate,
       async (draft, template) => {
-        const data = await draftBodyData(draft);
+        const data = draftBodyData(draft);
         return htmlResponse(
           adminInvoicePreviewPage({
             attendeeEmail: draft.attendee.email,
@@ -257,7 +257,7 @@ const handleInvoiceNewPost: TypedRouteHandler<"POST /admin/invoices/new"> = (
   withAuth(request, formPolicyAt("invoiceNew"), async (_session, form) =>
     withInvoiceForm(form, INVOICE_BODY_TEMPLATE, async (draft, template) => {
       const bodyHtml = renderInvoiceBody(
-        await renderInvoiceText(await draftBodyData(draft), template),
+        await renderInvoiceText(draftBodyData(draft), template),
       );
       const saved = await createInvoiceOrNull({
         amountDue: draft.amountDue,

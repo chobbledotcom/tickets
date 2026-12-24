@@ -19,7 +19,7 @@ export const invoiceSharePage = ({
 }: {
   amount: number;
   body: string;
-  invoice: InvoiceRow;
+  invoice: Pick<InvoiceRow, "id" | "status">;
   payToken: string | null;
 }): string =>
   prosePage(

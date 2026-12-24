@@ -7,10 +7,11 @@
  */
 
 import {
-  getAttendeeBalanceState,
-  getAttendeeOrderSummary,
+  balanceStatePart,
   type OrderSummary,
+  storedOrderSummaryPart,
 } from "#db/attendees/balance.ts";
+import { readPart } from "#db/fill-together.ts";
 import { t } from "#i18n";
 import { withCsrfForm } from "#routes/csrf.ts";
 import { runCheckoutFlow } from "#routes/public/ticket-payment.ts";
@@ -41,16 +42,16 @@ const withOutstanding = async (
   fn: (out: Outstanding) => Promise<Response>,
 ): Promise<Response> => {
   const payload = await verifyBalanceToken(token);
-  const state = payload ? await getAttendeeBalanceState(payload.a) : null;
-  if (!payload || !state) {
-    return publicPageResponse(balanceInvalidPage);
-  }
+  if (!payload) return publicPageResponse(balanceInvalidPage);
+  const order = storedOrderSummaryPart(payload.a);
+  const state = await readPart(balanceStatePart(payload.a), order.reads);
+  if (!state) return publicPageResponse(balanceInvalidPage);
   // Any attendee who still owes money can pay it online — the balance to
   // collect is what is outstanding, whatever status the booking sits in.
   if (state.remainingBalance <= 0) {
     return publicPageResponse(balanceSettledPage);
   }
-  const summary = await getAttendeeOrderSummary(payload.a);
+  const summary = await order.rows();
   // Publicly payable only when the attendee has ≥1 real (quantity > 0) line to
   // pay into — a no-quantity-only attendee cannot be paid into a ghost. The
   // checkbox save and merge writers already clear such a balance. This guards
@@ -72,10 +73,7 @@ const withOutstanding = async (
 const handleBalanceGet = (token: string): Promise<Response> =>
   withOutstanding(token, async ({ amount, summary }) => {
     await signCsrfToken();
-    const lines = await orderLineItems(
-      summary.lines,
-      t("public_balance.package"),
-    );
+    const lines = orderLineItems(summary.lines, t("public_balance.package"));
     return publicPageResponse(() =>
       balancePaymentPage(token, amount, {
         depositPaid: summary.depositPaid,
