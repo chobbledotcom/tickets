@@ -51,6 +51,7 @@ import {
 } from "#shared/package-membership.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
+import { parseIdList, pickListError } from "#shared/validation/params.ts";
 import type { ListingParentsSection } from "#templates/admin/listings/types.ts";
 import type { ListingWithCount } from "#types";
 import { listingWithCountHandler } from "./listing-entity.ts";
@@ -291,15 +292,13 @@ const commitListingChildren = async (
 
 export const handleAdminListingChildren: TypedRouteHandler<"POST /admin/listing/:id/children"> =
   listingChildrenHandler(async (listing, _session, form, _request, { id }) => {
-    const submitted = form.getPositiveIdArray("childListingIds");
+    const submitted = parseIdList(
+      form,
+      "childListingIds",
+      pickListError("listings_table.children_legend"),
+    );
     if (!submitted.ok) {
-      return redirect(
-        `/admin/listing/${id}/edit`,
-        t("fields.validation.pick_from_list", {
-          label: t("listings_table.children_legend"),
-        }),
-        false,
-      );
+      return redirect(`/admin/listing/${id}/edit`, submitted.error, false);
     }
     const result = await validateChildEdges(listing, submitted.value);
     if (!result.ok) {

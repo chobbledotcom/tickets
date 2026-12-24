@@ -17,6 +17,7 @@ import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
+import { parseIdList } from "#shared/validation/params.ts";
 import { ItemImagesPanel } from "#templates/admin/images.tsx";
 import { RecordAttributesPanel } from "#templates/admin/settings/attributes.tsx";
 import { StockLabelPanel } from "#templates/admin/stock/labels.tsx";
@@ -96,9 +97,12 @@ export const stockRecordExtras = <
     formGuardAt(attributeDestination),
   )(async (row, _session, form) => {
     const path = `${meta.basePath}/${row.id}/attributes`;
-    const submitted = form.getPositiveIdArray("optionIds");
-    if (!submitted.ok)
-      return redirect(path, t("attributes.record.invalid_choice"), false);
+    const submitted = parseIdList(
+      form,
+      "optionIds",
+      t("attributes.record.invalid_choice"),
+    );
+    if (!submitted.ok) return redirect(path, submitted.error, false);
     const verdict = await STOCK_EDITS[kind].updateFromBody(row.id, {
       attribute_option_ids: submitted.value,
       attributeRefusalMessage: t("attributes.record.invalid_choice"),

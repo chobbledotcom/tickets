@@ -44,35 +44,28 @@ import {
 } from "#shared/ledger-scope.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { dayStartEpochMs, todayDateInTz } from "#shared/timezone.ts";
-import { isIsoMonth } from "#shared/validation/date.ts";
+import { IsoMonthSchema } from "#shared/validation/date.ts";
 import {
-  isIsoDate,
+  IsoDateSchema,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
+import { paramOr, readSearchParams } from "#shared/validation/params.ts";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
 import {
   type LedgerFilterState,
-  type LedgerViewMode,
   LedgerViewModeSchema,
 } from "#templates/admin/ledger/filter.tsx";
 import { adminLedgerPage } from "#templates/admin/ledger.tsx";
 
 const LEDGER_DISPLAY_LIMIT = 500;
 
-const validatedParam =
-  (valid: (value: string) => boolean) =>
-  (params: URLSearchParams, key: string): string | null => {
-    const value = params.get(key);
-    return value && valid(value) ? value : null;
-  };
-
-const dateParam = validatedParam(isIsoDate);
-const monthParam = validatedParam(isIsoMonth);
-
-const viewParam = (params: URLSearchParams): LedgerViewMode => {
-  const parsed = v.safeParse(LedgerViewModeSchema, params.get("view"));
-  return parsed.success ? parsed.output : "human";
-};
+const LedgerQuerySchema = v.object({
+  from: paramOr(IsoDateSchema, null),
+  fromCal: paramOr(IsoMonthSchema, null),
+  to: paramOr(IsoDateSchema, null),
+  toCal: paramOr(IsoMonthSchema, null),
+  view: paramOr(LedgerViewModeSchema, "human"),
+});
 
 const filterRange = (
   from: string | null,
@@ -201,8 +194,10 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
     async (session) => {
       const url = new URL(request.url);
       const params = url.searchParams;
-      const from = dateParam(params, "from");
-      const to = dateParam(params, "to");
+      const { from, fromCal, to, toCal, view } = readSearchParams(
+        params,
+        LedgerQuerySchema,
+      );
       const tz = settingsRead.timezone;
       const today = todayDateInTz(tz);
       const range = filterRange(from, to, tz);
@@ -231,11 +226,11 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
       const dates = pickerDatesFromBounds(bounds, today, tz);
       const filters: LedgerFilterState = {
         from,
-        fromMonth: monthParam(params, "fromCal"),
+        fromMonth: fromCal,
         scope,
         to,
-        toMonth: monthParam(params, "toCal"),
-        view: viewParam(params),
+        toMonth: toCal,
+        view,
       };
 
       return htmlResponse(

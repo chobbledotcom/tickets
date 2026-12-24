@@ -10,6 +10,7 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
  * for status webhooks.
  */
 
+import * as v from "valibot";
 import { getAttendeeActivityLog, logActivity } from "#db/activity-log.ts";
 import { setAttendeePhoneIndexIfEmpty } from "#db/attendee-phone-index.ts";
 import { countRows } from "#db/client.ts";
@@ -19,7 +20,6 @@ import { t } from "#i18n";
 import { type AuthSession, pageGuardFor, withAuth } from "#routes/auth.ts";
 import { htmlResponse, redirect } from "#routes/response.ts";
 import { formPolicyAt } from "#routes/route-gates.ts";
-import { getSearchParam } from "#routes/url.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -33,15 +33,40 @@ import {
 } from "#shared/sms/gateway.ts";
 import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
 import { computePhoneIndex } from "#shared/sms/phone-index.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { parseParams, singleParam } from "#shared/validation/params.ts";
 import { type SmsHistoryItem, smsPage } from "#templates/admin/sms.tsx";
 import { withAttendee } from "./attendees-route-helpers.ts";
 
 /** SMS-related activity-log entries all start with this. */
 const SMS_LOG_PREFIX = "SMS";
 
-const smsUrl = (listingId: number, attendeeId: number): string =>
-  `/admin/sms?listing=${listingId}&attendee=${attendeeId}`;
+const SmsTargetSchema = v.object({
+  attendee: singleParam(PositiveIntSchema),
+  listing: singleParam(PositiveIntSchema),
+});
+
+type SmsTarget = v.InferOutput<typeof SmsTargetSchema>;
+
+const smsMessageSchema = () =>
+  v.object({
+    message: singleParam(
+      v.pipe(
+        v.string(),
+        v.nonEmpty(t("sms.error.message_empty")),
+        v.maxLength(
+          SMS_MESSAGE_MAX_LENGTH,
+          t("sms.error.message_too_long", { max: SMS_MESSAGE_MAX_LENGTH }),
+        ),
+      ),
+    ),
+  });
+
+const smsUrl = ({ attendee, listing }: SmsTarget): string =>
+  `/admin/sms?listing=${listing}&attendee=${attendee}`;
+
+const withSmsTarget = ({ attendee, listing }: SmsTarget) =>
+  withAttendee(listing, attendee);
 
 /** Conversation history for an attendee, read from the activity log. */
 const historyFor = async (attendeeId: number): Promise<SmsHistoryItem[]> =>
@@ -52,27 +77,23 @@ const historyFor = async (attendeeId: number): Promise<SmsHistoryItem[]> =>
 /** GET /admin/sms */
 const handleSmsGet = (request: Request): Promise<Response> =>
   pageGuardFor(adminDestinationAt("/admin/sms"))(request, async (session) => {
-    const listingId = parsePositiveInt(getSearchParam(request, "listing"));
-    const attendeeId = parsePositiveInt(getSearchParam(request, "attendee"));
+    const target = parseParams(request, SmsTargetSchema);
     const flash = getFlash();
     const queueCount = await countRows("sms_messages");
     const configured = getSmsGatewayConfig() !== null;
 
-    if (listingId === null || attendeeId === null) {
+    if (!target.ok) {
       return htmlResponse(
         smsPage(session, { configured, flash, history: [], queueCount }),
       );
     }
 
-    return withAttendee(
-      listingId,
-      attendeeId,
-    )(async (data) =>
+    return withSmsTarget(target.value)(async (data) =>
       htmlResponse(
         smsPage(session, {
           configured,
           flash,
-          history: await historyFor(attendeeId),
+          history: await historyFor(target.value.attendee),
           queueCount,
           target: data,
         }),
@@ -85,35 +106,26 @@ const sendSms = (
   _session: AuthSession,
   form: FormParams,
 ): Promise<Response> => {
-  const listingId = parsePositiveInt(form.getString("listing"));
-  const attendeeId = parsePositiveInt(form.getString("attendee"));
-  if (listingId === null || attendeeId === null) {
+  const target = parseParams(form, SmsTargetSchema);
+  if (!target.ok) {
     return Promise.resolve(
       redirect("/admin/sms", t("sms.error.invalid_target"), false),
     );
   }
-  const backUrl = smsUrl(listingId, attendeeId);
+  const { attendee: attendeeId, listing: listingId } = target.value;
+  const backUrl = smsUrl(target.value);
 
-  return withAttendee(
-    listingId,
-    attendeeId,
-  )(async (data) => {
+  return withSmsTarget(target.value)(async (data) => {
     const config = getSmsGatewayConfig();
     if (!config) {
       return redirect(backUrl, t("sms.error.gateway_not_configured"), false);
     }
 
-    const message = form.getString("message").trim();
-    if (!message) {
-      return redirect(backUrl, t("sms.error.message_empty"), false);
+    const messageResult = parseParams(form, smsMessageSchema());
+    if (!messageResult.ok) {
+      return redirect(backUrl, messageResult.error, false);
     }
-    if (message.length > SMS_MESSAGE_MAX_LENGTH) {
-      return redirect(
-        backUrl,
-        t("sms.error.message_too_long", { max: SMS_MESSAGE_MAX_LENGTH }),
-        false,
-      );
-    }
+    const { message } = messageResult.value;
 
     const phone = data.attendee.phone.trim();
     if (!phone) {

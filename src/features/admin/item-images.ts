@@ -39,6 +39,7 @@ import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
 import type { ChangeOrder } from "#shared/reorder.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
+import { parseIdList } from "#shared/validation/params.ts";
 import { ItemImagesPanel } from "#templates/admin/images.tsx";
 import type { Image } from "#types";
 import { withUploadedImage } from "./image-upload.ts";
@@ -158,13 +159,13 @@ const createItemImageHandlers = <T>(
       item: T,
       itemId: number,
     ) => {
-      const selected = form.getPositiveIdArray("imageIds");
+      const selected = parseIdList(
+        form,
+        "imageIds",
+        t("images.item.unavailable"),
+      );
       if (!selected.ok)
-        return redirect(
-          config.path(itemId),
-          t("images.item.unavailable"),
-          false,
-        );
+        return redirect(config.path(itemId), selected.error, false);
       const saved = await chooseItemImages(
         itemLinkTargets.of(config.itemType)(itemId),
         selected.value,
