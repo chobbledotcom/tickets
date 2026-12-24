@@ -8,6 +8,7 @@ import {
   expectStartFailsWith,
   startFailedOrPortTaken,
   withFreshPortWhileTaken,
+  withRetriedBindPort,
   withUnusedPort,
 } from "#test-utils/stripe-mock/ports.ts";
 
@@ -178,6 +179,61 @@ describe("asking again when the port keeps being taken", () => {
     ).rejects.toThrow("kept succeeding");
     // Pins the forgiveness count the ask-again lives on.
     expect(asked).toBe(5);
+  });
+});
+
+describe("retrying when binding a port hits AddrInUse", () => {
+  it("retries on a fresh port when binding throws AddrInUse", async () => {
+    const portsTried: number[] = [];
+    // single-assignment-ignore: counts bind attempts across retries
+    let attempts = 0;
+    await withRetriedBindPort((port) => {
+      // single-assignment-ignore: records tried ports across retries
+      portsTried.push(port);
+      // single-assignment-ignore: counts bind attempts across retries
+      attempts += 1;
+      if (attempts === 1) {
+        return Promise.reject(
+          new Deno.errors.AddrInUse("Address already in use"),
+        );
+      }
+      return Promise.resolve();
+    });
+
+    expect(attempts).toBe(2);
+    expect(portsTried[0]).not.toBe(portsTried[1]);
+  });
+
+  it("rethrows other errors without retrying", async () => {
+    // single-assignment-ignore: counts bind attempts before rethrow
+    let attempts = 0;
+    await expect(
+      withRetriedBindPort(() => {
+        // single-assignment-ignore: counts bind attempts before rethrow
+        attempts += 1;
+        return Promise.reject(new Error("boom"));
+      }),
+    ).rejects.toThrow("boom");
+
+    expect(attempts).toBe(1);
+  });
+
+  it("gives up loudly when every attempt hits AddrInUse", async () => {
+    // single-assignment-ignore: counts bind attempts until exhaustion
+    let attempts = 0;
+    await expect(
+      withRetriedBindPort(() => {
+        // single-assignment-ignore: counts bind attempts until exhaustion
+        attempts += 1;
+        return Promise.reject(
+          new Deno.errors.AddrInUse("Address already in use"),
+        );
+      }),
+    ).rejects.toThrow(
+      "Binding the port kept failing: the port was taken 5 times running.",
+    );
+
+    expect(attempts).toBe(5);
   });
 });
 

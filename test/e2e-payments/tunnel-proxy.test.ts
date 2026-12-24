@@ -5,6 +5,11 @@ import { request } from "node:http";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { startTunnelProxy } from "#e2e/tunnel-proxy.ts";
+import {
+  withFreshPortWhileTaken,
+  withHeldPort,
+  withRetriedBindPort,
+} from "#test-utils/stripe-mock/ports.ts";
 import { startLoopbackServer } from "./loopback.ts";
 
 /** Send a raw HTTP request (preserving custom Host headers fetch forbids). */
@@ -145,33 +150,50 @@ describe("startTunnelProxy", () => {
     }
   });
 
-  it("binds a requested loopback port when one is specified", async () => {
-    const probe = await startTunnelProxy();
-    const chosenPort = probe.port;
-    await probe.close();
+  it("binds a requested loopback port when one is specified", () =>
+    withRetriedBindPort(async (chosenPort) => {
+      const proxy = await startTunnelProxy(chosenPort);
+      try {
+        expect(proxy.port).toBe(chosenPort);
+        const health = await fetch(`http://127.0.0.1:${chosenPort}/health`);
+        expect(health.status).toBe(200);
+        expect(await health.text()).toBe("ok");
+      } finally {
+        await proxy.close();
+      }
+    }));
 
-    const proxy = await startTunnelProxy(chosenPort);
-    try {
-      expect(proxy.port).toBe(chosenPort);
-      const health = await fetch(`http://127.0.0.1:${chosenPort}/health`);
-      expect(health.status).toBe(200);
-      expect(await health.text()).toBe("ok");
-    } finally {
-      await proxy.close();
-    }
-  });
+  it("rejects with AddrInUse when the requested loopback port is already held", () =>
+    withHeldPort(async (heldPort) => {
+      await expect(startTunnelProxy(heldPort)).rejects.toThrow(
+        Deno.errors.AddrInUse,
+      );
+    }));
 
   it("returns 502 cleanly when the attached backend refuses connections", async () => {
-    const dead = await startLoopbackServer((_req, res) => res.end("gone"));
-    const deadPort = dead.port;
-    await dead.close();
-
     const proxy = await startTunnelProxy();
     try {
-      proxy.attach(deadPort);
-      const res = await fetch(`http://127.0.0.1:${proxy.port}/health`);
-      expect(res.status).toBe(502);
-      await res.body?.cancel();
+      await withFreshPortWhileTaken(
+        async (deadPort) => {
+          proxy.attach(deadPort);
+          const res = await fetch(`http://127.0.0.1:${proxy.port}/health`);
+          await res.body?.cancel();
+          if (res.status === 502) return false;
+          // Another worker can bind deadPort before this request arrives.
+          try {
+            const conn = await Deno.connect({
+              hostname: "127.0.0.1",
+              port: deadPort,
+            });
+            conn.close();
+            return true;
+          } catch {
+            expect(res.status).toBe(502);
+            return false;
+          }
+        },
+        () => "The unused backend port kept being taken",
+      );
     } finally {
       await proxy.close();
     }
