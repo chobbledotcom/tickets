@@ -96,9 +96,10 @@ describeWithEnv("the record API writes", { db: true }, () => {
       2,
     );
 
-    await calls.update[0]![2]!.prepare!({ name: "New" }, null);
+    const current = { id: 2, name: "Since renamed" };
+    await calls.update[0]![2]!.prepare!({ name: "Ruled" }, current);
     expect(seen).toEqual([
-      ["validate", { name: "New" }, { name: "New" }, { id: 2, name: "Two" }],
+      ["validate", { name: "Ruled" }, { name: "New" }, current],
     ]);
   });
 
