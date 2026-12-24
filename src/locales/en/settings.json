@@ -327,6 +327,7 @@
   "error.stripe_webhook_setup": "Failed to set up Stripe webhook: {error}",
   "error.square_location_required": "Location ID is required",
   "error.square_location_token": "That looks like a Square access token, not a Location ID. Copy the Location ID from your Square Dashboard.",
+  "error.square_mode_token": "Live and Sandbox modes use different access tokens. Enter the Square access token for the mode you chose.",
   "error.square_token_required": "Square access token is required.",
   "error.sumup_key_required": "SumUp API key is required.",
   "error.sumup_merchant_required": "Merchant code is required.",
