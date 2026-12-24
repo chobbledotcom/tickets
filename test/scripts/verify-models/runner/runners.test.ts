@@ -109,6 +109,9 @@ describe("model selection", () => {
     const list = verificationCommand(modules, "/sources", ["--list"]);
     if (list.kind !== "list") throw new Error("Expected the job list.");
     expect(list.runs.map(({ model }) => model)).toEqual(names);
+    const plan = verificationCommand(modules, "/sources", ["--plan"]);
+    if (plan.kind !== "plan") throw new Error("Expected the plan jobs.");
+    expect(plan.jobs.map(({ model }) => model)).toEqual(names);
     for (const job of all) {
       const selected = checkJobs(modules, "--model", job.model);
       expect(selected.map(({ model }) => model)).toEqual([job.model]);
@@ -165,6 +168,7 @@ describe("model selection", () => {
       ["--prepare", "First", "/work", "Second"],
       ["--model"],
       ["--list", "Second"],
+      ["--plan", "First"],
       ["--model", "First", "Second"],
       ["--all"],
     ]) {

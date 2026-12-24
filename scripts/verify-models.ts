@@ -1,9 +1,11 @@
 /** Check every declared model with the pinned Apalache package from devenv. */
 import { join } from "@std/path";
+import { type CheckOutput, consoleOutput } from "#scripts/check-report.ts";
 import { checkVerification } from "#scripts/check-tla/run.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { VERIFICATION_MODULES } from "#scripts/verify-models/registry.ts";
 import {
+  APALACHE_VERSION,
   CHECKER,
   checkArgs,
   prepareArgs,
@@ -13,6 +15,7 @@ import {
   forgetOldPasses,
   passStore,
 } from "#scripts/verify-models/runner/passes.ts";
+import { uncachedModelRuns } from "#scripts/verify-models/runner/plan.ts";
 import {
   COMMAND_TIMEOUT_MS,
   outputOf,
@@ -29,9 +32,9 @@ const sources = join(projectRoot, "verification");
 /** Each model gets a process of its own, so the producers of two models can
  *  hold their databases at the same time. */
 const prepareInProcess =
-  (work: string) =>
+  (work: string, log: (line: string) => void = console.log) =>
   async ({ model }: VerificationJob): Promise<void> => {
-    console.log(`Prepare ${model}.`);
+    log(`Prepare ${model}.`);
     const started = performance.now();
     const result = await outputOf(
       Deno.execPath(),
@@ -45,14 +48,26 @@ const prepareInProcess =
         `The ${model} producer failed. Read ${work}.\n${result.output}`,
       );
     }
-    console.log(`Prepared ${model} (${secondsSince(started)} seconds).`);
+    log(`Prepared ${model} (${secondsSince(started)} seconds).`);
   };
 
-const checkAll = async (
+type VerificationRun = (
   jobs: readonly VerificationJob[],
   workers: number,
   work: string,
-): Promise<void> => {
+) => Promise<void>;
+
+const planUncached: VerificationRun = async (jobs, workers, work) => {
+  await runPool(jobs, workers, prepareInProcess(work, console.error));
+  const passes = await passStore(
+    join(projectRoot, ".verify-models-passes"),
+    `${CHECKER} ${APALACHE_VERSION}`,
+  );
+  const runs = await uncachedModelRuns(jobs, work, passes);
+  console.log(JSON.stringify(runs));
+};
+
+const checkAll: VerificationRun = async (jobs, workers, work) => {
   const checks = jobs.flatMap((job) => job.checks(work));
   console.log(
     `Run ${checks.length} checks with ${workers} workers. Work directory: ${work}.`,
@@ -83,17 +98,30 @@ const checkAll = async (
   await forgetOldPasses(passDirectory, Date.now());
 };
 
+const requireValidDeclarations = async (
+  output: CheckOutput = consoleOutput,
+): Promise<void> => {
+  if ((await checkVerification(output)) !== 0) {
+    throw new Error(
+      "The TLA source declarations failed their standards check.",
+    );
+  }
+};
+
 const command = verificationCommand(VERIFICATION_MODULES, sources, Deno.args);
 if (command.kind === "list") {
   console.log(JSON.stringify(command.runs));
 } else if (command.kind === "prepare") {
   await command.job.prepare(command.work);
+} else if (command.kind === "plan") {
+  await requireValidDeclarations({
+    log: console.error,
+    logError: console.error,
+  });
+  const workers = Math.max(1, navigator.hardwareConcurrency);
+  await withProofDirectory((work) => planUncached(command.jobs, workers, work));
 } else {
-  if ((await checkVerification()) !== 0) {
-    throw new Error(
-      "The TLA source declarations failed their standards check.",
-    );
-  }
+  await requireValidDeclarations();
   const workers = workerCount(
     navigator.hardwareConcurrency,
     Deno.systemMemoryInfo().available,

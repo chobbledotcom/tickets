@@ -471,7 +471,9 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   pause or hand off (see "Never lose work").
 - **Never lose work — commit WIP even if broken**: Commit and push work in
   progress before you pause, hand off, or end a turn with a dirty tree. Mark a
-  known-broken checkpoint in the commit message.
+  known-broken checkpoint in the commit message. Put `[skip ci]` in the commit
+  message of a work-in-progress commit, and keep an unfinished pull request in
+  draft.
 - **Answer every PR review thread you address**: Reply on each thread with the
   fix and its regression test, or with why it is not actionable. When a valid
   suggestion is out of scope, open an issue with enough context, then reply with
@@ -525,7 +527,8 @@ it.
 - Every layer must be independently green, reviewable, and useful on its own.
   Delete the implementation a layer replaces in that same layer.
 - Review and merge from the bottom up. After a lower layer changes or merges,
-  run `gh stack rebase` or `gh stack sync`.
+  run `gh stack rebase` or `gh stack sync`. Keep upper layers in draft until
+  they target `main`, so rebases do not run redundant CI across upper layers.
 - While a layer sits above another open layer, run targeted mutation tests for
   its source. Run the branch-level `precommit:mutation` gate after the lower
   layers merge and the layer reaches the bottom position.

@@ -16,22 +16,16 @@ workflows:
     '.github/workflows/bunny-deploy.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
-        - 'cachix/cachix-action@v16'
-        - 'cachix/install-nix-action@v31.11.1'
     '.github/workflows/clean-workflow-runs.yml':
         - 'igorjs/gh-actions-clean-workflow@v7.0.1'
     '.github/workflows/deploy-clients.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
-        - 'cachix/cachix-action@v16'
-        - 'cachix/install-nix-action@v31.11.1'
     '.github/workflows/docs.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
         - 'actions/deploy-pages@v4.0.5'
         - 'actions/upload-pages-artifact@v3.0.1'
-        - 'cachix/cachix-action@v16'
-        - 'cachix/install-nix-action@v31.11.1'
     '.github/workflows/email-sandbox-e2e.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
@@ -40,8 +34,8 @@ workflows:
     '.github/workflows/model-checks.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
-        - 'cachix/cachix-action@v16'
-        - 'cachix/install-nix-action@v31.11.1'
+        - 'actions/download-artifact@v4.3.0'
+        - 'actions/upload-artifact@v4.6.2'
     '.github/workflows/mutation.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
@@ -57,18 +51,12 @@ workflows:
     '.github/workflows/preview.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
-        - 'cachix/cachix-action@v16'
-        - 'cachix/install-nix-action@v31.11.1'
     '.github/workflows/production-deploy.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
-        - 'cachix/cachix-action@v16'
-        - 'cachix/install-nix-action@v31.11.1'
     '.github/workflows/production-suite.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
-        - 'cachix/cachix-action@v16'
-        - 'cachix/install-nix-action@v31.11.1'
     '.github/workflows/publish-desktop.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
@@ -87,14 +75,10 @@ workflows:
     '.github/workflows/release.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
-        - 'cachix/cachix-action@v16'
-        - 'cachix/install-nix-action@v31.11.1'
     '.github/workflows/restore-deploy.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
         - 'bunnyway/actions@671d620bdaac002d2aa7f3dd0dda03dd99c5b749'
-        - 'cachix/cachix-action@v16'
-        - 'cachix/install-nix-action@v31.11.1'
     '.github/workflows/spec-evidence.yml':
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'

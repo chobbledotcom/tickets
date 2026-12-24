@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { projectRoot } from "#scripts/project-root.ts";
+import { APALACHE_VERSION } from "#scripts/verify-models/runner/jobs.ts";
 
 /**
  * scripts/ci/setup-model-tools.sh installs the model tools without devenv.
@@ -56,5 +57,30 @@ describe("model tools script", () => {
         "Apalache version",
       ),
     });
+  });
+
+  it("exports the Apalache version that devenv.nix pins", async () => {
+    const nix = await readProjectFile("devenv.nix");
+
+    expect(APALACHE_VERSION).toBe(
+      captured(
+        nix,
+        /download\/v([0-9.]+)\/apalache-[0-9.]+\.tgz/,
+        "Apalache version",
+      ),
+    );
+  });
+
+  it("installs the Biome version that biome.json pins", async () => {
+    const script = await readScript("setup-biome.sh");
+    const biomeConfig = await readProjectFile("biome.json");
+
+    expect(scriptPin(script, "BIOME_VERSION")).toBe(
+      captured(
+        biomeConfig,
+        /biomejs\.dev\/schemas\/([0-9.]+)\/schema\.json/,
+        "Biome version",
+      ),
+    );
   });
 });

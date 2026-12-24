@@ -88,7 +88,7 @@ jobs:
           bunny_access_key: ${{ secrets.BUNNY_ACCESS_KEY }}
 
       - name: Back up and deploy each client site
-        shell: devenv --profile ci shell bash -- -e {0}
+        shell: bash
         env:
           MAIN_INSTANCE: ${{ secrets.MAIN_INSTANCE }}
           MAIN_INSTANCE_KEY: ${{ secrets.MAIN_INSTANCE_KEY }}

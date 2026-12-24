@@ -25,13 +25,14 @@ export const MODEL_RUNNERS: Readonly<Record<string, string>> = {
 
 /** One model check job: the model and the Actions variable that names its
  *  runner. */
-type ModelRun = { readonly model: string; readonly runner: string };
+export type ModelRun = { readonly model: string; readonly runner: string };
 
 export const runnerFor = (model: string): string =>
   ownValue(MODEL_RUNNERS, model) ?? DEFAULT_RUNNER;
 
 type VerificationCommand =
   | { kind: "list"; runs: ModelRun[] }
+  | { kind: "plan"; jobs: VerificationJob[] }
   | { kind: "check"; jobs: VerificationJob[] }
   | { kind: "prepare"; job: VerificationJob; work: string };
 
@@ -72,6 +73,9 @@ export const verificationCommand = (
       runs: jobs.map(({ model }) => ({ model, runner: runnerFor(model) })),
     };
   }
+  if (mode === "--plan" && args.length === 1) {
+    return { jobs, kind: "plan" };
+  }
   if (mode === "--model" && name && args.length === 2) {
     return { jobs: [named(name)], kind: "check" };
   }
@@ -79,6 +83,6 @@ export const verificationCommand = (
     return { job: named(name), kind: "prepare", work };
   }
   throw new Error(
-    "Usage: verify-models.ts [--list | --model <module> | --prepare <module> <directory>]",
+    "Usage: verify-models.ts [--list | --plan | --model <module> | --prepare <module> <directory>]",
   );
 };

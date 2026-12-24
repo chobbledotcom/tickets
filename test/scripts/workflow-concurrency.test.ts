@@ -10,9 +10,9 @@ describe("test workflow concurrency", () => {
     );
   });
 
-  it("cancels an outdated push run but never a merge queue run", async () => {
+  it("cancels an outdated pull request run but never a merge queue run", async () => {
     expect(await readTest()).toMatch(
-      /cancel-in-progress: \$\{\{ github\.event_name == 'push' \}\}/,
+      /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/,
     );
   });
 });

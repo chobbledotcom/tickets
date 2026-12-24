@@ -12,11 +12,11 @@ permissions:
 
 defaults:
   run:
-    shell: devenv --profile ci shell bash -- -e {0}
+    shell: bash
 
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -27,11 +27,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up devenv
-        uses: $/.github/actions/setup-devenv
-        with:
-          install_dependencies: "true"
-          profile: ci
+      - name: Set up Deno
+        uses: $/.github/actions/setup-deno
 
       - name: Generate docs
         run: >-

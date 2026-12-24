@@ -8,18 +8,11 @@ set -euo pipefail
 DENO_VERSION="2.5.6"
 DENO_SHA256="fd4f6abc1b6a134fa9a4dba56519f1631f44c88e04e4e3e9a8ff5975dfa66e1a"
 
-if [ "$(uname -s)-$(uname -m)" != "Linux-x86_64" ]; then
-  echo "Deno CI setup supports only Linux x86_64." >&2
-  exit 1
-fi
+bash "$(dirname "$0")/verified-download.sh" Deno deno-tools \
+  "https://github.com/denoland/deno/releases/download/v${DENO_VERSION}/deno-x86_64-unknown-linux-gnu.zip" \
+  "$DENO_SHA256" deno.zip
 
-tools="${RUNNER_TEMP:?RUNNER_TEMP must name a writable directory}/deno-tools"
-mkdir -p "$tools/bin"
-
-curl --fail --silent --show-error --location --retry 3 \
-  --output "$tools/deno.zip" \
-  "https://github.com/denoland/deno/releases/download/v${DENO_VERSION}/deno-x86_64-unknown-linux-gnu.zip"
-echo "$DENO_SHA256  $tools/deno.zip" | sha256sum --check --quiet
+tools="${RUNNER_TEMP}/deno-tools"
 unzip -q -o "$tools/deno.zip" -d "$tools/bin"
 
 if [ "$("$tools/bin/deno" --version | head -n 1 | cut -d ' ' -f 2)" != "$DENO_VERSION" ]; then
