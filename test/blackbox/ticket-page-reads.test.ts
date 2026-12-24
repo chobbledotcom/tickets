@@ -105,9 +105,11 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
       });
     }
     for (const path of ["/ticket/reserved", "/payment/success"]) {
+      // Two reads verify the tokens. Two more check the token lockout and clear
+      // the IP's prior failures after the verified lookup.
       await expectWarmPage(
         `${path}?tokens=show-Jo%2Bmissing%2Bshow-Alex`,
-        2,
+        4,
         'href="/t/show-Jo+show-Alex"',
       );
     }

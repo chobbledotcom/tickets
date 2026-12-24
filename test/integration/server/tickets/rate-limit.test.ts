@@ -42,26 +42,53 @@ describeWithEnv("ticket view rate limit", { db: true }, () => {
 
   // Any URL that records a miss counts towards the same lockout, so each case
   // guesses distinct codes on its own kind of request.
-  for (const [what, pathFor, lockedPath] of [
+  for (const [what, pathFor, missStatus, lockedPath] of [
     [
       "locks out after MAX_TOKEN_404S distinct misses",
       (index: number) => `/t/bad-token-${index}`,
+      404,
       "/t/any-token",
     ],
     [
       "counts misses on the QR image towards the same lockout",
       (index: number) => `/t/bad-svg-${index}/svg`,
+      404,
       "/t/some-token/svg",
+    ],
+    [
+      "locks out after MAX_TOKEN_404S distinct misses on the payment success page",
+      (index: number) => `/payment/success?tokens=bad-pay-${index}`,
+      400,
+      "/payment/success?tokens=any-token",
+    ],
+    [
+      "locks out after MAX_TOKEN_404S distinct misses on the reserved page",
+      (index: number) => `/ticket/reserved?tokens=bad-res-${index}`,
+      200,
+      "/ticket/reserved?tokens=any-token",
     ],
   ] as const) {
     it(what, async () => {
       await startClean();
 
-      await expectEachStatus(pathFor, MAX_TOKEN_404S, 404);
+      await expectEachStatus(pathFor, MAX_TOKEN_404S, missStatus);
 
       await expectStatus(lockedPath, 429);
     });
   }
+
+  it("shares the token lockout with the query-string pages", async () => {
+    await startClean();
+
+    await expectEachStatus(
+      (index) => `/t/bad-shared-${index}`,
+      MAX_TOKEN_404S,
+      404,
+    );
+
+    await expectStatus("/payment/success?tokens=any-token", 429);
+    await expectStatus("/ticket/reserved?tokens=any-token", 429);
+  });
 
   it("never locks out on repeated tries of one wrong code", async () => {
     // Somebody following a stale link hits the same wrong code over and over;
@@ -84,6 +111,37 @@ describeWithEnv("ticket view rate limit", { db: true }, () => {
     await expectEachStatus(() => `/t/${token}`, MAX_TOKEN_404S * 2, 200);
 
     await expectStatus(`/t/${token}`, 200);
+  });
+
+  it("clears earlier misses when either query-string page finds a ticket", async () => {
+    await startClean();
+    const { token } = await createTestAttendeeWithToken(
+      "Quin",
+      "quin@test.com",
+    );
+
+    for (const [pathFor, missStatus, hitPath] of [
+      [
+        (index: number) => `/ticket/reserved?tokens=bad-res-${index}`,
+        200,
+        `/ticket/reserved?tokens=${token}`,
+      ],
+      [
+        (index: number) => `/payment/success?tokens=bad-pay-${index}`,
+        400,
+        `/payment/success?tokens=${token}`,
+      ],
+    ] as const) {
+      await expectEachStatus(pathFor, MAX_TOKEN_404S - 1, missStatus);
+      await expectStatus(hitPath, 200);
+    }
+
+    await expectEachStatus(
+      (index) => `/ticket/reserved?tokens=after-${index}`,
+      MAX_TOKEN_404S - 1,
+      200,
+    );
+    await expectStatus("/ticket/reserved?tokens=probe", 200);
   });
 
   it("clears earlier misses once a ticket is found", async () => {

@@ -4,14 +4,20 @@ import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { isTokenRateLimited, recordTokenFailure } from "#db/token-attempts.ts";
+import {
+  clearTokenAttempts,
+  isTokenRateLimited,
+  recordTokenFailure,
+} from "#db/token-attempts.ts";
 import {
   buildWalletPassData,
   lookupSingleTokenPassData,
   resolveEntries,
   type TokenEntry,
+  type TokenVerification,
   verifyTokensWithRealLine,
   withResolvedTokenEntries,
+  withTokenLookupRateLimit,
   withTokenRateLimit,
 } from "#routes/tickets/token-utils.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
@@ -415,5 +421,74 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     });
     expect(out.status).toBe(429);
     expect(ran).toBe(false);
+  });
+
+  const runLookupRateLimited = (
+    tokens: string[],
+    render: (verification: TokenVerification) => Promise<Response>,
+  ): Promise<Response> =>
+    withRequestContext(
+      async () => {
+        const out = await withTokenLookupRateLimit(tokens, render);
+        await flushPendingWork();
+        return out;
+      },
+      { clientIp: "direct" },
+    );
+
+  it("withTokenLookupRateLimit locks the IP after MAX_TOKEN_404S distinct misses", async () => {
+    // The /payment/success miss answers 400, like paymentErrorResponse.
+    const missPage = async (): Promise<Response> =>
+      new Response("miss", { status: 400 });
+
+    for (const token of atLimit) {
+      const out = await runLookupRateLimited([token], missPage);
+      expect(out.status).toBe(400);
+    }
+
+    // The next distinct miss is refused before any lookup or render.
+    const out = await runLookupRateLimited(["fresh-token"], missPage);
+    expect(out.status).toBe(429);
+  });
+
+  it("withTokenLookupRateLimit clears failures only when a verified page succeeds", async () => {
+    const listing = await createTestListing({ maxAttendees: 10 });
+    const { token } = await createTestAttendeeDirect(
+      listing.id,
+      "Res",
+      "res@example.com",
+      2,
+    );
+    await recordTokenFailure("direct", belowLimit);
+    const ok = await runLookupRateLimited([token], async (verification) => {
+      expect(verification.verifiedTokens).toEqual([token]);
+      return new Response("page", { status: 200 });
+    });
+    expect(ok.status).toBe(200);
+    if (MAX_TOKEN_404S > 1) {
+      await recordTokenFailure("direct", ["after-clear"]);
+      expect(await isTokenRateLimited("direct")).toBe(false);
+    }
+
+    await clearTokenAttempts("direct");
+    await recordTokenFailure("direct", belowLimit);
+    const failed = await runLookupRateLimited([token], async (verification) => {
+      expect(verification.verifiedTokens).toEqual([token]);
+      return new Response("boom", { status: 500 });
+    });
+    expect(failed.status).toBe(500);
+    await recordTokenFailure("direct", [oneMore]);
+    expect(await isTokenRateLimited("direct")).toBe(true);
+  });
+
+  it("withTokenLookupRateLimit skips the limit when there are no tokens", async () => {
+    await recordTokenFailure("direct", atLimit);
+    expect(await isTokenRateLimited("direct")).toBe(true);
+
+    const out = await runLookupRateLimited(
+      [],
+      async () => new Response("page", { status: 200 }),
+    );
+    expect(out.status).toBe(200);
   });
 });
