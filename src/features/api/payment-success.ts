@@ -35,7 +35,6 @@ import {
 } from "#routes/response.ts";
 import {
   parseTokens,
-  verifyTokensWithRealLine,
   withTokenLookupRateLimit,
 } from "#routes/tickets/token-utils.ts";
 import { getSearchParam } from "#routes/url.ts";
@@ -319,7 +318,6 @@ const renderSuccessFromTokens = (tokensParam: string): Promise<Response> => {
   const tokens = parseTokens(tokensParam);
   return withTokenLookupRateLimit(
     tokens,
-    () => verifyTokensWithRealLine(tokens),
     async ({ verifiedTokens, listingIds, bookingGroupIds }) => {
       // Only tokens with a real (quantity > 0) line are valid. An all-ghost
       // token's /t link returns 404, and a ghost line must not inflate the

@@ -425,11 +425,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
   ): Promise<Response> =>
     withRequestContext(
       async () => {
-        const out = await withTokenLookupRateLimit(
-          tokens,
-          () => verifyTokensWithRealLine(tokens),
-          render,
-        );
+        const out = await withTokenLookupRateLimit(tokens, render);
         await flushPendingWork();
         return out;
       },
@@ -474,6 +470,27 @@ describeWithEnv("ticket token utils", { db: true }, () => {
       await recordTokenFailure("direct", ["after-clear"]);
       expect(await isTokenRateLimited("direct")).toBe(false);
     }
+  });
+
+  it("withTokenLookupRateLimit keeps failures when a verified page fails", async () => {
+    const listing = await createTestListing({ maxAttendees: 10 });
+    const { token } = await createTestAttendeeDirect(
+      listing.id,
+      "Err",
+      "err@example.com",
+      2,
+    );
+    await recordTokenFailure("direct", belowLimit);
+
+    const out = await runLookupRateLimited([token], async (verification) => {
+      expect(verification.verifiedTokens).toEqual([token]);
+      return new Response("boom", { status: 500 });
+    });
+    expect(out.status).toBe(500);
+    expect(await isTokenRateLimited("direct")).toBe(false);
+
+    await recordTokenFailure("direct", [oneMore]);
+    expect(await isTokenRateLimited("direct")).toBe(true);
   });
 
   it("withTokenLookupRateLimit skips the limit when there are no tokens", async () => {

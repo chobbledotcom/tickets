@@ -335,25 +335,28 @@ export const withTokenRateLimit = (
 
 /**
  * Run a query-string token lookup under the same per-IP distinct-token limit
- * as the /t routes. `verify` resolves the tokens and `render` builds the
- * response. If nothing verifies, the run records the tokens like a 404 on a
- * token path does, because these pages answer misses with 200 or 400. If a
- * token verifies, the run clears prior failures. If there are no tokens, the
- * page renders without the limit check because the lookup cannot leak.
+ * as the /t routes. If nothing verifies, the run records the tokens because
+ * these pages answer misses with 200 or 400. A verified response clears prior
+ * failures. With no tokens, the page renders without the limit check because
+ * the lookup cannot leak.
  */
 export const withTokenLookupRateLimit = async (
   tokens: string[],
-  verify: () => Promise<TokenVerification>,
   render: (verification: TokenVerification) => Promise<Response>,
 ): Promise<Response> => {
   if (tokens.length === 0) {
-    return render(await verify());
+    return render(await verifyTokensWithRealLine(tokens));
   }
+
   return runWithTokenAttempts(tokens, async () => {
-    const verification = await verify();
+    const verification = await verifyTokensWithRealLine(tokens);
     const response = await render(verification);
     const outcome: TokenAttemptOutcome =
-      verification.verifiedTokens.length === 0 ? "failed" : "cleared";
+      verification.verifiedTokens.length === 0
+        ? "failed"
+        : response.ok
+          ? "cleared"
+          : "none";
     return { outcome, response };
   });
 };
