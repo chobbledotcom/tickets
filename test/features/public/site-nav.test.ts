@@ -12,12 +12,17 @@ import { publicMenu, publicNavModel } from "#routes/public/site-nav.ts";
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
 import type { NavModel, NavNode, TargetKey } from "#shared/site-pages/types.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createGroupWithListings } from "#test-utils/db-helpers/groups.ts";
+import {
+  createGroupWithListings,
+  createTestGroup,
+} from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
   createTestNewsPost,
   createTestSitePage,
 } from "#test-utils/db-helpers/misc.ts";
+import { expectOneListingRead } from "#test-utils/public/page-reads.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
@@ -259,6 +264,42 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
         .map((node) => node.href)
         .includes(`/ticket/${group.slug}`),
     );
+  });
+
+  it("reads a shared listing once for its own link, group and package", async () => {
+    const page = await addPage("What's on", "whats-on", 1);
+    const group = await createTestGroup({
+      hidden: true,
+      name: "Weekend",
+      showHiddenListings: false,
+    });
+    const pkg = await createTestGroup({ isPackage: true, name: "Both days" });
+    const member = await createTestListing({
+      groupIds: [group.id, pkg.id],
+      hidden: true,
+      name: "Camping",
+    });
+    await addPageItem(page.id, "listing", member.id);
+    await addPageItem(page.id, "group", group.id);
+    await addPageItem(page.id, "group", pkg.id);
+    const read = () =>
+      withRequestContext(() => publicNavModel(pageKey(page.id)));
+    const queries: string[] = [];
+    const restore = recordQueries(queries);
+    try {
+      const model = await read();
+      expect(
+        model.currentChildren.map(({ live, href }) => [live, href]),
+      ).toEqual([
+        [true, `/ticket/${member.slug}`],
+        [false, `/ticket/${group.slug}`],
+        [true, `/ticket/${pkg.slug}`],
+      ]);
+    } finally {
+      restore();
+    }
+    expectOneListingRead(queries);
+    expect(queries.length).toBeLessThanOrEqual(6);
   });
 
   it("resolves the group leaves the chain itself carries", async () => {

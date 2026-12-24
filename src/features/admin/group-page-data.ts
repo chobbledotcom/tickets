@@ -29,7 +29,7 @@ import { unique } from "#fp";
 import { type PageCtx, panelWithBanner } from "#routes/admin/entity-pages.ts";
 import {
   buyerSeesMember,
-  groupBookable,
+  packageShareable,
 } from "#routes/public/group-liveness.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
@@ -63,11 +63,7 @@ const overviewFlags = async (
   const shareable =
     visible.length > 0 &&
     (!group.isPackage ||
-      (await groupBookable(
-        group,
-        visible,
-        pricing.members ? new Map([[group.id, pricing.members]]) : undefined,
-      )));
+      (await packageShareable({ group, members: visible }, pricing.members)));
   return { hasPaidListing: pricing.hasPaidListing, shareable };
 };
 

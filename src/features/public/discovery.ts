@@ -78,24 +78,12 @@ const parentBookable = (
   return !info.isSoldOut && !info.isClosed;
 };
 
-/**
- * Classify the given listings for a discovery surface (see
- * {@link DiscoveryClassification}).
- *
- * `soldOutParentIds` contains a parent only when it has at least one child edge
- * and *none* of its children are bookable for combined parent+child demand. A
- * parent with no edges is an ordinary listing and is never forced sold out here.
- */
-export const classifyForDiscovery = async (
-  listings: readonly ListingWithCount[],
-): Promise<DiscoveryClassification> =>
-  (await loadDiscovery(listings)).classification;
-
 /** Cards and detail need stock for the displayed listings too. A link
  * check only needs stock for the parents and children it found. */
 export const loadDiscovery = async (
   listings: readonly ListingWithCount[],
-  catalog?: { blocked?: ReadonlySet<number>; includeDailyTotals: boolean },
+  stockFor: "linked" | "displayed" | "order" = "linked",
+  blocked?: ReadonlySet<number>,
 ) => {
   const ids = listings.map((l) => l.id);
   const { childrenByParent, parentIdsByChild, parentsByChild } =
@@ -116,10 +104,10 @@ export const loadDiscovery = async (
     ...everyParent,
   ]);
   const needsHolidays = allChildren.length > 0;
-  const { nonStandaloneChildIds, holidays } = catalog?.blocked
+  const { nonStandaloneChildIds, holidays } = blocked
     ? {
         holidays: needsHolidays ? await getActiveHolidays() : [],
-        nonStandaloneChildIds: catalog.blocked,
+        nonStandaloneChildIds: blocked,
       }
     : await listingGroups.withLinks(involved, (reads) =>
         readPage(
@@ -134,12 +122,14 @@ export const loadDiscovery = async (
       );
   const membership = await listingGroups.getIdsByKeys(involved);
   const stock = await getSharedGroupCapacities(
-    catalog ? all : distinctListings([...allChildren, ...everyParent]),
+    stockFor === "linked"
+      ? distinctListings([...allChildren, ...everyParent])
+      : all,
     {
       dailyChildren: allChildren.filter((child) =>
         countsPerDate(child.listingType),
       ),
-      includeDailyTotals: catalog?.includeDailyTotals ?? false,
+      includeDailyTotals: stockFor === "order",
       membership,
     },
   );

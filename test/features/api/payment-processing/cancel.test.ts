@@ -17,6 +17,8 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { singleItem, webhookMeta } from "#test-utils/factories.ts";
 import { makeParent } from "#test-utils/parents.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
 /** A cancelled checkout carrying the given lines. The buyer never paid, so the
  *  session has no payment to point at. */
@@ -126,6 +128,37 @@ describeWithEnv("the page a cancelled checkout lands on", { db: true }, () => {
     );
     return { group, member };
   };
+
+  it("retries the first available package in checkout order, not id order", async () => {
+    const line = async (name: string) => {
+      const group = await createTestGroup({ isPackage: true, name });
+      const member = await createTestListing({
+        groupId: group.id,
+        name: `${name} ticket`,
+        unitPrice: 1000,
+      });
+      return {
+        group,
+        item: { e: member.id, k: "p", p: 1000, q: 1, r: group.id },
+      };
+    };
+    const last = await line("Last option");
+    const next = await line("Next option");
+    const first = await deadBundle(() =>
+      createHiddenPackageGroup("First option"),
+    );
+    const items = JSON.stringify([
+      { ...next.item, e: first.member.id, r: first.group.id },
+      next.item,
+      last.item,
+    ]);
+    const read = () => withRequestContext(() => renderCancelPage(items));
+    const { calls, result } = await measureWarmRequest(read, read);
+    expect(result.html).toContain(`/ticket/${next.group.slug}`);
+    expect(result.html).not.toContain(`/ticket/${first.member.slug}`);
+    expect(result.html).not.toContain(`/ticket/${last.group.slug}`);
+    expect(calls).toBeLessThanOrEqual(4);
+  });
 
   it("offers the member's page when the bundle can no longer be bought", async () => {
     // A package is all or nothing, so turning off a second member leaves the

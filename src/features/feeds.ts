@@ -27,8 +27,7 @@ import {
   formatVEvent,
 } from "#routes/feeds/syndication.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
-import { loadCatalogRows } from "#routes/public/catalog.ts";
-import { loadCatalog } from "#routes/public/group-liveness.ts";
+import { loadCatalog, loadCatalogRows } from "#routes/public/group-liveness.ts";
 import {
   icsResponse,
   notFoundResponse,

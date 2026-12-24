@@ -29,7 +29,7 @@ import {
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
 import { homepagePage } from "#templates/public/homepage.tsx";
-import { loadCatalogRows } from "./catalog.ts";
+import { loadCatalogRows } from "./group-liveness.ts";
 import { pageLayout } from "./page-media.ts";
 import { loadCatalogPageCards } from "./public-listing-cards.ts";
 import { definePageRead } from "./verified-page-read.ts";

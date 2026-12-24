@@ -165,20 +165,13 @@ export const groupListingsPart = (groupId: number) =>
     groupMembersNeedPrimary,
   );
 
-const indexGroupListings = async (
+type ListingGroups = { groupIds: number[]; member: ListingWithCount };
+
+/** Both catalogue links and the scoped member query keep the listing order. */
+export const indexGroupMembers = (
   groupIds: readonly number[],
-  rows: GroupListingRow[],
+  listingsWithGroups: ListingGroups[],
 ) => {
-  type ListingGroups = { groupIds: number[]; member: ListingWithCount };
-  const listingsWithGroups: ListingGroups[] = await mapParallel(
-    async (row: GroupListingRow): Promise<ListingGroups> => ({
-      groupIds: groupIdsJson.read(
-        row.group_ids,
-        `group_listings.group_ids for listing ${row.id}`,
-      ),
-      member: await decryptListingWithCount(row),
-    }),
-  )(rows);
   const entries: Array<readonly [number, ListingWithCount]> = flatMap(
     ({ groupIds, member }: ListingGroups) =>
       groupIds.map((groupId) => [groupId, member] as const),
@@ -190,6 +183,16 @@ const indexGroupListings = async (
   )(entries);
 };
 
+const openGroupMembers = mapParallel(
+  async (row: GroupListingRow): Promise<ListingGroups> => ({
+    groupIds: groupIdsJson.read(
+      row.group_ids,
+      `group_listings.group_ids for listing ${row.id}`,
+    ),
+    member: await decryptListingWithCount(row),
+  }),
+);
+
 /** A shared member needs one decryption, even when several groups include it. */
 export const listingsByGroupPart = (
   groupIds: readonly number[],
@@ -197,7 +200,7 @@ export const listingsByGroupPart = (
 ) =>
   projectPageRows(
     groupIds.length ? groupListingRows(groupIds, activeOnly) : null,
-    (rows) => indexGroupListings(groupIds, rows),
+    async (rows) => indexGroupMembers(groupIds, await openGroupMembers(rows)),
     groupMembersNeedPrimary,
   );
 

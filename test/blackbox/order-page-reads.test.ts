@@ -93,11 +93,11 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
       name: "West hall",
     });
     for (const path of ["/order", "/listings"]) {
-      await expectWarmPage(path, 7, "Twin pass", "East hall", "West hall");
+      await expectWarmPage(path, 6, "Twin pass", "East hall", "West hall");
     }
     await bookUnits(first.id, 1);
     for (const path of ["/order", "/listings"]) {
-      const page = await expectWarmPage(path, 7, "East hall", "West hall");
+      const page = await expectWarmPage(path, 6, "East hall", "West hall");
       expect(page).not.toContain("Twin pass");
     }
     const { states } = await fetchAvailability(`select_${first.id}=1`);
@@ -108,6 +108,38 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
         state: "blocked",
       },
     });
+  });
+
+  it("checks a hidden member outside the category before it offers a package", async () => {
+    await enableFeature("categories");
+    const owner = await loggedIn();
+    const category = await topLevel(owner, "Day passes");
+    const group = await createTestGroup({
+      isPackage: true,
+      name: "Day and night",
+    });
+    const day = await createTestListing({
+      groupId: group.id,
+      name: "Day trip",
+    });
+    const night = await createTestListing({
+      groupId: group.id,
+      hidden: true,
+      maxAttendees: 1,
+      name: "Private room",
+    });
+    const saved = await owner.submit(`${CATEGORIES}/${category.id}/edit`, {
+      groupIds: String(group.id),
+      listingIds: String(day.id),
+    });
+    expect(saved.status).toBe(302);
+    const path = `/category/${category.slug}`;
+    const page = await assertPublicHtml(path, day.name, group.name);
+    expect(page).not.toContain(night.slug);
+    await bookUnits(night.id, 1);
+    const full = await assertPublicHtml(path, day.name);
+    expect(full).not.toContain(group.name);
+    expect(full).not.toContain(night.name);
   });
 
   it("keeps one night on sale when another member fills the second night", async () => {
@@ -156,7 +188,7 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
         );
         expect(html.includes(link), path).toBe(!full);
       };
-      await cards("/listings", 8);
+      await cards("/listings", 7);
       await cards(`/category/${category.slug}`, 7);
       const gallery = await expectWarmPage(
         `/order?start_date=${start}`,

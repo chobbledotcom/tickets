@@ -406,7 +406,7 @@
   "test/features/public/discovery/child-date-capacity.test.ts": 1,
   "test/features/public/discovery/joins-minimum.test.ts": 1,
   "test/features/public/discovery/projections.test.ts": 1,
-  "test/features/public/group-liveness.test.ts": 5,
+  "test/features/public/group-liveness.test.ts": 4,
   "test/features/public/groups.test.ts": 3,
   "test/features/public/invoice.test.ts": 1,
   "test/features/public/listing-date-availability.test.ts": 3,

@@ -15,7 +15,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { splitParts } from "#shared/split.ts";
 import { successPage } from "#templates/payment.tsx";
 import { handleCartBySlugs } from "./cart.ts";
-import { getVisibleGroupMembers, groupBookable } from "./group-liveness.ts";
+import { bookableGroups } from "./group-liveness.ts";
 import { handleGroupTicketBySlug } from "./groups.ts";
 import { standalonePageServes } from "./page-listings.ts";
 import { handleQrBookGet } from "./qr-book.ts";
@@ -103,18 +103,9 @@ export const handleTicketQrGet = async (
 
   const slugIndex = await hmacHash(slug);
   const group = await getGroupBySlugIndex(slugIndex);
-  // A group QR encodes `/ticket/<group>`, which offers nothing to book when no
-  // member is standalone-bookable. That happens when every member is a child or
-  // a sold-out parent. For a PACKAGE the whole bundle must fit. Use the same
-  // gate as `/listings` so the QR 404s when the target page offers nothing to
-  // book.
-  if (group) {
-    return (await groupBookable(group, await getVisibleGroupMembers(group)))
-      ? qrResponse(slug)
-      : notFoundResponse();
-  }
-
-  return notFoundResponse();
+  return group && (await bookableGroups([group])).length
+    ? qrResponse(slug)
+    : notFoundResponse();
 };
 
 /** Public ticket routes */

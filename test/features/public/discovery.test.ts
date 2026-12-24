@@ -11,7 +11,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
-import { classifyForDiscovery } from "#routes/public/discovery.ts";
+import { loadDiscovery } from "#routes/public/discovery.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
@@ -383,10 +383,8 @@ describeWithEnv(
           },
         });
         const [mondayExtra, tuesdayBulk] = children;
-        const { addOnChildIds, soldOutParentIds } = await classifyForDiscovery([
-          parent,
-          ...children,
-        ]);
+        const { classification } = await loadDiscovery([parent, ...children]);
+        const { addOnChildIds, soldOutParentIds } = classification;
         expect(soldOutParentIds.has(parent.id)).toBe(false);
         expect(addOnChildIds.has(tuesdayBulk!.id)).toBe(true);
         expect(addOnChildIds.has(mondayExtra!.id)).toBe(false);
