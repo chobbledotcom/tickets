@@ -116,25 +116,18 @@ describe("generateSecureToken", () => {
 });
 
 describe("generateTicketToken", () => {
-  it("returns an uppercase hex string of 10 characters", () => {
-    // 5 bytes = 10 hex characters
+  it("returns a 12-character Crockford Base32 token", () => {
     const token = generateTicketToken();
-    expect(token).toMatch(/^[0-9A-F]+$/);
-    expect(token.length).toBe(10);
-  });
-
-  it("contains no dashes or underscores", () => {
-    const token = generateTicketToken();
-    assert(!token.includes("-"));
-    assert(!token.includes("_"));
+    expect(token).toMatch(/^[0-9A-HJKMNP-TV-Z]{12}$/);
+    expect(token.length).toBe(12);
   });
 
   it("generates unique tokens", () => {
     expectUniqueGeneratedValues(generateTicketToken)(100);
   });
 
-  it("encodes exactly five random bytes as uppercase hex", () =>
-    withRandomBytes([0, 1, 10, 254, 255])(() => {
-      expect(generateTicketToken()).toBe("00010AFEFF");
+  it("uses the low five bits of each random byte as an alphabet index", () =>
+    withRandomBytes([0, 1, 10, 31, 32, 33, 255, 16, 20, 22, 30, 14])(() => {
+      expect(generateTicketToken()).toBe("01AZ01ZGMPYE");
     }));
 });
