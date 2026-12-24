@@ -293,9 +293,7 @@ src/shared/square/limits.ts::SQUARE_LINK_EXPIRY_BATCH~1mbbncc  - → / audited:1
 src/shared/square/limits.ts::SQUARE_LINK_EXPIRY_BATCH~1mbbncc  1 → 0 audited:1njegg8 # floor((31 - 1) / 3) = floor((31 - 0) / 3) = 10.
 src/shared/subscriptions/status-check.ts::runSubscriptionCheck~13dsz2x  Full batch is empty→"" audited:03wbte1 # A full batch holds SUBSCRIPTION_CHECK_BATCH rows, so at(-1) is never undefined and the message never shows.
 
-# order-line-items.ts: a package display name comes from the groups table, and
-# every writer there rejects an empty name, so the ?? never sees "".
-src/shared/order-line-items.ts::orderLineItems.name~0am8pen  ??→|| audited:04chtsp # a package display name comes from the groups table, where every writer rejects an empty name
+src/shared/order-line-items.ts::orderLineItems.name~1s5zokp  ??→|| audited:15pst8x # Listings and packages require non-empty names. Both operators use the fallback for a former package.
 
 src/shared/records/images.ts::uploadImageFiles.filename~1k7olk9  image filename→"" audited:0kid6db # the label reaches only the error for an empty name; uploadImageTargets names every file with generateWebpFilename, a UUID plus .webp, so the name is never empty
 src/shared/records/images.ts::uploadImageFiles.filenameThumb~1phf0ix  image thumbnail filename→"" audited:0kid6db # the label reaches only the error for an empty name; uploadImageTargets names every file with generateWebpFilename, a UUID plus .webp, so the name is never empty

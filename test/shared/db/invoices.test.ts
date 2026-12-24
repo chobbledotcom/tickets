@@ -10,8 +10,8 @@ import { fromBase64Url, generateSecureToken } from "#crypto/utils.ts";
 import {
   cancelInvoice,
   createInvoiceOrNull,
-  getInvoiceByShareToken,
   getInvoices,
+  getSharedInvoiceOrNull,
   nextInvoiceNumber,
 } from "#db/invoices.ts";
 import { records } from "#db/record-table.ts";
@@ -40,7 +40,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
     expect(await decryptWithOwnerKey(invoice.shareToken, privateKey)).toBe(
       shareToken,
     );
-    expect((await getInvoiceByShareToken(shareToken))?.id).toBe(1);
+    expect((await getSharedInvoiceOrNull(shareToken))?.id).toBe(1);
   });
 
   it("a different token cannot open the body", async () => {
@@ -61,7 +61,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
   });
 
   it("a token that never sealed a row matches no invoice", async () => {
-    expect(await getInvoiceByShareToken("not-a-real-token")).toBe(null);
+    expect(await getSharedInvoiceOrNull("not-a-real-token")).toBe(null);
   });
 
   it("lists invoices newest first, without their bodies", async () => {

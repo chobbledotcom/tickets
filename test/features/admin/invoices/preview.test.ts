@@ -10,15 +10,19 @@ import { sql } from "#db/sql.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { INVOICE_BODY_TEMPLATE } from "#templates/invoice/defaults.ts";
+import { loggedIn } from "#test/blackbox/settings.ts";
 import {
   createOwing,
   pageText,
   previewedBody,
   previewInvoice,
 } from "#test/features/admin/invoice-helpers.ts";
+import { createMixedConcealedAttendee } from "#test/integration/balance-helpers.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { settingsAsStored } from "#test-utils/settings.ts";
 import { pageRegion } from "#test-utils/test-browser/parsing.ts";
@@ -44,6 +48,19 @@ describeWithEnv("server (admin invoice preview)", { db: true }, () => {
       await pageText(await adminGet("/admin/invoices")),
       "No invoices yet.",
     );
+  });
+
+  it("previews a mixed order without a separate package read", async () => {
+    const group = await createHiddenPackageGroup("Mystery Box");
+    const { attendeeId } = await createMixedConcealedAttendee(group);
+    const admin = await loggedIn();
+    const form = await admin.get(`/admin/invoices/new?attendee=${attendeeId}`);
+    const preview = () => admin.submitPage(form, "/admin/invoices/preview");
+    const { calls, result } = await measureWarmRequest(preview, preview);
+    expect(result.status).toBe(200);
+    expectIncludesAll(result.html, ["Mystery Box", "Workshop Ticket"]);
+    expect(result.html).not.toContain("Secret Contents");
+    expect(calls).toBeLessThanOrEqual(3);
   });
 
   it("the preview page keeps the invoice in its own box and offers an update", async () => {

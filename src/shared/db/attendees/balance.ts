@@ -46,13 +46,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
-import {
-  compact,
-  mapNotNullish,
-  mapParallel,
-  requiredMapValue,
-  sumOf,
-} from "#fp";
+import { mapNotNullish, mapParallel, requiredMapValue, sumOf } from "#fp";
 import { formatCurrency } from "#shared/currency.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -83,22 +77,25 @@ export const balanceStateOf = (row: BalanceRow): AttendeeBalanceState => ({
   statusId: row.status_id,
 });
 
-/** Read an attendee's status and outstanding balance (no decryption). */
-export const getAttendeeBalanceState = async (
-  attendeeId: number,
-): Promise<AttendeeBalanceState | null> => {
-  const row = await queryOne<BalanceRow>(
-    sql`SELECT status_id, ${remainingBalanceFromLedger(
-      tableNode(tables.attendees, "attendees").id,
-    )} FROM attendees WHERE id = ${attendeeId} AND kind = ${ATTENDEE_KIND}`,
+/** Only an attendee can pay a balance. */
+export const balanceStatePart = (attendeeId: number) =>
+  projectPageRows(
+    typedSql<RowsStatement<BalanceRow>>(
+      sql`SELECT status_id, ${remainingBalanceFromLedger(
+        tableNode(tables.attendees, "attendees").id,
+      )} FROM attendees WHERE id = ${attendeeId} AND kind = ${ATTENDEE_KIND}`,
+    ),
+    ([row]) => (row ? balanceStateOf(row) : null),
   );
-  return row ? balanceStateOf(row) : null;
-};
+
+export const getAttendeeBalanceState = (attendeeId: number) =>
+  readPart(balanceStatePart(attendeeId));
 
 /** One product line of an attendee's order (no PII). */
 export type OrderLine = {
   listingId: number;
-  name: string;
+  /** A former package has no public name. Never substitute its member. */
+  name: string | null;
   /** The package this line was booked through (0 = standalone or unknown). */
   packageGroupId: number;
   quantity: number;
@@ -117,7 +114,7 @@ type OrderRow = {
   listing_id: number;
   package_group_id: number;
   quantity: number;
-  listing_name: EnvKeyEncrypted | null;
+  display_name: EnvKeyEncrypted | null;
 };
 
 /** The money of an order, as its one row gives it. */
@@ -137,8 +134,8 @@ const attendeeOrderMoneyStatement = (attendeeId: number) => {
 };
 
 const orderLine = (
-  row: Omit<OrderRow, "listing_name">,
-  name: string,
+  row: Omit<OrderRow, "display_name">,
+  name: string | null,
 ): OrderLine => ({
   listingId: row.listing_id,
   name,
@@ -146,21 +143,24 @@ const orderLine = (
   quantity: row.quantity,
 });
 
-/** A deleted listing has no line in the order summary. */
-const orderLineFromRow = async (row: OrderRow): Promise<OrderLine | null> =>
-  row.listing_name === null
-    ? null
-    : orderLine(row, await decrypt(row.listing_name));
+const orderLineFromRow = async (row: OrderRow): Promise<OrderLine> =>
+  orderLine(
+    row,
+    row.display_name === null ? null : await decrypt(row.display_name),
+  );
 
-/** A line without a quantity does not count towards the order. */
+/** Exclude deleted listings. Keep the line if only its package disappeared. */
 const attendeeOrderLinesStatement = (attendeeId: number) =>
   typedSql<RowsStatement<OrderRow>>(
     sql`SELECT listingAttendee.listing_id,
             listingAttendee.package_group_id,
             listingAttendee.quantity,
-            listing.name AS listing_name
+            CASE WHEN listingAttendee.package_group_id = 0 THEN listing.name
+                 ELSE packageGroup.name END AS display_name
        FROM listing_attendees AS listingAttendee
-       LEFT JOIN listings AS listing ON listing.id = listingAttendee.listing_id
+       JOIN listings AS listing ON listing.id = listingAttendee.listing_id
+       LEFT JOIN groups AS packageGroup
+         ON packageGroup.id = listingAttendee.package_group_id AND packageGroup.is_package = 1
       WHERE listingAttendee.attendee_id = ${attendeeId} AND listingAttendee.quantity > 0
       ORDER BY listingAttendee.id`,
   );
@@ -209,13 +209,10 @@ export const attendeeOrderSummaryPart = ({
 export const storedOrderSummaryPart = (attendeeId: number) => {
   const lines = projectPageRows(
     attendeeOrderLinesStatement(attendeeId),
-    async (rows) => compact(await mapParallel(orderLineFromRow)(rows)),
+    mapParallel(orderLineFromRow),
   );
   return orderSummaryPart(attendeeId, lines);
 };
-
-export const getAttendeeOrderSummary = (attendeeId: number) =>
-  readPart(storedOrderSummaryPart(attendeeId));
 
 /** Result of attempting to settle a balance. */
 export type SettleBalanceResult =

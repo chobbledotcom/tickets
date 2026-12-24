@@ -14,8 +14,8 @@ import {
 } from "#db/attendee-statuses.ts";
 import {
   getAttendeeBalanceState,
-  getAttendeeOrderSummary,
   settleAttendeeBalance,
+  storedOrderSummaryPart,
 } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
 import { cancelInvoice, createInvoiceOrNull } from "#db/invoices.ts";
@@ -42,6 +42,7 @@ import {
   getProcessedPayment,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { refundLedgerResult } from "#test-utils/refund-ledger.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
@@ -58,7 +59,7 @@ const expectOrderSummary = async (
     totalQuantity: number;
   }>,
 ): Promise<void> => {
-  const summary = await getAttendeeOrderSummary(attendeeId);
+  const summary = await readTestPart(storedOrderSummaryPart(attendeeId));
   expect({
     depositPaid: summary.depositPaid,
     fullPrice: summary.fullPrice,
@@ -392,7 +393,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     const readSummaryWithQueryCount = () =>
       withRequestContext(async () => {
         enableQueryLog();
-        const summary = await getAttendeeOrderSummary(attendeeId);
+        const summary = await readTestPart(storedOrderSummaryPart(attendeeId));
         return { queryCount: getQueryLog().length, summary };
       });
     const one = await readSummaryWithQueryCount();

@@ -83,21 +83,22 @@ export const getInvoices = () =>
     invoices: pageRows(summariesStatement({})),
   });
 
-/** The detail page needs both the invoice and its customer. */
-export const getAdminInvoiceOrNull = (id: number) => {
-  const invoice = from(tables.invoices)
-    .where({ id })
+/** Neither detail page can show a legacy invoice without its customer. */
+const invoiceWithCustomer = (where: Matching<Node<"invoices">>) =>
+  from(tables.invoices)
+    .where(where)
     .join("attendee", tables.attendees, (row) =>
       equal(row.attendee.id, row.attendeeId),
     )
     .where((row) => equal(row.attendee.kind, ATTENDEE_KIND));
-  return readOneRow(
-    invoice.select((row) => ({
+
+export const getAdminInvoiceOrNull = (id: number) =>
+  readOneRow(
+    invoiceWithCustomer({ id }).select((row) => ({
       ...pick(row, ["body", "created", "id", "shareToken", "status"]),
       piiBlob: row.attendee.piiBlob,
     })),
   );
-};
 
 /** The draft and the insert must check the same customer and conflicts. */
 const invoiceChecks = (attendeeId: number, number: number) => ({
@@ -126,11 +127,16 @@ export const invoiceCustomerPart = (attendeeId: number, number: number) => {
   );
 };
 
-/** The invoice a share link names, or null when the token matches none. */
-export const getInvoiceByShareToken = async (
-  token: string,
-): Promise<InvoiceRow | null> =>
-  records.invoices.findWhere({ shareTokenIndex: await hmacHash(token) });
+/** The share link shows a frozen body but offers only the live balance. */
+export const getSharedInvoiceOrNull = async (token: string) => {
+  const shareTokenIndex = await hmacHash(token);
+  return readOneRow(
+    invoiceWithCustomer({ shareTokenIndex }).select((row) => ({
+      ...pick(row, ["attendeeId", "body", "id", "status"]),
+      amountDue: attendeeOwedSubquery(row.attendee.id),
+    })),
+  );
+};
 
 /** The next free invoice number, which the create form prefills. */
 export const nextInvoiceNumber = async (): Promise<number> => {
