@@ -9,10 +9,11 @@ import {
   tx,
   useTransactionalDb,
 } from "#test-utils/ledger.ts";
+import { insertModifier } from "#test-utils/modifiers.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 
 const orderModifierLines = (groups: string[]) =>
-  readTestPart(orderModifierLinesPart(groups));
+  readTestPart(orderModifierLinesPart(groups, "Price change"));
 
 const world = account("external", "world");
 
@@ -41,11 +42,13 @@ describe("db > accounting > transfer reads", () => {
     expect(await orderModifierLines([])).toEqual(new Map());
   });
 
-  it("orderModifierLines signs each order's modifier legs", async () => {
+  it("keeps the name and sign of each price change on its own order", async () => {
+    const fee = await insertModifier({ name: "Service fee" });
+    const discount = await insertModifier({ name: "Early bird" });
     await postTransfers([
       tx({
         amount: 100,
-        destination: account("modifier", 7),
+        destination: account("modifier", fee.id),
         eventGroup: "evt-mod",
         kind: "modifier",
         reference: "mod-charge",
@@ -56,7 +59,7 @@ describe("db > accounting > transfer reads", () => {
         eventGroup: "evt-mod",
         kind: "modifier",
         reference: "mod-discount",
-        source: account("modifier", 8),
+        source: account("modifier", discount.id),
       }),
       // A sale leg must not join this order's modifier lines.
       tx({
@@ -80,8 +83,8 @@ describe("db > accounting > transfer reads", () => {
         [
           "evt-mod",
           [
-            { amount: 100, modifierId: 7 },
-            { amount: -40, modifierId: 8 },
+            { amount: 100, name: "Service fee" },
+            { amount: -40, name: "Early bird" },
           ],
         ],
       ]),
@@ -106,7 +109,7 @@ describe("db > accounting > transfer reads", () => {
       }),
     ]);
     expect(await orderModifierLines(["evt-sum"])).toEqual(
-      new Map([["evt-sum", [{ amount: 150, modifierId: 7 }]]]),
+      new Map([["evt-sum", [{ amount: 150, name: "Price change" }]]]),
     );
   });
 
@@ -133,8 +136,8 @@ describe("db > accounting > transfer reads", () => {
         [
           group,
           [
-            { amount: 1000, modifierId: 21 },
-            { amount: -750, modifierId: 22 },
+            { amount: 1000, name: "Price change" },
+            { amount: -750, name: "Price change" },
           ],
         ],
       ]),
