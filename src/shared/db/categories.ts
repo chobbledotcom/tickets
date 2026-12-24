@@ -43,7 +43,7 @@ import {
 import { byHashedKey, sluggedRowCache } from "#db/table-cache.ts";
 import { missingIdsInTableTx, refuseTheWriteOn } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
-import { mapById, requiredMapValue } from "#fp";
+import { mapById } from "#fp";
 import {
   categoryParentError,
   compareCategories,
@@ -394,9 +394,6 @@ export const getCategoryLinksByCategories = async (
     ]),
   );
 };
-
-export const getCategoryLinkIds = async (id: number): Promise<CategoryLinks> =>
-  requiredMapValue(await getCategoryLinksByCategories([id]), id);
 
 /** Check parent placement and submitted listing/group ids before writing. */
 const validateCategorySaveTx = async (

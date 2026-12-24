@@ -409,7 +409,7 @@ const realLinesCondition = (join: AttendeeJoin): Condition =>
 const lastServiceDay = sql`COALESCE((SELECT DATE(MAX(hold.end_at), '-1 day') FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date)`;
 
 const whereConditions = (
-  where: AttendeeWhere,
+  { listingIds, listingIdsSubquery, ...where }: AttendeeWhere,
   join: AttendeeJoin,
 ): Condition[] => [
   KIND_CONDITION[where.kind ?? "attendee"],
@@ -417,11 +417,7 @@ const whereConditions = (
   given(where.attendeeIdsSubquery, (chosen) =>
     inStatement(ATTENDEE_ROW.id, chosen),
   ),
-  ...idsOrQuery(
-    BOOKING_ROW.listingId,
-    where.listingIds,
-    where.listingIdsSubquery,
-  ),
+  ...idsOrQuery(BOOKING_ROW.listingId, listingIds, listingIdsSubquery),
   where.realLinesOnly ? realLinesCondition(join) : true,
   given(where.upcomingFrom, (day) =>
     wholeCondition(sql`COALESCE(${lastServiceDay} >= ${day}, 1)`),
