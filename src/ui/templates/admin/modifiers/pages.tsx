@@ -3,8 +3,8 @@ import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
 import { modifierTriggerNeedsQuestions } from "#shared/price-modifier.ts";
+import { MODIFIER_FIELDS } from "#shared/records/modifier-fields.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
-import { firstOf } from "#shared/required-value.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
@@ -21,7 +21,7 @@ import {
   groupedRecordFields,
 } from "#templates/admin/resource-pages.tsx";
 import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
-import { getModifierForm } from "#templates/fields/modifier.ts";
+import { fieldsToBoxes } from "#templates/fields/record-fields.ts";
 import type { AdminLevel, Modifier } from "#types";
 import {
   type AnswerLinks,
@@ -52,43 +52,38 @@ const MODIFIER_SECTIONS = {
 } as const;
 /* jscpd:ignore-end */
 
-const fieldsWithoutAnswerTrigger = (
-  fields: ReturnType<typeof getModifierForm>["fields"],
-) =>
-  fields
-    .filter((field) => field.name !== "maxPerOrder")
-    .map((field) =>
-      field.name !== "trigger"
-        ? field
-        : {
-            ...field,
-            hint: t("modifiers.form.trigger_hint_no_questions"),
-            options: firstOf(
-              field.options.filter(
-                ({ value }) => !modifierTriggerNeedsQuestions(value),
-              ),
-              "A modifier needs a trigger choice",
-            ),
-          },
-    );
-
 const renderModifierFormFields = (
   modifier?: Modifier,
   values?: Record<string, string | number | null>,
 ): JSX.Element => {
-  const { fields } = getModifierForm();
+  const features = settingsRead.features;
+  const boxes = fieldsToBoxes(MODIFIER_FIELDS, undefined, {
+    features,
+    ...(modifier === undefined
+      ? {}
+      : { values: { trigger: modifier.trigger } }),
+  });
   const showAnswers =
-    settingsRead.features.questions ||
+    features.questions ||
     !modifierTriggerNeedsQuestions("answer", modifier?.trigger);
-  const draft = values ?? modifierToFieldValues(modifier, fields);
+  const draft = values ?? modifierToFieldValues(modifier, boxes);
   const renderedValues =
     modifier !== undefined &&
     !showAnswers &&
     modifierTriggerNeedsQuestions(draft.trigger)
       ? { ...draft, trigger: modifier.trigger }
       : draft;
+  const fields = showAnswers
+    ? boxes
+    : boxes
+        .filter((field) => field.name !== "maxPerOrder")
+        .map((field) =>
+          field.name === "trigger"
+            ? { ...field, hint: t("modifiers.form.trigger_hint_no_questions") }
+            : field,
+        );
   return groupedRecordFields(
-    showAnswers ? fields : fieldsWithoutAnswerTrigger(fields),
+    fields,
     ({ name }) => MODIFIER_SECTIONS[name],
     renderedValues,
   );
