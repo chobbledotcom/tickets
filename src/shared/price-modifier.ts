@@ -34,6 +34,12 @@ export const ModifierTriggerSchema = v.picklist([
 ]);
 export type ModifierTrigger = v.InferOutput<typeof ModifierTriggerSchema>;
 
+/** Only a new answer trigger needs Questions. An edit can keep a saved one. */
+export const modifierTriggerNeedsQuestions = (
+  trigger: unknown,
+  previous?: ModifierTrigger,
+): boolean => trigger === "answer" && previous !== trigger;
+
 /** Which cart items a modifier is charged on: the whole order, specific
  * listings, or every listing in specific groups. */
 export const ModifierScopeSchema = v.picklist(["all", "listings", "groups"]);

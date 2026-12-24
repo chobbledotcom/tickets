@@ -4,8 +4,9 @@
  */
 
 import type { TxScope } from "#db/client.ts";
+import { type PagePart, projectPageRows, readPart } from "#db/fill-together.ts";
 import { groupsAmong } from "#db/groups/table.ts";
-import { readExists, readRows } from "#db/read.ts";
+import { readExists } from "#db/read.ts";
 import { existsOn } from "#db/record-table.ts";
 import { equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -37,25 +38,30 @@ export const hasPackageBookingsTx = (
  * be 0. One read gives every display. The ticket view uses them to show the
  * rows of one package as one card. An attendee with a package booking and a
  * plain booking, for example after a merge, then shows no hidden member. */
-export const getPackageDisplaysByIds = async (
+export const packageDisplaysPart = (
   groupIds: readonly number[],
-): Promise<Map<number, PackageDisplay>> => {
-  const packageGroups = await readRows(
-    groupsAmong(
-      [...new Set(groupIds)].filter((groupId) => groupId > 0),
-      (group) => equal(group.isPackage, 1),
-    ).pick("id", "hidePackageListings", "name"),
-  );
-  return new Map(
-    packageGroups.map((group) => [
-      group.id,
-      {
-        hideListings: group.hidePackageListings,
-        name: group.name,
-      },
-    ]),
+): PagePart<Map<number, PackageDisplay>> => {
+  const ids = [...new Set(groupIds)].filter((id) => id > 0);
+  return projectPageRows(
+    ids.length
+      ? groupsAmong(ids, (group) => equal(group.isPackage, 1)).pick(
+          "id",
+          "hidePackageListings",
+          "name",
+        )
+      : null,
+    (rows) =>
+      new Map(
+        rows.map(({ id, hidePackageListings, name }) => [
+          id,
+          { hideListings: hidePackageListings, name },
+        ]),
+      ),
   );
 };
+
+export const getPackageDisplaysByIds = (groupIds: readonly number[]) =>
+  readPart(packageDisplaysPart(groupIds));
 
 /** The package displays behind a set of booked rows — each row's attendee names
  * its persisted `package_group_id` (0 on a plain row, matching no package).

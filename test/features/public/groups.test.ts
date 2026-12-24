@@ -21,11 +21,12 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { mockRequest } from "#test-utils/request.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 import type { Group } from "#types";
 
-/** Enough headroom for the fixed reads, far below what one read per slug costs. */
-const CART_CALL_LIMIT = 8;
+/** One group lookup and one batch for members, prices and holidays. */
+const CART_CALL_LIMIT = 2;
 
 /** A package group with `memberCount` bookable members. */
 const packageWithMembers = async (
@@ -61,8 +62,8 @@ const packageSlugs = async (
 const coldCartCalls = (slugs: string[]): Promise<number> => {
   groups.invalidate();
   invalidateListingsCache();
-  return countDatabaseCalls(CART_CALL_LIMIT, () =>
-    loadCartPackagesBySlugs(slugs),
+  return withRequestContext(() =>
+    countDatabaseCalls(CART_CALL_LIMIT, () => loadCartPackagesBySlugs(slugs)),
   );
 };
 
@@ -147,7 +148,8 @@ describeWithEnv("cart package resolution", { db: true }, () => {
     const two = await packageSlugs("Small", 2);
     const ten = await packageSlugs("Large", 10);
 
-    expect(await coldCartCalls(ten)).toBe(await coldCartCalls(two));
+    expect(await coldCartCalls(two)).toBe(CART_CALL_LIMIT);
+    expect(await coldCartCalls(ten)).toBe(CART_CALL_LIMIT);
   });
 
   it("costs one read when no slug names a package", async () => {

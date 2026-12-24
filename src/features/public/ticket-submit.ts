@@ -15,26 +15,26 @@ import type {
   BookingPrefill,
   TicketPrefill,
 } from "#templates/public/reservations/types.ts";
-import type { Group, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 import { dropChildListings, withActiveListings } from "./page-listings.ts";
 import { renderCtx } from "./render-context.ts";
 import { ticketResponse } from "./ticket-form.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
-import { getTicketContext } from "./ticket-payment.ts";
+import { type BookingGroup, getTicketContext } from "./ticket-payment.ts";
 import { calculateTicket, submitTicket } from "./ticket-submit/submit.ts";
 import {
   applyHiddenNoindex,
-  type TicketContextProvider,
   type TicketCtx,
   type TicketSharedContext,
 } from "./types.ts";
 
-export type BookingRequest = {
+type BookingRequest = {
   request: Request;
   /** Slugs forming the default `/ticket/<slugs>` form action. */
   slugs: string[];
   listings: TicketListing[];
-  getContext: TicketContextProvider;
+  selection?: Parameters<typeof getTicketContext>[1];
+  overrides?: Partial<TicketSharedContext> | undefined;
   prefill?: TicketCtx["prefill"] | undefined;
   /** When "calculate", a POST returns a priced quote instead of completing the
    * booking. GET requests still render the page regardless. */
@@ -43,15 +43,12 @@ export type BookingRequest = {
 
 /** Build the rendering context: derive the booking context from the listings
  * and mint a fresh CSRF token. */
-const buildTicketCtx = async ({
-  request,
-  slugs,
-  listings,
-  getContext,
-  prefill,
-}: BookingRequest): Promise<TicketCtx> => {
+const buildTicketCtx = async (
+  { request, slugs, listings, selection, overrides, prefill }: BookingRequest,
+  showPage: boolean,
+): Promise<TicketCtx> => {
   const [sharedCtx] = await Promise.all([
-    getContext(listings),
+    getTicketContext(listings, selection, showPage),
     signCsrfToken(),
   ]);
   return {
@@ -59,6 +56,7 @@ const buildTicketCtx = async ({
     listings,
     slugs,
     ...sharedCtx,
+    ...overrides,
     prefill,
   };
 };
@@ -67,13 +65,13 @@ const buildTicketCtx = async ({
  * mode, otherwise submit. */
 export const handleTicket = async (args: BookingRequest): Promise<Response> => {
   const { request, mode } = args;
-  const ctx = await buildTicketCtx(args);
-  const response =
-    request.method === "GET"
-      ? ticketResponse(await renderCtx(ctx))(applyFlash(request).error)
-      : mode === "calculate"
-        ? await calculateTicket(request, ctx)
-        : await submitTicket(request, ctx);
+  const showPage = request.method === "GET";
+  const ctx = await buildTicketCtx(args, showPage);
+  const response = showPage
+    ? ticketResponse(await renderCtx(ctx))(applyFlash(request).error)
+    : mode === "calculate"
+      ? await calculateTicket(request, ctx)
+      : await submitTicket(request, ctx);
   return applyHiddenNoindex(response, ctx.pageHidden);
 };
 
@@ -125,7 +123,6 @@ export const handleBySlugs: BySlugsHandler<Promise<Response>> = (
 ) =>
   withActiveListings(slugs, (listings) =>
     handleTicket({
-      getContext: getTicketContext,
       listings,
       mode,
       prefill: parseQuantityPrefill(request, listings),
@@ -146,7 +143,7 @@ export const renderTicketFlow =
     request: Request,
     slugs: string[],
     options: {
-      group?: Group;
+      bookingGroup?: BookingGroup;
       overrides?: Partial<TicketSharedContext>;
       prefill?: BookingPrefill;
       mode?: "calculate";
@@ -168,18 +165,17 @@ export const renderTicketFlow =
     // exactly for the all-children case.
     if (withoutChildren.length === 0) return notFoundResponse();
     const activeListings =
-      await buildTicketListingsWithGroupCapacity(withoutChildren);
+      options.bookingGroup?.capacity?.ticketsFor(withoutChildren) ??
+      (await buildTicketListingsWithGroupCapacity(withoutChildren));
     return handleTicket({
-      getContext: async (e) => ({
-        ...(await getTicketContext(e, options.group)),
-        ...options.overrides,
-      }),
       listings: activeListings,
       mode: options.mode,
+      overrides: options.overrides,
       // A caller-supplied pre-fill wins. Otherwise read the query pre-fill so,
       // for example, the order cart's chosen date carries onto a package page.
       prefill: options.prefill ?? parseQuantityPrefill(request, activeListings),
       request,
+      selection: options.bookingGroup,
       slugs,
     });
   };

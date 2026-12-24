@@ -138,6 +138,14 @@ describe("a booking tax assessment", () => {
     });
   }
 
+  it("requires the taxable amount before added VAT in a stored assessment", () => {
+    const assessment = assessTax(basis, added);
+    const stored = v.parse(TaxAssessmentSchema, assessment);
+    expect(stored.taxableTotal).toBe(10000);
+    const { taxableTotal: _taxable, ...incomplete } = assessment;
+    expect(() => v.parse(TaxAssessmentSchema, incomplete)).toThrow(v.ValiError);
+  });
+
   it("reads a stored assessment from before charges existed", () => {
     const { charges: _basisCharges, ...legacyBasis } = assessTax(
       basis,

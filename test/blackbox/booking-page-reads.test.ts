@@ -1,7 +1,12 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { addQuestion } from "#test/blackbox/bookings/discos.ts";
+import {
+  addPartyPack,
+  addQuestion,
+  openDiscos,
+} from "#test/blackbox/bookings/discos.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { createGroup } from "#test/blackbox/feeds/support.ts";
 import { expectOrder } from "#test/blackbox/record-pages.ts";
 import {
   addLinkedReview,
@@ -11,7 +16,7 @@ import {
 import { addListing, openShop } from "#test/blackbox/seed.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { extractCsrfToken } from "#test-utils/csrf.ts";
+import { extractCsrfToken, quoteTicketHtml } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { expectWarmPage } from "#test-utils/public/page-reads.ts";
@@ -23,15 +28,16 @@ import {
 import {
   enablePublicSite,
   setReviewsPageEnabled,
+  setupStripe,
 } from "#test-utils/settings.ts";
 
 const warmBookingPage = (slug: string) => {
   const path = `/ticket/${slug}`;
-  return expectWarmPage(path, 4, `action="${path}"`, 'href="/listings"');
+  return expectWarmPage(path, 3, `action="${path}"`, 'href="/listings"');
 };
 
 describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
-  it("serves a plain listing in four calls with a fresh form per visitor", async () => {
+  it("serves a plain listing in three calls with a fresh form per visitor", async () => {
     await enablePublicSite();
     await setReviewsPageEnabled(false);
     const listing = await createTestListing({ name: "Concert" });
@@ -74,6 +80,91 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
     await createSave10Promo();
     const page = await warmBookingPage(listing.slug);
     expectIncludesAll(page, ["Access needs", "Programme", 'name="promoCode"']);
+  });
+
+  it("keeps hidden members off a regular group page in six calls", async () => {
+    const { api } = await openShop();
+    const group = await createGroup(api, {
+      name: "Workshops",
+      show_hidden_listings: false,
+    });
+    const member = { group_ids: [group.id], max_attendees: 10 };
+    await addListing(api, { ...member, name: "Pottery" });
+    await addListing(api, { ...member, name: "Weaving" });
+    await addListing(api, { ...member, hidden: true, name: "Private class" });
+    const html = await expectWarmPage(
+      `/ticket/${group.slug}`,
+      6,
+      "Workshops",
+      "Pottery",
+      "Weaving",
+    );
+    expect(html).not.toContain("Private class");
+  });
+
+  it("keeps the same package prices alone and beside another listing", async () => {
+    const { api } = await openShop();
+    await setupStripe();
+    const group = await createGroup(api, {
+      is_package: true,
+      name: "Camp kit",
+    });
+    const member = await addListing(api, {
+      group_ids: [group.id],
+      max_attendees: 10,
+      max_quantity: 5,
+      name: "Tent",
+    });
+    const saved = await api.put(`/api/admin/groups/${group.id}`, {
+      package_members: [{ listing_id: member.id, price: 1250, quantity: 2 }],
+    });
+    expect(saved.status).toBe(200);
+    const extra = await addListing(api, { max_attendees: 10, name: "Lantern" });
+    const field = `packageQuantity${group.id}`;
+    const checkPackage = async (slug: string, ...names: string[]) => {
+      await expectWarmPage(
+        `/ticket/${slug}`,
+        6,
+        `name="${field}"`,
+        "Camp kit",
+        "Tent",
+        "&times;2",
+        ...names,
+      );
+      const quote = await quoteTicketHtml(slug, { [field]: "1" });
+      expectIncludesAll(quote, ["2× Tent", "<td>£25</td>"]);
+    };
+    await checkPackage(group.slug);
+    await checkPackage(`${group.slug}+${extra.slug}`, "Lantern");
+  });
+
+  it("counts both members against the package cap and reads it again after a sale", async () => {
+    const shop = await openDiscos();
+    const pack = await addPartyPack(shop, [shop.discoA, shop.discoB]);
+    const path = `/ticket/${pack.slug}`;
+    const field = `packageQuantity${pack.id}`;
+    const buyer = createApp(inProcess);
+    const buy = async (count: number) => {
+      const sent = await buyer.submit(path, {
+        email: "pta@example.com",
+        name: "PTA Parent",
+        [field]: String(count),
+      });
+      expect(sent.status).toBe(302);
+    };
+    const maxOption = (count: number) =>
+      `<option value="${count}">${count}</option>`;
+    await expectWarmPage(path, 6, `name="${field}"`, maxOption(5));
+    await buy(3);
+    const remaining = await expectWarmPage(
+      path,
+      6,
+      `name="${field}"`,
+      maxOption(2),
+    );
+    expect(remaining).not.toContain(maxOption(3));
+    await buy(2);
+    expect((await buyer.get(path)).status).toBe(404);
   });
 
   it("checks the current standalone flag even with a warm listing", async () => {

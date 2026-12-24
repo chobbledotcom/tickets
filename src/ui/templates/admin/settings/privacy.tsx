@@ -15,8 +15,15 @@ import type { OrphanPaymentWorkPage } from "#db/orphan-attendees.ts";
 import type { ProviderRefundCasePage } from "#db/provider-refund-cases.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { adminPattern } from "#shared/admin-surface.ts";
+import { getFlashFormId } from "#shared/flash-context.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { Flash } from "#shared/forms/flash.tsx";
+import {
+  getPrivacyEraseForm,
+  PRIVACY_ERASE_FORM_ID,
+} from "#shared/forms/privacy-erase.ts";
+import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { ORPHAN_RETENTION_OPTIONS } from "#shared/orphan-retention.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProviderRefundCaseQueue } from "#templates/admin/settings/provider-refund-cases.tsx";
@@ -150,43 +157,36 @@ const OrphansForm = ({
 );
 
 /** GDPR erasure form: pick email/phone, enter the value, delete the record. */
-const EraseForm = (): JSX.Element => (
-  <AdminPostForm
-    action="/admin/privacy/erase"
-    id="privacy-erase"
-    legend={t("privacy.erase.heading")}
-  >
-    <div class="prose">
-      <Raw html={t("privacy.erase.intro_html")} />
-    </div>
-    <label>
-      {t("privacy.erase.type_label")}
-      <SelectField
-        name="contactType"
-        options={[
-          { label: t("privacy.erase.type_email"), value: "email" },
-          { label: t("privacy.erase.type_phone"), value: "sms" },
-        ]}
-        value=""
-      />
-    </label>
-    <label>
-      {t("privacy.erase.identifier_label")}
-      <input name="identifier" type="text" />
-      <small>{t("privacy.erase.identifier_hint")}</small>
-    </label>
-    <button class="danger" type="submit">
-      {t("privacy.erase.button")}
-    </button>
-  </AdminPostForm>
-);
+const EraseForm = (): JSX.Element => {
+  const { renderField } = getPrivacyEraseForm();
+  const channel =
+    getFlashFormId() === PRIVACY_ERASE_FORM_ID
+      ? savedFormValue("contactType")
+      : "";
+  return (
+    <AdminPostForm
+      action={adminPattern("privacyErase")}
+      id={PRIVACY_ERASE_FORM_ID}
+      legend={t("privacy.erase.heading")}
+    >
+      <div class="prose">
+        <Raw html={t("privacy.erase.intro_html")} />
+      </div>
+      <Raw html={renderField("contactType", channel)} />
+      <Raw html={renderField("identifier")} />
+      <button class="danger" type="submit">
+        {t("privacy.erase.button")}
+      </button>
+    </AdminPostForm>
+  );
+};
 
 export const adminPrivacyPage = dataPageRenderer(
   "privacy",
   "privacy.title",
   (data: PrivacyPageData) => (
     <>
-      <Flash {...data} />
+      {getFlashFormId() !== PRIVACY_ERASE_FORM_ID && <Flash {...data} />}
 
       <OrphansForm
         autoPurgeOrphans={data.autoPurgeOrphans}

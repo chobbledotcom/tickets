@@ -68,6 +68,43 @@ const expectOrderSummary = async (
   }).toMatchObject(expected);
 };
 
+const chargeAgain = (attendeeId: number) =>
+  postManualLedgerEntry({
+    account: attendeeAccount(attendeeId),
+    amount: 1500,
+    occurredAt: "2026-06-22T00:00:00.000Z",
+    postedBy: "owner",
+    type: MANUAL_ATTENDEE_CHARGE,
+  });
+
+const settleWithReference = async (
+  attendeeId: number,
+  amount: number,
+  sessionId: string,
+  paymentReference: string,
+) =>
+  settleAttendeeBalance(
+    attendeeId,
+    amount,
+    settle(sessionId),
+    await balanceFinalizeStatements(
+      sessionId,
+      attendeeId,
+      amount,
+      taggedPaymentReference(paymentReference),
+    ),
+  );
+
+const insertAttendeeWithoutBookings = async (): Promise<number> => {
+  await getDb().execute(
+    sql`INSERT INTO attendees (created, pii_blob) VALUES ('2024-01-01T00:00:00Z', '')`,
+  );
+  const { rows } = await getDb().execute(
+    sql`SELECT id FROM attendees ORDER BY id DESC LIMIT 1`,
+  );
+  return Number(rows[0]!.id);
+};
+
 describeWithEnv("db > settle attendee balance", { db: true }, () => {
   it("clears the balance, moves to the paid status and logs it", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
@@ -112,16 +149,11 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await reserveSession("balance-ref-ok");
 
-    await settleAttendeeBalance(
+    await settleWithReference(
       attendeeId,
       1500,
-      settle("balance-ref-ok"),
-      await balanceFinalizeStatements(
-        "balance-ref-ok",
-        attendeeId,
-        1500,
-        taggedPaymentReference("pi_balance_ok"),
-      ),
+      "balance-ref-ok",
+      "pi_balance_ok",
     );
 
     const row = await getProcessedPayment("balance-ref-ok");
@@ -145,17 +177,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     await reserveSession("balance-held");
 
     await expect(
-      settleAttendeeBalance(
-        attendeeId,
-        1500,
-        settle("balance-held"),
-        await balanceFinalizeStatements(
-          "balance-held",
-          attendeeId,
-          1500,
-          taggedPaymentReference("pi_balance_held"),
-        ),
-      ),
+      settleWithReference(attendeeId, 1500, "balance-held", "pi_balance_held"),
     ).rejects.toThrow();
 
     const row = await getProcessedPayment("balance-held");
@@ -176,16 +198,11 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     await reserveSession("balance-alias-refused");
 
     await expect(
-      settleAttendeeBalance(
+      settleWithReference(
         target.attendeeId,
         1500,
-        settle("balance-alias-refused"),
-        await balanceFinalizeStatements(
-          "balance-alias-refused",
-          target.attendeeId,
-          1500,
-          taggedPaymentReference(reference),
-        ),
+        "balance-alias-refused",
+        reference,
       ),
     ).rejects.toThrow();
 
@@ -198,16 +215,11 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await reserveSession("balance-ref-mismatch");
 
-    const result = await settleAttendeeBalance(
+    const result = await settleWithReference(
       attendeeId,
       1000,
-      settle("balance-ref-mismatch"),
-      await balanceFinalizeStatements(
-        "balance-ref-mismatch",
-        attendeeId,
-        1000,
-        taggedPaymentReference("pi_balance_mismatch"),
-      ),
+      "balance-ref-mismatch",
+      "pi_balance_mismatch",
     );
 
     expect(result).toEqual({ reason: "amount_mismatch", settled: false });
@@ -284,13 +296,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
   });
 
   it("settles an attendee that has no booking lines", async () => {
-    await getDb().execute(
-      sql`INSERT INTO attendees (created, pii_blob) VALUES ('2024-01-01T00:00:00Z', '')`,
-    );
-    const { rows } = await getDb().execute(
-      sql`SELECT id FROM attendees ORDER BY id DESC LIMIT 1`,
-    );
-    const attendeeId = Number(rows[0]!.id);
+    const attendeeId = await insertAttendeeWithoutBookings();
     // Owe £9 in the ledger with no listing_attendees row: a sale to a listing
     // with no booking row, nothing paid. The settle clears it and, finding no
     // booking line, attributes no listing.
@@ -308,13 +314,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
   });
 
   it("order summary is empty for an attendee with no bookings", async () => {
-    await getDb().execute(
-      sql`INSERT INTO attendees (created, pii_blob) VALUES ('2024-01-01T00:00:00Z', '')`,
-    );
-    const { rows } = await getDb().execute(
-      sql`SELECT id FROM attendees ORDER BY id DESC LIMIT 1`,
-    );
-    await expectOrderSummary(Number(rows[0]!.id), {
+    await expectOrderSummary(await insertAttendeeWithoutBookings(), {
       depositPaid: 0,
       fullPrice: 0,
       lineCount: 0,
@@ -369,13 +369,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
 
   it("order summary includes a later manual attendee charge", async () => {
     const { attendeeId } = await createReservedAttendee(0);
-    await postManualLedgerEntry({
-      account: attendeeAccount(attendeeId),
-      amount: 1500,
-      occurredAt: "2026-06-22T00:00:00.000Z",
-      postedBy: "owner",
-      type: MANUAL_ATTENDEE_CHARGE,
-    });
+    await chargeAgain(attendeeId);
 
     await expectOrderSummary(attendeeId, {
       depositPaid: 100,
@@ -395,11 +389,13 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
 
   it("order summary loads booking listings with one joined read", async () => {
     const { attendeeId, listingId } = await createReservedAttendee(1500);
-    const one = await withRequestContext(async () => {
-      enableQueryLog();
-      const summary = await getAttendeeOrderSummary(attendeeId);
-      return { queryCount: getQueryLog().length, summary };
-    });
+    const readSummaryWithQueryCount = () =>
+      withRequestContext(async () => {
+        enableQueryLog();
+        const summary = await getAttendeeOrderSummary(attendeeId);
+        return { queryCount: getQueryLog().length, summary };
+      });
+    const one = await readSummaryWithQueryCount();
     const otherListing = await createTestListing({
       maxAttendees: 10,
       thankYouUrl: "https://example.com/other",
@@ -409,11 +405,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
       sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity) VALUES (${otherListing.id}, ${attendeeId}, 2)`,
     );
 
-    const multiple = await withRequestContext(async () => {
-      enableQueryLog();
-      const summary = await getAttendeeOrderSummary(attendeeId);
-      return { queryCount: getQueryLog().length, summary };
-    });
+    const multiple = await readSummaryWithQueryCount();
 
     expect(one.summary.lines.map((line) => line.listingId)).toEqual([
       listingId,
@@ -434,6 +426,49 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     expect(await createInvoiceOrNull(draft)).toBeNull();
     expect(await records.invoices.find(draft.id)).toBeNull();
   });
+
+  for (const first of [1, 2]) {
+    it(`settles only the open replacement after invoice ${first} closes`, async () => {
+      const { attendeeId } = await createReservedAttendee(1500);
+      const other = await createReservedAttendee(1500);
+      const second = 3 - first;
+      const { invoice: neighbour } = await storeInvoice(other.attendeeId, 3);
+      const { invoice: original } = await storeInvoice(attendeeId, first);
+      expect(await cancelInvoice(second)).toBe(false);
+      const draft = await invoiceInput(attendeeId, second);
+      expect(await createInvoiceOrNull(draft)).toBeNull();
+      expect(await records.invoices.find(second)).toBeNull();
+      expect(await records.invoices.find(first)).toEqual(original);
+      expect(await cancelInvoice(first)).toBe(true);
+      const cancelled = { ...original, status: "cancelled" };
+      const { invoice: replacement } = await storeInvoice(attendeeId, second);
+      expect(await cancelInvoice(first)).toBe(false);
+      expect(await records.invoices.find(first)).toEqual(cancelled);
+      for (const stale of [1499, 1501]) {
+        const result = await settleAttendeeBalance(attendeeId, stale, settle());
+        expect(result).toEqual({ reason: "amount_mismatch", settled: false });
+        expect(await records.invoices.find(second)).toEqual(replacement);
+      }
+      expect(await settleAttendeeBalance(attendeeId, 1500, settle())).toEqual({
+        settled: true,
+      });
+      expect(await cancelInvoice(second)).toBe(false);
+      const paid = { ...replacement, status: "paid" };
+      expect(await records.invoices.find(second)).toEqual(paid);
+      await chargeAgain(attendeeId);
+      const { invoice: latest } = await storeInvoice(attendeeId, 4);
+      const next = settle("next");
+      const result = await settleAttendeeBalance(attendeeId, 1500, next);
+      expect(result).toEqual({ settled: true });
+      expect(await records.invoices.find(4)).toEqual({
+        ...latest,
+        status: "paid",
+      });
+      expect(await records.invoices.find(second)).toEqual(paid);
+      expect(await records.invoices.find(first)).toEqual(cancelled);
+      expect(await records.invoices.find(3)).toEqual(neighbour);
+    });
+  }
 
   for (const [before, after] of [
     ["new", "paid"],

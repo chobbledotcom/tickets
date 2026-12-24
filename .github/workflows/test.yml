@@ -227,8 +227,8 @@ jobs:
     if: ${{ needs.model-plan.outputs.has_models == 'true' }}
     name: model-checks (${{ matrix.model }})
     runs-on: ${{ vars[matrix.runner] || 'ubuntu-latest' }}
-    # A wedged checker must fail loudly, so the job has a hard limit.
-    timeout-minutes: 30
+    # A cold run needs several batches. Each checker has its own 30-minute limit.
+    timeout-minutes: 45
     strategy:
       # One failed model must not hide the verdict of the others.
       fail-fast: false

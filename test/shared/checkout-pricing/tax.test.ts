@@ -11,27 +11,16 @@ import {
 } from "#shared/checkout-pricing.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
+import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
+import { modifier } from "./fixtures.ts";
 
-const intent = (overrides: Partial<CheckoutIntent> = {}): CheckoutIntent => ({
-  address: "",
-  date: null,
-  email: "buyer@example.com",
-  items: [
-    {
-      listingId: 1,
-      name: "Ticket",
-      quantity: 2,
-      slug: "ticket",
-      unitPrice: 1000,
-    },
-  ],
-  name: "Buyer",
-  phone: "",
-  special_instructions: "",
-  taxPolicy: { mode: "add_to_total", rateBasisPoints: 2000 },
-  ...overrides,
-});
+const intent = (overrides: Partial<CheckoutIntent> = {}): CheckoutIntent =>
+  checkoutIntent({
+    items: [checkoutItem({ name: "Ticket", quantity: 2, slug: "ticket" })],
+    taxPolicy: { mode: "add_to_total", rateBasisPoints: 2000 },
+    ...overrides,
+  });
 
 const providerSum = (order: PricedOrder): number =>
   order.lines.reduce(
@@ -144,24 +133,8 @@ describe("VAT checkout contract", () => {
       const order = priceCheckout(
         intent({
           modifiers: [
-            {
-              id: 1,
-              kind: "fixed",
-              listingIds: null,
-              name: "Discount",
-              quantity: 1,
-              trigger: "automatic",
-              value: -500,
-            },
-            {
-              id: 2,
-              kind: "fixed",
-              listingIds: null,
-              name: "Add-on",
-              quantity: 1,
-              trigger: "automatic",
-              value: 100,
-            },
+            modifier({ name: "Discount", value: -500 }),
+            modifier({ id: 2, value: 100 }),
           ],
         }),
       );

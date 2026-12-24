@@ -1,8 +1,5 @@
-import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { getAnswerSelectionTotals } from "#db/questions/aggregates.ts";
 import { getQuestionBookings } from "#db/questions/attendee-answers/bookings.ts";
 import { getQuestionWithAnswers } from "#db/questions/queries.ts";
-import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { answerWrites } from "#routes/admin/settings/questions/answers.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -12,7 +9,6 @@ import { snakeCaseKeys } from "#shared/column-names.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { questionRecord } from "#shared/records/questions.ts";
 import { recordTextChild } from "#shared/rest/child-surface.ts";
-import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { withApiEntity } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
@@ -23,30 +19,6 @@ import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 // DELETE /api/admin/questions/:questionId and
 // DELETE /api/admin/questions/:questionId/answers/:answerId take the shared
 // DeleteBody the crud-parsers module exports.
-
-/** Every answer row the API answers with carries its selection total, the
- *  "Times selected" count the question page shows. The JSON API sends each
- *  answer under its column names. One query covers the whole
- *  question list, so a list response costs no extra read per question. */
-const hydrateAnswerStats = async (
-  questions: QuestionWithAnswers[],
-): Promise<HydratedRows> => {
-  const answered = questions.filter((question) => question.answers.length > 0);
-  const byAnswer = await getAnswerSelectionTotals(
-    answered.map((question) => question.id),
-  );
-  return new Map(
-    answered.map((question) => [
-      question.id,
-      {
-        answers: question.answers.map((answer) => ({
-          ...snakeCaseKeys(answer),
-          times_selected: requiredMapValue(byAnswer, answer.id),
-        })),
-      },
-    ]),
-  );
-};
 
 /** GET /api/admin/questions/:questionId/bookings — the bookings that answered
  *  the question, newest first. Owner-only, like the question pages. Free text
@@ -82,7 +54,10 @@ export const questionApiRoutes = recordApi(questionRecord, {
     }),
   },
   customHandlers: { bookings: handleQuestionBookings },
-  hydrate: hydrateAnswerStats,
+  projectResponse: (row) => ({
+    ...row,
+    answers: row.answers.map((answer) => snakeCaseKeys(answer)),
+  }),
   // The record's rule applies the form's cap and refuses a type conversion
   // that can orphan existing answers.
   ...bodyMappers(QUESTION_FIELDS),

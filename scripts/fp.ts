@@ -8,7 +8,7 @@
 
 import { iterateUntil } from "#fp";
 import { mapConcurrent } from "#shared/concurrency.ts";
-import { collectItems, collectItemsAsync } from "#shared/fp-cells.ts";
+import { collectItemsAsync } from "#shared/fp-cells.ts";
 
 export {
   collectItems,
@@ -73,38 +73,6 @@ export const walkGraphAsync = async <Node, Out>(
     }
   });
   return items;
-};
-
-/** Breadth-first discovery of states keyed by `keyOf`, assigning sequential ids
- * and collecting every emitted transition in O(V+E). */
-export const discoverGraph = <State, Key, Edge>(
-  initial: State,
-  keyOf: (state: State) => Key,
-  expand: (
-    state: State,
-    sourceId: number,
-    resolve: (next: State) => number,
-  ) => readonly Edge[],
-): { edges: Edge[]; states: State[] } => {
-  const ids = new Map<Key, number>([[keyOf(initial), 0]]);
-  const states: State[] = [initial];
-  const resolve = (next: State): number => {
-    const key = keyOf(next);
-    const existing = ids.get(key);
-    if (existing !== undefined) return existing;
-    const id = states.length;
-    // single-assignment-ignore: records discovered state id in O(1)
-    ids.set(key, id);
-    // single-assignment-ignore: appends discovered state to BFS queue in O(1)
-    states.push(next);
-    return id;
-  };
-  const edges = collectItems<Edge>((emit) => {
-    for (const [sourceId, state] of states.entries()) {
-      for (const edge of expand(state, sourceId, resolve)) emit(edge);
-    }
-  });
-  return { edges, states };
 };
 
 /** Track keys in O(1), returning true on first visit and false on repeats. */

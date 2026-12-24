@@ -29,6 +29,7 @@ import {
   refundReference,
   sendRefundTarget,
   storedRefundAuthority,
+  uncertainRefundProvider,
 } from "./engine-helpers.ts";
 
 describeWithEnv("provider refund state transitions", { db: true }, () => {
@@ -177,16 +178,10 @@ describeWithEnv("provider refund state transitions", { db: true }, () => {
     const payment = refundReference("txn-owner-conflict");
     let now = 100;
     let observed = chargeMoney();
-    let sends = 0;
-    const provider = fakeRefundProvider(
-      "sumup",
-      () => Promise.resolve(foundCharge(observed)),
-      () => {
-        sends++;
-        return Promise.resolve({ kind: "uncertain", reason: "network_error" });
-      },
+    const refunding = uncertainRefundProvider("sumup", () =>
+      Promise.resolve(foundCharge(observed)),
     );
-    const dependencies = refundDependencies(provider, () => now);
+    const dependencies = refundDependencies(refunding.provider, () => now);
     await requestProviderRefund(sendRefundTarget(payment), dependencies);
     now += REFUND_OBSERVATION_DELAY_MS;
     expect(
@@ -234,7 +229,7 @@ describeWithEnv("provider refund state transitions", { db: true }, () => {
         kind: "needs_owner_choice",
       },
     });
-    expect(sends).toBe(1);
+    expect(refunding.sendCount()).toBe(1);
   });
 
   it("only identical provider-check evidence leaves its case unchanged", async () => {

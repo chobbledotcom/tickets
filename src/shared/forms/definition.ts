@@ -54,8 +54,31 @@ export type FormFieldValue<F extends FormFieldDefinition> = F extends {
   ? Exclude<ParsedFieldValue<F>, null>
   : ParsedFieldValue<F>;
 
+type HiddenField<F extends FormFieldDefinition> = F extends { visible: false }
+  ? F
+  : never;
+
+type ConditionallyVisibleField<F extends FormFieldDefinition> = F extends {
+  visible: false;
+}
+  ? never
+  : F extends { visible: boolean }
+    ? boolean extends F["visible"]
+      ? F
+      : never
+    : never;
+
+type AlwaysVisibleField<F extends FormFieldDefinition> = Exclude<
+  F,
+  HiddenField<F> | ConditionallyVisibleField<F>
+>;
+
 export type FormValuesFor<TFields extends FormFieldDefinitions> = {
-  [F in TFields[number] as F["name"]]: FormFieldValue<F>;
+  [F in AlwaysVisibleField<TFields[number]> as F["name"]]: FormFieldValue<F>;
+} & {
+  [F in ConditionallyVisibleField<
+    TFields[number]
+  > as F["name"]]?: FormFieldValue<F>;
 };
 
 export type FormValues<TForm> = TForm extends

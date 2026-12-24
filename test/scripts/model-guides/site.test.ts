@@ -32,16 +32,30 @@ describe("siteHref", () => {
     expect(
       [
         "https://example.com/guide.md",
+        "http://example.com/guide.md",
         "mailto:help@example.com",
         "#cast",
         "images/example.png",
       ].map(siteHref),
     ).toEqual([
       "https://example.com/guide.md",
+      "http://example.com/guide.md",
       "mailto:help@example.com",
       "#cast",
       "images/example.png",
     ]);
+  });
+
+  it("rejects unsafe link schemes in siteHref and renderSitePage", () => {
+    for (const href of [
+      "javascript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+    ]) {
+      expect(() => siteHref(href)).toThrow(/Unsupported guide link scheme/);
+      expect(() => renderSitePage(`[click](${href})`)).toThrow(
+        /Unsupported guide link scheme/,
+      );
+    }
   });
 });
 

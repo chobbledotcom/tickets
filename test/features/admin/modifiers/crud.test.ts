@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getAllModifiers } from "#db/modifiers.ts";
 import { handleRequest } from "#routes";
@@ -62,6 +62,8 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
   });
 
   describe("POST /admin/modifiers", () => {
+    beforeEach(() => enableFeature("questions"));
+
     it("creates a percentage discount modifier", async () => {
       await expectCreated(createData());
       const modifier = await lastModifier();

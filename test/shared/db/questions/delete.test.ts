@@ -87,5 +87,11 @@ describeWithEnv("db > questions > delete", { db: true }, () => {
       await deleteAnswer(chosen.id);
       expect(await countIn("listing_questions")).toBe(1);
     });
+
+    it("reports whether the answer existed", async () => {
+      const { chosen } = await seedAnsweredQuestion();
+      expect(await deleteAnswer(chosen.id)).toBe(true);
+      expect(await deleteAnswer(chosen.id)).toBe(false);
+    });
   });
 });

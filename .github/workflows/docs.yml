@@ -73,7 +73,7 @@ jobs:
             <h1>Chobble Tickets Documentation</h1>
             <ul>
               <li><a href="doc.ts/index.html">API reference</a> — every source module.</li>
-              <li><a href="models/index.html">Model walkthroughs</a> — each TLA model in everyday words.</li>
+              <li><a href="models/index.html">Model walkthroughs</a> — each safety model in everyday words.</li>
             </ul>
           </body>
           </html>

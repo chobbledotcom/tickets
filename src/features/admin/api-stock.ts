@@ -33,7 +33,7 @@ import {
   ADMIN_API_RESOURCES,
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
-import { apiFaultText, readParam } from "#shared/param-faults.ts";
+import { apiFaultText, readApiParams } from "#shared/param-faults.ts";
 import {
   stockItemRecord,
   stockItemStatus,
@@ -45,7 +45,7 @@ import {
 import { stockPoolRecord } from "#shared/records/stock-pools.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { answerParsed, parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import {
   recordApi,
@@ -324,6 +324,8 @@ const warehouseSettingsPayload = () =>
     },
   });
 
+const parseScanQuery = readApiParams({ q: WarehouseScanQuerySpec });
+
 const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
   {
     ...reservationHandlers,
@@ -339,34 +341,35 @@ const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
       return jsonResponse(wireWarehouseLabels(loaded.value));
     }),
     reservations: warehouseReadRoute(listBookingReservations, "attendeeStock"),
-    scan: warehouseReadRoute(async (request) => {
-      const query = readParam(
-        new URL(request.url).searchParams,
-        "q",
-        WarehouseScanQuerySpec,
-      );
-      if (!query.ok) return apiErrorResponse(apiFaultText(query.error));
-      const lookup = await resolveWarehouseScan(query.value);
-      if (lookup.kind === "invalid") {
-        return apiErrorResponse(
-          "q must be a scan URL, compact token (whi:/whl:), SKU, or location path",
-        );
-      }
-      if (lookup.kind === "not_found") {
-        return apiErrorResponse("Stock record not found", 404);
-      }
-      if (lookup.kind === "ambiguous") {
-        return jsonResponse(
-          wireWarehouseScanConflict({
-            error:
-              "q names a stock item and a stock location. Send the scan_url or compact token (whi:/whl:) of one of them.",
-            matches: lookup.records,
-          }),
-          409,
-        );
-      }
-      return jsonResponse(wireWarehouseScanResult(lookup.record));
-    }, "stockScanner"),
+    scan: warehouseReadRoute(
+      (request) =>
+        answerParsed(
+          parseScanQuery(new URL(request.url).searchParams),
+          async ({ q }) => {
+            const lookup = await resolveWarehouseScan(q);
+            if (lookup.kind === "invalid") {
+              return apiErrorResponse(
+                "q must be a scan URL, compact token (whi:/whl:), SKU, or location path",
+              );
+            }
+            if (lookup.kind === "not_found") {
+              return apiErrorResponse("Stock record not found", 404);
+            }
+            if (lookup.kind === "ambiguous") {
+              return jsonResponse(
+                wireWarehouseScanConflict({
+                  error:
+                    "q names a stock item and a stock location. Send the scan_url or compact token (whi:/whl:) of one of them.",
+                  matches: lookup.records,
+                }),
+                409,
+              );
+            }
+            return jsonResponse(wireWarehouseScanResult(lookup.record));
+          },
+        ),
+      "stockScanner",
+    ),
     settings: warehouseReadRoute(() =>
       jsonResponse(warehouseSettingsPayload()),
     ),

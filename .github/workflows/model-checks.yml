@@ -76,8 +76,8 @@ jobs:
     if: ${{ needs.plan.outputs.has_models == 'true' }}
     name: model-checks (${{ matrix.model }})
     runs-on: ${{ vars[matrix.runner] || 'ubuntu-latest' }}
-    # A wedged checker must fail loudly, so the job has a hard limit.
-    timeout-minutes: 30
+    # A cold run needs several batches. Each checker has its own 30-minute limit.
+    timeout-minutes: 45
     strategy:
       # One failed model must not hide the verdict of the others.
       fail-fast: false
@@ -154,4 +154,4 @@ jobs:
         uses: actions/cache/save@v4.3.0
         with:
           path: .verify-models-passes
-          key: verify-models-all-${{ runner.os }}-${{ github.event_name }}-${{ github.run_id }}
+          key: verify-models-all-${{ runner.os }}-${{ github.event_name }}-${{ github.run_id }}-${{ github.run_attempt }}

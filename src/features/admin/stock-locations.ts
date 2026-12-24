@@ -9,6 +9,7 @@ import {
 } from "#db/stock/locations.ts";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { featureRoutes } from "#routes/route-gates.ts";
 import {
   stockLocationRecord,
   stockLocationStatus,
@@ -52,7 +53,7 @@ const pages = recordPages(stockLocationRecord, {
   ...pageRenders(getStockLocationPages),
 });
 
-export const adminHandlers = defineAdminRoutes({
+const stockLocationRoutes = defineAdminRoutes({
   ...stockRecordRoutes({
     pages,
     record: stockLocationRecord,
@@ -61,3 +62,5 @@ export const adminHandlers = defineAdminRoutes({
   }),
   ...locationExtras.routes,
 });
+
+export const adminHandlers = featureRoutes("warehouse", stockLocationRoutes);

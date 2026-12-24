@@ -5,12 +5,13 @@
 
 import { assert } from "@std/assert";
 import { buildBookingTree } from "#booking/build-tree.ts";
-import { buildTicketListing } from "#booking/model.ts";
+import { buildTicketListing, type TicketListing } from "#booking/model.ts";
 import { packageQuantityFieldName, quantityFieldName } from "#booking/tree.ts";
 import { requireListingWithCount } from "#db/listings/records.ts";
 import {
   ctxToBuildTreeInput,
   getTicketContext,
+  prepareBookingGroup,
 } from "#routes/public/ticket-payment.ts";
 import {
   type PrepareResult,
@@ -18,8 +19,23 @@ import {
 } from "#routes/public/ticket-submit/prepare.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { testPackagePrices } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { Group, ListingWithCount } from "#types";
+
+export const testTicketContext = async (
+  listings: TicketListing[],
+  group?: Group,
+) => {
+  const selection =
+    group &&
+    (await prepareBookingGroup(
+      group,
+      group.isPackage ? await testPackagePrices(group) : null,
+      listings.map((ticket) => ticket.listing),
+    ));
+  return getTicketContext(listings, selection);
+};
 
 /** The page context for the given listings, as the public routes build it. */
 export const ticketContext = async (
@@ -32,7 +48,7 @@ export const ticketContext = async (
     ),
   );
   return {
-    ...(await getTicketContext(listings, group)),
+    ...(await testTicketContext(listings, group)),
     listings,
     slugs: listings.map((info) => info.listing.slug),
   };

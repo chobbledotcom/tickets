@@ -1,8 +1,9 @@
 import { requireProviderFailure } from "#payment/provider-failures.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
+import { loggedProviderRefundFailure } from "#payment/refund-failure-log.ts";
 import { transportFactsOf } from "#payment/transport-error.ts";
-import { logDebug } from "#shared/logger.ts";
+import { ErrorCode, logDebug } from "#shared/logger.ts";
 
 /** The immediate answer to a SumUp refund call. Its empty success body only
  * proves that the request was sent. A fresh transaction read must decide
@@ -33,6 +34,13 @@ export const sumupReadFailure = <Resource>(
   return outcome.read;
 };
 
+const logSumupRefundFailure = loggedProviderRefundFailure(
+  ErrorCode.SUMUP_REFUND,
+);
+
 /** A failed send either proves SumUp refused it or leaves the answer unknown. */
-export const sumupRefundFailure = (err: unknown): SumupRefundSubmission =>
-  requireProviderFailure(err).refund;
+export const sumupRefundFailure = (err: unknown): SumupRefundSubmission => {
+  const failure = logSumupRefundFailure(err);
+  if (failure === undefined) throw err;
+  return failure;
+};

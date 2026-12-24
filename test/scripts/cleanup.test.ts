@@ -12,6 +12,8 @@ import {
 } from "#scripts/cleanup.ts";
 import { collectItemsAsync } from "#scripts/fp.ts";
 import { pathExists } from "#scripts/not-found.ts";
+import { projectRoot } from "#scripts/project-root.ts";
+import { withScratchDir } from "#scripts/scratch.ts";
 
 const failingCleanup =
   (calls: string[], name: string, error: unknown) => () => {
@@ -214,15 +216,18 @@ describe("script cleanup", () => {
     expect(await pathExists(removedByBody)).toBe(false);
   });
 
-  it("removes the temporary directory even when body throws", async () => {
+  it("removes the project scratch tree even when the caller throws", async () => {
     const seen: string[] = [];
     await expect(
-      withTempDirectory({ prefix: "tickets-cleanup-throw-" }, async (dir) => {
+      withScratchDir("tickets-cleanup-throw-", async (dir) => {
         seen.push(dir);
+        await Deno.writeTextFile(`${dir}/partial`, "unfinished");
         throw new Error("boom");
       }),
     ).rejects.toThrow("boom");
-    expect(seen).toHaveLength(1);
+    expect(seen).toEqual([
+      expect.stringContaining(`${projectRoot}/.scratch/tickets-cleanup-throw-`),
+    ]);
     expect(await pathExists(seen[0]!)).toBe(false);
   });
 });

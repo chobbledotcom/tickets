@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { projectRoot } from "#scripts/project-root.ts";
-import { APALACHE_VERSION } from "#scripts/verify-models/jobs.ts";
+import { APALACHE_VERSION } from "#scripts/verify-models/runner/jobs.ts";
 
 /**
  * scripts/ci/setup-model-tools.sh installs the model tools without devenv.

@@ -32,7 +32,7 @@ import type {
   TicketPrefill,
 } from "#templates/public/reservations/types.ts";
 import type { ListingWithCount } from "#types";
-import { getTicketContext, runCheckoutFlow } from "./ticket-payment.ts";
+import { runCheckoutFlow } from "./ticket-payment.ts";
 import { handleTicket } from "./ticket-submit.ts";
 
 const errorResponse = (slug: string, status: number): Promise<Response> =>
@@ -170,7 +170,6 @@ const dispatchVerified = async (
   );
   const prefill = buildPrefill(listing, payload, token);
   return handleTicket({
-    getContext: getTicketContext,
     listings: [ticketListing],
     prefill,
     request,

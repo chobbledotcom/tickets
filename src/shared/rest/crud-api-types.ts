@@ -94,7 +94,7 @@ export interface CrudChildHandlers {
 /** The three core domain writes every text-named child resource shares. */
 export type TextChildMutations<Parent, Child extends { id: number }> = {
   add: (parent: Parent, text: string) => Promise<unknown>;
-  remove: (parent: Parent, child: Child) => Promise<unknown>;
+  remove: (parent: Parent, child: Child) => Promise<boolean>;
   rename: (parent: Parent, child: Child, text: string) => Promise<unknown>;
 };
 

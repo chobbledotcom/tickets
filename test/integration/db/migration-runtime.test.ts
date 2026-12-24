@@ -23,7 +23,6 @@ import {
   SCHEMA_HASH,
   SCHEMA_TABLE_NAMES,
 } from "#db/migrations.ts";
-import { createSession } from "#db/sessions.ts";
 import { settings } from "#db/settings.ts";
 import {
   type SqlStatement,
@@ -51,6 +50,7 @@ import {
   freshLockStamp,
   LONG_EXPIRED_LOCK_STAMP,
 } from "#test-utils/migrations.ts";
+import { createSessionWithoutKey } from "#test-utils/role-sessions.ts";
 import { invalidateTestDbCache } from "#test-utils/test-state.ts";
 
 type BatchStatement = Parameters<ReturnType<typeof getDb>["batch"]>[0][number];
@@ -366,12 +366,10 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
         name: "Test Listing",
         thankYouUrl: "https://example.com",
       });
-      await createSession(
+      await createSessionWithoutKey(
         "test-token",
         "test-csrf",
         Date.now() + 1000,
-        null,
-        1,
       );
 
       await resetDatabase();

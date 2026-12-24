@@ -43,9 +43,11 @@ describe("sumup recovery machine", () => {
   registerTableChecks(spec, { events: 9, nodes: 5, shapes: 5 });
 
   it("a row that may hold money is never deleted on age alone", () => {
-    expect(unaccountedNodes.map((node) => node.id)).toEqual([
-      "waiting",
-      "owed",
+    expect(
+      unaccountedNodes.map(({ id, owesMoney }) => [id, owesMoney]),
+    ).toEqual([
+      ["waiting", "unknown"],
+      ["owed", "yes"],
     ]);
     for (const node of unaccountedNodes) {
       expect(node.prunable, `${node.id} must not be prunable`).toBe(false);

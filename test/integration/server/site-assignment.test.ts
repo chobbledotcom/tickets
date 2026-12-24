@@ -11,6 +11,7 @@ import { assignAndNotifyBuiltSites } from "#shared/site-assignment.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { seedEmailSettings } from "#test-utils/settings.ts";
 import {
   forbidBuildDuringAssignment,
   insertSitesAAndB,
@@ -273,9 +274,11 @@ describeWithEnv(
       it("uses DB email config when available and includes reply-to", async () => {
         // Configure email via DB settings (not host config) so getEmailConfig()
         // returns non-null, covering the left branch of the ?? operator
-        await settings.update.email.provider("resend");
-        await settings.update.email.apiKey("re_db_key");
-        await settings.update.email.fromAddress("db@example.com");
+        await seedEmailSettings({
+          apiKey: "re_db_key",
+          from: "db@example.com",
+          provider: "resend",
+        });
         await settings.update.businessEmail("biz@example.com");
         hostEmail.setOverride(null);
 

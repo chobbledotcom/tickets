@@ -1,3 +1,5 @@
+import type { ModelText } from "#scripts/verify-models/compiler/language.ts";
+
 /** One production declaration that supplies or writes the facts of a step. */
 export type CodeAnchor = {
   /** Repository path, such as `src/shared/payment/claim.ts`. */
@@ -22,14 +24,14 @@ export type GuideStep = {
   readonly what: string;
   /** Example values before or after the step. */
   readonly values?: readonly GuideValue[];
-  /** Top-level rules in the model that decide this step. */
+  /** Exact English headings (`Kind: Title`) and top-level TLA names. */
   readonly rules: readonly string[];
   /** Production code behind the rules. */
   readonly code: readonly CodeAnchor[];
 };
 
 /** A walkthrough of one maintained model. */
-export type ModelGuide = {
+export type GuideStory = {
   readonly module: string;
   /** One line that names the real operation and its promise. */
   readonly title: string;
@@ -37,8 +39,6 @@ export type ModelGuide = {
   readonly claim: string;
   /** The concrete failure that the rules refuse. */
   readonly badOutcome: string;
-  /** The safety rule in one sentence. */
-  readonly safety: string;
   /** The words that the walkthrough uses. */
   readonly cast: readonly {
     readonly term: string;
@@ -49,3 +49,10 @@ export type ModelGuide = {
   /** What the model does not prove. */
   readonly limits: readonly string[];
 };
+
+/** English models supply their own safety clauses. */
+export type ModelGuide = GuideStory &
+  (
+    | { readonly specification: ModelText; readonly safety?: never }
+    | { readonly safety: string; readonly specification?: never }
+  );

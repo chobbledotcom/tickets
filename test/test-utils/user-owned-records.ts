@@ -3,10 +3,10 @@ import type { BlindIndex, WrappedKey } from "#crypto/sealed.ts";
 import { getDb, queryAll } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { createSession } from "#db/sessions.ts";
 import { sql } from "#db/sql.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { insertInto } from "#db/write.ts";
+import { createSessionWithoutKey } from "#test-utils/role-sessions.ts";
 
 export const addUserOwnedAccessRecords = async (
   userId: number,
@@ -16,11 +16,10 @@ export const addUserOwnedAccessRecords = async (
     name: `${label} agent`,
   });
   await userAgents.setIds(userId, [agent.id]);
-  await createSession(
+  await createSessionWithoutKey(
     `${label}-session`,
     `${label}-csrf`,
     Date.now() + 60_000,
-    null,
     userId,
   );
   await getDb().execute(

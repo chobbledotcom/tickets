@@ -2,10 +2,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
   getDatelessGroupRemaining,
-  getGroupPerDayRemaining,
   getGroupRemainingByGroupId,
   getGroupRemainingByListingId,
   getSharedGroupCapacities,
+  groupPerDayPart,
   remainingByListingOverGroups,
 } from "#db/attendees/capacity/groups.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -19,6 +19,7 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 describeWithEnv(
   "db > attendees > getDatelessGroupRemaining",
@@ -96,9 +97,27 @@ describeWithEnv(
       });
       await createDailyTestListing({ groupId: group.id, name: "Only room" });
 
-      const perDay = await getGroupPerDayRemaining([group.id], [day()]);
+      const perDay = await readTestPart(groupPerDayPart([group.id], [day()]));
 
       expect(perDay.get(group.id)?.get(day())).toBe(1);
+    });
+
+    it("omits an unlimited group even when it shares a booked member", async () => {
+      const capped = await createTestGroup({
+        maxAttendees: 4,
+        name: "Limited",
+      });
+      const open = await createTestGroup({
+        maxAttendees: 0,
+        name: "Unlimited",
+      });
+      const ids = [capped.id, open.id];
+      const daily = await createDailyTestListing({ groupIds: ids });
+      const date = day();
+      await bookUnits(daily.id, 2, date);
+
+      const remaining = await readTestPart(groupPerDayPart(ids, [date]));
+      expect(remaining).toEqual(new Map([[capped.id, new Map([[date, 2]])]]));
     });
 
     it("takes both the any-day bookings and that day's from the limit", async () => {
@@ -116,7 +135,7 @@ describeWithEnv(
       await bookUnits(anyDay.id, 3);
       await bookUnits(daily.id, 2, day());
 
-      const perDay = await getGroupPerDayRemaining([group.id], [day()]);
+      const perDay = await readTestPart(groupPerDayPart([group.id], [day()]));
 
       // 10 less the 3 booked on any day less the 2 booked on this day.
       expect(perDay.get(group.id)?.get(day())).toBe(5);

@@ -25,7 +25,6 @@ src/features/public/ticket-payment.ts::checkAvailability.dayCount~0fy6gm8  1 →
 src/features/public/booking-dates.ts::resolveDayCount.shownName~037zc5x  ?? → || audited:1wsv2ln # a package stand-in is a non-empty group name or undefined, so only undefined reaches the listing-name fallback
 src/features/public/ticket-payment.ts::foldSelectedChildren.tree~12uyd8g  ?? → || audited:1i6hbru # prebuiltTree is a BookingTree object when present, and objects are always truthy
 src/features/public/booking-dates.ts::singleDailyParent.children~1kv3u53  ?? → || audited:1wsv2ln # childrenByParentId.get(): TicketListing[]|undefined — an array is always truthy, undefined→null either way
-src/features/public/ticket-payment.ts::getTicketContext.packages~0yyoaiz ??→||  audited:1i6hbru   # pagePackages is an array when present, and arrays are always truthy
 
 # attendee-form-model: `?? → ||` where the left operand can never be a
 # falsy-but-non-null value, so the two operators always agree.
@@ -84,7 +83,7 @@ src/features/admin/settings/questions/forms.ts::getQuestionTextForm.options~0127
 
 # Cart package resolution (features/public/groups.ts): map lookups whose key is
 # guaranteed present, and a nullable-object fallback.
-src/features/public/groups.ts::loadCartPackagesBySlugs~1y9lq6a  ?? → || audited:00jz5rn # completeById holds GroupWithListings objects or null, so a present value is always truthy and ?? null and || null agree for object, null and undefined alike
+src/features/public/groups.ts::loadCartPackagesBySlugs~1y9lq6a  ?? → || audited:0rfi7oz # completeById holds CartPackage objects or null. Every object is truthy. Both operators give null for null and undefined.
 
 # Cart slug resolution (features/public/cart.ts): nullable-object fallback.
 src/features/public/cart.ts::cartPackagesBySlug.packageSlugs~10kkd9l  ?? → || audited:0khqos2 # getListingsBySlugs yields a ListingWithCount object or null per slug, so a present value is always truthy and both operators give the same null
@@ -194,7 +193,7 @@ src/features/admin/scan-answer.ts::listingScope.checkInEveryListing~0fgw13m  fal
 src/features/admin/scan-answer.ts::personLoader.token~15m14rg  ?? → || audited:1rb0zgh # The token lookup gives an AttendeeWithBookings object or undefined. Only undefined selects the fallback.
 src/features/admin/scan-answer.ts::personLoader.attendee_id~0idmeoo  ?? → || audited:1rb0zgh # The id lookup gives an AttendeeWithBookings object or undefined. Only undefined selects the fallback.
 src/features/admin/scan-decision.ts::decideScan.share~1r19kyt  ?? → || audited:0wj9zfs # count reaches decideScan only through isAdmitCount, a positive safe integer or undefined; the falsy 0 never occurs, so ?? and || agree
-src/features/admin/auth.ts::createLoginSession~11fciup  ?? → || audited:1k77c4b # returnPath answers null or a target whose decoded path starts with "/admin/", and that prefix makes every target truthy
+src/features/admin/auth.ts::handleAdminLogin.completeLogin~11fciup  ?? → || audited:15ieal3 # returnPath answers null or a target whose decoded path starts with "/admin/", and that prefix makes every target truthy
 
 # Contact history editor (features/admin/contact-history.ts): the counter
 # fallback runs on a strict non-negative integer or null.
@@ -212,7 +211,7 @@ src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1aetpe1  1 →
 # null to the 404 response and agree on every object.
 src/features/admin/record-notes.ts::recordNoteFeature.loadRecordOr404~0v35mfs  ?? → || audited:1y0yawd # loadRecord answers Record | null; every Record is an object (truthy), null is not a value a 404-worthy call yields under ?? that || would not also send — both map null to notFoundResponse
 src/features/admin/attendees-csv.ts::formatPrice~1wguj7n  10 → 0 audited:0vatub4 # price_paid reaches the CSV only through String() of the ledger sale projection (a non-negative integer in minor units), a plain decimal string with no 0x/0o prefix, so parseInt with radix 0 reads it as base 10 exactly like radix 10
-src/features/admin/calendar.ts::handleAdminCalendarGet.capacity~0bg5ljh  1 → 0 audited:0yam12i # expandDailyRange applies clampDurationDays. The minimum is one day, so 0 and 1 select the same date.
+src/features/admin/calendar.ts::handleAdminCalendarGet.capacity~0bg5ljh  1 → 0 audited:1eb077s # expandDailyRange applies clampDurationDays. The minimum is one day, so 0 and 1 select the same date.
 
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  ?? → || audited:0eba4ku # template?.id is a TemplateId or undefined, and a template id is never the empty string, so both operators give the same word
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:0eba4ku # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary

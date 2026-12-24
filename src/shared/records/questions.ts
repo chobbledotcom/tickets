@@ -7,14 +7,14 @@ import {
   ANSWER_LEVEL_RULES,
   DEFAULT_ANSWER_LEVEL,
   type Question,
-  type QuestionWithAnswers,
+  type QuestionWithAnswerTotals,
   requireQuestionDisplayType,
 } from "#db/question-types.ts";
 import { deleteQuestion } from "#db/questions/delete.ts";
 import {
-  getAllQuestionsWithAnswers,
-  getQuestionWithAnswers,
-  getQuestionWithAnswersOnPrimary,
+  getAllQuestionsWithAnswerTotals,
+  getQuestionWithAnswerTotals,
+  getQuestionWithAnswerTotalsOnPrimary,
 } from "#db/questions/queries.ts";
 import { type QuestionInput, questionsOrder } from "#db/questions/tables.ts";
 import { tables } from "#db/select/tables.ts";
@@ -57,7 +57,7 @@ export const questionRule = (
 };
 
 export const questionRecord = defineRecord<
-  RecordShapeOf<Question, QuestionInput, QuestionWithAnswers>
+  RecordShapeOf<Question, QuestionInput, QuestionWithAnswerTotals>
 >()({
   api: ADMIN_API_RESOURCES.questions,
   fields: QUESTION_FIELDS,
@@ -68,9 +68,9 @@ export const questionRecord = defineRecord<
   onDelete: (id) => deleteQuestion(id),
   order: questionsOrder,
   reads: {
-    all: getAllQuestionsWithAnswers,
-    one: getQuestionWithAnswers,
-    onePrimary: getQuestionWithAnswersOnPrimary,
+    all: getAllQuestionsWithAnswerTotals,
+    one: getQuestionWithAnswerTotals,
+    onePrimary: getQuestionWithAnswerTotalsOnPrimary,
   },
   rule: questionRule,
   saveLanding: "question",

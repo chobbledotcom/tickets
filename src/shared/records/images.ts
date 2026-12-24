@@ -32,7 +32,7 @@ import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   byNameThenUpload,
-  type ImageAccessBlock,
+  IMAGE_ACCESS_KEYS,
   imageAccessBlock,
   itemLinkKindRefusal,
 } from "#shared/images/library.ts";
@@ -200,12 +200,6 @@ const imageRule = (input: ImageWriteInput): Result<ImageWriteInput> => {
     ...input,
     ...metadata.value,
   });
-};
-
-/** Log and block a manager from changing or deleting a Site-content image. */
-const IMAGE_ACCESS_KEYS: Record<ImageAccessBlock, ImageRefusal> = {
-  site_content: "images.news_gated",
-  warehouse: "images.warehouse_gated",
 };
 
 const IMAGE_REFUSALS = {

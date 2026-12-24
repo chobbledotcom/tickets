@@ -1,15 +1,74 @@
-import type { ModelDataSource } from "#scripts/verify-models/data.ts";
+import * as v from "valibot";
+import type {
+  ModelDataSource,
+  TlaRecord,
+} from "#scripts/verify-models/compiler/data.ts";
+import type { ModelText } from "#scripts/verify-models/compiler/language.ts";
+import { tlaScalar } from "#scripts/verify-models/scalars.ts";
 
-export type CheckPhase = "initial" | "step";
+export type TraceMeanings = readonly (readonly [TlaRecord[string], string])[];
+export type TraceFields = Readonly<
+  Record<string, readonly [string, TraceMeanings?]>
+>;
 
-export type ModelControl = {
-  readonly name: string;
-  readonly phase: CheckPhase;
+export const TRANSLATOR = "Translator";
+
+/** Check every own field, even keys that a record parser can discard. */
+const state = v.custom<TlaRecord>((value) => {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+  const fields = Object.values(value);
+  return fields.length > 0 && fields.every((atom) => v.is(tlaScalar, atom));
+});
+
+const witnessesFor = <Schema extends v.GenericSchema>(trace: Schema) =>
+  v.pipe(v.tupleWithRest([trace], trace), v.readonly());
+
+const controlSchema = v.pipe(
+  v.variant("phase", [
+    v.object({
+      name: v.string(),
+      phase: v.literal("initial"),
+      witnesses: witnessesFor(v.pipe(v.strictTuple([state]), v.readonly())),
+    }),
+    v.object({
+      name: v.string(),
+      phase: v.literal("step"),
+      witnesses: witnessesFor(
+        v.pipe(v.strictTuple([state, state]), v.readonly()),
+      ),
+    }),
+  ]),
+  v.readonly(),
+);
+
+export type ControlEvidence = v.InferOutput<typeof controlSchema>;
+export type CheckPhase = ControlEvidence["phase"];
+
+export const CHECK_PHASES: Record<
+  CheckPhase,
+  { init: string; length: number; name: string }
+> = {
+  initial: { init: "Init", length: 0, name: "initial state" },
+  step: { init: "Safety", length: 1, name: "unrestricted safety step" },
+};
+
+export type ModelControl = ControlEvidence & {
   readonly data: ModelDataSource;
-  /** The facts that a reduced control keeps, before its fault. The checker
-   *  must accept them, so the fault alone causes the counterexample. A control
-   *  on the complete clean facts has no scope. */
-  readonly scope?: ModelDataSource;
+};
+
+/** Every alternative must identify the fault in every state of its trace. */
+export const hasValidWitnesses = (input: unknown): input is ControlEvidence =>
+  v.is(controlSchema, input);
+
+export const controlEvidence = (
+  input: Pick<ControlEvidence, "name" | "phase" | "witnesses">,
+): ControlEvidence => {
+  if (!hasValidWitnesses(input)) {
+    throw new Error(`Invalid ${input.phase} witness for ${input.name}.`);
+  }
+  return input;
 };
 
 type ModuleContext = {
@@ -22,83 +81,38 @@ export type VerificationModule = ModuleContext &
     | { readonly kind: "helper" }
     | {
         readonly kind: "model";
+        readonly text: ModelText;
         readonly data: ModelDataSource;
         readonly controls: readonly [ModelControl, ...ModelControl[]];
+        readonly trace?: TraceFields;
       }
   );
 
-/** Load a producer only when the checker requests its data. */
-export const dataFrom =
-  <Module>(load: () => Promise<Module>) =>
-  (select: (module: Module) => ModelDataSource): ModelDataSource =>
-  async () =>
-    select(await load())();
-
 /** A control names the producer export that supplies its facts. */
-type ControlDefinition<Name extends string> = readonly [
-  name: string,
-  phase: CheckPhase,
-  data: Name,
-];
+type ControlDefinition<Name extends string> = {
+  [Phase in CheckPhase]: readonly [
+    name: string,
+    phase: Phase,
+    data: Name,
+    witnesses: Extract<ControlEvidence, { phase: Phase }>["witnesses"],
+  ];
+}[CheckPhase];
 
-type ModelDeclaration<ControlName extends string> = {
+export type ModelDeclaration<ControlName extends string> = {
+  readonly compiler: "finite" | "symbolic";
+  readonly data: ControlName;
   readonly context: readonly string[];
   readonly controls: readonly [
     ControlDefinition<ControlName>,
     ...ControlDefinition<ControlName>[],
   ];
   readonly module: string;
+  readonly trace: TraceFields;
 };
-
-/** Declare a model whose facts come from the exports of one lazy producer. The
- * declaration names each export. Nothing loads until the checker asks. */
-export const modelFrom = <
-  const Name extends string,
-  Producer extends Record<Name, ModelDataSource>,
->(
-  load: () => Promise<Producer>,
-  declaration: ModelDeclaration<Name> & { readonly data: Name },
-): Extract<VerificationModule, { readonly kind: "model" }> => {
-  const lazy = dataFrom(load);
-  return {
-    context: declaration.context,
-    controls: declaration.controls.map(([name, phase, data]) => ({
-      data: lazy((producer) => producer[data]),
-      name,
-      phase,
-    })) as [ModelControl, ...ModelControl[]],
-    data: lazy((producer) => producer[declaration.data]),
-    kind: "model",
-    module: declaration.module,
-  };
-};
-
-type TrailProducer<ControlName extends string> = {
-  readonly controls: Readonly<Record<ControlName, ModelDataSource>>;
-  readonly data: ModelDataSource;
-};
-
-/** Declare a lazy model whose data and controls sit on one trail object. */
-export const trailModelFrom = <ControlName extends string>(
-  load: () => Promise<TrailProducer<ControlName>>,
-  declaration: ModelDeclaration<ControlName>,
-): Extract<VerificationModule, { readonly kind: "model" }> =>
-  modelFrom<
-    ControlName | "data",
-    Record<ControlName | "data", ModelDataSource>
-  >(
-    async () => {
-      const { controls, data } = await load();
-      return { ...controls, data } as Record<
-        ControlName | "data",
-        ModelDataSource
-      >;
-    },
-    { ...declaration, data: "data" },
-  );
 
 /** Review context is source code under the declared repository roots. */
 export const isReviewSourcePath = (path: string): boolean =>
-  /^(?:src|scripts|verification)\/.+\.(?:[cm]?tsx?|tla)$/.test(path) &&
+  (/^verification\/[A-Za-z]\w*\.model$/.test(path) ||
+    /^(?:src|scripts|verification)\/.+\.(?:[cm]?tsx?|tla)$/.test(path)) &&
   !path.includes("\\") &&
   path.split("/").every((part) => part !== "" && !part.startsWith("."));

@@ -3,12 +3,12 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { execute } from "#db/client.ts";
+import { readPart } from "#db/fill-together.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { records } from "#db/record-table.ts";
-import { settings } from "#db/settings.ts";
 import { addPageItem } from "#db/site-page-items.ts";
 import { sql } from "#db/sql.ts";
-import { publicNavModel, publicNavProps } from "#routes/public/site-nav.ts";
+import { publicMenu, publicNavModel } from "#routes/public/site-nav.ts";
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
 import type { NavModel, NavNode, TargetKey } from "#shared/site-pages/types.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -19,6 +19,7 @@ import {
   createTestSitePage,
 } from "#test-utils/db-helpers/misc.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+import { testWithSetting } from "#test-utils/settings.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 const addPage = async (name: string, slug: string, sortOrder: number) =>
@@ -28,6 +29,8 @@ const addPage = async (name: string, slug: string, sortOrder: number) =>
     slugIndex: await hmacHash(slug),
     sortOrder,
   });
+
+const menu = () => readPart(publicMenu(null));
 
 const targetKey = (type: "group" | "listing", id: number): TargetKey =>
   sitePageItemTargets.key(sitePageItemTargets.of(type)(id));
@@ -101,18 +104,19 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     expect(rootLabels(model)).toEqual(["First", "Second"]);
   });
 
-  it("carries the settings flags and whether any news exists", async () => {
-    await settings.update.terms("Some terms");
-    await settings.update.orderEnabled(true);
+  testWithSetting(
+    "carries the settings flags and whether any news exists",
+    { order_enabled: true, terms_and_conditions: "Some terms" },
+    async () => {
+      const before = await menu();
+      expect(before).toMatchObject({ hasNews: false, hasTerms: true });
+      expect(before.hasOrder).toBe(true);
 
-    const before = await publicNavProps(null);
-    expect(before).toMatchObject({ hasNews: false, hasTerms: true });
-    expect(before.hasOrder).toBe(true);
+      await createTestNewsPost("Launch day");
 
-    await createTestNewsPost("Launch day");
-
-    expect((await publicNavProps(null)).hasNews).toBe(true);
-  });
+      expect((await menu()).hasNews).toBe(true);
+    },
+  );
 
   it("builds the whole nav from a single round trip", async () => {
     await addPage("About", "about", 1);
@@ -120,7 +124,7 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     const calls = await withRequestContext(() =>
       // The three little tables the nav needs are read together, and nothing
       // it does afterwards goes back for more.
-      countDatabaseCalls(1, () => publicNavProps(null)),
+      countDatabaseCalls(1, menu),
     );
 
     expect(calls).toBe(1);

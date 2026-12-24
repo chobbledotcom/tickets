@@ -1,11 +1,7 @@
 import { pageRows, readPage } from "#db/fill-together.ts";
-import { groupListings } from "#db/groups/table.ts";
-import { groups } from "#db/groups.ts";
-import { listingReadsNeedPrimary } from "#db/listings/records.ts";
+import { groupMembersNeedPrimary, groups } from "#db/groups.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-
-const memberPolicies = [groupListings.needsPrimary, listingReadsNeedPrimary];
 
 /** Hidden and inactive members can still have tickets at the door. */
 export const readGroupDoor = (groupId: number) => {
@@ -20,6 +16,6 @@ export const readGroupDoor = (groupId: number) => {
     .pick("name", "scanChecksInAllListings");
   return readPage({
     groups: pageRows(group, groups.needsPrimary),
-    members: pageRows(members, () => memberPolicies.some((check) => check())),
+    members: pageRows(members, groupMembersNeedPrimary),
   });
 };

@@ -42,7 +42,7 @@ const readOptionalHelper = async (
   }
 };
 
-export const readModel = async (
+export const loadTlaModule = async (
   declaration: VerificationModule,
   read: (path: string) => Promise<string>,
 ): Promise<ModuleRun> => {

@@ -6,7 +6,6 @@
  * what is under test.
  */
 
-import { settings } from "#db/settings.ts";
 import {
   openAdminPage,
   organiserReads,
@@ -15,7 +14,7 @@ import {
 import { copyFrom } from "#test/specs/support/copy.ts";
 import type { ActOnTheStory, TicketsWorld } from "#test/specs/support/world.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { settingsAsStored } from "#test-utils/settings.ts";
+import { seedEmailSettings } from "#test-utils/settings.ts";
 
 const MESSAGES_PATH = "/admin/settings/emails";
 
@@ -44,33 +43,14 @@ export const KEY_ALREADY_GIVEN = "re_key_from_earlier";
 /** The owner opens the Messages settings and keeps what the page said. */
 export const ownerOpensMessagesSettings = organiserReads(MESSAGES_PATH);
 
-/** What the site is set to send with right now, read out of the store rather
- * than off the page, because a saved key is never rendered back. */
-export const howTheSiteSends = async (): Promise<{
-  apiKey: string;
-  from: string;
-  provider: string;
-}> => {
-  await settingsAsStored();
-  return {
-    apiKey: settings.email.apiKey,
-    from: settings.email.fromAddress,
-    provider: settings.email.provider,
-  };
-};
-
 /** A provider already connected, as the setup for a story about something
  * else. Written through the settings store rather than the form, so the one
  * send under test is the one the story names. */
-export const siteAlreadySendsThrough = async (
+export const siteAlreadySendsThrough = (
   provider: string,
   from: string,
-): Promise<void> => {
-  await settings.update.email.provider(provider);
-  await settings.update.email.apiKey(KEY_ALREADY_GIVEN);
-  await settings.update.email.fromAddress(from);
-  settings.invalidateCache();
-};
+): Promise<void> =>
+  seedEmailSettings({ apiKey: KEY_ALREADY_GIVEN, from, provider });
 
 /** The owner's own address on file, which is where a test email goes. */
 export const ownerHasABusinessEmail = async (): Promise<void> => {
@@ -78,7 +58,6 @@ export const ownerHasABusinessEmail = async (): Promise<void> => {
     "#db/settings/business-email.ts"
   );
   await updateBusinessEmail(BUSINESS_EMAIL);
-  settings.invalidateCache();
 };
 
 /** The owner fills the connection form in and saves it, through the form the

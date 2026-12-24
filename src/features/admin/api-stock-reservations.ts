@@ -10,11 +10,7 @@ import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import { type CamelCased, camelCaseKeys } from "#shared/column-names.ts";
-import {
-  apiFaultText,
-  readParam,
-  requiredSingle,
-} from "#shared/param-faults.ts";
+import { readApiParams, requiredSingle } from "#shared/param-faults.ts";
 import {
   answerParsed,
   apiBodyRoute,
@@ -38,17 +34,24 @@ const wireReview = serializeWire(review.responseSchema);
 const wireChange = serializeWire(reserve.responseSchema);
 const wireHandover = serializeWire(handover.responseSchema);
 const wireConflict = serializeWire(reserve.conflictSchema);
-const customer = requiredSingle(
-  PositiveIntSchema,
-  "must be a positive whole number",
-);
+const parseReservationQuery = readApiParams({
+  attendee_id: requiredSingle(
+    PositiveIntSchema,
+    "must be a positive whole number",
+  ),
+});
 
-export const listBookingReservations = async (request: Request) => {
+export const listBookingReservations = (request: Request) => {
   const params = new URL(request.url).searchParams;
-  const attendee = readParam(params, "attendee_id", customer);
-  if (!attendee.ok) return apiErrorResponse(apiFaultText(attendee.error));
-  if (params.size !== 1) return apiErrorResponse("Only attendee_id is allowed");
-  return jsonResponse(wireList(await listReservations(attendee.value)));
+  return answerParsed(
+    parseReservationQuery(params),
+    async ({ attendee_id }) => {
+      if (params.size !== 1) {
+        return apiErrorResponse("Only attendee_id is allowed");
+      }
+      return jsonResponse(wireList(await listReservations(attendee_id)));
+    },
+  );
 };
 
 const post = apiBodyRoute(recordJsonPolicy("attendeeStock"));

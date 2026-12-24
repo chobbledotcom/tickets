@@ -9,7 +9,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
-import { createSession } from "#db/sessions.ts";
 import { sql } from "#db/sql.ts";
 import {
   getAuthenticatedApiKey,
@@ -19,6 +18,7 @@ import { getSessionCookieName } from "#shared/cookies.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+import { createSessionWithoutKey } from "#test-utils/role-sessions.ts";
 import {
   createTestApiKeyToken,
   getTestSession,
@@ -56,7 +56,7 @@ describeWithEnv("who is calling, kept for the request", { db: true }, () => {
         null,
       );
 
-      await createSession(token, "csrf", Date.now() + 60_000, null, 1);
+      await createSessionWithoutKey(token, "csrf", Date.now() + 60_000);
 
       expect(await getAuthenticatedSession(requestWith(cookieFor(token)))).toBe(
         null,
@@ -96,7 +96,7 @@ describeWithEnv("a session that cannot be honoured", { db: true }, () => {
 
   it("is refused when it has run out", async () => {
     const token = "expired-token";
-    await createSession(token, "csrf", Date.now() - 1000, null, 1);
+    await createSessionWithoutKey(token, "csrf", Date.now() - 1000);
 
     await withRequestContext(async () => {
       expect(await getAuthenticatedSession(requestWith(cookieFor(token)))).toBe(
@@ -107,7 +107,7 @@ describeWithEnv("a session that cannot be honoured", { db: true }, () => {
 
   it("is refused, and reported, when its user is gone", async () => {
     const token = "orphan-token";
-    await createSession(token, "csrf", Date.now() + 60_000, null, 1);
+    await createSessionWithoutKey(token, "csrf", Date.now() + 60_000);
     await execute(sql`DELETE FROM users WHERE id = 1`);
 
     await withRequestContext(async () => {

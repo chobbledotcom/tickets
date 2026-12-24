@@ -15,7 +15,11 @@ import {
 } from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
-import type { QuestionWithAnswers } from "#db/question-types.ts";
+import type {
+  Answer,
+  QuestionWithAnswers,
+  QuestionWithAnswerTotals,
+} from "#db/question-types.ts";
 import { readRows } from "#db/read.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
@@ -36,7 +40,7 @@ import {
   when,
 } from "#db/select/expression.ts";
 import { from, via } from "#db/select/query.ts";
-import type { Node, NodeOf, Out, Query } from "#db/select/shape.ts";
+import type { Node, NodeOf, Out, Query, Selection } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { filter, map, mapNotNullish } from "#fp";
@@ -91,6 +95,13 @@ const joinedColumns = (question: QuestionNode) => ({
 /** One question and one of its answers. */
 type JoinedRow = Out<ReturnType<typeof joinedColumns>>;
 
+const joinedColumnsWithTotals = (question: QuestionNode) => ({
+  ...joinedColumns(question),
+  a_times_selected: question.answer.timesSelected,
+});
+
+type JoinedRowWithTotals = Out<ReturnType<typeof joinedColumnsWithTotals>>;
+
 /** The question asks every listing. */
 const asksEveryListing = (question: Node<"questions">): Expr<boolean> =>
   equal(question.assignAll, literal(1));
@@ -144,43 +155,49 @@ export const loadQuestionList = async () => {
   });
 };
 
-const joinedRowsOf = (read: QuestionRead) =>
-  read.orderBy(inQuestionOrder).select(joinedColumns);
+const joinedRowsWith =
+  <Columns extends Selection>(select: (question: QuestionNode) => Columns) =>
+  (read: QuestionRead) =>
+    read.orderBy(inQuestionOrder).select(select);
 
-/** Group flat joined rows into QuestionWithAnswers[], preserving row order.
- * The first row of each question group carries the question's fields. Every
- * row with an answer id adds an answer, in row order. */
-const groupJoinedRows = (rows: JoinedRow[]): QuestionWithAnswers[] =>
-  mapGroupedRows(
-    rows,
-    (row) => row.q_id,
-    (id, first, groupRows) => ({
-      answerLevel: first.q_answer_level,
-      answers: groupRows.flatMap((row) =>
-        row.a_id === null
-          ? []
-          : [
-              {
-                active: requireValue(row.a_active, "Answer row missing active"),
-                id: row.a_id,
-                questionId: requireValue(
-                  row.a_question_id,
-                  "Answer row missing questionId",
-                ),
-                sortOrder: requireValue(
-                  row.a_sort_order,
-                  "Answer row missing sortOrder",
-                ),
-                text: requireValue(row.a_text, "Answer row missing text"),
-              },
-            ],
-      ),
-      assignAll: first.q_assign_all,
-      displayType: first.q_display_type,
-      id,
-      text: first.q_text,
-    }),
-  );
+const joinedRowsOf = joinedRowsWith(joinedColumns);
+const joinedRowsWithTotalsOf = joinedRowsWith(joinedColumnsWithTotals);
+
+const answerFrom = (row: JoinedRow, id: number): Answer => ({
+  active: requireValue(row.a_active, "Answer row missing active"),
+  id,
+  questionId: requireValue(row.a_question_id, "Answer row missing questionId"),
+  sortOrder: requireValue(row.a_sort_order, "Answer row missing sortOrder"),
+  text: requireValue(row.a_text, "Answer row missing text"),
+});
+
+/** A question can have no answers. Keep the question and the answer order. */
+const groupRowsWith =
+  <Row extends JoinedRow, Option extends Answer>(
+    toAnswer: (row: Row, id: number) => Option,
+  ) =>
+  (rows: Row[]) =>
+    mapGroupedRows(
+      rows,
+      (row) => row.q_id,
+      (id, first, groupRows) => ({
+        answerLevel: first.q_answer_level,
+        answers: groupRows.flatMap((row) =>
+          row.a_id === null ? [] : [toAnswer(row, row.a_id)],
+        ),
+        assignAll: first.q_assign_all,
+        displayType: first.q_display_type,
+        id,
+        text: first.q_text,
+      }),
+    );
+
+const groupJoinedRows = groupRowsWith(answerFrom);
+
+const groupWithTotals = groupRowsWith((row: JoinedRowWithTotals, id) => ({
+  ...answerFrom(row, id),
+  timesSelected: requireValue(row.a_times_selected, "Answer row missing total"),
+}));
 
 /** Keep only questions that have at least one answer */
 const withAnswers = filter(
@@ -193,6 +210,13 @@ export const questionOptionsPart = () =>
   projectPageRows(joinedRowsOf(questionsWithAnswers()), groupJoinedRows);
 
 export const getAllQuestionsWithAnswers = () => readPart(questionOptionsPart());
+
+export const getAllQuestionsWithAnswerTotals = async (): Promise<
+  QuestionWithAnswerTotals[]
+> => {
+  const read = joinedRowsWithTotalsOf(questionsWithAnswers());
+  return groupWithTotals(await readRows(read));
+};
 
 const questionsOnListing = (listingId: number) =>
   questionsWithAnswers()
@@ -315,16 +339,22 @@ export const assignedQuestionsPart = (listingIds: number[]) =>
 export const getQuestionsWithListingIds = (listingIds: number[]) =>
   readPart(assignedQuestionsPart(listingIds));
 
-/** Get question with answers by ID. A write sequence creates a question and
- *  then its first answer. The primary version cannot miss the row that the
- *  create just made. */
+const questionWithId = (id: number) =>
+  questionsWithAnswers().where((question) => equal(question.id, id));
+
+/** Read one question with its answer choices for an HTML page. */
+export const getQuestionWithAnswers = async (
+  id: number,
+): Promise<QuestionWithAnswers | null> => {
+  const rows = await readRows(joinedRowsOf(questionWithId(id)));
+  return groupJoinedRows(rows)[0] ?? null;
+};
+
+/** The admin API reads totals with the answer rows, also after a write. */
 export const {
-  onPrimary: getQuestionWithAnswersOnPrimary,
-  onReplica: getQuestionWithAnswers,
+  onPrimary: getQuestionWithAnswerTotalsOnPrimary,
+  onReplica: getQuestionWithAnswerTotals,
 } = onReplicaAndPrimary(
-  (id: number) =>
-    joinedRowsOf(
-      questionsWithAnswers().where((question) => equal(question.id, id)),
-    ),
-  (rows): QuestionWithAnswers | null => groupJoinedRows(rows)[0] ?? null,
+  (id: number) => joinedRowsWithTotalsOf(questionWithId(id)),
+  (rows): QuestionWithAnswerTotals | null => groupWithTotals(rows)[0] ?? null,
 );

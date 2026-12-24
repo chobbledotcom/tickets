@@ -12,7 +12,7 @@ import {
   type AggregateValues,
   aggregateRepairs,
 } from "#db/common-schema.ts";
-import { projectPageRows, readPart } from "#db/fill-together.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
 import { valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -43,10 +43,7 @@ export const answerAggregates = aggregateRepairs(tables.answers, {
   timesSelected: selectionCount(sql`answers.id`),
 });
 
-/** The stored selection total (times_selected) for every answer of the given
- * questions, keyed by answer id. Reads the trigger-maintained column directly
- * rather than scanning attendee_answers. One query covers a question list, so
- * the admin API answers each answer's total without a read per question. */
+/** The stored selection total for each answer on the question detail page. */
 export const answerSelectionTotalsPart = (questionIds: number[]) =>
   projectPageRows(
     questionIds.length
@@ -56,9 +53,6 @@ export const answerSelectionTotalsPart = (questionIds: number[]) =>
       : null,
     (rows) => fieldById("timesSelected")(rows),
   );
-
-export const getAnswerSelectionTotals = (questionIds: number[]) =>
-  readPart(answerSelectionTotalsPart(questionIds));
 
 const selectionTotals = (answer: Node<"answers">) => ({
   current: answer.timesSelected,

@@ -241,6 +241,20 @@ describeWithEnv(
         (await room.api.get(`${INSPECT_API}?kind=stock_item&id=0`)).status,
       ).toBe(400);
       expect(
+        await room.api.get(
+          `${INSPECT_API}?kind=stock_item&kind=stock_location&id=1`,
+        ),
+      ).toMatchObject({
+        body: { error: "kind must appear once" },
+        status: 400,
+      });
+      expect(
+        await room.api.get(`${INSPECT_API}?kind=stock_item&id=1&id=2`),
+      ).toMatchObject({
+        body: { error: "id must appear once" },
+        status: 400,
+      });
+      expect(
         (await room.api.get(`${INSPECT_API}?kind=stock_item&id=99999`)).status,
       ).toBe(404);
       expect(

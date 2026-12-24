@@ -30,6 +30,7 @@ import { recordSettingsLoaded } from "#db/settings-audit.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import type { PlaintextSettingKey } from "#shared/settings/registry.ts";
 import type { EncryptedUpdateFn } from "#shared/wallets/wallet-settings-types.ts";
 
 /** One settings (key, value) pair. */
@@ -49,21 +50,26 @@ const afterSettingChange = async (sync: () => void): Promise<void> => {
 };
 
 /** Mirror a committed setting and keep later reads on this request in memory. */
-export const syncStoredSetting = (key: string, value: string | null): void => {
-  recordSettingsLoaded([key]);
-  mergeCacheEntries([[key, value]]);
+export const syncStoredSettings = (
+  values: readonly (readonly [key: string, value: string | null])[],
+): void => {
+  recordSettingsLoaded(values.map(([key]) => key));
+  mergeCacheEntries(values);
 };
+
+export const syncStoredSetting = (key: string, value: string | null): void =>
+  syncStoredSettings([[key, value]]);
 
 /** Mirror a setting value already written by a specialised database statement
  * into this isolate's cache, then notify other isolates. */
 export const syncWrittenSetting = (key: string, value: string): Promise<void> =>
   afterSettingChange(() => syncStoredSetting(key, value));
 
-/** Publish a committed settings write: mirror the value into this isolate's
- * cache and the encrypted snapshot. For a write whose transaction already
- * bumped the stored version. */
+/** Publish a committed plaintext settings write: mirror the value into this
+ * isolate's cache and snapshot. For a write whose transaction already bumped
+ * the stored version. */
 export const publishStoredSetting = (
-  key: StringSettingKey,
+  key: PlaintextSettingKey,
   value: string,
 ): void => {
   syncStoredSetting(key, value);
@@ -84,20 +90,13 @@ const settingsBatchStatements = (values: SettingsBatch): SqlStatement[] => [
   settingsVersionIncrement(),
 ];
 
-/** Mirror a batch of committed settings writes into the in-memory cache.
- *  Shared by every batch write path. */
-const syncWrittenBatch = (values: SettingsBatch): void => {
-  recordSettingsLoaded(values.map(([key]) => key));
-  mergeCacheEntries(values);
-};
-
 /** Persist several related settings in one transaction and one version bump. */
 export const writeRawBatch = async (values: SettingsBatch): Promise<void> => {
   if (values.length === 0) {
     throw new Error("Cannot write an empty settings batch");
   }
   await executeBatchWithoutCacheInvalidation(settingsBatchStatements(values));
-  syncWrittenBatch(values);
+  syncStoredSettings(values);
 };
 
 /** Delete a setting from the DB, drop it from the raw cache, and bump the

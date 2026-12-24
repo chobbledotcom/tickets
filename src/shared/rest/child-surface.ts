@@ -103,6 +103,9 @@ export const recordChild = <
       policy,
     );
 
+  const childNotFound = (): Response =>
+    apiErrorResponse(`${config.childLabel} not found`, 404);
+
   const withChild =
     (
       run: (
@@ -116,9 +119,7 @@ export const recordChild = <
           parent,
           params[childParam] as number,
         );
-        return child
-          ? run(parent, child, session, body)
-          : apiErrorResponse(`${config.childLabel} not found`, 404);
+        return child ? run(parent, child, session, body) : childNotFound();
       });
 
   return (respond) => ({
@@ -136,7 +137,9 @@ export const recordChild = <
         config.confirmLabel,
       );
       if (error) return apiErrorResponse(error);
-      await config.remove(parent, child);
+      if ((await config.remove(parent, child)) === false) {
+        return childNotFound();
+      }
       return jsonResponse({ status: "ok" });
     }),
     update: withChild((parent, child, session, rawBody) =>

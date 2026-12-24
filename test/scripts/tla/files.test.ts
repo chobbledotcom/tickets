@@ -8,7 +8,12 @@ describe("maintained TLA source selection", () => {
   it("keeps nested models and helpers and removes overlapping selections", async () => {
     using dir = tempDir();
     await Deno.mkdir(join(dir.path, "nested"));
-    for (const file of ["Model.tla", "nested/Helper.tla", "notes.md"]) {
+    for (const file of [
+      "Model.tla",
+      "nested/Helper.tla",
+      "nested/Stale.model",
+      "notes.md",
+    ]) {
       await Deno.writeTextFile(join(dir.path, file), "source");
     }
     expect(
@@ -16,6 +21,11 @@ describe("maintained TLA source selection", () => {
     ).toEqual([
       resolve(dir.path, "Model.tla"),
       resolve(dir.path, "nested/Helper.tla"),
+    ]);
+    expect(await collectTlaSources([dir.path], true)).toEqual([
+      resolve(dir.path, "Model.tla"),
+      resolve(dir.path, "nested/Helper.tla"),
+      resolve(dir.path, "nested/Stale.model"),
     ]);
   });
 

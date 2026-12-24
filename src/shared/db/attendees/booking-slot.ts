@@ -13,7 +13,7 @@
  */
 
 import * as v from "valibot";
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import type { ListingAttendeeRow, ListingBooking } from "#db/attendee-types.ts";
 import { seenBefore } from "#shared/seen-before.ts";
 import { isUtcInstantOfRealDay } from "#shared/validation/date-string.ts";
 import {
@@ -90,12 +90,10 @@ export const parseBookingSlotKey = (key: string): ParsedBookingSlot | null => {
  * unique index rejects such a pair. Shared by the create and edit paths so
  * the slot identity is defined once. */
 export const hasDuplicateBookingSlot = (
-  lines: readonly {
-    listingId: number;
-    date?: string | null | undefined;
-    parentListingId?: number | undefined;
-    packageGroupId?: number | undefined;
-  }[],
+  lines: readonly Pick<
+    ListingBooking,
+    "date" | "listingId" | "packageGroupId" | "parentListingId"
+  >[],
 ): boolean => {
   const alreadySeen = seenBefore();
   for (const line of lines) {

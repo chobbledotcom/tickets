@@ -35,11 +35,12 @@ const assertContextRefusal = async (path: string) => {
 };
 
 describe("declared TLA source context", () => {
-  it("accepts declared TS, TSX and TLA paths from the approved roots", () => {
+  it("accepts declared source and top-level English model paths", () => {
     for (const path of [
       "src/shared/sample.ts",
       "src/ui/sample.tsx",
       "verification/Sample.tla",
+      "verification/Sample.model",
     ]) {
       expect(approvedContextPath(path)).toBe(path);
     }
@@ -55,6 +56,8 @@ describe("declared TLA source context", () => {
       "src/.private/file.ts",
       "src/file.sqlite",
       "src/file.json",
+      "src/private.model",
+      "verification/other/file.model",
       "scripts/file.js",
       "test/file.ts",
       "verification\\file.tla",
@@ -64,7 +67,10 @@ describe("declared TLA source context", () => {
   });
 
   it("refuses forbidden context before attempting filesystem access", async () => {
+    using stats = spy(Deno, "lstat");
+    using reads = spy(Deno, "readTextFile");
     for (const path of [
+      "test/scripts/grade-code/tla-support.ts",
       "/unavailable/private-source.ts",
       "../private-source.ts",
       ".env",
@@ -76,10 +82,12 @@ describe("declared TLA source context", () => {
         `Forbidden TLA review context: ${path}`,
       );
     }
+    assertSpyCalls(stats, 0);
+    assertSpyCalls(reads, 0);
   });
 
   it("preserves maintained model, helper and production context as complete one-based source evidence", async () => {
-    const file = "verification/VatLedger.tla";
+    const file = "verification/SealedOrder.tla";
     const deps = denoCliDeps().grade;
     const content = await deps.readFile(file);
     const facts = await extractTla(deps, file, content);
@@ -97,7 +105,7 @@ describe("declared TLA source context", () => {
       );
       expect(source.lines.map((line) => line.text).join("\n")).toBe(original);
     }
-    expect(facts.source.moduleName).toBe("VatLedger");
+    expect(facts.source.moduleName).toBe("SealedOrder");
     expect(facts.kind).toBe("tla-model");
   });
 
@@ -107,7 +115,7 @@ describe("declared TLA source context", () => {
 
   it("refuses context that has become a directory before reading or paying for it", async () => {
     using dir = tempDir();
-    const path = "scripts/verify-models/vat.ts";
+    const path = "scripts/verify-models/sealed-order.ts";
     const lstat = Deno.lstat;
     // Redirect only this source's metadata to an isolated real directory.
     using _lstat = stub(Deno, "lstat", (candidate) =>
