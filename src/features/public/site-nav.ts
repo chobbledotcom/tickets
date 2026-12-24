@@ -10,9 +10,8 @@
  */
 
 import { getAllCategories } from "#db/categories.ts";
-import { cachedPart, type PagePart } from "#db/fill-together.ts";
-import { groups } from "#db/groups.ts";
-import { getListingsWithCountsByIds } from "#db/listings/records.ts";
+import { cachedPart, knownPart, type PagePart } from "#db/fill-together.ts";
+import { getGroupsInOrder } from "#db/groups.ts";
 import { rootCategories, rootPages } from "#db/nav-roots.ts";
 import { hasNewsPosts, newsExistenceRead } from "#db/news-posts.ts";
 import { publicPageCache } from "#db/public-page-reads.ts";
@@ -20,7 +19,7 @@ import { hasReviews, reviewsExistenceRead } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { allPageItemsRead } from "#db/site-page-items.ts";
 import { sitePagesNavRead } from "#db/site-pages.ts";
-import { compact, filter, map, pipe, unique } from "#fp";
+import { filter, map, pipe, unique } from "#fp";
 import {
   categoryAncestorIds,
   categoryChildren,
@@ -55,8 +54,7 @@ import {
   type PublicNavProps,
 } from "#templates/public/shared.tsx";
 import type { Category, SitePageItem, SitePageItemType } from "#types";
-import { classifyForDiscovery } from "./discovery.ts";
-import { loadBookableGroupIds } from "./group-liveness.ts";
+import { loadCatalog, selectedCatalog } from "./group-liveness.ts";
 import type { TicketSharedContext } from "./types.ts";
 
 /** The distinct item ids of one leaf type among the loaded edges. */
@@ -88,43 +86,23 @@ const leafTargetEntry = (
 const resolveTargets = async (
   items: readonly SitePageItem[],
 ): Promise<TargetMap> => {
+  if (items.length === 0) return new Map();
   const listingIds = leafIds(items, "listing");
   const groupIds = leafIds(items, "group");
-  const [referencedRows, allGroups] = await Promise.all([
-    getListingsWithCountsByIds(listingIds),
-    // No group leaf renders, no group row is read: the all-groups read exists
-    // only to answer the group leaves' liveness.
-    groupIds.length > 0 ? groups.getAll() : Promise.resolve([]),
-  ]);
-  const referenced = compact(referencedRows);
-  const referencedGroups = allGroups.filter((group) =>
-    groupIds.includes(group.id),
+  const referencedGroups = await getGroupsInOrder(groupIds);
+  const rows = await selectedCatalog(referencedGroups, listingIds);
+  const { classification, groups } = await loadCatalog(
+    rows,
+    knownPart(null),
+    "linked",
   );
-  // A referenced listing is live iff its own booking page serves. It must be
-  // active, not a renewal tier, have a standalone public page, and not be a
-  // parent projected sold out. One classification over the referenced listings
-  // serves the whole set. It loads each parent's children itself, so the
-  // sold-out projection is complete.
-  const { nonStandaloneChildIds, soldOutParentIds } =
-    referenced.length > 0
-      ? await classifyForDiscovery(referenced)
-      : {
-          nonStandaloneChildIds: new Set<number>(),
-          soldOutParentIds: new Set<number>(),
-        };
   const bookableLeaf = isStandaloneBookable(
-    nonStandaloneChildIds,
-    soldOutParentIds,
+    classification.nonStandaloneChildIds,
+    classification.soldOutParentIds,
   );
-  // A group is live iff its /ticket/<group> page serves via the shared
-  // groupBookable gate. A regular group needs one standalone-bookable visible
-  // member, and a package needs the whole bundle to fit. This matches what the
-  // /listings group card and group QR advertise, so the nav cannot link to a
-  // dead page. Members and package booking facts are loaded in batches, so a
-  // page with many group leaves does not add one query per group.
-  const bookableGroupIds = await loadBookableGroupIds(referencedGroups);
+  const bookableGroupIds = new Set(groups.map(({ group }) => group.id));
   return new Map([
-    ...referenced.map((listing) =>
+    ...rows.listings.map((listing) =>
       leafTargetEntry(
         "listing",
         listing,

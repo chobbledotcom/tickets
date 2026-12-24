@@ -58,6 +58,12 @@ export const countVisits = () => {
   };
 };
 
+/** A batch can still fetch and decrypt the same full listing twice. */
+export const expectOneListingRead = (seen: readonly string[]) =>
+  expect(
+    seen.join(" ").match(/listing\.booked_quantity AS attendeeCount/g),
+  ).toHaveLength(1);
+
 /** Include transactions on live routes. A batch counts as one call. */
 export const expectWarmPage = async (
   path: string,

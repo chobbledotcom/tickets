@@ -5,25 +5,24 @@
 import { getCategoryBySlug, getCategoryLinkIds } from "#db/categories.ts";
 import { knownPart } from "#db/fill-together.ts";
 import { getGroupsInOrder } from "#db/groups.ts";
-import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { compact } from "#fp";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { defineRoutes, type TypedRouteHandler } from "#routes/router.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { categoryPage } from "#templates/public/category-page.tsx";
-import { loadCatalog } from "./group-liveness.ts";
+import { loadCatalog, selectedCatalog } from "./group-liveness.ts";
 import { loadCatalogPageCards } from "./public-listing-cards.ts";
 
 const loadCategoryCandidates = async (categoryId: number) => {
   const { groupIds, listingIds } = await getCategoryLinkIds(categoryId);
-  const [rows, candidates] = await Promise.all([
-    getListingsWithCountsByIds(listingIds),
-    getGroupsInOrder(groupIds),
-  ]);
-  return { candidates, listings: compact(rows).filter(isPublicListing) };
+  const groups = await getGroupsInOrder(groupIds);
+  const rows = await selectedCatalog(
+    groups.filter((group) => !group.hidden),
+    listingIds,
+  );
+  return { ...rows, listings: rows.listings.filter(isPublicListing) };
 };
 
 /** The API needs no menu, attributes or calendar for its category rows. */

@@ -24,7 +24,7 @@ export const withGuardedListing = (
     const { childrenByParent, classification, holidays, stock } =
       await loadDiscovery(
         [listing],
-        view === "detail" ? { includeDailyTotals: false } : undefined,
+        view === "detail" ? "displayed" : "linked",
       );
     if (classification.nonStandaloneChildIds.has(listing.id)) {
       return apiError(LISTING_NOT_FOUND, 404);

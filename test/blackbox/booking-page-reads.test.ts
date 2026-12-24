@@ -21,6 +21,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { expectWarmPage } from "#test-utils/public/page-reads.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import {
   createOptionalAddOn,
   createSave10Promo,
@@ -80,6 +81,28 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
     await createSave10Promo();
     const page = await warmBookingPage(listing.slug);
     expectIncludesAll(page, ["Access needs", "Programme", 'name="promoCode"']);
+  });
+
+  it("checks a group QR in five calls and a package QR in six", async () => {
+    const { api } = await openShop();
+    const group = await createGroup(api, { name: "Club" });
+    const pack = await createGroup(api, { is_package: true, name: "Pass" });
+    await addListing(api, {
+      group_ids: [group.id, pack.id],
+      max_attendees: 10,
+      name: "Visit",
+    });
+    const buyer = createApp(inProcess);
+    for (const [target, limit] of [
+      [group, 5],
+      [pack, 6],
+    ] as const) {
+      const read = () => buyer.get(`/ticket/${target.slug}/qr`);
+      const { calls, result } = await measureWarmRequest(read, read);
+      expect(result.status).toBe(200);
+      expect(result.html).toContain("<svg");
+      expect(calls).toBeLessThanOrEqual(limit);
+    }
   });
 
   it("keeps hidden members off a regular group page in six calls", async () => {

@@ -239,6 +239,9 @@ export const getAllListings = (): Promise<ListingWithCount[]> =>
   listingsCache.getAll();
 /* jscpd:ignore-end */
 
+/** The catalogue can reuse members from this request, not a previous visit. */
+export const listingSnapshot = () => listingsCache.snapshot();
+
 /** Read every listing keyed by id. */
 export const getListingsById = async (): Promise<
   Map<number, ListingWithCount>

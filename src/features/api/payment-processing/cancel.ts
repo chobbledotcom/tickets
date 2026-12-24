@@ -7,16 +7,12 @@
  */
 
 import { bookedPathGroupIds, lineGroupIds } from "#booking/signed-metadata.ts";
-import { getPackageDisplaysByIds } from "#db/groups/package-display.ts";
-import { getGroupById } from "#db/groups.ts";
+import { getGroupsInOrder } from "#db/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import { extractIntent } from "#routes/api/payment-processing/metadata.ts";
 import { paymentErrorResponse } from "#routes/payment-response.ts";
-import {
-  getVisibleGroupMembers,
-  groupBookable,
-} from "#routes/public/group-liveness.ts";
+import { bookableGroups } from "#routes/public/group-liveness.ts";
 import { lacksStandalonePublicPage } from "#routes/public/page-listings.ts";
 import { publicPageResponse } from "#routes/response.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
@@ -28,8 +24,7 @@ import { paymentCancelPage } from "#templates/payment.tsx";
 /** The retry link for a cancelled checkout. Returns null whenever the target
  * page no longer serves, so a "Try again" link never dead-ends. A listing can
  * lose its own page mid-checkout, a bundle can cease to be bookable, and a
- * group can stop being a package. The gate is {@link groupBookable}, the same
- * one `/ticket/<group>` applies, so the link matches what that page renders. */
+ * group can stop being a package. */
 const retryHrefFor = async (
   intent: BookingIntent,
   listing: { id: number; slug: string },
@@ -40,17 +35,10 @@ const retryHrefFor = async (
     (await lacksStandalonePublicPage(listing.id))
       ? null
       : `/ticket/${listing.slug}`;
-  const groupIds = lineGroupIds(intent.items);
-  for (const groupId of groupIds) {
-    const group = await getGroupById(groupId);
-    // Only a group that is STILL a package serves as the bundle's retry. A
-    // package converted to a regular group no longer sells the bundle, so its
-    // page offers the wrong thing.
-    const bundleServes =
-      group?.isPackage === true &&
-      (await groupBookable(group, await getVisibleGroupMembers(group)));
-    if (bundleServes) return `/ticket/${group.slug}`;
-  }
+  const groups = await getGroupsInOrder([...lineGroupIds(intent.items)]);
+  const packages = groups.filter((group) => group.isPackage);
+  const [retry] = await bookableGroups(packages);
+  if (retry) return `/ticket/${retry.slug}`;
   // Falling back to the member's own page needs a purchase that named it: a
   // standalone path, or a package that showed its listings. A concealed or
   // unresolved package is no evidence of permission.
@@ -59,8 +47,11 @@ const retryHrefFor = async (
     intent.allocations ?? [],
     listing.id,
   );
-  const displays = await getPackageDisplaysByIds(
-    disclosureGroupIds.filter((groupId) => groupId !== 0),
+  const displays = new Map(
+    packages.map((group) => [
+      group.id,
+      { hideListings: group.hidePackageListings },
+    ]),
   );
   if (!hasNamedBookingPath(displays, disclosureGroupIds)) return null;
   return standaloneHref();

@@ -19,6 +19,8 @@ import { requestCache } from "#shared/request-cache.ts";
 /** Reads over a keyed entity cache. */
 export type KeyedCache<T> = CacheReadPolicy & {
   getAll: () => Promise<T[]>;
+  /** A fresh snapshot comes from this request, not the shared cache. */
+  snapshot: () => { rows: Promise<T[]>; fresh: boolean };
   getById: (id: number) => Promise<T | null>;
   getByIds: (ids: number[]) => Promise<(T | null)[]>;
   getByKey: (key: string) => Promise<T | null>;
@@ -93,13 +95,14 @@ const keyedRows = <T>(
   };
 
   const pageRows = page ? requestCache(loadFull) : null;
-  const getAll = (): Promise<T[]> => {
+  const snapshot = () => {
     const full = getFull();
     if (full && now() - full.loadedAt < ttlMs) {
-      return Promise.resolve(full.ordered);
+      return { fresh: pageRows !== null, rows: Promise.resolve(full.ordered) };
     }
-    return pageRows ? pageRows.getAll() : loadFull();
+    return { fresh: true, rows: pageRows ? pageRows.getAll() : loadFull() };
   };
+  const getAll = () => snapshot().rows;
 
   const resolveMany = async <Key>(
     keys: Key[],
@@ -145,6 +148,7 @@ const keyedRows = <T>(
       setFull(null);
     },
     size: () => byId.size(),
+    snapshot,
   };
 };
 
@@ -173,5 +177,6 @@ export const createKeyedCache = <T>(
     },
     needsPrimary: primaryRefill.needsPrimary,
     size: () => rows.current().size(),
+    snapshot: () => rows.current().snapshot(),
   };
 };

@@ -1,28 +1,11 @@
 import { listingAttributes } from "#db/attributes.ts";
 import { combinePageParts, knownPart } from "#db/fill-together.ts";
 import { activeHolidaysPart } from "#db/holidays.ts";
-import { getAllListings } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sortGroups } from "#shared/catalog-order.ts";
-import { isPublicListing } from "#shared/listing-visibility.ts";
 import { sortListings } from "#shared/sort-listings.ts";
-import {
-  type CatalogRows,
-  catalogGroups,
-  loadCatalog,
-} from "./group-liveness.ts";
+import { loadCatalog, loadCatalogRows } from "./group-liveness.ts";
 import { pageLayout } from "./page-media.ts";
-
-/** The order gallery and the listings API omit regular groups. */
-export const loadCatalogRows = async (
-  scope: "all" | "packages",
-): Promise<CatalogRows> => {
-  const [all, candidates] = await Promise.all([
-    getAllListings(),
-    catalogGroups(scope),
-  ]);
-  return { candidates, listings: all.filter(isPublicListing) };
-};
 
 export const orderGalleryPart = (ids: number[]) =>
   combinePageParts(
@@ -55,7 +38,11 @@ export const loadPackageCatalog = async (order?: {
     groups: packages,
     orderRemaining,
     pricesByGroup,
-  } = await loadCatalog(rows, details, order?.date === null);
+  } = await loadCatalog(
+    rows,
+    details,
+    order?.date === null ? "order" : "displayed",
+  );
   return {
     capacity,
     classification,
