@@ -258,6 +258,10 @@ export type SelectedIds = readonly number[] | ValuesStatement<number>;
 /** In a positive IN filter, a null reference never selects a record. */
 export type IdFilter = SelectedIds | ValuesStatement<number | null>;
 
+/** The body of an `IN (...)`: bound ids or a query in the same batch. */
+export const idFilterSql = (ids: IdFilter): SqlStatement =>
+  "sql" in ids ? ids : sqlList(ids);
+
 export const idAmong = (column: Expr<number>, ids: number | IdFilter) => {
   if (typeof ids === "number") return equal(column, ids);
   return "sql" in ids

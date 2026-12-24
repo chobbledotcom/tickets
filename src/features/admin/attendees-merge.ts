@@ -6,19 +6,24 @@ import { logActivity } from "#db/activity-log.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import { decryptAttendeeOrNull, decryptPiiBlob } from "#db/attendees/pii.ts";
-import { getAttendeeRaw, mergeBookingsPart } from "#db/attendees/queries.ts";
+import {
+  getAttendeeRaw,
+  mergeBookingsByTokenPart,
+  mergeBookingsPart,
+} from "#db/attendees/queries.ts";
 import { mergeCustomerPart } from "#db/attendees/tokens.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
 import type { TxScope } from "#db/client.ts";
 import { syncAttendeeContactTokens } from "#db/contact-tokens.ts";
 import {
+  combinePageParts,
   knownPart,
   type PagePart,
   projectPart,
   readPage,
   readPart,
 } from "#db/fill-together.ts";
-import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
+import { orRefusal, paymentMovePart } from "#db/payment-admit-move.ts";
 import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { filter, map, mapNotNullish, pipe, unique } from "#fp";
 import { t } from "#i18n";
@@ -35,6 +40,8 @@ import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import {
   applyAttendeeMerge,
   buildAttendeeMergeDiff,
+  mergeDiffFromParts,
+  mergeDiffParts,
 } from "#shared/merge/attendee-merge.ts";
 import type {
   AttendeeMergeDecisionInput,
@@ -77,6 +84,33 @@ const mergeSourcePart = (token: string): PagePart<MergeSourceLookup | null> =>
 
 type MergeSummary = Awaited<ReturnType<typeof applyAttendeeMerge>>["summary"];
 
+const mergeDiffInput = (
+  target: Attendee,
+  source: MergeSourceLookup,
+  targetBookings: ListingAttendeeRow[],
+  sourceBookings: ListingAttendeeRow[],
+) => ({
+  sourceBookings,
+  sourceId: source.id,
+  sourcePii: pickContactInfo(source),
+  targetBookings,
+  targetId: target.id,
+  targetPii: pickContactInfo(target),
+});
+
+const mergeAssignedQuestions = (
+  targetBookings: ListingAttendeeRow[],
+  sourceBookings: ListingAttendeeRow[],
+) => {
+  const ids = unique(
+    [...targetBookings, ...sourceBookings].map((row) => row.listing_id),
+  );
+  return projectPart(
+    assignedQuestionsPart(ids),
+    (assigned) => assigned.questions,
+  );
+};
+
 const buildMergeDiffFor = (
   target: Attendee,
   source: MergeSourceLookup,
@@ -87,22 +121,11 @@ const buildMergeDiffFor = (
     targetBookings: ListingAttendeeRow[];
     sourceBookings: ListingAttendeeRow[];
   },
-): Promise<AttendeeMergeDiff> => {
-  const ids = unique(
-    [...targetBookings, ...sourceBookings].map((row) => row.listing_id),
+): Promise<AttendeeMergeDiff> =>
+  buildAttendeeMergeDiff(
+    mergeDiffInput(target, source, targetBookings, sourceBookings),
+    mergeAssignedQuestions(targetBookings, sourceBookings),
   );
-  return buildAttendeeMergeDiff(
-    {
-      sourceBookings,
-      sourceId: source.id,
-      sourcePii: pickContactInfo(source),
-      targetBookings,
-      targetId: target.id,
-      targetPii: pickContactInfo(target),
-    },
-    projectPart(assignedQuestionsPart(ids), (assigned) => assigned.questions),
-  );
-};
 
 /** Update target attendee PII based on merge decisions */
 const updateTargetPiiFromDecision = async (
@@ -386,14 +409,23 @@ const mergeHandler = createEntityHandler<AttendeeRouteParams, Attendee>(
   ),
 );
 
+const mergeSourceDataPart = (token: string) =>
+  combinePageParts(
+    {
+      bookings: mergeBookingsByTokenPart(token),
+      source: mergeSourcePart(token),
+    },
+    ({ bookings, source }) => ({ bookings, source }),
+  );
+
 export const mergePanelPart = (
   target: Attendee,
   existing: readonly ExistingLine[],
   token: string | null,
 ): PagePart<JSX.Element> => {
   if (!token) return knownPart(AttendeeMergePanel(target, null, null));
-  return projectPart(mergeSourcePart(token), (source) =>
-    mergePreview(target, existing, token, source),
+  return projectPart(mergeSourceDataPart(token), ({ bookings, source }) =>
+    mergePreview(target, existing, token, source, bookings),
   );
 };
 
@@ -402,6 +434,7 @@ const mergePreview = async (
   existing: readonly ExistingLine[],
   token: string,
   source: MergeSourceLookup | null,
+  sourceBookings: ListingAttendeeRow[],
 ) => {
   if (!source) {
     return AttendeeMergePanel(target, null, token, "Order token not found");
@@ -414,17 +447,20 @@ const mergePreview = async (
       "Cannot merge a customer with themselves",
     );
   }
-  const bookings = mergeBookingsPart(source.id);
-  const {
-    admission: { merge: admission },
-  } = await loadPaymentMoveSnapshot([target.id, source.id], bookings.reads);
+  const targetBookings = existing.map(({ booking }) => booking);
+  const input = mergeDiffInput(target, source, targetBookings, sourceBookings);
+  const { paymentMove, ...diffParts } = await readPage({
+    paymentMove: paymentMovePart([target.id, source.id]),
+    ...mergeDiffParts(
+      input,
+      mergeAssignedQuestions(targetBookings, sourceBookings),
+    ),
+  });
+  const admission = paymentMove.admission.merge;
   if (admission.kind === "blocked") {
     return AttendeeMergePanel(target, source, token, admission.reason);
   }
-  const diff = await buildMergeDiffFor(target, source, {
-    sourceBookings: bookings.rows(),
-    targetBookings: existing.map(({ booking }) => booking),
-  });
+  const diff = mergeDiffFromParts(input, diffParts);
   return AttendeeMergePanel(target, source, token, undefined, diff);
 };
 

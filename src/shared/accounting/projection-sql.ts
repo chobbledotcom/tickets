@@ -25,6 +25,7 @@ import {
   type Operand,
   or,
   orZero,
+  type ValuesStatement,
   valued,
   when,
 } from "#db/select/expression.ts";
@@ -278,6 +279,12 @@ export const accountsAmong =
   (type: Operand<string>, ids: readonly string[]): Accounts =>
   (role) =>
     sideAmong(role, type, ids);
+
+/** The accounts of `type` with an id from the subquery. */
+export const accountsInQuery =
+  (type: Operand<string>, ids: ValuesStatement<string>): Accounts =>
+  (role) =>
+    onSideWhere(role, type, (column) => inQuery(column, ids));
 
 /** Every account of `type`. */
 export const everyAccountOf =

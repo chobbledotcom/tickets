@@ -1,15 +1,23 @@
 import {
+  ATTENDEE,
+  BUSINESS_COST,
+  COST,
   isRowAccountType,
   isSingletonAccountType,
+  MODIFIER,
+  REVENUE,
   ROW_ACCOUNT_CONSTRUCTORS,
   SINGLETON_ACCOUNTS,
 } from "#accounting/accounts.ts";
-import { transfersByAccountPart } from "#accounting/queries.ts";
+import {
+  accountTransferAccountIds,
+  transfersByAccountPart,
+} from "#accounting/queries.ts";
 import { decrypt, ENCRYPTION_PREFIX } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
-import { projectPart, readPart } from "#db/fill-together.ts";
+import { combinePageParts, readPart } from "#db/fill-together.ts";
 import { mapParallel } from "#fp";
-import { loadLedgerNames } from "#routes/admin/ledger/names.ts";
+import { ledgerNamesForQueriesPart } from "#routes/admin/ledger/names.ts";
 import { pageTypeRefHtml } from "#routes/admin/ledger/route-helpers.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { statementFor } from "#shared/ledger/project.ts";
@@ -52,13 +60,23 @@ export const accountLedgerPart = (
   account: AccountRef,
   known: Partial<LedgerNames> = {},
 ) =>
-  projectPart(
-    transfersByAccountPart(account),
-    async (transfers): Promise<AccountLedgerData> => {
-      const [readable, names] = await Promise.all([
-        openMemos(transfers),
-        loadLedgerNames({ account, known, transfers }),
-      ]);
+  combinePageParts(
+    {
+      names: ledgerNamesForQueriesPart(
+        {
+          attendees: accountTransferAccountIds(account, [
+            ATTENDEE,
+            BUSINESS_COST,
+          ]),
+          listings: accountTransferAccountIds(account, [REVENUE, COST]),
+          modifiers: accountTransferAccountIds(account, [MODIFIER]),
+        },
+        known,
+      ),
+      transfers: transfersByAccountPart(account),
+    },
+    async ({ transfers, names }): Promise<AccountLedgerData> => {
+      const readable = await openMemos(transfers);
       return { account, lines: statementFor(account)(readable), names };
     },
   );

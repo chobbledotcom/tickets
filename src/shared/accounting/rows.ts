@@ -215,8 +215,9 @@ export const byColumnIn =
     // The column is a text or a number column, as `values` is.
     ledger.where((leg) => among(leg[column] as Expr<string | number>, values));
 
-const transferStatement = (read: LedgerRead): RowsStatement<TransferRow> =>
-  typedSql(read.columns(() => COLUMNS));
+export const transferStatement = (
+  read: LedgerRead,
+): RowsStatement<TransferRow> => typedSql(read.columns(() => COLUMNS));
 
 /** An empty scope needs no statement in the page batch. */
 export const transfersPart = (query: TransferRead) => {
