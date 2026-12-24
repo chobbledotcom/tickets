@@ -17,6 +17,7 @@ import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 
 const orderJs = (origin?: string): Promise<Response> =>
@@ -80,10 +81,10 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     });
     await createTestListing({ groupId: group.id, name: "Tent" });
 
-    const body = await (await orderJs()).text();
-    // The bundle is bookable via /ticket/<group>, so its slug rides in the
-    // packages map even though it's not a listing cart line.
-    expectIncludesAll(body, ['"packages"', '"camp-bundle"']);
+    const read = async () => (await orderJs()).text();
+    const { calls, result } = await measureWarmRequest(read, read);
+    expectIncludesAll(result, ['"packages"', '"camp-bundle"', '"Tent"']);
+    expect(calls).toBeLessThanOrEqual(4);
   });
 
   it("a hidden package's bundle is still bookable from the widget", async () => {

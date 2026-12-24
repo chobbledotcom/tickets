@@ -12,7 +12,7 @@ import {
 import { groupNamesPart } from "#db/groups.ts";
 import { listingReadsNeedPrimary } from "#db/listings/records.ts";
 import { LISTING_ORDER_SQL, LISTING_ROW } from "#db/listings/select.ts";
-import { readOneRow, readRows } from "#db/read.ts";
+import { readOneRow } from "#db/read.ts";
 import {
   and,
   type Expr,
@@ -199,25 +199,33 @@ const catalogVisible = (hiddenDefault: boolean | undefined): Expr<boolean> => {
   return hiddenDefault ? and(shown, not(inheriting)) : or(inheriting, shown);
 };
 
-/** Read only active, effectively visible listings for the public catalog. */
-export const getCatalogListings = async (): Promise<CatalogSourceListing[]> => {
-  const rows = await readRows(
-    from(tables.listings)
-      .where(() => [
-        equal(LISTING_ROW.active, literal(1)),
-        // A built-site plan is booked on its own checkout page, so the external
-        // order widget — which cannot carry the site-setup flow — never lists it.
-        equal(LISTING_ROW.assignBuiltSite, literal(0)),
-        catalogVisible(settingsRead.listingDefaults.hidden),
-        // A child listing is only offered on its own when it says it can be.
-        or(
-          equal(LISTING_ROW.bookableAlone, literal(1)),
-          notInQuery(
-            LISTING_ROW.id,
-            from(tables.listing_parents).values((edge) => edge.childListingId),
-          ),
-        ),
-      ])
+/** A required child needs its own sale option to get a public link. */
+const standaloneListings = () =>
+  from(tables.listings).where(() => [
+    equal(LISTING_ROW.active, literal(1)),
+    catalogVisible(settingsRead.listingDefaults.hidden),
+    or(
+      equal(LISTING_ROW.bookableAlone, literal(1)),
+      notInQuery(
+        LISTING_ROW.id,
+        from(tables.listing_parents).values((edge) => edge.childListingId),
+      ),
+    ),
+  ]);
+
+export const sitemapListingsPart = () =>
+  pageRows(
+    standaloneListings()
+      .orderBy(() => [LISTING_ORDER_SQL.created_desc])
+      .pick("slug"),
+    listingReadsNeedPrimary,
+  );
+
+/** The external widget cannot collect site details for a built-site plan. */
+export const catalogListingsPart = (): PagePart<CatalogSourceListing[]> =>
+  projectPageRows(
+    standaloneListings()
+      .where({ assignBuiltSite: 0 })
       .pick(
         "id",
         "slug",
@@ -227,10 +235,6 @@ export const getCatalogListings = async (): Promise<CatalogSourceListing[]> => {
         "customisableDays",
         "canPayMore",
       ),
+    (rows) => rows.map((row) => ({ active: true, hidden: false, ...row })),
+    listingReadsNeedPrimary,
   );
-  return rows.map((row) => ({
-    active: true,
-    hidden: false,
-    ...row,
-  }));
-};
