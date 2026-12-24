@@ -15,11 +15,10 @@ import {
   createExternalSourceLink,
   deleteExternalSourceLink,
   getAllExternalSources,
-  getExternalSourceLink,
+  getExternalSourceLinkOrNull,
   listExternalLinksForTarget,
   listExternalSourceLinks,
   lookupExternalLinks,
-  requireExternalSourceLink,
   sourcesById,
   updateExternalSourceLink,
 } from "#db/external-sources/queries.ts";
@@ -246,7 +245,7 @@ const linkChildHandlers = recordChild(externalSourceRecord, "links", {
       201,
     );
   },
-  loadChild: (source, linkId) => getExternalSourceLink(source.id, linkId),
+  loadChild: (source, linkId) => getExternalSourceLinkOrNull(source.id, linkId),
   remove: async (source, link) => {
     await deleteExternalSourceLink(link);
     await logLink("deleted from", link, source);
@@ -256,7 +255,8 @@ const linkChildHandlers = recordChild(externalSourceRecord, "links", {
     if (!updated.ok) {
       return apiErrorResponse(updated.error.message, updated.error.status);
     }
-    const stored = await requireExternalSourceLink(source.id, link.id);
+    const stored = updated.value;
+    if (stored === null) return apiErrorResponse("Link not found", 404);
     await logLink("updated in", stored, source);
     return jsonResponse({ link: toLinkResponse(stored, source.urlPattern) });
   },

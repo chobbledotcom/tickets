@@ -8,7 +8,11 @@ import { describe, it } from "@std/testing/bdd";
 import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
 import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { assertJson, expectApiError } from "#test-utils/assertions.ts";
+import {
+  assertJson,
+  expectApiError,
+  expectApiErrorIncludes,
+} from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
@@ -18,6 +22,8 @@ import {
   linkPath,
   linksPath,
 } from "#test-utils/external-sources.ts";
+import { laggingReplica, runWrite } from "#test-utils/raw-db.ts";
+import { racedBy } from "#test-utils/record-queries.ts";
 import { apiRequest } from "#test-utils/session.ts";
 import { featureSetting, useSetting } from "#test-utils/settings.ts";
 
@@ -63,6 +69,16 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
     path: string,
     body: Record<string, unknown>,
   ) => apiRequest(path, { body, method });
+
+  const expectWrongReference = (path: string, reference: string) =>
+    expectApiErrorIncludes(
+      apiRequest(path, {
+        body: { confirm_identifier: reference },
+        method: "DELETE",
+      }),
+      400,
+      "Link reference does not match",
+    );
 
   /** A fresh source with one listing linked under `externalId`. */
   const linkedListing = async (externalId: string) => {
@@ -293,18 +309,36 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
   });
 
   describe("PUT /api/admin/external-sources/:sourceId/links/:linkId", () => {
-    it("changes the external id a record holds", async () => {
+    it("returns the saved link and rejects the old delete text under replica lag", async () => {
       const { link, listing, sourceId } = await linkedListing("INV-1");
+      const path = linkPath(sourceId, Number(link.link.id));
+      using _lag = laggingReplica();
 
       const changed = await assertJson(
-        sendLink(
-          "PUT",
-          linkPath(sourceId, Number(link.link.id)),
-          listingLink("INV-2", listing.id),
-        ),
+        sendLink("PUT", path, listingLink("INV-2", listing.id)),
         200,
       );
-      expect(changed.link.external_id).toBe("INV-2");
+      expect(changed.link).toEqual({
+        ...link.link,
+        external_id: "INV-2",
+        url: "https://dashboard.stripe.com/invoices/INV-2",
+      });
+      await expectWrongReference(path, "INV-1");
+    });
+
+    it("returns 404 when another request deletes the link before the write", async () => {
+      const { link, listing, sourceId } = await linkedListing("INV-1");
+      const id = Number(link.link.id);
+      const path = linkPath(sourceId, id);
+      await expectApiError(
+        racedBy(
+          () =>
+            runWrite(sql`DELETE FROM external_source_links WHERE id = ${id}`),
+          () => sendLink("PUT", path, listingLink("INV-2", listing.id)),
+        ),
+        404,
+        "Link not found",
+      );
     });
 
     it("returns 404 for a link of another source", async () => {
@@ -367,16 +401,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       const { link, sourceId } = await linkedListing("INV-1");
       const path = linkPath(sourceId, Number(link.link.id));
 
-      await assertJson(
-        apiRequest(path, {
-          body: { confirm_identifier: "INV-2" },
-          method: "DELETE",
-        }),
-        400,
-        (body) => {
-          expect(body.error).toContain("Link reference does not match");
-        },
-      );
+      await expectWrongReference(path, "INV-2");
       await assertJson(
         apiRequest(path, {
           body: { confirm_identifier: "INV-1" },

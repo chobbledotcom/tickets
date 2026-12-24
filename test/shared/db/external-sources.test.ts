@@ -13,9 +13,8 @@ import {
   deleteExternalSourceLink,
   externalLinkIndex,
   getAllExternalSources,
-  getExternalSourceLink,
+  getExternalSourceLinkOrNull,
   listExternalSourceLinks,
-  requireExternalSourceLink,
   updateExternalSourceLink,
 } from "#db/external-sources/queries.ts";
 import type { ExternalSourceLink } from "#db/external-sources/types.ts";
@@ -285,15 +284,17 @@ describeWithEnv("db > external sources", { db: true }, () => {
       linkId: link.linkId,
       linkType: "listing",
     });
-    expect(changed).toEqual({ ok: true, value: true });
+    const expected = {
+      ...link,
+      externalId: "INV-2002",
+      externalIdIndex: await externalLinkIndex(source.id, "INV-2002"),
+    };
+    expect(changed).toEqual({ ok: true, value: expected });
 
     const stored = await withTestSession(() =>
-      requireExternalSourceLink(source.id, link.id),
+      getExternalSourceLinkOrNull(source.id, link.id),
     );
-    expect(stored.externalId).toBe("INV-2002");
-    expect(stored.externalIdIndex).toBe(
-      await externalLinkIndex(source.id, "INV-2002"),
-    );
+    expect(stored).toEqual(expected);
 
     const oldIndex = await withTestSession(() =>
       listExternalSourceLinks(source.id, {
@@ -310,7 +311,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     await addListingLink(source.id, "INV-2");
 
     await deleteExternalSourceLink(first);
-    expect(await getExternalSourceLink(source.id, first.id)).toBeNull();
+    expect(await getExternalSourceLinkOrNull(source.id, first.id)).toBeNull();
 
     await deleteExternalSource(source.id);
     expect(await records.external_sources.find(source.id)).toBeNull();
@@ -318,14 +319,6 @@ describeWithEnv("db > external sources", { db: true }, () => {
       listExternalSourceLinks(source.id, { kind: "all" }),
     );
     expect(remaining).toEqual([]);
-  });
-
-  it("reports a link that a write was about to answer with as missing", async () => {
-    const source = await createTestExternalSource("Invoices");
-
-    await expect(requireExternalSourceLink(source.id, 999_999)).rejects.toThrow(
-      "External source link 999999 is missing from source",
-    );
   });
 
   it("fills a source's pattern with the external id", async () => {
