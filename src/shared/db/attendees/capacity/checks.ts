@@ -11,7 +11,12 @@ import {
   type CartDemand,
 } from "#db/capacity-batch.ts";
 import { queryAll, requireOne } from "#db/client.ts";
-import { knownPart, projectPageRows, readPart } from "#db/fill-together.ts";
+import {
+  cachedPart,
+  knownPart,
+  projectPageRows,
+  readPart,
+} from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
@@ -28,7 +33,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
-import { byId, keepAndTake, map, requiredMapValue, unique } from "#fp";
+import { byId, chunk, keepAndTake, map, requiredMapValue, unique } from "#fp";
 import { capacityDateFor } from "#shared/capacity-rules.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { subscriptionPlanColumns } from "#shared/subscriptions/stored-plan-columns.ts";
@@ -103,12 +108,10 @@ type LinesCheck<Answer> = (
   excludeAttendeeId?: number,
 ) => Promise<Answer>;
 
-/** Check several capacity conditions in one query. */
-export const linesCapacityPart = (
+const capacityColumns = (
   bookings: LineBooking[],
   excludeAttendeeId?: number,
 ) => {
-  if (bookings.length === 0) return knownPart<boolean[]>([]);
   const conditions = bookings.map((booking) =>
     capacityConditionFor(booking, excludeAttendeeId),
   );
@@ -123,6 +126,25 @@ export const linesCapacityPart = (
       const row = requireValue(result, "Capacity query returned no row");
       return conditions.map((_, index) => row[`ok${index}`] === 1);
     },
+  );
+};
+
+// Each choice can span 90 days. Bound the SQL parameters per statement,
+// not the number of alternatives a customer can compare in one request.
+const LINES_PER_STATEMENT = 16;
+
+export const linesCapacityPart = (
+  bookings: LineBooking[],
+  excludeAttendeeId?: number,
+) => {
+  if (bookings.length === 0) return knownPart<boolean[]>([]);
+  const check = (lines: LineBooking[]) =>
+    capacityColumns(lines, excludeAttendeeId);
+  if (bookings.length <= LINES_PER_STATEMENT) return check(bookings);
+  const parts = chunk(LINES_PER_STATEMENT)(bookings).map(check);
+  return cachedPart(
+    parts.flatMap((part) => part.reads),
+    () => parts.flatMap((part) => part.rows()),
   );
 };
 

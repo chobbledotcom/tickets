@@ -1,9 +1,11 @@
-import { buildTicketListing, type TicketListing } from "#booking/model.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
-import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
-import { compact } from "#fp";
+import {
+  buildTicketListing,
+  childActive,
+  type TicketListing,
+} from "#booking/model.ts";
+import type { Holiday } from "#db/holidays.ts";
+import { keepAndTake } from "#fp";
 import { selectableCards } from "#routes/public/discovery.ts";
-import { buildTicketListingsWithGroupCapacity } from "#routes/public/ticket-listings.ts";
 import { getAvailableDates } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { availableDayCounts, dayPriceFor, type ListingWithCount } from "#types";
@@ -121,60 +123,17 @@ export const toPublicDiscoveryListings = (
     resolvedToPublicListing(ticket, undefined),
   );
 
-/** Resolve a listing row to its public shape with its closed flag and
- * group-remaining clamp. The caller supplies only `availableDates`, which
- * differ per surface. This is the single place the API builds a
- * {@link PublicListing} with live availability. It uses the shared
- * {@link buildTicketListingsWithGroupCapacity} web pipeline as a batch of one. */
-export const toResolvedPublicListing = async (
-  listing: ListingWithCount,
-  availableDates: string[] | undefined,
-): Promise<PublicListing> => {
-  const resolved = await buildTicketListingsWithGroupCapacity([listing]);
-  return resolvedToPublicListing(
-    requireValue(resolved[0], `Missing resolved listing for ${listing.id}`),
-    availableDates,
-  );
-};
-
-/** Map a parent's required children to a per-child result. Returns null when
- * the listing has no child edges so the caller can omit the field. This is
- * the one place the API loads children, so detail and availability surfaces
- * never drift on which children they report. */
-export const mapParentChildren = async <T>(
-  parent: ListingWithCount,
-  map: (child: ListingWithCount) => T | Promise<T>,
-): Promise<T[] | null> => {
-  const children =
-    (await hydrateListingLinks(listingChildren, [parent.id])).listingsByKey.get(
-      parent.id,
-    ) ?? [];
-  return children.length === 0 ? null : Promise.all(children.map(map));
-};
-
-/** The public shape of each required child of a parent, for the detail endpoint.
- * Children carry their own price, inputs, and availability so a client can pick
- * a valid one before booking. A daily child reports its own bookable start
- * dates. Returns an empty array for a non-parent listing.
- *
- * Inactive (`active=0`) children are omitted because `toPublicListing` does not
- * expose `active`. Otherwise an inactive child with spare capacity reads
- * `isClosed:false` and positive `maxPurchasable` while booking rejects it
- * (`childActive` in model.ts). The detail endpoint must not advertise children
- * that booking rejects. It applies the same `active` predicate as
- * `buildChildAvailability`. */
-export const buildChildPublicListings = async (
-  parent: ListingWithCount,
-): Promise<PublicListing[]> =>
-  compact(
-    (await mapParentChildren(parent, async (child) =>
-      child.active
-        ? toResolvedPublicListing(
-            child,
-            child.listingType === "daily"
-              ? getAvailableDates(child, await getActiveHolidays())
-              : undefined,
-          )
-        : null,
-    )) ?? [],
-  );
+/** Detail and package responses omit inactive choices. Each daily choice
+ * advertises its own dates, not the dates of its parent. */
+export const buildChildPublicListings = (
+  children: readonly TicketListing[],
+  holidays: Holiday[],
+): PublicListing[] =>
+  keepAndTake(childActive, (child: TicketListing) =>
+    resolvedToPublicListing(
+      child,
+      child.listing.listingType === "daily"
+        ? getAvailableDates(child.listing, holidays)
+        : undefined,
+    ),
+  )(children);

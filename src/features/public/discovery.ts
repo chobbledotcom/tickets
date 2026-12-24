@@ -12,12 +12,17 @@
 
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
 import { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
+import { knownPart, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { getActiveHolidays, type Holiday } from "#db/holidays.ts";
 import {
-  getNonStandaloneChildIds,
+  activeHolidaysPart,
+  getActiveHolidays,
+  type Holiday,
+} from "#db/holidays.ts";
+import {
   listingIdsWithLinks,
   loadParentAndChildLinks,
+  nonStandaloneChildIdsPart,
 } from "#db/listing-parents.ts";
 import { identity, mapById, mapNotNullish, requiredMapValue } from "#fp";
 import { isRegistrationClosed } from "#routes/format.ts";
@@ -86,18 +91,15 @@ export const classifyForDiscovery = async (
 ): Promise<DiscoveryClassification> =>
   (await loadDiscovery(listings)).classification;
 
-/** A catalogue also needs stock for the cards and package members. A link
+/** Cards and detail need stock for the displayed listings too. A link
  * check only needs stock for the parents and children it found. */
 export const loadDiscovery = async (
   listings: readonly ListingWithCount[],
-  catalog?: { blocked: ReadonlySet<number>; includeDailyTotals: boolean },
+  catalog?: { blocked?: ReadonlySet<number>; includeDailyTotals: boolean },
 ) => {
   const ids = listings.map((l) => l.id);
-  const [nonStandaloneChildIds, links] = await Promise.all([
-    catalog?.blocked ?? getNonStandaloneChildIds(ids),
-    loadParentAndChildLinks(ids),
-  ]);
-  const { childrenByParent, parentIdsByChild, parentsByChild } = links;
+  const { childrenByParent, parentIdsByChild, parentsByChild } =
+    await loadParentAndChildLinks(ids);
   const childIds = listingIdsWithLinks(parentIdsByChild);
   const listingById = mapById(identity<ListingWithCount>)(listings);
   const everyChild = [...childrenByParent.values()].flat();
@@ -113,20 +115,34 @@ export const loadDiscovery = async (
     ...everyChild,
     ...everyParent,
   ]);
-  const membership = await listingGroups.getIdsByKeys(involved);
-  const [stock, holidays] = await Promise.all([
-    getSharedGroupCapacities(
-      catalog ? all : distinctListings([...allChildren, ...everyParent]),
-      {
-        dailyChildren: allChildren.filter((child) =>
-          countsPerDate(child.listingType),
+  const needsHolidays = allChildren.length > 0;
+  const { nonStandaloneChildIds, holidays } = catalog?.blocked
+    ? {
+        holidays: needsHolidays ? await getActiveHolidays() : [],
+        nonStandaloneChildIds: catalog.blocked,
+      }
+    : await listingGroups.withLinks(involved, (reads) =>
+        readPage(
+          {
+            holidays: needsHolidays
+              ? activeHolidaysPart()
+              : knownPart<Holiday[]>([]),
+            nonStandaloneChildIds: nonStandaloneChildIdsPart(ids),
+          },
+          reads,
         ),
-        includeDailyTotals: catalog?.includeDailyTotals ?? false,
-        membership,
-      },
-    ),
-    allChildren.length > 0 ? getActiveHolidays() : [],
-  ]);
+      );
+  const membership = await listingGroups.getIdsByKeys(involved);
+  const stock = await getSharedGroupCapacities(
+    catalog ? all : distinctListings([...allChildren, ...everyParent]),
+    {
+      dailyChildren: allChildren.filter((child) =>
+        countsPerDate(child.listingType),
+      ),
+      includeDailyTotals: catalog?.includeDailyTotals ?? false,
+      membership,
+    },
+  );
   const parentGroupRemaining = stock.ownRemaining;
   const caps = childCapacityInfo(stock, membership);
   // A child is an add-on only when a bookable parent can offer it under
@@ -199,7 +215,7 @@ export const loadDiscovery = async (
     nonStandaloneChildIds,
     soldOutParentIds,
   };
-  return { all, childrenByParent, classification, membership, stock };
+  return { all, childrenByParent, classification, holidays, membership, stock };
 };
 
 /** Only cards with a standalone path can start an order or appear in the API. */

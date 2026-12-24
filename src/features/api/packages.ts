@@ -30,7 +30,7 @@ import {
   withApiBody,
   withSlugLoaded,
 } from "#routes/api/helpers.ts";
-import { resolvedToPublicListing } from "#routes/api/public-listing.ts";
+import { buildChildPublicListings } from "#routes/api/public-listing.ts";
 import {
   type ApiChildSelection,
   type PackageBookingBody,
@@ -47,7 +47,6 @@ import {
   getTicketContext,
 } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
-import { getAvailableDates } from "#shared/dates.ts";
 import { mergeListingFields } from "#shared/listing-fields.ts";
 import {
   concealLineNames,
@@ -166,16 +165,10 @@ export const handleGetPackage = withPackageContext(
     const members = group.hidePackageListings
       ? undefined
       : ctx.listings.map((e) => {
-          const children = packageChildren(ctx, e.listing.id)
-            .filter((child) => child.listing.active)
-            .map((child) =>
-              resolvedToPublicListing(
-                child,
-                child.listing.listingType === "daily"
-                  ? getAvailableDates(child.listing, holidays)
-                  : undefined,
-              ),
-            );
+          const children = buildChildPublicListings(
+            packageChildren(ctx, e.listing.id),
+            holidays,
+          );
           return {
             name: e.listing.name,
             quantity: requiredMapValue(memberQuantities, e.listing.id),

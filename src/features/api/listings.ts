@@ -1,20 +1,22 @@
+import { zip } from "@std/collections/zip";
+import { childActive, childOpen, fixedParentDays } from "#booking/model.ts";
+import { checkLinesCapacity } from "#db/attendees/capacity/checks.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
+import { requiredMapValue } from "#fp";
 import { apiResponse } from "#routes/api/cors.ts";
-import { withGuardedListing } from "#routes/api/guards.ts";
+import { type ListingChoices, withGuardedListing } from "#routes/api/guards.ts";
 import {
   buildChildPublicListings,
-  mapParentChildren,
   toPublicDiscoveryListings,
-  toResolvedPublicListing,
+  toPublicListing,
 } from "#routes/api/public-listing.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
-import { keepParentDailyDatesChildrenCanServe } from "#routes/public/booking-dates.ts";
+import { keepDatesSomeChildCanServe } from "#routes/public/booking-dates.ts";
 import { loadPackageCatalog } from "#routes/public/catalog.ts";
 import { publicGroupListItem } from "#routes/public/group-liveness.ts";
-import { listingHasSpots } from "#shared/booking.ts";
+import { capacityDateFor } from "#shared/capacity-rules.ts";
 import { getAvailableDates, getBookableStartDates } from "#shared/dates.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
-import type { ListingWithCount } from "#types";
 
 /** GET /api/listings — list active, non-hidden listings */
 export const handleListListings = async (): Promise<Response> => {
@@ -24,112 +26,104 @@ export const handleListListings = async (): Promise<Response> => {
   return apiResponse({ listings, packages });
 };
 
-const servableDailyDates = async (
-  listing: ListingWithCount,
-): Promise<string[]> => {
-  const holidays = await getActiveHolidays();
-  // A daily parent's API dates must match what the web selector offers. A
-  // date no required child can serve (for the inherited span) is removed
-  // from the parent's own calendar. The API therefore never advertises a
-  // date the fold rejects. For a non-parent daily listing this is a no-op.
-  return keepParentDailyDatesChildrenCanServe(
-    listing,
+const servableDailyDates = async ({
+  listing,
+  children,
+  holidays,
+}: ListingChoices) => {
+  if (!children.length)
+    return getAvailableDates(listing, await getActiveHolidays());
+  return keepDatesSomeChildCanServe(
     getAvailableDates(listing, holidays),
-    holidays,
+    children,
+    {
+      fixedDays: fixedParentDays(listing),
+      holidays,
+    },
   );
 };
 
-/** GET /api/listings/:slug — single listing detail */
 export const handleGetListing = withGuardedListing(
-  async (_request, listing, isSoldOutParent) => {
-    const availableDates =
+  "detail",
+  async (_request, choices) => {
+    const { listing, isSoldOutParent, remaining, holidays } = choices;
+    const dates =
       listing.listingType === "daily"
-        ? await servableDailyDates(listing)
+        ? await servableDailyDates(choices)
         : undefined;
-    const [publicListing, children] = await Promise.all([
-      toResolvedPublicListing(listing, availableDates),
-      buildChildPublicListings(listing),
-    ]);
-    // A parent advertises its required children so a client can choose a valid one
-    // (slug, price, inputs, dates) before the booking POST.
-    const withChildren =
-      children.length > 0 ? { ...publicListing, children } : publicListing;
-    // A parent with no bookable child is sold out. The route
-    // listing's own capacity ignores its children, so project the discovery
-    // sold-out outcome onto the response rather than advertising it as bookable.
+    const detail = toPublicListing(
+      listing,
+      isRegistrationClosed(listing),
+      dates,
+      remaining,
+    );
+    const children = buildChildPublicListings(choices.children, holidays);
     return apiResponse({
-      listing: isSoldOutParent
-        ? { ...withChildren, isSoldOut: true, maxPurchasable: 0 }
-        : withChildren,
+      listing: {
+        ...detail,
+        ...(children.length ? { children } : {}),
+        ...(isSoldOutParent ? { isSoldOut: true, maxPurchasable: 0 } : {}),
+      },
     });
   },
 );
 
-/** Per-child availability for a parent's required children at a date/quantity, or
- * null when the listing is not a parent. A daily child takes the parent's date.
- * A standard child is date-less. An inactive (`active=0`) or registration-closed
- * child reports `available: false` regardless of spare capacity: the
- * booking fold rejects it (`childActive`/`childOpen` in shared.tsx). The
- * availability endpoint reuses the same `active` + `isRegistrationClosed`
- * predicates the fold uses, so it never advertises a child the booking POST
- * refuses. */
-const buildChildAvailability = (
-  parent: ListingWithCount,
-  date: string | undefined,
+/** Children are alternatives, not a cart. Check their limits independently. */
+const availableChoices = async (
+  { listing, children, holidays }: ListingChoices,
+  date: string | null,
   quantity: number,
-): Promise<{ slug: string; available: boolean }[] | null> =>
-  mapParentChildren(parent, async (child) => {
-    const childDateAvail =
-      child.listingType === "daily" && date
-        ? getBookableStartDates(child, await getActiveHolidays()).includes(date)
-        : true;
-    return {
-      available:
-        child.active &&
-        !isRegistrationClosed(child) &&
-        childDateAvail &&
-        // The capacity check drops the date itself for a date-less child, so
-        // the parent's date is passed straight through.
-        (await listingHasSpots(child, quantity, date)),
+) => {
+  const eligible = children.filter(
+    (child) =>
+      childActive(child) &&
+      childOpen(child) &&
+      (child.listing.listingType !== "daily" ||
+        !date ||
+        getBookableStartDates(child.listing, holidays).includes(date)),
+  );
+  const lines = [listing, ...eligible.map((child) => child.listing)].map(
+    ({ id, durationDays, listingType }) => ({
+      date: capacityDateFor(listingType, date),
+      durationDays,
+      listingId: id,
+      quantity,
+    }),
+  );
+  const fits = await checkLinesCapacity(lines);
+  const byListing = new Map(
+    zip(
+      lines.map((line) => line.listingId),
+      fits,
+    ),
+  );
+  const available = requiredMapValue(byListing, listing.id);
+  if (!children.length) return { available };
+  return {
+    available,
+    children: children.map(({ listing: child }) => ({
+      available: byListing.get(child.id) === true,
       slug: child.slug,
-    };
-  });
+    })),
+  };
+};
 
-/** GET /api/listings/:slug/availability — check if spots are available */
 export const handleCheckAvailability = withGuardedListing(
-  async (request, listing, isSoldOutParent) => {
-    // A parent with no bookable child is sold out. Its own capacity
-    // ignores its children, so report it unavailable rather than letting the
-    // route listing's standalone spots advertise it as bookable.
-    if (isSoldOutParent) return apiResponse({ available: false });
-    const url = new URL(request.url);
-    const rawQuantity = url.searchParams.get("quantity");
+  "availability",
+  async (request, choices) => {
+    if (choices.isSoldOutParent) return apiResponse({ available: false });
+    const { searchParams } = new URL(request.url);
+    const rawQuantity = searchParams.get("quantity");
     const quantity =
       rawQuantity === null ? 1 : (parseNonNegativeInt(rawQuantity) ?? 1);
-    const date = url.searchParams.get("date") || undefined;
-    // A daily parent is available only on dates its required children can serve.
-    // A daily listing with no children is returned unchanged by the helper.
+    const date = searchParams.get("date") || null;
     if (
-      listing.listingType === "daily" &&
+      choices.listing.listingType === "daily" &&
       date &&
-      !(await servableDailyDates(listing)).includes(date)
+      !(await servableDailyDates(choices)).includes(date)
     ) {
       return apiResponse({ available: false });
     }
-    const available = await listingHasSpots(listing, quantity, date);
-    // For a parent, also report each required child's availability for the chosen
-    // date/quantity. A daily child inherits the parent's date. A standard child
-    // is date-less. A client can then pick a child that can actually serve the
-    // booking, rather than discovering that only when the booking POST rejects it.
-    const childAvailability = await buildChildAvailability(
-      listing,
-      date,
-      quantity,
-    );
-    return apiResponse(
-      childAvailability === null
-        ? { available }
-        : { available, children: childAvailability },
-    );
+    return apiResponse(await availableChoices(choices, date, quantity));
   },
 );
