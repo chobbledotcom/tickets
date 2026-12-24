@@ -121,6 +121,7 @@ jobs:
           path: .verify-models-passes
           retention-days: 1
           if-no-files-found: error
+          include-hidden-files: true
 
   save-passes:
     needs: [plan, model-checks]
