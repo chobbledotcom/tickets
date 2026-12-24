@@ -164,6 +164,27 @@ export const withFreshPortWhileTaken = (
   retryWhilePortTaken(() => withUnusedPort(body), keptHappening);
 
 /**
+ * Run `body` on a fresh unused port, retrying when a parallel listener steals
+ * the port before `body` binds it (`Deno.errors.AddrInUse`). Any other error
+ * fails immediately.
+ */
+export const withRetriedBindPort = (
+  body: (port: number) => Promise<void>,
+): Promise<void> =>
+  withFreshPortWhileTaken(
+    async (port) => {
+      try {
+        await body(port);
+        return false;
+      } catch (error) {
+        if (!(error instanceof Deno.errors.AddrInUse)) throw error;
+        return true;
+      }
+    },
+    () => "Binding the port kept failing",
+  );
+
+/**
  * A start that finds anything already listening has not failed for the
  * reason this test came for, so the answer asks again on a fresh port.
  */
