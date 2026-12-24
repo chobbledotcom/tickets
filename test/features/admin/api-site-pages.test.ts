@@ -16,6 +16,7 @@ import { putJson } from "#test-utils/api/admin-json.ts";
 import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { describeWithSitePages } from "#test-utils/feature-suites.ts";
+import { racedBy } from "#test-utils/record-queries.ts";
 import { settingsAsStored } from "#test-utils/settings.ts";
 
 describeWithSitePages(
@@ -56,6 +57,39 @@ describeWithSitePages(
 
       const stored = await records.site_pages.find(page.id);
       expect([stored?.content, stored?.name]).toEqual(["Old text", "Visit"]);
+    });
+
+    it("checks the parent at save time for a repeated move and a move to the top level", async () => {
+      const page = await createTestSitePage("child");
+      const first = await createTestSitePage("first");
+      const second = await createTestSitePage("second");
+      const path = `/api/admin/site-pages/${page.id}`;
+      const move = (parent: number | null, content: string) =>
+        putJson(path, { content, parent });
+      await assertJson(move(first.id, "Original"), 200);
+
+      const race = (otherParent: number, requested: number | null) =>
+        racedBy(
+          () =>
+            execute(
+              sql`UPDATE site_page_items SET page_id = ${otherParent}
+                  WHERE item_type = 'page' AND item_id = ${page.id}`,
+            ),
+          () => move(requested, "Changed"),
+        );
+
+      await expectApiError(
+        race(second.id, first.id),
+        400,
+        t("site.pages.error.ineligible"),
+      );
+      const saved = await records.site_pages.find(page.id);
+      expect(saved?.content).toBe("Original");
+
+      const reply = await assertJson(race(first.id, null), 200);
+      expect(reply).toMatchObject({
+        page: { content: "Changed", parent: null },
+      });
     });
 
     it("keeps pre-existing over-cap terms text when PUT sends an empty object", async () => {
