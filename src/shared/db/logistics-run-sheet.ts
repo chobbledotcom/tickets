@@ -11,7 +11,12 @@ import type { TicketPair } from "#booking/ticket-moves.ts";
 import { attendeeListingRows } from "#db/attendees/booking-rows.ts";
 import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import { queryAll } from "#db/client.ts";
-import { knownPart, projectPageRows } from "#db/fill-together.ts";
+import {
+  knownPart,
+  primaryPageRows,
+  projectPageRows,
+  readPage,
+} from "#db/fill-together.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import {
   type AssignmentRow,
@@ -20,6 +25,7 @@ import {
 } from "#db/logistics.ts";
 import { columnFrom } from "#db/query.ts";
 import { among, equal, greaterThan, valued } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
   type RowsStatement,
@@ -30,6 +36,7 @@ import {
   sqlName,
   typedSql,
 } from "#db/sql.ts";
+import { userAgents } from "#db/user-agents.ts";
 import { update } from "#db/write.ts";
 import { compact, flatMap, uniqueBy } from "#fp";
 import { mapGroupedRows } from "#shared/fp-records.ts";
@@ -89,11 +96,10 @@ const SOURCE = "listingAttendee";
 /** Keeps the rows whose drop-off or collection leg one of the agents owns on
  *  one of the dates. Callers must return early on an empty list. */
 const runSheetLegWhere = (
-  agentIds: number[],
-  dates: string[],
+  agents: SqlStatement,
+  dates: readonly string[],
 ): SqlStatement => {
   const column = columnFrom(SOURCE);
-  const agents = sqlList(agentIds);
   const days = sqlList(dates);
   return sql`((${column("start_agent_id")} IN (${agents}) AND DATE(${column("start_at")}) IN (${days}))
         OR (${column("end_agent_id")} IN (${agents}) AND DATE(${column("end_at")}, '-1 day') IN (${days})))
@@ -125,39 +131,45 @@ const collapseDuplicateLegs = (legs: AgentRunLeg[]): AgentRunLeg[] =>
     }),
   );
 
-/**
- * Load the run-sheet legs for a set of logistics agents on the given calendar
- * dates. A booking contributes a `start` leg when its drop-off agent is one of
- * `agentIds` and its drop-off date is in `dates`, and likewise an `end` leg for
- * collection. Empty input yields no query.
- *
- * `end_at` is the exclusive end of the booked window (the first midnight after
- * it), so the collection happens on the *last booked day*, `end_at - 1 day`.
- * That makes a one-day hire collected the same day it is dropped off, a two-day
- * hire collected the next day, and so on. (Availability is unaffected: a hire
- * still occupies the listing for its whole `[start_at, end_at)` span.)
- */
-export const agentRunSheetPart = (agentIds: number[], dates: string[]) => {
-  if (agentIds.length === 0 || dates.length === 0)
-    return knownPart<AgentRunLeg[]>([]);
-  const statement = typedSql<RowsStatement<RunSheetRow>>(
+/** The last day of a hire precedes its exclusive end date. */
+const runSheetRows = (agents: SqlStatement, dates: readonly string[]) =>
+  typedSql<RowsStatement<RunSheetRow>>(
     sql`SELECT attendee_id, listing_id, start_agent_id, end_agent_id,
             start_time, end_time, start_done, end_done,
             DATE(start_at) AS start_date, DATE(end_at, '-1 day') AS end_date
      FROM listing_attendees AS ${sqlName(SOURCE)}
-      WHERE ${runSheetLegWhere(agentIds, dates)}`,
+      WHERE ${runSheetLegWhere(agents, dates)}`,
   );
-  return projectPageRows(statement, (rows) => {
-    const agentSet = new Set(agentIds);
-    const dateSet = new Set(dates);
-    const legs = flatMap((row: RunSheetRow) =>
-      compact([
-        buildLeg(row, "start", agentSet, dateSet),
-        buildLeg(row, "end", agentSet, dateSet),
-      ]),
-    )(rows);
-    return collapseDuplicateLegs(legs);
+
+/** The SQL checks either leg. Check each leg against the same assignments
+ * before any customer lookup, as a different driver can own the other leg. */
+export const readUserRunSheet = async (
+  userId: number,
+  days: readonly [string, ...string[]],
+  showPicker: boolean,
+) => {
+  const agents = from(tables.user_logistics_agents)
+    .where({ userId })
+    .values((assignment) => assignment.agentId);
+  const { agentIds, dates, rows } = await readPage({
+    agentIds: userAgents.idsPart(userId),
+    dates: showPicker ? agentRunSheetDatesPart(agents) : knownPart(null),
+    // A driver can lose access between visits.
+    rows: primaryPageRows(runSheetRows(agents, days)),
   });
+  const agentSet = new Set(agentIds);
+  const dateSet = new Set(days);
+  const legs = flatMap((row: RunSheetRow) =>
+    compact([
+      buildLeg(row, "start", agentSet, dateSet),
+      buildLeg(row, "end", agentSet, dateSet),
+    ]),
+  )(rows);
+  return {
+    dates,
+    legs: collapseDuplicateLegs(legs),
+    noAgents: agentSet.size === 0,
+  };
 };
 
 const bookingRefKey = (booking: TicketPair): string =>
@@ -242,7 +254,7 @@ export const getAgentRunSheetBookings = async (
      JOIN requested_booking AS requestedBooking
        ON requestedBooking.attendee_id = ${source("attendee_id")}
       AND requestedBooking.listing_id = ${source("listing_id")}
-     WHERE ${runSheetLegWhere(agentIds, dates)}`,
+     WHERE ${runSheetLegWhere(sqlList(agentIds), dates)}`,
   );
   return mapBookingRows(rows, (row) => ({
     date: row.date,
@@ -254,13 +266,9 @@ export const getAgentRunSheetBookings = async (
 /**
  * The distinct calendar dates on which the given logistics agents have a
  * run-sheet leg: drop-off dates (`start_at`) and collection dates
- * (`end_at - 1 day`, see {@link agentRunSheetPart}). These
- * are the days a staff member can open on the run sheet's date picker. Empty
- * input yields no query.
+ * (`end_at - 1 day`, see {@link readUserRunSheet}). Only staff use the picker.
  */
-export const agentRunSheetDatesPart = (agentIds: number[]) => {
-  if (agentIds.length === 0) return knownPart<string[]>([]);
-  const agents = sqlList(agentIds);
+const agentRunSheetDatesPart = (agents: SqlStatement) => {
   const statement = typedSql<RowsStatement<{ date: string }>>(
     // quantity > 0 mirrors the run-sheet query: a no-quantity sentinel line is
     // never an operational delivery, so it must not offer a date to open.

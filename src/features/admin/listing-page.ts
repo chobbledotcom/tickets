@@ -16,7 +16,6 @@ import {
   type TabDef,
   visibleTab,
 } from "#routes/admin/entity-pages.ts";
-import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
@@ -46,9 +45,9 @@ import {
   listingAttributes,
   listingEdit,
   listingImages,
+  listingQr,
   listingQuestions,
   listingStock,
-  loadListingQrPanel,
 } from "./listing-page-management-panels.ts";
 
 /** Staff-only, and only when the listing also passes an extra check: for
@@ -119,13 +118,13 @@ const LISTING_ACTIONS: readonly ActionDef<LoadedListing>[] = [
 const sharedPanel = (read: ListingRead) => ({
   read,
   sections: [
-    customSection<LoadedListing>(({ panel }) =>
-      Promise.resolve(requireValue(panel, "Missing listing tab data")),
+    customSection<LoadedListing>(async ({ panel, publicPage }) =>
+      requireValue(panel, "Missing listing tab data")(publicPage),
     ),
   ],
 });
 
-/** The gate of a shared read must not depend on data from that read. */
+/** The first check gates the batch. The second gates the link and panel. */
 const sharedTab = (
   slug: string,
   labelKey: string,
@@ -162,7 +161,7 @@ const ownerFeature =
 
 type SharedTab = TabDef<LoadedListing> & {
   read: ListingRead;
-  visible?: (entity: unknown, session: AuthSession) => boolean;
+  visible?: (entity: LoadedListing | null, session: AuthSession) => boolean;
 };
 
 const tabs: (TabDef<LoadedListing> | SharedTab)[] = [
@@ -215,18 +214,16 @@ const tabs: (TabDef<LoadedListing> | SharedTab)[] = [
     (entity, session) =>
       staffOnly(entity, session) && settingsRead.features.warehouse,
   ),
-  // Staff-only, and only while the listing's public page serves. A child
-  // has no standalone page at all, and an inactive listing's page is off.
-  // Either tab links straight to a 404. Hidden in read-only mode too: the
-  // QR form posts to POST /admin/listing/:id/qr, which the read-only
-  // guard default-denies. A followable tab then carries an unsubmittable
-  // form.
-  writeFormTab(
-    "qr",
-    "entity.tab.qr",
-    (entity) => loadListingQrPanel(entity),
-    staffAnd((entity) => entity.publicPage === "available"),
-  ),
+  {
+    ...sharedPanel(listingQr),
+    intent: "write-form",
+    labelKey: "entity.tab.qr",
+    slug: "qr",
+    // The batch supplies the public page state. Only a live page can issue a QR.
+    visible: (entity: LoadedListing | null, session: AuthSession) =>
+      staffOnly(entity, session) &&
+      (entity === null || entity.publicPage === "available"),
+  },
   sharedTab(
     "activity",
     "entity.tab.activity",
@@ -259,7 +256,7 @@ const load = (
   requested: string,
   opts: RenderPageOpts<LoadedListing>,
 ) => {
-  const visible = visibleTab(id, session);
+  const visible = visibleTab(null, session);
   const tab = tabs.find(
     (item): item is SharedTab =>
       "read" in item &&

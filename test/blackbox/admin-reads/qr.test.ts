@@ -30,7 +30,7 @@ const indirect = "(this is not the case)";
 describeWithEnv("Order QR code reads", { db: true, triggers: true }, () => {
   it("skips holidays and says when the buyer can go straight to payment", async () => {
     using _clock = new FakeTime("2030-12-24T12:00:00Z");
-    const { api, check, night } = await adminReadShop();
+    const { api, app, check, night } = await adminReadShop();
     const daily = await addListing(api, { ...wednesdays, name: "No fields" });
     const contact = await addListing(api, {
       ...wednesdays,
@@ -40,11 +40,11 @@ describeWithEnv("Order QR code reads", { db: true, triggers: true }, () => {
     await seedHoliday(api, "Winter break");
     const path = `/admin/listing/${daily.id}/qr`;
     const available = ["", ...january];
-    const plain = await check(path, 3, "No fields", direct);
+    const plain = await check(path, 2, "No fields", direct);
     expect(dates(plain)).toEqual(available);
     const email = await check(
       `/admin/listing/${contact.id}/qr`,
-      3,
+      2,
       "Ask email",
       indirect,
     );
@@ -62,9 +62,18 @@ describeWithEnv("Order QR code reads", { db: true, triggers: true }, () => {
       display_type: "radio",
       text: "Which room?",
     });
-    await check(path, 3, direct);
+    await check(path, 2, direct);
     await addAnswerApi(api, question.id, "Gallery");
-    await check(path, 3, indirect);
+    await check(path, 2, indirect);
+
+    const off = await api.post(
+      `/api/admin/listings/${daily.id}/deactivate`,
+      {},
+    );
+    expect(off.status).toBe(200);
+    const closed = await app.get(path);
+    expect(closed.status).toBe(404);
+    expect(closed.html).not.toContain('name="date"');
   });
 
   it("keeps only the workshop dates when the other child's group fills", async () => {
@@ -90,7 +99,7 @@ describeWithEnv("Order QR code reads", { db: true, triggers: true }, () => {
       max_attendees: 1,
     });
     expect(saved.status).toBe(200);
-    const page = await check(path, 6, "Day pass", direct);
+    const page = await check(path, 5, "Day pass", direct);
     const available = ["", "2030-12-25", ...january];
     expect(dates(page)).toEqual(available);
     const refused = await app.submit(path, { date: friday, quantity: "1" });

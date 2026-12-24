@@ -107,18 +107,18 @@ export const listingIdsWithLinks = (
     [...links].flatMap(([id, linkedIds]) => (linkedIds.length > 0 ? [id] : [])),
   );
 
-const nonStandaloneChildren = (ids: readonly number[]) =>
+const nonStandaloneChildren = (ids: readonly number[] | "all") =>
   typedSql<RowsStatement<{ id: number }>>(
     sql`SELECT DISTINCT listingParent.child_listing_id AS id
           FROM listing_parents AS listingParent
           JOIN listings AS listing ON listing.id = listingParent.child_listing_id
-         WHERE listingParent.child_listing_id IN (${sqlList(ids)})
-           AND listing.bookable_alone = 0`,
+         WHERE listing.bookable_alone = 0
+           ${ids === "all" ? sql`` : sql`AND listingParent.child_listing_id IN (${sqlList(ids)})`}`,
   );
 
-export const nonStandaloneChildIdsPart = (ids: readonly number[]) =>
+export const nonStandaloneChildIdsPart = (ids: readonly number[] | "all") =>
   projectPageRows(
-    ids.length ? nonStandaloneChildren(ids) : null,
+    ids === "all" || ids.length > 0 ? nonStandaloneChildren(ids) : null,
     idSet<number>,
     listingReadsNeedPrimary,
   );

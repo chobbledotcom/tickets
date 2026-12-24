@@ -112,17 +112,16 @@ export const listingActivity = listingPanel(
   (_listing, entries) => ActivityLogTable({ entries }),
 );
 
-/** Build the QR tab. A child without a standalone page does not show this tab. */
-export const loadListingQrPanel = async ({
-  listing,
-}: LoadedListing): Promise<JSX.Element> => {
-  const { bookableDates, canDirectCheckout } = await loadQrFormContext(listing);
-  return ListingQrPanel({
-    bookableDates,
-    canDirectCheckout,
-    listing,
-    // The pristine form opens at the smallest quantity the listing sells, so
-    // the required number box never starts below its own minimum.
-    values: { ...EMPTY_QR_VALUES, quantity: String(listing.minQuantity) },
-  });
+export const listingQr: ListingRead = async ({ listing, prime }) => {
+  if (!listing.active) return null;
+  const options = await loadQrFormContext(listing, prime);
+  return {
+    render: async () =>
+      ListingQrPanel({
+        bookableDates: await options.bookableDates(),
+        canDirectCheckout: options.canDirectCheckout,
+        listing,
+        values: { ...EMPTY_QR_VALUES, quantity: String(listing.minQuantity) },
+      }),
+  };
 };

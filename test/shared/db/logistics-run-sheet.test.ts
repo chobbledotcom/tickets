@@ -8,10 +8,9 @@ import {
   setLogisticsAssignments,
 } from "#db/logistics.ts";
 import {
-  agentRunSheetDatesPart,
-  agentRunSheetPart,
   type DeliveryLegKind,
   getAgentRunSheetBookings,
+  readUserRunSheet,
   setLegDone,
 } from "#db/logistics-run-sheet.ts";
 import { records } from "#db/record-table.ts";
@@ -20,19 +19,24 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createListingWithAttendeeAndLogistics } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { assignOwnerAgents } from "#test-utils/deliveries.ts";
 import { runAndCountRoundTrips } from "#test-utils/query-log.ts";
-import { readTestPart } from "#test-utils/record-queries.ts";
-
-const getAgentRunSheet = (agentIds: number[], dates: string[]) =>
-  readTestPart(agentRunSheetPart(agentIds, dates));
-
-const getAgentRunSheetDates = (agentIds: number[]) =>
-  readTestPart(agentRunSheetDatesPart(agentIds));
 
 const D1 = "2026-06-16";
 const D2 = "2026-06-17";
 const D3 = "2026-06-18";
 const D4 = "2026-06-19";
+
+const getAgentRunSheet = async (
+  agentIds: number[],
+  dates: [string, ...string[]],
+) =>
+  (await readUserRunSheet(await assignOwnerAgents(agentIds), dates, false))
+    .legs;
+
+const getAgentRunSheetDates = async (agentIds: number[]) =>
+  (await readUserRunSheet(await assignOwnerAgents(agentIds), [D1, D2], true))
+    .dates;
 
 const expectStartDoneOnly = async (agentId: number): Promise<void> => {
   const legs = await getAgentRunSheet([agentId], [D1, D2]);
@@ -143,9 +147,14 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
   });
 
   describe("getAgentRunSheet", () => {
-    it("returns [] for no agent ids or no dates", async () => {
-      expect(await getAgentRunSheet([], [D1])).toEqual([]);
-      expect(await getAgentRunSheet([van], [])).toEqual([]);
+    it("reads assignments and both days in one call even with no agents", async () => {
+      await makeBooking(van, D1, van, D2);
+      const owner = await assignOwnerAgents([]);
+      const { roundTrips, value } = await runAndCountRoundTrips(() =>
+        readUserRunSheet(owner, [D1, D2], true),
+      );
+      expect(value).toEqual({ dates: [], legs: [], noAgents: true });
+      expect(roundTrips).toBe(1);
     });
 
     it("yields a drop-off leg for the start agent on a matching date", async () => {
@@ -206,14 +215,6 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
     it("excludes legs whose date is outside the window", async () => {
       await makeBooking(van, D3, van, D4);
       expect(await getAgentRunSheet([van], [D1, D2])).toEqual([]);
-    });
-
-    it("issues no query at all when the agent set is empty", async () => {
-      const { roundTrips, value: legs } = await runAndCountRoundTrips(() =>
-        getAgentRunSheet([], [D1]),
-      );
-      expect(legs).toEqual([]);
-      expect(roundTrips).toBe(0);
     });
 
     it("excludes a collection leg outside the window even when its drop-off matches", async () => {
@@ -348,14 +349,6 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
   });
 
   describe("getAgentRunSheetDates", () => {
-    it("returns [] for no agent ids without hitting the database", async () => {
-      const { roundTrips, value: dates } = await runAndCountRoundTrips(() =>
-        getAgentRunSheetDates([]),
-      );
-      expect(dates).toEqual([]);
-      expect(roundTrips).toBe(0);
-    });
-
     it("returns the drop-off and collection dates, sorted and deduped", async () => {
       await makeBooking(van, D1, van, D3);
       await makeBooking(van, D2, van, D4);
