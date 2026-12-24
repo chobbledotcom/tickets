@@ -14,6 +14,7 @@ import { it } from "@std/testing/bdd";
 import { clearTokenAttempts } from "#db/token-attempts.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { configureAppleWallet } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 
@@ -77,6 +78,18 @@ describeWithEnv("ticket view rate limit", { db: true }, () => {
     });
   }
 
+  it("locks out after MAX_TOKEN_404S distinct misses on the wallet pass service", async () => {
+    await configureAppleWallet();
+    await startClean();
+
+    await expectEachStatus(
+      (index) => `/v1/passes/pass.com.test.tickets/missing-pass-${index}`,
+      MAX_TOKEN_404S,
+      404,
+    );
+    await expectStatus("/v1/passes/pass.com.test.tickets/one-more", 429);
+  });
+
   it("shares the token lockout with the query-string pages", async () => {
     await startClean();
 
@@ -102,6 +115,39 @@ describeWithEnv("ticket view rate limit", { db: true }, () => {
     );
 
     await expectStatus("/t/other-invalid", 404);
+  });
+
+  it("refuses more than MAX_TOKEN_404S distinct tokens in one request", async () => {
+    await startClean();
+    const batch = Array.from(
+      { length: MAX_TOKEN_404S + 1 },
+      (_, index) => `bad-batch-${index}`,
+    ).join("+");
+
+    for (const path of [
+      `/t/${batch}`,
+      `/payment/success?tokens=${encodeURIComponent(batch)}`,
+      `/ticket/reserved?tokens=${encodeURIComponent(batch)}`,
+    ]) {
+      await expectStatus(path, 429);
+    }
+
+    // The refused batches did not look up tokens, so the IP is not locked.
+    await expectStatus("/t/after-batch", 404);
+  });
+
+  it("counts wrong tokens beside a valid token toward the lockout", async () => {
+    const { token } = await createTestAttendeeWithToken("Sam", "sam@test.com");
+
+    for (const pathFor of [
+      (index: number) => `/t/${token}+bad-beside-${index}`,
+      (index: number) =>
+        `/payment/success?tokens=${encodeURIComponent(`${token}+bad-query-${index}`)}`,
+    ]) {
+      await startClean();
+      await expectEachStatus(pathFor, MAX_TOKEN_404S, 200);
+      await expectStatus("/t/after-mixed", 429);
+    }
   });
 
   it("never counts a ticket that was found", async () => {

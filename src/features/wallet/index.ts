@@ -9,6 +9,7 @@ import { notFoundResponse } from "#routes/response.ts";
 import {
   createTokenRoute,
   lookupSingleTokenPassData,
+  tokenOutcomeFromResponse,
   WALLET_CACHE_CONTROL,
 } from "#routes/tickets/token-utils.ts";
 import { buildPkpass, type SigningCredentials } from "#shared/apple-wallet.ts";
@@ -86,4 +87,7 @@ export const buildPkpassForToken = (
   });
 
 /** Route wallet pass requests */
-export const routeWallet = createTokenRoute("wallet", { GET: handleWalletGet });
+export const routeWallet = createTokenRoute("wallet", {
+  GET: async (request, tokens) =>
+    tokenOutcomeFromResponse(tokens, await handleWalletGet(request, tokens)),
+});

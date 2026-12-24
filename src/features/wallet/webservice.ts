@@ -9,6 +9,7 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
+import { withTokenRateLimit } from "#routes/tickets/token-utils.ts";
 import { buildPkpassForToken } from "#routes/wallet/index.ts";
 import {
   type SigningCredentials,
@@ -67,9 +68,11 @@ const handleGetPass = (
   _request: Request,
   params: { passType: string; token: string },
 ) =>
-  withVerifiedPass(404)((config) => buildPkpassForToken(params.token, config))(
-    params.passType,
-  );
+  withVerifiedPass(404)((config) =>
+    withTokenRateLimit([params.token], () =>
+      buildPkpassForToken(params.token, config),
+    ),
+  )(params.passType);
 
 /** Stub: accept log messages from devices */
 const handleLog = () => new Response(null, { status: 200 });
