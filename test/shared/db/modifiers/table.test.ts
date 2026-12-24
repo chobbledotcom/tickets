@@ -8,7 +8,6 @@ import {
   getAllModifiers,
   getModifier,
   getModifierGroupListingIdsByModifierId,
-  getModifierNamesByIds,
   MODIFIER_AGGREGATE_FIELDS,
   modifierAggregates,
 } from "#db/modifiers.ts";
@@ -66,13 +65,6 @@ describeWithEnv("db modifiers table", { db: true }, () => {
       assertArrayIncludes(names, ["Live"]);
       assert(!names.includes("Off"));
       expect(await getModifier(active.id)).not.toBeNull();
-    });
-
-    it("getModifierNamesByIds maps ids to decrypted names", async () => {
-      const row = await insertModifier({ name: "Named" });
-      expect(await getModifierNamesByIds([row.id])).toEqual(
-        new Map([[row.id, "Named"]]),
-      );
     });
 
     it("group scopes resolve through each group's listings", async () => {

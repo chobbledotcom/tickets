@@ -23,7 +23,6 @@ import { queryAllOn } from "#db/on-tx.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import type { ListsByIds } from "#db/query.ts";
 import { readRows } from "#db/read.ts";
-import { namesByIds } from "#db/record-table.ts";
 import {
   among,
   type Condition,
@@ -134,9 +133,6 @@ export const bookingModifierRows = () =>
 /** Get all modifiers, decrypted, ordered by id. */
 export const getAllModifiers = (): Promise<Modifier[]> =>
   queryModifiersWhere([]);
-
-/** Read and decrypt names only for the requested modifier ids. */
-export const getModifierNamesByIds = namesByIds(tables.modifiers);
 
 /** Get the active modifiers, decrypted, ordered by id. An optional transaction
  * reads the same rows through it, so a reachability guard inside a write

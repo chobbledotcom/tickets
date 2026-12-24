@@ -4,17 +4,13 @@
  * The SVG endpoint serves individual QR codes for CDN caching.
  */
 
-import {
-  type OrderModifierLine,
-  orderModifierLinesPart,
-} from "#accounting/queries.ts";
+import { orderModifierLinesPart } from "#accounting/queries.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { readPage } from "#db/fill-together.ts";
 import { packageDisplaysPart } from "#db/groups/package-display.ts";
 import { pageImageUrls } from "#db/image-urls.ts";
-import { getModifierNamesByIds } from "#db/modifiers.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { requiredMapValue, unique } from "#fp";
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { htmlResponse } from "#routes/response.ts";
 import {
@@ -60,32 +56,6 @@ const buildTicketCard = async (
   };
 };
 
-/** A deleted modifier keeps its amount under the generic price change label. */
-const modifierSharesFor = async (
-  entries: readonly TokenEntry[],
-  lines: Map<string, OrderModifierLine[]>,
-) => {
-  const names = await getModifierNamesByIds(
-    unique(
-      [...lines.values()].flatMap((order) =>
-        order.map((line) => line.modifierId),
-      ),
-    ),
-  );
-  const named = new Map(
-    [...lines].map(([order, orderLines]) => [
-      order,
-      orderLines.map(
-        (line): ModifierLine => ({
-          amount: line.amount,
-          name: names.get(line.modifierId) ?? t("tickets.modifier_fallback"),
-        }),
-      ),
-    ]),
-  );
-  return splitModifiersAcrossCards(entries, named);
-};
-
 const withResolvedEntries =
   (render: (entries: TokenEntry[], tokens: string[]) => Promise<Response>) =>
   (_request: Request, tokens: string[]): Promise<Response> =>
@@ -105,13 +75,14 @@ const handleTicketView = withResolvedEntries(async (entries, tokens) => {
     ]),
     lines: orderModifierLinesPart(
       entries.map((entry) => entry.ledgerEventGroup),
+      t("tickets.modifier_fallback"),
     ),
     packageDisplays: packageDisplaysPart(
       entries.map((entry) => entry.attendee.package_group_id),
     ),
     taxes: taxAssessmentsPart(entries.map((entry) => entry.attendee.id)),
   });
-  const shares = await modifierSharesFor(entries, lines);
+  const shares = splitModifiersAcrossCards(entries, lines);
   const taxShares = splitTaxAcrossCards(entries, addedTaxByOrder(taxes));
   const cards = await Promise.all(
     entries.map((entry) =>

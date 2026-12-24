@@ -58,11 +58,13 @@ import {
   type Condition,
   desc,
   type Expr,
+  equal,
   literal,
   or,
   valued,
   wholeCondition,
 } from "#db/select/expression.ts";
+import { tables } from "#db/select/tables.ts";
 import {
   type RowsStatement,
   type SqlStatement,
@@ -143,14 +145,10 @@ export const transfersByAccount = (account: AccountRef): Promise<Transfer[]> =>
 export const orderLegs = (groups: readonly string[]) =>
   byColumnIn("eventGroup", groups)(ledgerLegs());
 
-/** One modifier's signed effect on one booking order: a surcharge adds, and a
- *  discount reduces. */
-export type OrderModifierLine = { amount: number; modifierId: number };
-
 type OrderModifierRow = {
   amount: number | bigint;
   event_group: string;
-  modifier_id: number | bigint;
+  name: string | null;
 };
 
 /** The modifiers that changed the price of each booking order, keyed by the
@@ -158,7 +156,8 @@ type OrderModifierRow = {
  *  the one the sale posted, and a discount keeps its minus sign. */
 export const orderModifierLinesPart = (
   eventGroups: string[],
-): PagePart<Map<string, OrderModifierLine[]>> => {
+  deletedName: string,
+) => {
   const groups = unique(eventGroups);
   const modifierId = (leg: Leg): Expr<number> =>
     valued(sql`CAST(${modifierLeg.accountId(leg)} AS INTEGER)`);
@@ -166,19 +165,23 @@ export const orderModifierLinesPart = (
     groups.length
       ? orderLegs(groups)
           .where(modifierLeg.filter)
+          // A deleted modifier keeps its own amount, even if several names are gone.
+          .leftJoin("modifier", tables.modifiers, (leg) =>
+            equal(leg.modifier.id, modifierId(leg)),
+          )
           .groupBy((leg) => [leg.eventGroup, modifierId(leg)])
           .orderBy((leg) => [leg.eventGroup, modifierId(leg)])
           .select((leg) => ({
             amount: modifierLeg.signedAmount(leg),
             event_group: leg.eventGroup,
-            modifier_id: modifierId(leg),
+            name: leg.modifier.name,
           }))
       : null,
     groupToMap(
       (row: OrderModifierRow) => row.event_group,
-      (row: OrderModifierRow): OrderModifierLine => ({
+      (row: OrderModifierRow) => ({
         amount: Number(row.amount),
-        modifierId: Number(row.modifier_id),
+        name: row.name ?? deletedName,
       }),
     ),
   );
