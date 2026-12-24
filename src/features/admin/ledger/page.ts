@@ -1,5 +1,12 @@
 import * as v from "valibot";
 import {
+  ATTENDEE,
+  BUSINESS_COST,
+  COST,
+  MODIFIER,
+  REVENUE,
+} from "#accounting/accounts.ts";
+import {
   type ListingMoneyTotals,
   listingMoneyTotalsPart,
 } from "#accounting/listing-money-totals.ts";
@@ -7,6 +14,7 @@ import {
   businessCostTotalsPart,
   ledgerTotalsPart,
   transferActivityBoundsPart,
+  visibleTransferAccountIds,
   visibleTransfersPart,
 } from "#accounting/queries.ts";
 import type { LedgerRange } from "#accounting/range.ts";
@@ -24,10 +32,9 @@ import {
   listingOptionsPart,
 } from "#db/listings/catalog.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { fieldById } from "#fp";
 import { t } from "#i18n";
 import { withGroupMembersById } from "#routes/admin/group-filter.ts";
-import { loadLedgerNames } from "#routes/admin/ledger/names.ts";
+import { ledgerNamesForQueriesPart } from "#routes/admin/ledger/names.ts";
 import { pickerDatesFromBounds } from "#routes/admin/ledger/picker-dates.ts";
 import { pageGuardFor } from "#routes/auth.ts";
 import { htmlResponse } from "#routes/response.ts";
@@ -205,13 +212,24 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
       const { choices, scope } = await ledgerScopeAndChoices(params);
       const groupListingIds =
         scope.kind === "group" ? await groupListings.getIds(scope.id) : [];
-      const { bounds, fetched, stats, options } = await readPage({
+      const transferScope = transferScopeForLedgerScope(scope, groupListingIds);
+      const limit = LEDGER_DISPLAY_LIMIT + 1;
+      const { bounds, fetched, names, options, stats } = await readPage({
         bounds: transferActivityBoundsPart(),
-        fetched: visibleTransfersPart(
-          range,
-          transferScopeForLedgerScope(scope, groupListingIds),
-          LEDGER_DISPLAY_LIMIT + 1,
-        ),
+        fetched: visibleTransfersPart(range, transferScope, limit),
+        names: ledgerNamesForQueriesPart({
+          attendees: visibleTransferAccountIds(range, transferScope, limit, [
+            ATTENDEE,
+            BUSINESS_COST,
+          ]),
+          listings: visibleTransferAccountIds(range, transferScope, limit, [
+            REVENUE,
+            COST,
+          ]),
+          modifiers: visibleTransferAccountIds(range, transferScope, limit, [
+            MODIFIER,
+          ]),
+        }),
         options: choices,
         stats: statsPart(range, scope, groupListingIds),
       });
@@ -219,10 +237,6 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
       const transfers = truncated
         ? fetched.slice(0, LEDGER_DISPLAY_LIMIT)
         : fetched;
-      const names = await loadLedgerNames({
-        known: { listings: fieldById("name")(options.listings) },
-        transfers,
-      });
       const dates = pickerDatesFromBounds(bounds, today, tz);
       const filters: LedgerFilterState = {
         from,

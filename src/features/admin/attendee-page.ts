@@ -42,7 +42,7 @@ import {
   stockPanel,
 } from "#routes/admin/attendee-panels.ts";
 import { questionsForExistingPart } from "#routes/admin/attendee-questions.ts";
-import { mergePanelPart } from "#routes/admin/attendees-merge.ts";
+import { mergePanelPart } from "#routes/admin/attendees-merge-preview.ts";
 import {
   attendeeActions,
   paymentRecoveryAction,

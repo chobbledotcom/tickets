@@ -43,6 +43,7 @@ import type {
 } from "#shared/merge/attendee-merge-types.ts";
 import { applyAnswerDecisions } from "#shared/merge/decisions.ts";
 import {
+  type AnswerMap,
   buildAnswerDiffItems,
   classifyBooking,
   computeVersion,
@@ -130,38 +131,58 @@ const bookingDiff = (
   }));
 };
 
-/** Build a merge diff between target and source attendees. */
-export const buildAttendeeMergeDiff = async (
+/** The reads and answers behind one merge diff. */
+export const mergeDiffParts = (
   input: BuildAttendeeMergeDiffInput,
   assigned: PagePart<QuestionWithAnswers[]>,
-): Promise<AttendeeMergeDiff> => {
-  const { targetId, sourceId, targetBookings, sourceBookings } = input;
+) => ({
+  bookingItems: bookingDiffPart(input),
+  questions: assigned,
+  sourceAnswers: attendeeAnswersByQuestionPart(input.sourceId),
+  targetAnswers: attendeeAnswersByQuestionPart(input.targetId),
+});
+
+/** Build the diff from parts that a caller loaded with its own page batch. */
+export const mergeDiffFromParts = (
+  input: BuildAttendeeMergeDiffInput,
+  {
+    bookingItems,
+    questions,
+    sourceAnswers,
+    targetAnswers,
+  }: {
+    bookingItems: AttendeeMergeDiffBookingItem[];
+    questions: QuestionWithAnswers[];
+    sourceAnswers: AnswerMap;
+    targetAnswers: AnswerMap;
+  },
+): AttendeeMergeDiff => {
   const piiFields = CONTACT_INFO_KEYS.map(bindFirst(contactFieldDiff)(input));
-
-  const parts = {
-    bookingItems: bookingDiffPart(input),
-    questions: assigned,
-    sourceAnswers: attendeeAnswersByQuestionPart(sourceId),
-    targetAnswers: attendeeAnswersByQuestionPart(targetId),
-  };
-  const { questions, targetAnswers, sourceAnswers, bookingItems } =
-    await runWithPrimaryReads(() => readPage(parts));
-
   const answerItems = buildAnswerDiffItems(
     questions,
     targetAnswers,
     sourceAnswers,
   );
   const version = computeVersion(
-    targetId,
-    sourceId,
+    input.targetId,
+    input.sourceId,
     targetAnswers,
     sourceAnswers,
-    targetBookings,
-    sourceBookings,
+    input.targetBookings,
+    input.sourceBookings,
   );
-
   return { answerItems, bookingItems, piiFields, version };
+};
+
+/** Build a merge diff between target and source attendees. */
+export const buildAttendeeMergeDiff = async (
+  input: BuildAttendeeMergeDiffInput,
+  assigned: PagePart<QuestionWithAnswers[]>,
+): Promise<AttendeeMergeDiff> => {
+  const values = await runWithPrimaryReads(() =>
+    readPage(mergeDiffParts(input, assigned)),
+  );
+  return mergeDiffFromParts(input, values);
 };
 
 /** Apply a validated merge with explicit decisions. */

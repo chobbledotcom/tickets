@@ -88,7 +88,7 @@ describeWithEnv("group page reads", { db: true, triggers: true }, () => {
     });
     const withoutBookings = await check(
       `/admin/groups/${empty}`,
-      4,
+      3,
       "Empty group",
     );
     expect(withoutBookings).not.toContain("Dietary needs?");
@@ -100,7 +100,7 @@ describeWithEnv("group page reads", { db: true, triggers: true }, () => {
     expect(roster).not.toContain("<th>Answers</th>");
     const overview = await check(
       `/admin/groups/${group}`,
-      4,
+      3,
       "<th>Dietary needs?</th>",
       "Day ticket",
     );
@@ -137,7 +137,7 @@ describeWithEnv("group page reads", { db: true, triggers: true }, () => {
     await app.submit(`${root}/note`, { note: "Use the side entrance" });
     const overview = await check(
       root,
-      4,
+      3,
       "Use the side entrance",
       "<th>Transport?</th>",
       "Coach (1)",
@@ -150,7 +150,7 @@ describeWithEnv("group page reads", { db: true, triggers: true }, () => {
     ]);
     const roster = await check(
       `${root}/attendees`,
-      4,
+      3,
       "Use the side entrance",
       "Chris Visitor",
       "Transport?: Coach",
@@ -183,7 +183,7 @@ describeWithEnv("group page reads", { db: true, triggers: true }, () => {
     const path = `/admin/groups/${group}/attendees`;
     const roster = await checkAdminPage(owner)(
       path,
-      4,
+      3,
       "Dated Buyer",
       `href="${action}?return_url=${encodeURIComponent(path)}"`,
     );
@@ -230,7 +230,7 @@ describeWithEnv("group page reads", { db: true, triggers: true }, () => {
       expect(saved.status).toBe(200);
       const roster = await check(
         path,
-        4,
+        3,
         "Sam Visitor",
         "Refunded",
         `action="${action}"`,
@@ -245,7 +245,7 @@ describeWithEnv("group page reads", { db: true, triggers: true }, () => {
     const root = `/admin/groups/${group}`;
     const overview = await check(
       root,
-      4,
+      3,
       "Exhibition",
       "Day ticket",
       "Night ticket",

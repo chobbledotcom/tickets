@@ -72,7 +72,7 @@ describeWithEnv("Ledger reads", { db: true, triggers: true }, () => {
     expect(costs).not.toContain("Bill Potter");
     const selected = await check(
       `/admin/ledger?group=${group}&view=dual`,
-      4,
+      3,
       customer,
       "<h2>Craft week</h2>",
       "+£25",
@@ -124,11 +124,17 @@ describeWithEnv("Ledger reads", { db: true, triggers: true }, () => {
     await check(`${modifier}/edit`, 4, `<a href="${customer}">Bill Potter</a>`);
     const statement = await check(
       `${customer}/ledger`,
-      4,
+      3,
       `<a href="${modifier}">Clay tools</a>`,
       "Clay workshop",
     );
     expect(statement).toContain("Balance outstanding:</strong> £18");
+    await check(
+      `/admin/ledger/attendee/${buyer}`,
+      2,
+      `<a href="${modifier}">Clay tools</a>`,
+      "Clay workshop",
+    );
   });
 
   it("keeps the original sale after a move and drops its link after deletion", async () => {
@@ -140,13 +146,13 @@ describeWithEnv("Ledger reads", { db: true, triggers: true }, () => {
     expect(moved.status).toBe(200);
     const path = `/admin/attendees/${buyer}/ledger`;
     const href = `href="/admin/listing/${listing.id}"`;
-    await check(path, 4, `<a ${href}>Clay workshop</a>`, "Bill Potter");
+    await check(path, 3, `<a ${href}>Clay workshop</a>`, "Bill Potter");
     await expectApiDeleteOk(
       api,
       `/api/admin/listings/${listing.id}`,
       "Clay workshop",
     );
-    const deleted = await check(path, 4, `Listing #${listing.id}`);
+    const deleted = await check(path, 3, `Listing #${listing.id}`);
     expect(deleted).not.toContain(href);
   });
 

@@ -6,14 +6,16 @@ import {
 } from "#accounting/figures.ts";
 import { measuresPart } from "#accounting/measure-reads.ts";
 import {
+  type Accounts,
   accountsAmong,
+  accountsInQuery,
   balanceIn,
   countOf,
   some,
   touching,
 } from "#accounting/projection-sql.ts";
 import type { LedgerRange } from "#accounting/range.ts";
-import { literal } from "#db/select/expression.ts";
+import { literal, type ValuesStatement } from "#db/select/expression.ts";
 
 export type ListingMoneyTotals = {
   externalCosts: number;
@@ -32,22 +34,38 @@ export type ListingMoneyTotals = {
  * account movements stay separate: `netBalance` is only the selected revenue
  * accounts' balance, while callers that report profit subtract
  * `servicingCosts` themselves. */
+const measuresFrom = (revenue: Accounts, cost: Accounts) => ({
+  ...incomeParts(revenue),
+  externalCosts: figureOf("externalCosts", revenue),
+  netBalance: balanceIn(revenue),
+  recognisedIncome: recognisedIncomeOf(revenue),
+  refunds: figureOf("refunds", revenue),
+  servicingCosts: figureOf("servicingCosts", cost),
+  transferCount: countOf(some(touching(revenue), touching(cost))),
+});
+
 const listingMeasures = (listingIds: readonly number[]) => {
   const ids = listingIds.map(String);
-  const revenue = accountsAmong(literal(REVENUE), ids);
-  const cost = accountsAmong(literal(COST), ids);
-  return {
-    ...incomeParts(revenue),
-    externalCosts: figureOf("externalCosts", revenue),
-    netBalance: balanceIn(revenue),
-    recognisedIncome: recognisedIncomeOf(revenue),
-    refunds: figureOf("refunds", revenue),
-    servicingCosts: figureOf("servicingCosts", cost),
-    transferCount: countOf(some(touching(revenue), touching(cost))),
-  };
+  return measuresFrom(
+    accountsAmong(literal(REVENUE), ids),
+    accountsAmong(literal(COST), ids),
+  );
 };
 
 export const listingMoneyTotalsPart = (
   range: LedgerRange,
   listingIds: readonly number[],
 ) => measuresPart(listingMeasures(listingIds), range);
+
+/** Totals for the listing account ids that the subquery selects. */
+export const listingMoneyTotalsForIdQueryPart = (
+  range: LedgerRange,
+  listingAccountIds: ValuesStatement<string>,
+) =>
+  measuresPart(
+    measuresFrom(
+      accountsInQuery(literal(REVENUE), listingAccountIds),
+      accountsInQuery(literal(COST), listingAccountIds),
+    ),
+    range,
+  );

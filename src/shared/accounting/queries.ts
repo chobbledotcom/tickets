@@ -16,8 +16,10 @@ import {
   COST,
   EXTERNAL,
   FEE_INCOME,
+  isRowAccountType,
   MODIFIER,
   REVENUE,
+  type RowAccountType,
   SERVICE_COST_ACCOUNT_TYPES,
 } from "#accounting/accounts.ts";
 import {
@@ -50,6 +52,8 @@ import {
 import {
   byColumnIn,
   selectTransfers,
+  type TransferRead,
+  transferStatement,
   transfersPart,
 } from "#accounting/rows.ts";
 import { queryBatch, resultRows, type TxScope } from "#db/client.ts";
@@ -61,14 +65,17 @@ import {
   equal,
   literal,
   or,
+  type ValuesStatement,
   valued,
   wholeCondition,
 } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
   type RowsStatement,
   type SqlStatement,
   sql,
+  sqlList,
   sqlLiteral,
   typedSql,
 } from "#db/sql.ts";
@@ -83,16 +90,6 @@ const newestFirst = (leg: Leg): SqlStatement[] => [
   desc(leg.occurredAt),
   desc(leg.id),
 ];
-
-/** The newest legs that pass the conditions, capped at `limit`. The order and
- *  the limit run in SQL, so the whole ledger is never loaded. */
-const newestTransfers = (
-  limit: number,
-  conditions: (leg: Leg) => readonly Condition[],
-) =>
-  transfersPart((ledger) =>
-    ledger.where(conditions).orderBy(newestFirst).limit(limit),
-  );
 
 /** The WHERE scope for "every transfer touching any of these accounts".
  *  One group per account type. */
@@ -109,8 +106,13 @@ const accountsScope = (accounts: readonly AccountRef[]): Expr<boolean> =>
     ),
   );
 
+const accountTransfersRead =
+  (accounts: readonly AccountRef[]): TransferRead =>
+  (ledger) =>
+    ledger.where(() => accountsScope(accounts));
+
 const accountTransfersPart = (accounts: readonly AccountRef[]) =>
-  transfersPart((ledger) => ledger.where(() => accountsScope(accounts)));
+  transfersPart(accountTransfersRead(accounts));
 
 /** Every transfer touching any requested account, grouped by account key. */
 export const transfersByAccounts = async (
@@ -140,6 +142,42 @@ export const transfersByAccountPart = (account: AccountRef) =>
 
 export const transfersByAccount = (account: AccountRef): Promise<Transfer[]> =>
   readPart(transfersByAccountPart(account));
+
+const transferAccountIds = (
+  rows: ReturnType<typeof transferStatement>,
+  types: readonly RowAccountType[],
+  ownId?: number,
+): ValuesStatement<number> => {
+  const typeList = sqlList(types);
+  const base = sql`WITH visible AS (${rows})
+    SELECT CAST(source_id AS INTEGER) AS id FROM visible
+    WHERE source_type IN (${typeList})
+    UNION
+    SELECT CAST(dest_id AS INTEGER) AS id FROM visible
+    WHERE dest_type IN (${typeList})`;
+  return ownId === undefined
+    ? typedSql<ValuesStatement<number>>(base)
+    : typedSql<ValuesStatement<number>>(
+        sql`${base} UNION SELECT ${ownId} AS id`,
+      );
+};
+
+/** The account ids of these row-backed types that touch `account`, plus the
+ *  account itself when its type belongs to the asked table. */
+export const accountTransferAccountIds = (
+  account: AccountRef,
+  types: readonly RowAccountType[],
+): ValuesStatement<number> => {
+  const ownId =
+    isRowAccountType(account.type) && types.includes(account.type)
+      ? Number(account.id)
+      : undefined;
+  return transferAccountIds(
+    transferStatement(accountTransfersRead([account])(from(tables.transfers))),
+    types,
+    ownId,
+  );
+};
 
 /** Keep each sale and its price changes under the order that posted them. */
 export const orderLegs = (groups: readonly string[]) =>
@@ -227,16 +265,39 @@ const transferLegScope =
  * cost legs stay visible. Order and limit run in SQL so the whole ledger is
  * never loaded.
  */
+const visibleTransferRead =
+  (range: LedgerRange, scope: TransferListScope, limit: number): TransferRead =>
+  (ledger) =>
+    ledger
+      .where((leg) => [
+        VISIBLE_TRANSFER_SCOPE,
+        ...occurredAtRange(range),
+        transferLegScope(scope)(leg),
+      ])
+      .orderBy(newestFirst)
+      .limit(limit);
+
 export const visibleTransfersPart = (
   range: LedgerRange,
   scope: TransferListScope,
   limit: number,
-) =>
-  newestTransfers(limit, (leg) => [
-    VISIBLE_TRANSFER_SCOPE,
-    ...occurredAtRange(range),
-    transferLegScope(scope)(leg),
-  ]);
+) => transfersPart(visibleTransferRead(range, scope, limit));
+
+/** The account ids of these row-backed types that the visible transfers touch.
+ *  The subquery repeats the visible transfer read, so a page names its rows in
+ *  the same batch. */
+export const visibleTransferAccountIds = (
+  range: LedgerRange,
+  scope: TransferListScope,
+  limit: number,
+  types: readonly RowAccountType[],
+): ValuesStatement<number> =>
+  transferAccountIds(
+    transferStatement(
+      visibleTransferRead(range, scope, limit)(from(tables.transfers)),
+    ),
+    types,
+  );
 
 type ActivityBoundsRow = {
   min_ms: number | bigint | null;

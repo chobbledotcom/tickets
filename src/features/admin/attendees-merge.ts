@@ -3,25 +3,20 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import type { ExistingLine } from "#db/attendees/atomic-update.ts";
-import { decryptAttendeeOrNull, decryptPiiBlob } from "#db/attendees/pii.ts";
+import { decryptAttendeeOrNull } from "#db/attendees/pii.ts";
 import { getAttendeeRaw, mergeBookingsPart } from "#db/attendees/queries.ts";
-import { mergeCustomerPart } from "#db/attendees/tokens.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
 import type { TxScope } from "#db/client.ts";
 import { syncAttendeeContactTokens } from "#db/contact-tokens.ts";
-import {
-  knownPart,
-  type PagePart,
-  projectPart,
-  readPage,
-  readPart,
-} from "#db/fill-together.ts";
-import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
-import { assignedQuestionsPart } from "#db/questions/queries.ts";
-import { filter, map, mapNotNullish, pipe, unique } from "#fp";
+import { readPage, readPart } from "#db/fill-together.ts";
+import { orRefusal } from "#db/payment-admit-move.ts";
+import { filter, map, mapNotNullish, pipe } from "#fp";
 import { t } from "#i18n";
+import {
+  buildMergeDiffFor,
+  type MergeSourceLookup,
+  mergeSourcePart,
+} from "#routes/admin/attendees-merge-preview.ts";
 import { formGuard, formPolicyFor } from "#routes/auth.ts";
 import {
   type AttendeeRouteParams,
@@ -29,13 +24,10 @@ import {
 } from "#routes/entity.ts";
 import { errorRedirect, redirect } from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
-import { contactInfoFrom, pickContactInfo } from "#shared/contact-info.ts";
+import { contactInfoFrom } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
-import {
-  applyAttendeeMerge,
-  buildAttendeeMergeDiff,
-} from "#shared/merge/attendee-merge.ts";
+import { applyAttendeeMerge } from "#shared/merge/attendee-merge.ts";
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
@@ -46,8 +38,7 @@ import {
 } from "#shared/merge/diff-rules.ts";
 import type { ParamsRoute } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { AttendeeMergePanel } from "#templates/admin/attendees/merge-panel.tsx";
-import type { Attendee, ContactInfo } from "#types";
+import type { Attendee } from "#types";
 
 /** Load and decrypt a target attendee by ID for merge operations */
 const loadMergeTarget = async (
@@ -58,51 +49,7 @@ const loadMergeTarget = async (
   return decryptAttendeeOrNull(raw, pk);
 };
 
-type MergeSourceLookup = ContactInfo &
-  Pick<Attendee, "email_owed" | "email_pending" | "webhooks_pending"> & {
-    id: number;
-    lat: string;
-    lng: string;
-    payment_id: string;
-    ticket_token: string;
-  };
-
-const mergeSourcePart = (token: string): PagePart<MergeSourceLookup | null> =>
-  projectPart(mergeCustomerPart(token), async (row) => {
-    if (!row) return null;
-    const { pii_blob, ...customer } = row;
-    const key = await requireRequestPrivateKey();
-    return { ...customer, ...(await decryptPiiBlob(pii_blob, key)) };
-  });
-
 type MergeSummary = Awaited<ReturnType<typeof applyAttendeeMerge>>["summary"];
-
-const buildMergeDiffFor = (
-  target: Attendee,
-  source: MergeSourceLookup,
-  {
-    targetBookings,
-    sourceBookings,
-  }: {
-    targetBookings: ListingAttendeeRow[];
-    sourceBookings: ListingAttendeeRow[];
-  },
-): Promise<AttendeeMergeDiff> => {
-  const ids = unique(
-    [...targetBookings, ...sourceBookings].map((row) => row.listing_id),
-  );
-  return buildAttendeeMergeDiff(
-    {
-      sourceBookings,
-      sourceId: source.id,
-      sourcePii: pickContactInfo(source),
-      targetBookings,
-      targetId: target.id,
-      targetPii: pickContactInfo(target),
-    },
-    projectPart(assignedQuestionsPart(ids), (assigned) => assigned.questions),
-  );
-};
 
 /** Update target attendee PII based on merge decisions */
 const updateTargetPiiFromDecision = async (
@@ -385,48 +332,6 @@ const mergeHandler = createEntityHandler<AttendeeRouteParams, Attendee>(
     formPolicyFor(adminDestinationAt("/admin/attendees/:attendeeId/merge")),
   ),
 );
-
-export const mergePanelPart = (
-  target: Attendee,
-  existing: readonly ExistingLine[],
-  token: string | null,
-): PagePart<JSX.Element> => {
-  if (!token) return knownPart(AttendeeMergePanel(target, null, null));
-  return projectPart(mergeSourcePart(token), (source) =>
-    mergePreview(target, existing, token, source),
-  );
-};
-
-const mergePreview = async (
-  target: Attendee,
-  existing: readonly ExistingLine[],
-  token: string,
-  source: MergeSourceLookup | null,
-) => {
-  if (!source) {
-    return AttendeeMergePanel(target, null, token, "Order token not found");
-  }
-  if (source.id === target.id) {
-    return AttendeeMergePanel(
-      target,
-      null,
-      token,
-      "Cannot merge a customer with themselves",
-    );
-  }
-  const bookings = mergeBookingsPart(source.id);
-  const {
-    admission: { merge: admission },
-  } = await loadPaymentMoveSnapshot([target.id, source.id], bookings.reads);
-  if (admission.kind === "blocked") {
-    return AttendeeMergePanel(target, source, token, admission.reason);
-  }
-  const diff = await buildMergeDiffFor(target, source, {
-    sourceBookings: bookings.rows(),
-    targetBookings: existing.map(({ booking }) => booking),
-  });
-  return AttendeeMergePanel(target, source, token, undefined, diff);
-};
 
 /** Handle POST /admin/attendees/:attendeeId/merge — validate + apply decisions */
 export const handleMergePost: ParamsRoute<AttendeeRouteParams> = mergeHandler(

@@ -3,12 +3,9 @@ import {
   isRowAccountType,
   type RowAccountType,
 } from "#accounting/accounts.ts";
-import {
-  combinePageParts,
-  type PagePart,
-  readPart,
-} from "#db/fill-together.ts";
+import { combinePageParts, type PagePart } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
+import type { IdFilter } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { unique } from "#fp";
 import { attendeeAndListingParts } from "#routes/admin/actions.ts";
@@ -55,6 +52,37 @@ const completeNames = (
   return found.size ? new Map([...known, ...found]) : known;
 };
 
+const completeLedgerNames = (
+  known: Partial<LedgerNames>,
+  found: {
+    attendees: { kinds: Map<number, string>; names: Map<number, string> };
+    listings: Map<number, string>;
+    modifiers: Map<number, string>;
+  },
+): LedgerNames => ({
+  attendees: {
+    kinds: completeNames(known.attendees?.kinds, found.attendees.kinds),
+    names: completeNames(known.attendees?.names, found.attendees.names),
+  },
+  listings: completeNames(known.listings, found.listings),
+  modifiers: completeNames(known.modifiers, found.modifiers),
+});
+
+const ledgerNamesFrom = (
+  attendeeIds: IdFilter,
+  listingIds: IdFilter,
+  modifierIds: IdFilter,
+  known: Partial<LedgerNames>,
+): PagePart<LedgerNames> =>
+  combinePageParts(
+    {
+      ...attendeeAndListingParts(attendeeIds, listingIds),
+      modifiers: namesByIdsPart(tables.modifiers, modifierIds),
+    },
+    ({ attendees, listings, modifiers }) =>
+      completeLedgerNames(known, { attendees, listings, modifiers }),
+  );
+
 /** Past transfers can name records outside the current order. */
 export const ledgerNamesPart = (
   source: LedgerSource,
@@ -63,25 +91,21 @@ export const ledgerNamesPart = (
   const rows = Object.groupBy(accountsOf(source), ({ type }) =>
     isRowAccountType(type) ? ACCOUNT_TABLES[type] : "singleton",
   );
-  const parts = {
-    ...attendeeAndListingParts(
-      missingIds(rows.attendees, known.attendees?.names),
-      missingIds(rows.listings, known.listings),
-    ),
-    modifiers: namesByIdsPart(
-      tables.modifiers,
-      missingIds(rows.modifiers, known.modifiers),
-    ),
-  };
-  return combinePageParts(parts, ({ attendees, listings, modifiers }) => ({
-    attendees: {
-      kinds: completeNames(known.attendees?.kinds, attendees.kinds),
-      names: completeNames(known.attendees?.names, attendees.names),
-    },
-    listings: completeNames(known.listings, listings),
-    modifiers: completeNames(known.modifiers, modifiers),
-  }));
+  return ledgerNamesFrom(
+    missingIds(rows.attendees, known.attendees?.names),
+    missingIds(rows.listings, known.listings),
+    missingIds(rows.modifiers, known.modifiers),
+    known,
+  );
 };
 
-export const loadLedgerNames = (source: LedgerSource) =>
-  readPart(ledgerNamesPart(source));
+/** Name the accounts selected by queries in the same batch as their reads. */
+export const ledgerNamesForQueriesPart = (
+  ids: {
+    attendees: IdFilter;
+    listings: IdFilter;
+    modifiers: IdFilter;
+  },
+  known: Partial<LedgerNames> = {},
+): PagePart<LedgerNames> =>
+  ledgerNamesFrom(ids.attendees, ids.listings, ids.modifiers, known);

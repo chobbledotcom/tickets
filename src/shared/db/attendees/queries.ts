@@ -3,7 +3,7 @@
  */
 
 import { ledgerLegs, saleLeg } from "#accounting/projection-sql.ts";
-import { hmacHash } from "#crypto/hashing.ts";
+import { hmacHash, hmacHashSync } from "#crypto/hashing.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import {
   type ListingAttendeeRow,
@@ -21,6 +21,7 @@ import {
   bookingRow,
   type GetAttendeesQuery,
   getAttendees,
+  IS_ATTENDEE_KIND,
   pricePaidFromLedger,
   refundedFromLedger,
   refundedRowOf,
@@ -88,12 +89,25 @@ export const listingAttendeeRowColumnsFrom = (
 export const LISTING_ATTENDEE_ROW_COLS =
   listingAttendeeRowColumnsFrom("listing_attendees");
 
+const mergeBookingsStatement = (where: SqlStatement) =>
+  typedSql<RowsStatement<ListingAttendeeRow>>(
+    sql`SELECT ${LISTING_ATTENDEE_ROW_COLS}
+        FROM listing_attendees WHERE ${where}
+        ORDER BY start_at, listing_id`,
+  );
+
 export const mergeBookingsPart = (attendeeId: number) =>
+  primaryPageRows(mergeBookingsStatement(sql`attendee_id = ${attendeeId}`));
+
+/** A token-addressed source's bookings, so the first page batch can name it. */
+export const mergeBookingsByTokenPart = (token: string) =>
   primaryPageRows(
-    typedSql<RowsStatement<ListingAttendeeRow>>(
-      sql`SELECT ${LISTING_ATTENDEE_ROW_COLS}
-          FROM listing_attendees WHERE attendee_id = ${attendeeId}
-          ORDER BY start_at, listing_id`,
+    mergeBookingsStatement(
+      sql`attendee_id = (
+        SELECT attendee.id FROM attendees AS attendee
+        WHERE attendee.ticket_token_index = ${hmacHashSync(token)}
+          AND ${IS_ATTENDEE_KIND}
+      )`,
     ),
   );
 

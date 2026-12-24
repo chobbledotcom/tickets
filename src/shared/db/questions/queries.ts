@@ -17,6 +17,7 @@ import { linkTableSide } from "#db/link-table.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type {
   Answer,
+  QuestionAnswerLevel,
   QuestionWithAnswers,
   QuestionWithAnswerTotals,
 } from "#db/question-types.ts";
@@ -280,15 +281,44 @@ const questionsForAssignments = (
   assignments: Query<Node<"listing_questions">>,
 ) => questionsWithAnswers().where(assignedBy(assignments));
 
+const groupAssignments = (memberIds: ValuesStatement<number>) =>
+  from(tables.listing_questions).where((assigned) =>
+    inQuery(assigned.listingId, memberIds),
+  );
+
+const groupQuestions = (memberIds: ValuesStatement<number>) =>
+  questionsForAssignments(groupAssignments(memberIds));
+
+/** Answer ids for the questions assigned to a group's member listings. */
+export const groupChoiceIds = (memberIds: ValuesStatement<number>) =>
+  groupQuestions(memberIds).values((question) => question.answer.id);
+
+const groupQuestionIds = (
+  memberIds: ValuesStatement<number>,
+  predicate: (question: QuestionNode) => Expr<boolean>,
+) =>
+  groupQuestions(memberIds)
+    .where(predicate)
+    .values((q) => q.id);
+
+/** Free-text questions assigned to a group at the given answer levels. */
+export const groupFreeTextQuestionIds = (
+  memberIds: ValuesStatement<number>,
+  levels: readonly QuestionAnswerLevel[],
+) =>
+  groupQuestionIds(memberIds, (question) =>
+    and(
+      equal(question.displayType, literal("free_text")),
+      among(question.answerLevel, levels),
+    ),
+  );
+
 /** An empty roster has no answer summary, even for a site-wide question. */
 export const groupQuestionsPart = (
   memberIds: ValuesStatement<number>,
   hasAttendees: Expr<boolean>,
 ) => {
-  const assignments = from(tables.listing_questions).where((assigned) =>
-    inQuery(assigned.listingId, memberIds),
-  );
-  const read = questionsForAssignments(assignments).where(() => hasAttendees);
+  const read = groupQuestions(memberIds).where(() => hasAttendees);
   return projectPageRows(joinedRowsOf(read), assignedQuestions);
 };
 

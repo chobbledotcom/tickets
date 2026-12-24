@@ -37,6 +37,11 @@ import {
   saveAttendeeAnswersTx,
 } from "#db/questions/attendee-answers/save.ts";
 import { lineSlotOfRow } from "#db/questions/line-answers.ts";
+import {
+  hasIdsToRead,
+  type IdFilter,
+  idFilterSql,
+} from "#db/select/expression.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -215,17 +220,17 @@ export const moveRemovedLineAnswerHistory = (
  * to both answers. Pre-snapshot bookings are backfilled by migration, so every
  * booking reads through this single comparison. */
 const comparedAnswers = (
-  attendeeIds: readonly number[],
+  attendeeIds: IdFilter,
   columns: SqlStatement,
   where: SqlStatement,
 ): SqlStatement =>
   sql`WITH pair AS (
       SELECT booked.attendee_id, booked.question_id FROM answers_at_booking AS booked
-      WHERE booked.attendee_id IN (${sqlList(attendeeIds)})
+      WHERE booked.attendee_id IN (${idFilterSql(attendeeIds)})
         AND booked.booking_row_id IS NULL
       UNION
       SELECT given.attendee_id, given.question_id FROM attendee_answers AS given
-      WHERE given.attendee_id IN (${sqlList(attendeeIds)})
+      WHERE given.attendee_id IN (${idFilterSql(attendeeIds)})
         AND given.booking_row_id IS NULL
     )
     SELECT ${columns}
@@ -251,9 +256,9 @@ const CHANGED = sql`(question.id IS NOT NULL AND (
 /** The attendees with at least one booking or listing answer changed since
  * booking. A listing answer counts on a booked row only: a removed row keeps
  * its original answer, which is no change. */
-export const changedAnswersPart = (attendeeIds: number[]) =>
+export const changedAnswersPart = (attendeeIds: IdFilter) =>
   projectPageRows(
-    attendeeIds.length
+    hasIdsToRead(attendeeIds)
       ? typedSql<RowsStatement<{ id: number }>>(
           sql`${comparedAnswers(
             attendeeIds,
@@ -272,7 +277,7 @@ export const changedAnswersPart = (attendeeIds: number[]) =>
             AND given.question_id = booked.question_id
             AND given.unit_index = booked.unit_index
           LEFT JOIN strings AS givenString ON givenString.id = given.string_id
-          WHERE booked.attendee_id IN (${sqlList(attendeeIds)})
+          WHERE booked.attendee_id IN (${idFilterSql(attendeeIds)})
             AND booked.free_text_index IS NOT givenString.text_index`,
         )
       : null,

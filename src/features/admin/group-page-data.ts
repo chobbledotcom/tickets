@@ -1,6 +1,6 @@
 /** Each group tab reads only the fields that it shows. */
 
-import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
+import { listingMoneyTotalsForIdQueryPart } from "#accounting/listing-money-totals.ts";
 import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
@@ -8,24 +8,24 @@ import { categoryGroupLinks } from "#db/categories.ts";
 import {
   combinePageParts,
   knownPart,
+  type PagePart,
   primaryPageRows,
   readPage,
 } from "#db/fill-together.ts";
 import {
   type GroupPricing,
+  groupAnswerDataParts,
+  groupChoiceAnswersPart,
+  groupListingAccountIds,
   groupOverviewParts,
   groupPriceParts,
-  groupPricingPart,
+  groupPricingFrom,
+  groupPricingReadParts,
   groupRosterParts,
 } from "#db/groups/candidates.ts";
 import { groupListingsPart } from "#db/groups.ts";
 import type { SystemNote } from "#db/notes/types.ts";
-import {
-  choiceAnswersPart,
-  questionDataPart,
-} from "#db/questions/attendee-answers/reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { unique } from "#fp";
 import { type PageCtx, panelWithBanner } from "#routes/admin/entity-pages.ts";
 import {
   buyerSeesMember,
@@ -47,10 +47,6 @@ import { groupNoteFeature } from "./catalog-notes.ts";
 import { itemImagesPart } from "./item-images.ts";
 import { panelsWithNotes } from "./record-notes.ts";
 
-/** One customer can hold tickets for several members. */
-const customerIds = (lines: readonly { id: number }[]) =>
-  unique(lines.map(({ id }) => id));
-
 /** A regular group still has a public page when its members sell out. */
 const overviewFlags = async (
   group: Group,
@@ -66,6 +62,17 @@ const overviewFlags = async (
       (await packageShareable({ group, members: visible }, pricing.members)));
   return { hasPaidListing: pricing.hasPaidListing, shareable };
 };
+
+const readGroupTab = <Parts extends Record<string, PagePart<unknown>>>(
+  group: Group,
+  key: CryptoKey,
+  parts: Parts,
+) =>
+  readPage({
+    ...parts,
+    ...groupPricingReadParts(group),
+    notes: groupNoteFeature.page.notesPartFor(group, key),
+  });
 
 const groupPanel = <Details>({
   load,
@@ -90,32 +97,40 @@ const groupPanel = <Details>({
 const groupOverviewData = async (group: Group, ctx: PageCtx) => {
   const key = await requireRequestPrivateKey();
   const includeChoices = !isReadOnly();
-  const { attendees, listings, candidates, holidays, notes, questions } =
-    await readPage({
-      ...groupOverviewParts(group.id, includeChoices),
-      notes: groupNoteFeature.page.notesPartFor(group, key),
-    });
-  const listingIds = listings.map((listing) => listing.id);
-  const { attendeeAnswerMap, money, pricing } = await readPage({
-    attendeeAnswerMap: choiceAnswersPart(customerIds(attendees), questions),
-    money: listingMoneyTotalsPart(emptyRange, listingIds),
-    pricing: groupPricingPart(group, listings),
+  const overview = await readGroupTab(group, key, {
+    ...groupOverviewParts(group.id, includeChoices),
+    attendeeAnswerMap: groupChoiceAnswersPart(group.id),
+    money: listingMoneyTotalsForIdQueryPart(
+      emptyRange,
+      groupListingAccountIds(group.id),
+    ),
   });
+  const pricing = groupPricingFrom(
+    group,
+    overview.listings,
+    overview.dayPrices,
+    overview.rows,
+  );
   return {
     details: {
-      ...(await overviewFlags(group, listings, pricing)),
+      ...(await overviewFlags(group, overview.listings, pricing)),
       ...(isOwnerRole(ctx.session.adminLevel)
         ? { ledgerHref: `/admin/ledger?group=${group.id}` }
         : {}),
-      attendees,
-      listings: includeChoices ? sortListings(listings, holidays) : listings,
-      money,
-      questionData: { attendeeAnswerMap, questions },
+      attendees: overview.attendees,
+      listings: includeChoices
+        ? sortListings(overview.listings, overview.holidays)
+        : overview.listings,
+      money: overview.money,
+      questionData: {
+        attendeeAnswerMap: overview.attendeeAnswerMap,
+        questions: overview.questions,
+      },
       ungroupedListings: includeChoices
-        ? sortListings(candidates, holidays)
-        : candidates,
+        ? sortListings(overview.candidates, overview.holidays)
+        : overview.candidates,
     },
-    notes,
+    notes: overview.notes,
   };
 };
 
@@ -126,29 +141,39 @@ export const loadGroupOverview = groupPanel({
 
 const groupRosterData = async (group: Group) => {
   const key = await requireRequestPrivateKey();
-  const { listings, notes, questions, raw } = await readPage({
+  const roster = await readGroupTab(group, key, {
     ...groupRosterParts(group.id),
-    notes: groupNoteFeature.page.notesPartFor(group, key),
+    ...groupAnswerDataParts(group.id, key),
   });
-  const { pricing, questionData } = await readPage({
-    pricing: groupPricingPart(group, raw.length ? listings : []),
-    questionData: questionDataPart(
-      { questions },
-      listings.map((listing) => listing.id),
-      questions.length ? customerIds(raw) : [],
-      key,
-    ),
-  });
+  const pricing = groupPricingFrom(
+    group,
+    roster.raw.length ? roster.listings : [],
+    roster.dayPrices,
+    roster.rows,
+  );
+  const questionData = roster.questions.length
+    ? {
+        attendeeAnswerMap: roster.attendeeAnswerMap,
+        changedAttendeeIds: roster.changedAttendeeIds,
+        lineAnswerMap: roster.lineAnswerMap,
+        questions: roster.questions,
+        textAnswerMap: roster.textAnswerMap,
+      }
+    : undefined;
   return {
     details: {
-      attendees: await decryptAttendees(raw, key, pricing.hasPaidListing),
-      listings,
+      attendees: await decryptAttendees(
+        roster.raw,
+        key,
+        pricing.hasPaidListing,
+      ),
+      listings: roster.listings,
       // The display hides refunds on free listings. Check-in still excludes them.
-      pairBookings: rosterBookings(raw),
+      pairBookings: rosterBookings(roster.raw),
       phonePrefix: settingsRead.phonePrefix,
       ...(questionData !== undefined ? { questionData } : {}),
     },
-    notes,
+    notes: roster.notes,
   };
 };
 

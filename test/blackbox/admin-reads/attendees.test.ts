@@ -8,7 +8,7 @@ import {
   openDiscos,
   withPupilName,
 } from "#test/blackbox/bookings/discos.ts";
-import { addBooking, addGroup } from "#test/blackbox/seed.ts";
+import { addBooking, addGroup, createdId } from "#test/blackbox/seed.ts";
 import {
   checkLink,
   reserve,
@@ -104,6 +104,27 @@ describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
     const page = await app.get(path);
     expect(page.html).toContain("Morning ticket");
     expect(page.html).not.toContain("Day ticket");
+  });
+
+  it("previews a merge in four database rounds", async () => {
+    const { api, app, day, night } = await adminReadShop();
+    const add = (name: string, ticketToken: string, listingIds: number[]) =>
+      createdId(api, "/api/admin/attendees", "attendee", {
+        lines: listingIds.map((listingId) => ({ listingId, quantity: 1 })),
+        name,
+        ticketToken,
+      });
+    const target = await add("Pat Target", "merge-target", [day.id, night.id]);
+    await add("Lee Source", "merge-source", [day.id]);
+    const html = await checkAdminPage(app)(
+      `/admin/attendees/${target}/actions?token=merge-source`,
+      4,
+      "Merge Preview",
+      "Pat Target",
+      "Lee Source",
+      "Duplicate",
+    );
+    expect(html).not.toContain("Order token not found");
   });
 
   it("keeps all page rows in one batch per stage and limits the group result", async () => {
