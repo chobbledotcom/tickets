@@ -4,7 +4,7 @@
 import type { OrderLine } from "#db/attendees/balance.ts";
 import { sumOf } from "#fp";
 import type { LineItem } from "#shared/line-item.ts";
-import { orderPackageRows } from "#shared/package-rows.ts";
+import { groupPackageRows } from "#shared/package-rows.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** Each group has one public name, even if it covers several listings. */
@@ -12,7 +12,11 @@ export const orderLineItems = (
   lines: readonly OrderLine[],
   fallbackName: string,
 ): LineItem[] =>
-  orderPackageRows(lines).map(({ rows }) => ({
+  groupPackageRows(
+    lines,
+    (line) => line.packageGroupId,
+    (groupId) => groupId !== 0,
+  ).map(({ rows }) => ({
     name: requireValue(rows[0], "Empty order group").name ?? fallbackName,
     quantity: sumOf((row: OrderLine) => row.quantity)(rows),
   }));
