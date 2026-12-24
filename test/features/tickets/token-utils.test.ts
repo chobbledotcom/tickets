@@ -13,10 +13,10 @@ import {
   buildWalletPassData,
   lookupSingleTokenPassData,
   resolveEntries,
+  resolveTokenEntries,
   type TokenEntry,
   type TokenVerification,
   verifyTokensWithRealLine,
-  withResolvedTokenEntries,
   withTokenLookupRateLimit,
   withTokenRateLimit,
 } from "#routes/tickets/token-utils.ts";
@@ -251,26 +251,25 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     });
   });
 
-  it("withResolvedTokenEntries passes resolved entries for known tokens", async () => {
+  it("resolveTokenEntries returns entries and reports failed tokens", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
-    const { token } = await createTestAttendeeDirect(
+    const { attendee, token } = await createTestAttendeeDirect(
       listing.id,
       "Kay",
       "kay@example.com",
     );
-
-    const response = await withResolvedTokenEntries([token], (entries) => {
-      expect(entries).toHaveLength(1);
-      return Promise.resolve(new Response("ok"));
-    });
-    expect(response.status).toBe(200);
-  });
-
-  it("withResolvedTokenEntries 404s when no token resolves", async () => {
-    const response = await withResolvedTokenEntries(["nope-not-a-token"], () =>
-      Promise.resolve(new Response("unexpected")),
+    const sentinel = await createTestAttendeeDirect(
+      listing.id,
+      "Sentinel",
+      "sentinel@example.com",
     );
-    expect(response.status).toBe(404);
+    await setBookingQuantity(sentinel.attendee.id, 0);
+
+    const loaded = await resolveTokenEntries([token, "nope", sentinel.token]);
+    expect(loaded.entries.map((entry) => entry.attendee.id)).toEqual([
+      attendee.id,
+    ]);
+    expect(loaded.failedTokens).toEqual(["nope", sentinel.token]);
   });
 
   it("lookupSingleTokenPassData builds pass data for a lone valid token", async () => {

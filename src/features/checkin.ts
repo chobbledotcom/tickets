@@ -17,21 +17,22 @@ import {
 } from "#db/logistics-run-sheet.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { filter, map, requiredMapValue } from "#fp";
+import { filter, lazyRef, map, requiredMapValue } from "#fp";
 import { type AuthSession, DOOR_FORM, withAuth } from "#routes/auth.ts";
 import { authFailure } from "#routes/auth-failures.ts";
 import { getAuthenticatedSession } from "#routes/auth-session.ts";
 import {
   htmlResponse,
+  notFoundResponse,
   publicPageResponse,
   redirectResponse,
 } from "#routes/response.ts";
 import {
   createTokenRoute,
   decryptTokenEntries,
+  resolveTokenEntries,
   type TokenEntry,
   type TokenMethodHandler,
-  withResolvedTokenEntries,
 } from "#routes/tickets/token-utils.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -141,29 +142,40 @@ const renderAdminCheckin = async (
 };
 
 /** Handle GET /checkin/:tokens - show current status */
-const handleCheckinGet: TokenMethodHandler = (request, tokens) =>
-  withResolvedTokenEntries(tokens, async (entries) => {
-    const session = await getAuthenticatedSession(request);
-    if (!session) return publicPageResponse(checkinPublicPage);
+const handleCheckinGet: TokenMethodHandler = async (request, tokens) => {
+  const { entries, failedTokens } = await resolveTokenEntries(tokens);
+  if (entries.length === 0) {
+    return { failedTokens, response: await notFoundResponse() };
+  }
 
-    const visibleEntries = await entriesVisibleToSession(session, entries);
-    // Door roles can toggle check-in. Only staff can follow attendee and
-    // listing links into admin, which a scanner login cannot open. A door-only
-    // login (a scanner) reads door facts only. An agent's own delivery rows
-    // still show contact details, which the run sheet needs. The toggle form
-    // renders only when POST can change a row.
-    const door = isDoorRole(session.adminLevel);
-    const canCheckIn =
-      door &&
-      entries.some((e) => !e.attendee.refunded && !e.listing.purchaseOnly);
-    return visibleEntries.length === 0
+  const session = await getAuthenticatedSession(request);
+  if (!session) {
+    return {
+      failedTokens,
+      response: await publicPageResponse(checkinPublicPage),
+    };
+  }
+
+  const visibleEntries = await entriesVisibleToSession(session, entries);
+  // Door roles can toggle check-in. Only staff can follow attendee and
+  // listing links into admin, which a scanner login cannot open. A door-only
+  // login (a scanner) reads door facts only. An agent's own delivery rows
+  // still show contact details, which the run sheet needs. The toggle form
+  // renders only when POST can change a row.
+  const door = isDoorRole(session.adminLevel);
+  const canCheckIn =
+    door &&
+    entries.some((e) => !e.attendee.refunded && !e.listing.purchaseOnly);
+  const response =
+    visibleEntries.length === 0
       ? authFailure("html", "forbidden")
       : renderAdminCheckin(request, tokens, visibleEntries, {
           canCheckIn,
           doorOnly: door && !isStaffRole(session.adminLevel),
           linkAdminPages: isStaffRole(session.adminLevel),
         });
-  });
+  return { failedTokens, response: await response };
+};
 
 /** Move the door's tickets with their activity rows. Each (person, listing)
  * pair logs only tickets it really moved. A line already in that state is not
@@ -190,9 +202,16 @@ const commitDoorMoves = async (
 };
 
 /** Handle POST /checkin/:tokens - set check-in status from form field */
-const handleCheckinPost: TokenMethodHandler = (request, tokens) =>
-  withAuth(request, DOOR_FORM, (_session, form) =>
-    withResolvedTokenEntries(tokens, async (entries) => {
+const handleCheckinPost: TokenMethodHandler = async (request, tokens) => {
+  const [getFailedTokens, setFailedTokens] = lazyRef<string[]>(() => []);
+  const response = await withAuth(
+    request,
+    DOOR_FORM,
+    async (_session, form) => {
+      const { entries, failedTokens } = await resolveTokenEntries(tokens);
+      setFailedTokens(failedTokens);
+      if (entries.length === 0) return notFoundResponse();
+
       const checkedIn = form.get("checkIn") === "true";
       // The write needs no contact details, so the rows stay sealed.
       // Refunded rows and purchase-only ("No Check-In") listing rows are
@@ -223,8 +242,10 @@ const handleCheckinPost: TokenMethodHandler = (request, tokens) =>
       return redirectResponse(
         `${checkinPath(tokens)}?message=${encodeURIComponent(message)}`,
       );
-    }),
+    },
   );
+  return { failedTokens: getFailedTokens(), response };
+};
 
 /** Route check-in requests */
 export const routeCheckin = createTokenRoute("checkin", {

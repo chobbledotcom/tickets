@@ -12,7 +12,7 @@ import { pageImageUrls } from "#db/image-urls.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { htmlResponse } from "#routes/response.ts";
+import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import {
   type ModifierLine,
   splitModifiersAcrossCards,
@@ -20,8 +20,9 @@ import {
 } from "#routes/tickets/modifier-shares.ts";
 import {
   createTokenRoute,
+  resolveTokenEntries,
   type TokenEntry,
-  withResolvedTokenEntries,
+  type TokenLookupOutcome,
   withTokenRateLimit,
 } from "#routes/tickets/token-utils.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
@@ -58,8 +59,16 @@ const buildTicketCard = async (
 
 const withResolvedEntries =
   (render: (entries: TokenEntry[], tokens: string[]) => Promise<Response>) =>
-  (_request: Request, tokens: string[]): Promise<Response> =>
-    withResolvedTokenEntries(tokens, (entries) => render(entries, tokens));
+  async (_request: Request, tokens: string[]): Promise<TokenLookupOutcome> => {
+    const { entries, failedTokens } = await resolveTokenEntries(tokens);
+    return {
+      failedTokens,
+      response:
+        entries.length === 0
+          ? await notFoundResponse()
+          : await render(entries, tokens),
+    };
+  };
 
 const handleTicketView = withResolvedEntries(async (entries, tokens) => {
   // This view does not decrypt, so each resolved attendee carries only its token
@@ -105,16 +114,17 @@ const handleTicketView = withResolvedEntries(async (entries, tokens) => {
 });
 
 /** Handle GET /t/:token/svg — serve QR code SVG for CDN caching */
-const handleTicketSvg = (token: string): Promise<Response> =>
-  withResolvedTokenEntries([token], async () => {
-    const svg = await generateQrSvg(buildCheckinUrl(token));
-    return new Response(svg, {
-      headers: {
-        "cache-control": PUBLIC_IMMUTABLE,
-        "content-type": "image/svg+xml",
-      },
-    });
+const handleTicketSvg = async (token: string): Promise<Response> => {
+  const { entries } = await resolveTokenEntries([token]);
+  if (entries.length === 0) return notFoundResponse();
+  const svg = await generateQrSvg(buildCheckinUrl(token));
+  return new Response(svg, {
+    headers: {
+      "cache-control": PUBLIC_IMMUTABLE,
+      "content-type": "image/svg+xml",
+    },
   });
+};
 
 /** Match /t/:token/svg path, returning the token if matched */
 const matchSvgPath = (path: string): string | null => {

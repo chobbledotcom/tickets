@@ -63,7 +63,7 @@ describe("extractTokenSegment", () => {
 describe("createTokenRoute", () => {
   const request = new Request("http://localhost/t/abc");
   const route = createTokenRoute("t", {
-    GET: () => new Response("ok"),
+    GET: async () => ({ failedTokens: [], response: new Response("ok") }),
   });
 
   it("returns null when the path has no token segment for the prefix", async () => {
