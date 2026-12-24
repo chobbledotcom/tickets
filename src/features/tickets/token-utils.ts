@@ -280,13 +280,10 @@ export const withResolvedTokenEntries = async (
   return entries.length === 0 ? notFoundResponse() : handler(entries);
 };
 
-/** The action a token lookup takes after it runs. */
-type TokenAttemptOutcome = "failed" | "cleared" | "none";
-
-/** What a token lookup returns with its rate-limit outcome. */
+/** What a token lookup returns and whether it resolved no token. */
 type TokenLimitResult = {
   response: Response;
-  outcome: TokenAttemptOutcome;
+  failed: boolean;
 };
 
 /** Run a token lookup under the per-IP distinct-token limit. Returns 429 when
@@ -303,10 +300,10 @@ const runWithTokenAttempts = async (
     return publicPageResponse(rateLimitedPage, 429);
   }
 
-  const { response, outcome } = await lookup();
-  if (outcome === "failed") {
+  const { failed, response } = await lookup();
+  if (failed) {
     addPendingWork(recordTokenFailure(ip, tokens));
-  } else if (outcome === "cleared") {
+  } else if (response.ok) {
     addPendingWork(clearTokenAttempts(ip));
   }
   return response;
@@ -324,13 +321,7 @@ export const withTokenRateLimit = (
 ): Promise<Response> =>
   runWithTokenAttempts(tokens, async () => {
     const response = await run();
-    const outcome: TokenAttemptOutcome =
-      response.status === 404 && tokens.length > 0
-        ? "failed"
-        : response.ok
-          ? "cleared"
-          : "none";
-    return { outcome, response };
+    return { failed: response.status === 404 && tokens.length > 0, response };
   });
 
 /**
@@ -350,14 +341,10 @@ export const withTokenLookupRateLimit = async (
 
   return runWithTokenAttempts(tokens, async () => {
     const verification = await verifyTokensWithRealLine(tokens);
-    const response = await render(verification);
-    const outcome: TokenAttemptOutcome =
-      verification.verifiedTokens.length === 0
-        ? "failed"
-        : response.ok
-          ? "cleared"
-          : "none";
-    return { outcome, response };
+    return {
+      failed: verification.verifiedTokens.length === 0,
+      response: await render(verification),
+    };
   });
 };
 

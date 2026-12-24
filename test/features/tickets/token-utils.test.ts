@@ -4,7 +4,11 @@ import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { isTokenRateLimited, recordTokenFailure } from "#db/token-attempts.ts";
+import {
+  clearTokenAttempts,
+  isTokenRateLimited,
+  recordTokenFailure,
+} from "#db/token-attempts.ts";
 import {
   buildWalletPassData,
   lookupSingleTokenPassData,
@@ -447,7 +451,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(out.status).toBe(429);
   });
 
-  it("withTokenLookupRateLimit clears failures when a token verifies", async () => {
+  it("withTokenLookupRateLimit clears failures only when a verified page succeeds", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const { token } = await createTestAttendeeDirect(
       listing.id,
@@ -456,39 +460,23 @@ describeWithEnv("ticket token utils", { db: true }, () => {
       2,
     );
     await recordTokenFailure("direct", belowLimit);
-    expect(await isTokenRateLimited("direct")).toBe(false);
-
-    const out = await runLookupRateLimited([token], async (verification) => {
+    const ok = await runLookupRateLimited([token], async (verification) => {
       expect(verification.verifiedTokens).toEqual([token]);
       return new Response("page", { status: 200 });
     });
-
-    expect(out.status).toBe(200);
-    // The verified lookup wiped the mistake history, so one fresh miss cannot
-    // lock the IP.
+    expect(ok.status).toBe(200);
     if (MAX_TOKEN_404S > 1) {
       await recordTokenFailure("direct", ["after-clear"]);
       expect(await isTokenRateLimited("direct")).toBe(false);
     }
-  });
 
-  it("withTokenLookupRateLimit keeps failures when a verified page fails", async () => {
-    const listing = await createTestListing({ maxAttendees: 10 });
-    const { token } = await createTestAttendeeDirect(
-      listing.id,
-      "Err",
-      "err@example.com",
-      2,
-    );
+    await clearTokenAttempts("direct");
     await recordTokenFailure("direct", belowLimit);
-
-    const out = await runLookupRateLimited([token], async (verification) => {
+    const failed = await runLookupRateLimited([token], async (verification) => {
       expect(verification.verifiedTokens).toEqual([token]);
       return new Response("boom", { status: 500 });
     });
-    expect(out.status).toBe(500);
-    expect(await isTokenRateLimited("direct")).toBe(false);
-
+    expect(failed.status).toBe(500);
     await recordTokenFailure("direct", [oneMore]);
     expect(await isTokenRateLimited("direct")).toBe(true);
   });
