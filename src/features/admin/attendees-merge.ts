@@ -23,7 +23,7 @@ import {
   readPage,
   readPart,
 } from "#db/fill-together.ts";
-import { orRefusal, paymentMovePart } from "#db/payment-admit-move.ts";
+import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
 import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { filter, map, mapNotNullish, pipe, unique } from "#fp";
 import { t } from "#i18n";
@@ -449,18 +449,31 @@ const mergePreview = async (
   }
   const targetBookings = existing.map(({ booking }) => booking);
   const input = mergeDiffInput(target, source, targetBookings, sourceBookings);
-  const { paymentMove, ...diffParts } = await readPage({
-    paymentMove: paymentMovePart([target.id, source.id]),
-    ...mergeDiffParts(
-      input,
-      mergeAssignedQuestions(targetBookings, sourceBookings),
-    ),
-  });
+  const diffParts = mergeDiffParts(
+    input,
+    mergeAssignedQuestions(targetBookings, sourceBookings),
+  );
+  const paymentMove = await loadPaymentMoveSnapshot(
+    [target.id, source.id],
+    Object.values(diffParts).flatMap((part) => part.reads),
+  );
   const admission = paymentMove.admission.merge;
   if (admission.kind === "blocked") {
     return AttendeeMergePanel(target, source, token, admission.reason);
   }
-  const diff = mergeDiffFromParts(input, diffParts);
+  const [bookingItems, questions, sourceAnswers, targetAnswers] =
+    await Promise.all([
+      diffParts.bookingItems.rows(),
+      diffParts.questions.rows(),
+      diffParts.sourceAnswers.rows(),
+      diffParts.targetAnswers.rows(),
+    ]);
+  const diff = mergeDiffFromParts(input, {
+    bookingItems,
+    questions,
+    sourceAnswers,
+    targetAnswers,
+  });
   return AttendeeMergePanel(target, source, token, undefined, diff);
 };
 
