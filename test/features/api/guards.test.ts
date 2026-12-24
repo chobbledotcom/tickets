@@ -16,10 +16,13 @@ const guarded = async (
   status: number;
 }> => {
   let seen: { id: number; isSoldOutParent: boolean } | null = null;
-  const route = withGuardedListing((_request, listing, isSoldOutParent) => {
-    seen = { id: listing.id, isSoldOutParent };
-    return Promise.resolve(Response.json({ ok: true }));
-  });
+  const route = withGuardedListing(
+    "detail",
+    (_request, { listing, isSoldOutParent }) => {
+      seen = { id: listing.id, isSoldOutParent };
+      return Promise.resolve(Response.json({ ok: true }));
+    },
+  );
   const response = await route(new Request("http://localhost"), { slug });
   return { body: await response.json(), seen, status: response.status };
 };

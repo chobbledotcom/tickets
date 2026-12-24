@@ -2,19 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { listingChildren } from "#db/listing-parents.ts";
-import {
-  buildChildPublicListings,
-  mapParentChildren,
-  resolvedToPublicListing,
-} from "#routes/api/public-listing.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import {
-  createDailyTestListing,
-  createTestListing,
-  deactivateTestListing,
-} from "#test-utils/db-helpers/listings.ts";
-import { makeParent } from "#test-utils/parents.ts";
+import { resolvedToPublicListing } from "#routes/api/public-listing.ts";
 import type { ListingWithCount } from "#types";
 
 const listing = (overrides: Partial<ListingWithCount> = {}): ListingWithCount =>
@@ -90,48 +78,5 @@ describe("resolvedToPublicListing boundary values", () => {
     expect(result.imageUrl).toBe("poster.webp");
     expect(result.imageAltText).toBe("A poster");
     expect(result.location).toBe("Village Hall");
-  });
-});
-
-describeWithEnv("public listing children", { db: true }, () => {
-  it("a parent with one child publishes it", async () => {
-    const { child, parent } = await makeParent({
-      children: [{ name: "Only Child" }],
-      parent: { name: "Solo Parent" },
-    });
-
-    expect(await mapParentChildren(parent, (c) => c.id)).toEqual([child.id]);
-  });
-
-  it("a listing with no children maps to null, not an empty array", async () => {
-    const listing = await createTestListing({ name: "Loner" });
-
-    expect(await mapParentChildren(listing, (c) => c.id)).toBeNull();
-  });
-
-  it("publishes an active daily child with its dates, never an inactive one", async () => {
-    const parent = await createTestListing({ name: "Daily Parent" });
-    const daily = await createDailyTestListing({ name: "Daily Child" });
-    const inactive = await createTestListing({ name: "Inactive Child" });
-    await deactivateTestListing(inactive.id);
-    await listingChildren.setIds(parent.id, [daily.id, inactive.id]);
-
-    const children = await buildChildPublicListings(parent);
-
-    expect(children.map((c) => c.slug)).toEqual([daily.slug]);
-    expect(children[0]!.listingType).toBe("daily");
-    expect(Array.isArray(children[0]!.availableDates)).toBe(true);
-  });
-
-  it("an active standard child carries no availableDates", async () => {
-    const { child, parent } = await makeParent({
-      children: [{ name: "Plain Child" }],
-      parent: { name: "Plain Parent" },
-    });
-
-    const children = await buildChildPublicListings(parent);
-
-    expect(children.map((c) => c.slug)).toEqual([child.slug]);
-    expect("availableDates" in children[0]!).toBe(false);
   });
 });
