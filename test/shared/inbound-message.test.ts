@@ -18,7 +18,8 @@ import {
   buildMessageHtml,
   buildMessageText,
   deliverMessage,
-  MESSAGE_SEND_FAILED,
+  type MessageResult,
+  messageFailureText,
   resolveMessageEmailConfig,
   validateMessageText,
 } from "#shared/inbound-message.ts";
@@ -27,9 +28,12 @@ import { emailTestSandbox, validEmail } from "#test-utils/email.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 
 describe("inbound-message", () => {
-  it("MESSAGE_SEND_FAILED is the submitter-facing failure copy", () => {
-    expect(MESSAGE_SEND_FAILED).toBe(
+  it("messageFailureText returns localized failure and unknown copy", () => {
+    expect(messageFailureText("failed")).toBe(
       "Sorry, your message could not be sent. Please try again later.",
+    );
+    expect(messageFailureText("unknown")).toBe(
+      "We cannot tell if your message went through. Do not send it again.",
     );
   });
 
@@ -197,14 +201,14 @@ describe("inbound-message", () => {
     });
 
     /** Stub the provider to answer `status` and return deliverMessage's verdict. */
-    const deliverWith = (status: number): Promise<boolean> => {
+    const deliverWith = (status: number): Promise<MessageResult> => {
       sandbox.captureFetchCall(status);
       return deliverMessage(config, opts());
     };
 
     it("sends the full built payload to the provider on success", async () => {
       const captured = sandbox.captureFetchCall(200);
-      expect(await deliverMessage(config, opts())).toBe(true);
+      expect(await deliverMessage(config, opts())).toBe("sent");
       expect(captured.url).toBe("https://api.resend.com/emails");
       expect(captured.body.to).toEqual(["dest@example.com"]);
       expect(captured.body.from).toBe("sender@sending.test");
@@ -219,15 +223,29 @@ describe("inbound-message", () => {
       );
     });
 
-    it("counts a response below 300 as delivered, 300 and above as failed", async () => {
-      // The contract is `status < 300`, so 299 delivers and 300 does not — this
-      // pins the exact boundary rather than a vaguer "2xx" range.
-      expect(await deliverWith(299)).toBe(true);
-      expect(await deliverWith(300)).toBe(false);
+    it("distinguishes a refusal from a missing or uncertain answer", async () => {
+      expect(await deliverWith(299)).toBe("sent");
+      expect(await deliverWith(300)).toBe("unknown");
+      expect(await deliverWith(400)).toBe("failed");
+      expect(await deliverWith(408)).toBe("unknown");
+      expect(await deliverWith(499)).toBe("failed");
+      expect(await deliverWith(500)).toBe("unknown");
+      sandbox.stubFetch(new TypeError("Connection lost"));
+      expect(await deliverMessage(config, opts())).toBe("unknown");
+      expect(sandbox.fetchStub?.calls).toHaveLength(1);
     });
 
-    it("returns false when the provider responds with a 5xx error", async () => {
-      expect(await deliverWith(500)).toBe(false);
+    it("keeps a provider acceptance when the reply body breaks", async () => {
+      const body = new ReadableStream({
+        start(controller) {
+          controller.error(new TypeError("Connection lost"));
+        },
+      });
+      sandbox.stubFetch(() =>
+        Promise.resolve(new Response(body, { status: 202 })),
+      );
+      expect(await deliverMessage(config, opts())).toBe("sent");
+      expect(sandbox.fetchStub?.calls).toHaveLength(1);
     });
   });
 });

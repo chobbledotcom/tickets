@@ -7,15 +7,22 @@
  * or the form's own validation, so the send path never re-validates one.
  */
 
+import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import type { EmailConfig } from "#shared/email.ts";
-import { sendEmailOk } from "#shared/email-ok.ts";
+import { sendEmailReport } from "#shared/email-ok.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import type { ValidEmail } from "#shared/validation/email.ts";
 
-export const MESSAGE_SEND_FAILED =
-  "Sorry, your message could not be sent. Please try again later.";
+export type MessageResult = "sent" | "failed" | "unknown";
+
+export const messageFailureText = (
+  result: Exclude<MessageResult, "sent">,
+): string =>
+  result === "unknown"
+    ? t("public.message_unknown")
+    : t("public.message_failed");
 
 export const validateMessageText = (message: string): string | null => {
   if (!message) return "Please enter a message.";
@@ -71,7 +78,8 @@ export const resolveMessageEmailConfig =
 /**
  * Send a built notification via the resolved provider. The envelope sender is
  * the provider's from address. Caller-supplied `to` and `replyTo` are already
- * valid addresses. Returns true when the provider accepts it (2xx).
+ * valid addresses. Returns "sent" on 2xx, "failed" on definite 4xx (not 408),
+ * and "unknown" when acceptance cannot be ruled out.
  */
 export const deliverMessage = async (
   config: EmailConfig,
@@ -82,11 +90,17 @@ export const deliverMessage = async (
     intro: string;
     body: MessageBody;
   },
-): Promise<boolean> =>
-  sendEmailOk(config, {
+): Promise<MessageResult> => {
+  const { delivered, status } = await sendEmailReport(config, {
     html: buildMessageHtml(opts.body, opts.intro),
     replyTo: opts.replyTo,
     subject: opts.subject,
     text: buildMessageText(opts.body, opts.intro),
     to: opts.to,
   });
+  if (delivered) return "sent";
+  // A timeout or server error can follow acceptance.
+  return status !== undefined && status >= 400 && status < 500 && status !== 408
+    ? "failed"
+    : "unknown";
+};

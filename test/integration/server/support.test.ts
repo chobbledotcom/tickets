@@ -14,6 +14,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { spy, stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -29,9 +30,9 @@ import { connectResendProvider } from "#test-utils/settings.ts";
 const ADMIN_ENV = { ADMIN_EMAIL_ADDRESS: "host@support.test" };
 
 /** Stub fetch so the Resend email endpoint answers; records request bodies. */
-const installSupportFetch = () =>
+const installSupportFetch = (status = 200) =>
   installRecordingFetch((url) =>
-    url.includes("api.resend.com") ? new Response(null, { status: 200 }) : null,
+    url.includes("api.resend.com") ? new Response(null, { status }) : null,
   );
 
 /** Configure the email provider so support messages can be delivered. */
@@ -64,6 +65,66 @@ describeWithEnv(
             message: "Please help me",
           });
           expect(mock.emailCall()?.body?.reply_to).toBe("owner@example.com");
+        } finally {
+          mock.restore();
+        }
+      });
+
+      it("flashes failure copy when the email provider refuses the message", async () => {
+        await configureEmail();
+        const mock = installSupportFetch(422);
+        try {
+          const { response } = await adminFormPost("/admin/support", {
+            message: "Please help me",
+          });
+          expectRedirect(response, "/admin/support");
+          expectFlash(
+            response,
+            expect.stringContaining("Please try again later."),
+            false,
+          );
+        } finally {
+          mock.restore();
+        }
+      });
+
+      it("warns against resending when the email provider returns 500", async () => {
+        await configureEmail();
+        const mock = installSupportFetch(500);
+        try {
+          const { response } = await adminFormPost("/admin/support", {
+            message: "Please help me",
+          });
+          expectRedirect(response, "/admin/support");
+          expectFlash(
+            response,
+            expect.stringContaining("Do not send it again."),
+            false,
+          );
+        } finally {
+          mock.restore();
+        }
+      });
+
+      it("still reports success if recording the submission timestamp fails", async () => {
+        await configureEmail();
+        const mock = installSupportFetch(200);
+        using _recordStub = stub(
+          settings.update,
+          "supportFormLastSubmitted",
+          () => Promise.reject(new Error("db busy")),
+        );
+        using _errorSpy = spy(console, "error");
+        try {
+          const { response } = await adminFormPost("/admin/support", {
+            message: "Please help me",
+          });
+          expectRedirect(response, "/admin/support");
+          expectFlash(
+            response,
+            expect.stringContaining("Your message has been sent"),
+            true,
+          );
         } finally {
           mock.restore();
         }

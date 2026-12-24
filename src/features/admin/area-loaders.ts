@@ -378,7 +378,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   ),
   support: area(
     () => import("#routes/admin/support.ts"),
-    ["support", "validation"],
+    ["contact", "support", "validation"],
   ),
   users: area(
     () => import("#routes/admin/users.ts"),

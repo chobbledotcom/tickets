@@ -146,14 +146,14 @@ export const emailTestSandbox = () => {
   };
 };
 
-/** Stub fetch to reject, call `sendFn`, and assert it returned `false` with
+/** Stub fetch to reject, call `sendFn`, and assert it returned `"failed"` with
  *  zero fetch calls. Used by contact-form and support-message tests that
  *  verify a noop path (no provider configured, no business email, etc.). */
 export const expectSendNoop = async (
   sandbox: ReturnType<typeof emailTestSandbox>,
-  sendFn: () => Promise<boolean>,
+  sendFn: () => Promise<"sent" | "failed" | "unknown">,
 ): Promise<void> => {
   sandbox.stubFetch(new Error("should not be called"));
-  expect(await sendFn()).toBe(false);
+  expect(await sendFn()).toBe("failed");
   expect(sandbox.fetchStub?.calls.length).toBe(0);
 };

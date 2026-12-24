@@ -12,6 +12,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
   deliverMessage,
+  type MessageResult,
   resolveMessageEmailConfig,
 } from "#shared/inbound-message.ts";
 import {
@@ -54,11 +55,11 @@ const chooseReplyTo = (
 export const sendContactMessage = async (
   submitter: ValidEmail,
   message: string,
-): Promise<boolean> => {
+): Promise<MessageResult> => {
   const config = await resolveMessageEmailConfig();
-  if (!config) return false;
+  if (!config) return "failed";
   const business = parseEmail(settingsRead.businessEmail);
-  if (!business) return false;
+  if (!business) return "failed";
   const { replyTo, warning } = chooseReplyTo(
     submitter,
     business,

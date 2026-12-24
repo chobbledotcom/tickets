@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
+import { t } from "#i18n";
 import {
   ADDRESS_ON_OWNERS_HOST,
   anEmailWasSent,
@@ -114,7 +114,7 @@ const expectTurnedAway = function (this: TicketsWorld, wording: string): void {
 };
 
 Then("the visitor is told it could not be sent", function (this: TicketsWorld) {
-  expectTurnedAway.call(this, MESSAGE_SEND_FAILED);
+  expectTurnedAway.call(this, t("public.message_failed"));
 });
 
 Then(

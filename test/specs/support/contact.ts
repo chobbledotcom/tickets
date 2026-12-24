@@ -101,9 +101,9 @@ export const messagesAreWorking: SetsUpMessages = takesMessagesWith({
   spamProtection: false,
 });
 
-/** The same, but the email provider is having a bad day. */
+/** The email provider refuses the message. */
 export const sendingIsBroken: SetsUpMessages = takesMessagesWith({
-  providerStatus: 500,
+  providerStatus: 422,
   spamProtection: false,
 });
 
@@ -195,7 +195,7 @@ export const SPOOF_WARNING = "attempting to spoof";
 
 /** The site's own words, read from production rather than written out in the
  * stories: what it says when a message went, and when the spam check turned it
- * down. What it says about an undelivered message is MESSAGE_SEND_FAILED,
- * which the steps read straight from production. */
+ * down. What it says about an undelivered message is public.message_failed,
+ * which the steps read from the catalog. */
 export const SENT = "Message sent";
 export const COULD_NOT_CHECK = "Could not verify your submission.";

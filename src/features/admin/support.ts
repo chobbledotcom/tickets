@@ -21,7 +21,8 @@ import { authResponsePageRoute, formPolicyAt } from "#routes/route-gates.ts";
 import { isSupportEnabled } from "#shared/admin-email.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
+import { messageFailureText } from "#shared/inbound-message.ts";
+import { bestEffort } from "#shared/logger.ts";
 import {
   getSupportPageText,
   isSupportFormActive,
@@ -60,9 +61,11 @@ const submitSupportMessage = async (form: FormParams): Promise<Response> => {
   if (!isSupportFormActive()) return notFoundResponse();
   const message = requireMessageField(form, SUPPORT_PATH);
   if (message instanceof Response) return message;
-  const sent = await sendSupportMessage(message);
-  if (!sent) return adminRedirect("support", {}, MESSAGE_SEND_FAILED, false);
-  await recordSupportSubmission();
+  const result = await sendSupportMessage(message);
+  if (result !== "sent") {
+    return adminRedirect("support", {}, messageFailureText(result), false);
+  }
+  await bestEffort("Record support message time", recordSupportSubmission);
   return adminRedirect("support", {}, t("support.message_sent"), true);
 };
 
