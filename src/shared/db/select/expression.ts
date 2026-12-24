@@ -252,6 +252,16 @@ type RowsTest = <Value>(
 /** The value is one that the read gives. */
 export const inQuery: RowsTest = inStatement;
 
+/** Keep rows whose id the caller named, or the query selected in the batch. */
+export const idsOrQuery = (
+  column: Expr<number>,
+  ids: readonly number[] | undefined,
+  query: ValuesStatement<number> | undefined,
+): Condition[] => [
+  given(ids, (values) => among(column, values)),
+  given(query, (selected) => inStatement(column, selected)),
+];
+
 /** Ids that the caller has, or a query that selects them in the same batch. */
 export type SelectedIds = readonly number[] | ValuesStatement<number>;
 

@@ -70,7 +70,7 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
       using visits = countVisits();
       await visits.check("/listings", 5, 5, names);
       await visits.check("/order", 5, 5, names);
-      await visits.check(`/category/${category.slug}`, 6, 6, names);
+      await visits.check(`/category/${category.slug}`, 5, 5, names);
     };
     await checkCards(["Morning show"]);
     await addCard("Afternoon show");
@@ -189,7 +189,7 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
         expect(html.includes(link), path).toBe(!full);
       };
       await cards("/listings", 7);
-      await cards(`/category/${category.slug}`, 7);
+      await cards(`/category/${category.slug}`, 6);
       const gallery = await expectWarmPage(
         `/order?start_date=${start}`,
         7,

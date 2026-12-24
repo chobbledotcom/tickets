@@ -3,7 +3,7 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { getGroupBySlugIndex } from "#db/groups.ts";
+import { getGroupBySlugIndex, groups } from "#db/groups.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
 import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
@@ -56,6 +56,18 @@ const handleReservedGet = (request: Request): Promise<Response> => {
  * carries through to the group fallback because group forms post the group
  * slug. A multi-slug URL with a PACKAGE takes the cart path instead.
  */
+const singleSlug = (slugs: readonly string[]): string | null =>
+  slugs.length === 1
+    ? requireValue(slugs[0], "Single ticket slug missing")
+    : null;
+
+const cachedGroupSlug = async (
+  single: string | null,
+): Promise<string | null> =>
+  single !== null && groups.peekByKey(await hmacHash(single)) !== undefined
+    ? single
+    : null;
+
 const slugHandler =
   (mode?: "calculate") =>
   async (request: Request, { slug }: { slug: string }): Promise<Response> => {
@@ -64,15 +76,12 @@ const slugHandler =
       const cartResponse = await handleCartBySlugs(request, slugs, mode);
       if (cartResponse) return cartResponse;
     }
+    const single = singleSlug(slugs);
+    const cached = await cachedGroupSlug(single);
+    if (cached !== null) return handleGroupTicketBySlug(request, cached, mode);
     const response = await handleBySlugs(request, slugs, mode);
-    if (response.status === 404 && slugs.length === 1) {
-      return handleGroupTicketBySlug(
-        request,
-        requireValue(slugs[0], "Single ticket slug missing"),
-        mode,
-      );
-    }
-    return response;
+    if (response.status !== 404 || single === null) return response;
+    return handleGroupTicketBySlug(request, single, mode);
   };
 
 /** Handle ticket request: try listings by slugs, fall back to group for single slugs */

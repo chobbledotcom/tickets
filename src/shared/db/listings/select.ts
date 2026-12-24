@@ -23,7 +23,9 @@ import {
   type Condition,
   equal,
   given,
+  idsOrQuery,
   literal,
+  type ValuesStatement,
 } from "#db/select/expression.ts";
 import { from, tableNode } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -79,11 +81,13 @@ export type ListingWhere = {
    * one-element array. */
   slugIndexes?: BlindIndex[];
   /** Listings that are members of any of these groups. This filter also
-   * changes the shape of the read. The read joins through `group_listings` and
-   * groups the rows by listing, because a listing can be in several groups.
-   * It adds the `group_ids` column, which names the groups of the listing.
-   * That column has no meaning without this filter, so the two are one field. */
+   *  changes the shape of the read. The read joins through `group_listings` and
+   *  groups the rows by listing, because a listing can be in several groups.
+   *  It adds the `group_ids` column, which names the groups of the listing.
+   *  That column has no meaning without this filter, so the two are one field. */
   inGroups?: number[];
+  /** The same membership read with the group ids selected by a subquery. */
+  inGroupIdsQuery?: ValuesStatement<number>;
   /** Keep only active listings. */
   activeOnly?: boolean;
 };
@@ -105,7 +109,7 @@ const MEMBERSHIP_ROW = tableNode(tables.group_listings, "groupListing");
 const whereConditions = (where: ListingWhere): Condition[] => [
   given(where.ids, (ids) => among(LISTING_ROW.id, ids)),
   given(where.slugIndexes, (indexes) => among(LISTING_ROW.slugIndex, indexes)),
-  given(where.inGroups, (groups) => among(MEMBERSHIP_ROW.groupId, groups)),
+  ...idsOrQuery(MEMBERSHIP_ROW.groupId, where.inGroups, where.inGroupIdsQuery),
   where.activeOnly ? equal(LISTING_ROW.active, literal(1)) : true,
 ];
 
@@ -122,8 +126,11 @@ const listingStatement = (query: GetListingsQuery): SqlStatement => {
   const conditions = whereConditions(query.where);
   const order =
     query.order === undefined ? [] : [LISTING_ORDER_SQL[query.order]];
+  const grouped =
+    query.where.inGroups !== undefined ||
+    query.where.inGroupIdsQuery !== undefined;
   return decodedListingRead(
-    query.where.inGroups === undefined
+    !grouped
       ? from(tables.listings)
           .where(() => conditions)
           .orderBy(() => order)
