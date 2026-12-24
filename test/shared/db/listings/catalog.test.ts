@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
-  getCatalogListings,
+  catalogListingsPart,
   getListingOfferFlags,
   getListingPickerNames,
 } from "#db/listings/catalog.ts";
@@ -13,6 +13,9 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { makeParent } from "#test-utils/parents.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
+
+const widgetListings = () => readTestPart(catalogListingsPart());
 
 describeWithEnv("db > listing catalog", { db: true }, () => {
   it("reads offer flags and picker names", async () => {
@@ -59,7 +62,7 @@ describeWithEnv("db > listing catalog", { db: true }, () => {
     const inactive = await createTestListing({ name: "Inactive listing" });
     await deactivateTestListing(inactive.id);
 
-    expect(await getCatalogListings()).toEqual([
+    expect(await widgetListings()).toEqual([
       {
         active: true,
         canPayMore: false,
@@ -82,7 +85,7 @@ describeWithEnv("db > listing catalog", { db: true }, () => {
       useDefaults: true,
     });
 
-    expect(await getCatalogListings()).toEqual([]);
+    expect(await widgetListings()).toEqual([]);
   });
 
   it("applies a visible listing default without exposing renewal tiers", async () => {
@@ -100,7 +103,7 @@ describeWithEnv("db > listing catalog", { db: true }, () => {
       useDefaults: true,
     });
 
-    expect((await getCatalogListings()).map((listing) => listing.id)).toEqual([
+    expect((await widgetListings()).map((listing) => listing.id)).toEqual([
       visible.id,
     ]);
   });
@@ -111,7 +114,7 @@ describeWithEnv("db > listing catalog", { db: true }, () => {
       parent: { name: "Parent" },
     });
 
-    expect((await getCatalogListings()).map((listing) => listing.id)).toEqual([
+    expect((await widgetListings()).map((listing) => listing.id)).toEqual([
       parent.id,
     ]);
   });
@@ -128,9 +131,9 @@ describeWithEnv(
         name: "Site plan",
       });
 
-      expect(
-        (await getCatalogListings()).map((listing) => listing.name),
-      ).toEqual([]);
+      expect((await widgetListings()).map((listing) => listing.name)).toEqual(
+        [],
+      );
     });
   },
 );

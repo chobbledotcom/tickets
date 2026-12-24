@@ -11,7 +11,7 @@
 
 import type { UnclaimedIndex } from "#db/blind-index-writes.ts";
 import type { TxScope } from "#db/client.ts";
-import { fillCache } from "#db/fill-together.ts";
+import { fillCache, pageRows } from "#db/fill-together.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { records } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
@@ -49,6 +49,12 @@ export const sitePages = requestCachedRows(
 
 /** The nav rows as a read the nav can batch with its other small ones. */
 export const sitePagesNavRead = fillCache(navRowsRead, sitePages);
+
+export const publicPageSlugsPart = () =>
+  pageRows(
+    orderedPages.where({ hidden: 0 }).pick("slug"),
+    sitePages.needsPrimary,
+  );
 
 export const sitePageOrder = defineOrderedCollection({
   key: "id",

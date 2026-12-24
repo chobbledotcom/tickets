@@ -319,33 +319,49 @@ const publicGroupMembers = async (
   return { membersByGroup, visibleGroups };
 };
 
-/** Filter candidate groups down to non-hidden groups kept by `gate`, with
- *  their buyer-visible members loaded in one shared batch. */
-const decidePublicGroups = async (
-  candidates: readonly Group[],
-  gate: GroupGate,
-): Promise<GroupWithMembers[]> => {
-  const { membersByGroup, visibleGroups } =
-    await publicGroupMembers(candidates);
-  if (visibleGroups.length === 0) return [];
-  const ids = await decideGroupIds(visibleGroups, membersByGroup, { gate });
-  return decidedGroups(visibleGroups, ids, membersByGroup);
+export const catalogGroups = async (scope: "all" | "packages") => {
+  const candidates = await groups.getAll();
+  return scope === "packages" ? candidates.filter(isPackage) : candidates;
 };
 
-/** Load non-hidden groups one member rule keeps: one buyer-visible member
- *  read backs the decision and the returned members. */
-export const loadDecidedGroups = async (
-  gate: GroupGate,
-): Promise<GroupWithMembers[]> =>
-  decidePublicGroups(await groups.getAll(), gate);
+const packagePricesFor = (packages: readonly Group[]) =>
+  groupPackagePricesPart(packages.map((group) => group.id));
+
+/** A directory links to regular groups even when they show a sold-out parent.
+ * A package link always needs a complete bundle that fits. */
+export const loadGroupDirectory = async <T>(
+  scope: "all" | "packages",
+  details: PagePart<T>,
+) => {
+  const { membersByGroup, visibleGroups } = await publicGroupMembers(
+    await catalogGroups(scope),
+  );
+  const packages = visibleGroups.filter(isPackage);
+  const idsFor = (selected: readonly Group[]) =>
+    uniqueMembersFor(selected, membersByGroup).map((member) => member.id);
+  const packageIds = idsFor(packages);
+  const data = await readWithListingLinks(
+    scope === "packages" ? packageIds : idsFor(visibleGroups),
+    packageIds,
+    combinePageParts(
+      { details, pricesByGroup: packagePricesFor(packages) },
+      (rows) => rows,
+    ),
+  );
+  const ids = await decideGroupIds(visibleGroups, membersByGroup, {
+    gate: "served",
+    pricesByGroup: data.pricesByGroup,
+  });
+  return {
+    details: data.details,
+    groups: visibleGroups.filter((group) => ids.has(group.id)),
+  };
+};
 
 export type CatalogRows = {
   candidates: Group[];
   listings: ListingWithCount[];
 };
-
-export const packageCandidates = async () =>
-  (await groups.getAll()).filter(isPackage);
 
 /** The menu and cards share one batch. One stock read then answers the
  * package and child checks as well as the individual cards. */
@@ -365,7 +381,7 @@ export const loadCatalog = async <T>(
     {
       blocked: nonStandaloneChildIdsPart(ids),
       details,
-      pricesByGroup: groupPackagePricesPart(packages.map((group) => group.id)),
+      pricesByGroup: packagePricesFor(packages),
     },
     (rows) => rows,
   );
@@ -398,10 +414,6 @@ export const loadCatalog = async <T>(
     pricesByGroup: data.pricesByGroup,
   };
 };
-
-/** Packages a public surface can advertise as first-class products. */
-export const loadBookablePackages = async (): Promise<GroupWithMembers[]> =>
-  decidePublicGroups(await packageCandidates(), "bookable");
 
 /** A package is bought as one whole bundle, so one member unavailable on the
  *  chosen date makes the whole bundle sold out for that date. */

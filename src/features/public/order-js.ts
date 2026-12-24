@@ -6,7 +6,7 @@
  * Owners who left the tag in place learn why, and no slug leaks.
  */
 
-import { getCatalogListings } from "#db/listings/catalog.ts";
+import { catalogListingsPart } from "#db/listings/catalog.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { orderWidgetBody } from "#routes/assets.ts";
 import { encodeBody } from "#routes/response.ts";
@@ -17,7 +17,7 @@ import {
   resolveAllowOrigin,
   serializeCatalog,
 } from "#shared/external-order.ts";
-import { loadBookablePackages } from "./group-liveness.ts";
+import { loadGroupDirectory } from "./group-liveness.ts";
 
 const JS_CONTENT_TYPE = "application/javascript; charset=utf-8";
 
@@ -74,16 +74,13 @@ export const handleOrderJs = async (request: Request): Promise<Response> => {
   // `?debug=true` flag that turns on the widget's verbose console logging.
   const url = new URL(request.url);
   const currency = settingsRead.currency;
-  const [listings, packageGroups] = await Promise.all([
-    getCatalogListings(),
-    loadBookablePackages(),
-  ]);
+  const { details: listings, groups } = await loadGroupDirectory(
+    "packages",
+    catalogListingsPart(),
+  );
   // Package bundles link to their group page. Their members keep independent
   // catalog entries.
-  const packages = packageGroups.map(({ group }) => ({
-    name: group.name,
-    slug: group.slug,
-  }));
+  const packages = groups.map(({ name, slug }) => ({ name, slug }));
   const catalog = buildCatalog({
     currency,
     debug: url.searchParams.get("debug") === "true",

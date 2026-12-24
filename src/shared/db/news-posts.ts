@@ -18,7 +18,11 @@ import {
   useTransaction,
 } from "#db/client.ts";
 import { existenceProbe } from "#db/existence.ts";
-import { type FillableRead, projectPageRows } from "#db/fill-together.ts";
+import {
+  type FillableRead,
+  pageRows,
+  projectPageRows,
+} from "#db/fill-together.ts";
 import {
   itemImageValues,
   openItemImages,
@@ -86,6 +90,8 @@ export const hasNewsPosts = newsExistence.exists;
  * admin list, which render no images. */
 export const getNewsPostSummaries = (): Promise<NewsPostSummary[]> =>
   readRows(newestFirst.select(summaryColumns));
+
+export const newsPostSlugsPart = () => pageRows(newestFirst.pick("slug"));
 
 /** Open the sealed image values of one card. */
 const openCard = async ({

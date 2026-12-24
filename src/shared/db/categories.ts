@@ -109,10 +109,21 @@ export const getAdminCategories = async (): Promise<Category[]> =>
     await runWithPrimaryReads(() => readPart(adminCategoryRowsPart())),
   );
 
-/** Every category while the feature is on, else none. The public discovery
- *  pages use this so the feature switch also gates the read. */
-export const getEnabledCategories = (enabled: boolean): Promise<Category[]> =>
-  enabled ? getAllCategories() : Promise.resolve([]);
+/** Keep the public tree order without the category content. */
+export const categoryLinksPart = (enabled: boolean) =>
+  projectPageRows(
+    enabled
+      ? from(tables.categories).pick(
+          "id",
+          "parentCategoryId",
+          "sortOrder",
+          "name",
+          "slug",
+        )
+      : null,
+    (rows) => inCategoryOrder(rows),
+    categories.needsPrimary,
+  );
 
 /** Read one category by its public slug. */
 export const getCategoryBySlug = byHashedKey(categories);

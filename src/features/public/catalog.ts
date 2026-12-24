@@ -1,6 +1,5 @@
 import { listingAttributes } from "#db/attributes.ts";
 import { combinePageParts, knownPart } from "#db/fill-together.ts";
-import { groups } from "#db/groups.ts";
 import { activeHolidaysPart } from "#db/holidays.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -9,8 +8,8 @@ import { isPublicListing } from "#shared/listing-visibility.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import {
   type CatalogRows,
+  catalogGroups,
   loadCatalog,
-  packageCandidates,
 } from "./group-liveness.ts";
 import { pageLayout } from "./page-media.ts";
 
@@ -20,7 +19,7 @@ export const loadCatalogRows = async (
 ): Promise<CatalogRows> => {
   const [all, candidates] = await Promise.all([
     getAllListings(),
-    scope === "packages" ? packageCandidates() : groups.getAll(),
+    catalogGroups(scope),
   ]);
   return { candidates, listings: all.filter(isPublicListing) };
 };
