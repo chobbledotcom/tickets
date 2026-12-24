@@ -10,6 +10,7 @@ import { readAliases } from "#scripts/check-imports/run.ts";
 import { fileCountRatchet } from "#scripts/registry-ratchet/file-counts.ts";
 import type { Ratchet } from "#scripts/registry-ratchet/run.ts";
 import { collectFromFiles, collectSourceFiles } from "#scripts/walk-files.ts";
+import { evidenceMoves } from "./moves.ts";
 import { findIssues, type InternalsContext, internalImports } from "./rules.ts";
 
 /** Every source file of the test tree that checks the app. */
@@ -66,11 +67,15 @@ export const testInternalsRatchet = async (
   source: ContextSource,
 ): Promise<Ratchet> => {
   const context = await loadContext(source);
-  return fileCountRatchet({
+  const ratchet = fileCountRatchet({
     collect: collectTestFiles(context),
     countOf: (file, content) => internalImports(file, content, context).length,
     name: "test-internals",
     rule: (file, content, accepted) =>
       findIssues(file, content, accepted, context),
   })(roots);
+  return {
+    ...ratchet,
+    moves: (request) => evidenceMoves(request, context),
+  };
 };

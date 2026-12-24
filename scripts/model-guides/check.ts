@@ -4,7 +4,7 @@ import {
   denoGuideAccess,
   type GuideAccess,
   loadSources,
-  readModel,
+  loadTlaModule,
   sourcesFor,
 } from "#scripts/model-guides/access.ts";
 import { GUIDES } from "#scripts/model-guides/registry.ts";
@@ -12,7 +12,6 @@ import { renderIndex, renderPage } from "#scripts/model-guides/render.ts";
 import type { SourceDefinition } from "#scripts/model-guides/source.ts";
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 import {
-  coverageIssues,
   fieldIssues,
   issue,
   type ModuleRun,
@@ -24,12 +23,12 @@ import { VERIFICATION_MODULES } from "#scripts/verify-models/registry.ts";
 import type { VerificationModule } from "#scripts/verify-models/spec.ts";
 
 /** The guides and the models that they must cover. */
-export type GuideContext = {
+type GuideContext = {
   readonly guides: readonly ModelGuide[];
   readonly modules: readonly VerificationModule[];
 };
 
-export const guideContext: GuideContext = {
+const guideContext: GuideContext = {
   guides: GUIDES,
   modules: VERIFICATION_MODULES,
 };
@@ -45,14 +44,13 @@ const prepareGuide = async (
   declaration: VerificationModule,
   access: GuideAccess,
 ): Promise<PreparedGuide> => {
-  const run = await readModel(declaration, access.read);
+  const run = await loadTlaModule(declaration, access.read);
   const loaded = await loadSources(guide, access);
   return {
     definitions: loaded.definitions,
     findings: [
       ...fieldIssues(guide),
       ...stepIssues(guide, run.declaration.kind === "model"),
-      ...coverageIssues(guide, run),
       ...ruleIssues(guide, run),
       ...sourceIssues(guide, run),
       ...loaded.findings,

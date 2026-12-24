@@ -82,7 +82,7 @@ describeWithEnv(
       expect(await shownNow(app)).toEqual(START);
     });
 
-    for (const value of [null, "", "nonsense"]) {
+    for (const value of [null, ""]) {
       it(`saves and reports attendees for ${JSON.stringify(value)}`, async () => {
         const app = await loggedIn();
         await save(app, true, "listings");
@@ -95,6 +95,19 @@ describeWithEnv(
         });
       });
     }
+
+    it("refuses an unknown grouping without changing either setting", async () => {
+      const app = await loggedIn();
+      await save(app, true, "listings");
+      expect(await save(app, false, "nonsense")).toContain(
+        "Choose Customers or Listings.",
+      );
+      expect(await shownNow(app)).toEqual({
+        enabled: true,
+        groupBy: "listings",
+      });
+      expect(await activityLog(app)).not.toContain("Calendar feeds disabled");
+    });
 
     testFormGuards(CALENDAR_FEEDS, "true", shownNow, START);
   },

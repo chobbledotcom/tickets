@@ -28,7 +28,7 @@ import {
 } from "#routes/feeds/syndication.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { loadCatalogRows } from "#routes/public/catalog.ts";
-import { startCatalog } from "#routes/public/group-liveness.ts";
+import { loadCatalog } from "#routes/public/group-liveness.ts";
 import {
   icsResponse,
   notFoundResponse,
@@ -60,11 +60,11 @@ const loadFeedData = async () => {
   const open = rows.listings.filter(
     (listing) => !listing.purchaseOnly && !isRegistrationClosed(listing),
   );
-  const { decision, details: holidays } = await startCatalog(
-    { ...rows, listings: open },
-    activeHolidaysPart(),
-  );
-  const { classification, groups: publicGroups } = await decision;
+  const {
+    classification,
+    groups: publicGroups,
+    details: holidays,
+  } = await loadCatalog({ ...rows, listings: open }, activeHolidaysPart());
   const listings = sortListings(open, holidays);
   const candidateGroups = publicGroups.map(({ group, members }) => ({
     group,

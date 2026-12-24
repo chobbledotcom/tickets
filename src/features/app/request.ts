@@ -20,6 +20,7 @@ import { withMessageGroups } from "#i18n";
 import { SETUP_MESSAGE_GROUPS } from "#locales/groups.ts";
 import { isValidContentType } from "#routes/content-type-rules.ts";
 import {
+  applyAdminApiCacheHeaders,
   applySecurityHeaders,
   contentTypeRejectionResponse,
 } from "#routes/middleware.ts";
@@ -380,6 +381,7 @@ const processRequest = requestScopedHandler(
     clearSavedFormData();
 
     const result = await routeWithCache(request, url, path, method);
+    applyAdminApiCacheHeaders(result.response, path);
     const { maintain } = result;
     const response = logAndReturn(
       ensureCustomCssResponse(path, result.response),

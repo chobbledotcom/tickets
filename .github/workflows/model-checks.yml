@@ -51,8 +51,8 @@ jobs:
     needs: plan
     name: model-checks (${{ matrix.model }})
     runs-on: ${{ vars[matrix.runner] || 'ubuntu-latest' }}
-    # A wedged checker must fail loudly, so the job has a hard limit.
-    timeout-minutes: 30
+    # A cold run needs several batches. Each checker has its own 30-minute limit.
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -84,7 +84,7 @@ jobs:
         uses: actions/cache@v4.3.0
         with:
           path: .verify-models-passes
-          key: verify-models-${{ runner.os }}-${{ matrix.model }}-nightly-${{ github.run_id }}
+          key: verify-models-${{ runner.os }}-${{ matrix.model }}-nightly-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Run the model checks
         env:

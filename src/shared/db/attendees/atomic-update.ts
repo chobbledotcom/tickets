@@ -200,7 +200,6 @@ export const updateStatementFor = (
   ]);
 };
 
-/** The capacity model also exercises the individual writes. */
 export const lineStatementFor = (
   line: DesiredListingLine,
   attendeeId: number,

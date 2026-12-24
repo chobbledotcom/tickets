@@ -10,7 +10,7 @@
  */
 
 import { getAllCategories } from "#db/categories.ts";
-import { cachedPart, type PagePart, readPart } from "#db/fill-together.ts";
+import { cachedPart, type PagePart } from "#db/fill-together.ts";
 import { groups } from "#db/groups.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { rootCategories, rootPages } from "#db/nav-roots.ts";
@@ -288,6 +288,3 @@ export const publicMenu = (
     categories,
   );
 };
-
-export const publicNavProps = async (...args: Parameters<typeof publicMenu>) =>
-  await readPart(publicMenu(...args));

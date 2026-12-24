@@ -10,7 +10,6 @@ import { REFUND_OBSERVATION_DELAY_MS } from "#shared/provider-refunds/state.ts";
 import {
   type ProviderRefundDependencies,
   type ProviderRefundResult,
-  type RefundEngineProvider,
   recordProviderRefunds,
   requestProviderRefund,
 } from "#shared/provider-refunds.ts";
@@ -20,12 +19,12 @@ import {
 } from "#shared/subrequest-budget.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { checkPaymentSeam } from "#test-utils/payment-seam.ts";
 import {
   chargeMoney,
   foundCharge,
   fullyRefundedMoney,
 } from "#test-utils/payment-state.ts";
-import type { PaymentProviderType } from "#types";
 import {
   fakeRefundProvider,
   notSentRefundProvider,
@@ -33,36 +32,8 @@ import {
   refundReference,
   sendRefundTarget,
   storedRefundAuthority,
+  uncertainRefundProvider,
 } from "./engine-helpers.ts";
-
-const uncertainProvider = (
-  provider: PaymentProviderType,
-  onSend: () => void,
-  readCharge: () => ChargeMoney = chargeMoney,
-): RefundEngineProvider =>
-  fakeRefundProvider(
-    provider,
-    () => Promise.resolve(foundCharge(readCharge())),
-    () => {
-      onSend();
-      return Promise.resolve({ kind: "uncertain", reason: "network_error" });
-    },
-  );
-
-interface SendCounter {
-  count(): number;
-  sent(): void;
-}
-
-const sendCounter = (): SendCounter => {
-  let count = 0;
-  return {
-    count: () => count,
-    sent: () => {
-      count++;
-    },
-  };
-};
 
 const observeRefund = (
   reference: ReturnType<typeof refundReference>,
@@ -86,19 +57,18 @@ const expectKeylessOwnerChoice = async (
 };
 
 describeWithEnv("provider refund engine sends", { db: true }, () => {
+  checkPaymentSeam();
+
   for (const unfinished of ["send_armed", "observing"] as const) {
     it(`an observation-only check escalates a due keyless ${unfinished} generation`, async () => {
       const payment = refundReference(`txn-observe-due-${unfinished}`);
       let now = 100;
-      const sends = sendCounter();
-      const recordSend = () => {
-        sends.sent();
+      const refunding = uncertainRefundProvider("sumup", undefined, () => {
         if (unfinished === "send_armed") {
           throw new Error("provider process crashed");
         }
-      };
-      const provider = uncertainProvider("sumup", recordSend);
-      const dependencies = refundDependencies(provider, () => now);
+      });
+      const dependencies = refundDependencies(refunding.provider, () => now);
       const first = requestProviderRefund(
         sendRefundTarget(payment),
         dependencies,
@@ -113,7 +83,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
 
       now += REFUND_OBSERVATION_DELAY_MS;
       await expectKeylessOwnerChoice(payment, dependencies);
-      expect(sends.count()).toBe(1);
+      expect(refunding.sendCount()).toBe(1);
       expect(
         await storedRefundAuthority(await paymentReferenceIndex(payment)),
       ).toMatchObject({ refund_state_name: "needs_owner_choice" });
@@ -123,9 +93,8 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
   it("an observation-only check never replays and escalates an expired keyed generation", async () => {
     const payment = refundReference("txn-observe-keyed", "stripe");
     let now = 100;
-    const sends = sendCounter();
-    const provider = uncertainProvider("stripe", sends.sent);
-    const dependencies = refundDependencies(provider, () => now);
+    const refunding = uncertainRefundProvider("stripe");
+    const dependencies = refundDependencies(refunding.provider, () => now);
 
     expect(
       await requestProviderRefund(sendRefundTarget(payment), dependencies),
@@ -133,7 +102,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     now += REFUND_OBSERVATION_DELAY_MS;
     const pending = await observeRefund(payment, chargeMoney(), dependencies);
     expect(pending).toMatchObject({ kind: "pending" });
-    expect(sends.count()).toBe(1);
+    expect(refunding.sendCount()).toBe(1);
 
     now = 100 + DAY_MS + 1;
     const expired = await observeRefund(payment, chargeMoney(), dependencies);
@@ -141,19 +110,18 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
       kind: "needs_owner_choice",
       reason: "replay_window_expired",
     });
-    expect(sends.count()).toBe(1);
+    expect(refunding.sendCount()).toBe(1);
   });
 
   it("one keyless generation is sent once and later evidence completes it", async () => {
     const payment = refundReference("txn-one-send");
     let returned = false;
-    const sends = sendCounter();
-    function currentCharge(): ChargeMoney {
-      return returned ? fullyRefundedMoney() : chargeMoney();
-    }
-    const read = currentCharge;
-    const provider = uncertainProvider("sumup", sends.sent, read);
-    const dependencies = refundDependencies(provider);
+    const refunding = uncertainRefundProvider("sumup", () =>
+      Promise.resolve(
+        foundCharge(returned ? fullyRefundedMoney() : chargeMoney()),
+      ),
+    );
+    const dependencies = refundDependencies(refunding.provider);
     const target = sendRefundTarget(payment, "checkout-one");
 
     expect((await requestProviderRefund(target, dependencies)).kind).toBe(
@@ -162,12 +130,12 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     expect((await requestProviderRefund(target, dependencies)).kind).toBe(
       "pending",
     );
-    expect(sends.count()).toBe(1);
+    expect(refunding.sendCount()).toBe(1);
 
     returned = true;
     const completed = await requestProviderRefund(target, dependencies);
     expect(completed).toMatchObject({ kind: "returned", local: "due" });
-    expect(sends.count()).toBe(1);
+    expect(refunding.sendCount()).toBe(1);
     if (completed.kind !== "returned") {
       throw new Error("Expected a returned refund authority");
     }
@@ -184,9 +152,8 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
   it("later proof retires a keyless owner decision without another send", async () => {
     const payment = refundReference("txn-owner-proof");
     let now = 100;
-    const sends = sendCounter();
-    const provider = uncertainProvider("sumup", sends.sent);
-    const dependencies = refundDependencies(provider, () => now);
+    const refunding = uncertainRefundProvider("sumup");
+    const dependencies = refundDependencies(refunding.provider, () => now);
 
     expect(
       await requestProviderRefund(
@@ -209,21 +176,15 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
       dependencies,
     );
     expect(completed).toMatchObject({ kind: "returned", local: "due" });
-    expect(sends.count()).toBe(1);
+    expect(refunding.sendCount()).toBe(1);
   });
 
   it("a crash after durable arming never repeats a keyless provider call", async () => {
     const payment = refundReference("txn-crash");
-    let sends = 0;
-    const provider = fakeRefundProvider(
-      "sumup",
-      () => Promise.resolve(foundCharge()),
-      () => {
-        sends++;
-        throw new Error("provider process crashed");
-      },
-    );
-    const dependencies = refundDependencies(provider);
+    const refunding = uncertainRefundProvider("sumup", undefined, () => {
+      throw new Error("provider process crashed");
+    });
+    const dependencies = refundDependencies(refunding.provider);
     const target = sendRefundTarget(payment, "checkout-crash");
 
     await expect(requestProviderRefund(target, dependencies)).rejects.toThrow(
@@ -232,7 +193,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     expect((await requestProviderRefund(target, dependencies)).kind).toBe(
       "pending",
     );
-    expect(sends).toBe(1);
+    expect(refunding.sendCount()).toBe(1);
   });
 
   it("refuses before sending when its result cannot be persisted", async () => {

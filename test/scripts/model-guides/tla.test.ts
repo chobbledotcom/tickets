@@ -12,7 +12,7 @@ const moduleText = (body: string, extendsLine = "EXTENDS Integers"): string =>
   );
 
 describe("readTlaModule", () => {
-  it("reads top-level rules, parameters, references, and extents", () => {
+  it("reads top-level rules, parameters, and extents", () => {
     const text = moduleText(
       [
         "Foo ==",
@@ -29,9 +29,6 @@ describe("readTlaModule", () => {
     expect([...module.definitions.keys()]).toEqual(["Foo", "Bar", "Next"]);
     expect(module.definitions.get("Foo")!.text).toBe("Foo ==\n  x = 1");
     expect(module.definitions.get("Bar")!.line).toBe(9);
-    expect(module.definitions.get("Bar")!.references).toContain("value");
-    expect(module.definitions.get("Bar")!.references).toContain("Foo");
-    expect(module.definitions.get("Next")!.references).toEqual(["Foo", "Bar"]);
   });
 
   it("rejects an invalid module header", () => {

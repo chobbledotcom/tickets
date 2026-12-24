@@ -70,6 +70,10 @@ const ReadyRefundStateSchema = v.strictObject({
 });
 const SendArmedRefundStateSchema = v.strictObject({
   ...activeFields,
+  /**
+   * @unread-fields persisted-format: readRefundAuthorityState validates
+   * payment_charges.refund_state through SendArmedRefundStateSchema.
+   */
   armedAt: TimeSchema,
   kind: v.literal("send_armed"),
 });

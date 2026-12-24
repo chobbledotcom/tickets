@@ -34,7 +34,11 @@ import {
   infoRedirect,
   redirect,
 } from "#routes/response.ts";
-import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
+import {
+  featureRoutes,
+  formGuardAt,
+  pageGuardAt,
+} from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
@@ -107,9 +111,7 @@ const releaseForm = v.strictObject({
 });
 
 // Review and confirmation each read the item with its current holds.
-const holdAction = createIdEntityHandler((id) =>
-  Promise.resolve(settingsRead.features.warehouse ? id : null),
-);
+const holdAction = createIdEntityHandler((id) => Promise.resolve(id));
 
 const placeHold = holdAction(formGuardAt("stockItemHold"))(
   async (stockItemId, session, form) => {
@@ -168,7 +170,7 @@ const placeHold = holdAction(formGuardAt("stockItemHold"))(
 
 const itemExists = stockRowExistsPrimary(tables.stock_items);
 const releaseAction = createIdEntityHandler(async (id) =>
-  settingsRead.features.warehouse && (await itemExists(id)) ? id : null,
+  (await itemExists(id)) ? id : null,
 );
 const releaseHold = releaseAction(formGuardAt("stockItemHoldRelease"))(
   async (stockItemId, _session, form) => {
@@ -273,7 +275,7 @@ const accessoryHandlers = stockLinkHandlers("stockItem", "accessoryId", {
   successKey: "stock.item.success.accessory_attached",
 });
 
-export const adminHandlers = defineAdminRoutes({
+const stockItemRoutes = defineAdminRoutes({
   ...stockRecordRoutes({
     pages,
     record: stockItemRecord,
@@ -291,3 +293,5 @@ export const adminHandlers = defineAdminRoutes({
     stockItems: { get: handleStockItemsListGet },
   }),
 });
+
+export const adminHandlers = featureRoutes("warehouse", stockItemRoutes);

@@ -5,6 +5,7 @@ import { costAccount } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
 import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
+import { sortedNumbers } from "#fp";
 import { formatCurrency } from "#shared/currency.ts";
 import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
@@ -55,12 +56,13 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
   });
 
   it("raising a cost posts a positive cost adjustment", async () => {
-    const { id, listing } = await editBoilerCostTo(12000);
-    expect(await listingCostOf(listing.id)).toBe(12000);
+    const { id, listing } = await editBoilerCostTo(19000);
+    expect(await listingCostOf(listing.id)).toBe(19000);
     const legs = await transfersByAccount(costAccount(listing.id));
-    expect(legs.map((leg) => leg.amount).toSorted()).toEqual([3000, 9000]);
+    expect(legs).toHaveLength(2);
+    expect(sortedNumbers(legs.map((leg) => leg.amount))).toEqual([9000, 10000]);
     const costs = await getServicingCosts(id);
-    expect(costs[0]!.amount).toBe(12000);
+    expect(costs[0]!.amount).toBe(19000);
   });
 
   it("a correction cannot be edited as an original cost", async () => {
@@ -98,15 +100,7 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
   });
 
   it("editing a recorded cost updates the listed amount", async () => {
-    const { id, listing } = await createServicingHold();
-    const { id: costId } = await recordServiceCost({
-      amount: 9000,
-      listingId: listing.id,
-      memo: "Boiler part",
-      occurredAt: SERVICE_DATE,
-      servicingId: id,
-    });
-    await editServiceCost(costId, { amount: 6000, revision: costId }, id);
+    const { costId, id, listing } = await editBoilerCostTo(6000);
     const costs = await getServicingCosts(id);
     expect(costs).toHaveLength(1);
     expect(costs[0]!.amount).toBe(6000);
@@ -182,6 +176,57 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
         second.id,
       ),
     ).toEqual({ kind: "not_found" });
+  });
+
+  it("keeps the newest revision after the amount returns and replays the reversed cost at zero", async () => {
+    const { id } = await createServicingHold();
+    const input = {
+      amount: 25,
+      listingId: null,
+      memo: "Travel",
+      occurredAt: SERVICE_DATE,
+      reference: `travel-${id}`,
+      servicingId: id,
+    };
+    const first = await recordServiceCost(input);
+    const change = (revision: number, amount: number) =>
+      editServiceCost(first.id, { amount, revision }, id);
+    const save = async (revision: number, amount: number) => {
+      expect(await change(revision, amount)).toEqual({ kind: "saved" });
+      const [cost] = await getServicingCosts(id);
+      if (!cost) throw new Error("The travel cost is absent.");
+      expect(cost.amount).toBe(amount);
+      expect(cost.revision).toBeGreaterThan(revision);
+      return cost.revision;
+    };
+    const increased = await save(first.id, 40);
+    const restored = await save(increased, 25);
+    expect(await change(first.id, 40)).toEqual({ amount: 25, kind: "stale" });
+    expect(await change(first.id, 25)).toEqual({ kind: "saved" });
+    const { response } = await adminFormPost(
+      `/admin/servicing/${id}/cost/${first.id}/reverse`,
+      { costRevision: String(restored) },
+    );
+    expect(response.status).toBe(302);
+    response.body?.cancel();
+    const closed = await transfersOfKind(KIND.serviceCost);
+    expect(closed).toHaveLength(4);
+    const reversed = Math.max(...closed.map((leg) => leg.id));
+    expect(reversed).toBeGreaterThan(restored);
+    expect(await getServicingCosts(id)).toMatchObject([
+      { amount: 0, id: first.id, revision: reversed },
+    ]);
+    for (const revision of [restored, reversed]) {
+      expect(await change(revision, 25)).toEqual({ kind: "reversed" });
+    }
+    const retry = { ...input, occurredAt: "2027-01-01T00:00:00.000Z" };
+    expect(await recordServiceCost(retry)).toEqual({
+      amount: 0,
+      id: first.id,
+      kind: "replayed",
+      occurredAt: SERVICE_DATE,
+    });
+    expect(await transfersOfKind(KIND.serviceCost)).toEqual(closed);
   });
 
   it("serialises two different corrections from one revision", async () => {

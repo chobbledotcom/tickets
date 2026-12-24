@@ -178,7 +178,6 @@ describeWithEnv("db > attendee create rollback", { db: true }, () => {
       modifierId: modifier.id,
       name: "Atomic add-on",
       quantity: 1,
-      scopedSubtotal: 500,
     };
 
     const countBefore = await attendeeCount();

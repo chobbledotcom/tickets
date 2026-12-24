@@ -11,7 +11,7 @@ import { attendeePage } from "#routes/admin/attendee-page.ts";
 import { stockPanel } from "#routes/admin/attendee-panels.ts";
 import { attendeeFormPost } from "#routes/admin/attendees-route-helpers.ts";
 import { singleFields } from "#routes/admin/stock-form-input.ts";
-import { notFoundResponse, plainResponse, redirect } from "#routes/response.ts";
+import { plainResponse, redirect } from "#routes/response.ts";
 import {
   type HandoverCommand,
   RESERVE_ACTION,
@@ -109,7 +109,6 @@ const save = async (
 export const handleReservation = attendeeFormPost(
   "attendeeStock",
   async (id, session, form) => {
-    if (!settingsRead.features.warehouse) return notFoundResponse();
     const input = submission(singleFields(form));
     const reject = (status: number, message = t("stock.booking.conflict")) =>
       attendeePage.renderPage(session, id, "stock", {

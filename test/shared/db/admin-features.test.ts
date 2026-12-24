@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { ENABLED_FEATURES_ROW } from "#db/admin-feature-sql.ts";
 import {
   getAdminFeatureUsage,
   setAdminFeatureEnabled,
@@ -11,6 +12,8 @@ import { LIVE_STATUSES } from "#payment/subscription-machine-spec.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
+import { rawDbClient } from "#test-utils/raw-db.ts";
+import { wrapDbClient } from "#test-utils/record-queries.ts";
 import {
   featuresOn,
   SEEDED_FEATURE_RECORDS,
@@ -314,7 +317,7 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
     expect(settings.listingDefaults).toEqual({ hidden: true });
   });
 
-  it("tries again when the listing defaults move under the disable", async () => {
+  it("retries the first feature save when the listing defaults change", async () => {
     // Two different stored defaults, both real: the disable reads the first,
     // and the second lands before its write. Its write is guarded on the
     // value it read, so it is refused, and it must read the moved value and
@@ -330,17 +333,28 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
       sql`UPDATE settings SET value = ${read} WHERE key = ${CONFIG_KEYS.LISTING_DEFAULTS}`,
     );
     settings.invalidateCache();
-    await setAdminFeatureEnabled("logistics", true);
+    expect(await queryOne(ENABLED_FEATURES_ROW)).toBeNull();
 
-    // Statements run in the order they are handed to the database, so this
-    // one lands after the disable's read of the defaults and before its
-    // write — the move it has to survive.
-    const disabling = setAdminFeatureEnabled("logistics", false);
-    await execute(
-      sql`UPDATE settings SET value = ${moved} WHERE key = ${CONFIG_KEYS.LISTING_DEFAULTS}`,
-    );
-
-    expect(await disabling).toBe(true);
+    const db = rawDbClient();
+    const restore = wrapDbClient({
+      batch: () => {},
+      execute: () => null,
+      takeBatch: (statements, mode) => {
+        if (!statements.some(({ args }) => args.includes(read))) return null;
+        restore();
+        return (async () => {
+          await execute(
+            sql`UPDATE settings SET value = ${moved} WHERE key = ${CONFIG_KEYS.LISTING_DEFAULTS}`,
+          );
+          return db.batch(statements, mode);
+        })();
+      },
+    });
+    try {
+      expect(await setAdminFeatureEnabled("logistics", false)).toBe(true);
+    } finally {
+      restore();
+    }
     expect((await storedFeatures()).logistics).toBe(false);
     settings.invalidateCache();
     await settings.loadKeys([CONFIG_KEYS.LISTING_DEFAULTS]);

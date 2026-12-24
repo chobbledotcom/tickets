@@ -2,11 +2,9 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
-import { createSession } from "#db/sessions.ts";
 import { sql } from "#db/sql.ts";
 import { invalidateUsersCache } from "#db/users.ts";
 import { handleRequest } from "#routes";
-import { getSessionCookieName } from "#shared/cookies.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { assertAdminHtmlWithCookie } from "#test-utils/assertions/html.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
@@ -52,17 +50,10 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
 
   describe("session with deleted user", () => {
     it("session with nonexistent user_id is rejected", async () => {
-      await createSession(
-        "orphan-session",
-        "orphan-csrf",
-        Date.now() + 3600000,
-        null,
-        999,
-      );
+      const cookie = await createTestManagerSession("orphan-session");
+      await getDb().execute(sql`DELETE FROM users WHERE id != 1`);
 
-      const response = await awaitTestRequest("/admin/", {
-        cookie: `${getSessionCookieName()}=orphan-session`,
-      });
+      const response = await awaitTestRequest("/admin/", { cookie });
       // If the session's user no longer exists, GET /admin/ renders the
       // login page with HTTP 200 instead of redirecting.
       expect(response.status).toBe(200);

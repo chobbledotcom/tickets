@@ -247,3 +247,13 @@ export const applySecurityHeaders = async (
 
   return response;
 };
+
+/** A handler's cache policy cannot make an admin API response cacheable. */
+export const applyAdminApiCacheHeaders = (
+  response: Response,
+  path: string,
+): void => {
+  if (!path.startsWith("/api/admin/")) return;
+  response.headers.set("cache-control", PRIVATE_NO_STORE);
+  response.headers.set("cdn-cache-control", "no-store");
+};

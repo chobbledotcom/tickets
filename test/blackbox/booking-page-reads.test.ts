@@ -33,11 +33,11 @@ import {
 
 const warmBookingPage = (slug: string) => {
   const path = `/ticket/${slug}`;
-  return expectWarmPage(path, 4, `action="${path}"`, 'href="/listings"');
+  return expectWarmPage(path, 3, `action="${path}"`, 'href="/listings"');
 };
 
 describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
-  it("serves a plain listing in four calls with a fresh form per visitor", async () => {
+  it("serves a plain listing in three calls with a fresh form per visitor", async () => {
     await enablePublicSite();
     await setReviewsPageEnabled(false);
     const listing = await createTestListing({ name: "Concert" });
@@ -82,7 +82,7 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
     expectIncludesAll(page, ["Access needs", "Programme", 'name="promoCode"']);
   });
 
-  it("keeps hidden members off a regular group page in seven calls", async () => {
+  it("keeps hidden members off a regular group page in six calls", async () => {
     const { api } = await openShop();
     const group = await createGroup(api, {
       name: "Workshops",
@@ -94,7 +94,7 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
     await addListing(api, { ...member, hidden: true, name: "Private class" });
     const html = await expectWarmPage(
       `/ticket/${group.slug}`,
-      7,
+      6,
       "Workshops",
       "Pottery",
       "Weaving",
@@ -124,7 +124,7 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
     const checkPackage = async (slug: string, ...names: string[]) => {
       await expectWarmPage(
         `/ticket/${slug}`,
-        7,
+        6,
         `name="${field}"`,
         "Camp kit",
         "Tent",
@@ -154,11 +154,11 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
     };
     const maxOption = (count: number) =>
       `<option value="${count}">${count}</option>`;
-    await expectWarmPage(path, 7, `name="${field}"`, maxOption(5));
+    await expectWarmPage(path, 6, `name="${field}"`, maxOption(5));
     await buy(3);
     const remaining = await expectWarmPage(
       path,
-      7,
+      6,
       `name="${field}"`,
       maxOption(2),
     );

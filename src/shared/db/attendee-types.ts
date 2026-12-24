@@ -252,16 +252,19 @@ export type AttendeePii = ContactInfo & {
 
 /**
  * A desired final-state listing line for the atomic attendee edit path.
+ * Only an existing line can carry a parentListingId. A new line has no parent.
  * One per listing registration the operator wants the attendee to end up with.
  * Shared by the admin form model (which builds it) and the DB edit helper
  * (which applies it) so the shape is defined once.
  */
-export type DesiredListingLine = {
+export type DesiredListingLine = Pick<
+  ListingBooking,
+  "listingId" | "packageGroupId" | "parentListingId"
+> & {
   /** Stable identity of the existing row
    * (`${listingId}|${startAt}|${parentListingId}|${packageGroupId}`). Empty
    * string for newly-added lines. */
   key: string;
-  listingId: number;
   quantity: number;
   /** YYYY-MM-DD for daily listings, null otherwise. */
   date: string | null;
@@ -269,14 +272,6 @@ export type DesiredListingLine = {
   durationDays: number;
   /** True when the line carries an existing listing_attendees identity. */
   exists: boolean;
-  /** The package path this row belongs to (0 or absent means none). This is
-   * part of slot identity so an edit targets the right row across packages. */
-  packageGroupId?: number;
-  /** The parent this row was folded under as an add-on (0 or absent means
-   * none). This slot-identity field keeps a folded child apart from its
-   * standalone row. Only an existing row carries a parent. The admin form
-   * never creates folded-child rows. */
-  parentListingId?: number;
 };
 
 /** The fields that name one booking line of an attendee. */

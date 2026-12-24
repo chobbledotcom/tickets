@@ -13,15 +13,23 @@ import {
   REVIEW_EVENTS,
   REVIEW_NODES,
   REVIEW_REASONS,
+  type ReviewEventId,
   type ReviewSlot,
   reviewNodeOf,
 } from "#payment/review-machine-spec.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { EXPECTED_MOVES } from "#test/shared/payment/review-machine-spec/expected-moves.ts";
 import {
   registerConformanceSweep,
   registerDrivenExportsCheck,
   registerTableChecks,
 } from "#test-utils/machine-spec.ts";
+
+const runReview = (id: ReviewEventId, slot: ReviewSlot) =>
+  requireValue(
+    REVIEW_EVENTS.find((event) => event.id === id),
+    `No review event for ${id}`,
+  ).run(slot);
 
 const REVIEW_SPEC = {
   events: REVIEW_EVENTS,
@@ -72,6 +80,49 @@ describe("the payment review table", () => {
       );
     }
   });
+
+  for (const kind of REVIEW_REASONS) {
+    it(`keeps the ${kind} case until its own evidence arrives`, () => {
+      const open = requireValue(
+        runReview(`open_${kind}`, undefined),
+        "The review did not open",
+      );
+      const original = { caseId: open.caseId, reason: { kind } };
+      expect(open).toEqual(original);
+      const seen = requireValue(
+        runReview("acknowledge", open),
+        "The acknowledgement removed the review",
+      );
+      const acknowledged = { ...original, acknowledgedAt: expect.any(String) };
+      expect(open).toEqual(original);
+      expect(seen).toEqual(acknowledged);
+
+      const other =
+        kind === "shared_reference"
+          ? "partially_returned_obligation"
+          : "shared_reference";
+      for (const slot of [open, seen]) {
+        const before = structuredClone(slot);
+        expect(() => runReview(`retire_${other}`, slot)).toThrow(other);
+        expect(slot).toEqual(before);
+        for (const reason of REVIEW_REASONS) {
+          expect(() => runReview(`open_${reason}`, slot)).toThrow(
+            "cannot open",
+          );
+          expect(slot).toEqual(before);
+        }
+      }
+      expect(() => runReview("acknowledge", seen)).toThrow("unseen");
+      expect(seen).toEqual(acknowledged);
+      const retired = runReview(`retire_${kind}`, seen);
+      expect(reviewNodeOf(retired)).toBe("none");
+      const next = requireValue(
+        runReview(`open_${kind}`, retired),
+        "The next review did not open",
+      );
+      expect(next.caseId).not.toBe(open.caseId);
+    });
+  }
 
   it("no review event moves money", () => {
     expect(REVIEW_EVENTS.filter(({ movesMoney }) => movesMoney)).toEqual([]);

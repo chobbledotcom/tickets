@@ -105,7 +105,7 @@ const galleryPools = async (
     involved,
     built.date,
     widestSpanDays,
-    groupIdsByListingId,
+    { groupIdsByListingId },
   );
   const dateless = involved.filter((info) => !judgedByDay(info, snapshot));
   return {

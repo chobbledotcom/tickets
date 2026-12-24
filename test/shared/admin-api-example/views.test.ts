@@ -6,11 +6,13 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import * as v from "valibot";
 import type {
   DocsView,
   EndpointDoc,
 } from "#shared/admin-api-example/endpoint-doc.ts";
 import { apiDocs } from "#shared/admin-api-example.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import type { WriteAccess } from "#shared/rest/field-specs.ts";
 import {
@@ -111,6 +113,30 @@ describe("the docs one viewer sees", () => {
       "attribute_option_ids",
       "category_ids",
     ]);
+  });
+
+  it("shows the review import capability only to an owner with External sources on", () => {
+    for (const [changes, enabled] of [
+      [{}, true],
+      [{ off: ["externalSources"] }, undefined],
+      [{ locks: { nonOwner: true } }, undefined],
+    ] satisfies [ViewChanges, boolean | undefined][]) {
+      const docs = docsWith(changes);
+      const example = documented(docs, "GET", "/api/admin/reviews");
+      const list = v.parse(
+        ADMIN_API_RESOURCES.reviews.listSchema,
+        JSON.parse(example.response),
+      );
+      expect(list.external_ids_enabled).toBe(enabled);
+    }
+  });
+
+  it("rejects a review list with a non-boolean import capability", () => {
+    const result = v.safeParse(ADMIN_API_RESOURCES.reviews.listSchema, {
+      external_ids_enabled: "true",
+      reviews: [],
+    });
+    expect(result.success).toBe(false);
   });
 
   it("site building off shows no site building key in a table, a request, or an answer", () => {

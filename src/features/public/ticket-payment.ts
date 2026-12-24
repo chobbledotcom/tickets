@@ -47,12 +47,13 @@ import {
   singleDailyParent,
 } from "./booking-dates.ts";
 import {
-  childListingIdsOf,
+  listingIdsWithChildren,
   loadChildrenByParentId,
   loadPackageCapacity,
   type PackageCapacity,
 } from "./child-listings.ts";
 import { judgeSubmittedCart } from "./judge-cart.ts";
+import { bookingPageFields } from "./render-context.ts";
 import { listingsWithQuantity } from "./ticket-form.ts";
 import type { ListingQty, TicketCtx, TicketSharedContext } from "./types.ts";
 
@@ -289,6 +290,7 @@ const bookingSelection = (
 export const getTicketContext = async (
   activeListings: TicketListing[],
   selection?: BookingGroup | CartSelection,
+  showPage = false,
 ): Promise<TicketSharedContext> => {
   const listingIds = activeListings.map((e) => e.listing.id);
   const { group, packages, pageHidden } = bookingSelection(
@@ -301,13 +303,14 @@ export const getTicketContext = async (
     capacity?.childrenByParentId ??
     (await loadChildrenByParentId(activeListings));
   const globalTerms = settingsRead.terms;
+  const galleryTarget = ticketGalleryTarget(activeListings, group);
+  const allListingIds = listingIdsWithChildren(listingIds, childrenByParentId);
   const [cartDateItems, fields] = await Promise.all([
     dailyDateItems(activeListings),
-    getBookingFields(listingIds, childListingIdsOf(childrenByParentId)),
+    showPage
+      ? bookingPageFields(galleryTarget, listingIds, allListingIds)
+      : getBookingFields(listingIds, allListingIds),
   ]);
-  // Keep only the header reference here. The render path reads images lazily in
-  // renderCtx, so submit, quote, and API pay nothing.
-  const galleryTarget = ticketGalleryTarget(activeListings, group);
   // A daily parent's offered dates must intersect the union of its children's
   // bookable dates. The client compatibility script also needs each daily
   // child's serveable dates. Both are holiday-aware, so fetch holidays once
@@ -338,12 +341,12 @@ export const getTicketContext = async (
     ? group.termsAndConditions || globalTerms || ""
     : combinedPackageTerms(packages, globalTerms || "");
   return {
+    galleryImages: [],
     ...fields,
     cartDateItems,
     childDatesById,
     childrenByParentId,
     dates,
-    galleryImages: [],
     galleryTarget,
     packageGroupRemainingByGroupId:
       capacity?.groupRemainingByGroupId ?? new Map<number, number>(),

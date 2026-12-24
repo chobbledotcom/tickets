@@ -71,6 +71,13 @@ const jsonRequest = (
     }),
   );
 
+const expectNotCached = (response: Response): void => {
+  expect([
+    response.headers.get("cache-control"),
+    response.headers.get("cdn-cache-control"),
+  ]).toEqual(["private, no-store", "no-store"]);
+};
+
 const customCssVersion = (html: string): number => {
   const match = html.match(/\/custom\.css\?v=(\d+)/);
   if (!match) throw new Error("Missing /custom.css?v= link in HTML");
@@ -85,7 +92,9 @@ describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
     const { cookie: editorCookie } = await createTestEditorSession();
 
     // Unauthenticated requests answer 401.
-    expect((await jsonRequest("GET")).status).toBe(401);
+    const anonymousGet = await jsonRequest("GET");
+    expect(anonymousGet.status).toBe(401);
+    expectNotCached(anonymousGet);
     expect((await jsonRequest("PUT", { body: { theme: "dark" } })).status).toBe(
       401,
     );
@@ -107,7 +116,7 @@ describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
     const ownerGet = await jsonRequest("GET", { cookie: ownerCookie });
     expect(ownerGet.status).toBe(200);
     expect(ownerGet.headers.get("content-type")).toContain("application/json");
-    expect(ownerGet.headers.get("cache-control")).toBe("private, no-store");
+    expectNotCached(ownerGet);
     expectAppearance(await ownerGet.json());
 
     const ownerPut = await jsonRequest("PUT", {
@@ -117,7 +126,7 @@ describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
     });
     expect(ownerPut.status).toBe(200);
     expect(ownerPut.headers.get("content-type")).toContain("application/json");
-    expect(ownerPut.headers.get("cache-control")).toBe("private, no-store");
+    expectNotCached(ownerPut);
     expectAppearance(await ownerPut.json(), { theme: "dark" });
 
     expect(await activityLog(app)).toContain("Appearance settings updated");

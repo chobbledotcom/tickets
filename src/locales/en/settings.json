@@ -294,6 +294,7 @@
   "settings.calendar_feeds_enabled": "Enable calendar feeds",
   "settings.calendar_feeds_group_by": "Group feed entries by",
   "settings.calendar_feeds_group_by_attendees": "Customers",
+  "settings.calendar_feeds_group_by_invalid": "Choose Customers or Listings.",
   "settings.calendar_feeds_group_by_listings": "Listings",
   "settings.save_calendar_feeds": "Save calendar feed settings",
   "admin.listings.remove_image": "Remove Image",

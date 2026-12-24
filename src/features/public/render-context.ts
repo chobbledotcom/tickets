@@ -10,6 +10,7 @@ import { listingGroups } from "#db/groups/table.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
 import { imageColumns } from "#db/images.ts";
+import { bookingFieldsPart } from "#db/modifier-resolve.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { allChildListings } from "./child-listings.ts";
@@ -20,17 +21,21 @@ import { bookingNavKey, publicMenu } from "./site-nav.ts";
 import type { TicketCtx } from "./types.ts";
 
 /** Only the rendered form pays for the gallery, reviews and attributes. */
-const bookingDetails = (
+export const bookingPageFields = async (
   target: TicketCtx["galleryTarget"],
-  listingIds: number[],
-) =>
-  readPage({
-    attributesByListing: listingAttributes(listingIds),
+  pageListingIds: number[],
+  allListingIds: number[],
+) => {
+  const { fields, ...details } = await readPage({
+    attributesByListing: listingAttributes(allListingIds),
+    fields: bookingFieldsPart(pageListingIds, allListingIds),
     ...pageMedia(target),
     ...(!getIframeMode() && settingsRead.features.site
       ? { nav: publicMenu(bookingNavKey(target)) }
       : {}),
   });
+  return { ...fields, ...details };
+};
 
 /** The render-only view of the context: a parent whose children are all
  * unavailable is projected to sold-out. The GET page shows the parent sold
@@ -46,16 +51,10 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
     ...ctx.listings.map((l) => l.listing.id),
     ...children.map((c) => c.id),
   ];
-  const [
-    childCaps,
-    holidays,
-    membership,
-    { attributesByListing, galleryImages, nav, reviews },
-  ] = await Promise.all([
+  const [childCaps, holidays, membership] = await Promise.all([
     getSharedGroupCapacities(children),
     children.length > 0 ? getActiveHolidays() : [],
     listingGroups.getIdsByKeys(allListingIds),
-    bookingDetails(ctx.galleryTarget, allListingIds),
     // The layout renders the site footer's markdown on the booking page, so
     // its references resolve like the page's other words. An embedded iframe
     // page shows no footer, so it runs no footer lookup.
@@ -67,10 +66,8 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
   const caps = childCapacityInfo(childCaps, membership);
   return {
     ...ctx,
-    attributesByListing,
-    galleryImages,
     ...(ctx.galleryTarget?.type === "group"
-      ? { groupImage: imageColumns(galleryImages[0]) }
+      ? { groupImage: imageColumns(ctx.galleryImages[0]) }
       : {}),
     // The PER-GROUP remaining drives the per-parent quantity clamp. The clamp
     // keys on the SPECIFIC group a parent and child share. A parent sharing
@@ -85,7 +82,5 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
       caps,
       holidays,
     ),
-    reviews,
-    ...(nav ? { nav } : {}),
   };
 };

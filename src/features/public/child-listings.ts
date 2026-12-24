@@ -53,13 +53,25 @@ export const loadPackageCapacity = async (
     groupIdsByListingId,
     groupRemainingByGroupId,
   );
+  return ticketCapacity(all, children, remaining, {
+    groupIdsByListingId,
+    groupRemainingByGroupId,
+  });
+};
+
+/** Cards and packages share these rows but keep their own display order. */
+export const ticketCapacity = (
+  all: readonly ListingWithCount[],
+  children: ReadonlyMap<number, ListingWithCount[]>,
+  remaining: ReadonlyMap<number, number>,
+  groups: GroupCapacityInfo,
+): PackageCapacity => {
   const ticketsFor = ticketsFrom(
     mapById(ticketListingWithCapacity(remaining))(all),
   );
   return {
+    ...groups,
     childrenByParentId: mapMapValues(children, ticketsFor),
-    groupIdsByListingId,
-    groupRemainingByGroupId,
     ticketsFor,
   };
 };
@@ -91,8 +103,14 @@ export const allChildListings = (
 ): ListingWithCount[] =>
   [...childrenByParentId.values()].flat().map((child) => child.listing);
 
-/** Distinct child listing ids across every parent's children. */
-export const childListingIdsOf = (
-  childrenByParentId: ChildrenByParentId,
+/** A child can also have its own place in the cart. */
+export const listingIdsWithChildren = (
+  listingIds: number[],
+  children: ChildrenByParentId,
 ): number[] =>
-  unique(allChildListings(childrenByParentId).map((listing) => listing.id));
+  children.size
+    ? unique([
+        ...listingIds,
+        ...allChildListings(children).map((listing) => listing.id),
+      ])
+    : listingIds;

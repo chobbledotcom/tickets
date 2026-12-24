@@ -14,9 +14,8 @@ import { isPublicListing } from "#shared/listing-visibility.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { categoryPage } from "#templates/public/category-page.tsx";
-import { startCatalog } from "./group-liveness.ts";
+import { loadCatalog } from "./group-liveness.ts";
 import { loadCatalogPageCards } from "./public-listing-cards.ts";
-import { publicNavProps } from "./site-nav.ts";
 
 const loadCategoryCandidates = async (categoryId: number) => {
   const { groupIds, listingIds } = await getCategoryLinkIds(categoryId);
@@ -30,8 +29,11 @@ const loadCategoryCandidates = async (categoryId: number) => {
 /** The API needs no menu, attributes or calendar for its category rows. */
 export const publicCategoryReads = async (categoryId: number) => {
   const rows = await loadCategoryCandidates(categoryId);
-  const { decision } = await startCatalog(rows, knownPart(null));
-  return { listings: rows.listings, ...(await decision) };
+  const { capacity, classification, groups } = await loadCatalog(
+    rows,
+    knownPart(null),
+  );
+  return { capacity, classification, groups, listings: rows.listings };
 };
 
 export const handlePublicCategory: TypedRouteHandler<
@@ -41,20 +43,16 @@ export const handlePublicCategory: TypedRouteHandler<
     if (!settingsRead.features.categories) return notFoundResponse();
     const category = await getCategoryBySlug(slug);
     if (category === null) return notFoundResponse();
-    const [cards, nav] = await Promise.all([
-      loadCatalogPageCards(
-        request,
-        loadCategoryCandidates(category.id),
-        category.description,
-        false,
-      ),
-      publicNavProps(null, { activeCategoryId: category.id }),
-    ]);
+    const cards = await loadCatalogPageCards(
+      request,
+      loadCategoryCandidates(category.id),
+      category.description,
+      category.id,
+    );
     return htmlResponse(
       categoryPage({
         ...cards,
         category,
-        nav,
         websiteTitle: settingsRead.websiteTitle,
       }),
     );

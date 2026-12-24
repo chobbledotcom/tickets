@@ -9,7 +9,7 @@ import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { getDb } from "#db/client.ts";
 import { clearLoginAttempts, loginLimiter } from "#db/login-attempts.ts";
 import { tables } from "#db/select/tables.ts";
-import { getAllSessions, getSession } from "#db/sessions.ts";
+import { createSession, getAllSessions, getSession } from "#db/sessions.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { getUserByUsername, verifyUserPassword } from "#db/users.ts";
@@ -222,8 +222,17 @@ describeWithEnv("db > auth", { db: true }, () => {
     it("updates password and invalidates all sessions", async () => {
       await createLiveSessions(["session1", "session2"]);
 
-      const { after: updatedUser } =
+      const { after: updatedUser, before } =
         await changeAdminPassword("new-password-123");
+      const created = await createSession(
+        "stale",
+        "stale-csrf",
+        Date.now() + 60_000,
+        null,
+        before,
+      );
+      expect(created).toBe(false);
+      expect(await getSession("stale")).toBeNull();
 
       expect(await verifyUserPassword(updatedUser, "new-password-123")).toMatch(
         /^pbkdf2:/,

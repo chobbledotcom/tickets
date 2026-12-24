@@ -1,7 +1,6 @@
 /** The stock item Overview reads its kit, current claims and history together. */
 import {
   combinePageParts,
-  knownPart,
   type PagePart,
   primaryPageRows,
 } from "#db/fill-together.ts";
@@ -73,7 +72,6 @@ export const stockItemOverviewPart = (
 ): PagePart<StockItemOverview> => {
   const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
   const today = todayDateInTz(settingsRead.timezone);
-  const warehouse = settingsRead.features.warehouse;
   const { id } = item;
   const poolIds = recordsOf(tables.stock_items)
     .byId(id)
@@ -85,13 +83,13 @@ export const stockItemOverviewPart = (
     {
       ...itemKitReads(id, canAttach, today),
       choices: primaryPageRows(canAttach ? stockItemLinkRows : null),
-      holds: primaryPageRows(liveHoldsQuery(today, warehouse ? [id] : [])),
+      holds: primaryPageRows(liveHoldsQuery(today, [id])),
       linkedListings: primaryPageRows(itemListingsQuery(id)),
       listings: primaryPageRows(canAttach ? listingChoicesQuery() : null),
       movements: primaryPageRows(itemMovementsQuery(id)),
       peaks: primaryPageRows(stockPeak(id, today, today)),
       pools: primaryPageRows(pool),
-      reservations: warehouse ? itemReservationPart(id) : knownPart([]),
+      reservations: itemReservationPart(id),
     },
     ({
       choices,

@@ -35,10 +35,15 @@ import type {
   ItemImageColumns,
   ListingWithCount,
 } from "#types";
-import { loadPackageCapacity, type PackageCapacity } from "./child-listings.ts";
+import {
+  loadPackageCapacity,
+  type PackageCapacity,
+  ticketCapacity,
+} from "./child-listings.ts";
 import {
   classifyForDiscovery,
   type DiscoveryClassification,
+  loadDiscovery,
 } from "./discovery.ts";
 import { distinctListings, listingBatch } from "./ticket-listings.ts";
 
@@ -179,14 +184,14 @@ export const packageFits = (
 const bookablePackageIds = async (
   packages: readonly Group[],
   membersByGroup: MembersByGroup,
-  pricesByGroup?: ReadonlyMap<number, GroupListing[]>,
+  { pricesByGroup, shared }: DecisionInputs,
 ): Promise<number[]> => {
   if (packages.length === 0) return [];
-  const packageMembers = uniqueMembersFor(packages, membersByGroup);
   const [rowsByGroup, capacity] = await Promise.all([
     pricesByGroup ??
       getGroupPackagePricesByGroupIds(packages.map((group) => group.id)),
-    loadPackageCapacity(packageMembers),
+    shared?.capacity ??
+      loadPackageCapacity(uniqueMembersFor(packages, membersByGroup)),
   ]);
   return packages
     .filter((group) => {
@@ -219,7 +224,10 @@ const GATE_BLOCKS_SOLD_OUT_PARENTS: Record<GroupGate, boolean> = {
 type DecisionInputs = {
   gate: GroupGate;
   pricesByGroup?: ReadonlyMap<number, GroupListing[]> | undefined;
-  shared?: Promise<DiscoveryClassification> | undefined;
+  shared?: {
+    classification: DiscoveryClassification;
+    capacity: PackageCapacity;
+  };
 };
 
 const blockedRegularMemberIds = async (
@@ -228,8 +236,8 @@ const blockedRegularMemberIds = async (
 ): Promise<ReadonlySet<number>> => {
   if (regularMembers.length === 0) return NO_BLOCKED_MEMBERS;
   if (GATE_BLOCKS_SOLD_OUT_PARENTS[gate]) {
-    const { childIds, soldOutParentIds } = await (shared ??
-      classifyForDiscovery(regularMembers));
+    const { childIds, soldOutParentIds } =
+      shared?.classification ?? (await classifyForDiscovery(regularMembers));
     return new Set([...childIds, ...soldOutParentIds]);
   }
   const parentIds = await listingParents.getIdsByKeys(
@@ -251,7 +259,7 @@ const decideGroupIds = async (
   const regularMembers = uniqueMembersFor(regular, membersByGroup);
   const [blockedIds, packageIds] = await Promise.all([
     blockedRegularMemberIds(regularMembers, inputs),
-    bookablePackageIds(packages, membersByGroup, inputs.pricesByGroup),
+    bookablePackageIds(packages, membersByGroup, inputs),
   ]);
   const regularIds = regular
     .filter((group) =>
@@ -339,11 +347,12 @@ export type CatalogRows = {
 export const packageCandidates = async () =>
   (await groups.getAll()).filter(isPackage);
 
-/** One batch for the page and every visible member. The card capacity
- * check can start as soon as the links arrive, beside the group decision. */
-export const startCatalog = async <T>(
+/** The menu and cards share one batch. One stock read then answers the
+ * package and child checks as well as the individual cards. */
+export const loadCatalog = async <T>(
   { candidates, listings }: CatalogRows,
   details: PagePart<T>,
+  includeDailyTotals = false,
 ) => {
   const { membersByGroup, visibleGroups } =
     await publicGroupMembers(candidates);
@@ -361,22 +370,31 @@ export const startCatalog = async <T>(
     (rows) => rows,
   );
   const data = await readWithListingLinks(ids, ids, part);
-  const decide = async () => {
-    const shared = classifyForDiscovery(all, data.blocked);
-    const kept = decideGroupIds(visibleGroups, membersByGroup, {
-      gate: "bookable",
-      pricesByGroup: data.pricesByGroup,
-      shared,
-    });
-    const [classification, groupIds] = await Promise.all([shared, kept]);
-    return {
-      classification,
-      groups: decidedGroups(visibleGroups, groupIds, membersByGroup),
-    };
-  };
+  const discovery = await loadDiscovery(all, {
+    blocked: data.blocked,
+    includeDailyTotals,
+  });
+  const { classification, membership, stock } = discovery;
+  const capacity = ticketCapacity(
+    discovery.all,
+    discovery.childrenByParent,
+    stock.ownRemaining,
+    {
+      groupIdsByListingId: membership,
+      groupRemainingByGroupId: stock.remaining,
+    },
+  );
+  const groupIds = await decideGroupIds(visibleGroups, membersByGroup, {
+    gate: "bookable",
+    pricesByGroup: data.pricesByGroup,
+    shared: { capacity, classification },
+  });
   return {
-    decision: decide(),
+    capacity,
+    classification,
     details: data.details,
+    groups: decidedGroups(visibleGroups, groupIds, membersByGroup),
+    orderRemaining: stock.allRemaining,
     pricesByGroup: data.pricesByGroup,
   };
 };
