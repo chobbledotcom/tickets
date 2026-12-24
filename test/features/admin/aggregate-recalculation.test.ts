@@ -84,7 +84,7 @@ describe("runRecalculatePost", () => {
       renderChoose: () => new Response("Choose a field", { status: 400 }),
       reset: () => {
         resetCount += 1;
-        return Promise.resolve();
+        return Promise.resolve(1);
       },
       successMessage: "Recalculated.",
       successPath: "/admin/listings/1/edit",
@@ -109,7 +109,7 @@ describe("runRecalculatePost", () => {
         renderChoose: () => new Response("wrong branch", { status: 400 }),
         reset: (selected) => {
           calls.push(`reset:${selected.join(",")}`);
-          return Promise.resolve();
+          return Promise.resolve(1);
         },
         successMessage: "Recalculated.",
         successPath: "/admin/listings/1/edit",

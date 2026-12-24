@@ -5,7 +5,7 @@ import {
   answerAggregates,
   answerEditPart,
   answerSelectionTotalsPart,
-  getAnswerAggregateRecalculation,
+  getAnswerAggregateRecalculationOrNull,
   setAnswerModifier,
 } from "#db/questions/aggregates.ts";
 import { sql } from "#db/sql.ts";
@@ -78,17 +78,17 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
     });
   });
 
-  describe("getAnswerAggregateRecalculation", () => {
+  describe("getAnswerAggregateRecalculationOrNull", () => {
     it("pairs the stored total with the one counted from attendees", async () => {
       const { small } = await questionWithADriftedTotal();
-      expect(await getAnswerAggregateRecalculation(small.id)).toEqual({
+      expect(await getAnswerAggregateRecalculationOrNull(small.id)).toEqual({
         timesSelected: { current: 42, recalculated: 1 },
       });
     });
 
     it("counts zero for an answer nobody picked", async () => {
       const { large } = await questionWithADriftedTotal();
-      expect(await getAnswerAggregateRecalculation(large.id)).toEqual({
+      expect(await getAnswerAggregateRecalculationOrNull(large.id)).toEqual({
         timesSelected: { current: 0, recalculated: 0 },
       });
     });

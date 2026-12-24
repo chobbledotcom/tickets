@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   answerAggregates,
-  getAnswerAggregateRecalculation,
+  getAnswerAggregateRecalculationOrNull,
 } from "#db/questions/aggregates.ts";
 import {
   getAllQuestionsWithAnswers,
@@ -143,14 +143,15 @@ describeWithEnv("custom questions", { db: true }, () => {
       });
     });
 
-    it("getAnswerAggregateRecalculation flags drift from attendee answers", async () => {
+    it("getAnswerAggregateRecalculationOrNull flags drift from attendee answers", async () => {
       const { a } = await seedSelectedAnswer();
       // Force the stored total out of step with the one real selection.
       await answerAggregates.update(a.id, { timesSelected: 42 });
 
-      const recalc = await getAnswerAggregateRecalculation(a.id);
-      expect(recalc.timesSelected.current).toBe(42);
-      expect(recalc.timesSelected.recalculated).toBe(1);
+      const recalc = await getAnswerAggregateRecalculationOrNull(a.id);
+      expect(recalc).toEqual({
+        timesSelected: { current: 42, recalculated: 1 },
+      });
     });
 
     it("answerAggregates.reset rebuilds the stored total", async () => {
@@ -159,9 +160,10 @@ describeWithEnv("custom questions", { db: true }, () => {
 
       await answerAggregates.reset(a.id, ["timesSelected"]);
 
-      const recalc = await getAnswerAggregateRecalculation(a.id);
-      expect(recalc.timesSelected.current).toBe(1);
-      expect(recalc.timesSelected.recalculated).toBe(1);
+      const recalc = await getAnswerAggregateRecalculationOrNull(a.id);
+      expect(recalc).toEqual({
+        timesSelected: { current: 1, recalculated: 1 },
+      });
     });
   });
 });

@@ -6,7 +6,7 @@
  * The `modifier_id` column links an answer to the price modifier it triggers.
  */
 
-import { execute, requireOne } from "#db/client.ts";
+import { execute, queryOne } from "#db/client.ts";
 import {
   type AggregateRecalculation,
   type AggregateValues,
@@ -59,13 +59,15 @@ const selectionTotals = (answer: Node<"answers">) => ({
   recalculated: selectionCount(answer.id),
 });
 
-export const getAnswerAggregateRecalculation = async (
+/** The answer can disappear before the recount reads it. */
+export const getAnswerAggregateRecalculationOrNull = async (
   answerId: number,
-): Promise<AnswerAggregateRecalculation> => ({
-  timesSelected: await requireOne(
+): Promise<AnswerAggregateRecalculation | null> => {
+  const timesSelected = await queryOne(
     records.answers.byId(answerId).select(selectionTotals),
-  ),
-});
+  );
+  return timesSelected === null ? null : { timesSelected };
+};
 
 /** The selected modifier and the stored total belong to the same answer. */
 export const answerEditPart = (answerId: number) =>
