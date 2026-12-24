@@ -1,7 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
-import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
+import {
+  getAttendeesByTokens,
+  type TicketConfirmation,
+  ticketConfirmation,
+} from "#db/attendees/tokens.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -10,13 +14,10 @@ import {
   recordTokenFailure,
 } from "#db/token-attempts.ts";
 import {
-  buildWalletPassData,
   lookupSingleTokenPassData,
   resolveEntries,
   resolveTokenEntries,
   type TokenEntry,
-  type TokenVerification,
-  verifyTokensWithRealLine,
   withTokenLookupRateLimit,
   withTokenRateLimit,
 } from "#routes/tickets/token-utils.ts";
@@ -27,7 +28,12 @@ import { buildCheckinUrl } from "#shared/ticket-url.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
+  bookAttendee,
+  bookedAttendee,
+} from "#test-utils/db-helpers/attendee-payments.ts";
+import {
   createTestAttendeeDirect,
+  createTestAttendeeWithToken,
   setPendingNotificationFlags,
 } from "#test-utils/db-helpers/attendees.ts";
 import {
@@ -36,6 +42,7 @@ import {
 } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 const setBookingDates = (attendeeId: number, startAt: string, endAt: string) =>
@@ -43,10 +50,17 @@ const setBookingDates = (attendeeId: number, startAt: string, endAt: string) =>
     sql`UPDATE listing_attendees SET start_at = ${startAt}, end_at = ${endAt} WHERE attendee_id = ${attendeeId}`,
   );
 
-const setBookingQuantity = (attendeeId: number, quantity: number) =>
-  getDb().execute(
-    sql`UPDATE listing_attendees SET quantity = ${quantity} WHERE attendee_id = ${attendeeId}`,
+const zeroTicket = async (listingId: number) => {
+  const { attendee, token } = await createTestAttendeeDirect(
+    listingId,
+    "No tickets",
+    "zero@example.com",
   );
+  await getDb().execute(
+    sql`UPDATE listing_attendees SET quantity = 0 WHERE attendee_id = ${attendee.id}`,
+  );
+  return token;
+};
 
 const entriesForToken = async (token: string): Promise<TokenEntry[]> => {
   const attendees = await getAttendeesByTokens([token]);
@@ -175,58 +189,35 @@ describeWithEnv("ticket token utils", { db: true }, () => {
 
   it("resolveEntries drops a zero-quantity booking even with a valid listing", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
-    const { attendee, token } = await createTestAttendeeDirect(
-      listing.id,
-      "Ghost",
-      "ghost@example.com",
-    );
-    await setBookingQuantity(attendee.id, 0);
-
-    expect(await entriesForToken(token)).toEqual([]);
+    expect(await entriesForToken(await zeroTicket(listing.id))).toEqual([]);
   });
 
-  it("verifyTokensWithRealLine keeps only tokens with a real line", async () => {
-    const listingA = await createTestListing({ maxAttendees: 10 });
-    const listingB = await createTestListing({ maxAttendees: 10 });
-    const real = await createTestAttendeeDirect(
-      listingA.id,
+  it("only a real line contributes to the ticket link and redirect", async () => {
+    const thankYouUrl = "https://example.com/real";
+    const { token } = await createTestAttendeeWithToken(
       "Real",
       "real@example.com",
-      2,
+      { thankYouUrl },
     );
-    const sentinel = await createTestAttendeeDirect(
-      listingB.id,
-      "Sentinel",
-      "sentinel@example.com",
-    );
-    await setBookingQuantity(sentinel.attendee.id, 0);
-
-    const result = await verifyTokensWithRealLine([real.token, sentinel.token]);
-    expect(result.verifiedTokens).toEqual([real.token]);
-    expect(result.listingIds).toEqual([listingA.id]);
-    expect(result.bookingGroupIds).toEqual([0]);
+    const other = await createTestListing({ maxAttendees: 10 });
+    const tokens = [token, await zeroTicket(other.id)];
+    const verifiedTokens = [token];
+    expect(await ticketConfirmation(tokens, "paid")).toEqual({
+      thankYouUrl,
+      verifiedTokens,
+    });
+    expect(await ticketConfirmation(tokens, "reserved")).toEqual({
+      thankYouUrl: "",
+      verifiedTokens,
+    });
   });
 
-  it("verifyTokensWithRealLine verifies a single real token", async () => {
-    // Exactly one token distinguishes `length > 0` from `length > 1`.
-    const listing = await createTestListing({ maxAttendees: 10 });
-    const { token } = await createTestAttendeeDirect(
-      listing.id,
-      "Solo",
-      "solo@example.com",
-    );
-
-    const result = await verifyTokensWithRealLine([token]);
-    expect(result.verifiedTokens).toEqual([token]);
-    expect(result.listingIds).toEqual([listing.id]);
-    expect(result.bookingGroupIds).toEqual([0]);
-  });
-
-  it("verifyTokensWithRealLine returns the stored package path", async () => {
+  it("a former package cannot disclose the member's redirect", async () => {
     const group = await createTestGroup({ isPackage: true });
     const listing = await createTestListing({
       groupId: group.id,
       maxAttendees: 10,
+      thankYouUrl: "https://example.com/member",
     });
     const { token } = await createTestAttendeeDirect(
       listing.id,
@@ -239,15 +230,12 @@ describeWithEnv("ticket token utils", { db: true }, () => {
       group.id,
     );
 
-    const result = await verifyTokensWithRealLine([token]);
-    expect(result.bookingGroupIds).toEqual([group.id]);
-  });
-
-  it("verifyTokensWithRealLine returns empty results for no tokens", async () => {
-    expect(await verifyTokensWithRealLine([])).toEqual({
-      bookingGroupIds: [],
-      listingIds: [],
-      verifiedTokens: [],
+    await getDb().execute(
+      sql`UPDATE groups SET is_package = 0 WHERE id = ${group.id}`,
+    );
+    expect(await ticketConfirmation([token], "paid")).toEqual({
+      thankYouUrl: "",
+      verifiedTokens: [token],
     });
   });
 
@@ -258,37 +246,23 @@ describeWithEnv("ticket token utils", { db: true }, () => {
       "Kay",
       "kay@example.com",
     );
-    const sentinel = await createTestAttendeeDirect(
-      listing.id,
-      "Sentinel",
-      "sentinel@example.com",
-    );
-    await setBookingQuantity(sentinel.attendee.id, 0);
-
-    const loaded = await resolveTokenEntries([token, "nope", sentinel.token]);
+    const sentinel = await zeroTicket(listing.id);
+    const loaded = await resolveTokenEntries([token, "nope", sentinel]);
     expect(loaded.entries.map((entry) => entry.attendee.id)).toEqual([
       attendee.id,
     ]);
-    expect(loaded.failedTokens).toEqual(["nope", sentinel.token]);
+    expect(loaded.failedTokens).toEqual(["nope", sentinel]);
   });
 
-  it("lookupSingleTokenPassData builds pass data for a lone valid token", async () => {
-    const listing = await createTestListing({ maxAttendees: 10 });
-    const { token } = await createTestAttendeeDirect(
-      listing.id,
-      "Pat",
-      "pat@example.com",
-      3,
-    );
-
-    const result = await lookupSingleTokenPassData([token]);
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.passData.serialNumber).toBe(token);
-      expect(result.passData.checkinUrl).toBe(buildCheckinUrl(token));
-      expect(result.passData.quantity).toBe(3);
-      expect(result.passData.listingName).toBe(listing.name);
-    }
+  it("uses the first listing on an undated multi-listing ticket", async () => {
+    const { attendee, collecting } =
+      await personOnCollectingAndStoppedListings("Pat");
+    expect(
+      await lookupSingleTokenPassData([attendee.ticket_token]),
+    ).toMatchObject({
+      ok: true,
+      passData: { attendeeDate: null, listingName: collecting.name },
+    });
   });
 
   it("lookupSingleTokenPassData 404s for an empty token list", async () => {
@@ -309,14 +283,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
 
   it("lookupSingleTokenPassData 404s when the token resolves to no real line", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
-    const { attendee, token } = await createTestAttendeeDirect(
-      listing.id,
-      "Empty",
-      "empty@example.com",
-    );
-    await setBookingQuantity(attendee.id, 0);
-
-    await expectPassLookupNotFound([token]);
+    await expectPassLookupNotFound([await zeroTicket(listing.id)]);
   });
 
   it("lookupSingleTokenPassData 404s a package booking to avoid leaking a member", async () => {
@@ -334,21 +301,36 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     await expectPassLookupNotFound([token]);
   });
 
-  it("buildWalletPassData maps a resolved entry onto the pass fields", async () => {
-    const listing = await createTestListing({ maxAttendees: 10 });
-    const { token } = await createTestAttendeeDirect(
-      listing.id,
-      "Wal",
-      "wal@example.com",
-      4,
+  it("reads the paid ticket and its date and location in one call", async () => {
+    const listing = await createTestListing({
+      listingType: "daily",
+      location: "East hall",
+      maxAttendees: 10,
+    });
+    const buyer = bookedAttendee(
+      await bookAttendee(listing, {
+        date: "2027-04-03",
+        pricePaid: 1350,
+        quantity: 4,
+      }),
     );
-    const [entry] = await entriesForToken(token);
-
-    const pass = buildWalletPassData(entry!, token);
-    expect(pass.serialNumber).toBe(token);
-    expect(pass.checkinUrl).toBe(buildCheckinUrl(token));
-    expect(pass.quantity).toBe(4);
-    expect(pass.listingName).toBe(listing.name);
+    const token = buyer.ticket_token;
+    const pass = () => lookupSingleTokenPassData([token]);
+    const { calls, result } = await measureWarmRequest(pass, pass);
+    expect(calls).toBe(1);
+    expect(result).toMatchObject({
+      ok: true,
+      passData: {
+        attendeeDate: "2027-04-03",
+        checkinUrl: buildCheckinUrl(token),
+        listingDate: "",
+        listingLocation: "East hall",
+        listingName: listing.name,
+        pricePaid: 1350,
+        quantity: 4,
+        serialNumber: token,
+      },
+    });
   });
 
   // Distinct token lists sized off the configurable lockout threshold, so the
@@ -424,11 +406,11 @@ describeWithEnv("ticket token utils", { db: true }, () => {
 
   const runLookupRateLimited = (
     tokens: string[],
-    render: (verification: TokenVerification) => Promise<Response>,
+    render: (verification: TicketConfirmation) => Promise<Response>,
   ): Promise<Response> =>
     withRequestContext(
       async () => {
-        const out = await withTokenLookupRateLimit(tokens, render);
+        const out = await withTokenLookupRateLimit(tokens, "reserved", render);
         await flushPendingWork();
         return out;
       },
@@ -484,10 +466,10 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     await recordTokenFailure("direct", atLimit);
     expect(await isTokenRateLimited("direct")).toBe(true);
 
-    const out = await runLookupRateLimited(
-      [],
-      async () => new Response("page", { status: 200 }),
-    );
+    const out = await runLookupRateLimited([], async (confirmation) => {
+      expect(confirmation).toEqual({ thankYouUrl: "", verifiedTokens: [] });
+      return new Response("page", { status: 200 });
+    });
     expect(out.status).toBe(200);
   });
 });

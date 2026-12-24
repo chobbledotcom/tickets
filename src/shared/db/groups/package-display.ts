@@ -65,8 +65,7 @@ export const getPackageDisplaysByIds = (groupIds: readonly number[]) =>
 
 /** The package displays behind a set of booked rows — each row's attendee names
  * its persisted `package_group_id` (0 on a plain row, matching no package).
- * Shared by the ticket view, the wallet lookup, and the email renderer, which
- * all carry `{ attendee, listing }` row shapes. */
+ * The email renderer can supply rows from several orders. */
 export const packageDisplaysForRows = (
   rows: ReadonlyArray<{ attendee: { package_group_id: number } }>,
 ): Promise<Map<number, PackageDisplay>> =>

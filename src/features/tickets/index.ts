@@ -6,6 +6,7 @@
 
 import { orderModifierLinesPart } from "#accounting/queries.ts";
 import { hmacHash } from "#crypto/hashing.ts";
+import { hasTicketForToken } from "#db/attendees/tokens.ts";
 import { readPage } from "#db/fill-together.ts";
 import { packageDisplaysPart } from "#db/groups/package-display.ts";
 import { pageImageUrls } from "#db/image-urls.ts";
@@ -115,8 +116,7 @@ const handleTicketView = withResolvedEntries(async (entries, tokens) => {
 
 /** Handle GET /t/:token/svg — serve QR code SVG for CDN caching */
 const handleTicketSvg = async (token: string): Promise<Response> => {
-  const { entries } = await resolveTokenEntries([token]);
-  if (entries.length === 0) return notFoundResponse();
+  if (!(await hasTicketForToken(token))) return notFoundResponse();
   const svg = await generateQrSvg(buildCheckinUrl(token));
   return new Response(svg, {
     headers: {

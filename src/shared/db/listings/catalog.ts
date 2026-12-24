@@ -102,6 +102,16 @@ const listingDefaultsForPage = () => {
     resolveListingDefaults(row, defaults, logistics);
 };
 
+/** A deleted or concealed listing supplies no redirect, even with a site default. */
+export const listingThankYouPart = (id: number | Expr<number | null>) =>
+  projectPageRows(
+    from(tables.listings)
+      .where((listing) => equal(listing.id, id))
+      .pick("useDefaults", "thankYouUrl"),
+    ([row]) => (row ? listingDefaultsForPage()(row).thankYouUrl.trim() : ""),
+    listingReadsNeedPrimary,
+  );
+
 /** A listing can supply several lines. Read its webhook only once. */
 export const resendWebhookPart = (attendeeId: number) => {
   const ids = from(tables.listing_attendees)

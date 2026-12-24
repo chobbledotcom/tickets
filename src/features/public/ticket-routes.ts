@@ -38,12 +38,16 @@ const handleReservedGet = (request: Request): Promise<Response> => {
   // /t routes. A miss still renders this page with 200, so the limit keys off
   // verification, not the status. The CTA links only to a real (quantity > 0)
   // line, so it never points to a 404.
-  return withTokenLookupRateLimit(tokens, async ({ verifiedTokens }) => {
-    const ticketUrl =
-      verifiedTokens.length > 0 ? `/t/${verifiedTokens.join("+")}` : null;
-    const fromEmail = ticketUrl ? await getFromEmailIfConfigured() : "";
-    return publicPageResponse(() => successPage({ fromEmail, ticketUrl }));
-  });
+  return withTokenLookupRateLimit(
+    tokens,
+    "reserved",
+    async ({ verifiedTokens }) => {
+      const ticketUrl =
+        verifiedTokens.length > 0 ? `/t/${verifiedTokens.join("+")}` : null;
+      const fromEmail = ticketUrl ? await getFromEmailIfConfigured() : "";
+      return publicPageResponse(() => successPage({ fromEmail, ticketUrl }));
+    },
+  );
 };
 
 /**

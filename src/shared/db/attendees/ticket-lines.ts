@@ -11,13 +11,22 @@ import {
 import {
   BOOKING_ROW,
   type BookingRow,
+  IS_ATTENDEE_KIND,
   refundedForBooking,
   refundedRowOf,
 } from "#db/attendees/select.ts";
 import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { and, greaterThan, not } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
 import { unique } from "#fp";
+
+/** Group rosters include zero lines. Ticket links add a quantity check. */
+export const customerBookings = () =>
+  from(tables.listing_attendees, { attendee: {} }).where(
+    () => IS_ATTENDEE_KIND,
+  );
 
 /** Neither a no-quantity line nor a refunded line holds tickets. */
 export const liveTicketLine = (line: BookingRow) => {

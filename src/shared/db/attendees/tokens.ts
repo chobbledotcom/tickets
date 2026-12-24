@@ -16,10 +16,35 @@ import { listingAttendeeRowColumnsFrom } from "#db/attendees/queries.ts";
 import {
   ATTENDEE_IDENTITY_COLUMNS,
   ATTENDEE_ROW,
+  bookingPricePaid,
+  IS_ATTENDEE_KIND,
   remainingBalanceFromLedger,
 } from "#db/attendees/select.ts";
-import { primaryPageRows, projectPart } from "#db/fill-together.ts";
+import { customerBookings } from "#db/attendees/ticket-lines.ts";
+import {
+  knownPart,
+  pageRows,
+  primaryPageRows,
+  projectPageRows,
+  projectPart,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
+import { listingThankYouPart } from "#db/listings/catalog.ts";
+import { listingReadsNeedPrimary } from "#db/listings/records.ts";
 import { readBatch } from "#db/read.ts";
+import {
+  among,
+  and,
+  desc,
+  equal,
+  greaterThan,
+  or,
+  valued,
+  when,
+} from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
 import {
   type RowsStatement,
   type SqlStatement,
@@ -31,6 +56,8 @@ import {
 } from "#db/sql.ts";
 import { groupToMap, requiredMapValue, unique } from "#fp";
 import { withoutKey } from "#shared/fp-records.ts";
+import { resolveListingDate } from "#shared/listing-defaults.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** Shared ordering for an attendee's booking rows so grouped reads are
  * deterministic: date, then listing id. */
@@ -105,8 +132,6 @@ const previousBookingLineWithoutAttendee = (
 const tokenIndexesFor = (tokens: string[]): BlindIndex[] =>
   tokens.map(hmacHashSync);
 
-const IS_ATTENDEE_KIND = sql`attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}`;
-
 const notificationColumns = sqlCommas([
   sql`attendee.email_pending`,
   sql`attendee.webhooks_pending`,
@@ -177,6 +202,120 @@ export const getAttendeesByTokens = async (
     (row) => row.ticket_token_index,
   );
   return indexes.map((index) => orders.get(index) ?? null);
+};
+
+/** A refunded ticket still has a page. A capacity hold or a zero line does not. */
+const ticketLines = (indexes: readonly BlindIndex[]) =>
+  customerBookings().where((line) => [
+    greaterThan(line.quantity, 0),
+    among(line.attendee.ticketTokenIndex, indexes),
+  ]);
+
+const listedTickets = (token: string) =>
+  ticketLines([hmacHashSync(token)]).join(
+    "bookedListing",
+    tables.listings,
+    (line) => equal(line.bookedListing.id, line.listingId),
+  );
+
+export const hasTicketForToken = (token: string) =>
+  readPart(
+    projectPageRows(
+      listedTickets(token).limit(1).pick("id"),
+      (rows) => rows.length > 0,
+      listingReadsNeedPrimary,
+    ),
+  );
+
+const packageLines = (lines: ReturnType<typeof ticketLines>) =>
+  lines.leftJoin("packageGroup", tables.groups, (line) =>
+    and(
+      equal(line.packageGroup.id, line.packageGroupId),
+      equal(line.packageGroup.isPackage, 1),
+    ),
+  );
+
+/** A pass covers the whole token. Put any package first so it vetoes the
+ * pass even when a standalone ticket has an earlier date. */
+const walletLineId = (token: string) =>
+  packageLines(listedTickets(token))
+    .orderBy((line) => [desc(line.packageGroup.id), BOOKING_ROWS_ORDER])
+    .limit(1)
+    .scalar((line) =>
+      when<number | null>([[equal(line.packageGroup.id, null), line.id]], null),
+    );
+
+/** Only the chosen line needs a price and the listing details. */
+export const getWalletTicketOrNull = (token: string) => {
+  const id = walletLineId(token);
+  const ticket = from(tables.listing_attendees, { listing: {} })
+    .as("passLine")
+    .where((line) => equal(line.id, id))
+    .select((line) => ({
+      date: line.listing.date,
+      listingType: line.listing.listingType,
+      location: line.listing.location,
+      name: line.listing.name,
+      pricePaid: bookingPricePaid(line),
+      quantity: line.quantity,
+      startAt: line.startAt,
+    }));
+  return readPart(
+    projectPageRows(
+      ticket,
+      ([row]) => (row ? resolveListingDate(row) : null),
+      listingReadsNeedPrimary,
+    ),
+  );
+};
+
+/** Count all paths before the privacy check. A hidden second listing must
+ * still prevent a redirect. A standalone path can name the same listing. */
+const singleNamedListing = (lines: ReturnType<typeof ticketLines>) =>
+  packageLines(lines).aggregate((line) => {
+    const named = or(
+      equal(line.packageGroupId, 0),
+      equal(line.packageGroup.hidePackageListings, 0),
+    );
+    return valued<number | null>(
+      sql`CASE WHEN MIN(${line.listingId}) = MAX(${line.listingId})
+           AND MAX(${named}) THEN MIN(${line.listingId}) END`,
+    );
+  });
+
+export type ConfirmationPage = "paid" | "reserved";
+
+export type TicketConfirmation = {
+  verifiedTokens: string[];
+  thankYouUrl: string;
+};
+
+/** Only the paid page uses the redirect. Both pages keep the URL token order. */
+export const ticketConfirmation = async (
+  tokens: string[],
+  page: ConfirmationPage,
+): Promise<TicketConfirmation> => {
+  if (!tokens.length) return { thankYouUrl: "", verifiedTokens: [] };
+  const indexes = tokenIndexesFor(tokens);
+  const lines = ticketLines(indexes);
+  const { confirmed, thankYouUrl } = await readPage({
+    confirmed: pageRows(
+      lines
+        .groupBy((line) => [line.attendee.ticketTokenIndex])
+        .select((line) => ({ tokenIndex: line.attendee.ticketTokenIndex })),
+    ),
+    thankYouUrl:
+      page === "paid"
+        ? listingThankYouPart(singleNamedListing(lines))
+        : knownPart(""),
+  });
+  const valid = new Set(confirmed.map((row) => row.tokenIndex));
+  return {
+    thankYouUrl,
+    verifiedTokens: tokens.filter((_, i) =>
+      valid.has(requireValue(indexes[i], "Missing ticket index")),
+    ),
+  };
 };
 
 /** Manual check-in uses the authorised customer ids, not a ticket credential. */
