@@ -1,7 +1,7 @@
 /** The group overview and customer roster. */
 
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { attendeeBatchStatement } from "#db/attendees/select.ts";
+import { customerBookings } from "#db/attendees/ticket-lines.ts";
 import {
   combinePageParts,
   knownPart,
@@ -13,7 +13,7 @@ import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
 import { groupDayPricesPart } from "#db/listing-prices.ts";
 import { listingChoicesPart } from "#db/listings/catalog.ts";
 import { groupQuestionsPart } from "#db/questions/queries.ts";
-import { equal, inQuery, literal, notInQuery } from "#db/select/expression.ts";
+import { equal, inQuery, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import type { OrderedListing } from "#shared/catalog-order.ts";
@@ -73,11 +73,8 @@ const groupScope = (groupId: number) => {
   const memberIds = from(tables.group_listings)
     .where((member) => equal(member.groupId, groupId))
     .values((member) => member.listingId);
-  const bookings = from(tables.listing_attendees, { attendee: {} }).where(
-    (line) => [
-      equal(line.attendee.kind, literal(ATTENDEE_KIND)),
-      inQuery(line.listingId, memberIds),
-    ],
+  const bookings = customerBookings().where((line) =>
+    inQuery(line.listingId, memberIds),
   );
   return {
     bookings,

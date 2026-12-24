@@ -94,6 +94,39 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
     expect(page.html).not.toContain(`href="${action}?`);
   });
 
+  it("checks the ticket and the inherited redirect without a full listing read", async () => {
+    const { api, app } = await openShop();
+    await app.submit("/admin/listing-defaults", {
+      defaultThankYouUrl: "https://example.com/after",
+    });
+    const show = await addListing(api, {
+      max_attendees: 10,
+      name: "Dance",
+      thank_you_url: "https://example.com/local",
+      use_defaults: true,
+    });
+    const book = () =>
+      createdId(api, "/api/admin/attendees", "attendee", {
+        lines: [{ listingId: show.id, quantity: 1 }],
+        name: "Jo",
+        ticketToken: "dance-ticket",
+      });
+    const svg = await measureWarmRequest(book, () =>
+      app.get("/t/dance-ticket/svg"),
+    );
+    expect(svg.result.status).toBe(200);
+    expect(svg.result.html).toContain("<svg");
+    expect(svg.calls).toBeLessThanOrEqual(4);
+    const path = "/payment/success?tokens=dance-ticket";
+    const page = await expectWarmPage(
+      path,
+      4,
+      'href="/t/dance-ticket"',
+      "url=https://example.com/after",
+    );
+    expect(page).not.toContain("https://example.com/local");
+  });
+
   it("links only confirmed orders in token order on both success pages", async () => {
     const { api } = await openShop();
     for (const name of ["Alex", "Jo"]) {
@@ -105,8 +138,7 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
       });
     }
     for (const path of ["/ticket/reserved", "/payment/success"]) {
-      // Two reads verify the tokens. Two more check the token lockout and clear
-      // the IP's prior failures after the verified lookup.
+      // The token check and the failure record both count towards the limit.
       await expectWarmPage(
         `${path}?tokens=show-Jo%2Bmissing%2Bshow-Alex`,
         4,

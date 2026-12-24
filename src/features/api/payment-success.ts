@@ -1,7 +1,8 @@
 import { bookedPathGroupIds } from "#booking/signed-metadata.ts";
+import { readPart } from "#db/fill-together.ts";
 import { getPackageDisplaysByIds } from "#db/groups/package-display.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { getListingWithCount } from "#db/listings/records.ts";
+import { listingThankYouPart } from "#db/listings/catalog.ts";
 import { clearSessionTokens } from "#db/processed-payments.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { unique } from "#fp";
@@ -43,7 +44,6 @@ import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
 import { hasNamedBookingPath } from "#shared/package-privacy.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
-import { firstOf } from "#shared/required-value.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import {
   paymentWaitingPage,
@@ -89,8 +89,7 @@ const singleListingThankYou = async (
   bookingGroupIds: readonly number[],
 ): Promise<string> => {
   if (!(await pathsShowListings(bookingGroupIds))) return "";
-  const listing = await getListingWithCount(listingId);
-  return listing?.thankYouUrl.trim() ?? "";
+  return readPart(listingThankYouPart(listingId));
 };
 
 /** The success page for a booked session. The ticket token is finalized
@@ -318,7 +317,8 @@ const renderSuccessFromTokens = (tokensParam: string): Promise<Response> => {
   const tokens = parseTokens(tokensParam);
   return withTokenLookupRateLimit(
     tokens,
-    async ({ verifiedTokens, listingIds, bookingGroupIds }) => {
+    "paid",
+    async ({ verifiedTokens, thankYouUrl }) => {
       // Only tokens with a real (quantity > 0) line are valid. An all-ghost
       // token's /t link returns 404, and a ghost line must not inflate the
       // single-listing thank-you check.
@@ -326,19 +326,10 @@ const renderSuccessFromTokens = (tokensParam: string): Promise<Response> => {
         return paymentErrorResponse("Invalid payment callback");
       }
 
-      const ticketUrl = `/t/${verifiedTokens.join("+")}`;
-
-      // Only use thank_you_url for one listing on paths that show listing names.
-      const [firstListingId, ...otherListingIds] = firstOf(
-        unique(listingIds),
-        "Verified tokens have no listings",
+      return renderPaidSuccessPage(
+        thankYouUrl,
+        `/t/${verifiedTokens.join("+")}`,
       );
-      const thankYouUrl =
-        otherListingIds.length === 0
-          ? await singleListingThankYou(firstListingId, bookingGroupIds)
-          : "";
-
-      return renderPaidSuccessPage(thankYouUrl, ticketUrl);
     },
   );
 };

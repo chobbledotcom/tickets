@@ -7,8 +7,13 @@ import type {
   TokenBookingRow,
 } from "#db/attendee-types.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
-import { packageDisplaysForRows } from "#db/groups/package-display.ts";
+import {
+  type ConfirmationPage,
+  getAttendeesByTokens,
+  getWalletTicketOrNull,
+  type TicketConfirmation,
+  ticketConfirmation,
+} from "#db/attendees/tokens.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
@@ -56,56 +61,37 @@ export type TokenEntry = {
 /** Cache wallet responses for 1 hour on CDN, 5 minutes in browser */
 export const WALLET_CACHE_CONTROL = "public, max-age=300, s-maxage=3600";
 
-/** Build shared wallet pass data from a resolved token entry */
-export const buildWalletPassData = (
-  entry: TokenEntry,
-  token: string,
-): WalletPassData => {
-  const { listing, attendee } = entry;
-  const domain = getEffectiveDomain();
-  return {
-    ...listingDetails(listing),
-    attendeeDate: attendee.date,
-    checkinUrl: buildCheckinUrl(token),
-    currencyCode: settingsRead.currency,
-    organizationName: domain,
-    pricePaid: Number(attendee.price_paid),
-    quantity: attendee.quantity,
-    serialNumber: token,
-  };
-};
+/** Ticket dates use the calendar day on the stored booking. */
+const bookingDay = (start: string | null) =>
+  start ? start.slice(0, 10) : null;
 
-/** Result of looking up a single token's wallet pass data */
 export type SingleTokenResult =
   | { ok: true; passData: WalletPassData }
   | { ok: false; response: Response };
 
-/** Look up a single token and build wallet pass data, returning 404 on failure.
- * For multi-listing attendees, returns the first listing's pass data. */
+/** Apple and Google both issue one pass for the first eligible listing. */
 export const lookupSingleTokenPassData = async (
   tokens: string[],
 ): Promise<SingleTokenResult> => {
-  const token = tokens[0];
+  const [token] = tokens;
   if (!token || tokens.length > 1) {
     return { ok: false, response: await notFoundResponse() };
   }
-
-  const { entries } = await resolveTokenEntries([token]);
-  const entry = entries[0];
-  if (!entry) return { ok: false, response: await notFoundResponse() };
-  // A wallet pass uses one member listing, so it misrepresents a package
-  // bundle. For a HIDDEN package, it also leaks a member name and location
-  // to anyone with the token. The ticket page omits wallet links for package
-  // cards, and the direct pass endpoints return 404 to match. Check EVERY
-  // booking under the token, not only the first. A merge can leave standalone
-  // and package rows on one token, and the pass QR checks them all in. A
-  // single-listing pass is wrong whenever ANY row is a package member, even
-  // when it does not sort first.
-  const packageDisplays = await packageDisplaysForRows(entries);
-  if (packageDisplays.size > 0) {
-    return { ok: false, response: await notFoundResponse() };
-  }
-  return { ok: true, passData: buildWalletPassData(entry, token) };
+  const ticket = await getWalletTicketOrNull(token);
+  if (!ticket) return { ok: false, response: await notFoundResponse() };
+  return {
+    ok: true,
+    passData: {
+      ...listingDetails(ticket),
+      attendeeDate: bookingDay(ticket.startAt),
+      checkinUrl: buildCheckinUrl(token),
+      currencyCode: settingsRead.currency,
+      organizationName: getEffectiveDomain(),
+      pricePaid: Number(ticket.pricePaid),
+      quantity: ticket.quantity,
+      serialNumber: token,
+    },
+  };
 };
 
 /** A token lookup's response and the tokens that resolved no ticket. */
@@ -159,11 +145,11 @@ const buildAttendeeView = (
   attachment_downloads: booking.attachment_downloads,
   checked_in: booking.checked_in,
   created: base.created,
-  date: booking.start_at ? booking.start_at.slice(0, 10) : null,
+  date: bookingDay(booking.start_at),
   email: "",
   email_owed: booking.email_owed,
   email_pending: base.email_pending,
-  end_date: booking.end_at ? booking.end_at.slice(0, 10) : null,
+  end_date: bookingDay(booking.end_at),
   id: base.id,
   kind: base.kind,
   lat: "",
@@ -229,42 +215,6 @@ export const decryptTokenEntries = async (
     ...e,
     attendee: requireValue(decrypted[i], "Missing decrypted attendee entry"),
   }));
-};
-
-/** The tokens that resolved to a real (quantity > 0) line, plus those lines'
- * listing and package IDs. */
-export type TokenVerification = {
-  verifiedTokens: string[];
-  listingIds: number[];
-  /** Group 0 retains the evidence of a standalone booking. */
-  bookingGroupIds: number[];
-};
-
-/**
- * Keep only the tokens whose attendee has at least one real (quantity > 0) line,
- * plus those lines' listing and package IDs. A token resolving solely to
- * no-quantity sentinel lines is dropped, so the success pages never build a
- * `/t` CTA that returns 404.
- */
-export const verifyTokensWithRealLine = async (
-  tokens: string[],
-): Promise<TokenVerification> => {
-  const attendees = await getAttendeesByTokens(tokens);
-  const verified = tokens
-    .map((token, i) => ({
-      realBookings: (attendees[i]?.bookings ?? []).filter(hasTicketQuantity),
-      token,
-    }))
-    .filter((entry) => entry.realBookings.length > 0);
-  return {
-    bookingGroupIds: verified.flatMap((e) =>
-      e.realBookings.map((booking) => booking.package_group_id),
-    ),
-    listingIds: verified.flatMap((e) =>
-      e.realBookings.map((b) => b.listing_id),
-    ),
-    verifiedTokens: verified.map((e) => e.token),
-  };
 };
 
 /** Resolve tokens to their real entries and report the tokens that found none. */
@@ -339,15 +289,16 @@ export const withTokenRateLimit = (
  */
 export const withTokenLookupRateLimit = async (
   tokens: string[],
-  render: (verification: TokenVerification) => Promise<Response>,
+  page: ConfirmationPage,
+  render: (verification: TicketConfirmation) => Promise<Response>,
 ): Promise<Response> => {
   const attemptedTokens = unique(tokens);
   if (attemptedTokens.length === 0) {
-    return render(await verifyTokensWithRealLine(attemptedTokens));
+    return render(await ticketConfirmation(attemptedTokens, page));
   }
 
   return runWithTokenAttempts(attemptedTokens, async () => {
-    const verification = await verifyTokensWithRealLine(attemptedTokens);
+    const verification = await ticketConfirmation(attemptedTokens, page);
     const verifiedTokens = new Set(verification.verifiedTokens);
     return {
       failedTokens: attemptedTokens.filter(
