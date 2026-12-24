@@ -78,6 +78,22 @@ describe("formFieldError", () => {
     }
   });
 
+  it("counts surrounding spaces toward maxlength on a raw field", () => {
+    const field: Field = {
+      label: "Password",
+      maxlength: 8,
+      name: "password",
+      raw: true,
+      type: "password",
+    };
+    expect(formFieldError(formFrom({ password: " 1234567 " }), [field])).toBe(
+      "Password must be 8 characters or fewer",
+    );
+    expect(
+      formFieldError(formFrom({ password: " 123456 " }), [field]),
+    ).toBeNull();
+  });
+
   it("leaves a blank number field to the caller", () => {
     const field: Field = {
       label: "Fee",

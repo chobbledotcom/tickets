@@ -37,6 +37,7 @@ const getLoginFields = () =>
       autocomplete: "current-password",
       label: t("fields.login.password"),
       name: "password",
+      raw: true,
       required: true,
       type: "password",
     },
@@ -183,6 +184,7 @@ const newPasswordField = <TName extends string>(
   label,
   maxlength: MAX_INPUT_LENGTH,
   name,
+  raw: true,
   required: true,
   type: "password",
   ...(!confirm && {
@@ -241,6 +243,7 @@ const getChangePasswordFields = () =>
       autocomplete: "current-password",
       label: t("fields.change_password.current"),
       name: "currentPassword",
+      raw: true,
       required: true,
       type: "password",
     },
