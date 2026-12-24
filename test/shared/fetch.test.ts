@@ -1,7 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { spy } from "@std/testing/mock";
 import {
   apiErrorMessage,
+  fetchErrorText,
   fetchText,
   jsonHeaders,
   parseApiError,
@@ -121,6 +123,67 @@ describe("fetchText", () => {
         total: 1,
       });
     });
+  });
+});
+
+describe("fetchErrorText", () => {
+  it("cancels a successful response body without reading it", async () => {
+    const cancel = spy(() => {});
+    const body = new ReadableStream<Uint8Array>({
+      cancel,
+      start: (controller) => {
+        controller.enqueue(new TextEncoder().encode("ignored"));
+      },
+    });
+    using _fetch = stubFetch(new Response(body, { status: 202 }));
+
+    const result = await fetchErrorText("https://example.com/send", {
+      method: "POST",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe(202);
+    expect(result.text).toBe("");
+    expect(cancel.calls).toHaveLength(1);
+  });
+
+  it("returns ok with empty text when a successful response has no body", async () => {
+    using _fetch = stubFetch(new Response(null, { status: 204 }));
+
+    const result = await fetchErrorText("https://example.com/send", {
+      method: "POST",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe(204);
+    expect(result.text).toBe("");
+  });
+
+  it("keeps success when cancelling the response body rejects", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      cancel: () => Promise.reject(new TypeError("Connection lost")),
+    });
+    using _fetch = stubFetch(new Response(body, { status: 200 }));
+
+    const result = await fetchErrorText("https://example.com/send", {
+      method: "POST",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe(200);
+    expect(result.text).toBe("");
+  });
+
+  it("reads the body on a non-ok response", async () => {
+    using _fetch = stubFetch(new Response("Bad request", { status: 400 }));
+
+    const result = await fetchErrorText("https://example.com/send", {
+      method: "POST",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe(400);
+    expect(result.text).toBe("Bad request");
   });
 });
 

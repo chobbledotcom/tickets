@@ -7,7 +7,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import {
   pageShowsPicture,
   uploadsAPicture,
@@ -255,7 +254,12 @@ Then(
   "the owner is told it could not be sent",
   function (this: TicketsWorld): void {
     const browser = scenarioBrowser(this);
-    expectFlashBanner(browser, SUPPORT_PAGE, "error", MESSAGE_SEND_FAILED);
+    expectFlashBanner(
+      browser,
+      SUPPORT_PAGE,
+      "error",
+      t("public.message_failed"),
+    );
     assert(!browser.pageText.includes(SENT));
   },
 );

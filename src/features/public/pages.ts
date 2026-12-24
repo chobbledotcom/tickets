@@ -19,7 +19,7 @@ import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { getContactEmailForm } from "#shared/forms/contact.ts";
-import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
+import { messageFailureText } from "#shared/inbound-message.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
@@ -162,8 +162,10 @@ const processContactSubmission = async (
     }
   }
 
-  const sent = await sendContactMessage(result.values.email, message);
-  if (!sent) return errorRedirect("/contact", MESSAGE_SEND_FAILED);
+  const delivery = await sendContactMessage(result.values.email, message);
+  if (delivery !== "sent") {
+    return errorRedirect("/contact", messageFailureText(delivery));
+  }
   return redirect("/contact", t("public.message_sent"), true);
 };
 

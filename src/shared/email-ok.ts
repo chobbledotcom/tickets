@@ -6,13 +6,23 @@
  * stack into the eager cold-start graph.
  */
 
-import type { EmailConfig, EmailMessage } from "#shared/email.ts";
+import type {
+  EmailConfig,
+  EmailDeliveryResult,
+  EmailMessage,
+} from "#shared/email.ts";
+
+/** Send an email via the configured provider and return the delivery result. */
+export const sendEmailReport = async (
+  config: EmailConfig,
+  message: EmailMessage,
+): Promise<EmailDeliveryResult> => {
+  const { sendEmail } = await import("#shared/email.ts");
+  return sendEmail(config, message);
+};
 
 /** Send an email via the configured provider, returning true on a 2xx status. */
 export const sendEmailOk = async (
   config: EmailConfig,
   message: EmailMessage,
-): Promise<boolean> => {
-  const { sendEmail } = await import("#shared/email.ts");
-  return (await sendEmail(config, message)).delivered;
-};
+): Promise<boolean> => (await sendEmailReport(config, message)).delivered;

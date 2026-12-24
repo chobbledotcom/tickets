@@ -1,10 +1,6 @@
 /**
- * Fetch wrapper that eagerly consumes the response body.
- *
- * Every outbound HTTP call goes through fetchText, which reads
- * the full body into a string before returning.  This makes response
- * resource leaks structurally impossible — there is no ReadableStream
- * left open for the Deno runtime to complain about.
+ * Fetch wrapper that reads or cancels the response body before the caller gets
+ * the result, preventing unclosed response stream leaks.
  */
 
 import { extendedBy, mapNotNullish } from "#fp";
@@ -114,12 +110,35 @@ export const readFetchResult = async (
   };
 };
 
+const fetchResponse = (url: string, init?: RequestInit): Promise<Response> => {
+  countExternalSubrequest(`fetch ${new URL(url).origin}`);
+  return fetch(url, init);
+};
+
+/** A successful status alone confirms the action. Only errors need a body. */
+export const fetchErrorText = async (
+  url: string,
+  init: RequestInit,
+): Promise<FetchResult> => {
+  const response = await fetchResponse(url, init);
+  if (!response.ok) return readFetchResult(response);
+  try {
+    await response.body?.cancel();
+  } catch {
+    // A broken stream cannot undo a confirmed action.
+  }
+  return {
+    headers: response.headers,
+    ok: true,
+    status: response.status,
+    text: "",
+  };
+};
+
 /** Fetch a URL and eagerly read the response body, preventing resource leaks. */
 export const fetchText = async (
   url: string,
   init?: RequestInit,
   maximumResponseBytes?: number,
-): Promise<FetchResult> => {
-  countExternalSubrequest(`fetch ${new URL(url).origin}`);
-  return readFetchResult(await fetch(url, init), maximumResponseBytes);
-};
+): Promise<FetchResult> =>
+  readFetchResult(await fetchResponse(url, init), maximumResponseBytes);

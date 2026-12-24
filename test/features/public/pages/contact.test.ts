@@ -3,7 +3,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { handlePublicContactSubmit } from "#routes/public/pages.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
@@ -126,6 +125,23 @@ describeWithEnv(
 
     it("returns a delivery failure to the contact page", async () => {
       await activateContactForm();
+      await withContactProvider(true, 422, async () => {
+        const response = await submitContact({
+          _botpoison: "solved",
+          email: "visitor@example.com",
+          message: "Hello!",
+        });
+
+        expectRedirectWithFlash(
+          "/contact",
+          expect.stringContaining("Please try again later."),
+          false,
+        )(response);
+      });
+    });
+
+    it("warns against sending again if the email provider might have accepted it", async () => {
+      await activateContactForm();
       await withContactProvider(true, 500, async () => {
         const response = await submitContact({
           _botpoison: "solved",
@@ -135,7 +151,7 @@ describeWithEnv(
 
         expectRedirectWithFlash(
           "/contact",
-          MESSAGE_SEND_FAILED,
+          expect.stringContaining("Do not send it again."),
           false,
         )(response);
       });
