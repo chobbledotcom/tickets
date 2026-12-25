@@ -10,14 +10,19 @@
 import { buildTicketListing, quantityBelowMin } from "#booking/model.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getGroupRemainingForListing } from "#db/attendees/capacity/groups.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
-import { anyNonStandaloneChild, listingChildren } from "#db/listing-parents.ts";
+import { combinePageParts, knownPart } from "#db/fill-together.ts";
+import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
+import {
+  listingChildren,
+  nonStandaloneChildIdsPart,
+  readWithListingLinks,
+} from "#db/listing-parents.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { publicPageResponse } from "#routes/response.ts";
 import { getSearchParam } from "#routes/url.ts";
-import { capacityDateFor } from "#shared/capacity-rules.ts";
+import { capacityDateFor, countsPerDate } from "#shared/capacity-rules.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { saleProviderOrNull } from "#shared/config.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
@@ -103,14 +108,12 @@ const canSkipToCheckout = async (
 /** Validate a daily-listing booking date against available dates (minus holidays).
  * Customisable listings use single-day availability because the span is picked
  * on the booking form. An individually-bookable start is not over-restricted. */
-const isDailyDateBookable = async (
+const isDailyDateBookable = (
   listing: ListingWithCount,
   date: string,
-): Promise<boolean> => {
-  if (!date) return false;
-  const holidays = await getActiveHolidays();
-  return getBookableStartDates(listing, holidays).includes(date);
-};
+  holidays: Holiday[],
+): boolean =>
+  date !== "" && getBookableStartDates(listing, holidays).includes(date);
 
 /** Construct a CheckoutIntent for a single-listing direct-to-Stripe booking */
 const buildCheckoutIntent = (
@@ -174,6 +177,26 @@ const skipToCheckout = async (
 const parentHasChildren = async (listing: ListingWithCount): Promise<boolean> =>
   (await listingChildren.getIds(listing.id)).length > 0;
 
+const loadQrBookingLinks = (listing: ListingWithCount) => {
+  const ids = [listing.id];
+  const groupKeys = countsPerDate(listing.listingType) ? [] : ids;
+  const holidays =
+    listing.listingType === "daily"
+      ? activeHolidaysPart()
+      : knownPart<Holiday[]>([]);
+  return readWithListingLinks(
+    ids,
+    groupKeys,
+    combinePageParts(
+      {
+        blocked: nonStandaloneChildIdsPart(ids),
+        holidays,
+      },
+      ({ blocked, holidays }) => ({ blocked, holidays }),
+    ),
+  );
+};
+
 /** Once the token is verified and the listing loaded, render or redirect */
 const dispatchVerified = async (
   request: Request,
@@ -181,10 +204,11 @@ const dispatchVerified = async (
   token: string,
   payload: QrBookPayload,
   listing: ListingWithCount,
+  holidays: Holiday[],
 ): Promise<Response> => {
   if (
     listing.listingType === "daily" &&
-    !(await isDailyDateBookable(listing, payload.d))
+    !isDailyDateBookable(listing, payload.d, holidays)
   ) {
     return errorResponse(slug, 400);
   }
@@ -222,8 +246,9 @@ export const handleQrBookGet = async (
   if (!listing?.active) return errorResponse(slug, 404);
   // A booking can never start from a non-standalone child. Without this check,
   // a signed QR for one can skip straight to checkout for it alone.
-  if (await anyNonStandaloneChild([listing.id])) {
+  const { blocked, holidays } = await loadQrBookingLinks(listing);
+  if (blocked.size > 0) {
     return noPageErrorResponse(404);
   }
-  return dispatchVerified(request, slug, token, payload, listing);
+  return dispatchVerified(request, slug, token, payload, listing, holidays);
 };
