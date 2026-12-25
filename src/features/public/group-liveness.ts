@@ -7,6 +7,7 @@ import {
   treePackageBundleMinimum,
 } from "#booking/package-cap.ts";
 import { buildPagePackage } from "#booking/page-packages.ts";
+import { linkedGroupCapacityRowsPart } from "#db/attendees/capacity/groups.ts";
 import {
   combinePageParts,
   knownPart,

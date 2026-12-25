@@ -13,6 +13,7 @@
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
 import {
   type StockCapacityRows,
+  sharedGroupCapacitiesRowsPart,
   stockFromCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
 import {

@@ -12,7 +12,7 @@ import {
   projectPart,
   readPart,
 } from "#db/fill-together.ts";
-import { groupsAmong, listingGroups } from "#db/groups/table.ts";
+import { listingGroups } from "#db/groups/table.ts";
 import {
   among,
   type Condition,
@@ -149,6 +149,48 @@ const bookedGroups = (ids: number[], date: string | null) =>
 
 type CappedGroupTotal = { id: number; maxAttendees: number; total: Counted };
 type CappedGroupStatic = { id: number; maxAttendees: number };
+
+export type StockCapacityRows = {
+  caps: CappedGroupStatic[];
+  totals: CappedGroupTotal[];
+};
+
+export type StockCapacityOptions = {
+  dailyChildren: ListingForGroupLookup[];
+  includeDailyTotals: boolean;
+};
+
+/** Raw capacity rows for a set of listings, independent of membership. */
+export const sharedGroupCapacitiesRowsPart = (
+  listings: ListingForGroupLookup[],
+  options?: StockCapacityOptions,
+): PagePart<StockCapacityRows> => {
+  const [members, perDate] = partition(cumulative)(listings);
+  const daily = options?.includeDailyTotals
+    ? perDate
+    : (options?.dailyChildren ?? perDate);
+  const memberIds = members.map((member) => member.id);
+  const dailyIds = daily.map((member) => member.id);
+  const totalIds = options?.includeDailyTotals
+    ? [...memberIds, ...dailyIds]
+    : memberIds;
+  return combinePageParts(
+    {
+      caps: pageRows<CappedGroupStatic>(
+        !options?.includeDailyTotals
+          ? cappedGroupStaticForListings(dailyIds)
+          : null,
+      ),
+      totals: pageRows<CappedGroupTotal>(
+        cappedGroupTotals(
+          cappedGroupsAmongListings(totalIds),
+          groupCountOn(null),
+        ),
+      ),
+    },
+    (rows) => rows,
+  );
+};
 
 const spotsLeft = (row: CappedGroupTotal) =>
   Math.max(0, row.maxAttendees - Number(row.total));
