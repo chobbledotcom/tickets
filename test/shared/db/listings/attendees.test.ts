@@ -6,7 +6,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { execute } from "#db/client.ts";
+import { execute, queryAll } from "#db/client.ts";
 import {
   dailyAttendeeDatesPart,
   dailyAttendeesPart,
@@ -14,6 +14,7 @@ import {
   getListingWithAttendeeRaw,
   getListingWithAttendeesRaw,
   getRosterAttendeesByListingIds,
+  listingAttendeeIdsQuery,
 } from "#db/listings/attendees.ts";
 import { sql } from "#db/sql.ts";
 import { brunoOnTwoListings } from "#test-utils/attendees/helpers.ts";
@@ -141,6 +142,18 @@ describeWithEnv(
         const active = await getAttendeesByListingIds([listing.id], filter);
         expect(active.map((a) => a.id)).toEqual([kept.id]);
       }
+      const activeIds = await queryAll<{ id: number }>(
+        sql`SELECT * FROM (${listingAttendeeIdsQuery([listing.id], {
+          activeOnly: true,
+          kindScope: "attendees-and-servicing",
+        })}) AS selected ORDER BY id`,
+      );
+      expect(activeIds.map((row) => row.id)).toEqual([kept.id]);
+      expect(
+        await queryAll<{ id: number }>(
+          sql`SELECT * FROM (${listingAttendeeIdsQuery([])}) AS selected`,
+        ),
+      ).toEqual([]);
       // A filter object that says nothing about active lines keeps them all.
       expect(
         (

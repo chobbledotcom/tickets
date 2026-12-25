@@ -161,14 +161,6 @@ export const readListingAndGroupChoices = <T>(
   prime?: readonly FillableRead[],
 ) => readPage(listingAndGroupParts(listings), prime);
 
-/** Include inactive listings: their bookings still appear in the browser. */
-export const attendeeBrowserListingsPart = () =>
-  projectPageRows(
-    newestListings.pick(...ATTENDEE_LISTING_COLUMNS, "useDefaults"),
-    effectiveListingChoices,
-    listingReadsNeedPrimary,
-  );
-
 /** Every listing in id order. */
 const listingsInIdOrder = from(tables.listings).sortedBy("id");
 
