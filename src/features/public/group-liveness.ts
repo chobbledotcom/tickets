@@ -328,6 +328,7 @@ export const loadCatalog = async <T>(
   rows: CatalogRows,
   details: PagePart<T>,
   stockFor: "linked" | "displayed" | "order" = "displayed",
+  date: string | null = null,
 ) => {
   const candidates = "groups" in rows ? groupsOf(rows.groups) : rows.candidates;
   const packages = candidates.filter((group) => group.isPackage);
@@ -370,6 +371,7 @@ export const loadCatalog = async <T>(
   return {
     capacity,
     classification,
+    dateSnapshot: discovery.dateSnapshot,
     details: data.details,
     groups: eligibleGroups(entries, blocked, data.pricesByGroup, capacity),
     orderRemaining: stock.allRemaining,

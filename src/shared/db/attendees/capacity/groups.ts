@@ -259,7 +259,7 @@ export const getGroupRemainingByListingId: RemainingLookup<
 
 /** A daily child needs the fixed cap, not the sum of sales on every date.
  * The order ledger without a date also needs totals for daily groups. */
-export const getSharedGroupCapacities = async (
+export const sharedGroupCapacitiesPart = async (
   listings: ListingForGroupLookup[],
   options?: {
     membership: ReadonlyMap<number, number[]>;
@@ -283,30 +283,38 @@ export const getSharedGroupCapacities = async (
   const withTotals = options?.includeDailyTotals
     ? [...counted, ...daily]
     : counted;
-  const { totals, caps } = await readPage({
-    caps: pageRows(
-      !options?.includeDailyTotals && daily.length
-        ? cappedGroupsAmong(daily).pick("id", "maxAttendees")
-        : null,
-    ),
-    totals: pageRows(bookedGroups(withTotals, null)),
-  });
-  const allRemaining = remainingOf(totals);
-  const remaining =
-    options?.includeDailyTotals && daily.length
-      ? remainingOf(totals.filter(({ id }) => countedIds.has(id)))
-      : allRemaining;
-  return {
-    allRemaining,
-    ownRemaining: remainingByListingOverGroups(
-      members.map((member) => member.id),
-      membership,
-      remaining,
-    ),
-    remaining,
-    staticCap: fieldById("maxAttendees")([...totals, ...caps]),
-  };
+  return combinePageParts(
+    {
+      caps: pageRows(
+        !options?.includeDailyTotals && daily.length
+          ? cappedGroupsAmong(daily).pick("id", "maxAttendees")
+          : null,
+      ),
+      totals: pageRows(bookedGroups(withTotals, null)),
+    },
+    ({ caps, totals }) => {
+      const allRemaining = remainingOf(totals);
+      const remaining =
+        options?.includeDailyTotals && daily.length
+          ? remainingOf(totals.filter(({ id }) => countedIds.has(id)))
+          : allRemaining;
+      return {
+        allRemaining,
+        ownRemaining: remainingByListingOverGroups(
+          members.map((member) => member.id),
+          membership,
+          remaining,
+        ),
+        remaining,
+        staticCap: fieldById("maxAttendees")([...totals, ...caps]),
+      };
+    },
+  );
 };
+
+export const getSharedGroupCapacities = async (
+  ...args: Parameters<typeof sharedGroupCapacitiesPart>
+) => readPart(await sharedGroupCapacitiesPart(...args));
 
 /** Remaining group capacity for one listing, or undefined when no cap applies
  * or the listing does not exist. */

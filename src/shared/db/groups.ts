@@ -4,7 +4,10 @@
 
 import * as v from "valibot";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { visibleCategoryGroups } from "#db/category-catalog.ts";
+import {
+  type CategoryScope,
+  visibleCategoryGroups,
+} from "#db/category-catalog.ts";
 import { execute, executeBatch, type TxScope } from "#db/client.ts";
 import {
   combinePageParts,
@@ -217,11 +220,11 @@ export const listingsByGroupPart = (
   );
 
 /** Active members of the category's visible groups, with their group links. */
-export const categoryGroupListingsPart = (categoryId: number) =>
+export const categoryGroupListingsPart = (scope: CategoryScope) =>
   projectPageRows(
     groupListingStatement({
       activeOnly: true,
-      inGroupIdsQuery: visibleCategoryGroups(categoryId).values(
+      inGroupIdsQuery: visibleCategoryGroups(scope).values(
         (link) => link.groupId,
       ),
     }),

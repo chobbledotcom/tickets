@@ -2,12 +2,18 @@
  * GET /category/:slug - one public category page.
  */
 
-import { getCategoryBySlug } from "#db/categories.ts";
+import { hmacHash } from "#crypto/hashing.ts";
+import { categoryBySlugIndexPart } from "#db/categories.ts";
 import {
   categoryGroupsPart,
   categoryListingsPart,
 } from "#db/category-catalog.ts";
-import { knownPart, readPage } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  knownPart,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
 import { categoryGroupListingsPart, indexGroupMembers } from "#db/groups.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { byId, mapNotNullish } from "#fp";
@@ -21,27 +27,29 @@ import type { ListingWithCount } from "#types";
 import { loadCatalog, withMembers } from "./group-liveness.ts";
 import { loadCatalogPageCards } from "./public-listing-cards.ts";
 
-const loadCategoryCandidates = async (categoryId: number) => {
-  const {
-    groups: candidates,
-    listings: direct,
-    members: rows,
-  } = await readPage({
-    groups: categoryGroupsPart(categoryId),
-    listings: categoryListingsPart(categoryId),
-    members: categoryGroupListingsPart(categoryId),
-  });
-  const active = indexGroupMembers(
-    candidates.map((categoryGroup) => categoryGroup.id),
-    rows,
+const categoryCandidatesPart = (scope: CategoryScope) =>
+  combinePageParts(
+    {
+      groups: categoryGroupsPart(scope),
+      listings: categoryListingsPart(scope),
+      members: categoryGroupListingsPart(scope),
+    },
+    ({ groups: candidates, listings: direct, members: rows }) => {
+      const active = indexGroupMembers(
+        candidates.map((categoryGroup) => categoryGroup.id),
+        rows,
+      );
+      const groups = withMembers(candidates, active);
+      const membersById = byId([...active.values()].flat());
+      const listings = mapNotNullish(
+        (listing: ListingWithCount) => membersById.get(listing.id) ?? listing,
+      )(direct);
+      return { groups, listings: listings.filter(isPublicListing) };
+    },
   );
-  const groups = withMembers(candidates, active);
-  const membersById = byId([...active.values()].flat());
-  const listings = mapNotNullish(
-    (listing: ListingWithCount) => membersById.get(listing.id) ?? listing,
-  )(direct);
-  return { groups, listings: listings.filter(isPublicListing) };
-};
+
+const loadCategoryCandidates = (scope: CategoryScope) =>
+  readPart(categoryCandidatesPart(scope));
 
 /** The API needs no menu, attributes or calendar for its category rows. */
 export const publicCategoryReads = async (categoryId: number) => {
@@ -58,11 +66,16 @@ export const handlePublicCategory: TypedRouteHandler<
 > = (request, { slug }) =>
   requirePublicSite(async () => {
     if (!settingsRead.features.categories) return notFoundResponse();
-    const category = await getCategoryBySlug(slug);
+    const slugIndex = await hmacHash(slug);
+    const scope = { slugIndex };
+    const { candidates, category } = await readPage({
+      candidates: categoryCandidatesPart(scope),
+      category: categoryBySlugIndexPart(slugIndex),
+    });
     if (category === null) return notFoundResponse();
     const cards = await loadCatalogPageCards(
       request,
-      loadCategoryCandidates(category.id),
+      candidates,
       category.description,
       category.id,
     );

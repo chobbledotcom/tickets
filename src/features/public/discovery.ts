@@ -11,7 +11,10 @@
  */
 
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
-import { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
+import { sharedGroupCapacitiesPart } from "#db/attendees/capacity/groups.ts";
+import {
+  type CapacitySnapshot,
+} from "#db/attendees/capacity/snapshot.ts";
 import { knownPart, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
@@ -28,7 +31,7 @@ import { identity, mapById, mapNotNullish, requiredMapValue } from "#fp";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { childIdsMatching } from "#shared/child-parents.ts";
-import type { ListingWithCount } from "#types";
+import { clampDurationDays, type ListingWithCount } from "#types";
 import type { PackageCapacity } from "./child-listings.ts";
 import {
   type ChildCapacityInfo,
@@ -84,6 +87,7 @@ export const loadDiscovery = async (
   listings: readonly ListingWithCount[],
   stockFor: "linked" | "displayed" | "order" = "linked",
   blocked?: ReadonlySet<number>,
+  date: string | null = null,
 ) => {
   const ids = listings.map((l) => l.id);
   const { childrenByParent, parentIdsByChild, parentsByChild } =
@@ -121,7 +125,7 @@ export const loadDiscovery = async (
         ),
       );
   const membership = await listingGroups.getIdsByKeys(involved);
-  const stock = await getSharedGroupCapacities(
+  const stockPart = await sharedGroupCapacitiesPart(
     stockFor === "linked"
       ? distinctListings([...allChildren, ...everyParent])
       : all,
@@ -133,6 +137,23 @@ export const loadDiscovery = async (
       membership,
     },
   );
+  const widestSpanDays = Math.max(
+    1,
+    ...all
+      .filter((listing) => countsPerDate(listing.listingType))
+      .map((listing) => clampDurationDays(listing.durationDays)),
+  );
+  const snapshotPart =
+    date === null
+      ? null
+      : await capacitySnapshotPart(all, date, widestSpanDays, {
+          groupIdsByListingId: membership,
+        });
+  const { dateSnapshot, stock } = await readPage({
+    dateSnapshot:
+      snapshotPart ?? knownPart<CapacitySnapshot | undefined>(undefined),
+    stock: stockPart,
+  });
   const parentGroupRemaining = stock.ownRemaining;
   const caps = childCapacityInfo(stock, membership);
   // A child is an add-on only when a bookable parent can offer it under
@@ -205,7 +226,15 @@ export const loadDiscovery = async (
     nonStandaloneChildIds,
     soldOutParentIds,
   };
-  return { all, childrenByParent, classification, holidays, membership, stock };
+  return {
+    all,
+    childrenByParent,
+    classification,
+    dateSnapshot,
+    holidays,
+    membership,
+    stock,
+  };
 };
 
 /** Only cards with a standalone path can start an order or appear in the API. */
