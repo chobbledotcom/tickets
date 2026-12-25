@@ -36,6 +36,7 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import {
   bookToken,
@@ -416,6 +417,27 @@ describeWithEnv("QR booking", { db: true }, () => {
       } finally {
         await settings.update.terms("");
       }
+    });
+  });
+
+  describe("read budget", () => {
+    it("renders the QR booking form in three calls", async () => {
+      const listing = await createTestListing({
+        fields: "email",
+        maxAttendees: 10,
+        unitPrice: 500,
+      });
+      const path = qrBookPath(
+        listing.slug,
+        await bookToken(listing.slug, { name: "Ada", value: 500 }),
+      );
+      const read = async () => {
+        const response = await awaitTestRequest(path);
+        return response.text();
+      };
+      const { calls, result } = await measureWarmRequest(read, read);
+      expect(calls).toBe(3);
+      expectIncludesAll(await result, ['name="email"', "Ada"]);
     });
   });
 });

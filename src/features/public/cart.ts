@@ -7,9 +7,12 @@
  * line and row. The cart never restricts what can be booked beyond stock.
  */
 
+import { zip } from "@std/collections/zip";
 import { buildPagePackage } from "#booking/page-packages.ts";
+import { hmacHash } from "#crypto/hashing.ts";
+import { groups } from "#db/groups.ts";
 import { getListingsBySlugs } from "#db/listings/records.ts";
-import { unique, uniqueBy } from "#fp";
+import { compact, unique, uniqueBy } from "#fp";
 import { notFoundResponse } from "#routes/response.ts";
 import { idSet } from "#shared/fp-records.ts";
 import type { ListingWithCount } from "#types";
@@ -32,34 +35,15 @@ type CartItem =
   | { kind: "listing"; listing: ListingWithCount }
   | ({ kind: "package" } & CartPackage);
 
-/** The complete package behind each slug that names no listing, keyed by slug.
- * Slugs are unique across listings and packages, so only leftovers can name a
- * package. They resolve in one batch instead of one lookup per slug. */
-const cartPackagesBySlug = async (
-  slugs: string[],
-  listings: (ListingWithCount | null)[],
-): Promise<Map<string, CartPackage>> => {
-  const packageSlugs = unique(
-    slugs.filter((_, index) => (listings[index] ?? null) === null),
-  );
-  const packages = await loadCartPackagesBySlugs(packageSlugs);
-  return new Map(
-    packageSlugs.flatMap((slug, index) => {
-      const pkg = packages[index];
-      return pkg ? [[slug, pkg] as const] : [];
-    }),
-  );
-};
-
 /** One resolved cart item for a slug, or null when unbookable or missing. */
 const cartItemFor = (
-  listing: ListingWithCount | null,
-  pkg: CartPackage | undefined,
+  listing: ListingWithCount | null | undefined,
+  pkg: CartPackage | null | undefined,
 ): CartItem | null => {
-  if (listing !== null) {
+  if (listing !== null && listing !== undefined) {
     return listing.active ? { kind: "listing", listing } : null;
   }
-  return pkg === undefined ? null : { ...pkg, kind: "package" };
+  return pkg === null || pkg === undefined ? null : { ...pkg, kind: "package" };
 };
 
 /** Stable deduplication key that keeps standalone and package paths separate. */
@@ -73,10 +57,26 @@ const cartItemKey = (item: CartItem): string =>
 const resolveCartSlugs = async (
   slugs: string[],
 ): Promise<CartItem[] | null> => {
-  const listings = await getListingsBySlugs(slugs);
-  const packagesBySlug = await cartPackagesBySlug(slugs, listings);
-  const resolved = slugs.flatMap((slug, index) => {
-    const item = cartItemFor(listings[index] ?? null, packagesBySlug.get(slug));
+  const cachedPackages = await Promise.all(
+    slugs.map(async (slug) => {
+      const group = groups.peekByKey(await hmacHash(slug));
+      return group?.isPackage === true ? slug : null;
+    }),
+  );
+  const cachedPackageSlugs = new Set(compact(cachedPackages));
+  const listingSlugs = slugs.filter((slug) => !cachedPackageSlugs.has(slug));
+  const listings = await getListingsBySlugs(listingSlugs);
+  const listingBySlug = new Map(zip(listingSlugs, listings));
+  const missingSlugs = unique(
+    [...listingBySlug].flatMap(([slug, listing]) =>
+      listing === null ? [slug] : [],
+    ),
+  );
+  const packageSlugs = unique([...cachedPackageSlugs, ...missingSlugs]);
+  const packages = await loadCartPackagesBySlugs(packageSlugs);
+  const packageBySlug = new Map(zip(packageSlugs, packages));
+  const resolved = slugs.flatMap((slug) => {
+    const item = cartItemFor(listingBySlug.get(slug), packageBySlug.get(slug));
     return item === null ? [] : [item];
   });
   // Drop only an exact repeat of the same standalone listing or package. A

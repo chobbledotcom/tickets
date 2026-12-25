@@ -144,6 +144,7 @@ export const renderTicketFlow =
     slugs: string[],
     options: {
       bookingGroup?: BookingGroup;
+      groupRemaining?: ReadonlyMap<number, number>;
       overrides?: Partial<TicketSharedContext>;
       prefill?: BookingPrefill;
       mode?: "calculate";
@@ -167,7 +168,7 @@ export const renderTicketFlow =
     const groupRemaining =
       options.bookingGroup && "groupRemaining" in options.bookingGroup
         ? options.bookingGroup.groupRemaining
-        : undefined;
+        : options.groupRemaining;
     const activeListings =
       options.bookingGroup?.capacity?.ticketsFor(withoutChildren) ??
       (await buildTicketListingsWithGroupCapacity(

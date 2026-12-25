@@ -8,6 +8,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { handleCartBySlugs } from "#routes/public/cart.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -15,6 +16,7 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { createFreePackage } from "#test-utils/packages.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 
 /** The cart page for these slugs, or null when the cart holds no package. */
@@ -100,5 +102,35 @@ describeWithEnv("cart slug resolution", { db: true }, () => {
 
     const html = await cartHtml([group.slug]);
     expectIncludesAll(html, [`name="packageQuantity${group.id}"`, "Lone tent"]);
+  });
+
+  it("drops an unknown slug beside a package", async () => {
+    const { group } = await createFreePackage("Known kit", "Known tent");
+
+    const html = await cartHtml([group.slug, "unknown-slug"]);
+    expectIncludesAll(html, [
+      `name="packageQuantity${group.id}"`,
+      "Known tent",
+    ]);
+  });
+
+  it("renders a package cart in four calls", async () => {
+    const { group } = await createFreePackage("Budget kit", "Budget tent");
+    const solo = await createTestListing({
+      maxQuantity: 5,
+      name: "Budget lantern",
+      unitPrice: 0,
+    });
+    const path = `/ticket/${group.slug}+${solo.slug}`;
+    const read = async () => {
+      const response = await awaitTestRequest(path);
+      return response.text();
+    };
+    const { calls, result } = await measureWarmRequest(read, read);
+    expect(calls).toBe(4);
+    expectIncludesAll(await result, [
+      `name="packageQuantity${group.id}"`,
+      `name="quantity${solo.id}"`,
+    ]);
   });
 });
