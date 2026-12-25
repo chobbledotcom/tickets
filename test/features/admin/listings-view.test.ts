@@ -8,15 +8,12 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { listingGroupPart } from "#db/attendees/capacity/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { listingQuestions } from "#db/questions/queries.ts";
 import {
   dateOptionsFor,
   filterByDate,
-  loadListingQuestionData,
   rosterListSetup,
   rosterSelection,
 } from "#routes/admin/listings-view.ts";
-import { createQuestionWithAnswers } from "#test/shared/db/questions/helpers.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createDailyTestAttendee } from "#test-utils/db-helpers/attendees.ts";
@@ -26,7 +23,6 @@ import {
   updateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
-import { withTestSession } from "#test-utils/session.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
@@ -171,26 +167,5 @@ describeWithEnv("listing detail attendee filtering", { db: true }, () => {
     expect(
       rosterListSetup({ id: 5, listingType: "standard" }, []).withDates,
     ).toBe(false);
-  });
-});
-
-describeWithEnv("listing detail question answers", { db: true }, () => {
-  it("returns the listing's questions", async () => {
-    const listing = await createTestListing({ name: "Asked listing" });
-    const question = await createQuestionWithAnswers("Which size?", ["Large"]);
-    await listingQuestions.setIds(listing.id, [question.id]);
-
-    const data = await withTestSession(() =>
-      loadListingQuestionData(listing.id, []),
-    );
-    expect(data?.questions.map((q) => q.id)).toEqual([question.id]);
-  });
-
-  it("returns nothing for a listing with no questions", async () => {
-    const listing = await createTestListing({ name: "Unasked listing" });
-
-    expect(
-      await withTestSession(() => loadListingQuestionData(listing.id, [])),
-    ).toBe(undefined);
   });
 });

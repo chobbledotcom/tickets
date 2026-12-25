@@ -12,7 +12,3 @@ export const IsoMonthSchema = v.pipe(
   v.string(),
   v.regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Month must be YYYY-MM"),
 );
-
-/** Whether a string is a calendar month in strict `YYYY-MM` form. */
-export const isIsoMonth = (value: string): boolean =>
-  v.is(IsoMonthSchema, value);

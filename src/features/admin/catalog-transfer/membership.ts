@@ -6,22 +6,21 @@
  * passes {@link TRANSACTION_ROUNDTRIP_THRESHOLD} on a ~30-member export.
  */
 
-import { queryAll } from "#db/client.ts";
+import { pageRows } from "#db/fill-together.ts";
 import { PRICE_TYPE_GROUP, PRICE_TYPE_GROUP_DAY } from "#db/price-types.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlLiteral,
+  typedSql,
+} from "#db/sql.ts";
 import { insertingAll } from "#db/write.ts";
 import { type DayPrices, type GroupListing, parseDayPrices } from "#types";
 
-/** Every group a listing belongs to, with this listing's per-package override
- * and quantity — the membership facet a catalog export captures for one listing.
- * A `null` `packagePrice` means "no override". `quantity` defaults to 1. The
- * flat override lives in the `group` dimension of `listing_prices` (the
- * `group_listings.package_price` column was retired), read back by subquery. */
-export const getListingGroupMemberships = (
-  listingId: number,
-): Promise<GroupListing[]> =>
-  queryAll<GroupListing>(
+const listingGroupMembershipsStatement = (listingId: number) =>
+  typedSql<RowsStatement<GroupListing>>(
     sql`SELECT groupListing.group_id AS groupId, groupListing.listing_id AS listingId, groupListing.quantity,
             (SELECT listingPrice.unit_price FROM listing_prices AS listingPrice
                WHERE listingPrice.listing_id = groupListing.listing_id
@@ -31,6 +30,14 @@ export const getListingGroupMemberships = (
        FROM group_listings AS groupListing
       WHERE groupListing.listing_id = ${listingId} ORDER BY groupListing.group_id ASC`,
   );
+
+/** Every group a listing belongs to, with this listing's per-package override
+ * and quantity — the membership facet a catalog export captures for one listing.
+ * A `null` `packagePrice` means "no override". `quantity` defaults to 1. The
+ * flat override lives in the `group` dimension of `listing_prices` (the
+ * `group_listings.package_price` column was retired), read back by subquery. */
+export const listingGroupMembershipsPart = (listingId: number) =>
+  pageRows(listingGroupMembershipsStatement(listingId));
 
 /** One membership to (re)create on catalog import: which listing joins which
  * group, with its package override, quantity, and per-day overrides. */

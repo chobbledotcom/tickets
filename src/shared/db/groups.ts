@@ -119,9 +119,6 @@ export const groupChoicesPart = () =>
 export const groupNamesPart = () =>
   projectPart(groupChoicesPart(), (rows) => fieldById("name")(rows));
 
-/** Narrow id to name map for every group without loading the full cache. */
-export const getAllGroupNames = () => readPart(groupNamesPart());
-
 /** Read groups by id straight from the table. */
 export const getGroupsByIds = (
   ids: readonly number[],
@@ -145,6 +142,15 @@ export const getGroupsInOrder = async (
 /** Read one stored group by id, or null when missing. */
 export const getGroupById = async (id: number): Promise<Group | null> =>
   (await getGroupsByIds([id])).get(id) ?? null;
+
+/** One stored group row for a page batch, or null when no group has this id. */
+export const groupRowPart = (id: number) =>
+  projectPageRows(
+    from(tables.groups)
+      .where({ id: [id] })
+      .everyColumn(),
+    ([row]) => row ?? null,
+  );
 
 /** Get a single group by slug_index from cache. */
 export const getGroupBySlugIndex = (slugIndex: string): Promise<Group | null> =>

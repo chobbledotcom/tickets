@@ -2,6 +2,7 @@
  * Action handlers and data loading utilities for admin routes
  */
 
+import * as v from "valibot";
 import { logActivity } from "#db/activity-log.ts";
 import { attendeeLinksPart } from "#db/attendees/queries.ts";
 import { getAllListings } from "#db/listings/records.ts";
@@ -19,26 +20,25 @@ import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { isIsoMonth } from "#shared/validation/date.ts";
-import { isIsoDate } from "#shared/validation/date-string.ts";
+import { IsoMonthSchema } from "#shared/validation/date.ts";
+import { IsoDateSchema } from "#shared/validation/date-string.ts";
+import { paramOr, readSearchParams } from "#shared/validation/params.ts";
 
 /** Read one query parameter. Keep it only when it reads as a real date.
  *  Anything else is treated as absent, so a typed URL cannot filter by junk. */
-const dateQuery =
-  (
-    key: string,
-    isValid: (value: string) => boolean,
-  ): ((request: Request) => string | null) =>
-  (request) => {
-    const value = new URL(request.url).searchParams.get(key);
-    return value && isValid(value) ? value : null;
-  };
+const dateQuery = (
+  key: string,
+  schema: v.GenericSchema<string, string>,
+): ((request: Request) => string | null) => {
+  const querySchema = v.object({ [key]: paramOr(schema, null) });
+  return (request) => readSearchParams(request, querySchema)[key] ?? null;
+};
 
 /** Extract and validate ?date= query parameter. Returns null if absent or invalid. */
-export const getDateFilter = dateQuery("date", isIsoDate);
+export const getDateFilter = dateQuery("date", IsoDateSchema);
 
 /** Extract and validate `?cal=` month (`YYYY-MM`), or return null. */
-export const getMonthFilter = dateQuery("cal", isIsoMonth);
+export const getMonthFilter = dateQuery("cal", IsoMonthSchema);
 
 /** Build a CSV file download response */
 export const csvResponse = (csv: string, filename: string): Response =>
