@@ -7,7 +7,10 @@ import {
   quantityFieldName,
 } from "#booking/tree.ts";
 import { t } from "#i18n";
-import { savedFormValue } from "#shared/forms/saved-data.ts";
+import {
+  savedFormValue,
+  savedFormValueOrNull,
+} from "#shared/forms/saved-data.ts";
 import { monthsPerUnitOf, resolvePurchaseUnit } from "#shared/purchase-unit.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import type { ListingWithCount } from "#types";
@@ -127,6 +130,16 @@ export const restoredPackageQuantity = (
     limit < bundleMinimum ? 0 : bundleMinimum,
     bundleMinimum,
   );
+
+/** True when the solo 1-ticket input matches any submitted or prefilled count. */
+export const canHideSoloQuantity = (
+  listingId: number,
+  prefill: TicketPrefill | undefined,
+): boolean => {
+  const saved = savedFormValueOrNull(quantityFieldName(listingId));
+  if (saved !== null) return saved === "1";
+  return (prefill?.quantity ?? 1) === 1;
+};
 
 export const restoredChildQty = (
   parentId: number,
