@@ -118,10 +118,10 @@ const listingById = (id: number) =>
   );
 
 /** The edit form needs stored values, not the defaults in the page header. */
-export const storedListingPart = (id: number) =>
-  projectPageRows(listingById(id), ([row]) =>
-    row ? decryptStoredListingWithCount(row) : null,
-  );
+export const storedListingPart = listingPart(decryptStoredListingWithCount);
+
+/** One listing with inherited defaults, for a page batch. */
+export const listingWithCountPart = listingPart(decryptListingWithCount);
 
 /** Read one listing's stored values without overlaying inherited defaults. */
 export const getStoredListingWithCount = async (

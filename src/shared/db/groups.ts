@@ -116,9 +116,6 @@ export const groupChoicesPart = () =>
 export const groupNamesPart = () =>
   projectPart(groupChoicesPart(), (rows) => fieldById("name")(rows));
 
-/** Narrow id to name map for every group without loading the full cache. */
-export const getAllGroupNames = () => readPart(groupNamesPart());
-
 /** Read groups by id straight from the table. */
 export const getGroupsByIds = (
   ids: readonly number[],

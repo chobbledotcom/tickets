@@ -4,7 +4,6 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { execute, withTransaction } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
-  getAllGroupNames,
   getGroupPackagePrices,
   getListingsByGroupId,
   getListingsByGroupIds,
@@ -25,6 +24,7 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { runAndCountRoundTrips } from "#test-utils/query-log.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 const insertMinimalGroup = async (name: string) => {
   const slug = name.toLowerCase().replaceAll(" ", "-");
@@ -141,7 +141,7 @@ describeWithEnv("db > group validation contracts", { db: true }, () => {
     const first = await createTestGroup({ name: "Name Map One" });
     const second = await createTestGroup({ name: "Name Map Two" });
 
-    expect(await getAllGroupNames()).toEqual(
+    expect(await readTestPart(groupNamesPart())).toEqual(
       new Map([
         [first.id, "Name Map One"],
         [second.id, "Name Map Two"],

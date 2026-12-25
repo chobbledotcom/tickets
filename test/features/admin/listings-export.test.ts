@@ -1,4 +1,5 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
+import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { moveTickets } from "#db/attendees/update.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
@@ -133,6 +134,19 @@ describeWithEnv("the listing CSV export", { db: true }, () => {
     const response = await adminGet(`/admin/listing/${listing.id}/export`);
     const csv = await response.text();
     expectIncludesAll(csv, ["Dietary needs?", "Coeliac"]);
+  });
+
+  it("exports answers and activity in four calls", async () => {
+    const listing = await setupFreeText();
+    const path = `/admin/listing/${listing.id}/export`;
+    const visit = async () => {
+      const response = await adminGet(path);
+      expect(response.status).toBe(200);
+      return response;
+    };
+    const { calls, result } = await measureWarmRequest(visit, visit);
+    expect(calls).toBe(4);
+    expect(await result.text()).toContain("Coeliac");
   });
 
   it("shows the decrypted free-text answer on the roster tab", async () => {

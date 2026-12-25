@@ -17,6 +17,7 @@ import {
 import { dateToRange } from "#db/capacity.ts";
 import { queryBatch, resultRows } from "#db/client.ts";
 import {
+  combinePageParts,
   knownPart,
   pageRows,
   projectPageRows,
@@ -34,7 +35,7 @@ import { flatMap, sortStrings, unique } from "#fp";
 import { coveredDays } from "#shared/dates.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { Attendee, ListingWithCount } from "#types";
-import { decryptListingWithCount } from "./records.ts";
+import { decryptListingWithCount, listingWithCountPart } from "./records.ts";
 import { type ListingRecordRow, listingReader } from "./select.ts";
 
 const withBatchListing = async <T>(
@@ -51,7 +52,6 @@ const oneListing = (id: number): SqlStatement =>
   listingReader.statement({ where: { ids: [id] } });
 
 export type ListingWithAttendees = {
-  listing: ListingWithCount;
   attendeesRaw: Attendee[];
 };
 
@@ -81,16 +81,12 @@ const queryListingAttendeeBatch = (listingId: number, attendeeId?: number) =>
     listingAttendeesStatement(listingId, attendeeId),
   ]);
 
-/** Read one listing and all its attendee rows in one round-trip. */
+/** Read all attendee rows for one listing, or null when the listing is gone. */
 export const getListingWithAttendeesRaw = async (
   id: number,
 ): Promise<ListingWithAttendees | null> => {
-  const [listingResult, attendeesResult] = await queryListingAttendeeBatch(id);
-  const attendeesRaw = resultRows<Attendee>(attendeesResult);
-  return withBatchListing(listingResult, (listing) => ({
-    attendeesRaw,
-    listing,
-  }));
+  const roster = await readPart(listingWithAttendeesRawPart(id));
+  return roster ? { attendeesRaw: roster.attendeesRaw } : null;
 };
 
 type OccupiedRange = { start_at: string; end_at: string };

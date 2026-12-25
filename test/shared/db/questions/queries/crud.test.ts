@@ -8,9 +8,9 @@ import { choiceAnswerIdsPrimary } from "#db/questions/attendee-answers/reads.ts"
 import { deleteAnswer, deleteQuestion } from "#db/questions/delete.ts";
 import {
   getAllQuestionsWithAnswers,
-  getQuestionsForListing,
   getQuestionWithAnswers,
   listingQuestions,
+  listingQuestionsPart,
 } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
 import {
@@ -22,6 +22,7 @@ import {
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 describeWithEnv(
   "custom questions > questions and answers",
