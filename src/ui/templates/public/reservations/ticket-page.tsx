@@ -50,6 +50,7 @@ import { TicketPageForm, TicketPageHeader } from "./form.tsx";
 import { pageAnswerLines } from "./line-questions.tsx";
 import { buildPageListingRows } from "./listing-rows.ts";
 import { ticketPageHeadExtra } from "./og-tags.ts";
+import { canHideSoloQuantity } from "./quantities.ts";
 import type { TicketPageOptions } from "./types.ts";
 
 type TicketHeaderInput = {
@@ -228,10 +229,15 @@ export const ticketPage = ({
   );
 
   const availableListings = listings.filter((e) => !e.isSoldOut && !e.isClosed);
+  const [available] = availableListings;
   const hideQuantity =
     packages.length === 0 &&
     availableListings.length === 1 &&
-    availableListings[0]?.maxPurchasable === 1;
+    available?.maxPurchasable === 1 &&
+    canHideSoloQuantity(
+      available.listing.id,
+      prefill?.listings.get(available.listing.id),
+    );
 
   const { pageQuestions, childCtx } = splitChildQuestions(
     listings,
