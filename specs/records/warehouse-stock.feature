@@ -215,6 +215,28 @@ Feature: The owner keeps stock in the warehouse
       When the owner selects Browse all stock
       Then the "Stage" booking shows 0 held and 5 free today for "XLR Cables"
 
+  @rule:warehouse.mark-lost
+  @surface:admin
+  Rule: Marking stock lost shows upcoming shortages and lowers batch quantity
+    Staff review upcoming shortages before confirming that checked-out stock is lost.
+
+    @case:warehouse.mark-lost-batch-warns-shortage
+    Scenario: The owner checks out cables and marks them lost with a future reservation
+      Given the site sells a Stage by the day
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-LOSS" and quantity "5" to "B1"
+      And the owner links "XLR Cables" to listing "Stage" with needed quantity "3"
+      And the organiser books "Alice Hart" on the Stage in 0 days
+      And the organiser books "Carol Diaz" on the Stage in 3 days
+      And the owner opens Stock for "Carol Diaz"
+      When the owner selects "Reserve" for 4 cables
+      And the owner opens Stock for "Alice Hart"
+      And the owner selects "Check out now" for 3 cables
+      And the owner selects "Mark lost" for the cables
+      Then the loss preview shows "Carol Diaz" under upcoming shortages
+      When the owner confirms marking the stock lost
+      Then the Stock tab warns of an upcoming shortage of 2 on "CBL-LOSS"
+      And the stock list shows "XLR Cables" with quantity 2
+
   @rule:warehouse.reserve-batch-with-parts
   @surface:admin
   Rule: The owner can reserve part of a batch with its required parts

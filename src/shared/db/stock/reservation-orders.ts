@@ -7,7 +7,7 @@ import {
 } from "#db/fill-together.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
-import type { CountRow } from "#db/select/shape.ts";
+import type { CountRow, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { BookingStock } from "#db/stock/booking-stock.ts";
@@ -43,6 +43,16 @@ const namedOrders = async <
   }));
 };
 
+export const ownerBookingFields = (
+  claim: Node<"stock_allocations", typeof allocationOwners>,
+) => ({
+  date: claim.listingAttendee.listing.date,
+  endAt: claim.listingAttendee.endAt,
+  listingName: claim.listingAttendee.listing.name,
+  piiBlob: claim.listingAttendee.attendee.piiBlob,
+  startAt: claim.listingAttendee.startAt,
+});
+
 /** A past reservation still blocks a change to the item until cancellation. */
 export const itemReservationPart = (
   stockItemId: number,
@@ -52,15 +62,11 @@ export const itemReservationPart = (
     stockItemId,
   });
   const rows = claims.sortedBy("id").select((claim) => ({
+    ...ownerBookingFields(claim),
     bookingId: claim.listingAttendeeId,
-    date: claim.listingAttendee.listing.date,
-    endAt: claim.listingAttendee.endAt,
     id: claim.listingAttendee.attendeeId,
     lastDay: claim.lastDay,
-    listingName: claim.listingAttendee.listing.name,
-    piiBlob: claim.listingAttendee.attendee.piiBlob,
     quantity: claim.quantity,
-    startAt: claim.listingAttendee.startAt,
   }));
   return projectPart(primaryPageRows(rows), namedOrders);
 };
