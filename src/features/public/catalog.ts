@@ -37,7 +37,7 @@ export const loadPackageCatalog = async (order?: CatalogRequest) => {
         : knownPart(null),
       holidays: activeHolidaysPart(),
     },
-    (values) => values,
+    identity,
   );
   const {
     capacity,

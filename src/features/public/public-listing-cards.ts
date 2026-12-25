@@ -5,6 +5,7 @@
  */
 
 import type { GroupCapacityInfo } from "#booking/package-cap.ts";
+import type { CapacitySnapshot } from "#db/attendees/capacity/snapshot.ts";
 import { listingAttributes } from "#db/attributes.ts";
 import { combinePageParts } from "#db/fill-together.ts";
 import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";

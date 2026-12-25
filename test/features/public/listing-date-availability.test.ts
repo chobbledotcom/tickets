@@ -343,6 +343,7 @@ describeWithEnv(
       const short = {
         bookedByDay: new Map<number, Map<string, number>>(),
         datelessGroupRemaining: new Map<number, number>(),
+        days: [date],
         groupByDay: new Map<number, Map<string, number>>(),
         membership: new Map<number, number[]>(),
       };

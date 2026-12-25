@@ -11,7 +11,7 @@ import {
   type ListingRecordRow,
   listingColumns,
 } from "#db/listings/select.ts";
-import { equal } from "#db/select/expression.ts";
+import { type Expr, equal, inQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, typedSql } from "#db/sql.ts";

@@ -353,7 +353,7 @@ export const loadCatalog = async <T>(
       : distinctListings([...allMembers(entries), ...rows.listings]);
   const demand =
     stockFor === "linked" && packages.length ? "displayed" : stockFor;
-  const discovery = await loadDiscovery(selected, demand, data.blocked);
+  const discovery = await loadDiscovery(selected, demand, data.blocked, date);
   const { classification, membership, stock } = discovery;
   const capacity = ticketCapacity(
     discovery.all,

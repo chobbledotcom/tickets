@@ -5,6 +5,7 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import { categoryBySlugIndexPart } from "#db/categories.ts";
 import {
+  type CategoryScope,
   categoryGroupsPart,
   categoryListingsPart,
 } from "#db/category-catalog.ts";

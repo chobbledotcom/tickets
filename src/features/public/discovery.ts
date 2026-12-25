@@ -14,6 +14,7 @@ import { buildTicketListing, type TicketListing } from "#booking/model.ts";
 import { sharedGroupCapacitiesPart } from "#db/attendees/capacity/groups.ts";
 import {
   type CapacitySnapshot,
+  capacitySnapshotPart,
 } from "#db/attendees/capacity/snapshot.ts";
 import { knownPart, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
