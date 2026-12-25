@@ -7,8 +7,9 @@
  * that requires no extra fields or questions.
  */
 
-import { quantityBelowMin } from "#booking/model.ts";
+import { buildTicketListing, quantityBelowMin } from "#booking/model.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
+import { getGroupRemainingForListing } from "#db/attendees/capacity/groups.ts";
 import { combinePageParts, knownPart } from "#db/fill-together.ts";
 import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
 import {
@@ -32,7 +33,6 @@ import {
 } from "#shared/payments.ts";
 import { listingSupportsDirectCheckout } from "#shared/qr.ts";
 import { type QrBookPayload, verifyQrBookToken } from "#shared/qr-token.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { subscriptionOrderError } from "#shared/subscriptions/checkout-rules.ts";
 import {
   qrBookCheckoutErrorPage,
@@ -43,7 +43,6 @@ import type {
   TicketPrefill,
 } from "#templates/public/reservations/types.ts";
 import type { ListingWithCount } from "#types";
-import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
 import { runCheckoutFlow } from "./ticket-payment.ts";
 import { handleTicket } from "./ticket-submit.ts";
 
@@ -219,10 +218,14 @@ const dispatchVerified = async (
   ) {
     return skipToCheckout(request, listing, payload);
   }
-  const [ticketListing] = await buildTicketListingsWithGroupCapacity([listing]);
+  const ticketListing = buildTicketListing(
+    listing,
+    isRegistrationClosed(listing),
+    await getGroupRemainingForListing(listing),
+  );
   const prefill = buildPrefill(listing, payload, token);
   return handleTicket({
-    listings: [requireValue(ticketListing, "QR ticket listing missing")],
+    listings: [ticketListing],
     prefill,
     request,
     slugs: [slug],
