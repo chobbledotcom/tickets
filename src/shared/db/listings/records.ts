@@ -117,6 +117,11 @@ const listingById = (id: number) =>
     listingReader.statement({ where: { ids: [id] } }),
   );
 
+const listingPart =
+  (decrypt: (row: ListingRecordRow) => Promise<ListingWithCount>) =>
+  (id: number) =>
+    projectPageRows(listingById(id), ([row]) => (row ? decrypt(row) : null));
+
 /** The edit form needs stored values, not the defaults in the page header. */
 export const storedListingPart = listingPart(decryptStoredListingWithCount);
 

@@ -64,7 +64,9 @@ describeWithEnv(
         await deleteQuestion(q.id);
 
         expect(await getAllQuestionsWithAnswers()).toEqual([]);
-        expect(await getQuestionsForListing(listing.id)).toEqual([]);
+        expect(await readTestPart(listingQuestionsPart(listing.id))).toEqual(
+          [],
+        );
         const answers = await choiceAnswerIdsPrimary([attendee.id]);
         // The delete removed the only answer row, so no attendee has answers.
         expect(answers).toEqual(new Map());

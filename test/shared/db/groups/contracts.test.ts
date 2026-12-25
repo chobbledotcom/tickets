@@ -7,6 +7,7 @@ import {
   getGroupPackagePrices,
   getListingsByGroupId,
   getListingsByGroupIds,
+  groupNamesPart,
   groups,
   packageMembersError,
   setGroupListingsActive,

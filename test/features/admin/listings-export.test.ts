@@ -15,6 +15,7 @@ import {
   freeTextQuestionsOn,
   seedQuestion,
 } from "#test-utils/db-helpers/question-seeds.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("the listing CSV export", { db: true }, () => {

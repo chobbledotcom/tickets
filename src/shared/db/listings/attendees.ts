@@ -74,6 +74,16 @@ export const rosterCustomerParts = (listingId: number) => ({
   raw: pageRows(listingAttendeesStatement(listingId)),
 });
 
+/** One listing and all its attendee rows, for a shared page batch. */
+export const listingWithAttendeesRawPart = (id: number) =>
+  combinePageParts(
+    {
+      attendeesRaw: pageRows(listingAttendeesStatement(id)),
+      listing: listingWithCountPart(id),
+    },
+    ({ attendeesRaw, listing }) => (listing ? { attendeesRaw, listing } : null),
+  );
+
 /** Read one listing and a matching attendee batch in one round-trip. */
 const queryListingAttendeeBatch = (listingId: number, attendeeId?: number) =>
   queryBatch([

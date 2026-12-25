@@ -169,5 +169,3 @@ describeWithEnv("listing detail attendee filtering", { db: true }, () => {
     ).toBe(false);
   });
 });
-
-
