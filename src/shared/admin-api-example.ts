@@ -6,13 +6,18 @@
  * output, so a shape change will break the test and force an update.
  */
 
+import * as v from "valibot";
 import { toAdminListing } from "#routes/admin/api.ts";
 import {
   ATTENDEE_CREATE_ONLY_FIELDS,
   ATTENDEE_WRITE_FIELDS,
 } from "#routes/admin/api-attendee-body.ts";
 import type { AdminApiAttendee } from "#routes/admin/api-attendees.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import {
+  ADMIN_API_RESOURCES,
+  AttendeeRowSchema,
+  ListingRowSchema,
+} from "#shared/admin-api-resources.ts";
 import { reviewListExtras } from "#shared/admin-api-reviews.ts";
 import { API_EXAMPLE_LISTING } from "#shared/api-example.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
@@ -33,6 +38,7 @@ import type { AdminListing } from "#types";
 import { attributeDocs } from "./admin-api-example/attributes.ts";
 import {
   crudDocsFor,
+  customRouteDoc,
   type DocsView,
   docKeysOf,
   type EndpointDoc,
@@ -195,34 +201,37 @@ const LISTING_DEFAULT_DAYS_AFTER = fieldOfKey(
   "maximumDaysAfter",
 ).default;
 
-/** The documented path of one listing custom route. */
-const listingCustom = (
-  customKey: keyof typeof ADMIN_API_RESOURCES.listings.custom,
-): string => {
-  const custom = ADMIN_API_RESOURCES.listings.custom[customKey];
-  return `/api/admin/${ADMIN_API_RESOURCES.listings.path}/${custom.subpath}`;
-};
-
 /** The example attendee as one site answers with it: without each key whose
  *  feature is off. */
-const attendeeExample = (access: WriteAccess): Record<string, unknown> =>
-  withoutKeys(
-    new Set(featureClosedKeys(ATTENDEE_FEATURE_KEYS, access.features)),
-  )(ADMIN_API_EXAMPLE_ATTENDEE);
+const attendeeExample = (access: WriteAccess) =>
+  v.parse(
+    AttendeeRowSchema,
+    withoutKeys(
+      new Set(featureClosedKeys(ATTENDEE_FEATURE_KEYS, access.features)),
+    )(ADMIN_API_EXAMPLE_ATTENDEE),
+  );
 
 /** The fields of the two attendee writes. */
 const ATTENDEE_FIELD_DOCS = extraFieldDocs(ATTENDEE_WRITE_FIELDS);
 
 /** The answer of an attendee write: the stored attendee row. */
-const attendeeAnswer = (access: WriteAccess) =>
-  json({ attendee: attendeeExample(access) });
+const attendeeAnswer = (access: WriteAccess) => {
+  const answer = { attendee: attendeeExample(access) };
+  v.parse(ADMIN_API_RESOURCES.attendees.singleSchema, answer);
+  return json(answer);
+};
 
 /** The documented listing routes. Each listing answer leaves out the keys
  *  whose feature is off, as the server does. */
 const listingDocs = (access: WriteAccess): EndpointDoc[] => {
   const crudDocs = crudDocsFor(access);
   const { hidden } = docKeysOf(ADMIN_API_RESOURCES.listings, access);
-  const listing = withoutKeys(hidden)(ADMIN_API_EXAMPLE_ADMIN_LISTING);
+  const listing = v.parse(
+    ListingRowSchema,
+    withoutKeys(hidden)(ADMIN_API_EXAMPLE_ADMIN_LISTING),
+  );
+  const custom = ADMIN_API_RESOURCES.listings.custom;
+  const customDoc = customRouteDoc(ADMIN_API_RESOURCES.listings.path);
   return [
     ...crudDocs({
       createBody: ADMIN_API_CREATE_BODY,
@@ -247,29 +256,17 @@ const listingDocs = (access: WriteAccess): EndpointDoc[] => {
       },
       updateBody: ADMIN_API_UPDATE_BODY,
     }),
-    {
-      description: "Deactivate a listing",
-      method: "POST",
-      path: listingCustom("deactivate"),
-      response: json({
-        listing: { ...listing, active: false },
-      }),
-    },
-    {
-      description: "Reactivate a deactivated listing",
-      method: "POST",
-      path: listingCustom("reactivate"),
-      response: json({
-        listing: { ...listing, active: true },
-      }),
-    },
-    {
-      description:
-        "List the attendees booked on a listing. checked_in counts the tickets on each line that the doors admitted, from 0 up to quantity.",
-      method: "GET",
-      path: listingCustom("attendees"),
-      response: json({ attendees: [attendeeExample(access)] }),
-    },
+    customDoc(custom.deactivate, "Deactivate a listing", {
+      listing: { ...listing, active: false },
+    }),
+    customDoc(custom.reactivate, "Reactivate a deactivated listing", {
+      listing: { ...listing, active: true },
+    }),
+    customDoc(
+      custom.attendees,
+      "List the attendees booked on a listing. checked_in counts the tickets on each line that the doors admitted, from 0 up to quantity.",
+      { attendees: [attendeeExample(access)] },
+    ),
   ];
 };
 

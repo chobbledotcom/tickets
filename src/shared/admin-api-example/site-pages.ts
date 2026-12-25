@@ -5,6 +5,7 @@
  * disagree with the server about them.
  */
 
+import * as v from "valibot";
 import type {
   CreateSitePageBody,
   UpdateSitePageBody,
@@ -133,6 +134,12 @@ const fixedPageDoc =
           ? ListingsPageBodySchema
           : ListingsPageWithoutCategoriesBodySchema
         : FixedPageBodySchema;
+    const route =
+      ADMIN_API_RESOURCES["site-pages"].custom[
+        `${page.name}-${method.toLowerCase()}` as keyof (typeof ADMIN_API_RESOURCES)["site-pages"]["custom"]
+      ];
+    if (request !== undefined) v.parse(bodySchema, request);
+    v.parse(route.responseSchema, response);
     return {
       description,
       method,

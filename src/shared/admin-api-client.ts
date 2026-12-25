@@ -316,15 +316,26 @@ export const adminApiChildCreate = async <
 /** One server-side custom route: the table's method, subpath, and id param.
  *  A filter route can send query parameters (`external_id`, `link_type`). A
  *  write route can send a JSON body. A route whose subpath has no id param
- *  takes no id. Check the response when the route declares its schema. */
-export const adminApiCustomRoute = async <E extends AdminApiResource>(
+ *  takes no id. Return the response that the route schema validates. */
+export function adminApiCustomRoute<
+  E extends AdminApiResource,
+  Key extends string,
+>(
   transport: AdminApiTransport,
   entry: E,
+  routeKey: Key,
+  id: number | undefined,
+  query?: Readonly<Record<string, string>>,
+  body?: unknown,
+): Promise<v.InferOutput<NonNullable<E["custom"]>[Key]["responseSchema"]>>;
+export async function adminApiCustomRoute(
+  transport: AdminApiTransport,
+  entry: AdminApiResource,
   routeKey: string,
   id: number | undefined,
   query: Readonly<Record<string, string>> = {},
   body?: unknown,
-): Promise<unknown> => {
+): Promise<unknown> {
   const route = entry.custom?.[routeKey];
   if (!route) {
     throw new Error(`admin api ${entry.path} has no ${routeKey} custom route`);
@@ -341,11 +352,11 @@ export const adminApiCustomRoute = async <E extends AdminApiResource>(
     `:${adminApiIdParam(entry.label, entry.idParam)}`,
     String(id),
   );
-  return request(transport, entry.path, route.responseSchema ?? v.unknown(), {
+  return request(transport, entry.path, route.responseSchema, {
     body,
     method: route.method,
     path: `/api/admin/${entry.path}/${subpath}${
       queryString === "" ? "" : `?${queryString}`
     }`,
   });
-};
+}

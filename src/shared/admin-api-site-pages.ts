@@ -67,10 +67,38 @@ export const fixedPageRouteTable = <Value>(
 
 /** The custom routes of the fixed pages. The literal name segment beats the
  *  content pages' `:pageId` route, which only matches digits. */
-const FIXED_PAGE_ROUTES = fixedPageRouteTable((page, method) => ({
-  method,
-  subpath: page.name,
-}));
+const FixedPageRefusalSchema = v.object({ error: v.string() });
+
+const ListingModeSchema = v.picklist(
+  choiceValues(CONFIG_KEYS.LISTING_MODE),
+  "listing_mode must be text or image",
+);
+
+const PublicListingsModeSchema = v.picklist(
+  choiceValues(CONFIG_KEYS.PUBLIC_LISTINGS_MODE),
+  "public_listings_mode must be default, submenu, categories, or hidden",
+);
+
+/** One fixed-page answer as the admin API returns it. */
+export const FixedPageResponseSchema = v.object({
+  page: v.looseObject({
+    content: v.string(),
+    listing_mode: v.optional(ListingModeSchema),
+    name: v.string(),
+    public_listings_mode: v.optional(PublicListingsModeSchema),
+  }),
+});
+
+const fixedPageRoutes = (putBodyFor: (page: FixedPage) => v.GenericSchema) =>
+  fixedPageRouteTable((page, method) => ({
+    ...(method === "PUT" ? { bodySchema: putBodyFor(page) } : {}),
+    method,
+    responseSchema:
+      method === "GET" || method === "PUT"
+        ? FixedPageResponseSchema
+        : FixedPageRefusalSchema,
+    subpath: page.name,
+  }));
 
 const sitePageFields = {
   ...apiFieldsOf(SITE_PAGE_FIELDS),
@@ -101,18 +129,8 @@ export const FixedPageBodySchema = v.object({
  *  listing card mode, and (when Categories is on) category menu links. */
 export const ListingsPageBodySchema = v.object({
   ...FixedPageBodySchema.entries,
-  listing_mode: v.optional(
-    v.picklist(
-      choiceValues(CONFIG_KEYS.LISTING_MODE),
-      "listing_mode must be text or image",
-    ),
-  ),
-  public_listings_mode: v.optional(
-    v.picklist(
-      choiceValues(CONFIG_KEYS.PUBLIC_LISTINGS_MODE),
-      "public_listings_mode must be default, submenu, categories, or hidden",
-    ),
-  ),
+  listing_mode: v.optional(ListingModeSchema),
+  public_listings_mode: v.optional(PublicListingsModeSchema),
 });
 
 /** The listings fixed-page update body when Categories is off. */
@@ -143,7 +161,9 @@ export type AdminApiSitePage = v.InferOutput<typeof SitePageRowSchema>;
 /** Site pages resource entry in the admin API table. */
 export const sitePagesApiResource = {
   createBodySchema: CreateSitePageBodySchema,
-  custom: FIXED_PAGE_ROUTES,
+  custom: fixedPageRoutes((page) =>
+    page.name === "listings" ? ListingsPageBodySchema : FixedPageBodySchema,
+  ),
   feature: "site",
   ...resourceTableRow("Page", "site-pages", SitePageRowSchema),
   updateBodySchema: UpdateSitePageBodySchema,

@@ -19,16 +19,9 @@ import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
 } from "#shared/admin-api-resources.ts";
+import { FixedPageResponseSchema } from "#shared/admin-api-site-pages.ts";
 
-const FixedPageAnswerSchema = v.object({
-  page: v.looseObject({
-    content: v.string(),
-    listing_mode: v.optional(v.string()),
-    public_listings_mode: v.optional(v.string()),
-  }),
-});
-
-type FixedPageAnswer = v.InferOutput<typeof FixedPageAnswerSchema>["page"];
+type FixedPageAnswer = v.InferOutput<typeof FixedPageResponseSchema>["page"];
 
 /** Update a record's text when an existing row drifted; skip fresh or matching rows. */
 const ensureRecordText = async <Entry extends AdminApiResource>(
@@ -113,7 +106,7 @@ const ensureFixedPage = async (
   if (current.status !== 200) {
     throw new Error(`${config.readError} answered ${current.status}.`);
   }
-  const { page } = v.parse(FixedPageAnswerSchema, current.data);
+  const { page } = v.parse(FixedPageResponseSchema, current.data);
   if (config.matches(page)) return `${config.label} kept.`;
   const sent = await transport({ body: config.body, method: "PUT", path });
   if (sent.status !== 200) {
