@@ -12,6 +12,7 @@ import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectErrorFlash,
   expectFlash,
+  followRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
 import {
   assertJson,
@@ -106,12 +107,29 @@ describeAdminSettings(() => {
       expectErrorFlash(response, "application ID or secret");
     });
 
-    it("rejects a location ID that looks like an application ID", async () => {
-      const { response } = await adminFormPost("/admin/settings/square", {
-        squareAccessToken: "EAAAl_test_new",
-        squareLocationId: "sq0idp-EXAMPLE",
-      });
-      expectErrorFlash(response, "not a Location ID");
+    it("never shows a credential pasted into Location ID", async () => {
+      await settings.update.paymentProvider("square");
+      for (const squareLocationId of ["sq0csp-EXAMPLE", "EAAA_wrong_field"]) {
+        const { response } = await adminFormPost("/admin/settings/square", {
+          squareAccessToken: "EAAAl_test_new",
+          squareLocationId,
+          squareSandbox: "on",
+        });
+        expectErrorFlash(response, "not a Location ID");
+        const html = await (
+          await followRedirectWithFlash(
+            response,
+            handleRequest,
+            await testCookie(),
+          )
+        ).text();
+        expect(html).not.toContain(squareLocationId);
+        expect(html).not.toContain("EAAAl_test_new");
+        const checkbox =
+          html.match(/<input[^>]*name="squareSandbox"[^>]*>/)?.[0] ?? "";
+        assertStringIncludes(checkbox, "checked");
+        expect(settings.square.locationId).toBe("");
+      }
     });
 
     it("rejects the masked sentinel when no Square access token is saved", async () => {
