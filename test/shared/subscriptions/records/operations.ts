@@ -21,7 +21,6 @@ import {
   resultRows,
   type TxScope,
 } from "#db/client.ts";
-import { knownPart } from "#db/fill-together.ts";
 import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
 import { from } from "#db/select/query.ts";
 import {
@@ -49,6 +48,7 @@ import {
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeValidationResult,
+  ReviewedCustomer,
 } from "#shared/merge/attendee-merge-types.ts";
 import {
   conflictBookingEntries,
@@ -236,17 +236,15 @@ const merge = async (
   input: RecordScenario,
   keys: Keys,
 ): Promise<MergeStage> => {
-  const diff = await buildAttendeeMergeDiff(
-    {
-      sourceBookings: (await loadExistingLines(1)).map((line) => line.booking),
-      sourceId: 1,
-      sourcePii: pii,
-      targetBookings: (await loadExistingLines(2)).map((line) => line.booking),
-      targetId: 2,
-      targetPii: pii,
-    },
-    knownPart([]),
+  const customers = await queryAllPrimary<ReviewedCustomer>(
+    sql`SELECT id, pii_blob, status_id, email_pending, webhooks_pending
+          FROM attendees WHERE id IN (1, 2)`,
   );
+  const customer = (id: number) => customers.find((row) => row.id === id)!;
+  const diff = await buildAttendeeMergeDiff({
+    sourcePii: { ...customer(1), ...pii },
+    targetPii: { ...customer(2), ...pii },
+  });
   const takeSource =
     input.operation === "merge-take-source" ||
     input.operation === "merge-drop-target";

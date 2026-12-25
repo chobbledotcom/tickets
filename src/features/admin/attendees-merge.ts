@@ -4,38 +4,38 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { decryptAttendeeOrNull } from "#db/attendees/pii.ts";
-import { getAttendeeRaw, mergeBookingsPart } from "#db/attendees/queries.ts";
+import { getAttendeeRaw } from "#db/attendees/queries.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
 import type { TxScope } from "#db/client.ts";
 import { syncAttendeeContactTokens } from "#db/contact-tokens.ts";
-import { readPage, readPart } from "#db/fill-together.ts";
+import { readPart } from "#db/fill-together.ts";
 import { orRefusal } from "#db/payment-admit-move.ts";
-import { filter, map, mapNotNullish, pipe } from "#fp";
+import { filter, map, pipe } from "#fp";
 import { t } from "#i18n";
 import {
-  buildMergeDiffFor,
   type MergeSourceLookup,
   mergeSourcePart,
+  parseMergeDecisionForm,
 } from "#routes/admin/attendees-merge-preview.ts";
 import { formGuard, formPolicyFor } from "#routes/auth.ts";
 import {
   type AttendeeRouteParams,
   createEntityHandler,
 } from "#routes/entity.ts";
-import { errorRedirect, redirect } from "#routes/response.ts";
+import { errorRedirect, notFoundResponse, redirect } from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { contactInfoFrom } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
-import { applyAttendeeMerge } from "#shared/merge/attendee-merge.ts";
+import {
+  applyAttendeeMerge,
+  buildAttendeeMergeDiff,
+} from "#shared/merge/attendee-merge.ts";
 import type {
+  AttendeeMergeApplySummary,
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
 } from "#shared/merge/attendee-merge-types.ts";
-import {
-  conflictBookingEntries,
-  validateAttendeeMergeDecision,
-} from "#shared/merge/diff-rules.ts";
+import { validateAttendeeMergeDecision } from "#shared/merge/diff-rules.ts";
 import type { ParamsRoute } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { Attendee } from "#types";
@@ -48,8 +48,6 @@ const loadMergeTarget = async (
   const raw = await getAttendeeRaw(attendeeId);
   return decryptAttendeeOrNull(raw, pk);
 };
-
-type MergeSummary = Awaited<ReturnType<typeof applyAttendeeMerge>>["summary"];
 
 /** Update target attendee PII based on merge decisions */
 const updateTargetPiiFromDecision = async (
@@ -111,7 +109,9 @@ const mergeCountParts = (fields: [number, string][]): string[] =>
 /** The booking-movement counts every merge message leads with, before each
  *  surface adds its own (the log is fuller, and the flash is a short
  *  confirmation). */
-const bookingMoveParts = (summary: MergeSummary): [number, string][] => [
+const bookingMoveParts = (
+  summary: AttendeeMergeApplySummary,
+): [number, string][] => [
   [summary.bookingsMoved, "order(s) moved"],
   [summary.bookingsSkipped, "order(s) skipped"],
 ];
@@ -121,10 +121,10 @@ const bookingMoveParts = (summary: MergeSummary): [number, string][] => [
 const mergeMessageParts =
   (
     lead: (sourceName: string, mergedPiiName: string) => string,
-    extraCounts: (summary: MergeSummary) => [number, string][],
+    extraCounts: (summary: AttendeeMergeApplySummary) => [number, string][],
   ) =>
   (
-    summary: MergeSummary,
+    summary: AttendeeMergeApplySummary,
     sourceName: string,
     mergedPiiName: string,
   ): string[] => [
@@ -194,12 +194,13 @@ const validateMergePostInput = async (
 
 /** Apply merge decisions and return the success redirect response */
 const applyMergeDecisions = async (
-  attendeeId: number,
+  mergePanel: string,
   target: Attendee,
   source: MergeSourceLookup,
   diff: AttendeeMergeDiff,
   decision: AttendeeMergeDecisionInput,
 ): Promise<Response> => {
+  const attendeeId = target.id;
   const result = await applyAttendeeMerge({
     decision,
     diff,
@@ -210,6 +211,12 @@ const applyMergeDecisions = async (
     updateTargetPii: (tx) =>
       updateTargetPiiFromDecision(attendeeId, decision, source, target, tx),
   });
+
+  if ("refusal" in result) {
+    return result.refusal === "missing"
+      ? notFoundResponse()
+      : errorRedirect(mergePanel, t("attendees.merge_changed"));
+  }
 
   const mergedPiiName =
     decision.pii.name === "source" ? source.name : target.name;
@@ -227,104 +234,6 @@ const applyMergeDecisions = async (
   );
 };
 
-/**
- * Reads one of a set of choices off the form. A value we do not know falls
- * back, and a fallback of `undefined` leaves the choice to the operator.
- */
-const oneChoiceOf =
-  <TChoice extends string, TFallback extends TChoice | undefined>(
-    known: readonly TChoice[],
-    fallback: TFallback,
-  ): ((raw: string) => TChoice | TFallback) =>
-  (raw) =>
-    known.find((choice) => choice === raw) ?? fallback;
-
-/** Which side a PII field takes. Anything but "source" keeps the target. */
-const toPiiChoice = oneChoiceOf(["source", "target"], "target");
-
-/** One decision per key, read from the form field that `boxName` names. */
-const keyedDecisions =
-  <Choice>(
-    boxName: (key: string) => string,
-    toChoice: (raw: string) => Choice,
-  ) =>
-  (form: FormParams, keys: readonly string[]): Record<string, Choice> =>
-    Object.fromEntries(
-      keys.map((key) => [key, toChoice(form.getString(boxName(key)))]),
-    );
-
-/** Parse PII decisions from form (each field: "source" or "target") */
-const parsePiiDecisions = (form: FormParams, diff: AttendeeMergeDiff) =>
-  keyedDecisions((field: string) => prefixedBoxName("pii", field), toPiiChoice)(
-    form,
-    diff.piiFields.map((field) => field.field),
-  );
-
-/** Normalize a raw answer choice string into a MergeAnswerChoice */
-const toAnswerChoice = oneChoiceOf(["source", "clear", "target"], "target");
-
-/** Parse answer decisions from form (only conflicting items) */
-const parseAnswerDecisions = (form: FormParams, diff: AttendeeMergeDiff) =>
-  keyedDecisions((key) => `answer${key}`, toAnswerChoice)(
-    form,
-    diff.answerItems
-      .filter((item) => item.conflict)
-      .map((item) => String(item.questionId)),
-  );
-
-/** Normalize a raw booking choice string into a MergeBookingChoice */
-const toBookingChoice = oneChoiceOf(
-  ["take_source", "skip_source", "keep_target"],
-  "keep_target",
-);
-
-/** Build a per-conflict decision Record by parsing each NON-moveable booking's
- *  form field (keyed by "listingId:startAt"). A `parse` result of `undefined`
- *  leaves the entry out. A blank money choice stays absent, and validation can
- *  demand it. `toBookingChoice` always resolves, so it fills every row. */
-const parseConflictDecisions = <T>(
-  diff: AttendeeMergeDiff,
-  parse: (key: string) => T | undefined,
-): Record<string, T> =>
-  Object.fromEntries(
-    mapNotNullish(({ key }: { key: string }): [string, T] | null => {
-      const value = parse(key);
-      return value === undefined ? null : [key, value];
-    })(conflictBookingEntries(diff)),
-  );
-
-/** Reads one decision per conflicting booking, from the fields a prefix names. */
-const conflictDecisions =
-  <T>(prefix: string, toChoice: (raw: string) => T | undefined) =>
-  (form: FormParams, diff: AttendeeMergeDiff): Record<string, T> =>
-    parseConflictDecisions(diff, (key) =>
-      toChoice(form.getString(`${prefix}${key}`)),
-    );
-
-/** Parse booking decisions from form (only non-moveable items) */
-const parseBookingDecisions = conflictDecisions("booking", toBookingChoice);
-
-/** Normalize a raw money choice. An empty or unknown value stays ABSENT, so
- *  validation can require an explicit decision (decision 17, never defaulted). */
-const toMoneyChoice = oneChoiceOf(["credit", "writeoff"], undefined);
-
-/** Parse money decisions from form (only conflicting items). A blank choice is
- *  omitted, so validateAttendeeMergeDecision rejects the merge until the
- *  operator decides what happens to the discarded booking's money. */
-const parseMoneyDecisions = conflictDecisions("money", toMoneyChoice);
-
-/** Parse merge decision form data into AttendeeMergeDecisionInput */
-const parseMergeDecisionForm = (
-  form: FormParams,
-  diff: AttendeeMergeDiff,
-): AttendeeMergeDecisionInput => ({
-  answers: parseAnswerDecisions(form, diff),
-  bookings: parseBookingDecisions(form, diff),
-  money: parseMoneyDecisions(form, diff),
-  pii: parsePiiDecisions(form, diff),
-  version: form.getString("mergeVersion"),
-});
-
 const mergeHandler = createEntityHandler<AttendeeRouteParams, Attendee>(
   ({ attendeeId }) => loadMergeTarget(attendeeId),
 )(
@@ -339,15 +248,12 @@ export const handleMergePost: ParamsRoute<AttendeeRouteParams> = mergeHandler(
     const input = await validateMergePostInput(target.id, form);
     if (!input.ok) return input.response;
     const { source, sourceToken } = input;
-    const bookings = await readPage({
-      sourceBookings: mergeBookingsPart(source.id),
-      targetBookings: mergeBookingsPart(target.id),
+    const diff = await buildAttendeeMergeDiff({
+      sourcePii: source,
+      targetPii: target,
     });
-    const diff = await buildMergeDiffFor(target, source, bookings);
     const decision = parseMergeDecisionForm(form, diff);
-    // Anything that stops the merge sends the operator back to the Actions
-    // tab's merge panel. There the decision radios reset, as always, but the
-    // message flashes and the search re-runs.
+    // Show the current preview with the reason that the merge stopped.
     const mergePanel = `/admin/attendees/${target.id}/actions?token=${encodeURIComponent(
       sourceToken,
     )}`;
@@ -356,7 +262,7 @@ export const handleMergePost: ParamsRoute<AttendeeRouteParams> = mergeHandler(
       return errorRedirect(mergePanel, validation.errors.join("; "));
     }
     return orRefusal(
-      () => applyMergeDecisions(target.id, target, source, diff, decision),
+      () => applyMergeDecisions(mergePanel, target, source, diff, decision),
       (message) => errorRedirect(mergePanel, message),
     );
   },

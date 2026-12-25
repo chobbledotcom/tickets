@@ -10,7 +10,10 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { setCachedSession } from "#shared/session-context.ts";
 import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
-import { sessionCookieOf } from "#test-utils/assertions/redirect.ts";
+import {
+  followRedirectWithFlash,
+  sessionCookieOf,
+} from "#test-utils/assertions/redirect.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
@@ -340,6 +343,13 @@ export const adminGet = async (path: string): Promise<Response> => {
   const { cookie } = await getTestSession();
   return awaitTestRequest(path, { cookie });
 };
+
+/** Follow a PRG flash redirect carrying both the flash cookie and session. */
+export const adminFollowFlash = (
+  response: Response,
+  cookie: string,
+): Promise<Response> =>
+  followRedirectWithFlash(response, handleRequest, cookie);
 
 /** Curried helper for group-action GET pages: fetches
  *  `/admin/groups/:id/<action>`, asserts 200, and returns the HTML body. */

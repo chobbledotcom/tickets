@@ -288,7 +288,7 @@ const loadActions = async (entity: CustomerMoneyRecord, ctx: PageCtx) => {
   const { attendee } = entity;
   const { header, merge, paymentMove } = await readPage({
     header: attendeeBannerPart(entity, await requireRequestPrivateKey()),
-    merge: mergePanelPart(attendee, entity.existing, ctx.query.get("token")),
+    merge: mergePanelPart(attendee, ctx.query.get("token")),
     paymentMove: paymentMovePart([attendee.id]),
   });
   return { banner: header.banner, details: { merge, paymentMove } };

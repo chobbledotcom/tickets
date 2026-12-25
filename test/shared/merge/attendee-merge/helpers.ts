@@ -4,10 +4,11 @@ import {
   WORLD,
 } from "#accounting/accounts.ts";
 import { postTransfers } from "#accounting/store.ts";
-import { mergeBookingsPart } from "#db/attendees/queries.ts";
-import { knownPart, readPart } from "#db/fill-together.ts";
-import type { QuestionWithAnswers } from "#db/question-types.ts";
+import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
+import { queryAll } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
 import {
   applyAttendeeMerge,
   buildAttendeeMergeDiff,
@@ -15,6 +16,7 @@ import {
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
+  ReviewedCustomer,
 } from "#shared/merge/attendee-merge-types.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
@@ -42,7 +44,12 @@ export const createAttendeeOn = (
 /** Get bookings for an attendee — `refunded` is projected from the ledger, the
  *  same shape production's merge loader returns. */
 export const getBookings = (attendeeId: number) =>
-  readPart(mergeBookingsPart(attendeeId));
+  queryAll<ListingAttendeeRow>(
+    sql`SELECT ${LISTING_ATTENDEE_ROW_COLS}
+     FROM listing_attendees
+     WHERE attendee_id = ${attendeeId}
+     ORDER BY start_at, listing_id`,
+  );
 
 /** Create a question with answers and assign to listing */
 export const createQuestionWithAnswers = <
@@ -58,14 +65,8 @@ export const createQuestionWithAnswers = <
     text: questionText,
   });
 
-/** A created question paired with its answer rows. */
-type QuestionSetup = Awaited<ReturnType<typeof createQuestionWithAnswers>>;
-
-/** Wrap a created question + answers as the questions list a diff expects. */
-export const oneQuestion = (
-  question: QuestionSetup["question"],
-  answers: QuestionSetup["answers"],
-): QuestionWithAnswers[] => [{ ...question, answers }];
+export const renameChoice = (id: number, text: string) =>
+  records.answers.update(id, { text });
 
 /** Save a single choice answer for an attendee. */
 export const saveChoice = (attendeeId: number, answerId: number) =>
@@ -108,19 +109,23 @@ export const buildMergeDiff = async (args: {
   target: TestAttendee;
   sourcePii?: ContactInfo;
   targetPii?: ContactInfo;
-  questions?: QuestionWithAnswers[];
-}): Promise<AttendeeMergeDiff> =>
-  buildAttendeeMergeDiff(
-    {
-      sourceBookings: await getBookings(args.source.id),
-      sourceId: args.source.id,
-      sourcePii: args.sourcePii ?? pii("Bob", "bob@test.com"),
-      targetBookings: await getBookings(args.target.id),
-      targetId: args.target.id,
-      targetPii: args.targetPii ?? pii("Alice", "alice@test.com"),
-    },
-    knownPart(args.questions ?? []),
+}): Promise<AttendeeMergeDiff> => {
+  const contacts = await queryAll<ReviewedCustomer>(
+    sql`SELECT id, pii_blob, status_id, email_pending, webhooks_pending
+          FROM attendees WHERE id IN (${args.source.id}, ${args.target.id})`,
   );
+  const contact = (id: number) => contacts.find((row) => row.id === id)!;
+  return buildAttendeeMergeDiff({
+    sourcePii: {
+      ...contact(args.source.id),
+      ...(args.sourcePii ?? pii("Bob", "bob@test.com")),
+    },
+    targetPii: {
+      ...contact(args.target.id),
+      ...(args.targetPii ?? pii("Alice", "alice@test.com")),
+    },
+  });
+};
 
 /** Apply a merge with a test private key, so each test only supplies the
  *  parts it actually varies. The target's PII write belongs to the feature
@@ -131,8 +136,8 @@ export const applyMerge = async (args: {
   source: TestAttendee;
   target: TestAttendee;
   decision: AttendeeMergeDecisionInput;
-}) =>
-  applyAttendeeMerge({
+}) => {
+  const result = await applyAttendeeMerge({
     decision: args.decision,
     diff: args.diff,
     privateKey: await getTestPrivateKey(),
@@ -140,6 +145,9 @@ export const applyMerge = async (args: {
     targetId: args.target.id,
     updateTargetPii: () => Promise.resolve(),
   });
+  if ("refusal" in result) throw new Error(`Merge refused: ${result.refusal}`);
+  return result;
+};
 
 /** The parts of a decision each test varies; `version` is filled from the diff. */
 type DecisionParts = Omit<AttendeeMergeDecisionInput, "version">;
@@ -168,18 +176,9 @@ export const runMerge = async (args: {
   target: TestAttendee;
   sourcePii?: ContactInfo;
   targetPii?: ContactInfo;
-  questions?: QuestionWithAnswers[];
   decide?: (diff: AttendeeMergeDiff) => DecisionParts;
 }) => {
-  const sourcePii = args.sourcePii ?? pii("Bob", "bob@test.com");
-  const targetPii = args.targetPii ?? pii("Alice", "alice@test.com");
-  const diff = await buildMergeDiff({
-    source: args.source,
-    sourcePii,
-    target: args.target,
-    targetPii,
-    ...(args.questions ? { questions: args.questions } : {}),
-  });
+  const diff = await buildMergeDiff(args);
   const result = await applyMerge({
     decision: {
       ...(args.decide ? args.decide(diff) : NO_CHANGES),
