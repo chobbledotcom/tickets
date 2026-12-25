@@ -22,6 +22,7 @@ export const LOSS_WARNING_KINDS = [
 
 export type LossAllocationRow = {
   readonly firstDay: DateString | null;
+  /** @unread-fields external-output: serializeWire emits this in loss-preview responses. */
   readonly id: number;
   readonly lastDay: DateString | null;
   readonly quantity: number;
@@ -33,6 +34,7 @@ export type LossHold = Pick<
   "firstDay" | "id" | "lastDay" | "quantity" | "revision"
 >;
 
+/** @unread-fields external-output: serializeWire emits these fields in loss-preview responses. */
 export type LossAffectedRange = {
   readonly afterShortage: number;
   readonly beforeShortage: number;
@@ -41,6 +43,7 @@ export type LossAffectedRange = {
   readonly lastDay: DateString | null;
 };
 
+/** @unread-fields external-output: serializeWire emits these fields in mark-lost responses. */
 export type LossWarning = {
   readonly affectedCount: number;
   readonly kind: (typeof LOSS_WARNING_KINDS)[number];
