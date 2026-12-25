@@ -104,6 +104,11 @@ export const ReservationForm = v.pipe(
     }),
     actionForm("cancel", reservationFields),
     actionForm("check_out", handoverFields),
+    actionForm("reviewLoss", reservationFields),
+    actionForm("mark_lost", {
+      ...reservationFields,
+      previewToken: ReservationReviewKey,
+    }),
     actionForm("return", {
       ...handoverFields,
       destination: v.pipe(
@@ -119,14 +124,13 @@ export const ReservationForm = v.pipe(
       : command,
   ),
 );
-export type ReservationCommand = Extract<
+type FormCommand<Action extends string> = Extract<
   v.InferOutput<typeof ReservationForm>,
-  { action: "reserve" | "cancel" }
+  { action: Action }
 >;
-export type HandoverCommand = Extract<
-  v.InferOutput<typeof ReservationForm>,
-  { action: "check_out" | "return" }
->;
+export type ReservationCommand = FormCommand<"reserve" | "cancel">;
+export type HandoverCommand = FormCommand<"check_out" | "return">;
+export type LossCommand = FormCommand<"reviewLoss" | "mark_lost">;
 
 const ViewFields = v.object({
   after: v.optional(PositiveIntSchema),
