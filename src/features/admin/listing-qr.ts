@@ -14,6 +14,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
  * can refresh the QR client-side (every minute) without a full reload.
  */
 
+import { childGroupRemainingPart } from "#db/attendees/capacity/groups.ts";
 import {
   type FillableRead,
   knownPart,
@@ -85,19 +86,23 @@ const loadQrOptions = async <Checkout>(
       canDirectCheckout: await readPart(checkout, prime),
     };
   }
-  const { canDirectCheckout, holidays } = await listingChildren.withLinks(
-    [listing.id],
-    (links) =>
+  const { canDirectCheckout, holidays, remaining } =
+    await listingChildren.withLinks([listing.id], (links) =>
       readPage(
-        { canDirectCheckout: checkout, holidays: activeHolidaysPart() },
+        {
+          canDirectCheckout: checkout,
+          holidays: activeHolidaysPart(),
+          remaining: childGroupRemainingPart(listing.id),
+        },
         [...prime, ...links],
       ),
-  );
+    );
   const bookableDates = () =>
     keepParentDailyDatesChildrenCanServe(
       listing,
       getBookableStartDates(listing, holidays),
       holidays,
+      remaining,
     );
   return { bookableDates, canDirectCheckout };
 };

@@ -9,15 +9,20 @@
 import type { CartDateItem } from "#booking/cart-conflicts.ts";
 import { childSelectableForSpan } from "#booking/fold-tree.ts";
 import {
+  buildTicketListing,
   type ChildDatesByDayCount,
   fixedParentDays,
   keepOptionsSomeChildSupports,
   type TicketListing,
   updateForMembersWithChildren,
 } from "#booking/model.ts";
+import { listingGroups } from "#db/groups/table.ts";
 import { getActiveHolidays, type Holiday } from "#db/holidays.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
+import { requiredMapValue } from "#fp";
+import { isRegistrationClosed } from "#routes/format.ts";
 import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
+import { tightestGroupLimit } from "#shared/group-capacity.ts";
 import { pairKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -205,11 +210,14 @@ export const buildChildDatesById = (
     }),
   );
 
-/** Keeps daily parent dates where at least one required child can be booked. */
+/** Keeps daily parent dates where at least one required child can be booked.
+ * `remaining` is the capped-group capacity the caller already read with its
+ * batch. Without it, the child membership and group totals read here. */
 export const keepParentDailyDatesChildrenCanServe = async (
   parent: ListingWithCount,
   parentDates: string[],
   holidays: Holiday[],
+  remaining?: ReadonlyMap<number, number>,
 ): Promise<string[]> => {
   const { listingsByKey: childrenByParent } = await hydrateListingLinks(
     listingChildren,
@@ -217,7 +225,22 @@ export const keepParentDailyDatesChildrenCanServe = async (
   );
   const childRows = childrenByParent.get(parent.id);
   if (!childRows || childRows.length === 0) return parentDates;
-  const children = await buildTicketListingsWithGroupCapacity(childRows);
+  const membership = remaining
+    ? await listingGroups.getIdsByKeys(childRows.map((child) => child.id))
+    : null;
+  const children =
+    remaining && membership
+      ? childRows.map((child) =>
+          buildTicketListing(
+            child,
+            isRegistrationClosed(child),
+            tightestGroupLimit(
+              requiredMapValue(membership, child.id),
+              remaining,
+            ),
+          ),
+        )
+      : await buildTicketListingsWithGroupCapacity(childRows);
   return keepDatesSomeChildCanServe(parentDates, children, {
     fixedDays: fixedParentDays(parent),
     holidays,

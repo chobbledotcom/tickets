@@ -99,7 +99,7 @@ describeWithEnv("Order QR code reads", { db: true, triggers: true }, () => {
       max_attendees: 1,
     });
     expect(saved.status).toBe(200);
-    const page = await check(path, 5, "Day pass", direct);
+    const page = await check(path, 3, "Day pass", direct);
     const available = ["", "2030-12-25", ...january];
     expect(dates(page)).toEqual(available);
     const refused = await app.submit(path, { date: friday, quantity: "1" });
