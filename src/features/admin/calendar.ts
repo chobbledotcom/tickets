@@ -4,12 +4,12 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
  * Admin calendar view routes
  */
 
-import { linePair } from "#booking/ticket-moves.ts";
+import { linePair, pairBookingsOf } from "#booking/ticket-moves.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { getListingRemainingForRange } from "#db/attendees/capacity/remaining.ts";
 import { capacitySnapshotPart } from "#db/attendees/capacity/snapshot.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { pairBookingsPart } from "#db/attendees/ticket-lines.ts";
+import { ticketLinesForAttendeeQueryPart } from "#db/attendees/ticket-lines.ts";
 import {
   combinePageParts,
   knownPart,
@@ -22,7 +22,9 @@ import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
 import {
   attendeesByListingIdsPart,
   dailyAttendeeDatesPart,
+  dailyAttendeeQuery,
   dailyAttendeesPart,
+  listingAttendeeIdsQuery,
 } from "#db/listings/attendees.ts";
 import {
   type BookingLogisticsAssignment,
@@ -32,7 +34,9 @@ import {
 } from "#db/logistics.ts";
 import { logisticsAgentsPart } from "#db/logistics-agents.ts";
 import { attendeeQuestionDataPart } from "#db/questions/attendee-answers/reads.ts";
+import type { ValuesStatement } from "#db/select/expression.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { sql, sqlRows, typedSql } from "#db/sql.ts";
 import {
   fieldById,
   flatMap,
@@ -105,7 +109,36 @@ type CalendarContext = {
   privateKey: CryptoKey;
 };
 
-/** Every date a listing offers: available, already booked, and fixed. */
+const unionWhenFixed = (
+  daily: ValuesStatement<number>,
+  fixedIds: readonly number[],
+  fixed: () => ValuesStatement<number>,
+) =>
+  fixedIds.length === 0
+    ? daily
+    : typedSql<ValuesStatement<number>>(sql`${daily} UNION ${fixed()}`);
+
+const fixedListingIdsQuery = (fixedIds: readonly number[]) =>
+  typedSql<ValuesStatement<number>>(
+    sql`SELECT column1 AS id FROM (VALUES ${sqlRows(
+      fixedIds.map((id) => [id]),
+    )})`,
+  );
+
+const dayQueries = (date: string, fixedIds: readonly number[]) => ({
+  attendeeIds: unionWhenFixed(dailyAttendeeQuery(date, "id"), fixedIds, () =>
+    listingAttendeeIdsQuery([...fixedIds], {
+      activeOnly: true,
+      kindScope: "attendees-and-servicing",
+    }),
+  ),
+  listingIds: unionWhenFixed(
+    dailyAttendeeQuery(date, "listingId"),
+    fixedIds,
+    () => fixedListingIdsQuery(fixedIds),
+  ),
+});
+
 const compileDateOptions = (
   { dailyListings, standardByDate }: CalendarContext,
   attendeeDates: string[],
@@ -145,9 +178,6 @@ const buildCalendarAttendees = (
   }));
 
 /** The distinct attendee ids for a set of calendar rows. */
-const attendeeIds = (attendees: CalendarAttendeeRow[]): number[] =>
-  unique(map((a: CalendarAttendeeRow) => a.id)(attendees));
-
 type CalendarDay = {
   agents: LogisticsAgent[];
   agentFilter?: AgentFilter;
@@ -312,34 +342,51 @@ const handleAdminCalendarGet = (request: Request) =>
       const context = await loadCalendarContext();
       const { allListings, privateKey } = context;
       const bookable = allListings.filter((listing) => listing.active);
-      const { attendeeDates, holidays, day } = await listingGroups.withLinks(
+      const fixedIds =
+        dateFilter === null
+          ? []
+          : (context.standardByDate.get(dateFilter) ?? []).map(
+              (listing) => listing.id,
+            );
+      const { attendeeIds: dayIds, listingIds: dayListingIds } =
+        dateFilter === null
+          ? { attendeeIds: [], listingIds: [] }
+          : dayQueries(dateFilter, fixedIds);
+      const capacityPart = await capacitySnapshotPart(bookable, dateFilter, 1);
+      const {
+        attendeeDates,
+        capacity,
+        day,
+        holidays,
+        pairLines,
+        questionData,
+      } = await listingGroups.withLinks(
         bookable.map((listing) => listing.id),
         (links) =>
           readPage(
             {
               attendeeDates: dailyAttendeeDatesPart(),
+              capacity: capacityPart,
               day: calendarDayPart(request, dateFilter, context, "page"),
               holidays: activeHolidaysPart(),
+              pairLines: ticketLinesForAttendeeQueryPart(dayIds),
+              questionData: attendeeQuestionDataPart(
+                dayListingIds,
+                dayIds,
+                privateKey,
+              ),
             },
             links,
           ),
       );
       const { agents, agentFilter, attendees } = day;
+      const pairBookings = pairBookingsOf(attendees.map(linePair), pairLines);
 
       const availableDates = compileDateOptions(
         context,
         attendeeDates,
         holidays,
       );
-      const { questionData, pairBookings, capacity } = await readPage({
-        capacity: await capacitySnapshotPart(bookable, dateFilter, 1),
-        pairBookings: pairBookingsPart(attendees.map(linePair)),
-        questionData: attendeeQuestionDataPart(
-          unique(attendees.map((a) => a.listingId)),
-          attendeeIds(attendees),
-          privateKey,
-        ),
-      });
       const remaining = await getListingRemainingForRange(bookable, capacity);
 
       return htmlResponse(

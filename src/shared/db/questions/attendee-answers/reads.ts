@@ -13,14 +13,15 @@ import {
   knownPart,
   type PagePart,
   projectPageRows,
-  projectPart,
   readPart,
 } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { ListsByIds } from "#db/query.ts";
-import type {
-  AnswerBookingColumns,
-  QuestionWithAnswers,
+import {
+  type AnswerBookingColumns,
+  BOOKING_ANSWER_LEVELS,
+  LINE_ANSWER_LEVELS,
+  type QuestionWithAnswers,
 } from "#db/question-types.ts";
 import { changedAnswersPart } from "#db/questions/attendee-answers/at-booking.ts";
 import {
@@ -35,6 +36,8 @@ import {
 import {
   assignedQuestionsPart,
   listingChoiceIds,
+  listingFreeTextQuestionIds,
+  listingQuestionAnswerIds,
 } from "#db/questions/queries.ts";
 import {
   equal,
@@ -203,8 +206,8 @@ export type AttendeeQuestionData = {
 /** Loads the questions of these listings with the answers of these
  * attendees, or gives `undefined` when there is nothing to show. */
 type QuestionDataLoader = (
-  listingIds: number[],
-  attendeeIds: number[],
+  listingIds: IdFilter,
+  attendeeIds: IdFilter,
   privateKey?: CryptoKey,
 ) => Promise<AttendeeQuestionData | undefined>;
 
@@ -218,33 +221,49 @@ type QuestionRead<Result> = (
   ...scope: Parameters<QuestionDataLoader>
 ) => Result;
 
+const answerParts = (
+  attendeeIds: IdFilter,
+  listingIds: IdFilter,
+  privateKey: CryptoKey | undefined,
+  attendeeAnswerMap: PagePart<Map<number, number[]>>,
+  lineQuestionIds: IdFilter,
+  textQuestionIds: IdFilter,
+) => ({
+  attendeeAnswerMap,
+  changedAttendeeIds: changedAnswersPart(attendeeIds),
+  ...(privateKey
+    ? {
+        lineAnswerMap: lineAnswersPart(
+          attendeeIds,
+          listingIds,
+          lineQuestionIds,
+          privateKey,
+        ),
+        textAnswerMap: textAnswersPart(
+          attendeeIds,
+          privateKey,
+          textQuestionIds,
+        ),
+      }
+    : {}),
+});
+
 /** The table marks changes even when it does not show the answer text. */
 export const questionDataPart: QuestionRead<
   PagePart<AttendeeQuestionData | undefined>
 > = (assigned, listingIds, attendeeIds, privateKey) => {
   const { questions } = assigned;
   if (!questions.length) return knownPart(undefined);
-  const parts = {
-    attendeeAnswerMap: choiceAnswersPart(attendeeIds, questions),
-    changedAttendeeIds: changedAnswersPart(attendeeIds),
-    ...(privateKey
-      ? {
-          lineAnswerMap: lineAnswersPart(
-            attendeeIds,
-            listingIds,
-            questions.filter(asksEachLine).map(({ id }) => id),
-            privateKey,
-          ),
-          textAnswerMap: textAnswersPart(
-            attendeeIds,
-            privateKey,
-            questions.flatMap((q) =>
-              q.displayType === "free_text" && !asksEachLine(q) ? [q.id] : [],
-            ),
-          ),
-        }
-      : {}),
-  };
+  const parts = answerParts(
+    attendeeIds,
+    listingIds,
+    privateKey,
+    choiceAnswersPart(attendeeIds, questions),
+    questions.filter(asksEachLine).map(({ id }) => id),
+    questions.flatMap((q) =>
+      q.displayType === "free_text" && !asksEachLine(q) ? [q.id] : [],
+    ),
+  );
   return combinePageParts(parts, (answers) => ({ ...assigned, ...answers }));
 };
 
@@ -261,10 +280,25 @@ export const answeredQuestionData: QuestionRead<
 export const attendeeQuestionDataPart = (
   ...[listingIds, attendeeIds, privateKey]: Parameters<QuestionDataLoader>
 ): PagePart<AttendeeQuestionData | undefined> => {
-  if (attendeeIds.length === 0 || listingIds.length === 0)
+  if (!hasIdsToRead(attendeeIds) || !hasIdsToRead(listingIds))
     return knownPart(undefined);
-  return projectPart(assignedQuestionsPart(listingIds), (assigned) =>
-    answeredQuestionData(assigned, listingIds, attendeeIds, privateKey),
+  return combinePageParts(
+    {
+      assigned: assignedQuestionsPart(listingIds),
+      ...answerParts(
+        attendeeIds,
+        listingIds,
+        privateKey,
+        choiceAnswersForIdsPart(
+          attendeeIds,
+          listingQuestionAnswerIds(listingIds),
+        ),
+        listingFreeTextQuestionIds(listingIds, LINE_ANSWER_LEVELS),
+        listingFreeTextQuestionIds(listingIds, BOOKING_ANSWER_LEVELS),
+      ),
+    },
+    ({ assigned, ...answers }) =>
+      assigned.questions.length ? { ...assigned, ...answers } : undefined,
   );
 };
 

@@ -31,6 +31,9 @@ import {
   countAll,
   type Expr,
   equal,
+  hasIdsToRead,
+  type IdFilter,
+  idAmong,
   inQuery,
   literal,
   not,
@@ -281,52 +284,44 @@ const questionsForAssignments = (
   assignments: Query<Node<"listing_questions">>,
 ) => questionsWithAnswers().where(assignedBy(assignments));
 
-const groupAssignments = (memberIds: ValuesStatement<number>) =>
-  from(tables.listing_questions).where((assigned) =>
-    inQuery(assigned.listingId, memberIds),
-  );
+const listingAssignments = (listingIds: IdFilter) =>
+  from(tables.listing_questions).where((assigned) => [
+    idAmong(assigned.listingId, listingIds),
+  ]);
 
-const groupQuestions = (memberIds: ValuesStatement<number>) =>
-  questionsForAssignments(groupAssignments(memberIds));
+const questionsForListingIds = (listingIds: IdFilter) =>
+  questionsForAssignments(listingAssignments(listingIds));
 
-/** Answer ids for the questions assigned to a group's member listings. */
-export const groupChoiceIds = (memberIds: ValuesStatement<number>) =>
-  groupQuestions(memberIds).values((question) => question.answer.id);
+export const listingQuestionAnswerIds = (listingIds: IdFilter) =>
+  questionsForListingIds(listingIds).values((question) => question.answer.id);
 
-const groupQuestionIds = (
-  memberIds: ValuesStatement<number>,
-  predicate: (question: QuestionNode) => Expr<boolean>,
-) =>
-  groupQuestions(memberIds)
-    .where(predicate)
-    .values((q) => q.id);
-
-/** Free-text questions assigned to a group at the given answer levels. */
-export const groupFreeTextQuestionIds = (
-  memberIds: ValuesStatement<number>,
-  levels: readonly QuestionAnswerLevel[],
-) =>
-  groupQuestionIds(memberIds, (question) =>
+const freeTextLevels =
+  (levels: readonly QuestionAnswerLevel[]) => (question: QuestionNode) =>
     and(
       equal(question.displayType, literal("free_text")),
       among(question.answerLevel, levels),
-    ),
-  );
+    );
+
+export const listingFreeTextQuestionIds = (
+  listingIds: IdFilter,
+  levels: readonly QuestionAnswerLevel[],
+) =>
+  questionsForListingIds(listingIds)
+    .where(freeTextLevels(levels))
+    .values((question) => question.id);
 
 /** An empty roster has no answer summary, even for a site-wide question. */
 export const groupQuestionsPart = (
   memberIds: ValuesStatement<number>,
   hasAttendees: Expr<boolean>,
 ) => {
-  const read = groupQuestions(memberIds).where(() => hasAttendees);
+  const read = questionsForListingIds(memberIds).where(() => hasAttendees);
   return projectPageRows(joinedRowsOf(read), assignedQuestions);
 };
 
-const assignedQuestionRows = (listingIds: number[]) => {
-  if (listingIds.length === 0) return null;
-  const assignments = from(tables.listing_questions).where((assigned) =>
-    among(assigned.listingId, listingIds),
-  );
+const assignedQuestionRows = (listingIds: IdFilter) => {
+  if (!hasIdsToRead(listingIds)) return null;
+  const assignments = listingAssignments(listingIds);
   return questionsForAssignments(assignments)
     .orderBy(inQuestionOrder)
     .select((question) => {
@@ -363,7 +358,7 @@ const questionsWithAssignments = (
   return { questionListingMap, questions };
 };
 
-export const assignedQuestionsPart = (listingIds: number[]) =>
+export const assignedQuestionsPart = (listingIds: IdFilter) =>
   projectPageRows(assignedQuestionRows(listingIds), questionsWithAssignments);
 
 export const getQuestionsWithListingIds = (listingIds: number[]) =>

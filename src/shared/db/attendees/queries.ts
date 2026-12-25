@@ -17,6 +17,7 @@ import {
   type AttendeeField,
   type AttendeeKindFilter,
   type AttendeeRowFor,
+  type AttendeeWhere,
   attendeeBatchStatement,
   bookingRow,
   type GetAttendeesQuery,
@@ -27,6 +28,8 @@ import {
   refundedRowOf,
 } from "#db/attendees/select.ts";
 import {
+  knownPart,
+  type PagePart,
   pageRows,
   primaryPageRows,
   projectPageRows,
@@ -40,6 +43,7 @@ import {
   greaterThan,
   hasIdsToRead,
   type IdFilter,
+  type ValuesStatement,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -203,12 +207,17 @@ const trimAttendeePage = <Row extends { id: number }>(
 export const peopleWithLinesOn = (
   listingIds: readonly number[] | null,
   lineMark: number | null = null,
+  listingIdsSubquery?: ValuesStatement<number>,
 ): SqlStatement =>
   sql`attendees AS pageAttendee
     JOIN listing_attendees AS pageLine ON pageLine.attendee_id = pageAttendee.id
     WHERE pageAttendee.kind = ${sqlLiteral(ATTENDEE_KIND)}${
       listingIds
         ? sql` AND pageLine.listing_id IN (${sqlList(listingIds)})`
+        : sql``
+    }${
+      listingIdsSubquery
+        ? sql` AND pageLine.listing_id IN (${listingIdsSubquery})`
         : sql``
     }${lineMark === null ? sql`` : sql` AND pageLine.id <= ${lineMark}`}`;
 
@@ -223,37 +232,56 @@ export const peopleWithLinesOn = (
  * without a second count query. PII stays encrypted, so decrypt with
  * decryptAttendees first.
  */
-export const getAttendeesPage = async <F extends AttendeeField>({
-  fields,
-  listingIds,
-  sort,
-  page,
-}: {
+const narrowListingWhere = (
+  listingIds: number[] | null,
+  listingIdsSubquery: ValuesStatement<number> | undefined,
+): AttendeeWhere => ({
+  ...(listingIds === null ? {} : { listingIds }),
+  ...(listingIdsSubquery === undefined ? {} : { listingIdsSubquery }),
+});
+
+type AttendeesPageQuery<F extends AttendeeField> = {
   fields: readonly F[];
-  /** Restrict to these listings (a single selected listing, or every listing of
-   * a chosen type). Null is the unfiltered "all listings" view. */
   listingIds: number[] | null;
+  listingIdsSubquery?: ValuesStatement<number> | undefined;
+  narrowToListingFilter?: boolean | undefined;
   sort: AttendeeSort;
   page: number;
-}): Promise<PagedRows<AttendeeRowFor<F>>> => {
+};
+
+export const attendeesPagePart = <F extends AttendeeField>({
+  fields,
+  listingIds,
+  listingIdsSubquery,
+  narrowToListingFilter = false,
+  sort,
+  page,
+}: AttendeesPageQuery<F>): PagePart<PagedRows<AttendeeRowFor<F>>> => {
   // An empty filter set matches nothing — for example a type with no listings yet.
-  if (listingIds?.length === 0) return { hasNext: false, rows: [] };
+  if (listingIds?.length === 0) return knownPart({ hasNext: false, rows: [] });
   const oldestFirst = sort === "oldest";
   const limit = ATTENDEES_PAGE_SIZE + 1;
   const offset = page * ATTENDEES_PAGE_SIZE;
-  const rows = await getAttendees({
+  const statement = attendeeBatchStatement({
     fields,
     order: oldestFirst ? "id_asc" : "id_desc",
     where: {
+      ...(narrowToListingFilter
+        ? narrowListingWhere(listingIds, listingIdsSubquery)
+        : {}),
       attendeeIdsSubquery: sql`SELECT pageAttendee.id
-           FROM ${peopleWithLinesOn(listingIds)}
+           FROM ${peopleWithLinesOn(listingIds, null, listingIdsSubquery)}
            GROUP BY pageAttendee.id
            ORDER BY pageAttendee.id ${oldestFirst ? sql`ASC` : sql`DESC`}
            LIMIT ${limit} OFFSET ${offset}`,
     },
   });
-  return trimAttendeePage(rows);
+  return projectPageRows(statement, trimAttendeePage);
 };
+
+export const getAttendeesPage = async <F extends AttendeeField>(
+  args: AttendeesPageQuery<F>,
+): Promise<PagedRows<AttendeeRowFor<F>>> => readPart(attendeesPagePart(args));
 
 /** A question about the booking rows of an attendee on some listings. */
 type LineTest<Listings> = (

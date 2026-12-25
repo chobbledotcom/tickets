@@ -114,21 +114,6 @@ export const groupIdFromRequest = (
 ): number | null =>
   readChosenId(groups, new URL(request.url).searchParams.get("group"));
 
-/**
- * The listings two restrictions both keep. Either side can be open ("keep
- * every listing", null). Two open sides stay open. One chosen group with an
- * empty membership keeps nothing, so an empty group shows the usual empty
- * state.
- */
-export const intersectListingIds = (
-  chosen: number[] | null,
-  memberIds: ReadonlySet<number> | null,
-): number[] | null => {
-  if (memberIds === null) return chosen;
-  if (chosen === null) return [...memberIds];
-  return chosen.filter((id) => memberIds.has(id));
-};
-
 /** The options of the group filter bar: "All groups" plus each stored group. */
 export const groupFilterOptions = (
   activeGroupId: number | null,

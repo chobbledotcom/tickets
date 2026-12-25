@@ -16,6 +16,8 @@ import {
   assignedQuestionsPart,
   type getQuestionsWithListingIds,
 } from "#db/questions/queries.ts";
+import type { ValuesStatement } from "#db/select/expression.ts";
+import { sql, typedSql } from "#db/sql.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 
 export type EditQuestions = SelectedQuestionAnswers & {
@@ -30,18 +32,18 @@ export const emptySelectedQuestionAnswers = (): EditQuestions => ({
   selectedTextAnswers: new Map(),
 });
 
-export const questionsForExistingPart = (
+const editQuestionContextPart = (
   attendeeId: number,
-  existing: ExistingLine[],
   key: CryptoKey,
-) => {
-  const ids = existing.length ? [attendeeId] : [];
-  return combinePageParts(
+  listingIds: Parameters<typeof assignedQuestionsPart>[0],
+  answerAttendeeIds: number[],
+) =>
+  combinePageParts(
     {
-      assigned: assignedQuestionsPart(existingListingIds(existing)),
+      assigned: assignedQuestionsPart(listingIds),
       atBooking: bookedAnswersPart(attendeeId, () => Promise.resolve(key)),
-      choices: choiceAnswersPart(ids),
-      texts: textAnswersPart(ids, key),
+      choices: choiceAnswersPart(answerAttendeeIds),
+      texts: textAnswersPart(answerAttendeeIds, key),
     },
     ({ assigned, atBooking, choices, texts }): EditQuestions => {
       if (!assigned.questions.length)
@@ -57,7 +59,36 @@ export const questionsForExistingPart = (
       };
     },
   );
-};
+
+export const questionsForExistingPart = (
+  attendeeId: number,
+  existing: ExistingLine[],
+  key: CryptoKey,
+) =>
+  editQuestionContextPart(
+    attendeeId,
+    key,
+    existingListingIds(existing),
+    existing.length ? [attendeeId] : [],
+  );
+
+const attendeeListingIdsQuery = (attendeeId: number) =>
+  typedSql<ValuesStatement<number>>(
+    sql`SELECT DISTINCT line.listing_id
+          FROM listing_attendees AS line
+          JOIN listings AS listing ON listing.id = line.listing_id
+         WHERE line.attendee_id = ${attendeeId}`,
+  );
+
+/** The edit tab reads its question context with the attendee record, so no
+ * listing rows have to return before this part joins the same batch. */
+export const questionsForAttendeePart = (attendeeId: number, key: CryptoKey) =>
+  editQuestionContextPart(
+    attendeeId,
+    key,
+    attendeeListingIdsQuery(attendeeId),
+    [attendeeId],
+  );
 
 export const loadQuestionsForExisting = async (
   attendeeId: number,
