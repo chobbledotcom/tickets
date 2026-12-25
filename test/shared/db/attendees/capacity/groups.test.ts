@@ -66,6 +66,35 @@ describeWithEnv(
       });
     });
 
+    it("reads daily totals and daily child caps when options are given", async () => {
+      const capped = await createTestGroup({
+        maxAttendees: 5,
+        name: "Capped Pool",
+      });
+      const daily = await createDailyTestListing({ groupId: capped.id });
+      const standard = await createTestListing({ groupId: capped.id });
+      const withTotals = await getSharedGroupCapacities([standard, daily], {
+        dailyChildren: [daily],
+        includeDailyTotals: true,
+      });
+      expect(withTotals).toEqual({
+        allRemaining: new Map([[capped.id, 5]]),
+        ownRemaining: new Map([[standard.id, 5]]),
+        remaining: new Map([[capped.id, 5]]),
+        staticCap: new Map([[capped.id, 5]]),
+      });
+      const withoutChildren = await getSharedGroupCapacities(
+        [standard, daily],
+        { dailyChildren: [], includeDailyTotals: false },
+      );
+      expect(withoutChildren).toEqual({
+        allRemaining: new Map([[capped.id, 5]]),
+        ownRemaining: new Map([[standard.id, 5]]),
+        remaining: new Map([[capped.id, 5]]),
+        staticCap: new Map([[capped.id, 5]]),
+      });
+    });
+
     it("returns static caps only for capped groups", async () => {
       const capped = await createTestGroup({
         maxAttendees: 5,
