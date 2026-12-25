@@ -1,9 +1,15 @@
 // effects: pure
 import * as v from "valibot";
 import type { CamelCased } from "#shared/column-names.ts";
-import { StockAllocationStatusSchema } from "#shared/stock/machines.ts";
+import { StockHoldRowSchema } from "#shared/stock/hold-wire.ts";
+import { LOSS_WARNING_KINDS } from "#shared/stock/loss-impact.ts";
+import {
+  ACTIVE_ALLOCATION_STATUSES,
+  StockAllocationStatusSchema,
+} from "#shared/stock/machines.ts";
 import {
   MAX_STOCK_QUANTITY,
+  NonNegativeWholeNumber,
   PositiveWholeNumber,
 } from "#shared/stock/primitives.ts";
 import { RevisionSchema } from "#shared/stock/revision.ts";
@@ -55,11 +61,64 @@ const rows = { reservations: v.array(reservation) };
 const changed = v.strictObject({
   reservations: v.pipe(rows.reservations, v.nonEmpty()),
 });
+const warned = <W extends v.GenericSchema>(warning: W) =>
+  v.strictObject({ ...changed.entries, warnings: v.array(warning) });
 export const ReturnDestination = v.strictTuple([
   PositiveWholeNumber,
   v.pipe(v.string(), v.nonEmpty()),
 ]);
 const claim = { reservation_id: PositiveWholeNumber, revision: RevisionSchema };
+const validDayRange = (firstDay: string | null, lastDay: string | null) =>
+  firstDay === null
+    ? lastDay === null
+    : lastDay === null || firstDay <= lastDay;
+const lossOrder = v.pipe(
+  v.strictObject({
+    ...days,
+    id: PositiveWholeNumber,
+    quantity: PositiveWholeNumber,
+    status: v.picklist(ACTIVE_ALLOCATION_STATUSES),
+  }),
+  v.check(
+    ({ first_day, last_day }) =>
+      first_day === null
+        ? last_day === null
+        : last_day !== null && first_day <= last_day,
+    "first_day and last_day must both be set in order or both be null",
+  ),
+);
+const lossHold = v.pipe(
+  v.strictObject(
+    v.pick(StockHoldRowSchema, [
+      "first_day",
+      "id",
+      "last_day",
+      "quantity",
+      "revision",
+    ]).entries,
+  ),
+  v.check(
+    ({ first_day, last_day }) => first_day <= last_day,
+    "first_day must be on or before last_day",
+  ),
+);
+const lossRange = v.pipe(
+  v.strictObject({
+    ...days,
+    after_shortage: PositiveWholeNumber,
+    before_shortage: NonNegativeWholeNumber,
+    demand: PositiveWholeNumber,
+  }),
+  v.check(
+    ({ first_day, last_day }) => validDayRange(first_day, last_day),
+    "Invalid shortage date range",
+  ),
+);
+export const LossWarningSchema = v.strictObject({
+  affected_count: PositiveWholeNumber,
+  kind: v.picklist(LOSS_WARNING_KINDS),
+  sku: v.string(),
+});
 const target = v.strictObject({
   ...claim,
   destination: v.optional(ReturnDestination),
@@ -96,11 +155,23 @@ export const reservationApi = {
         "Supply a destination for each return and none for checkout.",
       ),
     ),
-    responseSchema: v.strictObject({
-      ...changed.entries,
-      warnings: v.array(v.string()),
-    }),
+    responseSchema: warned(v.string()),
     subpath: "reservations/handover",
+  },
+  markLost: {
+    ...command,
+    bodySchema: v.strictObject({
+      ...owner,
+      ...claim,
+      preview_token: ReservationReviewKey,
+    }),
+    conflictSchema: v.strictObject({
+      ...rows,
+      code: v.picklist(["loss_preview_changed", "refused"]),
+      error: v.string(),
+    }),
+    responseSchema: warned(LossWarningSchema),
+    subpath: "reservations/mark-lost",
   },
   reservations: {
     method: "GET",
@@ -115,6 +186,29 @@ export const reservationApi = {
     }),
     responseSchema: changed,
     subpath: "reservations",
+  },
+  reviewLoss: {
+    ...command,
+    bodySchema: v.strictObject({
+      ...owner,
+      reservation_id: PositiveWholeNumber,
+    }),
+    responseSchema: v.strictObject({
+      affected_holds: v.array(lossHold),
+      affected_orders: v.array(lossOrder),
+      affected_ranges: v.array(lossRange),
+      after_supply: NonNegativeWholeNumber,
+      before_supply: PositiveWholeNumber,
+      lost_quantity: PositiveWholeNumber,
+      past_orders: v.array(lossOrder),
+      preview_token: ReservationReviewKey,
+      reservation_id: PositiveWholeNumber,
+      revision: RevisionSchema,
+      sku: v.string(),
+      stock_item_id: PositiveWholeNumber,
+      undated_orders: v.array(lossOrder),
+    }),
+    subpath: "reservations/loss-preview",
   },
   reviewReservation: {
     ...command,

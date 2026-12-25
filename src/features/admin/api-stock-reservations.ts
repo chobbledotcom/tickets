@@ -1,5 +1,6 @@
 import type * as v from "valibot";
 import { handOver } from "#db/stock/handover.ts";
+import * as loss from "#db/stock/loss.ts";
 import {
   changeReservation,
   currentReservations,
@@ -28,12 +29,19 @@ const {
   reserve,
   cancelReservation,
   handover,
+  reviewLoss,
+  markLost,
 } = reservationApi;
+/* jscpd:ignore-start -- static data, not code */
 const wireList = serializeWire(reservations.responseSchema);
 const wireReview = serializeWire(review.responseSchema);
 const wireChange = serializeWire(reserve.responseSchema);
 const wireHandover = serializeWire(handover.responseSchema);
+const wireLossPreview = serializeWire(reviewLoss.responseSchema);
+const wireLossResult = serializeWire(markLost.responseSchema);
+const wireLossConflict = serializeWire(markLost.conflictSchema);
 const wireConflict = serializeWire(reserve.conflictSchema);
+/* jscpd:ignore-end */
 const parseReservationQuery = readApiParams({
   attendee_id: requiredSingle(
     PositiveIntSchema,
@@ -60,9 +68,14 @@ type RequestFor<Body> = CamelCased<Omit<Body, keyof Owner>> & {
   bookingId: number;
 };
 
+type CommandRunner<Body, Out> = (
+  attendeeId: number,
+  request: RequestFor<Body>,
+) => Promise<Out>;
+
 const command = <Body extends Owner>(
   schema: v.GenericSchema<Body>,
-  run: (attendeeId: number, request: RequestFor<Body>) => Promise<Response>,
+  run: CommandRunner<Body, Response>,
 ) =>
   post((body) =>
     answerParsed(parseApiBody(schema, body), (parsed) => {
@@ -81,8 +94,10 @@ const conflict = async (
 ) => {
   if (reason === "warehouse_disabled") return featureOffResponse("warehouse");
   const rows = await currentReservations(attendeeId, bookingId);
-  const error = t("stock.booking.conflict");
-  return jsonResponse(wireConflict({ error, reservations: rows }), 409);
+  return jsonResponse(
+    wireConflict({ error: t("stock.booking.conflict"), reservations: rows }),
+    409,
+  );
 };
 
 const change = async (
@@ -104,27 +119,67 @@ const change = async (
   return jsonResponse(wireChange({ reservations: result.rows }), status);
 };
 
+const replyCommand = <Body extends Owner, T extends object>(
+  schema: v.GenericSchema<Body>,
+  run: CommandRunner<Body, T | "refused" | "warehouse_disabled">,
+  ok: (value: T) => Response,
+) =>
+  command(schema, async (attendee, request) => {
+    const result = await run(attendee, request);
+    return typeof result === "string"
+      ? conflict(attendee, request.bookingId, result)
+      : ok(result);
+  });
+
 export const reservationHandlers = {
   cancelReservation: command(cancelReservation.bodySchema, change),
-  handover: command(handover.bodySchema, async (attendee, request) => {
-    const { action, bookingId, targets } = request;
-    const result = await handOver(
+  handover: replyCommand(
+    handover.bodySchema,
+    (attendee, { action, bookingId, targets }) =>
+      handOver(attendee, bookingId, action, targets.map(camelCaseKeys)),
+    ({ rows: reservations, warnings }) =>
+      jsonResponse(wireHandover({ reservations, warnings })),
+  ),
+  markLost: command(markLost.bodySchema, async (attendee, request) => {
+    const result = await loss.markLost(
       attendee,
-      bookingId,
-      action,
-      targets.map(camelCaseKeys),
+      request.bookingId,
+      request.reservationId,
+      request.revision,
+      request.previewToken,
     );
-    if (typeof result === "string")
-      return conflict(attendee, bookingId, result);
-    const { rows: reservations, warnings } = result;
-    return jsonResponse(wireHandover({ reservations, warnings }));
+    if (result === "warehouse_disabled") return featureOffResponse("warehouse");
+    if (typeof result === "string") {
+      const reservations = await currentReservations(
+        attendee,
+        request.bookingId,
+      );
+      const error =
+        result === "loss_preview_changed"
+          ? t("stock.loss.changed")
+          : t("stock.booking.conflict");
+      return jsonResponse(
+        wireLossConflict({ code: result, error, reservations }),
+        409,
+      );
+    }
+    return jsonResponse(
+      wireLossResult({
+        reservations: result.rows,
+        warnings: result.warnings,
+      }),
+    );
   }),
   reserve: command(reserve.bodySchema, change),
-  reviewReservation: command(review.bodySchema, async (attendee, request) => {
-    const result = await reviewReservation(attendee, request);
-    if (typeof result === "string")
-      return conflict(attendee, request.bookingId, result);
-    const { hold: _, ...response } = result;
-    return jsonResponse(wireReview(response));
-  }),
+  reviewLoss: replyCommand(
+    reviewLoss.bodySchema,
+    (attendee, request) =>
+      loss.reviewLoss(attendee, request.bookingId, request.reservationId),
+    (result) => jsonResponse(wireLossPreview(result)),
+  ),
+  reviewReservation: replyCommand(
+    review.bodySchema,
+    (attendee, request) => reviewReservation(attendee, request),
+    ({ hold: _, ...response }) => jsonResponse(wireReview(response)),
+  ),
 };

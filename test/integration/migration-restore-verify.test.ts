@@ -109,6 +109,8 @@ describeWithEnv(
         contentRevisionMigration,
         // hold-backup.ts restores a checked out item and its transferred hold.
         migrationById("2026-12-27_stock_handover"),
+        // hold-backup.ts also covers the lost allocation status CHECK rebuild.
+        migrationById("2026-12-28_stock_loss"),
       ]);
       expect(covered.size).toBe(MIGRATIONS.length - 33);
     });
