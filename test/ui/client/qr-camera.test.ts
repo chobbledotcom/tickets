@@ -2,6 +2,7 @@
 
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
 import {
   bindCameraStart,
   decodeQrOrNull,
@@ -102,6 +103,7 @@ describe("ui > client > qr-camera", () => {
   });
 
   it("polls frames, suppresses duplicates until resetLastCode/forgetDelay, handles extract invalid and errors, and stops cleanly", async () => {
+    using time = new FakeTime();
     dom.installDom("<video id='v'></video>");
     stubCanvas2d(true);
     const video = makeVideo(0);
@@ -111,6 +113,7 @@ describe("ui > client > qr-camera", () => {
     const frames: Array<string | null> = [
       null,
       "bad",
+      "ok:1",
       "ok:1",
       "ok:1",
       "ok:1",
@@ -126,8 +129,8 @@ describe("ui > client > qr-camera", () => {
         return frame;
       },
       extract: (raw) => (raw.startsWith("ok:") ? raw : null),
-      forgetDelayMs: 5,
-      intervalMs: 1,
+      forgetDelayMs: 15,
+      intervalMs: 10,
       onCode: (code) => {
         // single-assignment-ignore: records decoded frames for test assertion
         seen.push(code);
@@ -145,20 +148,35 @@ describe("ui > client > qr-camera", () => {
     });
 
     // Video starts not ready (readyState=0), then becomes ready.
-    await new Promise((r) => setTimeout(r, 4));
+    await time.tickAsync(10);
+    expect(counters.idx).toBe(0);
     Object.defineProperty(video, "readyState", { value: 4 });
-    await new Promise((r) => setTimeout(r, 20));
+    // Frame 0: null (skipped), frame 1: invalid.
+    await time.tickAsync(10);
+    await time.tickAsync(10);
+    expect(counters.invalid).toBe(1);
+    // Frame 2: ok:1 accepted, frame 3: duplicate suppressed.
+    await time.tickAsync(10);
+    await time.tickAsync(10);
+    expect(seen).toEqual(["ok:1"]);
+    // Forget delay clears lastCode before frame 4 arrives.
+    await time.tickAsync(10);
+    expect(seen).toEqual(["ok:1", "ok:1"]);
+    // Explicit reset clears lastCode before the next forget delay fires.
     loop.resetLastCode();
-    await new Promise((r) => setTimeout(r, 15));
+    await time.tickAsync(10);
+    expect(seen).toEqual(["ok:1", "ok:1", "ok:1"]);
+    // Frame 6: ok:2 rejects and routes to onError.
+    await time.tickAsync(10);
     loop.stop();
 
     expect(counters.invalid).toBe(1);
-    expect(seen).toContain("ok:1");
-    expect(seen).toContain("ok:2");
+    expect(seen).toEqual(["ok:1", "ok:1", "ok:1", "ok:2"]);
     expect(errors).toHaveLength(1);
   });
 
   it("wires bindCameraStart (denied, granted, default pagehide) and stops cleanly while onCode is pending", async () => {
+    using time = new FakeTime();
     dom.installDom(
       "<video id='v' class='hidden'></video><button id='start' type='button'></button>",
     );
@@ -212,14 +230,14 @@ describe("ui > client > qr-camera", () => {
     });
 
     startBtn.click();
-    await new Promise((r) => setTimeout(r, 5));
+    await time.runMicrotasks();
     expect(messages).toContain("Camera denied");
     expect(camState.started).toBe(0);
 
     // single-assignment-ignore: allow camera permission for second click
     camState.allow = true;
     startBtn.click();
-    await new Promise((r) => setTimeout(r, 5));
+    await time.runMicrotasks();
     expect(camState.started).toBe(1);
     expect(messages).toContain("Scanning");
     expect(startBtn.classList.contains("hidden")).toBe(true);
@@ -243,7 +261,7 @@ describe("ui > client > qr-camera", () => {
     });
     loop.stop();
     deferred.resolve();
-    await new Promise((r) => setTimeout(r, 5));
+    await time.runMicrotasks();
     expect(rawSeen).toEqual(["whi:plain"]);
   });
 });
