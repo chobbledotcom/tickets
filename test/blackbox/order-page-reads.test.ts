@@ -93,11 +93,11 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
       name: "West hall",
     });
     for (const path of ["/order", "/listings"]) {
-      await expectWarmPage(path, 5, "Twin pass", "East hall", "West hall");
+      await expectWarmPage(path, 4, "Twin pass", "East hall", "West hall");
     }
     await bookUnits(first.id, 1);
     for (const path of ["/order", "/listings"]) {
-      const page = await expectWarmPage(path, 5, "East hall", "West hall");
+      const page = await expectWarmPage(path, 4, "East hall", "West hall");
       expect(page).not.toContain("Twin pass");
     }
     const { states } = await fetchAvailability(`select_${first.id}=1`);

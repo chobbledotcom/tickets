@@ -126,7 +126,7 @@ describeWithEnv(
         .join(" | ")
         .match(/SELECT DISTINCT listingParent\.child_listing_id/g);
       const sharedCapacityReads = seen.filter((sql) =>
-        sql.startsWith(
+        sql.includes(
           "SELECT groupRow.id AS id, groupRow.max_attendees AS maxAttendees",
         ),
       );

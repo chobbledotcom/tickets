@@ -16,6 +16,7 @@ import {
 import { addListing, openShop } from "#test/blackbox/seed.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 
 describeWithEnv("blackbox > public listing feeds", { db: true }, () => {
   it("redirects to admin login while public site is off, then serves empty wrappers, site title, escaping, and exclusions", async () => {
@@ -136,6 +137,26 @@ describeWithEnv("blackbox > public listing feeds", { db: true }, () => {
     ]) {
       expect(ics).not.toContain(absent);
       expect(rss).not.toContain(absent);
+    }
+  });
+
+  it("reads capped group feeds in four database calls", async () => {
+    const { api } = await openShop();
+    const group = await createGroup(api, {
+      max_attendees: 8,
+      name: "Capped group",
+    });
+    await addListing(api, {
+      group_ids: [group.id],
+      max_attendees: 8,
+      name: "Tier",
+    });
+    const app = createApp(inProcess);
+    for (const path of ["/feeds/listings.ics", "/feeds/listings.rss"]) {
+      const read = () => app.get(path);
+      const { calls, result } = await measureWarmRequest(read, read);
+      expect(result.status).toBe(200);
+      expect(calls).toBeLessThanOrEqual(4);
     }
   });
 

@@ -7,6 +7,7 @@ import {
   treePackageBundleMinimum,
 } from "#booking/package-cap.ts";
 import { buildPagePackage } from "#booking/page-packages.ts";
+import { linkedGroupCapacityRowsPart } from "#db/attendees/capacity/groups.ts";
 import {
   combinePageParts,
   knownPart,
@@ -342,6 +343,7 @@ export const loadCatalog = async <T>(
       blocked: nonStandaloneChildIdsPart(ids),
       details,
       pricesByGroup: packagePrices(packages),
+      stockRows: linkedGroupCapacityRowsPart(ids),
     },
     (values) => values,
   );
@@ -353,7 +355,9 @@ export const loadCatalog = async <T>(
       : distinctListings([...allMembers(entries), ...rows.listings]);
   const demand =
     stockFor === "linked" && packages.length ? "displayed" : stockFor;
-  const discovery = await loadDiscovery(selected, demand, data.blocked, date);
+  const discovery = await loadDiscovery(selected, demand, data.blocked, date, {
+    stockRows: data.stockRows,
+  });
   const { classification, membership, stock } = discovery;
   const capacity = ticketCapacity(
     discovery.all,

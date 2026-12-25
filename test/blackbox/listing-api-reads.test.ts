@@ -30,7 +30,7 @@ describeWithEnv(
           expect(calls).toBeLessThanOrEqual(budget);
           return JSON.parse(result.html);
         };
-        const { listing } = await get("", 4);
+        const { listing } = await get("", 3);
         expect(listing.maxPurchasable).toBe(4);
         expect(listing.children).toEqual(
           children.map((child) =>
@@ -40,7 +40,7 @@ describeWithEnv(
             }),
           ),
         );
-        expect(await get("/availability?quantity=2", 5)).toEqual({
+        expect(await get("/availability?quantity=2", 4)).toEqual({
           available: true,
           children: children.map(({ maxAttendees, slug }) => ({
             available: maxAttendees >= 2,
