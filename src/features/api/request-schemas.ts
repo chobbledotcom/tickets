@@ -1,6 +1,6 @@
 // effects: pure
 import * as v from "valibot";
-import type { ExtraField } from "#shared/admin-api-example/field-docs.ts";
+import type { ValueForm } from "#shared/admin-api-example/field-docs.ts";
 import { listOfObjects, TEXT } from "#shared/admin-api-example/value-forms.ts";
 import { fieldViews } from "#shared/rest/api-body-fields.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
@@ -84,7 +84,11 @@ const unusableAsNull = <Schema extends v.GenericSchema>(
 const AS_SENT = v.optional(v.unknown());
 
 /** One booking body key: its documented form and the route's read. */
-type BookingField = ExtraField & { read: v.GenericSchema };
+type BookingField = {
+  read: v.GenericSchema;
+  required?: boolean;
+  value: ValueForm;
+};
 
 /** The keys both booking bodies take. The listing's contact setting decides
  *  which of the four contact keys it must carry, beside the name. A listing
