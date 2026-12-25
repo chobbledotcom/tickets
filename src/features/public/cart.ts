@@ -118,14 +118,14 @@ export const handleCartBySlugs: BySlugsHandler<
     ),
   );
   const listings = cartListings(items);
-  await primeBookingLinks(listings);
+  const groupRemaining = await primeBookingLinks(listings);
   const topLevelIds = idSet(await dropChildListings(listings));
   const withoutChildren = listings.filter(
     (listing) => topLevelIds.has(listing.id) || soloChildIds.has(listing.id),
   );
   if (withoutChildren.length === 0) return notFoundResponse();
   const survivingIds = idSet(withoutChildren);
-  const capacity = await loadPackageCapacity(withoutChildren);
+  const capacity = await loadPackageCapacity(withoutChildren, groupRemaining);
   const activeListings = capacity.ticketsFor(withoutChildren);
   const packages = items.flatMap((item) => {
     if (item.kind === "listing") return [];

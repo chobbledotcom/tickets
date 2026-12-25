@@ -228,7 +228,11 @@ export const foldSelectedChildren = async (
 };
 
 export type BookingGroup = { group: Group } & (
-  | { pricing: null; capacity: null }
+  | {
+      pricing: null;
+      capacity: null;
+      groupRemaining?: ReadonlyMap<number, number>;
+    }
   | { pricing: PackagePrices; capacity: PackageCapacity }
 );
 
@@ -236,10 +240,20 @@ export const prepareBookingGroup = async (
   group: Group,
   pricing: PackagePrices | null,
   members: readonly ListingWithCount[],
+  groupRemaining?: ReadonlyMap<number, number>,
 ): Promise<BookingGroup> =>
   pricing
-    ? { capacity: await loadPackageCapacity(members), group, pricing }
-    : { capacity: null, group, pricing: null };
+    ? {
+        capacity: await loadPackageCapacity(members, groupRemaining),
+        group,
+        pricing,
+      }
+    : {
+        capacity: null,
+        group,
+        pricing: null,
+        ...(groupRemaining ? { groupRemaining } : {}),
+      };
 
 /** The page header whose gallery is shown: a group takes priority, otherwise a
  * sole listing supplies the header. A multi-listing page has no one gallery. */

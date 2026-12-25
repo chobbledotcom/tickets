@@ -27,6 +27,8 @@ export type KeyedCache<T> = CacheReadPolicy & {
   getByKeys: (keys: string[]) => Promise<(T | null)[]>;
   /** A cached row by secondary key, without starting a lookup. */
   peekByKey: (key: string) => T | undefined;
+  /** Store a complete fresh read without a second fetch. */
+  prime: (rows: T[]) => void;
   size: () => number;
 };
 
@@ -86,13 +88,15 @@ const keyedRows = <T>(
     return row;
   };
 
+  const rememberAll = (gen: number, ordered: T[]) => {
+    for (const row of ordered) remember(gen, row);
+    setFull({ loadedAt: now(), ordered });
+  };
+
   const loadFull = async (): Promise<T[]> => {
     const gen = generation.current();
     const ordered = await primaryRefill.fetch(fetchAll);
-    if (gen === generation.current()) {
-      for (const row of ordered) remember(gen, row);
-      setFull({ loadedAt: now(), ordered });
-    }
+    if (gen === generation.current()) rememberAll(gen, ordered);
     return ordered;
   };
 
@@ -150,6 +154,7 @@ const keyedRows = <T>(
       setFull(null);
     },
     peekByKey: (key: string) => byKey.get(key),
+    prime: (ordered) => rememberAll(generation.current(), ordered),
     size: () => byId.size(),
     snapshot,
   };
@@ -180,6 +185,7 @@ export const createKeyedCache = <T>(
     },
     needsPrimary: primaryRefill.needsPrimary,
     peekByKey: (key: string) => rows.current().peekByKey(key),
+    prime: (ordered) => rows.current().prime(ordered),
     size: () => rows.current().size(),
     snapshot: () => rows.current().snapshot(),
   };
