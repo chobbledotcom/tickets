@@ -11,7 +11,6 @@ import {
   type AsyncResult,
   errorResult,
   okResult,
-  parseEach,
   type Result,
 } from "#shared/result.ts";
 import {
@@ -47,38 +46,6 @@ export const answerParsed = async <T>(
 ): Promise<Response> => {
   const result = await parsed;
   return result.ok ? run(result.value) : apiErrorResponse(result.error);
-};
-
-/**
- * Parse a required non-empty string field from a JSON body.
- * Returns the trimmed string or null if missing/empty.
- */
-const requireString = (
-  body: Record<string, unknown>,
-  key: string,
-): string | null =>
-  typeof body[key] === "string" && body[key].trim() !== ""
-    ? body[key].trim()
-    : null;
-
-/**
- * Read several required non-empty string fields from a JSON body in one call.
- * Returns the trimmed values keyed by field name, or a ready `{ ok: false }`
- * rejection naming the first missing/empty field.
- */
-export const requireStrings = <K extends string>(
-  body: Record<string, unknown>,
-  keys: readonly K[],
-): Result<Record<K, string>> => {
-  const parsed = parseEach((key: K): Result<readonly [K, string]> => {
-    const value = requireString(body, key);
-    return value
-      ? okResult([key, value] as const)
-      : errorResult(`${key} is required`);
-  })(keys);
-  return parsed.ok
-    ? okResult(Object.fromEntries(parsed.value) as Record<K, string>)
-    : parsed;
 };
 
 /** Parse one cleaned-or-refused date value, naming the field. */
@@ -135,8 +102,8 @@ const optionalDateAbsent =
 /**
  * Read one required real-calendar-date field from a JSON body. The value is
  * trimmed and validated at this boundary, so the mapped input carries a
- * `DateString` no comparison can mis-order. Absent or empty answers the
- * same rejection shape as {@link requireStrings}.
+ * `DateString` no comparison can mis-order. Absent or empty answers
+ * `${key} is required`.
  */
 export const requireDateString = (
   body: Record<string, unknown>,
@@ -170,18 +137,6 @@ export const optionalDateString = (
 ): Result<DateString> =>
   readDateField(body, key, optionalDateAbsent(key, fallback));
 
-/**
- * Read a required JSON-array field. A non-array answers `label must be an
- * array`. Otherwise every element runs through `parseItem` with its index. The
- * first rejection fails the whole parse.
- */
-export const parseArray =
-  <T>(label: string, parseItem: (item: unknown, index: number) => Result<T>) =>
-  (raw: unknown): Result<T[]> =>
-    Array.isArray(raw)
-      ? parseEach(parseItem)(raw)
-      : errorResult(`${label} must be an array`);
-
 /** Parse one write body with the schema the resource table declares, so the
  *  server, the client, and the docs read one shape. The first valibot issue
  *  carries the wire message the caller answers. Fill missing keys so each
@@ -189,6 +144,8 @@ export const parseArray =
 export const parseApiBody = <Schema extends v.GenericSchema>(
   schema: Schema,
   body: Record<string, unknown>,
+  formatIssue: (issue: v.BaseIssue<unknown>) => string = (issue) =>
+    issue.message,
 ): Result<v.InferOutput<Schema>> => {
   const entries = objectEntries(schema);
   const declared =
@@ -199,7 +156,7 @@ export const parseApiBody = <Schema extends v.GenericSchema>(
   );
   return parsed.success
     ? okResult(parsed.output)
-    : errorResult(parsed.issues[0].message);
+    : errorResult(formatIssue(parsed.issues[0]));
 };
 
 /** Callback receiving an entity row plus auth context */

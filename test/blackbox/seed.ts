@@ -123,10 +123,10 @@ export const addImage = async (
 /** The fields of a new booking: who books, how many places, and the money
  * that the booking already carries. */
 export interface BookingFields {
-  adjustments?: unknown[];
+  adjustments?: { amount: number; description: string; taxable?: boolean }[];
   email?: string;
   name: string;
-  payments?: unknown[];
+  payments?: { amount: number }[];
   quantity?: number;
 }
 

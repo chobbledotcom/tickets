@@ -11,28 +11,22 @@ import {
 } from "#db/external-sources/queries.ts";
 import type { ExternalSource } from "#db/external-sources/types.ts";
 import { records } from "#db/record-table.ts";
-import { externalLinkReference } from "#shared/admin-api-external-sources.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Attendee } from "#types";
-import type { AttendeeBody } from "./api-attendee-body.ts";
 
 /** The source a create body names, and the attendee's id there. */
 export type ApiExternalLink = { externalId: string; source: ExternalSource };
 
-/** The link a create body asks for: both fields, or neither. The source read
- *  pins to the primary, so a source created just before is always found. */
-export const parseExternalLink = async (
-  body: AttendeeBody,
+/** Look up the external source for a validated link reference. The read pins
+ *  to the primary, so a source created just before is always found. */
+export const resolveExternalLink = async (
+  link: { readonly externalId: string; readonly sourceId: number } | undefined,
 ): Promise<Result<ApiExternalLink | undefined>> => {
-  const link = externalLinkReference(body);
-  if (!link.ok) return link;
-  if (link.value === undefined) return okResult(undefined);
-  const source = await records.external_sources.findPrimary(
-    link.value.sourceId,
-  );
+  if (link === undefined) return okResult(undefined);
+  const source = await records.external_sources.findPrimary(link.sourceId);
   if (source === null) return errorResult("Unknown external source");
-  return okResult({ externalId: link.value.externalId, source });
+  return okResult({ externalId: link.externalId, source });
 };
 
 /** What a body's external id names in its source. It names nothing yet, or

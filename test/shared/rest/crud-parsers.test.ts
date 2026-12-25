@@ -11,29 +11,13 @@ import {
   answerParsed,
   optionalDateString,
   parseApiBody,
-  parseArray,
   requireDateString,
-  requireStrings,
   withApiEntity,
   writeRequiredText,
 } from "#shared/rest/crud-parsers.ts";
 import { errorResult, okResult } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestApiKeyToken, requestAsApiKey } from "#test-utils/session.ts";
-
-it("requireStrings trims and extracts the named keys", () => {
-  expect(requireStrings({ name: " mutated " }, ["name"])).toEqual({
-    ok: true,
-    value: { name: "mutated" },
-  });
-});
-
-it("requireStrings names the first missing key", () => {
-  expect(requireStrings({}, ["name", "start_date"])).toEqual({
-    error: "name is required",
-    ok: false,
-  });
-});
 
 it("requireDateString trims and validates a real calendar day", () => {
   expect(
@@ -91,17 +75,6 @@ it("optionalDateString stops loudly on an unusable stored fallback", () => {
   expect(() => optionalDateString({}, "start_date", "not-a-date")).toThrow(
     "fallback does not hold a usable date: not-a-date",
   );
-});
-
-it("parseArray refuses an absent or non-array value", () => {
-  const parse = (raw: unknown) =>
-    parseArray("lines", (item) => okResult(item))(raw);
-  expect(parse(undefined)).toEqual({
-    error: "lines must be an array",
-    ok: false,
-  });
-  expect(parse("a")).toEqual({ error: "lines must be an array", ok: false });
-  expect(parse([1])).toEqual({ ok: true, value: [1] });
 });
 
 /** One body schema, so every parseApiBody case reads one shape. */

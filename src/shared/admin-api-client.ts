@@ -177,17 +177,17 @@ export const adminApiDelete = async (
 /** The row shape a resource's single envelope carries. */
 type Row<E extends AdminApiResource> = v.InferOutput<E["singleSchema"]>;
 
-/** The parsed output of a schema, or unknown when none is declared. */
-type SchemaOutput<S> = S extends v.GenericSchema ? v.InferOutput<S> : unknown;
+/** The wire input of a body schema, or unknown when none is declared. */
+type SchemaInput<S> = S extends v.GenericSchema ? v.InferInput<S> : unknown;
 
 /** The body a create sends: the entry's declared schema, or unknown when the
  *  resource carries none and the server owns the validation. */
-type CreateBody<E extends AdminApiResource> = SchemaOutput<
+type CreateBody<E extends AdminApiResource> = SchemaInput<
   E["createBodySchema"]
 >;
 
 /** The body an update sends, under the same rule. */
-type UpdateBody<E extends AdminApiResource> = SchemaOutput<
+type UpdateBody<E extends AdminApiResource> = SchemaInput<
   E["updateBodySchema"]
 >;
 
