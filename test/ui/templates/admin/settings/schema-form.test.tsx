@@ -33,9 +33,18 @@ const state = {
   warehouseReservedReady: false,
 };
 
-/** The forms this state fits. The credential forms have their own test. */
+/** The schema-rendered forms this state fits. Credential and custom-layout
+ *  forms have their own tests. */
+type SchemaFormName = {
+  [Name in keyof typeof SETTINGS_FORMS]: (typeof SETTINGS_FORMS)[Name] extends {
+    kind: "custom";
+  }
+    ? never
+    : Name;
+}[keyof typeof SETTINGS_FORMS];
+
 type StateFormName = Exclude<
-  keyof typeof SETTINGS_FORMS,
+  SchemaFormName,
   "appleWallet" | "googleWallet" | "smsGateway"
 >;
 

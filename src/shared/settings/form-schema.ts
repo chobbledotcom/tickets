@@ -5,8 +5,19 @@
  * `src/ui/templates/admin/settings/schema-form.tsx` turns them into markup.
  */
 
+import { t } from "#i18n";
 import type { Field } from "#shared/forms/field.ts";
 import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
+
+/** Common strict-choice constraints for required radio and select fields. */
+export const strictChoice = (invalidKey: string) => {
+  const message = t(invalidKey);
+  return {
+    invalidMessage: message,
+    required: true as const,
+    requiredMessage: message,
+  };
+};
 
 export type FormCopyBase = {
   titleKey: string;
@@ -75,6 +86,19 @@ export type FieldsSettingsFormConfig = SettingsFormIdentity<
   hostOverride?: HostOverride;
 };
 
-export type SettingsFormConfig =
+/** A form whose page layout is authored in its own template, while its field
+ *  contract, validation, and save route still live in `SETTINGS_FORMS`. */
+export type CustomLayoutSettingsFormConfig = {
+  kind: "custom";
+  name: SettingsEndpointName;
+  routeLabel: string;
+  fields: () => readonly Field[];
+};
+
+export type SchemaSettingsFormConfig =
   | FieldsSettingsFormConfig
   | SingleSettingsFormConfig;
+
+export type SettingsFormConfig =
+  | CustomLayoutSettingsFormConfig
+  | SchemaSettingsFormConfig;

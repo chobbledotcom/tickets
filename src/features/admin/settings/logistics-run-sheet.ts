@@ -8,13 +8,16 @@
  */
 
 import { settings } from "#db/settings.ts";
-import { settingsHandler } from "#routes/admin/settings/helpers.ts";
+import type {
+  SettingsFormSaver,
+  SettingsFormValues,
+} from "#routes/admin/settings/form-handler.ts";
 import { validateEditableTemplate } from "#shared/editable-template.ts";
+import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 
-type RunSheetTemplates = {
-  body: string;
-  heading: string;
-};
+type RunSheetTemplates = SettingsFormValues<
+  typeof SETTINGS_FORMS.logisticsRunSheet
+>;
 
 /** Why a box cannot be kept, or null when the site can read it. `box` is the
  * name a person reads, so the refusal points at the box to fix. */
@@ -34,19 +37,13 @@ const validateRunSheetTemplates = ({
   return bodyRefusal === null ? refusal("day heading", heading) : bodyRefusal;
 };
 
-/** Handle POST /admin/settings/logistics-run-sheet. */
-export const handleLogisticsRunSheetPost = settingsHandler<RunSheetTemplates>({
-  endpoint: "logisticsRunSheet",
-  extract: (form) => ({
-    body: form.getString("body"),
-    heading: form.getString("heading"),
-  }),
-  label: "Logistics run sheet template",
+/** Save handler for POST /admin/settings/logistics-run-sheet. */
+export const logisticsRunSheetSaver: SettingsFormSaver<RunSheetTemplates> = {
   save: async ({ body, heading }) => {
     await Promise.all([
-      settings.update.logisticsRunSheetBody(body.trim()),
-      settings.update.logisticsRunSheetHeading(heading.trim()),
+      settings.update.logisticsRunSheetBody(body),
+      settings.update.logisticsRunSheetHeading(heading),
     ]);
   },
   validate: validateRunSheetTemplates,
-});
+};

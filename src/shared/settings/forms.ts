@@ -10,15 +10,17 @@ import {
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
 import { CREDENTIAL_FORM_DEFINITIONS } from "#shared/settings/credential-forms.ts";
+import { CUSTOM_LAYOUT_FORM_DEFINITIONS } from "#shared/settings/custom-forms.ts";
 import { definition } from "#shared/settings/definition.ts";
 import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
 import {
   CUSTOM_SETTINGS_FIELDS,
   settingsFieldAttributes,
 } from "#shared/settings/fields.ts";
-import type {
-  SettingsFormConfig,
-  SingleSettingsFormConfig,
+import {
+  type SettingsFormConfig,
+  type SingleSettingsFormConfig,
+  strictChoice,
 } from "#shared/settings/form-schema.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
@@ -76,15 +78,6 @@ const checkboxField = <const Name extends string>(
     name,
     type: "checkbox",
   }) as const;
-
-const strictChoice = (invalidKey: string) => {
-  const message = t(invalidKey);
-  return {
-    invalidMessage: message,
-    required: true as const,
-    requiredMessage: message,
-  };
-};
 
 const settingChoices =
   <Key extends Parameters<typeof choiceValues>[0]>(key: Key) =>
@@ -421,6 +414,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     routeLabel: "Warehouse settings",
   }),
   ...CREDENTIAL_FORM_DEFINITIONS,
+  ...CUSTOM_LAYOUT_FORM_DEFINITIONS,
 ] as const satisfies readonly SettingsFormConfig[];
 /* jscpd:ignore-end */
 
