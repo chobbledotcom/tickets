@@ -8,18 +8,18 @@
  */
 
 import * as v from "valibot";
-import { getAllGroupNames, getGroupPackagePrices } from "#db/groups.ts";
+import { readPage } from "#db/fill-together.ts";
+import {
+  groupNamesPart,
+  groupPackagePricesPart,
+  groupRowPart,
+} from "#db/groups.ts";
 import { listingParents } from "#db/listing-parents.ts";
-import {
-  getGroupDayPrices,
-  getGroupDayPricesByGroupIds,
-} from "#db/listing-prices.ts";
-import {
-  getStoredListingWithCount,
-  listingNamesByIds,
-} from "#db/listings/records.ts";
+import { groupDayPricesByGroupPart } from "#db/listing-prices.ts";
+import { listingNamesByIds, storedListingPart } from "#db/listings/records.ts";
+import { namesByIdsPart } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
-import { withGroupOrNull } from "#routes/admin/find-group.ts";
 import {
   CATALOG_TRANSFER_VERSION,
   formatTransferIssues,
@@ -36,7 +36,7 @@ import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { closedFieldsFor } from "#shared/records/write-access.ts";
 import { transferValues } from "#shared/rest/field-reads.ts";
 import type { AdminLevel } from "#types";
-import { getListingGroupMemberships } from "./membership.ts";
+import { listingGroupMembershipsPart } from "./membership.ts";
 
 /** Returned (not thrown) when a stored row holds a value the transfer format
  * cannot represent. An example is a bookable-day name or contact field the
@@ -97,7 +97,12 @@ export const exportListing = async (
   id: number,
   adminLevel?: AdminLevel,
 ): Promise<ListingTransfer | CatalogExportError | null> => {
-  const listing = await getStoredListingWithCount(id);
+  const { groupNames, listing, memberships, parentIds } = await readPage({
+    groupNames: groupNamesPart(),
+    listing: storedListingPart(id),
+    memberships: listingGroupMembershipsPart(id),
+    parentIds: listingParents.idsPart(id),
+  });
   if (!listing) return null;
 
   const listingData = parseExport(
@@ -111,14 +116,12 @@ export const exportListing = async (
   );
   if (listingData instanceof CatalogExportError) return listingData;
 
-  const [memberships, groupNames, parentIds] = await Promise.all([
-    getListingGroupMemberships(id),
-    getAllGroupNames(),
-    listingParents.getIds(id),
-  ]);
-  const groupDayPrices = await getGroupDayPricesByGroupIds(
-    memberships.map((m) => m.groupId),
-  );
+  const { groupDayPrices, parentNames } = await readPage({
+    groupDayPrices: groupDayPricesByGroupPart(
+      memberships.map((member) => member.groupId),
+    ),
+    parentNames: namesByIdsPart(tables.listings, parentIds),
+  });
 
   // Every membership row references an existing group (FK), and `groupNames`
   // covers all groups, so the name lookup always resolves.
@@ -133,7 +136,6 @@ export const exportListing = async (
   }));
   /* jscpd:ignore-end */
 
-  const parentNames = await listingNamesByIds(parentIds);
   const parents = mapNotNullish((parentId: number) =>
     parentNames.get(parentId),
   )(parentIds);
@@ -152,38 +154,44 @@ export const exportListing = async (
  * exist. Includes every member listing (by name) with its package override,
  * quantity, and per-day overrides.
  */
-export const exportGroup = (
+export const exportGroup = async (
   id: number,
-): Promise<GroupTransfer | CatalogExportError | null> =>
-  withGroupOrNull(id, async (group) => {
-    const groupData = parseExport(
-      GroupDataSchema,
-      transferValues(GROUP_FIELDS, group),
-      "group",
-    );
-    if (groupData instanceof CatalogExportError) return groupData;
-
-    const rows = await getGroupPackagePrices(id);
-    const [namesByListing, dayPrices] = await Promise.all([
-      listingNamesByIds(rows.map((r) => r.listingId)),
-      getGroupDayPrices(id),
-    ]);
-
-    // Every package row references an existing listing (FK), and `namesByListing`
-    // covers exactly those ids, so the name lookup always resolves.
-    const members: GroupMember[] = rows.map((row) => ({
-      listing: requiredMapValue(namesByListing, row.listingId),
-      ...overrideFields(
-        row.packagePrice,
-        row.quantity,
-        dayPrices.get(row.listingId),
-      ),
-    }));
-
-    return {
-      group: groupData,
-      kind: "group",
-      members,
-      version: CATALOG_TRANSFER_VERSION,
-    };
+): Promise<GroupTransfer | CatalogExportError | null> => {
+  const { dayPricesByGroup, group, rowsByGroup } = await readPage({
+    dayPricesByGroup: groupDayPricesByGroupPart([id]),
+    group: groupRowPart(id),
+    rowsByGroup: groupPackagePricesPart([id]),
   });
+  if (!group) return null;
+
+  const groupData = parseExport(
+    GroupDataSchema,
+    transferValues(GROUP_FIELDS, group),
+    "group",
+  );
+  if (groupData instanceof CatalogExportError) return groupData;
+
+  const rows = rowsByGroup.get(id) ?? [];
+  const dayPrices = requiredMapValue(dayPricesByGroup, id);
+  const namesByListing = await listingNamesByIds(
+    rows.map((row) => row.listingId),
+  );
+
+  // Every package row references an existing listing (FK), and `namesByListing`
+  // covers exactly those ids, so the name lookup always resolves.
+  const members: GroupMember[] = rows.map((row) => ({
+    listing: requiredMapValue(namesByListing, row.listingId),
+    ...overrideFields(
+      row.packagePrice,
+      row.quantity,
+      dayPrices.get(row.listingId),
+    ),
+  }));
+
+  return {
+    group: groupData,
+    kind: "group",
+    members,
+    version: CATALOG_TRANSFER_VERSION,
+  };
+};

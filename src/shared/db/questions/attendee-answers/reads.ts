@@ -267,10 +267,6 @@ export const questionDataPart: QuestionRead<
   return combinePageParts(parts, (answers) => ({ ...assigned, ...answers }));
 };
 
-export const answeredQuestionData: QuestionRead<
-  ReturnType<QuestionDataLoader>
-> = (...args) => readPart(questionDataPart(...args));
-
 /**
  * Load the questions for a set of listings together with each attendee's chosen
  * answers. Returns `undefined` when there is nothing to render (no listings,

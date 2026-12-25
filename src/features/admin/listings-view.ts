@@ -5,11 +5,6 @@
  */
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import {
-  type AttendeeQuestionData,
-  answeredQuestionData,
-} from "#db/questions/attendee-answers/reads.ts";
-import { getQuestionsForListing } from "#db/questions/queries.ts";
 import { compact, filter, map, pipe, sort, unique } from "#fp";
 import {
   type AttendeeListSetup,
@@ -18,7 +13,6 @@ import {
 } from "#shared/attendee-list-controls.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { coveredDays } from "#shared/dates.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
@@ -86,23 +80,3 @@ export const openRosterDay = (
   date: DateString | null,
   key: CryptoKey,
 ) => decryptAttendees(filterByDate(raw, date), key);
-
-/**
- * Load the questions for a listing together with each attendee's answers
- * (including decrypted free text), shaped for the attendee table / CSV export.
- * Returns undefined when the listing has no questions, so callers can skip the
- * answers UI without an extra check.
- */
-export const loadListingQuestionData = async (
-  listingId: number,
-  attendeeIds: number[],
-): Promise<AttendeeQuestionData | undefined> => {
-  const questions = await getQuestionsForListing(listingId);
-  if (questions.length === 0) return;
-  return answeredQuestionData(
-    { questions },
-    [listingId],
-    attendeeIds,
-    await requireRequestPrivateKey(),
-  );
-};
