@@ -11,11 +11,14 @@ import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { addressLookupSaver } from "#routes/admin/settings/address-lookup.ts";
+import { emailTemplateSaver } from "#routes/admin/settings/email-templates.ts";
 import {
   definitionHandler,
   type SettingsFormSaver,
   type SettingsFormValues,
 } from "#routes/admin/settings/form-handler.ts";
+import { paymentProviderSaver } from "#routes/admin/settings/general.ts";
+import { logisticsRunSheetSaver } from "#routes/admin/settings/logistics-run-sheet.ts";
 import { smsGatewaySaver } from "#routes/admin/settings/sms.ts";
 import { saveTaxSettings } from "#routes/admin/settings/tax.ts";
 import {
@@ -113,6 +116,8 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     // Stored verbatim and served as a public stylesheet from /custom.css.
     save: settings.update.customCss,
   },
+  emailTemplatesAdmin: emailTemplateSaver("admin"),
+  emailTemplatesConfirmation: emailTemplateSaver("confirmation"),
   embedHosts: {
     log: removedOrUpdated(
       "success.embed_hosts_removed",
@@ -130,6 +135,8 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     settings.update.listingColumnOrder,
     "settings.column_order.listing_updated",
   ),
+  logisticsRunSheet: logisticsRunSheetSaver,
+  paymentProvider: paymentProviderSaver,
   promoteChobbleTickets: {
     save: settings.update.promoteChobbleTickets,
     taskName: "promote-chobble-tickets",
