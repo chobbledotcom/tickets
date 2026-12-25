@@ -57,6 +57,15 @@ describeWithEnv(
       expect(remaining.has(dailyGroup.id)).toBe(false);
     });
 
+    it("returns empty maps for no listings", async () => {
+      expect(await getSharedGroupCapacities([])).toEqual({
+        allRemaining: new Map(),
+        ownRemaining: new Map(),
+        remaining: new Map(),
+        staticCap: new Map(),
+      });
+    });
+
     it("returns static caps only for capped groups", async () => {
       const capped = await createTestGroup({
         maxAttendees: 5,
