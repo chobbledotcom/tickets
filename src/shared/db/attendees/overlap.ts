@@ -10,7 +10,14 @@
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { pageRows } from "#db/fill-together.ts";
 import type { AssignmentRow } from "#db/logistics.ts";
-import { type RowsStatement, sql, sqlLiteral, typedSql } from "#db/sql.ts";
+import type { ValuesStatement } from "#db/select/expression.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlLiteral,
+  typedSql,
+} from "#db/sql.ts";
 
 /** One overlapping booking line: the logistics leg columns plus when and
  * how many. */
@@ -19,6 +26,15 @@ export type OverlappingBooking = AssignmentRow & {
   end_at: string;
   quantity: number;
 };
+
+const overlapScope = (attendeeId: number, startAt: string, endAt: string) =>
+  sql`listing_attendees AS listingAttendee
+      JOIN attendees AS overlapAttendee
+        ON overlapAttendee.id = listingAttendee.attendee_id
+      WHERE listingAttendee.attendee_id != ${attendeeId}
+        AND overlapAttendee.kind = ${sqlLiteral(ATTENDEE_KIND)}
+        AND listingAttendee.quantity > 0
+        AND listingAttendee.start_at < ${endAt} AND listingAttendee.end_at > ${startAt}`;
 
 /**
  * Every real (quantity > 0) dated booking line from customers OTHER than
@@ -38,12 +54,37 @@ export const overlappingBookingsPart = (
             listingAttendee.quantity,
             listingAttendee.start_agent_id, listingAttendee.end_agent_id,
             listingAttendee.start_time, listingAttendee.end_time
-     FROM listing_attendees AS listingAttendee
-     JOIN attendees AS attendee ON attendee.id = listingAttendee.attendee_id
-     WHERE listingAttendee.attendee_id != ${attendeeId}
-       AND attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}
-       AND listingAttendee.quantity > 0
-       AND listingAttendee.start_at < ${endAt} AND listingAttendee.end_at > ${startAt}
+     FROM ${overlapScope(attendeeId, startAt, endAt)}
      ORDER BY listingAttendee.start_at, listingAttendee.attendee_id, listingAttendee.listing_id`,
     ),
   );
+
+const overlapIdQuery = (
+  selection: SqlStatement,
+  attendeeId: number,
+  startAt: string,
+  endAt: string,
+) =>
+  typedSql<ValuesStatement<number>>(
+    sql`SELECT DISTINCT ${selection}
+        FROM ${overlapScope(attendeeId, startAt, endAt)}`,
+  );
+
+export const overlappingIdQueries = (
+  attendeeId: number,
+  startAt: string,
+  endAt: string,
+) => ({
+  attendees: overlapIdQuery(
+    sql`listingAttendee.attendee_id`,
+    attendeeId,
+    startAt,
+    endAt,
+  ),
+  listings: overlapIdQuery(
+    sql`listingAttendee.listing_id`,
+    attendeeId,
+    startAt,
+    endAt,
+  ),
+});

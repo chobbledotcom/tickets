@@ -211,7 +211,7 @@ src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1aetpe1  1 →
 # null to the 404 response and agree on every object.
 src/features/admin/record-notes.ts::recordNoteFeature.loadRecordOr404~0v35mfs  ?? → || audited:1y0yawd # loadRecord answers Record | null; every Record is an object (truthy), null is not a value a 404-worthy call yields under ?? that || would not also send — both map null to notFoundResponse
 src/features/admin/attendees-csv.ts::formatPrice~1wguj7n  10 → 0 audited:0vatub4 # price_paid reaches the CSV only through String() of the ledger sale projection (a non-negative integer in minor units), a plain decimal string with no 0x/0o prefix, so parseInt with radix 0 reads it as base 10 exactly like radix 10
-src/features/admin/calendar.ts::handleAdminCalendarGet.capacity~0bg5ljh  1 → 0 audited:1eb077s # expandDailyRange applies clampDurationDays. The minimum is one day, so 0 and 1 select the same date.
+src/features/admin/calendar.ts::handleAdminCalendarGet.capacityPart~0bg5ljh  1 → 0 audited:1p1w8te # expandDailyRange applies clampDurationDays. The minimum is one day, so 0 and 1 select the same date.
 
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  ?? → || audited:0eba4ku # template?.id is a TemplateId or undefined, and a template id is never the empty string, so both operators give the same word
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:0eba4ku # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary

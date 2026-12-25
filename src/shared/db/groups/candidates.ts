@@ -3,6 +3,7 @@
 import { attendeeBatchStatement } from "#db/attendees/select.ts";
 import { customerBookings } from "#db/attendees/ticket-lines.ts";
 import { knownPart, pageRows } from "#db/fill-together.ts";
+import { groupListingIdsQuery } from "#db/groups/table.ts";
 import { groupListingsPart, groupPackagePriceRows } from "#db/groups.ts";
 import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
 import { groupDayPricesPart } from "#db/listing-prices.ts";
@@ -18,14 +19,16 @@ import {
   textAnswersPart,
 } from "#db/questions/attendee-answers/reads.ts";
 import {
-  groupChoiceIds,
-  groupFreeTextQuestionIds,
   groupQuestionsPart,
+  listingFreeTextQuestionIds,
+  listingQuestionAnswerIds,
 } from "#db/questions/queries.ts";
-import { equal, inQuery, notInQuery, valued } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
+import {
+  inQuery,
+  notInQuery,
+  type ValuesStatement,
+} from "#db/select/expression.ts";
+import { sql, typedSql } from "#db/sql.ts";
 import type { OrderedListing } from "#shared/catalog-order.ts";
 import {
   type Group,
@@ -95,14 +98,9 @@ export const groupPricingReadParts = (group: Group) =>
 export type GroupListingCandidate = OrderedListing &
   Pick<LinkableItem, "active">;
 
-const groupMemberRows = (groupId: number) =>
-  from(tables.group_listings).where((member) => equal(member.groupId, groupId));
-
 /** Include inactive members and customers with zero tickets on both tabs. */
 const groupScope = (groupId: number) => {
-  const memberIds = groupMemberRows(groupId).values(
-    (member) => member.listingId,
-  );
+  const memberIds = groupListingIdsQuery(groupId);
   const bookings = customerBookings().where((line) =>
     inQuery(line.listingId, memberIds),
   );
@@ -117,15 +115,16 @@ const groupScope = (groupId: number) => {
 };
 
 export const groupListingAccountIds = (groupId: number) =>
-  groupMemberRows(groupId).values((member) =>
-    valued<string>(sql`CAST(${member.listingId} AS TEXT)`),
+  typedSql<ValuesStatement<string>>(
+    sql`SELECT CAST(listing_id AS TEXT)
+          FROM (${groupListingIdsQuery(groupId)})`,
   );
 
 export const groupChoiceAnswersPart = (groupId: number) => {
   const { bookings, memberIds } = groupScope(groupId);
   return choiceAnswersForIdsPart(
     bookings.values((line) => line.attendeeId),
-    groupChoiceIds(memberIds),
+    listingQuestionAnswerIds(memberIds),
   );
 };
 
@@ -136,19 +135,19 @@ export const groupAnswerDataParts = (groupId: number, key: CryptoKey) => {
   return {
     attendeeAnswerMap: choiceAnswersForIdsPart(
       attendeeIds,
-      groupChoiceIds(memberIds),
+      listingQuestionAnswerIds(memberIds),
     ),
     changedAttendeeIds: changedAnswersPart(attendeeIds),
     lineAnswerMap: lineAnswersPart(
       attendeeIds,
       memberIds,
-      groupFreeTextQuestionIds(memberIds, LINE_ANSWER_LEVELS),
+      listingFreeTextQuestionIds(memberIds, LINE_ANSWER_LEVELS),
       key,
     ),
     textAnswerMap: textAnswersPart(
       attendeeIds,
       key,
-      groupFreeTextQuestionIds(memberIds, BOOKING_ANSWER_LEVELS),
+      listingFreeTextQuestionIds(memberIds, BOOKING_ANSWER_LEVELS),
     ),
   };
 };

@@ -14,18 +14,14 @@ import { minBy } from "@std/collections/min-by";
 import {
   type OverlappingBooking,
   overlappingBookingsPart,
+  overlappingIdQueries,
 } from "#db/attendees/overlap.ts";
 import { attendeeNamesPart } from "#db/attendees/queries.ts";
 import type { DayRange } from "#db/capacity.ts";
-import {
-  combinePageParts,
-  knownPart,
-  projectPart,
-  readPage,
-} from "#db/fill-together.ts";
+import { combinePageParts, knownPart } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { requiredMapValue, unique } from "#fp";
+import { requiredMapValue } from "#fp";
 import {
   type AttendeeLogisticsTabData,
   attendeeLogisticsPart,
@@ -98,48 +94,39 @@ const intervalBounds = (intervals: DayRange[]) => {
  * bounded to the whole booked span, then filtered to the actual windows. An
  * attendee booked only in a gap between this attendee's bookings never
  * appears. */
-const otherAttendeesPart = (entity: LoadedAttendee) => {
+const otherAttendeesPart = (entity: LoadedAttendee, privateKey: CryptoKey) => {
   const intervals = bookedIntervals(entity);
   if (!intervals.length)
     return knownPart<AttendeeLogisticsTabData["others"]>([]);
   const { start, end } = intervalBounds(intervals);
-  return projectPart(
-    overlappingBookingsPart(entity.attendee.id, start, end),
-    (bookings) =>
-      nameOverlaps(
-        entity,
-        bookings.filter((row) => overlapsAnyInterval(intervals, row)),
+  const id = entity.attendee.id;
+  const ids = overlappingIdQueries(id, start, end);
+  return combinePageParts(
+    {
+      attendeeNames: attendeeNamesPart(ids.attendees, () =>
+        Promise.resolve(privateKey),
       ),
+      listingNames: namesByIdsPart(tables.listings, ids.listings),
+      rows: overlappingBookingsPart(id, start, end),
+    },
+    ({ attendeeNames, listingNames, rows }) =>
+      rows
+        .filter((row: OverlappingBooking) =>
+          overlapsAnyInterval(intervals, row),
+        )
+        .map((row: OverlappingBooking) => ({
+          attendeeId: row.attendee_id,
+          endAt: row.end_at,
+          endTime: row.end_time,
+          listingName:
+            entity.bookedListings.get(row.listing_id)?.name ??
+            requiredMapValue(listingNames, row.listing_id),
+          name: requiredMapValue(attendeeNames, row.attendee_id),
+          quantity: row.quantity,
+          startAt: row.start_at,
+          startTime: row.start_time,
+        })),
   );
-};
-
-const nameOverlaps = async (
-  entity: LoadedAttendee,
-  rows: OverlappingBooking[],
-) => {
-  if (!rows.length) return [];
-  const missing = unique(rows.map((row) => row.listing_id)).filter(
-    (id) => !entity.bookedListings.has(id),
-  );
-  const { names, extraListings } = await readPage({
-    extraListings: namesByIdsPart(tables.listings, missing),
-    names: attendeeNamesPart(
-      unique(rows.map((row) => row.attendee_id)),
-      requireRequestPrivateKey,
-    ),
-  });
-  return rows.map((row: OverlappingBooking) => ({
-    attendeeId: row.attendee_id,
-    endAt: row.end_at,
-    endTime: row.end_time,
-    listingName:
-      entity.bookedListings.get(row.listing_id)?.name ??
-      requiredMapValue(extraListings, row.listing_id),
-    name: requiredMapValue(names, row.attendee_id),
-    quantity: row.quantity,
-    startAt: row.start_at,
-    startTime: row.start_time,
-  }));
 };
 
 const logisticsTabPart = async (
@@ -148,11 +135,14 @@ const logisticsTabPart = async (
   errors: LogisticsFormErrors,
   form?: FormParams,
 ) => {
-  const lines = await storedFormLines(entity);
+  const [lines, privateKey] = await Promise.all([
+    storedFormLines(entity),
+    requireRequestPrivateKey(),
+  ]);
   return combinePageParts(
     {
       logistics: attendeeLogisticsPart(lines, entity.attendee),
-      others: otherAttendeesPart(entity),
+      others: otherAttendeesPart(entity, privateKey),
       reservations: customerReservationsPart(entity),
     },
     ({ logistics, others, reservations }): AttendeeLogisticsTabData => ({

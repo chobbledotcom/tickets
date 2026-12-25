@@ -20,6 +20,7 @@ import {
 import {
   combinePageParts,
   knownPart,
+  type PagePart,
   readPage,
   readPart,
 } from "#db/fill-together.ts";
@@ -373,56 +374,85 @@ const storedFormPart = (
   );
 };
 
+export const buildTemplateDataWithExtra = async <Extra>({
+  paths,
+  parsed,
+  stored,
+  opts,
+  extra,
+}: {
+  paths: PackagePath[];
+  parsed: ParsedAttendeeForm;
+  stored: StoredForm | null;
+  opts: BuildTemplateDataOpts;
+  extra: PagePart<Extra>;
+}): Promise<{ data: AttendeeFormTemplateData; extra: Extra }> => {
+  const attendee = stored?.attendee ?? null;
+  const options = templateOptions(opts);
+  const [
+    { extra: extraValue, logistics, order, statuses, warnings },
+    parentNamesById,
+  ] = await Promise.all([
+    readPage({
+      extra,
+      logistics: attendeeLogisticsPart(parsed.lines, attendee),
+      order: stored ? storedFormPart(stored, parsed, opts) : knownPart(null),
+      statuses: attendeeStatusesPart,
+      warnings: bookingWarningsPart(parsed, attendee?.id),
+    }),
+    parentNames(parsed.lines),
+    addPageImageUrls(options.questions.map((question) => question.text)),
+  ]);
+  return {
+    data: {
+      ...options,
+      attendee,
+      balanceNotice: order
+        ? attendeeBalanceNotice(
+            statuses.find((status) => status.id === parsed.statusId) ?? null,
+            order.remainingBalance,
+            order.fullPrice,
+            order.depositPaid,
+          )
+        : null,
+      currency: settingsRead.currency,
+      // The shared date range only affects daily listings. The form's rendered
+      // lines cover every active listing plus any inactive one this attendee
+      // already books. A daily line here is exactly when the dates matter.
+      hasDailyListings: parsed.lines.some(
+        (l) => l.listing?.listingType === "daily",
+      ),
+      holdsLineAnswers: order?.holdsLineAnswers ?? false,
+      lineAnswerFields: order?.lineAnswerFields ?? [],
+      lineWarnings: warnings.byListing,
+      logistics,
+      mode: stored ? "edit" : "create",
+      packageNamesById: new Map(
+        paths.map((path) => [path.groupId, path.packageName]),
+      ),
+      parentNamesById,
+      parsed,
+      statuses,
+      taxPolicy: settingsRead.tax,
+      ...(order ? { taxPreview: order.taxPreview } : {}),
+      topWarnings: warnings.top,
+    },
+    extra: extraValue,
+  };
+};
+
 export const buildTemplateData = async (
   paths: PackagePath[],
   parsed: ParsedAttendeeForm,
   stored: StoredForm | null,
   opts: BuildTemplateDataOpts = {},
-): Promise<AttendeeFormTemplateData> => {
-  const attendee = stored?.attendee ?? null;
-  const options = templateOptions(opts);
-  const [{ logistics, order, statuses, warnings }, parentNamesById] =
-    await Promise.all([
-      readPage({
-        logistics: attendeeLogisticsPart(parsed.lines, attendee),
-        order: stored ? storedFormPart(stored, parsed, opts) : knownPart(null),
-        statuses: attendeeStatusesPart,
-        warnings: bookingWarningsPart(parsed, attendee?.id),
-      }),
-      parentNames(parsed.lines),
-      addPageImageUrls(options.questions.map((question) => question.text)),
-    ]);
-  return {
-    ...options,
-    attendee,
-    balanceNotice: order
-      ? attendeeBalanceNotice(
-          statuses.find((status) => status.id === parsed.statusId) ?? null,
-          order.remainingBalance,
-          order.fullPrice,
-          order.depositPaid,
-        )
-      : null,
-    currency: settingsRead.currency,
-    // The shared date range only affects daily listings. The form's rendered
-    // lines cover every active listing plus any inactive one this attendee
-    // already books. A daily line here is exactly when the dates matter.
-    hasDailyListings: parsed.lines.some(
-      (l) => l.listing?.listingType === "daily",
-    ),
-    holdsLineAnswers: order?.holdsLineAnswers ?? false,
-    lineAnswerFields: order?.lineAnswerFields ?? [],
-    lineWarnings: warnings.byListing,
-    logistics,
-    mode: stored ? "edit" : "create",
-    packageNamesById: new Map(
-      paths.map((path) => [path.groupId, path.packageName]),
-    ),
-    parentNamesById,
-    parsed,
-    statuses,
-    taxPolicy: settingsRead.tax,
-    ...(order ? { taxPreview: order.taxPreview } : {}),
-    topWarnings: warnings.top,
-  };
-};
+): Promise<AttendeeFormTemplateData> =>
+  (
+    await buildTemplateDataWithExtra({
+      extra: knownPart(undefined),
+      opts,
+      parsed,
+      paths,
+      stored,
+    })
+  ).data;

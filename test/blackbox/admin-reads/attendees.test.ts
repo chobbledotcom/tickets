@@ -62,7 +62,7 @@ describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
     await check("/admin/attendees/new", 3, "Party Pack", "Disco A", "Disco B");
     const html = await check(
       `/admin/attendees/${id}/edit`,
-      4,
+      3,
       "Party Pack",
       "Rory West",
       `${field}_at`,
@@ -129,33 +129,33 @@ describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
 
   it("keeps all page rows in one batch per stage and limits the group result", async () => {
     const { api, check, group, night } = await adminReadShop();
-    await check("/admin/attendees", 4, "Amy Visitor", "Day ticket");
+    await check("/admin/attendees", 3, "Amy Visitor", "Day ticket");
     await addBooking(api, night, {
       email: "buyer2@example.com",
       name: "Evening Buyer",
     });
     await check(
       "/admin/attendees",
-      4,
+      3,
       "Amy Visitor",
       "Evening Buyer",
       "Night ticket",
     );
     await check(
       "/admin/attendees?group=9999",
-      4,
+      3,
       "Amy Visitor",
       "Evening Buyer",
     );
     const groupPage = await check(
       `/admin/attendees?group=${group}`,
-      4,
+      3,
       "Amy Visitor",
     );
     expect(groupPage).not.toContain("Evening Buyer");
     const csv = await check(
       `/admin/attendees/csv?group=${group}`,
-      4,
+      3,
       "Amy Visitor",
       "Day ticket",
     );

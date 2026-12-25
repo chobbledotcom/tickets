@@ -6,23 +6,25 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { BROWSING_FIELDS, getAttendeesPage } from "#db/attendees/queries.ts";
-import { ATTENDEE_FIELDS } from "#db/attendees/select.ts";
-import { getActiveHolidays, holidayRowsRead } from "#db/holidays.ts";
 import {
-  type AttendeeBrowserListing,
-  attendeeBrowserListingsPart,
-  readListingAndGroupChoices,
-} from "#db/listings/catalog.ts";
+  attendeesPagePart,
+  BROWSING_FIELDS,
+  getAttendeesPage,
+} from "#db/attendees/queries.ts";
+import { ATTENDEE_FIELDS } from "#db/attendees/select.ts";
+import { readPage } from "#db/fill-together.ts";
+import { groupListingIdsQuery } from "#db/groups/table.ts";
+import { activeHolidaysPart } from "#db/holidays.ts";
+import type { AttendeeBrowserListing } from "#db/listings/catalog.ts";
+import { loadCatalogPair } from "#db/name-registry.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { fieldById, filter } from "#fp";
+import { fieldById } from "#fp";
 import { csvResponse } from "#routes/admin/actions.ts";
 import { loadAttendeeListDetails } from "#routes/admin/attendee-warnings.ts";
 import {
   generateCalendarCsv,
   toCalendarAttendees,
 } from "#routes/admin/calendar-csv.ts";
-import { withGroupMembers } from "#routes/admin/group-filter.ts";
 import { withPageData } from "#routes/admin/page-route.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { htmlResponse } from "#routes/response.ts";
@@ -37,14 +39,10 @@ import {
 import { groupAttendeeRows } from "#shared/attendee-table-rows.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { groupScopeOptions } from "#shared/ledger-scope.ts";
-import {
-  intersectListingIds,
-  type ListingFilter,
-  listingCategory,
-} from "#shared/listing-filter.ts";
+import { type ListingFilter, listingCategory } from "#shared/listing-filter.ts";
 import { readAllPages } from "#shared/paged-read.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
+import { sortListings } from "#shared/sort-listings.ts";
 import { adminAttendeesListPage } from "#templates/admin/attendees-list.tsx";
 import type { Attendee, NamedRecord } from "#types";
 
@@ -66,22 +64,7 @@ const browserListSetup = (
   withTypes: true,
 });
 
-/** `null` allows every listing. An empty array (a type with no listings)
- *  shows nothing. A chosen group narrows whatever those choices keep to the
- *  group's member listings. One listing outside the group answers the empty
- *  state, and an empty group shows nothing. */
 const resolveListingIds = (
-  listingId: number | null,
-  type: ListingFilter,
-  listings: AttendeeBrowserListing[],
-  memberIds: ReadonlySet<number> | null,
-): number[] | null =>
-  intersectListingIds(
-    resolveListingOrTypeIds(listingId, type, listings),
-    memberIds,
-  );
-
-const resolveListingOrTypeIds = (
   listingId: number | null,
   type: ListingFilter,
   listings: AttendeeBrowserListing[],
@@ -95,6 +78,7 @@ type BrowserList = {
   setup: AttendeeListSetup<AttendeeSort, AttendeeBrowserListing>;
   state: AttendeeListState<AttendeeSort>;
   listingIds: number[] | null;
+  listingIdsQuery: ReturnType<typeof groupListingIdsQuery> | undefined;
 };
 
 /** The start that the Customers page and its CSV export share. */
@@ -105,24 +89,18 @@ const withBrowserList = (
 ): Promise<Response> =>
   withPageData(pattern, async (_session, request) => {
     const params = new URL(request.url).searchParams;
-    const { listings, groups } = await withGroupMembers(params, (links) =>
-      readListingAndGroupChoices(
-        attendeeBrowserListingsPart(),
-        // Only the HTML table sorts each buyer's bookings by date.
-        pattern === "/admin/attendees" ? [holidayRowsRead, ...links] : links,
-      ),
+    const [listings, allGroups] = await loadCatalogPair();
+    const groups = new Map(
+      allGroups.map(({ id, name }) => [id, name] as const),
     );
     const setup = browserListSetup(listings, groupScopeOptions(groups));
     const state = readAttendeeListState(setup, params);
-    const memberIds =
-      state.groupId === null ? null : await groupMemberIds(state.groupId);
     return {
-      listingIds: resolveListingIds(
-        state.listingId,
-        state.type,
-        listings,
-        memberIds,
-      ),
+      listingIds: resolveListingIds(state.listingId, state.type, listings),
+      listingIdsQuery:
+        state.groupId === null
+          ? undefined
+          : groupListingIdsQuery(state.groupId),
       setup,
       state,
     };
@@ -135,16 +113,20 @@ export const handleAttendeesListGet: TypedRouteHandler<
   withBrowserList(
     "/admin/attendees",
     request,
-    async (session, { setup, state, listingIds }) => {
-      const [privateKey, holidays] = await Promise.all([
-        requireRequestPrivateKey(),
-        getActiveHolidays(),
-      ]);
-      const { rows, hasNext } = await getAttendeesPage({
-        fields: BROWSING_FIELDS,
-        listingIds,
-        page: state.page,
-        sort: state.sort,
+    async (session, { setup, state, listingIds, listingIdsQuery }) => {
+      const privateKey = await requireRequestPrivateKey();
+      const {
+        holidays,
+        page: { rows, hasNext },
+      } = await readPage({
+        holidays: activeHolidaysPart(),
+        page: attendeesPagePart({
+          fields: BROWSING_FIELDS,
+          listingIds,
+          listingIdsSubquery: listingIdsQuery,
+          page: state.page,
+          sort: state.sort,
+        }),
       });
       const decrypted = await decryptAttendees(rows, privateKey);
       // One row per attendee, its listings in the same display order as the
@@ -187,11 +169,14 @@ const MAX_EXPORT_PAGES = 10_000;
 
 const allAttendeeBookings = (
   listingIds: number[] | null,
+  listingIdsQuery?: ReturnType<typeof groupListingIdsQuery>,
 ): Promise<Attendee[]> =>
   readAllPages(MAX_EXPORT_PAGES, (page) =>
     getAttendeesPage({
       fields: ATTENDEE_FIELDS,
       listingIds,
+      listingIdsSubquery: listingIdsQuery,
+      narrowToListingFilter: true,
       page,
       sort: "newest",
     }),
@@ -206,16 +191,9 @@ export const handleAttendeesCsvExport: TypedRouteHandler<
   withBrowserList(
     "/admin/attendees/csv",
     request,
-    async (_session, { setup, listingIds }) => {
+    async (_session, { setup, listingIds, listingIdsQuery }) => {
       const privateKey = await requireRequestPrivateKey();
-      const raw = await allAttendeeBookings(listingIds);
-      // Keep one CSV row per booking on the FILTERED listings only. The page
-      // query returns a matched attendee's other listings too (for the grouped
-      // table), which the export must not include.
-      const inFilter = listingIds && new Set(listingIds);
-      const bookings = inFilter
-        ? filter((a: Attendee) => inFilter.has(a.listing_id))(raw)
-        : raw;
+      const bookings = await allAttendeeBookings(listingIds, listingIdsQuery);
       const attendees = await decryptAttendees(bookings, privateKey);
       const csv = generateCalendarCsv(
         toCalendarAttendees(attendees, setup.listings),

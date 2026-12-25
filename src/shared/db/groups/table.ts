@@ -3,7 +3,7 @@
  * side, listing records read the other, so the table homes apart from both. */
 
 import { linkTableSide } from "#db/link-table.ts";
-import { among, type Condition } from "#db/select/expression.ts";
+import { among, type Condition, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
@@ -29,3 +29,9 @@ export const groupsAmong = (
   ids: readonly number[],
   also: (group: Node<"groups">) => Condition,
 ) => from(tables.groups).where((group) => [among(group.id, ids), also(group)]);
+
+/** The listing ids in one group, as the same-batch subquery attendee reads use. */
+export const groupListingIdsQuery = (groupId: number) =>
+  from(tables.group_listings)
+    .where((member) => equal(member.groupId, groupId))
+    .values((member) => member.listingId);

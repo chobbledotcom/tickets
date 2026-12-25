@@ -23,6 +23,7 @@ import {
   readPart,
 } from "#db/fill-together.ts";
 import { readRows } from "#db/read.ts";
+import type { ValuesStatement } from "#db/select/expression.ts";
 import {
   type RowsStatement,
   type SqlStatement,
@@ -122,17 +123,38 @@ const bookingScopedStatement =
 
 const bookingAttendees = bookingScopedStatement(ATTENDEE_FIELDS);
 
-/** Read daily-listing attendees whose booking overlaps one date. */
-export const dailyAttendeesPart = (date: string) => {
+const dailyAttendeesWhere = (date: string): AttendeeWhere => {
   const { startAt, endAt } = dateToRange(date);
-  // Servicing holds occupy dates too. `realLinesOnly` drops no-quantity rows.
-  const statement = bookingAttendees({
+  return {
     dailyRange: { after: startAt, before: endAt },
     kind: "attendee-or-servicing",
     realLinesOnly: true,
-  });
-  return pageRows(statement);
+  };
 };
+
+const attendeeColumnQuery = (
+  selection: SqlStatement,
+  where: AttendeeWhere,
+): ValuesStatement<number> =>
+  typedSql<ValuesStatement<number>>(
+    sql`SELECT ${selection}
+          FROM (${attendeeBatchStatement({ fields: [], where })}) AS matchingAttendee`,
+  );
+
+/** Read daily-listing attendees whose booking overlaps one date. */
+export const dailyAttendeesPart = (date: string) =>
+  pageRows(bookingAttendees(dailyAttendeesWhere(date)));
+
+export const dailyAttendeeQuery = (
+  date: string,
+  kind: "id" | "listingId",
+): ValuesStatement<number> =>
+  attendeeColumnQuery(
+    kind === "id"
+      ? sql`matchingAttendee.id`
+      : sql`DISTINCT matchingAttendee.listing_id`,
+    dailyAttendeesWhere(date),
+  );
 
 type ListingAttendeeKindScope = "attendees" | "attendees-and-servicing";
 
@@ -158,6 +180,18 @@ const attendeeKindFilter = (
     ? "attendee-or-servicing"
     : "attendee";
 
+const listingAttendeesWhere = (
+  listingIds: number[],
+  filter: boolean | ListingAttendeeFilter,
+): AttendeeWhere => {
+  const { activeOnly, kindScope } = listingAttendeeFilter(filter);
+  return {
+    kind: attendeeKindFilter(kindScope),
+    listingIds,
+    realLinesOnly: activeOnly,
+  };
+};
+
 /** Read raw attendees attached to any requested listing. */
 export const attendeesByListingIdsPart = (
   listingIds: number[],
@@ -165,17 +199,21 @@ export const attendeesByListingIdsPart = (
   order: AttendeeOrder = "created_desc",
 ) => {
   if (listingIds.length === 0) return knownPart<Attendee[]>([]);
-  const { activeOnly, kindScope } = listingAttendeeFilter(filter);
-  const statement = bookingAttendees(
-    {
-      kind: attendeeKindFilter(kindScope),
-      listingIds,
-      realLinesOnly: activeOnly,
-    },
-    order,
+  return pageRows(
+    bookingAttendees(listingAttendeesWhere(listingIds, filter), order),
   );
-  return pageRows(statement);
 };
+
+export const listingAttendeeIdsQuery = (
+  listingIds: number[],
+  filter: boolean | ListingAttendeeFilter = false,
+): ValuesStatement<number> =>
+  listingIds.length === 0
+    ? typedSql<ValuesStatement<number>>(sql`SELECT NULL WHERE 0`)
+    : attendeeColumnQuery(
+        sql`matchingAttendee.id`,
+        listingAttendeesWhere(listingIds, filter),
+      );
 
 export const getAttendeesByListingIds = (
   ...args: Parameters<typeof attendeesByListingIdsPart>
