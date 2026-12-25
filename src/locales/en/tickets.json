@@ -46,6 +46,7 @@
   "public.ticket.cart_no_shared_date": "{names} do not share an available date. Order them separately.",
   "public.ticket.cart_no_shared_length": "{names} do not share a length. Order them separately.",
   "public.ticket.number_of_tickets": "Quantity",
+  "public.ticket.choose_quantity_again": "That quantity is not available. Choose another quantity.",
   "public.ticket.number_of_months": "Number of months",
   "public.ticket.choose_option": "Choose an option for {name}",
   "public.ticket.choose_total": "Choose add-ons to match your quantity.",

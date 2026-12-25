@@ -3,7 +3,10 @@ import { describe, it } from "@std/testing/bdd";
 import { bookingError } from "#booking/form.ts";
 import { handleRequest } from "#routes";
 import { expectBothReservedAtTwoAndOne } from "#test/integration/server/public/_shared-multi.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  followRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
@@ -168,6 +171,30 @@ describeWithEnv(
           { count: 1, listingId: listing1.id },
           { count: 0, listingId: listing2.id },
         ]);
+      });
+
+      it("asks for a new choice when only one ticket remains", async () => {
+        const listing = await createTestListing({
+          maxAttendees: 1,
+          maxQuantity: 5,
+          name: "Post Single Remaining",
+        });
+        const response = await submitMultiTicketForm([listing.slug], {
+          email: "john@example.com",
+          name: "John Doe",
+          [`quantity${listing.id}`]: "3",
+        });
+        expectFlash(response, bookingError.maximum(listing.name, 1), false);
+        const followed = await followRedirectWithFlash(response, handleRequest);
+        const html = await followed.text();
+        expect(html).toContain(
+          `<select name="quantity${listing.id}" required>`,
+        );
+        expect(html).toContain(
+          '<option value="" selected>That quantity is not available. Choose another quantity.</option>',
+        );
+        expect(html).not.toContain('<option value="1" selected>');
+        await expectAttendeeCounts([{ count: 0, listingId: listing.id }]);
       });
 
       it("refuses a quantity above max purchasable and books nothing", async () => {

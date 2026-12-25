@@ -33,6 +33,7 @@ import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { questionFieldset } from "#templates/components/question-text.tsx";
 import {
+  answerCount,
   restoredChildQty,
   restoredPackageQuantity,
   restoredQuantity,
@@ -99,11 +100,13 @@ const ownSelected = (
 ): number =>
   page.hideQuantity
     ? Math.min(1, info.maxPurchasable)
-    : restoredQuantity(
-        info.listing.id,
-        page.prefill?.listings.get(info.listing.id),
-        most,
-        info.listing.minQuantity,
+    : answerCount(
+        restoredQuantity(
+          info.listing.id,
+          page.prefill?.listings.get(info.listing.id),
+          most,
+          info.listing.minQuantity,
+        ),
       );
 
 /** The slot, cap and opening count of one top-level node. */
@@ -124,10 +127,12 @@ const topLevelLine = (node: BookingNode, page: TopLevelPage): LineShape => {
       fixed === null
         ? ownSelected(info, most, page)
         : fixed.qty *
-          restoredPackageQuantity(
-            fixed.pkg.groupId,
-            fixed.limit,
-            packageBundleMinimum(fixed.pkg.quantities, page.minimumById),
+          answerCount(
+            restoredPackageQuantity(
+              fixed.pkg.groupId,
+              fixed.limit,
+              packageBundleMinimum(fixed.pkg.quantities, page.minimumById),
+            ),
           ),
     source:
       fixed === null
@@ -167,7 +172,7 @@ const childLines = (
     selected:
       sole === listing.id || parentTickets === 0
         ? parentTickets
-        : restoredChildQty(parentId, listing.id, cap),
+        : answerCount(restoredChildQty(parentId, listing.id, cap)),
     source: `c:${parentId}:${listing.id}`,
   }));
 };

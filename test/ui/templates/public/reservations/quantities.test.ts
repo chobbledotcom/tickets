@@ -1,8 +1,10 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  answerCount,
   monthLabelsForListing,
   quantityOptions,
+  quantitySelect,
   restoredChildQty,
   restoredPackageQuantity,
   restoredQuantity,
@@ -117,6 +119,17 @@ describe("quantityOptions", () => {
   });
 });
 
+describe("quantitySelect and answerCount", () => {
+  it("renders a required prompt when a fresh choice is needed", () => {
+    const html = quantitySelect("quantity1", 2, { keepAnswers: 2 });
+    expect(html).toBe(
+      '<select name="quantity1" required><option value="" selected>That quantity is not available. Choose another quantity.</option><option value="0">0</option><option value="1">1</option><option value="2">2</option></select>',
+    );
+    expect(answerCount({ keepAnswers: 2 })).toBe(2);
+    expect(answerCount(1)).toBe(1);
+  });
+});
+
 describe("restoredPackageQuantity", () => {
   it("offers one package while some room is left", () => {
     expect(restoredPackageQuantity(7, 5)).toBe(1);
@@ -146,13 +159,14 @@ describe("restoredPackageQuantity", () => {
     );
   });
 
-  it("snaps a stale count below the raised floor to zero", async () => {
-    // The buyer submitted one before the owner raised the floor to three, so
-    // the select no longer offers it — the re-render selects none rather
-    // than a count the fold would refuse.
-    await withSubmittedValues({ packageQuantity7: "1" }, () =>
-      expect(restoredPackageQuantity(7, 5, 3)).toBe(0),
-    );
+  it("requires a new choice when the floor rose or the limit fell", async () => {
+    for (const packageQuantity7 of ["1", "6"]) {
+      await withSubmittedValues({ packageQuantity7 }, () =>
+        expect(restoredPackageQuantity(7, 5, 3)).toEqual({
+          keepAnswers: Math.min(Number(packageQuantity7), 5),
+        }),
+      );
+    }
   });
 });
 
@@ -178,12 +192,15 @@ describe("restoredQuantity", () => {
     ).toBe(5);
   });
 
-  it("clamps a too-large submitted count", async () => {
+  it("never substitutes a smaller count for a submitted or signed quantity", async () => {
     expect(
       await withSubmittedValues({ quantity1: "30" }, () =>
         restoredQuantity(1, undefined, 10, 1),
       ),
-    ).toBe(10);
+    ).toEqual({ keepAnswers: 10 });
+    expect(
+      restoredQuantity(1, { exactQuantity: true, quantity: 30 }, 10, 1),
+    ).toEqual({ keepAnswers: 0 });
   });
 
   it("keeps zero for a non-numeric submitted count", async () => {
@@ -216,11 +233,11 @@ describe("restoredChildQty", () => {
     expect(restoredChildQty(7, 10, 5)).toBe(0);
   });
 
-  it("restores a submitted child count, clamped high", async () => {
+  it("asks for a new choice if the child now has fewer places", async () => {
     expect(
       await withSubmittedValues({ childQty7_10: "3" }, () =>
         restoredChildQty(7, 10, 2),
       ),
-    ).toBe(2);
+    ).toEqual({ keepAnswers: 2 });
   });
 });
