@@ -6,6 +6,7 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
+import type { BlindIndex } from "#crypto/sealed.ts";
 import {
   indexedWrites,
   saveWritePair,
@@ -127,6 +128,14 @@ export const categoryLinksPart = (enabled: boolean) =>
 
 /** Read one category by its public slug. */
 export const getCategoryBySlug = byHashedKey(categories);
+
+/** One category row by its hashed slug, for a shared page batch. */
+export const categoryBySlugIndexPart = (slugIndex: BlindIndex) =>
+  projectPageRows(
+    from(tables.categories).where({ slugIndex }).everyColumn(),
+    ([row]) => row ?? null,
+    categories.needsPrimary,
+  );
 
 /** Whether a category slug is already in use. */
 export const isCategorySlugTaken = async (slug: string): Promise<boolean> =>

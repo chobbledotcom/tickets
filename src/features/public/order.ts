@@ -74,12 +74,15 @@ const loadOrderPools = async (
     1,
     ...options.flatMap((option) => [...option.spanDaysByListingId.values()]),
   );
-  const snapshot = await loadCapacitySnapshot(
-    involved,
-    date,
-    widestSpanDays,
-    catalog.groups,
-  );
+  const snapshot =
+    date !== null && catalog.dateSnapshot
+      ? catalog.dateSnapshot
+      : await loadCapacitySnapshot(
+          involved,
+          date,
+          widestSpanDays,
+          catalog.groups,
+        );
   const dateless = involved.filter(
     (listing) => !judgedByDay(listing, snapshot),
   );
@@ -238,6 +241,17 @@ const orderAvailability = (evaluation: OrderEvaluation) =>
     ),
   });
 
+const loadCatalogFor = (
+  gallery: boolean,
+  date: string | null,
+  selectedKeys: readonly string[],
+): Promise<OrderCatalog> =>
+  loadOrderCatalog({
+    date,
+    gallery: gallery && selectedKeys.length === 0,
+    ...(gallery && selectedKeys.length > 0 ? { preloadDate: null } : {}),
+  });
+
 /** The redirect uses the card limits, not the full availability ledger. */
 const orderHandler =
   (surface: "gallery" | "availability") =>
@@ -248,10 +262,7 @@ const orderHandler =
     const date = selectedStartDate(params) || null;
     const selectedKeys = orderedSelectionKeys(params);
     const gallery = surface === "gallery";
-    const catalog = await loadOrderCatalog({
-      date,
-      gallery: gallery && selectedKeys.length === 0,
-    });
+    const catalog = await loadCatalogFor(gallery, date, selectedKeys);
     if (gallery && selectedKeys.length) {
       const url = bookingUrlFor(catalog, selectedKeys, date);
       if (url !== null) return redirectResponse(url);

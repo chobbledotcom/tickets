@@ -337,6 +337,22 @@ describeWithEnv(
       expect(soldOut).toEqual(new Set());
     });
 
+    it("falls back when a preloaded snapshot is shorter than the widest span", async () => {
+      const listing = await createDailyTestListing({ durationDays: 3 });
+      const date = (await bookableStartDates(listing.id))[0]!;
+      const short = {
+        bookedByDay: new Map<number, Map<string, number>>(),
+        datelessGroupRemaining: new Map<number, number>(),
+        days: [date],
+        groupByDay: new Map<number, Map<string, number>>(),
+        membership: new Map<number, number[]>(),
+      };
+
+      expect(
+        await loadDailyDateAvailability([listing], date, [], undefined, short),
+      ).toEqual(new Set());
+    });
+
     it("a fully booked daily member makes only its package sold out", async () => {
       await enablePublicSite();
       const { member } = await makePackage(0);

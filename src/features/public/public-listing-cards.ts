@@ -5,11 +5,12 @@
  */
 
 import type { GroupCapacityInfo } from "#booking/package-cap.ts";
+import type { CapacitySnapshot } from "#db/attendees/capacity/snapshot.ts";
 import { listingAttributes } from "#db/attributes.ts";
 import { combinePageParts } from "#db/fill-together.ts";
 import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { partition } from "#fp";
+import { identity, partition } from "#fp";
 import {
   groupSortKey,
   listingSortKey,
@@ -39,19 +40,17 @@ import { publicMenu } from "./site-nav.ts";
  *  Present whenever daily cards are on the page so the form renders and
  *  invites a date. */
 const loadPublicDateFilter = async (
-  request: Request,
+  requestedDate: string | null,
   listings: readonly ListingWithCount[],
   holidays: readonly Holiday[],
   publicGroups: readonly GroupWithMembers[],
   capacity: GroupCapacityInfo,
+  preloaded?: CapacitySnapshot,
 ): Promise<{
   dateFilter: DailyDateFilter | null;
   requestedDate: string | null;
   unavailableOnDate: ReadonlySet<number>;
 }> => {
-  const requestedDate = parseIsoDateParam(
-    new URL(request.url).searchParams.get(CATALOG_DATE_FIELD),
-  );
   const dailyListings = listings.filter((e) => e.listingType === "daily");
   const unavailableOnDate =
     requestedDate === null
@@ -68,6 +67,7 @@ const loadPublicDateFilter = async (
           requestedDate,
           holidays,
           capacity,
+          preloaded,
         );
   const dateFilter =
     dailyListings.length > 0
@@ -79,12 +79,15 @@ const loadPublicDateFilter = async (
 /** The listings page and category pages show the same capacity, dates and images. */
 export const loadCatalogPageCards = async (
   request: Request,
-  catalog: Promise<CatalogRows>,
+  catalog: CatalogRows | Promise<CatalogRows>,
   intro: string | null,
   activeCategoryId?: number,
 ) => {
   const contents = await catalog;
   const rows = contents.listings;
+  const requestedDate = parseIsoDateParam(
+    new URL(request.url).searchParams.get(CATALOG_DATE_FIELD),
+  );
   const details = combinePageParts(
     {
       attributesByListing: listingAttributes(rows.map((row) => row.id)),
@@ -94,14 +97,15 @@ export const loadCatalogPageCards = async (
         activeCategoryId === undefined ? {} : { activeCategoryId },
       ),
     },
-    (values) => values,
+    identity,
   );
   const {
     capacity,
     classification,
+    dateSnapshot,
     groups: publicGroups,
     details: { attributesByListing, holidays, nav },
-  } = await loadCatalog(contents, details);
+  } = await loadCatalog(contents, details, "displayed", requestedDate);
   const { nonStandaloneChildIds, addOnChildIds } = classification;
   const listings = applyParentSoldOut(
     capacity.ticketsFor(rows),
@@ -110,7 +114,14 @@ export const loadCatalogPageCards = async (
   const groups = publicGroups.map(({ group }) => group);
   const galleryView = settingsRead.listingMode === "image";
   const [dates, images] = await Promise.all([
-    loadPublicDateFilter(request, rows, holidays, publicGroups, capacity),
+    loadPublicDateFilter(
+      requestedDate,
+      rows,
+      holidays,
+      publicGroups,
+      capacity,
+      dateSnapshot,
+    ),
     loadGroupCardImages(galleryView, groups),
     addCatalogPageImageUrls(rows, groups, intro),
   ]);

@@ -17,6 +17,7 @@ import {
   type GroupCapacityInfo,
   groupCapacityInfo,
 } from "#booking/package-cap.ts";
+import type { CapacitySnapshot } from "#db/attendees/capacity/snapshot.ts";
 import { packageMemberMaps } from "#db/groups/statements.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { requiredMapValue } from "#fp";
@@ -27,7 +28,7 @@ import {
   packageOption,
 } from "#shared/order/options.ts";
 import type { Group, ListingWithCount } from "#types";
-import { loadPackageCatalog } from "./catalog.ts";
+import { type CatalogRequest, loadPackageCatalog } from "./catalog.ts";
 import { allChildListings } from "./child-listings.ts";
 import { selectableCards } from "./discovery.ts";
 import { distinctListings } from "./ticket-listings.ts";
@@ -46,6 +47,7 @@ type OrderPackage = {
  * themselves are judged per request (their demand depends on the chosen
  * date) — see {@link judgeOrderOptions}. */
 export type OrderCatalog = {
+  dateSnapshot?: CapacitySnapshot;
   gallery: Awaited<ReturnType<typeof loadPackageCatalog>>["gallery"];
   groups: GroupCapacityInfo;
   /** The children the options' folded demand draws from. */
@@ -131,13 +133,13 @@ export const judgeOrderOptions = (
  * packages with their members, and the children the options' demand folds.
  * Reads are flat in the catalog's size: one hydration covers every parent's
  * children, and judging adds no reads. */
-export const loadOrderCatalog = async (request: {
-  gallery: boolean;
-  date: string | null;
-}): Promise<OrderCatalog> => {
+export const loadOrderCatalog = async (
+  request: CatalogRequest,
+): Promise<OrderCatalog> => {
   const catalog = await loadPackageCatalog(request);
   const {
     capacity,
+    dateSnapshot,
     gallery,
     holidays,
     orderRemaining,
@@ -174,6 +176,7 @@ export const loadOrderCatalog = async (request: {
   return {
     childListings: allChildListings(childrenByParentId),
     childrenByParentId,
+    ...(dateSnapshot ? { dateSnapshot } : {}),
     gallery,
     groups: groupCapacityInfo(orderRemaining, capacity.groupIdsByListingId),
     holidays,

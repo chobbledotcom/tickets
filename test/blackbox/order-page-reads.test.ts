@@ -70,7 +70,7 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
       using visits = countVisits();
       await visits.check("/listings", 4, 4, names);
       await visits.check("/order", 4, 4, names);
-      await visits.check(`/category/${category.slug}`, 5, 5, names);
+      await visits.check(`/category/${category.slug}`, 4, 4, names);
     };
     await checkCards(["Morning show"]);
     await addCard("Afternoon show");
@@ -188,11 +188,11 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
         );
         expect(html.includes(link), path).toBe(!full);
       };
-      await cards("/listings", 7);
-      await cards(`/category/${category.slug}`, 6);
+      await cards("/listings", 5);
+      await cards(`/category/${category.slug}`, 5);
       const gallery = await expectWarmPage(
         `/order?start_date=${start}`,
-        7,
+        5,
         stay.name,
         short.name,
       );
@@ -268,7 +268,7 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
       restore();
     }
     await assertPublicHtml(
-      "/order?select_999999=1",
+      `/order?select_999999=1&start_date=${date}`,
       "Day hire",
       'href="/listings"',
     );
