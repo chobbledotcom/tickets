@@ -211,7 +211,6 @@ export const reviewLoss = withLossPreview(({ signed, target }) =>
 export type LossOrderView = BookingPeriod & {
   readonly attendeeId: number;
   readonly attendeeName: string;
-  readonly id: number;
   readonly listingName: string;
   readonly quantity: number;
   readonly status: LossAllocationRow["status"];
@@ -219,7 +218,7 @@ export type LossOrderView = BookingPeriod & {
 
 export type LossPagePreview = Omit<
   Exclude<Awaited<ReturnType<typeof reviewLoss>>, "refused">,
-  "affectedOrders" | "pastOrders" | "undatedOrders"
+  "affectedOrders" | "pastOrders" | "stockItemId" | "undatedOrders"
 > & {
   readonly affectedOrders: readonly LossOrderView[];
   readonly bookingId: number;
@@ -261,15 +260,15 @@ export const reviewLossForPage = (
           attendeeName: requiredMapValue(names, attendeeId),
           date,
           endAt,
-          id,
           listingName,
           quantity,
           startAt,
           status,
         };
       });
+    const { stockItemId: _stockItemId, ...preview } = toPreview(target, signed);
     return {
-      ...toPreview(target, signed),
+      ...preview,
       affectedOrders: hydrate(impact.affectedOrders),
       bookingId,
       itemName: target.itemName,

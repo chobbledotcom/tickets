@@ -56,7 +56,6 @@ describe("lossReview", () => {
           reservationId: 1,
           revision: 1,
           sku: "CBL-1",
-          stockItemId: 1,
           trackingMode: "bulk",
           undatedOrders: [],
         },
