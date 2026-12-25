@@ -73,26 +73,22 @@ describeWithEnv(
       });
       const daily = await createDailyTestListing({ groupId: capped.id });
       const standard = await createTestListing({ groupId: capped.id });
+      const expected = {
+        allRemaining: new Map([[capped.id, 5]]),
+        ownRemaining: new Map([[standard.id, 5]]),
+        remaining: new Map([[capped.id, 5]]),
+        staticCap: new Map([[capped.id, 5]]),
+      };
       const withTotals = await getSharedGroupCapacities([standard, daily], {
         dailyChildren: [daily],
         includeDailyTotals: true,
       });
-      expect(withTotals).toEqual({
-        allRemaining: new Map([[capped.id, 5]]),
-        ownRemaining: new Map([[standard.id, 5]]),
-        remaining: new Map([[capped.id, 5]]),
-        staticCap: new Map([[capped.id, 5]]),
-      });
+      expect(withTotals).toEqual(expected);
       const withoutChildren = await getSharedGroupCapacities(
         [standard, daily],
         { dailyChildren: [], includeDailyTotals: false },
       );
-      expect(withoutChildren).toEqual({
-        allRemaining: new Map([[capped.id, 5]]),
-        ownRemaining: new Map([[standard.id, 5]]),
-        remaining: new Map([[capped.id, 5]]),
-        staticCap: new Map([[capped.id, 5]]),
-      });
+      expect(withoutChildren).toEqual(expected);
     });
 
     it("returns static caps only for capped groups", async () => {
