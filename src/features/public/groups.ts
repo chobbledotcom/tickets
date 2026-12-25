@@ -1,7 +1,8 @@
 /** Group ticket pages and the package groups in a cart. */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { knownPart, readPage } from "#db/fill-together.ts";
+import { datelessGroupRemainingForListingsPart } from "#db/attendees/capacity/groups.ts";
+import { readPage } from "#db/fill-together.ts";
 import type { PackagePrices } from "#db/groups/statements.ts";
 import {
   getGroupBySlugIndex,
@@ -49,7 +50,11 @@ const bookingGroups = async (selected: readonly Group[]) => {
 /** Child choices and group limits need the same set of listings. */
 export const primeBookingLinks = (listings: readonly ListingWithCount[]) => {
   const ids = listings.map((listing) => listing.id);
-  return readWithListingLinks(ids, ids, knownPart(undefined));
+  return readWithListingLinks(
+    ids,
+    ids,
+    datelessGroupRemainingForListingsPart(ids),
+  );
 };
 
 /** A direct package link requires a complete bundle that still fits. A regular
@@ -60,11 +65,12 @@ const loadActiveGroupListingsBySlug = async (slug: string) => {
   const { listingsFor, pricing } = await bookingGroups([group]);
   const listings = listingsFor(group);
   if (!listings.length) return null;
-  await primeBookingLinks(listings);
+  const groupRemaining = await primeBookingLinks(listings);
   const booking = await prepareBookingGroup(
     group,
     group.isPackage ? requiredMapValue(pricing, group.id) : null,
     listings,
+    groupRemaining,
   );
   if (
     booking.pricing &&

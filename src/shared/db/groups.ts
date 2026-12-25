@@ -90,6 +90,16 @@ export const groups = sluggedRowCache(tables.groups, () =>
   allRowsById(tables.groups),
 );
 
+/** All groups in id order for a public batch. */
+export const allGroupRowsPart = () =>
+  pageRows(
+    from(tables.groups).sortedBy("id").everyColumn(),
+    groups.needsPrimary,
+  );
+
+/** Store a complete fresh group read in the request cache. */
+export const primeGroupsCache = (rows: Group[]): void => groups.prime(rows);
+
 /** The values of a new group from the form input. */
 export const newGroupValues: (input: GroupInput) => NewRecord<"groups"> =
   newRecordOf(tables.groups, GROUP_FIELDS);

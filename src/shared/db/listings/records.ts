@@ -233,6 +233,20 @@ export const listingReadsNeedPrimary = () => listingsCache.needsPrimary();
 /** Clear the listing entity cache. */
 export const invalidateListingsCache = (): void => listingsCache.invalidate();
 
+/** All listings for a public batch, decoded the same way as the cache load. */
+export const allListingsPart = () =>
+  projectPageRows(
+    typedSql<RowsStatement<ListingRecordRow>>(
+      listingReader.statement({ order: "created_desc", where: {} }),
+    ),
+    (rows) => mapParallel(decryptListingWithCount)(rows),
+    listingReadsNeedPrimary,
+  );
+
+/** Store a complete fresh listing read in the request cache. */
+export const primeListingsCache = (rows: ListingWithCount[]): void =>
+  listingsCache.prime(rows);
+
 /** Read every listing with effective defaults and aggregate projections. */
 /* jscpd:ignore-start -- one-line entity cache facade */
 export const getAllListings = (): Promise<ListingWithCount[]> =>
