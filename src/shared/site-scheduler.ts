@@ -9,7 +9,11 @@ import {
   siteHostingAccess,
 } from "#shared/site-hosting.ts";
 
-type SiteSchedulerResult = Result<void>;
+export type SchedulerFault = {
+  code: "already_set" | "not_accepted" | "not_verified";
+};
+
+type SiteSchedulerResult = Result<void, string | SchedulerFault>;
 
 const getSite = async (siteId: number) => {
   const site = await findBuiltSiteByIdPrimary(siteId);
@@ -29,9 +33,9 @@ const verifyScheduledKey = async (
     });
     return result.status === 204 && result.text === ""
       ? okResult(undefined)
-      : errorResult("The child did not accept the scheduled task key.");
+      : errorResult<SchedulerFault>({ code: "not_accepted" });
   } catch {
-    return errorResult("The child could not verify the scheduled task key.");
+    return errorResult<SchedulerFault>({ code: "not_verified" });
   }
 };
 
@@ -49,11 +53,7 @@ export const provisionSiteScheduler = async (
     const listed = await provider.getSecretNames(access.hostingId);
     if (!listed.ok) return listed;
     if (listed.value.includes(SCHEDULED_TASK_KEY_ENV)) {
-      return {
-        error:
-          "The child already has a scheduled task key that this site cannot read.",
-        ok: false,
-      };
+      return errorResult<SchedulerFault>({ code: "already_set" });
     }
   }
   const key = await ensureBuiltSiteSchedulerKey(siteId);
