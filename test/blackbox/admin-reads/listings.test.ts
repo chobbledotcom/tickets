@@ -112,6 +112,19 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     expect((await app.get("/admin/listing/999999/duplicate")).status).toBe(404);
   });
 
+  it("reads the delete and deactivate confirmation pages in three and two calls", async () => {
+    const { check, day } = await adminReadShop();
+    const root = `/admin/listing/${day.id}`;
+    const remove = await check(`${root}/delete`, 3, "Delete: Day ticket");
+    expect(remove).toContain("Delete: Day ticket");
+    const deactivate = await check(
+      `${root}/deactivate`,
+      2,
+      "Deactivate: Day ticket",
+    );
+    expect(deactivate).toContain("Deactivate: Day ticket");
+  });
+
   it("opens Edit for an editor and never fetches contacts for a hidden tab or action", async () => {
     const { day } = await adminReadShop();
     const root = `/admin/listing/${day.id}`;
