@@ -24,9 +24,11 @@ import {
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { getAllCacheStats } from "#shared/cache-registry.ts";
+import { inputNamed } from "#test-utils/assertions.ts";
 import { setContactVisits } from "#test-utils/contact-preferences.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 const rowFor = (
   hash: string,
@@ -176,6 +178,26 @@ describeWithEnv("contact-preferences: visit counter", { db: true }, () => {
 });
 
 describeWithEnv("contact-preferences: erasure", { db: true }, () => {
+  it("erases an older long address without erasing its 250-character prefix", async () => {
+    const identifier = `${"a".repeat(64)}@${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(60)}.org`;
+    const target = await hashEmail(identifier);
+    const prefix = await hashEmail(identifier.slice(0, 250));
+    await setContactVisits(target, 1);
+    await setContactVisits(prefix, 1);
+
+    const page = await adminGet("/admin/privacy");
+    expect(inputNamed(await page.text(), "identifier")).not.toContain(
+      "maxlength",
+    );
+    await adminFormPost("/admin/privacy/erase", {
+      contactType: "email",
+      identifier,
+    });
+
+    expect(await preferenceRowExists(target)).toBe(false);
+    expect(await preferenceRowExists(prefix)).toBe(true);
+  });
+
   it("forgetContact deletes only the targeted hash", async () => {
     const target = await hashEmail("forget@example.com");
     const keep = await hashEmail("keep@example.com");
