@@ -146,13 +146,11 @@ describeWithEnv("main app router", { db: true }, () => {
     expect((await route("/address-lookup")).status).toBe(400);
   });
 
-  it("routes renewal GET requests", async () => {
-    expect((await routeRenewal("GET")).status).toBe(200);
-  });
-
-  it("routes renewal POST requests", async () => {
-    expect((await routeRenewal("POST")).status).toBe(200);
-  });
+  for (const method of ["GET", "POST"]) {
+    it(`returns 503 for renewal ${method} without an eligible tier`, async () => {
+      expect((await routeRenewal(method)).status).toBe(503);
+    });
+  }
 
   it("routes unsubscribe GET requests", async () => {
     expect((await route("/unsubscribe")).status).toBe(200);

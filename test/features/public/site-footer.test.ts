@@ -398,7 +398,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
       await handleRequest(
         mockRequest(`/renew/?t=${encodeURIComponent(token)}`),
       ),
-      200,
+      503,
       "Renewal Unavailable",
       `<img src="/image/${image.filename}" alt="FooterRenewal">`,
     );

@@ -31,7 +31,10 @@ export const handleRenewal = async (request: Request): Promise<Response> => {
   const tiers = await getQualifyingTierListings();
   if (tiers.length === 0) {
     return applyNoindex(
-      await publicPageResponse(() => renewalErrorPage({ siteName: site.name })),
+      await publicPageResponse(
+        () => renewalErrorPage({ siteName: site.name }),
+        503,
+      ),
     );
   }
 

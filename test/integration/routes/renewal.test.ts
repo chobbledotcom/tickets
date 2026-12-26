@@ -64,6 +64,24 @@ describeWithEnv("routes > renewal", { db: true }, () => {
     return { response, token };
   };
 
+  for (const method of ["GET", "POST"]) {
+    it(`${method} shows the unavailable page without a qualifying tier`, async () => {
+      const { token } = await setupRenewalSite();
+      const url = `/renew/?t=${encodeURIComponent(token)}`;
+      const request =
+        method === "POST" ? mockFormRequest(url, {}) : mockRequest(url);
+      const response = await handleRequest(request);
+      expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+      const html = await expectHtmlResponse(
+        response,
+        503,
+        "Renewal Unavailable",
+        "no longer valid",
+      );
+      assert(!html.includes(`name="quantity`));
+    });
+  }
+
   describe("GET /renew/", () => {
     it("renders renewal picker with every qualifying tier listing", async () => {
       const monthly = await createTestListing({
@@ -186,21 +204,6 @@ describeWithEnv("routes > renewal", { db: true }, () => {
     it("returns 404 when token is missing", async () => {
       const response = await handleRequest(mockRequest("/renew/"));
       expect(response.status).toBe(404);
-    });
-
-    it("renders error page when no qualifying tier listings exist", async () => {
-      const { token } = await setupRenewalSite();
-
-      const response = await handleRequest(
-        mockRequest(`/renew/?t=${encodeURIComponent(token)}`),
-      );
-      const html = await expectHtmlResponse(
-        response,
-        200,
-        "Renewal Unavailable",
-        "no longer valid",
-      );
-      assert(!html.includes(`name="quantity`));
     });
 
     it("excludes inactive tier listings from the picker", async () => {
