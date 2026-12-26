@@ -62,6 +62,7 @@ import { compact, mapNotNullish, sumOf } from "#fp";
 import { utf8ByteLength } from "#shared/bytes.ts";
 import { namedError } from "#shared/named-error.ts";
 import { nowIso } from "#shared/now.ts";
+import { tryResultAsync } from "#shared/result.ts";
 import { uploadRaw } from "#shared/storage.ts";
 import { getSubrequestRemaining } from "#shared/subrequest-budget.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
@@ -236,14 +237,34 @@ export const backupBudget = async (): Promise<BackupBudget> => {
   return { available, fits: needed <= available, needed };
 };
 
+export class BackupStorageError extends Error {
+  constructor(
+    readonly stage: "upload" | "prune",
+    filename: string,
+    cause: unknown,
+  ) {
+    const message =
+      stage === "upload"
+        ? `Could not upload ${filename}.`
+        : `Backup saved to ${filename}. Could not check old backups.`;
+    super(message, { cause });
+  }
+}
+
 /** Create a backup zip and upload it to storage. Returns the filename.
  *  Purges the oldest backups beyond MAX_BACKUPS after a successful upload. */
 export const createAndUploadBackup = async (): Promise<string> => {
   const timestamp = backupTimestamp();
   const zipData = await createBackupZip();
   const filename = backupKey(timestamp);
-  await uploadRaw(zipData, filename);
-  await pruneOldBackups();
+  const upload = await tryResultAsync(() => uploadRaw(zipData, filename));
+  if (!upload.ok) {
+    throw new BackupStorageError("upload", filename, upload.error);
+  }
+  const prune = await tryResultAsync(pruneOldBackups);
+  if (!prune.ok) {
+    throw new BackupStorageError("prune", filename, prune.error);
+  }
   return filename;
 };
 
