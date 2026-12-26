@@ -1,0 +1,99 @@
+import { buildGroupCountSql } from "#db/capacity.ts";
+import { projectPageRows } from "#db/fill-together.ts";
+import {
+  among,
+  type Condition,
+  type Expr,
+  inQuery,
+  or,
+} from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
+import { tables } from "#db/select/tables.ts";
+import { capacityRuleTypeSql } from "#shared/capacity-rules.ts";
+import {
+  cappedGroupDailyParts,
+  cappedGroups,
+  cappedGroupTotals,
+  groupIdsForListingQuery,
+  type ListingIdQuery,
+  listingGroupIds,
+  remainingOf,
+} from "./capped-groups.ts";
+import { emptyDailyCountsPart } from "./listing.ts";
+
+export const listingLinkIds = (
+  key: (link: Node<"listing_parents">) => Expr<number>,
+  value: (link: Node<"listing_parents">) => Expr<number>,
+  listingIds: readonly number[],
+) =>
+  from(tables.listing_parents)
+    .where((link) => among(key(link), listingIds))
+    .values(value);
+
+export const directChildListingIds = (listingIds: readonly number[]) =>
+  listingLinkIds(
+    (link) => link.parentListingId,
+    (link) => link.childListingId,
+    listingIds,
+  );
+
+export const relatedListingIds = (
+  listingIds: readonly number[],
+  neighbours: readonly ListingIdQuery[],
+  also?: (listing: Node<"listings">) => Condition,
+) =>
+  from(tables.listings)
+    .where((listing) => [
+      or(
+        among(listing.id, listingIds),
+        ...neighbours.map((ids) => inQuery(listing.id, ids)),
+      ),
+      ...(also ? [also(listing)] : []),
+    ])
+    .values((listing) => listing.id);
+
+export const cappedGroupsAmongListings = (listingIds: readonly number[]) =>
+  listingIds.length > 0
+    ? cappedGroups((group) => inQuery(group.id, listingGroupIds(listingIds)))
+    : null;
+
+/** Date-less remaining for the capped groups reached from cumulative listings
+ * and their direct children, read with the page's batch. The group ids come
+ * from the `group_listings` subquery, so the caller needs no membership read
+ * of its own. */
+export const datelessGroupRemainingForListingsPart = (
+  listingIds: readonly number[],
+) =>
+  projectPageRows(
+    listingIds.length
+      ? cappedGroupTotals(
+          cappedGroups((group) =>
+            inQuery(
+              group.id,
+              groupIdsForListingQuery(
+                relatedListingIds(
+                  listingIds,
+                  [directChildListingIds(listingIds)],
+                  (listing) =>
+                    capacityRuleTypeSql("dateLessCap", listing.listingType),
+                ),
+              ),
+            ),
+          ),
+          (group) => buildGroupCountSql(null, null, group.id),
+        )
+      : null,
+    remainingOf,
+  );
+
+/** Daily remaining for each capped group that holds one of `listingIds`,
+ * read with the page's batch. The group ids come from the `group_listings`
+ * subquery, so the caller needs no membership read of its own. */
+export const groupPerDayForListingsPart = (
+  listingIds: readonly number[],
+  days: string[],
+) => {
+  const caps = cappedGroupsAmongListings(listingIds);
+  return caps ? cappedGroupDailyParts(caps, days) : emptyDailyCountsPart();
+};

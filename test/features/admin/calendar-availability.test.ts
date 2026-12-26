@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
+import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
   createDailyTestListing,
   createTestListing,
@@ -45,6 +46,21 @@ describeWithEnv(
         await bookAttendee(listing, { quantity: 2 });
         const html = await fetchCalendarHtml();
         assertStringIncludes(html, "3/5");
+      });
+
+      it("lowers a capped group's listings by the group total", async () => {
+        const group = await createTestGroup({
+          maxAttendees: 3,
+          name: "Capped group",
+        });
+        const listing = await createTestListing({
+          groupIds: [group.id],
+          maxAttendees: 10,
+          name: "Capped listing",
+        });
+        await bookAttendee(listing, { quantity: 2 });
+        const html = await fetchCalendarHtml();
+        expectIncludesAll(html, ["Capped listing", "1/10"]);
       });
 
       it("passes the selected calendar date to the create form", async () => {

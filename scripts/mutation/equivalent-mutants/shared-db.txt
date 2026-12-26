@@ -3,9 +3,8 @@
 # Attendee phone blind-index (attendee-phone-index.ts).
 src/shared/db/attendee-phone-index.ts::findAttendeeIdByPhoneIndex~0yjm3h8  ?? → || audited:0j3knz5 # row?.id is undefined or an AUTOINCREMENT id (≥1, never 0), so ?? and || agree
 
-# Attendee group-capacity lookups: Map values are arrays (always truthy), and
-# duration normalization clamps both a default of 0 and 1 to one day.
-src/shared/db/attendees/capacity/snapshot.ts::groupLimits.membership~0tc0opa  ?? → || audited:08nyv6h # knownMembership is a Map or undefined. Every Map, even an empty one, is truthy.
+# Attendee group-capacity lookups: duration normalization clamps both a default
+# of 0 and 1 to one day.
 src/shared/db/attendees/capacity/remaining.ts::getListingRemainingForRange.durationDays~18guaiu  1 → 0 audited:17yscyt # expandDailyRange clamps 0 to one day. A supplied snapshot uses its own span.
 
 # Listing relationship day prices are stored as plain objects. Existing objects

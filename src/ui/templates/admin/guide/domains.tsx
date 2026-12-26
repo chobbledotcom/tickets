@@ -53,40 +53,43 @@ const AvailableSettingsAnswer = ({
   ctx,
 }: {
   ctx: AdminSurfaceContext | undefined;
-}): JSX.Element => (
-  <>
-    <Raw
-      html={t("guide.available_settings.intro", {
-        settings: destinationLink("settings", t("nav.settings"), ctx),
-      })}
-    />
-    <ul>
-      {SETTINGS_NAV_ENTRIES.map((entry) => {
-        const label = t(entry.labelKey);
-        const summary = t(entry.summaryKey).replace(/\.$/, "");
-        const allowed = ctx === undefined || adminEntryAllowed(entry, ctx);
-        return (
-          <li>
-            {allowed ? (
-              <a href={adminDestination(entry.id).pattern}>{label}</a>
-            ) : (
-              label
-            )}{" "}
-            — {summary}
-            {availabilityNote(entry, label)}
-          </li>
-        );
-      })}
-    </ul>
-    <Raw
-      html={t("guide.available_settings.outro", {
-        debug: destinationLink("debug", t("nav.sub.debug"), ctx),
-        schemaAtlas: destinationLink("schemaAtlas", t("nav.sub.schema"), ctx),
-        settings: destinationLink("settings", t("nav.settings"), ctx),
-      })}
-    />
-  </>
-);
+}): JSX.Element => {
+  const settingsLink = destinationLink("settings", t("nav.settings"), ctx);
+  return (
+    <>
+      <Raw
+        html={t("guide.available_settings.intro", {
+          settings: settingsLink,
+        })}
+      />
+      <ul>
+        {SETTINGS_NAV_ENTRIES.map((entry) => {
+          const label = t(entry.labelKey);
+          const summary = t(entry.summaryKey).replace(/\.$/, "");
+          const allowed = ctx === undefined || adminEntryAllowed(entry, ctx);
+          return (
+            <li>
+              {allowed ? (
+                <a href={adminDestination(entry.id).pattern}>{label}</a>
+              ) : (
+                label
+              )}{" "}
+              — {summary}
+              {availabilityNote(entry, label)}
+            </li>
+          );
+        })}
+      </ul>
+      <Raw
+        html={t("guide.available_settings.outro", {
+          debug: destinationLink("debug", t("nav.sub.debug"), ctx),
+          schemaAtlas: destinationLink("schemaAtlas", t("nav.sub.schema"), ctx),
+          settings: settingsLink,
+        })}
+      />
+    </>
+  );
+};
 
 /* jscpd:ignore-start -- static admin guide section data, not code */
 export const domainsSections = (
