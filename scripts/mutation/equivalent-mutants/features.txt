@@ -123,9 +123,6 @@ src/features/admin/users.ts::toDisplayUser.inviteExpired~1fwmcbe  false → true
 src/features/admin/users.ts::userRecord.activityName~0yj4u4w  User → "" audited:1yhvvy6 # Only the standard write handlers read activityName. Users has custom create and delete handlers and no standard edit handler.
 src/features/admin/route-tables.ts::idParamOf.name~0rg3o3r   → "mutated" audited:1wg5gnj # the stand-in name for a path with no "/:" is only ever fed to the guard below, which throws for every name that is not "id" and does not end with "Id", and the message it throws names the pattern rather than the name
 
-# Route ordering (router.ts) — two array fallbacks, and a replacement string
-# whose length cancels out of the only comparison that reads it.
-src/features/router.ts::routeSpecificity.literalLength~023pmbk   → "mutated" audited:11zvgo6 # The router compares literal lengths only for equal parameter counts. A fixed word adds the same length to both paths.
 src/features/admin/settings/bulk-email.ts::getBulkAvailability.disabledReason~0ah9p7f   → "mutated" audited:1dpk8zw # This reason belongs to the configured case. Both pages render disabledReason only when canBulkSend is false.
 src/features/admin/settings/bulk-email.ts::previewGetRoute.providerLabel~0tea227    → "mutated" audited:1dpk8zw # This label belongs to the unavailable case. The preview page renders providerLabel only inside the canBulkSend branch.
 

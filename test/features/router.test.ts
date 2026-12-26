@@ -53,7 +53,7 @@ describe("route matching", () => {
       () => new Response("head-end"),
     ];
     const xTail: [string, () => Response] = [
-      "GET /x/:tail",
+      "GET /x/:longParameterName",
       () => new Response("x-tail"),
     ];
     for (const entries of [
