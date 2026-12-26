@@ -59,9 +59,7 @@ export const primeBookingLinks = (listings: readonly ListingWithCount[]) => {
 
 /** A direct package link requires a complete bundle that still fits. A regular
  * group can show sold-out listings. */
-const loadActiveGroupListingsBySlug = async (slug: string) => {
-  const group = await getGroupBySlugIndex(await hmacHash(slug));
-  if (!group) return null;
+const loadActiveGroupListings = async (group: Group) => {
   const { listingsFor, pricing } = await bookingGroups([group]);
   const listings = listingsFor(group);
   if (!listings.length) return null;
@@ -79,6 +77,11 @@ const loadActiveGroupListingsBySlug = async (slug: string) => {
     return null;
   }
   return { ...booking, listings };
+};
+
+const loadActiveGroupListingsBySlug = async (slug: string) => {
+  const group = await getGroupBySlugIndex(await hmacHash(slug));
+  return group ? loadActiveGroupListings(group) : null;
 };
 
 /** The package API applies the same checks as the direct ticket page. */
@@ -118,14 +121,14 @@ export const loadCartPackagesBySlugs = async (
   );
 };
 
-export const handleGroupTicketBySlug = async (
+export const handleGroupTicket = async (
   request: Request,
-  slug: string,
+  group: Group,
   mode?: "calculate",
 ): Promise<Response> => {
-  const loaded = await loadActiveGroupListingsBySlug(slug);
+  const loaded = await loadActiveGroupListings(group);
   if (!loaded) return notFoundResponse();
-  return renderTicketFlow(request, [slug], {
+  return renderTicketFlow(request, [group.slug], {
     bookingGroup: loaded,
     ...(mode !== undefined ? { mode } : {}),
   })(loaded.listings);
