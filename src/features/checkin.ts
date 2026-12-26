@@ -37,6 +37,7 @@ import {
 import { getSearchParam } from "#routes/url.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { addDays } from "#shared/dates.ts";
+import { isUpdateInProgress } from "#shared/read-only-mode.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import { checkinAdminPage, checkinPublicPage } from "#templates/checkin.tsx";
@@ -165,6 +166,7 @@ const handleCheckinGet: TokenMethodHandler = async (request, tokens) => {
   const door = isDoorRole(session.adminLevel);
   const canCheckIn =
     door &&
+    !isUpdateInProgress() &&
     entries.some((e) => !e.attendee.refunded && !e.listing.purchaseOnly);
   const response =
     visibleEntries.length === 0
