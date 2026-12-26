@@ -140,7 +140,7 @@ export const recordChild = <
       );
       if (error) return apiErrorResponse(error);
       if ((await config.remove(parent, child)) === false) {
-        return childNotFound();
+        return childNotFound(config.childLabel);
       }
       return jsonResponse({ status: "ok" });
     }),
