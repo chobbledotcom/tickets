@@ -141,6 +141,13 @@ describe("redirect form re-fill stash", () => {
     expectRedirectWithFlash("/admin/groups?tab=list#group", "Saved")(response);
   });
 
+  it("ignores a return path with an encoded parent segment", () => {
+    const form = new URLSearchParams({ returnUrl: "/admin/%2e%2e/other" });
+    expectRedirectWithFlash(
+      "/admin",
+      "Saved",
+    )(redirect("/admin", "Saved", true, { form }));
+  });
   it("uses the default when the submitted return URL is empty", () => {
     const form = new URLSearchParams({ returnUrl: "" });
     expectRedirectWithFlash(
