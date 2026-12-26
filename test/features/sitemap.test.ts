@@ -119,7 +119,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
       `/ticket/${member.slug}`,
     ]);
     expect(result).not.toContain("/reviews");
-    expect(calls).toBeLessThanOrEqual(7);
+    expect(calls).toBeLessThanOrEqual(4);
   });
 
   it("lists a content page only while it is not hidden", async () => {

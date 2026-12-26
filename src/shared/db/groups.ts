@@ -57,7 +57,7 @@ import {
   newRecordOf,
   orderedNameRows,
 } from "#db/record-table.ts";
-import { among, equal } from "#db/select/expression.ts";
+import { among, equal, type ValuesStatement } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { generateUniqueEntitySlug, slugTakenIn } from "#db/slug-registry.ts";
@@ -229,17 +229,20 @@ export const listingsByGroupPart = (
     groupMembersNeedPrimary,
   );
 
-/** Active members of the category's visible groups, with their group links. */
-export const categoryGroupListingsPart = (scope: CategoryScope) =>
+/** Active members of the groups a query selects, with their group links. */
+export const activeGroupMembersPart = (
+  groupIdsQuery: ValuesStatement<number>,
+) =>
   projectPageRows(
-    groupListingStatement({
-      activeOnly: true,
-      inGroupIdsQuery: visibleCategoryGroups(scope).values(
-        (link) => link.groupId,
-      ),
-    }),
+    groupListingStatement({ activeOnly: true, inGroupIdsQuery: groupIdsQuery }),
     openGroupMembers,
     groupMembersNeedPrimary,
+  );
+
+/** Active members of the category's visible groups, with their group links. */
+export const categoryGroupListingsPart = (scope: CategoryScope) =>
+  activeGroupMembersPart(
+    visibleCategoryGroups(scope).values((link) => link.groupId),
   );
 
 export const getListingsByGroupIds = (

@@ -19,7 +19,10 @@ import { hasReviews, reviewsExistenceRead } from "#db/reviews.ts";
 import { settings } from "#db/settings.ts";
 import { publicPageSlugsPart } from "#db/site-pages.ts";
 import { loadGroupDirectory } from "#routes/public/group-liveness.ts";
-import { loadPublicDomain } from "#routes/public-origin.ts";
+import {
+  loadPublicDomain,
+  PUBLIC_DOMAIN_SETTINGS_KEYS,
+} from "#routes/public-origin.ts";
 import { encodeBody } from "#routes/response.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
@@ -29,11 +32,11 @@ import { escapeXml } from "#shared/xml.ts";
 
 const SITEMAP_CONTENT_TYPE = "application/xml";
 
-/** The settings keys the sitemap's reads need: the nav flags behind the fixed
- *  pages, and LISTING_DEFAULTS behind the catalog's inherited hidden flags.
- *  The static route serves before the request's settings load, so the handler
- *  declares them itself, exactly like /robots.txt. */
-const SITEMAP_SETTINGS_KEYS = [
+/** The page settings keys the sitemap's reads need: the nav flags behind the
+ *  fixed pages, and LISTING_DEFAULTS behind the catalog's inherited hidden
+ *  flags. The static route serves before the request's settings load, so the
+ *  handler declares them itself, exactly like /robots.txt. */
+const SITEMAP_PAGE_SETTINGS_KEYS = [
   CONFIG_KEYS.ENABLED_FEATURES,
   CONFIG_KEYS.BUSINESS_EMAIL,
   CONFIG_KEYS.CONTACT_FORM_ENABLED,
@@ -43,6 +46,13 @@ const SITEMAP_SETTINGS_KEYS = [
   CONFIG_KEYS.PUBLIC_LISTINGS_MODE,
   CONFIG_KEYS.REVIEWS_ENABLED,
   CONFIG_KEYS.TERMS_AND_CONDITIONS,
+];
+
+/** Every settings key the sitemap reads, including the domain keys behind its
+ *  absolute URLs. */
+const SITEMAP_SETTINGS_KEYS = [
+  ...PUBLIC_DOMAIN_SETTINGS_KEYS,
+  ...SITEMAP_PAGE_SETTINGS_KEYS,
 ];
 
 /** The fixed pages a visitor can load, with the check each public GET handler
