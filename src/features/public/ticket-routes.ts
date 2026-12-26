@@ -5,6 +5,7 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import { getGroupBySlugIndex, groups } from "#db/groups.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
+import { compact } from "#fp";
 import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { withTokenLookupRateLimit } from "#routes/tickets/token-utils.ts";
@@ -14,6 +15,7 @@ import { generateQrSvg } from "#shared/qr.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { splitParts } from "#shared/split.ts";
 import { successPage } from "#templates/payment.tsx";
+import type { Group } from "#types";
 import { handleCartBySlugs } from "./cart.ts";
 import { bookableGroups } from "./group-liveness.ts";
 import { handleGroupTicketBySlug } from "./groups.ts";
@@ -100,11 +102,24 @@ const qrResponse = async (slug: string): Promise<Response> => {
   });
 };
 
-/** Handle GET /ticket/:slug/qr (listing first, then group fallback) */
+const groupQrResponse = async (
+  slug: string,
+  candidates: readonly Group[],
+): Promise<Response> =>
+  (await bookableGroups(candidates)).length
+    ? qrResponse(slug)
+    : notFoundResponse();
+
+/** Handle GET /ticket/:slug/qr (cached group first, then listings, then a fresh
+ * group lookup). */
 export const handleTicketQrGet = async (
   _request: Request,
   { slug }: { slug: string },
 ): Promise<Response> => {
+  const slugIndex = await hmacHash(slug);
+  const cachedGroup = groups.peekByKey(slugIndex);
+  if (cachedGroup) return groupQrResponse(slug, [cachedGroup]);
+
   const listing = await getListingWithCountBySlug(slug);
   // Match the standalone page gate. A child has no page and an inactive listing
   // is off, so refuse QRs for dead ends.
@@ -114,11 +129,8 @@ export const handleTicketQrGet = async (
       : notFoundResponse();
   }
 
-  const slugIndex = await hmacHash(slug);
   const group = await getGroupBySlugIndex(slugIndex);
-  return group && (await bookableGroups([group])).length
-    ? qrResponse(slug)
-    : notFoundResponse();
+  return groupQrResponse(slug, compact([group]));
 };
 
 /** Public ticket routes */
