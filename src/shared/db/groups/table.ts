@@ -30,6 +30,14 @@ export const groupsAmong = (
   also: (group: Node<"groups">) => Condition,
 ) => from(tables.groups).where((group) => [among(group.id, ids), also(group)]);
 
+/** `group_listings` joined to its `groups`, filtered by `also`. The one shape
+ * for a membership read that names its group. */
+export const groupMemberships = (
+  also: (
+    member: Node<"group_listings", { group: Readonly<Record<never, never>> }>,
+  ) => Condition[],
+) => from(tables.group_listings, { group: {} }).where(also);
+
 /** The listing ids in one group, as the same-batch subquery attendee reads use. */
 export const groupListingIdsQuery = (groupId: number) =>
   from(tables.group_listings)

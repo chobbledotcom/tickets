@@ -27,7 +27,11 @@ import {
   setGroupListingsActiveStatement,
   validMembers,
 } from "#db/groups/statements.ts";
-import { groupListings, listingGroups } from "#db/groups/table.ts";
+import {
+  groupListings,
+  groupMemberships,
+  listingGroups,
+} from "#db/groups/table.ts";
 import { linkIdsOf } from "#db/listing-parents.ts";
 import {
   groupDayPriceStatements,
@@ -264,7 +268,7 @@ export const anyHiddenPackageGroup: AnyOf = (groupIds) =>
 /** True when any of `listingIds` belongs to a package group. */
 export const anyListingInPackageGroup: AnyOf = (listingIds) =>
   readExists(
-    from(tables.group_listings, { group: {} }).where((member) => [
+    groupMemberships((member) => [
       among(member.listingId, listingIds),
       equal(member.group.isPackage, 1),
     ]),

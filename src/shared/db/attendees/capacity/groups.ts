@@ -12,7 +12,7 @@ import {
   projectPart,
   readPart,
 } from "#db/fill-together.ts";
-import { listingGroups } from "#db/groups/table.ts";
+import { groupMemberships, listingGroups } from "#db/groups/table.ts";
 import {
   among,
   type Condition,
@@ -146,6 +146,35 @@ const bookedGroups = (ids: number[], date: string | null) =>
   ids.length
     ? cappedGroupTotals(cappedGroupsAmong(ids), groupCountOn(date))
     : null;
+
+/** Capped-group totals for the children of one daily parent, read with the
+ * parent's link and holiday batch. The count reads the same running total as
+ * `bookedGroups`, but the group ids come from the child edges instead of a
+ * membership read. */
+export const childGroupRemainingPart = (parentId: number) =>
+  projectPageRows(
+    cappedMembershipsOfChildren(parentId)
+      .groupBy((member) => [member.group.id])
+      .select((member) => ({
+        id: member.group.id,
+        maxAttendees: member.group.maxAttendees,
+        total: buildGroupCountSql(null, null, member.group.id),
+      })),
+    remainingOf,
+  );
+
+/** The capped groups of a daily parent's children, joined through the child
+ * edges. The QR child-capacity read asks for their totals. */
+const cappedMembershipsOfChildren = (parentId: number) =>
+  groupMemberships((member) => [
+    inQuery(
+      member.listingId,
+      from(tables.listing_parents)
+        .where((edge) => equal(edge.parentListingId, parentId))
+        .values((edge) => edge.childListingId),
+    ),
+    greaterThan(member.group.maxAttendees, 0),
+  ]);
 
 type CappedGroupTotal = { id: number; maxAttendees: number; total: Counted };
 type CappedGroupStatic = { id: number; maxAttendees: number };
