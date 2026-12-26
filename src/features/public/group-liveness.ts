@@ -23,6 +23,7 @@ import {
 } from "#db/groups/statements.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
+  activeGroupMembersPart,
   allGroupRowsPart,
   getListingsByGroupIds,
   groupPackagePricesPart,
@@ -45,6 +46,9 @@ import {
   primeListingsCache,
 } from "#db/listings/records.ts";
 import { publicPageCache } from "#db/public-page-reads.ts";
+import { equal } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { byId, compact, mapNotNullish, requiredMapValue } from "#fp";
 import { isPublicListing } from "#shared/listing-visibility.ts";
@@ -179,18 +183,40 @@ const catalogRows = async (
   };
 };
 
+const visibleGroupMembersPart = (scope: "all" | "packages") =>
+  activeGroupMembersPart(
+    from(tables.groups)
+      .where((group) =>
+        scope === "all"
+          ? equal(group.hidden, 0)
+          : [equal(group.hidden, 0), equal(group.isPackage, 1)],
+      )
+      .values((group) => group.id),
+  );
+
+/** Read all groups with one peer part in one fresh batch. */
+const freshGroupsWith = async <T>(
+  scope: "all" | "packages",
+  peer: PagePart<T>,
+) => {
+  const { groups: allGroups, peer: value } = await readPage({
+    groups: allGroupRowsPart(),
+    peer,
+  });
+  primeGroupsCache(allGroups);
+  return { candidates: visibleGroups(scope, allGroups), value };
+};
+
 /** Keep hidden members for bundles, but never give them their own card. */
 export const loadCatalogRows = async (
   scope: "all" | "packages",
 ): Promise<CatalogRows> => {
   if (publicPageCache() !== undefined) {
-    const { groups: allGroups, listings: all } = await readPage({
-      groups: allGroupRowsPart(),
-      listings: allListingsPart(),
-    });
+    const { candidates, value: all } = await freshGroupsWith(
+      scope,
+      allListingsPart(),
+    );
     primeListingsCache(all);
-    primeGroupsCache(allGroups);
-    const candidates = visibleGroups(scope, allGroups);
     return catalogRows(all, candidates, true);
   }
   const { fresh, rows } = listingSnapshot();
@@ -312,10 +338,21 @@ const directory = async <T>(
   return { details: data.details, groups: groupsOf(kept) };
 };
 
+const directoryEntries = async (scope: "all" | "packages") => {
+  const { candidates, value: members } = await freshGroupsWith(
+    scope,
+    visibleGroupMembersPart(scope),
+  );
+  return withMembers(
+    candidates,
+    indexGroupMembers(groupIds(candidates), members),
+  );
+};
+
 export const loadGroupDirectory = async <T>(
   scope: "all" | "packages",
   details: PagePart<T>,
-) => directory(await selectedGroups(await publicGroups(scope)), details);
+) => directory(await directoryEntries(scope), details);
 
 /** The admin overview already holds the members and can also hold the prices. */
 export const packageShareable = async (
