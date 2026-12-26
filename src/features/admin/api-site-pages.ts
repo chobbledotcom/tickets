@@ -8,11 +8,11 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import type { TxScope } from "#db/client.ts";
-import { readRows } from "#db/read.ts";
+import { pageRows, readPage } from "#db/fill-together.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settings } from "#db/settings.ts";
-import { getAllPageItems } from "#db/site-page-items.ts";
+import { allPageItemsRead, getAllPageItems } from "#db/site-page-items.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import { mapById } from "#fp";
 import { t } from "#i18n";
@@ -44,10 +44,17 @@ import {
 const ENTRY = ADMIN_API_RESOURCES["site-pages"];
 const RESPONSE_KEY = "page";
 
+const allPagesRead = pageRows(
+  from(tables.site_pages).sortedBy("sortOrder", "id").everyColumn(),
+);
+
 /** The API's collection read: a client manages whole pages, so the list
- *  answers the full stored row. This is the resource's one whole-table read. */
-const allPages = (): Promise<SitePage[]> =>
-  readRows(from(tables.site_pages).sortedBy("sortOrder", "id").everyColumn());
+ *  answers the full stored row. Read the page rows and the parent edges in one
+ *  batch, so `hydrateParents` finds the edge rows in the request cache. */
+const allPages = async (): Promise<SitePage[]> => {
+  const { pages } = await readPage({ pages: allPagesRead }, [allPageItemsRead]);
+  return pages;
+};
 
 /** The page-write audience: the roles the Site → Pages page declares, with
  *  API-key auth. The surface table is the one place the roles are written. */
