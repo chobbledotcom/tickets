@@ -26,10 +26,7 @@ import {
   type ListingPanelProps,
   listingChoicePanel,
 } from "#templates/admin/listing-panel-frame.tsx";
-import {
-  WritableDangerLink,
-  WritableOnly,
-} from "#templates/admin/writable-only.tsx";
+import { WritableDangerLink } from "#templates/admin/writable-only.tsx";
 import { BackButton } from "#templates/components/actions.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {
@@ -226,19 +223,18 @@ export const adminAttributePage = (
       <>
         <h1>{flatText(attribute.name)}</h1>
 
-        <WritableOnly>
-          <AdminSaveForm
-            action={`/admin/attributes/${attribute.id}/edit`}
-            legend={t("attributes.attribute_column")}
-            submitLabel={t("attributes.update")}
-          >
-            <Raw
-              html={getAttributeForm().render(
-                values ?? { name: attribute.name, scope: attribute.scope },
-              )}
-            />
-          </AdminSaveForm>
-        </WritableOnly>
+        <AdminSaveForm
+          action={`/admin/attributes/${attribute.id}/edit`}
+          hideWhenBlocked
+          legend={t("attributes.attribute_column")}
+          submitLabel={t("attributes.update")}
+        >
+          <Raw
+            html={getAttributeForm().render(
+              values ?? { name: attribute.name, scope: attribute.scope },
+            )}
+          />
+        </AdminSaveForm>
 
         {/* jscpd:ignore-start -- declarative ordered-child section spec */}
         {orderedChildSection({

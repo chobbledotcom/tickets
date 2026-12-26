@@ -13,6 +13,8 @@ export type AdminFormLayout =
 type LayoutProps = AdminFormLayout & {
   children?: Child;
   class?: string | undefined;
+  /** Hide the whole form when it has no values to inspect. */
+  hideWhenBlocked?: boolean;
 };
 
 const resolvedClass = (
@@ -26,6 +28,7 @@ const resolvedClass = (
     : className;
 
 const formProps = <P extends LayoutProps>({
+  hideWhenBlocked: _hideWhenBlocked,
   legend,
   layout,
   children,
@@ -46,11 +49,12 @@ const formProps = <P extends LayoutProps>({
 const renderBlockedForm = ({
   children,
   class: className,
+  hideWhenBlocked,
   id,
   layout,
   legend,
 }: LayoutProps & { id?: string | undefined }): JSX.Element => {
-  if (children === undefined) return new SafeHtml("");
+  if (hideWhenBlocked || children === undefined) return new SafeHtml("");
   return (
     <div class={resolvedClass(layout, className)} id={id}>
       {legend === undefined ? (
@@ -68,7 +72,7 @@ const withAdminPostLayout =
   <P extends LayoutProps & { action: string; id?: string | undefined }>(
     render: (props: ReturnType<typeof formProps<P>>) => JSX.Element,
   ) =>
-  (props: P): JSX.Element =>
+  (props: P & { hideWhenBlocked?: boolean }): JSX.Element =>
     siteAllowsAction(props.action, "POST")
       ? render(formProps(props))
       : renderBlockedForm(props);
