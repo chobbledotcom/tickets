@@ -10,7 +10,7 @@
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import { categoryListingLinks } from "#db/categories.ts";
-import { readPart } from "#db/fill-together.ts";
+import { readPage, readPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -113,25 +113,24 @@ const handleToggleActive = (
 export const toAdminListing: (row: ListingWithCount) => AdminListing =
   withoutKey("slugIndex");
 
-/** Batched join-table hydration for a set of listing rows, keyed by listing
- * id. One query per link table covers the whole list rather than one per row.
- * The single-row `hydrate` reuses it with a one-element list. */
+/** Read a set of listing rows' group, attribute-option and category links in
+ * one batch, keyed by listing id. The single-row `hydrate` reuses it with a
+ * one-element list. */
 /* jscpd:ignore-start -- unrelated batch lookup shape */
 const hydrateListingJoins = async (
   rows: { id: number }[],
 ): Promise<HydratedRows> => {
   const ids = rows.map((row) => row.id);
-  const [groupIdsByListing, optionIdsByListing, categoryIdsByListing] =
-    await Promise.all([
-      listingGroups.getIdsByKeys(ids),
-      listingAttributeOptions.getIdsByKeys(ids),
-      categoryListingLinks.categoryIdsByItems(ids),
-    ]);
+  const { categories, groups, options } = await readPage({
+    categories: categoryListingLinks.categoryIdsByItemsPart(ids),
+    groups: listingGroups.idsByKeyPart(ids),
+    options: listingAttributeOptions.idsByKeyPart(ids),
+  });
   /* jscpd:ignore-end */
   return mapById((row: (typeof rows)[number]) => ({
-    attribute_option_ids: requiredMapValue(optionIdsByListing, row.id),
-    category_ids: requiredMapValue(categoryIdsByListing, row.id),
-    group_ids: listingGroups.idsFor(groupIdsByListing, row.id),
+    attribute_option_ids: requiredMapValue(options, row.id),
+    category_ids: requiredMapValue(categories, row.id),
+    group_ids: listingGroups.idsFor(groups, row.id),
   }))(rows);
 };
 
