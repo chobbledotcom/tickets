@@ -14,7 +14,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { stubFetch } from "#test-utils/fetch-stub.ts";
+import { requestLines, stubFetch } from "#test-utils/fetch-stub.ts";
 import { tempDir } from "#test-utils/files.ts";
 import {
   getTestStoragePath,
@@ -22,6 +22,7 @@ import {
   TEST_STORAGE_ZONE,
 } from "#test-utils/internal.ts";
 import {
+  cdnOkResponse,
   withBunnyStorageStub,
   withStorageDisabled,
 } from "#test-utils/mocks.ts";
@@ -191,6 +192,51 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
         "/admin/backup",
         "Database backup created",
       )(response);
+    });
+
+    it("explains when storage is not configured", async () => {
+      await withStorageDisabled(async () => {
+        const { response } = await adminFormPost("/admin/backup/create");
+        await expectFlashRedirect(
+          "/admin/backup",
+          "Storage is not configured. Backups require Bunny CDN or local storage to be enabled.",
+          false,
+        )(response);
+      });
+    });
+
+    const upload = expect.stringMatching(/^PUT .*\/backup-[\dTZ-]+\.zip$/);
+    const backupStorageCalls = async (
+      message: string,
+      ...replies: Parameters<typeof stubFetch>
+    ): Promise<string[]> => {
+      using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
+      using storage = stubFetch(...replies);
+      const { response } = await runWithStorageConfig(TEST_STORAGE_ZONE, () =>
+        adminFormPost("/admin/backup/create"),
+      );
+      await expectFlashRedirect("/admin/backup", message, false)(response);
+      return requestLines(storage);
+    };
+
+    it("reports a failed upload without the private path, a retry or a list request", async () => {
+      const calls = await backupStorageCalls(
+        "Could not save the backup. Check your storage and try again.",
+        new Error("Private upload path"),
+      );
+      expect(calls).toEqual([upload]);
+    });
+
+    it("confirms one saved backup when the list of old backups fails", async () => {
+      const calls = await backupStorageCalls(
+        "Backup saved. We could not check which old backups to remove.",
+        cdnOkResponse(),
+        new Response("Private backup folder", { status: 500 }),
+      );
+      expect(calls).toEqual([
+        upload,
+        `GET https://storage.bunnycdn.com/${TEST_STORAGE_ZONE.zoneName}/${LOCAL_BACKUP_DIR}`,
+      ]);
     });
 
     it("lists only valid backup files", async () => {

@@ -1,7 +1,11 @@
 /** Admin backup routes. Restores run out of band through `deno task restore`. */
 
 import { getEncryptionKeyString } from "#crypto/encryption.ts";
-import { backupBudget, createAndUploadBackup } from "#db/backup.ts";
+import {
+  BackupStorageError,
+  backupBudget,
+  createAndUploadBackup,
+} from "#db/backup.ts";
 import {
   backupDir,
   backupTimestamp,
@@ -14,14 +18,19 @@ import { t } from "#i18n";
 import { createActionHandler } from "#routes/admin/actions.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { pageGuardFor } from "#routes/auth.ts";
-import { downloadResponse, htmlResponse } from "#routes/response.ts";
+import {
+  downloadResponse,
+  errorRedirect,
+  htmlResponse,
+  redirect,
+} from "#routes/response.ts";
 import { authPageAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
 import { formatDatetimeLabel } from "#shared/dates.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_BACKUPS } from "#shared/limits.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError, logErrorLocal } from "#shared/logger.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { getStorageBackend } from "#shared/storage/config.ts";
 import {
@@ -101,9 +110,14 @@ const handleBackupGet: TypedRouteHandler<"GET /admin/backup"> = authPageAt(
   ),
 );
 
+const backupPage = adminPattern("backup");
+
 const handleBackupCreate: TypedRouteHandler<"POST /admin/backup/create"> =
   createActionHandler({
     execute: async () => {
+      if (getStorageBackend() === "none") {
+        throw new Error(t("backup.storage_not_configured"));
+      }
       // Refuse up front when the dump cannot fit the request's subrequest
       // allowance, instead of crashing partway through the table reads.
       const budget = await backupBudget();
@@ -113,8 +127,21 @@ const handleBackupCreate: TypedRouteHandler<"POST /admin/backup/create"> =
       await createAndUploadBackup();
     },
     message: "Database backup created",
+    onError: (error) => {
+      if (!(error instanceof BackupStorageError)) {
+        return errorRedirect(backupPage, error.message);
+      }
+      if (error.stage === "prune") {
+        logErrorLocal({ code: ErrorCode.STORAGE_LIST, detail: "backup prune" });
+        return redirect(backupPage, t("backup.prune_warning"), true, {
+          level: "error",
+        });
+      }
+      logErrorLocal({ code: ErrorCode.STORAGE_UPLOAD, detail: "backup" });
+      return errorRedirect(backupPage, t("backup.create_error"));
+    },
     pattern: "/admin/backup/create",
-    successRedirect: adminPattern("backup"),
+    successRedirect: backupPage,
   });
 
 const handleBackupDownload: TypedRouteHandler<
