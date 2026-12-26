@@ -9,11 +9,13 @@ import { nonEmptyString } from "#shared/validation/string.ts";
 import {
   expectDatabaseResetRedirect,
   expectFlash,
+  followRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
 import { assertFormRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
+  inputNamed,
   redirectFormId,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -33,7 +35,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/reset-database", () => {
-    it("reset database POST without confirmPhrase field uses empty fallback", async () => {
+    it("rejects a missing confirmation phrase", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/reset-database",
       );
@@ -81,8 +83,8 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       invalidateTestDbCache();
     });
 
-    it("rejects wrong confirmation phrase", async () => {
-      const { response } = await adminFormPost(
+    it("leaves the confirmation box empty after a wrong phrase", async () => {
+      const { cookie, response } = await adminFormPost(
         "/admin/settings/reset-database",
         { confirmPhrase: "wrong phrase" },
       );
@@ -93,6 +95,24 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         false,
       );
       expect(redirectFormId(response)).toBe("settings-reset-database");
+      const page = await followRedirectWithFlash(
+        response,
+        handleRequest,
+        cookie,
+      );
+      const html = await expectHtmlResponse(
+        page,
+        200,
+        '<label for="confirm_phrase">Confirmation phrase</label>',
+      );
+      const input = inputNamed(html, "confirmPhrase");
+      expectIncludesAll(input, [
+        'autocomplete="off"',
+        'id="confirm_phrase"',
+        " required",
+        'type="text"',
+      ]);
+      expect(input).not.toContain("value=");
     });
 
     it("resets database and redirects to setup on correct phrase", async () => {
