@@ -15,6 +15,10 @@ export const useListingById = async <Result>(
   return listing ? useListing(listing) : missing;
 };
 
+/** Empty per-day counts for groups with no dated demand. */
+export const emptyDailyCountsPart = () =>
+  knownPart(new Map<number, Map<string, number>>());
+
 /** Skip the date queries if no listing or group needs a count. */
 export const dailyCountsPart = (
   ids: number[],
