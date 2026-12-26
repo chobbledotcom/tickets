@@ -33,6 +33,14 @@ describeWithEnv("scanned tickets", { db: true }, () => {
     const { cookie } = await createTestScannerSession();
     const scanner = createApp(inProcess, cookie);
 
+    {
+      using _update = withEnv({ UPDATE_IN_PROGRESS: "1" });
+      const detail = await staff.get(`/admin/attendees/${party.attendee.id}`);
+      expect(detail.status).toBe(200);
+      expect(detail.html).toContain("0/2");
+      expectExcludesAll(detail.html, ["data-attendee-checkins=", partyAction]);
+    }
+
     for (const [action, status] of [
       ["bulk-checkin", "Not checked in"],
       ["bulk-checkout", "Checked in"],

@@ -1,5 +1,6 @@
 // effects: pure
 import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
+import { siteAllowsAction } from "#routes/app/action-availability.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { SpanOrLink } from "#templates/components/actions.tsx";
 
@@ -8,10 +9,16 @@ import { SpanOrLink } from "#templates/components/actions.tsx";
 // return serialises to the literal text "null" instead of disappearing.
 // An empty SafeHtml keeps these controls truly hidden on read-only pages.
 export const WritableOnly = ({
+  action,
   children,
 }: {
+  action?: string;
   children: JSX.Element;
-}): JSX.Element => (isReadOnly() ? new SafeHtml("") : children);
+}): JSX.Element => {
+  const allowed =
+    action === undefined ? !isReadOnly() : siteAllowsAction(action, "POST");
+  return allowed ? children : new SafeHtml("");
+};
 
 export const WritableLink = ({
   children,
@@ -22,7 +29,11 @@ export const WritableLink = ({
   class?: string;
   href: string;
 }): JSX.Element => (
-  <SpanOrLink asSpan={isReadOnly()} class={className} href={href}>
+  <SpanOrLink
+    asSpan={!siteAllowsAction(href, "POST")}
+    class={className}
+    href={href}
+  >
     {children}
   </SpanOrLink>
 );
@@ -34,7 +45,7 @@ export const WritableDangerLink = ({
   children: Child;
   href: string;
 }): JSX.Element => (
-  <WritableOnly>
+  <WritableOnly action={href}>
     <p>
       <a class="danger" href={href}>
         {children}

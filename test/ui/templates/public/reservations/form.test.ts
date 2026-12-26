@@ -30,8 +30,10 @@ const renderForm = (
 ): string =>
   String(
     TicketPageForm({
+      actionUrl: "/ticket/ab12c",
       addOns: undefined,
       answerLines: () => [],
+      calculateUrl: undefined,
       dates: undefined,
       dayCounts: [],
       durationDays: 1,
@@ -45,7 +47,6 @@ const renderForm = (
       promoCodesEnabled: false,
       questionListingMap: undefined,
       questions: undefined,
-      slugs: ["ab12c"],
       terms: undefined,
       ...overrides,
     }),
@@ -304,8 +305,12 @@ describe("ticketPage — fields & form", () => {
   });
 
   it("omits the running total for a custom action", () => {
-    const html = renderForm({ actionUrl: "/renew/signed-token" });
-    assertStringIncludes(html, 'action="/renew/signed-token"');
+    const html = ticketPage({
+      actionUrl: "/renew/?t=signed-token",
+      listings: [ticketListing({ slug: "ab12c" })],
+      slugs: ["ab12c"],
+    });
+    assertStringIncludes(html, 'action="/renew/?t=signed-token"');
     assert(!html.includes("data-running-total"));
   });
 

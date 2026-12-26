@@ -8,6 +8,7 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
 import type { CustomerReservation } from "#routes/admin/attendee-reservation-data.ts";
+import { siteAllowsAdminPost } from "#routes/app/action-availability.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import { AttendeeCheckins } from "#templates/admin/attendee-checkins.tsx";
@@ -92,13 +93,16 @@ const checkedInStat = (
             total: totalQuantity,
           })
         : t("attendee_form.checked_in");
+  const count = `${checkedIn}/${totalQuantity}`;
   return {
     detail,
     label: t("attendee_form.checked_in"),
-    value: (
+    value: siteAllowsAdminPost("listingAttendeeCheckin") ? (
       <CheckinTriggerButton attendeeId={attendeeId} className="link-button">
-        {`${checkedIn}/${totalQuantity}`}
+        {count}
       </CheckinTriggerButton>
+    ) : (
+      count
     ),
   };
 };
@@ -199,7 +203,9 @@ export const AttendeeOverviewRecordSheet = ({
       <>
         <SidebarDetails
           action={
-            <AttendeeCheckins attendeeId={attendee.id} bookings={bookings} />
+            siteAllowsAdminPost("listingAttendeeCheckin") && (
+              <AttendeeCheckins attendeeId={attendee.id} bookings={bookings} />
+            )
           }
           rows={orderRows}
           stats={[

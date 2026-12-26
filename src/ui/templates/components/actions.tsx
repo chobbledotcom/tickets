@@ -9,7 +9,8 @@
  */
 
 import { t } from "#i18n";
-import type { Child, SafeHtml } from "#jsx/jsx-runtime.ts";
+import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
+import { siteAllowsAction } from "#routes/app/action-availability.ts";
 import { ICONS_PATH } from "#shared/asset-paths.ts";
 import type { ListingTemplateIcon } from "#shared/listing-templates.ts";
 
@@ -68,12 +69,17 @@ export const ActionButton = ({
   icon?: IconName;
   variant?: BtnVariant;
   children?: Child;
-}): SafeHtml => (
-  <a class={variant === "primary" ? "btn" : `btn ${variant}`} href={href}>
-    {icon ? <Icon name={icon} /> : null}
-    <span>{children}</span>
-  </a>
-);
+}): SafeHtml => {
+  if (href.startsWith("/admin/") && !siteAllowsAction(href, "GET")) {
+    return new SafeHtml("");
+  }
+  return (
+    <a class={variant === "primary" ? "btn" : `btn ${variant}`} href={href}>
+      {icon ? <Icon name={icon} /> : null}
+      <span>{children}</span>
+    </a>
+  );
+};
 
 export const SubmitButton = ({
   icon,

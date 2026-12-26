@@ -165,8 +165,8 @@ const ListingRows = ({
 /** Form body with fields, date selector, listing rows, questions, terms, and submit */
 /* jscpd:ignore-start -- flat JSX prop destructuring */
 export const TicketPageForm = ({
-  slugs,
   actionUrl,
+  calculateUrl,
   cartConflicts,
   fields,
   hasDaily,
@@ -188,8 +188,8 @@ export const TicketPageForm = ({
   promoCodesEnabled,
 }: {
   /* jscpd:ignore-end */
-  slugs: string[];
-  actionUrl?: string | undefined;
+  actionUrl: string;
+  calculateUrl: string | undefined;
   /** Why these items cannot be booked together (empty when they can). Shown
    * above the form fields so the buyer is not left guessing at empty
    * selectors. See `#shared/booking/cart-conflicts.ts`. */
@@ -218,10 +218,7 @@ export const TicketPageForm = ({
     ? { name: prefill.name }
     : {};
   return (
-    <CsrfForm
-      action={actionUrl ?? `/ticket/${slugs.join("+")}`}
-      data-ticket-order
-    >
+    <CsrfForm action={actionUrl} data-ticket-order>
       {cartConflicts?.map((conflict) => (
         <ErrorNote>{conflict}</ErrorNote>
       ))}
@@ -259,11 +256,11 @@ export const TicketPageForm = ({
           Enter in a text field completes the booking instead of triggering the
           running total's `/calculate` action. */}
       <button type="submit">{t("common.continue")}</button>
-      {!actionUrl && (
+      {calculateUrl && (
         <div class="running-total">
           <button
             data-running-total
-            formaction={`/calculate/${slugs.join("+")}`}
+            formaction={calculateUrl}
             formnovalidate
             formtarget="_blank"
             type="submit"
