@@ -59,6 +59,12 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
         flash: "email or a phone number",
       },
       {
+        action: "/admin/privacy/erase",
+        body: { contactType: "email", identifier: "x".repeat(251) },
+        expectedPath: "/admin/privacy",
+        flash: "250 characters or fewer",
+      },
+      {
         action: "/admin/sms",
         body: { attendee: "1", listing: "1x", message: "Hi" },
         expectedPath: "/admin/sms",
