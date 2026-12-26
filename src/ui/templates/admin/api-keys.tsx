@@ -21,7 +21,6 @@ import {
 } from "#templates/admin/delete-page.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
 import { ExampleCode } from "#templates/admin/guide/components.tsx";
-import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { sectionsRenderer } from "#templates/components/aggregate-sections.tsx";
 import type { ChildProps } from "#templates/components/child-props.ts";
@@ -104,16 +103,15 @@ export const adminApiKeysPage = (
 
         <br />
 
-        <WritableOnly>
-          <AdminSaveForm
-            action="/admin/api-keys"
-            legend={t("api_keys.create_legend")}
-            submitIcon="plus"
-            submitLabel={t("api_keys.create_submit")}
-          >
-            <Raw html={apiKeyForm.render()} />
-          </AdminSaveForm>
-        </WritableOnly>
+        <AdminSaveForm
+          action="/admin/api-keys"
+          hideWhenBlocked
+          legend={t("api_keys.create_legend")}
+          submitIcon="plus"
+          submitLabel={t("api_keys.create_submit")}
+        >
+          <Raw html={apiKeyForm.render()} />
+        </AdminSaveForm>
       </>
     ),
     guide: true,

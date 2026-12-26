@@ -81,6 +81,20 @@ export const ActionButton = ({
   );
 };
 
+export const SubmitRow = ({
+  danger,
+  labelKey,
+}: {
+  danger?: boolean;
+  labelKey: string;
+}): SafeHtml => (
+  <p class="actions">
+    <button class={danger ? "danger" : undefined} type="submit">
+      {t(labelKey)}
+    </button>
+  </p>
+);
+
 export const SubmitButton = ({
   icon,
   class: className,

@@ -21,7 +21,8 @@ import {
   REFUND_RECORDED,
 } from "#shared/provider-refund-choices.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
+import { WritableLink } from "#templates/admin/writable-only.tsx";
+import { SubmitRow } from "#templates/components/actions.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
@@ -229,30 +230,25 @@ const RefundCaseForm = ({
 }): JSX.Element => {
   const form = formFor(refundCase);
   return (
-    <WritableOnly>
-      <AdminPostForm
-        action={`${CASE_PATH}/${refundCase.id}`}
-        id={form.id}
-        layout={form.kind === "check" ? "inline" : "sections"}
-      >
-        <input name="revision" type="hidden" value={refundCase.revision} />
-        {form.kind === "check" ? (
-          <input name="choice" type="hidden" value={REFUND_CHECK} />
-        ) : (
-          <AdminFieldset
-            className="radios admin-form-section"
-            legend={t(form.legend)}
-          >
-            {refundRadios(form.choices)}
-          </AdminFieldset>
-        )}
-        <p class="actions">
-          <button class={form.danger ? "danger" : undefined} type="submit">
-            {t(form.submit)}
-          </button>
-        </p>
-      </AdminPostForm>
-    </WritableOnly>
+    <AdminPostForm
+      action={`${CASE_PATH}/${refundCase.id}`}
+      hideWhenBlocked
+      id={form.id}
+      layout={form.kind === "check" ? "inline" : "sections"}
+    >
+      <input name="revision" type="hidden" value={refundCase.revision} />
+      {form.kind === "check" ? (
+        <input name="choice" type="hidden" value={REFUND_CHECK} />
+      ) : (
+        <AdminFieldset
+          className="radios admin-form-section"
+          legend={t(form.legend)}
+        >
+          {refundRadios(form.choices)}
+        </AdminFieldset>
+      )}
+      <SubmitRow danger={form.danger} labelKey={form.submit} />
+    </AdminPostForm>
   );
 };
 

@@ -14,12 +14,11 @@ import {
   answerTextForm,
   getQuestionTextForm,
 } from "#routes/admin/settings/questions/forms.ts";
+import { siteAllowsAdminPost } from "#routes/app/action-availability.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { errorFlash } from "#templates/admin/admin-page.tsx";
 import { answerLevelLabel } from "#templates/admin/answer-level.ts";
-import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import {
@@ -53,7 +52,7 @@ const QuestionListingAssignment = ({
         .filter((listing) => assignedListingIds.has(listing.id))
         .map((listing) => listing.name)
         .join(", ");
-  if (isReadOnly()) {
+  if (!siteAllowsAdminPost("questionListings")) {
     return <p>{listingText}</p>;
   }
   return (
@@ -126,15 +125,14 @@ export const QuestionEditPanel = ({
 } & SubmittedValueProps): JSX.Element => (
   <>
     {errorFlash(error)}
-    <WritableOnly>
-      <AdminSaveForm
-        action={`/admin/questions/${question.id}/edit`}
-        legend={t("terms.question")}
-        submitLabel={t("questions.edit.update")}
-      >
-        {questionEditFields(question, values)}
-      </AdminSaveForm>
-    </WritableOnly>
+    <AdminSaveForm
+      action={`/admin/questions/${question.id}/edit`}
+      hideWhenBlocked
+      legend={t("terms.question")}
+      submitLabel={t("questions.edit.update")}
+    >
+      {questionEditFields(question, values)}
+    </AdminSaveForm>
     {question.displayType === "free_text" && (
       <div class="prose">
         <p>

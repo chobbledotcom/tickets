@@ -1,7 +1,6 @@
 // effects: pure
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import {
   Icon,
   type IconName,
@@ -18,14 +17,13 @@ export const SiteActionForm = ({
   action: string;
   children: Child;
 }): JSX.Element => (
-  <WritableOnly>
-    <AdminPostForm
-      action={`/admin/built-sites/${siteId}/${action}`}
-      layout="inline"
-    >
-      {children}
-    </AdminPostForm>
-  </WritableOnly>
+  <AdminPostForm
+    action={`/admin/built-sites/${siteId}/${action}`}
+    hideWhenBlocked
+    layout="inline"
+  >
+    {children}
+  </AdminPostForm>
 );
 
 export const TranslatedSubmitButton = ({
