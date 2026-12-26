@@ -87,7 +87,7 @@ src/ui/client/embed.ts::initEmbed.iframe%2estyle%2eborder~0jzb6gh  =→+= audite
 src/ui/client/embed.ts::initEmbed.iframe%2estyle%2ewidth~1dq2brj  =→+= audited:0tske0z # a fresh element's style declaration is empty, so "" + "100%" === "100%"
 
 # --- Admin attendee merge additions ---------------------------------------------
-src/features/admin/attendees-merge.ts::oneChoiceOf~16ss0cv  ??→|| audited:1w04616 # find returns a member of a non-empty known list or undefined; both fallbacks agree
+src/features/admin/attendees-merge-preview.ts::oneChoiceOf~16ss0cv  ??→|| audited:1w04616 # find returns a member of a non-empty known list or undefined; both fallbacks agree
 
 # --- Drag to reorder (src/ui/client/admin/sortable.ts) --------------------------
 # The sender and the listener both read SORTABLE_MOVED, so any name carries the event.

@@ -1,7 +1,5 @@
-/** The operator's contact and answer choices of a merge, applied to the
- * target's values. */
-
-import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/reads.ts";
+// effects: pure
+import { mapNotNullish } from "#fp";
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
@@ -10,14 +8,10 @@ import type {
 } from "#shared/merge/attendee-merge-types.ts";
 
 /** What one answer decision does to the target answer. */
-type AnswerChoice =
-  | { kind: "cleared" }
-  | { kind: "kept" }
-  | { answerId: number; kind: "taken" };
-
-/** The answer decision that keeps the target answer. An explicit "target"
- * choice, the default choice, or no conflict all reach it. */
-const KEEP_TARGET_ANSWER: AnswerChoice = { kind: "kept" };
+type AnswerChoice = {
+  answerId: number | null;
+  kind: "cleared" | "kept" | "taken";
+};
 
 /** Whether the target takes the source answer: the operator chose it in a
  * conflict, or only the source has an answer. */
@@ -37,46 +31,23 @@ const answerChoice = (
   }
   // Only a conflict can clear. Every other case keeps the target answer.
   return item.conflict && choice === "clear"
-    ? { kind: "cleared" }
-    : KEEP_TARGET_ANSWER;
+    ? { answerId: null, kind: "cleared" }
+    : { answerId: item.targetAnswerId, kind: "kept" };
 };
 
-/** Apply all answer decisions — returns final answer map and summary counts */
-export const applyAnswerDecisions = async (
-  targetId: number,
+/** Use exactly the reviewed answers, not a second read of the target. */
+export const applyAnswerDecisions = (
   diff: AttendeeMergeDiff,
   decision: AttendeeMergeDecisionInput,
-): Promise<{
-  finalAnswers: Map<number, number>;
-  answersTakenFromSource: number;
-  answersCleared: number;
-}> => {
-  const targetAnswers = await getAttendeeAnswersByQuestion(targetId);
-  const choices = diff.answerItems.map(
-    (item) => [item.questionId, answerChoice(item, decision)] as const,
-  );
-  const kinds = choices.map(([, choice]) => choice.kind);
-  const cleared = new Set(
-    choices
-      .filter(([, choice]) => choice.kind === "cleared")
-      .map(([qid]) => qid),
-  );
-  // The target's answers are the base. A taken answer replaces the target
-  // answer of its question.
-  const finalAnswers = new Map(
-    [
-      ...[...targetAnswers].map(
-        ([qid, { answerId }]) => [qid, answerId] as const,
-      ),
-      ...choices.flatMap(([qid, choice]) =>
-        choice.kind === "taken" ? [[qid, choice.answerId] as const] : [],
-      ),
-    ].filter(([qid]) => !cleared.has(qid)),
-  );
-
+) => {
+  const choices = diff.answerItems.map((item) => answerChoice(item, decision));
   return {
-    answersCleared: kinds.filter((kind) => kind === "cleared").length,
-    answersTakenFromSource: kinds.filter((kind) => kind === "taken").length,
-    finalAnswers,
+    answerIds: mapNotNullish((choice: AnswerChoice) => choice.answerId)(
+      choices,
+    ),
+    answersCleared: choices.filter((choice) => choice.kind === "cleared")
+      .length,
+    answersTakenFromSource: choices.filter((choice) => choice.kind === "taken")
+      .length,
   };
 };

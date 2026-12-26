@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/reads.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectAnswerConflictMerged,
+  expectMergeAnswer,
   submitBookingDecision,
 } from "#test-utils/attendees/merge.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -17,14 +17,6 @@ const mergeLog = async (listingId: number): Promise<string> => {
   if (!log) throw new Error("No merge log entry was recorded");
   return log.message;
 };
-
-/** The answer the surviving attendee holds for one question, or undefined
- *  when the merge cleared it. */
-const answerOf = async (
-  attendeeId: number,
-  questionId: number,
-): Promise<number | undefined> =>
-  (await getAttendeeAnswersByQuestion(attendeeId)).get(questionId)?.answerId;
 
 describeWithEnv(
   "server (admin attendees) > merge decisions",
@@ -49,7 +41,7 @@ describeWithEnv(
           "source",
         );
       expect(response.status).toBe(302);
-      expect(await answerOf(target.id, a2!.questionId)).toBe(a2!.id);
+      await expectMergeAnswer(target.id, a2!.questionId, a2!.id);
 
       // The merged person is named by the name decision: the source here.
       expect(await mergeLog(listing1.id)).toBe(
@@ -67,7 +59,7 @@ describeWithEnv(
           "target",
         );
       expect(response.status).toBe(302);
-      expect(await answerOf(target.id, a1.questionId)).toBe(undefined);
+      await expectMergeAnswer(target.id, a1.questionId, undefined);
 
       // Keeping the target's name names the merged person after the target.
       expect(await mergeLog(listing1.id)).toBe(

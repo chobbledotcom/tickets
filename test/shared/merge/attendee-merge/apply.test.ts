@@ -2,11 +2,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
-import {
-  getAttendeeAnswersByQuestion,
-  getAttendeeTextAnswers,
-} from "#db/questions/attendee-answers/reads.ts";
+import { getAttendeeTextAnswers } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
+import { expectMergeAnswer } from "#test-utils/attendees/merge.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -17,7 +15,6 @@ import {
   createMergePair,
   createQuestionWithAnswers,
   mergedLineTexts,
-  oneQuestion,
   runMerge,
   saveChoice,
   saveLineAnswer,
@@ -54,8 +51,7 @@ const expectKeptTargetAnswer = async (
 ) => {
   expect(result.summary.answersCleared).toBe(0);
   expect(result.summary.answersTakenFromSource).toBe(0);
-  const finalAnswers = await getAttendeeAnswersByQuestion(targetId);
-  expect(finalAnswers.get(questionId)?.answerId).toBe(expectedAnswerId);
+  await expectMergeAnswer(targetId, questionId, expectedAnswerId);
 };
 
 const saveConflictAnswerChoice = async (
@@ -71,14 +67,9 @@ const expectMergeKeepsTargetAnswer = async (
   source: MergePair["source"],
   target: MergePair["target"],
   question: QuestionSetup["question"],
-  answers: QuestionSetup["answers"],
   expectedAnswerId: number,
 ) => {
-  const { result } = await runMerge({
-    questions: oneQuestion(question, answers),
-    source,
-    target,
-  });
+  const { result } = await runMerge({ source, target });
   await expectKeptTargetAnswer(
     result,
     target.id,
@@ -118,7 +109,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
           money: {},
           pii: { email: "target", name: "source" },
         }),
-        questions: oneQuestion(question, answers),
         source,
         target,
       });
@@ -134,8 +124,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
           bookingsWrittenOff: 0,
         },
       });
-      const finalAnswers = await getAttendeeAnswersByQuestion(target.id);
-      expect(finalAnswers.get(question.id)?.answerId).toBe(answers[1]!.id);
+      await expectMergeAnswer(target.id, question.id, answers[1]!.id);
       expect(
         await queryAll<{ id: number }>(
           sql`SELECT id FROM attendees WHERE id = ${source.id}`,
@@ -215,15 +204,13 @@ describeWithEnv("attendee merge service", { db: true }, () => {
           money: {},
           pii: {},
         }),
-        questions: oneQuestion(question, answers),
         source,
         target,
       });
 
       expect(result.summary.answersCleared).toBe(1);
       expect(result.summary.answersTakenFromSource).toBe(0);
-      const finalAnswers = await getAttendeeAnswersByQuestion(target.id);
-      expect(finalAnswers.has(question.id)).toBe(false);
+      await expectMergeAnswer(target.id, question.id, undefined);
     });
 
     it("adopts source answers when target has none", async () => {
@@ -236,15 +223,13 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       await saveChoice(source.id, answers[1]!.id);
 
       const { result } = await runMerge({
-        questions: oneQuestion(question, answers),
         source,
         target,
       });
 
       expect(result.summary.answersTakenFromSource).toBe(1);
       expect(result.summary.answersCleared).toBe(0);
-      const finalAnswers = await getAttendeeAnswersByQuestion(target.id);
-      expect(finalAnswers.get(question.id)?.answerId).toBe(answers[1]!.id);
+      await expectMergeAnswer(target.id, question.id, answers[1]!.id);
     });
 
     it("returns accurate summary counts", async () => {
@@ -298,7 +283,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
           money: {},
           pii: {},
         }),
-        questions: oneQuestion(question, answers),
         source,
         target,
       });
@@ -324,7 +308,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
         source,
         target,
         question,
-        answers,
         answers[0]!.id,
       );
     });
@@ -345,7 +328,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
         source,
         target,
         question,
-        answers,
         answers[0]!.id,
       );
     });

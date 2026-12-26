@@ -9,8 +9,8 @@ import {
   type BookingSlotValues,
   slotOfRow,
 } from "#db/attendees/booking-slot.ts";
-import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { fieldById, map, mapNotNullish } from "#fp";
+import { mapNotNullish } from "#fp";
+import { t } from "#i18n";
 import {
   CONTACT_INFO_FIELDS,
   type ContactInfoKey,
@@ -30,8 +30,14 @@ import type {
 import { droppedSubscriptionErrors } from "#shared/merge/subscription-rows.ts";
 import { requireValue } from "#shared/required-value.ts";
 
-/** Attendee answer map keyed by question ID. */
-export type AnswerMap = Map<number, { answerId: number; answerText: string }>;
+/** The question text is absent if the listings no longer ask the question. */
+export type MergeChoiceRow = {
+  attendeeId: number;
+  questionId: number;
+  questionText: string | null;
+  answerId: number;
+  answerText: string;
+};
 
 /** Compare one contact field between the target and source attendees. */
 export const contactFieldDiff = (
@@ -108,56 +114,22 @@ export const nonConflictAnswerLabel = (
   };
 };
 
-const joinMapped =
-  <T>(fn: (item: T) => string) =>
-  (items: T[]): string =>
-    map(fn)(items).join(",");
-
-const joinAnswerEntries = joinMapped(
-  (e: [number, { answerId: number }]) => `${e[0]}=${e[1].answerId}`,
-);
-
-const joinBookingKeys = joinMapped(rowBookingKey);
-
-/** Compute a version string from diff inputs to detect stale previews. */
-export const computeVersion = (
-  targetId: number,
-  sourceId: number,
-  targetAnswers: AnswerMap,
-  sourceAnswers: AnswerMap,
-  targetBookings: ListingAttendeeRow[],
-  sourceBookings: ListingAttendeeRow[],
-): string => {
-  const parts = [
-    `t:${targetId}`,
-    `s:${sourceId}`,
-    `ta:${joinAnswerEntries([...targetAnswers.entries()])}`,
-    `sa:${joinAnswerEntries([...sourceAnswers.entries()])}`,
-    `tb:${joinBookingKeys(targetBookings)}`,
-    `sb:${joinBookingKeys(sourceBookings)}`,
-  ];
-  return parts.join("|");
-};
-
-/** Build answer diff items for every question answered by either attendee. */
+/** Compare all choices, even if the listing no longer asks the question. */
 export const buildAnswerDiffItems = (
-  questions: QuestionWithAnswers[],
-  targetAnswers: AnswerMap,
-  sourceAnswers: AnswerMap,
+  rows: MergeChoiceRow[],
+  targetId: number,
 ): AttendeeMergeDiffAnswerItem[] => {
-  const relevantQuestionIds = [
-    ...new Set([...targetAnswers.keys(), ...sourceAnswers.keys()]),
-  ];
-  const questionTextMap = fieldById("text")(questions);
+  const byQuestion = Map.groupBy(rows, (row) => row.questionId);
+  return Array.from(byQuestion, ([qid, choices]) => {
+    const ta = choices.find((row) => row.attendeeId === targetId);
+    const sa = choices.find((row) => row.attendeeId !== targetId);
+    const conflict =
+      ta !== undefined && sa !== undefined && ta.answerId !== sa.answerId;
 
-  return relevantQuestionIds.map((qid) => {
-    const ta = targetAnswers.get(qid) ?? null;
-    const sa = sourceAnswers.get(qid) ?? null;
-    const conflict = ta !== null && sa !== null && ta.answerId !== sa.answerId;
     return {
       conflict,
       questionId: qid,
-      questionText: questionTextMap.get(qid) ?? `Question #${qid}`,
+      questionText: ta?.questionText ?? sa?.questionText ?? `Question #${qid}`,
       sourceAnswerId: sa?.answerId ?? null,
       sourceAnswerText: sa?.answerText ?? null,
       targetAnswerId: ta?.answerId ?? null,
@@ -264,9 +236,7 @@ export const validateAttendeeMergeDecision = (
 ): AttendeeMergeValidationResult => {
   if (decision.version !== diff.version) {
     return {
-      errors: [
-        "The merge preview is out of date. Please reload and try again.",
-      ],
+      errors: [t("attendees.merge_changed")],
       valid: false,
     };
   }
