@@ -6,10 +6,7 @@ import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import { deleteSession, getSessionWithUser } from "#db/sessions.ts";
 import { decryptAdminLevel } from "#db/users.ts";
 import { apiKeyLimiter } from "#features/api-keys/attempts.ts";
-import {
-  findApiKeyAuthOrNull,
-  touchApiKeyLastUsed,
-} from "#features/api-keys/db.ts";
+import { readApiKeyAuth, touchApiKeyLastUsed } from "#features/api-keys/db.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { parseCookies } from "#features/url.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
@@ -105,7 +102,8 @@ export const getAuthenticatedApiKey = async (
   // Throttle failed guesses per IP. Once an IP locks out, every token fails
   // until the lockout expires.
   const ip = getRequestClientIp();
-  if (await apiKeyLimiter.isLimited(ip)) {
+  const { apiKey: apiKeyRow, limited } = await readApiKeyAuth(ip, token);
+  if (limited) {
     logError({
       code: ErrorCode.AUTH_INVALID_SESSION,
       detail: "API key authentication rate limited",
@@ -113,7 +111,6 @@ export const getAuthenticatedApiKey = async (
     return null;
   }
 
-  const apiKeyRow = await findApiKeyAuthOrNull(token);
   if (!apiKeyRow) {
     await apiKeyLimiter.record(ip);
     logError({

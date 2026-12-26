@@ -13,8 +13,10 @@ import { hmacHash } from "#crypto/hashing.ts";
 import {
   clearAttemptsFor,
   isIpLockedOut,
+  lockoutPart,
   makeAttemptRecorder,
 } from "#db/attempt-lockout.ts";
+import type { PagePart } from "#db/fill-together.ts";
 import {
   atLeast,
   type Expr,
@@ -72,6 +74,12 @@ interface LoginAttemptValues {
 
 const recordAttempt = makeAttemptRecorder(recordAttemptStatement);
 
+const ipLockoutPart = async (
+  ip: string,
+  prefix: string,
+): Promise<PagePart<boolean>> =>
+  lockoutPart("login_attempts", await hmacHash(`${prefix}${ip}`));
+
 /**
  * Check whether an IP (namespaced by `prefix`) is currently locked out.
  */
@@ -110,9 +118,11 @@ export const makeIpRateLimiter = (
   lockoutMs: number,
 ): {
   isLimited: (ip: string) => Promise<boolean>;
+  lockoutPart: (ip: string) => Promise<PagePart<boolean>>;
   record: (ip: string) => Promise<boolean>;
 } => ({
   isLimited: (ip) => isIpRateLimited(ip, prefix),
+  lockoutPart: (ip) => ipLockoutPart(ip, prefix),
   record: (ip) => recordIpAttempt(ip, prefix, maxAttempts, lockoutMs),
 });
 

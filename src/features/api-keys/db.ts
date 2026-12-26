@@ -11,7 +11,8 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import { wrapKeyWithToken } from "#crypto/keys.ts";
-import { executeQueuedWrite, queryOnePrimary } from "#db/client.ts";
+import { executeQueuedWrite } from "#db/client.ts";
+import { primaryPageRows, projectPart, readPage } from "#db/fill-together.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
@@ -23,6 +24,7 @@ import { deleteFrom, update } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { getTouchOverride } from "#shared/test-overrides.ts";
 import type { NamedRecord } from "#types";
+import { apiKeyLimiter } from "./attempts.ts";
 
 /** The keys that `where` keeps. */
 const apiKeys = (where: Matching<Node<"api_keys">>) =>
@@ -52,19 +54,30 @@ export const createApiKey = async (
   return { apiKey, id: row.id };
 };
 
-/** Read the current grant from the primary. An orphan key has no role. */
-export const findApiKeyAuthOrNull = async (token: string) =>
-  queryOnePrimary(
-    apiKeys({ keyIndex: await hmacHash(token) })
-      .leftJoin("user", tables.users, (key) => equal(key.user.id, key.userId))
-      .limit(1)
-      .select((key) => ({
-        adminLevel: key.user.adminLevel,
-        id: key.id,
-        userId: key.userId,
-        wrappedDataKey: key.wrappedDataKey,
-      })),
-  );
+const apiKeyAuthStatement = async (token: string) =>
+  apiKeys({ keyIndex: await hmacHash(token) })
+    .leftJoin("user", tables.users, (key) => equal(key.user.id, key.userId))
+    .limit(1)
+    .select((key) => ({
+      adminLevel: key.user.adminLevel,
+      id: key.id,
+      userId: key.userId,
+      wrappedDataKey: key.wrappedDataKey,
+    }));
+
+/** Read the API key grant and the IP lockout row in one primary batch. */
+export const readApiKeyAuth = async (ip: string, token: string) => {
+  const [limited, authStatement] = await Promise.all([
+    apiKeyLimiter.lockoutPart(ip),
+    apiKeyAuthStatement(token),
+  ]);
+  return readPage({
+    apiKey: projectPart(primaryPageRows(authStatement), ([row]) =>
+      row === undefined ? null : row,
+    ),
+    limited,
+  });
+};
 
 /**
  * List all API keys for a user (decrypts names for display).

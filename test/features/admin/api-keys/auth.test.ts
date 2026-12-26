@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, test } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
 import { encrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
@@ -10,7 +11,7 @@ import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { apiKeyLimiter } from "#features/api-keys/attempts.ts";
 import { handleRequest } from "#routes";
-import { MAX_APIKEY_ATTEMPTS } from "#shared/limits.ts";
+import { APIKEY_LOCKOUT_MS, MAX_APIKEY_ATTEMPTS } from "#shared/limits.ts";
 import { assertJson, expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -107,7 +108,8 @@ describeWithEnv("API key authentication", { db: true }, () => {
       });
     }
 
-    test("locks out Bearer auth after too many failed attempts", async () => {
+    test("locks out Bearer auth after too many failed attempts and allows it after expiry", async () => {
+      using time = new FakeTime(1_800_000_000_000);
       const { apiKey } = await createTestApiKeyFull("Rate Limited");
       // Saturate the failed-attempt limit for the test's "direct" IP. Once
       // locked, even a valid key is rejected until the lockout expires.
@@ -117,6 +119,11 @@ describeWithEnv("API key authentication", { db: true }, () => {
       }
 
       expectStatus(401)(
+        await handleRequest(requestAsApiKey("/api/admin/listings", apiKey)),
+      );
+
+      time.tick(APIKEY_LOCKOUT_MS + 1);
+      expectStatus(200)(
         await handleRequest(requestAsApiKey("/api/admin/listings", apiKey)),
       );
     });
