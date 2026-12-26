@@ -20,6 +20,7 @@ import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
@@ -83,6 +84,20 @@ describeWithEnv("routes > renewal", { db: true }, () => {
   }
 
   describe("GET /renew/", () => {
+    it("keeps the picker open after the cutoff but not during an update", async () => {
+      const { response, token } = await visitRenewalPicker();
+      const path = `/renew/?t=${encodeURIComponent(token)}`;
+      const form = `action="${path}"`;
+      expect(await response.text()).toContain(form);
+      using _cutoff = withEnv({ READ_ONLY_FROM: "2000-01-01" });
+      const expired = await handleRequest(mockRequest(path));
+      expect(await expired.text()).toContain(form);
+      using _update = withEnv({ UPDATE_IN_PROGRESS: "1" });
+      const blocked = await handleRequest(mockRequest(path));
+      expect(blocked.status).toBe(200);
+      expect(await blocked.text()).not.toContain("data-ticket-order");
+    });
+
     it("renders renewal picker with every qualifying tier listing", async () => {
       const monthly = await createTestListing({
         hidden: true,

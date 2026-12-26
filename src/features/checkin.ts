@@ -18,6 +18,7 @@ import {
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { filter, lazyRef, map, requiredMapValue } from "#fp";
+import { siteAllowsAction } from "#routes/app/action-availability.ts";
 import { type AuthSession, DOOR_FORM, withAuth } from "#routes/auth.ts";
 import { authFailure } from "#routes/auth-failures.ts";
 import { getAuthenticatedSession } from "#routes/auth-session.ts";
@@ -37,7 +38,6 @@ import {
 import { getSearchParam } from "#routes/url.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { addDays } from "#shared/dates.ts";
-import { isUpdateInProgress } from "#shared/read-only-mode.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import { checkinAdminPage, checkinPublicPage } from "#templates/checkin.tsx";
@@ -166,7 +166,7 @@ const handleCheckinGet: TokenMethodHandler = async (request, tokens) => {
   const door = isDoorRole(session.adminLevel);
   const canCheckIn =
     door &&
-    !isUpdateInProgress() &&
+    siteAllowsAction(request.url, "POST") &&
     entries.some((e) => !e.attendee.refunded && !e.listing.purchaseOnly);
   const response =
     visibleEntries.length === 0
