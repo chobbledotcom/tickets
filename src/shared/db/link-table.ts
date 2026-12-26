@@ -50,6 +50,7 @@ export type LinkTableSide = LinkReader & {
   /** The linked ids for a key, ascending. An optional transaction reads
    * through it, including the transaction's own earlier writes. */
   getIds: (keyId: number, tx?: TxScope) => Promise<number[]>;
+  idsByKeyPart: (ids: readonly number[]) => PagePart<Map<number, number[]>>;
   idsPart: (keyId: number) => PagePart<number[]>;
   /** Remove every row for this key (used before deleting the record). */
   removeAll: (keyId: number) => Promise<void>;
@@ -267,6 +268,12 @@ export const linkTableSide: OverLinkTable<
             ])} FROM ${linkTable} WHERE ${alsoPinned(sql`${key} = ${sourceKeyId}`, pinned)}`,
     getIds: async (keyId, tx?) =>
       requiredMapValue(await linkSide.getIdsByKeys([keyId], tx), keyId),
+    idsByKeyPart: (ids) =>
+      projectPageRows(
+        ids.length ? byKeys(ids) : null,
+        (rows) => rowsToIdsByKeys(ids, rows),
+        reader.needsPrimary,
+      ),
     idsPart: (keyId) =>
       projectPageRows(
         byKeys([keyId]),
