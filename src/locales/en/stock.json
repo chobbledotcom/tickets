@@ -245,6 +245,7 @@
   "stock.booking.return_bin": "Return bin",
   "stock.booking.select_bin": "Select a bin",
   "stock.booking.no_bins": "No bins are in use. Add a bin before you return this item.",
+  "stock.loss.changed": "Reservations, holds, dates, or stock details changed since you opened this preview. Check the new list before you confirm.",
   "stock.transfer.source": "Hold #{id} · Held for {heldFor} · Quantity: {count} · Last day: {day}",
   "stock.transfer.target": "Customer: {customer} · Booking #{booking} · {listing}",
   "stock.transfer.days": "First day: {first} · Last day: {last}",

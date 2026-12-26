@@ -9,13 +9,14 @@ import {
   lessThan,
   not,
   or,
+  plus,
   valued,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { outQuantity } from "#db/stock/on-hand.ts";
+import { lostQuantity, outQuantity } from "#db/stock/on-hand.ts";
 import { allocationOwners, peakQuantity } from "#db/stock/reservations.ts";
 import { ACTIVE_ALLOCATION_STATUSES } from "#shared/stock/machines.ts";
 import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
@@ -33,6 +34,7 @@ const hasValidOwners = (allocation: Allocation, today: DateString) => {
     ignoreOverdue: true,
   });
   const out = outQuantity(allocation.stockItemId);
+  const lost = lostQuantity(allocation.stockItemId);
   return from(tables.stock_allocations, {
     ...allocationOwners,
     stockItem: {},
@@ -48,6 +50,10 @@ const hasValidOwners = (allocation: Allocation, today: DateString) => {
           or(
             lessThan(allocation.lastDay, today),
             not(greaterThan(peak, stockItem.quantity)),
+            and(
+              equal(stockItem.trackingMode, "bulk"),
+              not(greaterThan(peak, plus(stockItem.quantity, lost))),
+            ),
           ),
           or(
             and(
