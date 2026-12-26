@@ -39,11 +39,10 @@ export const handleRenewal = async (request: Request): Promise<Response> => {
   }
 
   const ids = tiers.map((tier) => tier.id);
-  const groupRemaining = await readWithListingLinks(
+  const groupRemaining = await readWithListingLinks({
     ids,
-    ids,
-    datelessGroupRemainingForListingsPart(ids),
-  );
+    part: datelessGroupRemainingForListingsPart(ids),
+  });
 
   const deadlineDate = site.readOnlyFrom
     ? listingDateToCalendarDate(site.readOnlyFrom)

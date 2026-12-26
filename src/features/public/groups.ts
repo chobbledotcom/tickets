@@ -50,11 +50,10 @@ const bookingGroups = async (selected: readonly Group[]) => {
 /** Child choices and group limits need the same set of listings. */
 export const primeBookingLinks = (listings: readonly ListingWithCount[]) => {
   const ids = listings.map((listing) => listing.id);
-  return readWithListingLinks(
+  return readWithListingLinks({
     ids,
-    ids,
-    datelessGroupRemainingForListingsPart(ids),
-  );
+    part: datelessGroupRemainingForListingsPart(ids),
+  });
 };
 
 /** A direct package link requires a complete bundle that still fits. A regular

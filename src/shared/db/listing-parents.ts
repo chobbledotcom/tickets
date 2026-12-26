@@ -29,7 +29,6 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
-import { countsPerDate } from "#shared/capacity-rules.ts";
 import { idSet } from "#shared/fp-records.ts";
 import {
   type EdgeListing,
@@ -124,12 +123,17 @@ export const nonStandaloneChildIdsPart = (ids: readonly number[] | "all") =>
   );
 
 /** Both directions of the child links and the selected group memberships
- * enter the request cache before any capacity check. */
-export const readWithListingLinks = <T>(
-  ids: readonly number[],
-  groupKeys: readonly number[],
-  part: PagePart<T>,
-) =>
+ * enter the request cache before any capacity check. Group keys default to
+ * the same listings when both sides read the same set. */
+export const readWithListingLinks = <T>({
+  ids,
+  groupKeys = ids,
+  part,
+}: {
+  groupKeys?: readonly number[];
+  ids: readonly number[];
+  part: PagePart<T>;
+}) =>
   listingChildren.withLinks(ids, (children) =>
     listingGroups.withLinks(groupKeys, (groups) =>
       readPart(part, [...children, ...groups]),
@@ -137,19 +141,15 @@ export const readWithListingLinks = <T>(
   );
 
 /** Read the live sale rule with the links for child choices and group limits.
- * Daily listings do not use a group limit until the visitor picks a date. */
+ * The group membership also answers the rendered page without a later read. */
 export const canBookDirectly = async (
   listings: readonly ListingWithCount[],
 ): Promise<boolean> => {
   const ids = listings.map((listing) => listing.id);
-  const groupKeys = mapNotNullish((listing: ListingWithCount) =>
-    countsPerDate(listing.listingType) ? null : listing.id,
-  )(listings);
-  const blocked = await readWithListingLinks(
+  const blocked = await readWithListingLinks({
     ids,
-    groupKeys,
-    nonStandaloneChildIdsPart(ids),
-  );
+    part: nonStandaloneChildIdsPart(ids),
+  });
   return blocked.size === 0;
 };
 
