@@ -1,6 +1,12 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import {
+  type AdminFeatureKey,
+  parseEnabledFeatures,
+  setFeatureEnabled,
+} from "#shared/admin-features.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import {
@@ -9,6 +15,8 @@ import {
 } from "#templates/admin/guide/components.tsx";
 import { domainsSections } from "#templates/admin/guide/domains.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { availableSettingsHtml } from "#test-utils/guide.ts";
+import type { AdminLevel } from "#types";
 
 const hostConfig = (
   overrides: Partial<GuideHostConfig> = {},
@@ -19,6 +27,22 @@ const hostConfig = (
   hostEmailProvider: null,
   hostGoogleWalletIssuerId: null,
   ...overrides,
+});
+
+const surfaceCtx = (
+  adminLevel: AdminLevel,
+  enabled: readonly AdminFeatureKey[] = [],
+): AdminSurfaceContext => ({
+  adminLevel,
+  builder: false,
+  domains: false,
+  enabledFeatures: enabled.reduce(
+    (features, key) => setFeatureEnabled(features, key, true),
+    parseEnabledFeatures(""),
+  ),
+  isReadOnly: false,
+  storage: false,
+  support: false,
 });
 
 describe("guide domains sections", () => {
@@ -92,6 +116,36 @@ describe("guide domains sections", () => {
       ({ id }) => id,
     );
     expect(ids).toEqual(["host-subdomain", "custom-domain", "settings"]);
+  });
+
+  it("links allowed settings pages and names disabled ones as plain text", () => {
+    const owner = surfaceCtx("owner", ["warehouse"]);
+    const html = availableSettingsHtml(
+      String(renderGuideSections(domainsSections(hostConfig(), owner))),
+    );
+    expectIncludesAll(html, [
+      '<a href="/admin/settings/account">Account</a>',
+      '<a href="/admin/settings/warehouse">Warehouse</a>',
+      "<li>Attributes — Create reusable details to attach to listings (when Attributes is on)</li>",
+      "<li>Domains — Register a free host subdomain or connect your own domain name (when offered by your host)</li>",
+    ]);
+    assert(!html.includes('href="/admin/attributes"'));
+    assert(!html.includes('href="/admin/settings/domains"'));
+  });
+
+  it("keeps owner-only settings pages as plain text for managers", () => {
+    const manager = surfaceCtx("manager", ["warehouse"]);
+    const html = availableSettingsHtml(
+      String(renderGuideSections(domainsSections(hostConfig(), manager))),
+    );
+    expectIncludesAll(html, [
+      "The Settings page (owners only) lists each settings page",
+      "Links to Debug and the System map sit at the bottom of the main Settings page.",
+      "<li>Warehouse — Choose how warehouse kit readiness treats reserved accessories (when Warehouse is on)</li>",
+    ]);
+    assert(!html.includes('href="/admin/settings"'));
+    assert(!html.includes('href="/admin/debug"'));
+    assert(!html.includes('href="/admin/settings/warehouse"'));
   });
 });
 

@@ -14,23 +14,28 @@ import {
   adminFormattingHelpPage,
   adminGuidePage,
 } from "#templates/admin/guide.tsx";
+import { navCtx } from "#templates/admin/nav.tsx";
 
 /**
  * Handle GET /admin/guide
  */
 const handleAdminGuideGet = authPageAt("/admin/guide")((session) => {
   const hostEmailConfig = hostEmail.getHostConfig();
-  return adminGuidePage(session, {
-    builderEnabled: isBuilderEnabled(),
-    hostAppleWalletPassTypeId:
-      settingsRead.appleWallet.hostConfig?.passTypeId ?? null,
-    hostEmailFromAddress: hostEmailConfig?.fromAddress ?? null,
-    hostEmailProvider: hostEmailConfig
-      ? EMAIL_PROVIDER_LABELS[hostEmailConfig.provider]
-      : null,
-    hostGoogleWalletIssuerId:
-      settingsRead.googleWallet.hostConfig?.issuerId ?? null,
-  });
+  return adminGuidePage(
+    session,
+    {
+      builderEnabled: isBuilderEnabled(),
+      hostAppleWalletPassTypeId:
+        settingsRead.appleWallet.hostConfig?.passTypeId ?? null,
+      hostEmailFromAddress: hostEmailConfig?.fromAddress ?? null,
+      hostEmailProvider: hostEmailConfig
+        ? EMAIL_PROVIDER_LABELS[hostEmailConfig.provider]
+        : null,
+      hostGoogleWalletIssuerId:
+        settingsRead.googleWallet.hostConfig?.issuerId ?? null,
+    },
+    navCtx(session.adminLevel),
+  );
 });
 
 /**

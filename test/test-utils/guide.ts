@@ -1,3 +1,4 @@
+import { expect } from "@std/expect";
 import { cachedAdminPage } from "#test-utils/assertions/html.ts";
 import { withEnv } from "#test-utils/env.ts";
 
@@ -23,4 +24,13 @@ export const expectGuidePage = async (
 ): Promise<string> => {
   using _env = withEnv({ CAN_BUILD_SITES: undefined });
   return await cachedGuide(...expected);
+};
+
+/** The HTML of the guide's "What settings are available?" answer. */
+export const availableSettingsHtml = (html: string): string => {
+  const start = html.indexOf("<summary>What settings are available?</summary>");
+  expect(start).not.toBe(-1);
+  const end = html.indexOf("</details>", start);
+  expect(end).not.toBe(-1);
+  return html.slice(start, end);
 };

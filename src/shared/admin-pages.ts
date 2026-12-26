@@ -36,7 +36,12 @@ export type SettingsIndexItem = LabeledLink & {
 const hrefOf = (entry: AdminNavEntry): string =>
   adminDestination(entry.id).pattern;
 
-const canFollow = (entry: AdminNavEntry, ctx: AdminSurfaceContext): boolean =>
+/** True when the viewer's role, the read-only state, and any feature gate
+ *  allow this navigation entry. */
+export const adminEntryAllowed = (
+  entry: AdminNavEntry,
+  ctx: AdminSurfaceContext,
+): boolean =>
   adminDestinationAllowed(entry.id, ctx.adminLevel, ctx.isReadOnly) &&
   (entry.visible === undefined || entry.visible(ctx));
 
@@ -52,7 +57,7 @@ export const adminNavigation = (
     selected: AdminNavEntry | undefined,
   ): NavNode[] =>
     mapNotNullish((entry: AdminNavEntry) =>
-      canFollow(entry, ctx)
+      adminEntryAllowed(entry, ctx)
         ? {
             active: entry === selected,
             href: hrefOf(entry),
@@ -64,7 +69,9 @@ export const adminNavigation = (
 
   const route = typeof active === "string" ? active : active.section;
   const found = navPathAtOrNull(route);
-  const path = found?.every((entry) => canFollow(entry, ctx)) ? found : [];
+  const path = found?.every((entry) => adminEntryAllowed(entry, ctx))
+    ? found
+    : [];
   const levels =
     typeof active === "string"
       ? path.flatMap((entry, index) => {
@@ -96,7 +103,7 @@ export const visibleSettingsIndex = (
     build: (entry: AdminNavEntry, base: LabeledLink) => T,
   ): T[] =>
     mapNotNullish((entry: AdminNavEntry) =>
-      canFollow(entry, ctx)
+      adminEntryAllowed(entry, ctx)
         ? build(entry, { href: hrefOf(entry), label: labelFor(entry.labelKey) })
         : null,
     )(items);
