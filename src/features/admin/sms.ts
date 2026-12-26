@@ -23,6 +23,7 @@ import { formPolicyAt } from "#routes/route-gates.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { bestEffort } from "#shared/logger.ts";
 import { tryResultAsync } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
@@ -47,6 +48,23 @@ const SmsTargetSchema = v.object({
 });
 
 type SmsTarget = v.InferOutput<typeof SmsTargetSchema>;
+
+// A draft can exceed the send limit, but it must name one recipient.
+const SmsDraftSchema = v.object({
+  ...SmsTargetSchema.entries,
+  message: singleParam(v.string()),
+});
+
+const smsDraft = (target: SmsTarget): string => {
+  const form = getSavedFormData();
+  if (!form) return "";
+  const draft = parseParams(form, SmsDraftSchema);
+  return draft.ok &&
+    draft.value.attendee === target.attendee &&
+    draft.value.listing === target.listing
+    ? draft.value.message
+    : "";
+};
 
 const smsMessageSchema = () =>
   v.object({
@@ -92,6 +110,7 @@ const handleSmsGet = (request: Request): Promise<Response> =>
       htmlResponse(
         smsPage(session, {
           configured,
+          draft: smsDraft(target.value),
           flash,
           history: await historyFor(target.value.attendee),
           queueCount,
