@@ -3,6 +3,7 @@ import {
   type AdminApiTransport,
   adminApiChildCreate,
   adminApiList,
+  adminApiListWithSchema,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import {
@@ -192,9 +193,11 @@ const syncAttributeOptions = async (
   };
 };
 
-/** The part of the listing list answer that names the site features. */
-const SiteFeaturesSchema = v.object({
-  features: v.object({ attributes: v.boolean() }),
+/** The importer must know whether the site accepts attributes. */
+const listingEntries = ADMIN_API_RESOURCES.listings.listSchema.entries;
+const ImportListingsSchema = v.looseObject({
+  ...listingEntries,
+  features: v.required(listingEntries.features.wrapped, ["attributes"]),
 });
 
 /** The attribute step of a site that has attributes turned off: nothing is
@@ -391,9 +394,11 @@ export const runImport = async (
     `${flags.dir}/src/categories`,
     catalog.flatMap(({ product }) => product.categories),
   );
-  const snapshot = await adminApiList(transport, ADMIN_API_RESOURCES.listings);
-  const existing = snapshot.listings;
-  const { features } = v.parse(SiteFeaturesSchema, snapshot);
+  const { features, listings: existing } = await adminApiListWithSchema(
+    transport,
+    ADMIN_API_RESOURCES.listings,
+    ImportListingsSchema,
+  );
   const existingGroups = (
     await adminApiList(transport, ADMIN_API_RESOURCES.groups)
   ).groups;

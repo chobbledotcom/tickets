@@ -75,9 +75,14 @@ import {
   fieldViews,
   idRow,
 } from "#shared/rest/api-body-fields.ts";
-import type { FieldSpecs, KeyAccess } from "#shared/rest/field-specs.ts";
+import {
+  FIELD_FEATURES,
+  type FieldSpecs,
+  type KeyAccess,
+} from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { requiredTextSchema } from "#shared/validation/string.ts";
+import { AdminLevelSchema } from "#types";
 
 /* ===========================================================================
  * Row schemas — the shapes the JSON API answers with. The client validates
@@ -404,9 +409,13 @@ export const ADMIN_API_RESOURCES = {
     /* jscpd:ignore-end */
     fields: LISTING_FIELDS,
     ...resourceTableRow("Listing", "listings", ListingRowSchema),
-    /** The list answer carries the site currency beside the rows. */
+    /** Older sites omit some metadata. Keep extra keys for CLI output. */
     listSchema: v.looseObject({
+      admin_level: v.optional(AdminLevelSchema),
       currency: v.optional(v.string()),
+      features: v.optional(
+        v.partial(v.looseObject(v.entriesFromList(FIELD_FEATURES, v.boolean()))),
+      ),
       listings: v.array(ListingRowSchema),
     }),
     updateBodySchema: UpdateListingBodySchema,
