@@ -12,10 +12,7 @@ import {
   projectPart,
   readPart,
 } from "#db/fill-together.ts";
-import {
-  groupMemberships,
-  listingGroups,
-} from "#db/groups/table.ts";
+import { groupMemberships, listingGroups } from "#db/groups/table.ts";
 import {
   among,
   type Condition,
