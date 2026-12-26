@@ -137,19 +137,19 @@ export const adminUserDeletePage = recordDeletePage("userDelete", {
  */
 export const adminUserNewPage = (
   session: AdminSession,
-  agents: LogisticsAgent[],
+  agents: LogisticsAgent[] | null,
   error?: string,
 ): string =>
   renderAdminPageSpec({
     body: (
       <NewResourceForm
         action="/admin/users"
-        fieldsHtml={getInviteUserForm().render()}
+        fieldsHtml={getInviteUserForm(agents !== null).render()}
         submitIcon="user-plus"
         submitLabel={t("users.invite.submit")}
         title={t("users.invite.heading")}
       >
-        {agents.length > 0 && (
+        {agents !== null && agents.length > 0 && (
           <AgentSelector agents={agents} selected={new Set()} />
         )}
       </NewResourceForm>

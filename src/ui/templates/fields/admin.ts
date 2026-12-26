@@ -17,6 +17,7 @@ import {
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { blankThenPicklistOptions } from "#templates/fields/picklist-options.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 import {
@@ -365,10 +366,14 @@ export const getSquareWebhookFields = (): Field[] => [
   }),
 ];
 
-/**
- * Invite user form field definitions (per-request builder)
- */
-const getInviteUserFields = () =>
+const rolesWithoutAgents = {
+  options: firstOf(
+    AdminLevelSchema.options.filter((role) => role !== "agent"),
+    "An owner must have a role to invite",
+  ),
+};
+
+const getInviteUserFields = (canInviteAgent: boolean) =>
   [
     {
       ...getUsernameFieldBase(),
@@ -376,16 +381,13 @@ const getInviteUserFields = () =>
       validate: validateUsername,
     },
     {
-      // A blank option leads so nothing is pre-selected. The role is required, so
-      // an unchanged form is rejected ("Role is required") instead of silently
-      // granting the first option (AdminLevelSchema lists owner first). The
-      // operator must pick a role deliberately.
+      // Without a blank first option, the browser selects owner by default.
       invalidMessage: t("error.invalid_role"),
       label: t("fields.user.role"),
       name: "adminLevel",
       options: blankThenPicklistOptions(
         t("fields.user.role_placeholder"),
-        AdminLevelSchema,
+        canInviteAgent ? AdminLevelSchema : rolesWithoutAgents,
         "fields.user",
       ),
       required: true,
