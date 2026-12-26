@@ -13,6 +13,7 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProsePanel } from "#templates/components/prose-panel.tsx";
 import { renderTable } from "#templates/components/table.tsx";
+import { textareaBody } from "#templates/components/textarea.tsx";
 import {
   datetimeColumn,
   translatedTableColumn,
@@ -27,6 +28,7 @@ export type SmsHistoryItem = {
 
 type SmsPageOptions = {
   configured: boolean;
+  draft?: string;
   queueCount: number;
   flash: { success?: string | undefined; error?: string | undefined };
   target?: { attendee: Attendee; listing: ListingWithCount };
@@ -49,11 +51,13 @@ const ComposeForm = ({
   attendee,
   listing,
   configured,
+  draft,
   history,
 }: {
   attendee: Attendee;
   listing: ListingWithCount;
   configured: boolean;
+  draft: string;
   history: SmsHistoryItem[];
 }): string =>
   String(
@@ -84,7 +88,9 @@ const ComposeForm = ({
             name="message"
             required
             rows="4"
-          />
+          >
+            {textareaBody(draft)}
+          </textarea>
         </AdminSaveForm>
       )}
 
@@ -106,6 +112,7 @@ export const smsPage = (session: AdminSession, opts: SmsPageOptions): string =>
             html={ComposeForm({
               attendee: opts.target.attendee,
               configured: opts.configured,
+              draft: opts.draft ?? "",
               history: opts.history,
               listing: opts.target.listing,
             })}
