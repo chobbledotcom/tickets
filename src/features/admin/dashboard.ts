@@ -15,11 +15,12 @@ import {
   type ListingAttributesById,
   listingAttributes,
 } from "#db/attributes.ts";
-import { readPage } from "#db/fill-together.ts";
+import { knownPart, readPage } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
 import { activeHolidaysPart } from "#db/holidays.ts";
 import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
@@ -108,15 +109,20 @@ const fullDashboard = async (
 ): Promise<Response> => {
   const { error: imageError, success: successMessage } = getFlash();
   const [listings, privateKey] = await listingsAndPrivateKey();
-  const activeIds = mapNotNullish((listing: ListingWithCount) =>
-    listing.active ? listing.id : null,
-  )(listings);
+  const features = settingsRead.features;
+  const activeIds = features.attributes
+    ? mapNotNullish((listing: ListingWithCount) =>
+        listing.active ? listing.id : null,
+      )(listings)
+    : [];
   const { attributes, holidays, newest, pending, upcoming } = await readPage({
     attributes: listingAttributes(activeIds),
     holidays: activeHolidaysPart(),
     newest: newestAttendeesPart(NEWEST_ATTENDEES_LIMIT),
     pending: pendingNotificationsPart(),
-    upcoming: upcomingServicingPart(privateKey, todayInTz(settings.timezone)),
+    upcoming: features.servicing
+      ? upcomingServicingPart(privateKey, todayInTz(settings.timezone))
+      : knownPart([]),
   });
   const sortedListings = sortListings(listings, holidays);
   return htmlResponse(
@@ -160,9 +166,10 @@ const handleAdminGet = (request: Request): Promise<Response> =>
  * Only the page needs the sale rules for the multi-booking builder. */
 const listingIndex = async (request: Request, forPage: boolean) => {
   const all = await getAllListings();
-  const ids = all.map((listing) => listing.id);
+  const attributesOn = settingsRead.features.attributes;
+  const ids = forPage || attributesOn ? all.map((listing) => listing.id) : [];
   const parts = {
-    attributes: listingAttributes(ids),
+    attributes: listingAttributes(attributesOn ? ids : []),
     holidays: activeHolidaysPart(),
     names: groupNamesPart(),
     unbookableIds: nonStandaloneChildIdsPart(forPage ? ids : []),
