@@ -94,6 +94,19 @@ describe("formFieldError", () => {
     ).toBeNull();
   });
 
+  it("does not cap a lookup field by the input limit", () => {
+    expect(
+      formFieldError(formFrom({ identifier: "x".repeat(1_000) }), [
+        {
+          label: "Identifier",
+          lookup: true,
+          name: "identifier",
+          type: "text",
+        },
+      ]),
+    ).toBeNull();
+  });
+
   it("leaves a blank number field to the caller", () => {
     const field: Field = {
       label: "Fee",

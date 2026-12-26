@@ -17,6 +17,7 @@ export const getPrivacyEraseForm = defineFieldsForm(() => {
     {
       hint: t("privacy.erase.identifier_hint"),
       label: t("privacy.erase.identifier_label"),
+      lookup: true,
       name: "identifier",
       required: true,
       requiredMessage: t("privacy.erase.error_identifier"),
