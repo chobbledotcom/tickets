@@ -5,7 +5,9 @@ import { hostEmail } from "#shared/email.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { validEmail } from "#test-utils/email.ts";
+import { availableSettingsHtml } from "#test-utils/guide.ts";
 import { adminGet } from "#test-utils/session.ts";
+import { featureSetting, withSetting } from "#test-utils/settings.ts";
 
 /** The guide page as the owner sees it. */
 const guideHtml = async (path = "/admin/guide"): Promise<string> => {
@@ -28,6 +30,17 @@ describeWithEnv("admin guide routes", { db: true }, () => {
       await guideHtml("/admin/formatting"),
       "Text formatting",
     );
+  });
+
+  it("links a settings page only when its feature is on", async () => {
+    const html = availableSettingsHtml(
+      await withSetting(featureSetting("attributes"), guideHtml),
+    );
+    expectIncludesAll(html, [
+      '<a href="/admin/attributes">Attributes</a>',
+      "<li>Questions — Ask customers extra questions when they place an order (when Questions is on)</li>",
+    ]);
+    assert(!html.includes('href="/admin/questions"'));
   });
 
   it("serves the Tax and External sources sections", async () => {
