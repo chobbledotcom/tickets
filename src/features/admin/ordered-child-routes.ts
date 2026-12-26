@@ -29,7 +29,12 @@ import {
   orNotFound,
   throughParent,
 } from "#routes/entity.ts";
-import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  notFoundResponse,
+  redirect,
+} from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import {
   createAuthedFormRoute,
@@ -63,7 +68,7 @@ export type OrderedTextChildWrites<
   Child extends TextChildRow,
   Patch extends { text: string } = { text: string },
 > = TextChildMutations<Parent, Child> & {
-  update: (parent: Parent, child: Child, patch: Patch) => Promise<void>;
+  update: (parent: Parent, child: Child, patch: Patch) => Promise<boolean>;
 };
 
 /** Build the add, update/rename, and delete writes for one ordered text child
@@ -102,9 +107,10 @@ export const orderedTextChildWrites = <
     parent: Parent,
     child: Child,
     patch: RecordChanges<Name> & { text: string },
-  ): Promise<void> => {
-    await tableRecords.update(child.id, patch);
+  ): Promise<boolean> => {
+    if ((await tableRecords.update(child.id, patch)) === null) return false;
     await log(patch.text, "updated in", parent);
+    return true;
   };
   return {
     add: async (parent, text) => {
@@ -301,8 +307,8 @@ export const orderedTextChildRoutes = <
           text: values.text,
         });
         if (failure) return failure;
-      } else {
-        await rename(parent, child, values.text);
+      } else if (!(await rename(parent, child, values.text))) {
+        return notFoundResponse();
       }
       return redirect(
         parentPath(parent.id),
