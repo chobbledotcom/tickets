@@ -16,8 +16,7 @@ import type { PathMethodRoute } from "#routes/types.ts";
 import { withLazyLogger } from "#shared/lazy-logger.ts";
 import {
   invalidReadOnlyCutoffOrNull,
-  isReadOnly,
-  isUpdateInProgress,
+  siteMode,
 } from "#shared/read-only-mode.ts";
 import { missingPageRedirectOrNull } from "./missing-page-redirect.ts";
 import type { PrefixRoute } from "./prefix-fold.ts";
@@ -96,8 +95,9 @@ export const routeMainApp = async (
   route: AppRouteRequest,
 ): Promise<Response> => {
   const { path, method } = route;
-  if (isReadOnly()) {
-    const updating = isUpdateInProgress();
+  const mode = siteMode();
+  if (mode !== "normal") {
+    const updating = mode === "updating";
     const blocked = readOnlyBlock(path, method, updating);
     if (blocked === "api") return readOnlyResponses.api(updating);
     if (blocked === "page") return readOnlyResponses.page();
