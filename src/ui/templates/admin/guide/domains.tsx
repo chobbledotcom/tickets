@@ -35,8 +35,7 @@ const destinationLink = (
   ctx?: AdminSurfaceContext,
 ): string => {
   const allowed =
-    ctx === undefined ||
-    adminDestinationAllowed(id, ctx.adminLevel, ctx.isReadOnly);
+    ctx === undefined || adminDestinationAllowed(id, ctx.adminLevel, ctx.mode);
   return allowed
     ? `<a href="${adminDestination(id).pattern}">${escapeHtml(label)}</a>`
     : escapeHtml(label);

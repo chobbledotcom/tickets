@@ -13,7 +13,7 @@ import {
   type InvoiceStatus,
 } from "#shared/invoices/status.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+import { siteMode } from "#shared/read-only-mode.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
@@ -98,7 +98,7 @@ export const adminInvoicesPage = ({
     actions: adminDestinationAllowed(
       "invoiceNew",
       session.adminLevel,
-      isReadOnly(),
+      siteMode(),
     ) && (
       <ActionButton href={adminPath("invoiceNew", {})}>
         {t("invoices.action.create")}

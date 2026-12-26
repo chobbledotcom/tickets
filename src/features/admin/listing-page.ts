@@ -19,7 +19,7 @@ import {
 import type { AuthSession } from "#routes/auth.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+import { siteMode } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
@@ -143,7 +143,7 @@ const sharedTab = (
 });
 
 const actionRead: ListingRead = async ({ listing, prime, session }) => {
-  if (!adminDestinationAllowed("emails", session.adminLevel, isReadOnly())) {
+  if (!adminDestinationAllowed("emails", session.adminLevel, siteMode())) {
     return null;
   }
   return {

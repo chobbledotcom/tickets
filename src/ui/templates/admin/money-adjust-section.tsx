@@ -2,7 +2,7 @@
 import { t } from "#i18n";
 import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+import { siteMode } from "#shared/read-only-mode.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { LabelledAmount } from "#templates/components/labelled-amount.tsx";
@@ -50,7 +50,7 @@ export const MoneyAdjustSection = ({
       </small>
     </p>
   );
-  if (!adminDestinationAllowed(destination, adminLevel, isReadOnly())) {
+  if (!adminDestinationAllowed(destination, adminLevel, siteMode(), "POST")) {
     return (
       <>
         <p>

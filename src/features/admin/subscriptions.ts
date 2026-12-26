@@ -21,7 +21,7 @@ import { createIdEntityHandler } from "#routes/entity.ts";
 import { adminRedirect, errorRedirect } from "#routes/response.ts";
 import { authPageAt, formGuardAt } from "#routes/route-gates.ts";
 import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+import { siteMode } from "#shared/read-only-mode.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   cancelOwnerSubscription,
@@ -79,7 +79,7 @@ const handleSubscriptionsGet = authPageAt("subscriptions")(
         adminDestinationAllowed(
           "ledgerAccount",
           session.adminLevel,
-          isReadOnly(),
+          siteMode(),
         ),
       ),
     }),

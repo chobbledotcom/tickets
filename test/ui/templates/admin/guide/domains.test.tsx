@@ -40,7 +40,7 @@ const surfaceCtx = (
     (features, key) => setFeatureEnabled(features, key, true),
     parseEnabledFeatures(""),
   ),
-  isReadOnly: false,
+  mode: "normal",
   storage: false,
   support: false,
 });

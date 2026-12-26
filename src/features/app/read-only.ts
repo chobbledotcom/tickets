@@ -5,15 +5,16 @@ import {
   readOnlyWriteRoutePatterns,
 } from "#shared/admin-pages.ts";
 import { constant } from "#shared/fp-bind.ts";
+import type { SiteMode } from "#shared/read-only-mode.ts";
 import { routePathPatternToRegex } from "#shared/route-pattern.ts";
 import { READ_ONLY_SAFE_ROUTES } from "./read-only-safe-routes.ts";
 
 /** The admin writes read-only mode keeps open, and the narrower set that also
  * stays open while an update runs. Both come from the route declarations. */
-const READ_ONLY_WRITE_PATTERNS = readOnlyWriteRoutePatterns(false).map(
+const READ_ONLY_WRITE_PATTERNS = readOnlyWriteRoutePatterns("read-only").map(
   routePathPatternToRegex,
 );
-const UPDATE_WRITE_PATTERNS = readOnlyWriteRoutePatterns(true).map(
+const UPDATE_WRITE_PATTERNS = readOnlyWriteRoutePatterns("updating").map(
   routePathPatternToRegex,
 );
 
@@ -113,22 +114,18 @@ const defaultPublicWriteDecision = ({
 }: ReadOnlyRequest): ReadOnlyDecision =>
   !updating && isSafePath(path) ? null : "page";
 
-/**
- * Decide whether read-only mode blocks one request. `updating` is true while
- * UPDATE_IN_PROGRESS is set. The caller turns the decision into a response,
- * with the update message and status in the update case. Environment and
- * request-context reads stay out of this module.
- */
+/** The router supplies the response for a blocked request. */
 export const readOnlyBlock = (
   path: string,
   method: string,
-  updating: boolean,
+  mode: SiteMode,
 ): ReadOnlyDecision => {
+  if (mode === "normal") return null;
   const request = {
     method,
     mutating: isMutatingMethod(method),
     path,
-    updating,
+    updating: mode === "updating",
   };
   const rule = READ_ONLY_RULES.find((candidate) => candidate.matches(request));
   return rule ? rule.decide(request) : defaultPublicWriteDecision(request);
