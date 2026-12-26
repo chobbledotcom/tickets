@@ -23,8 +23,7 @@ export const emptyDailyCountsPart = () =>
 export const dailyCountsPart = (
   ids: number[],
   read: (ids: number[]) => PagePart<Map<number, Map<string, number>>>,
-) =>
-  ids.length ? read(ids) : knownPart(new Map<number, Map<string, number>>());
+) => (ids.length ? read(ids) : emptyDailyCountsPart());
 
 /** Group membership for a set of listings. */
 export const getListingGroupMembership = (

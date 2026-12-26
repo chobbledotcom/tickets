@@ -46,7 +46,7 @@ export const relatedListingIds = (
   from(tables.listings)
     .where((listing) => [
       or(
-        inQuery(listing.id, listingIds),
+        among(listing.id, listingIds),
         ...neighbours.map((ids) => inQuery(listing.id, ids)),
       ),
       ...(also ? [also(listing)] : []),

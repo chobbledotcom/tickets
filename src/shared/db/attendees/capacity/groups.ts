@@ -12,15 +12,7 @@ import {
   readPart,
 } from "#db/fill-together.ts";
 import { groupMemberships, listingGroups } from "#db/groups/table.ts";
-import {
-  among,
-  type Condition,
-  type Expr,
-  equal,
-  greaterThan,
-  inQuery,
-  or,
-} from "#db/select/expression.ts";
+import { among, equal, greaterThan, inQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
@@ -34,7 +26,6 @@ import {
   cappedGroups,
   cappedGroupTotals,
   groupIdsForListingQuery,
-  type ListingIdQuery,
   remainingOf,
   spotsLeft,
 } from "./capped-groups.ts";
