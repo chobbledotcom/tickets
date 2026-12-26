@@ -37,7 +37,7 @@ const parseJsonBody: JsonBodyReader = async (request) => {
   const contentType = lowerContentType(request);
   const bodyRequired = !isSafeMethod(request);
 
-  if (!contentType.includes("application/json")) {
+  if (contentType !== "application/json") {
     if (bodyRequired) {
       return apiErrorResponse("Invalid request body");
     }
