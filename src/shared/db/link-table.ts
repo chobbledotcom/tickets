@@ -114,9 +114,8 @@ const linkReader = <Entry>(
       withLinks: (ids, load) =>
         cache.fillWith(ids, async (missing) => {
           const rows = pageRows(missing.length > 0 ? statement(missing) : null);
-          const entries = () => group(missing, rows.rows());
-          const result = await load(rows.reads, entries);
-          return { entries: entries(), result };
+          const result = await load(rows.reads);
+          return { entries: group(missing, rows.rows()), result };
         }),
     };
   };
@@ -196,15 +195,9 @@ type ReadIdsByKeys<Entry> = (
 type LinkReader<Entry = number[]> = {
   needsPrimary: () => boolean;
   getIdsByKeys: ReadIdsByKeys<Entry>;
-  /** Run `load` with the link statement in the batch. `entries` groups the
-   * link rows by key. It reads them only after the batch completes, so a
-   * dependent part can build on them in the same round trip. */
   withLinks: <Result>(
     ids: readonly number[],
-    load: (
-      reads: FillableRead[],
-      entries: () => ReadonlyMap<number, Entry>,
-    ) => Promise<Result>,
+    load: (reads: FillableRead[]) => Promise<Result>,
   ) => Promise<Result>;
 };
 
@@ -344,19 +337,14 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
 
   const links = linkReader(table, bothDirections, groupLinks);
 
-  const entriesFor =
-    (direction: keyof BothDirections) =>
-    (entries: ReadonlyMap<number, BothDirections>) =>
-      mapMapValues(entries, (entry) => entry[direction]);
-
   const directionReader = (direction: keyof BothDirections): LinkReader => ({
     getIdsByKeys: async (keyIds) =>
-      entriesFor(direction)(await links.getIdsByKeys(keyIds)),
-    needsPrimary: links.needsPrimary,
-    withLinks: (ids, load) =>
-      links.withLinks(ids, (reads, entries) =>
-        load(reads, () => entriesFor(direction)(entries())),
+      mapMapValues(
+        await links.getIdsByKeys(keyIds),
+        (entry) => entry[direction],
       ),
+    needsPrimary: links.needsPrimary,
+    withLinks: links.withLinks,
   });
 
   return {

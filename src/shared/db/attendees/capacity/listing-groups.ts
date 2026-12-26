@@ -20,7 +20,7 @@ import {
   listingGroupIds,
   remainingOf,
 } from "./capped-groups.ts";
-import { dailyCountsPart } from "./listing.ts";
+import { emptyDailyCountsPart } from "./listing.ts";
 
 export const listingLinkIds = (
   key: (link: Node<"listing_parents">) => Expr<number>,
@@ -93,7 +93,7 @@ export const datelessGroupRemainingForListingsPart = (
 export const groupPerDayForListingsPart = (
   listingIds: readonly number[],
   days: string[],
-) =>
-  dailyCountsPart(listingIds.length ? [0] : [], () =>
-    cappedGroupDailyParts(cappedGroupsAmongListings(listingIds), days),
-  );
+) => {
+  const caps = cappedGroupsAmongListings(listingIds);
+  return caps ? cappedGroupDailyParts(caps, days) : emptyDailyCountsPart();
+};

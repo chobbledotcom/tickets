@@ -15,7 +15,6 @@ import { tables } from "#db/select/tables.ts";
 import { mapById, unique } from "#fp";
 import { capacityRuleTypeSql } from "#shared/capacity-rules.ts";
 import { mapMapValues } from "#shared/fp-records.ts";
-import { emptyDailyCountsPart } from "./listing.ts";
 import { perDayLoads, spanLoadsOf } from "./range.ts";
 
 /** The read of the groups that carry a cap. */
@@ -93,26 +92,24 @@ export const groupDayLoads = (
 
 /** Fixed total and daily bookings for the capped groups `caps` selects. */
 export const cappedGroupDailyParts = (
-  caps: ReturnType<typeof cappedGroups> | null,
+  caps: ReturnType<typeof cappedGroups>,
   days: string[],
 ) =>
-  caps
-    ? combinePageParts(
-        {
-          caps: pageRows(
-            cappedGroupTotals(caps, (group) =>
-              groupRunningTotal(group.id, "dateLessCap"),
-            ),
-          ),
-          lines: pageRows(groupDayLoads(caps, days)),
-        },
-        ({ caps, lines }) => {
-          const byGroup = Map.groupBy(lines, (row) => row.owner_id);
-          return mapById(({ id, maxAttendees, total }: CappedGroupTotal) => {
-            const places = maxAttendees - Number(total);
-            const loads = perDayLoads(byGroup.get(id) ?? [], days);
-            return mapMapValues(loads, (booked) => places - booked);
-          })(caps);
-        },
-      )
-    : emptyDailyCountsPart();
+  combinePageParts(
+    {
+      caps: pageRows(
+        cappedGroupTotals(caps, (group) =>
+          groupRunningTotal(group.id, "dateLessCap"),
+        ),
+      ),
+      lines: pageRows(groupDayLoads(caps, days)),
+    },
+    ({ caps, lines }) => {
+      const byGroup = Map.groupBy(lines, (row) => row.owner_id);
+      return mapById(({ id, maxAttendees, total }: CappedGroupTotal) => {
+        const places = maxAttendees - Number(total);
+        const loads = perDayLoads(byGroup.get(id) ?? [], days);
+        return mapMapValues(loads, (booked) => places - booked);
+      })(caps);
+    },
+  );
