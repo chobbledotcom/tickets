@@ -11,11 +11,11 @@ import {
   sumupFields,
 } from "#templates/fields/admin.ts";
 
-const text = (
-  name: string,
+const text = <const Name extends string>(
+  name: Name,
   label: string,
   type: "text" | "email" = "text",
-): Field => ({ label: t(label), name, type });
+) => ({ label: t(label), name, type }) as const;
 const secret = (name: string, label: string): Field => ({
   label: t(label),
   maxlength: MAX_INPUT_LENGTH,
@@ -24,36 +24,39 @@ const secret = (name: string, label: string): Field => ({
 });
 
 /** The run sheet's two templates: the day heading and the day body. */
-export const runSheetTemplateSettingsFields = (): readonly Field[] => [
-  {
-    label: t("settings.run_sheet.heading"),
-    maxlength: MAX_TEXTAREA_LENGTH,
-    name: "heading",
-    type: "textarea",
-  },
-  {
-    label: t("settings.run_sheet.body"),
-    maxlength: MAX_TEXTAREA_LENGTH,
-    name: "body",
-    type: "textarea",
-  },
-];
-
-export const emailTemplateSettingsFields = (): readonly Field[] => [
-  text("subject", "settings.advanced.subject"),
-  ...(["html", "text"] as const).map(
-    (name): Field => ({
-      label: t(
-        name === "html"
-          ? "settings.advanced.html_body"
-          : "settings.advanced.plain_text_body",
-      ),
-      maxlength: MAX_EMAIL_TEMPLATE_LENGTH,
-      name,
+export const runSheetTemplateSettingsFields = () =>
+  [
+    {
+      label: t("settings.run_sheet.heading"),
+      maxlength: MAX_TEXTAREA_LENGTH,
+      name: "heading",
       type: "textarea",
-    }),
-  ),
-];
+    },
+    {
+      label: t("settings.run_sheet.body"),
+      maxlength: MAX_TEXTAREA_LENGTH,
+      name: "body",
+      type: "textarea",
+    },
+  ] as const;
+
+const templateBody = <const Name extends "html" | "text">(
+  name: Name,
+  labelKey: string,
+) =>
+  ({
+    label: t(labelKey),
+    maxlength: MAX_EMAIL_TEMPLATE_LENGTH,
+    name,
+    type: "textarea",
+  }) as const;
+
+export const emailTemplateSettingsFields = () =>
+  [
+    text("subject", "settings.advanced.subject"),
+    templateBody("html", "settings.advanced.html_body"),
+    templateBody("text", "settings.advanced.plain_text_body"),
+  ] as const;
 
 /** Custom settings layouts use the same fields as their POST routes. The
  *  table forms in `forms.ts` declare their own fields. */
@@ -65,12 +68,9 @@ export const CUSTOM_SETTINGS_FIELDS: {
     secret("emailApiKey", "settings.advanced.api_key"),
     text("emailFromAddress", "settings.advanced.from_address", "email"),
   ],
-  emailTemplatesAdmin: emailTemplateSettingsFields,
-  emailTemplatesConfirmation: emailTemplateSettingsFields,
   hostSubdomain: () => [
     text("subdomain", "settings.subdomain.subdomain_label"),
   ],
-  logisticsRunSheet: runSheetTemplateSettingsFields,
   square: squareAccessTokenFields,
   squareWebhook: getSquareWebhookFields,
   stripe: getStripeKeyFields,

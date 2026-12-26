@@ -55,13 +55,44 @@ export const ExternalSourceLinkRowSchema = v.looseObject({
   url: v.nullable(v.string()),
 });
 
+/** One link returned by a cross-source search, with the source that holds it. */
+const CrossSourceLinkRowSchema = v.looseObject({
+  ...ExternalSourceLinkRowSchema.entries,
+  source_name: v.string(),
+});
+
+const CrossSourceLinksResponseSchema = v.object({
+  links: v.array(CrossSourceLinkRowSchema),
+});
+
+/** Custom read routes for external source links. Literal paths win over `:sourceId`. */
+export const EXTERNAL_SOURCE_CUSTOM_ROUTES = {
+  linkLookup: {
+    method: "GET" as const,
+    responseSchema: CrossSourceLinksResponseSchema,
+    subpath: "lookup",
+  },
+  linkSearch: {
+    method: "GET" as const,
+    responseSchema: CrossSourceLinksResponseSchema,
+    subpath: "links",
+  },
+  links: {
+    method: "GET" as const,
+    responseSchema: v.object({
+      links: v.array(ExternalSourceLinkRowSchema),
+    }),
+    subpath: ":sourceId/links",
+  },
+} as const;
+
 /** @unread-fields external-output: jsonResponse serialises the full source link row. */
 export type AdminApiExternalSourceLink = v.InferOutput<
   typeof ExternalSourceLinkRowSchema
 >;
 
 /** One external id: trimmed non-empty text within the short-input cap. */
-const RequiredExternalIdSchema = v.pipe(
+export const RequiredExternalIdSchema: v.GenericSchema<string> = v.pipe(
   v.string("external_id must be a string"),
   v.trim(),
   v.nonEmpty("external_id is required"),
@@ -71,12 +102,16 @@ const RequiredExternalIdSchema = v.pipe(
   ),
 );
 
+/** One external source id as a body carries it. */
+export const ExternalSourceIdSchema: v.GenericSchema<number> =
+  positiveIntegerSchema(
+    "external_source_id must be a whole number of 1 or more",
+  );
+
 /** The source id and external id pair another resource's create body carries. */
 const ExternalLinkReferenceSchema = v.object({
   external_id: RequiredExternalIdSchema,
-  external_source_id: positiveIntegerSchema(
-    "external_source_id must be a whole number of 1 or more",
-  ),
+  external_source_id: ExternalSourceIdSchema,
 });
 
 /** The external id and source id that one body names, or none. */

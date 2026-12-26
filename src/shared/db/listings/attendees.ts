@@ -17,12 +17,14 @@ import {
 import { dateToRange } from "#db/capacity.ts";
 import { queryBatch, resultRows } from "#db/client.ts";
 import {
+  combinePageParts,
   knownPart,
   pageRows,
   projectPageRows,
   readPart,
 } from "#db/fill-together.ts";
 import { readRows } from "#db/read.ts";
+import type { ValuesStatement } from "#db/select/expression.ts";
 import {
   type RowsStatement,
   type SqlStatement,
@@ -33,7 +35,7 @@ import { flatMap, sortStrings, unique } from "#fp";
 import { coveredDays } from "#shared/dates.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { Attendee, ListingWithCount } from "#types";
-import { decryptListingWithCount } from "./records.ts";
+import { decryptListingWithCount, listingWithCountPart } from "./records.ts";
 import { type ListingRecordRow, listingReader } from "./select.ts";
 
 const withBatchListing = async <T>(
@@ -50,7 +52,6 @@ const oneListing = (id: number): SqlStatement =>
   listingReader.statement({ where: { ids: [id] } });
 
 export type ListingWithAttendees = {
-  listing: ListingWithCount;
   attendeesRaw: Attendee[];
 };
 
@@ -73,6 +74,16 @@ export const rosterCustomerParts = (listingId: number) => ({
   raw: pageRows(listingAttendeesStatement(listingId)),
 });
 
+/** One listing and all its attendee rows, for a shared page batch. */
+export const listingWithAttendeesRawPart = (id: number) =>
+  combinePageParts(
+    {
+      attendeesRaw: pageRows(listingAttendeesStatement(id)),
+      listing: listingWithCountPart(id),
+    },
+    ({ attendeesRaw, listing }) => (listing ? { attendeesRaw, listing } : null),
+  );
+
 /** Read one listing and a matching attendee batch in one round-trip. */
 const queryListingAttendeeBatch = (listingId: number, attendeeId?: number) =>
   queryBatch([
@@ -80,16 +91,12 @@ const queryListingAttendeeBatch = (listingId: number, attendeeId?: number) =>
     listingAttendeesStatement(listingId, attendeeId),
   ]);
 
-/** Read one listing and all its attendee rows in one round-trip. */
+/** Read all attendee rows for one listing, or null when the listing is gone. */
 export const getListingWithAttendeesRaw = async (
   id: number,
 ): Promise<ListingWithAttendees | null> => {
-  const [listingResult, attendeesResult] = await queryListingAttendeeBatch(id);
-  const attendeesRaw = resultRows<Attendee>(attendeesResult);
-  return withBatchListing(listingResult, (listing) => ({
-    attendeesRaw,
-    listing,
-  }));
+  const roster = await readPart(listingWithAttendeesRawPart(id));
+  return roster ? { attendeesRaw: roster.attendeesRaw } : null;
 };
 
 type OccupiedRange = { start_at: string; end_at: string };
@@ -122,17 +129,38 @@ const bookingScopedStatement =
 
 const bookingAttendees = bookingScopedStatement(ATTENDEE_FIELDS);
 
-/** Read daily-listing attendees whose booking overlaps one date. */
-export const dailyAttendeesPart = (date: string) => {
+const dailyAttendeesWhere = (date: string): AttendeeWhere => {
   const { startAt, endAt } = dateToRange(date);
-  // Servicing holds occupy dates too. `realLinesOnly` drops no-quantity rows.
-  const statement = bookingAttendees({
+  return {
     dailyRange: { after: startAt, before: endAt },
     kind: "attendee-or-servicing",
     realLinesOnly: true,
-  });
-  return pageRows(statement);
+  };
 };
+
+const attendeeColumnQuery = (
+  selection: SqlStatement,
+  where: AttendeeWhere,
+): ValuesStatement<number> =>
+  typedSql<ValuesStatement<number>>(
+    sql`SELECT ${selection}
+          FROM (${attendeeBatchStatement({ fields: [], where })}) AS matchingAttendee`,
+  );
+
+/** Read daily-listing attendees whose booking overlaps one date. */
+export const dailyAttendeesPart = (date: string) =>
+  pageRows(bookingAttendees(dailyAttendeesWhere(date)));
+
+export const dailyAttendeeQuery = (
+  date: string,
+  kind: "id" | "listingId",
+): ValuesStatement<number> =>
+  attendeeColumnQuery(
+    kind === "id"
+      ? sql`matchingAttendee.id`
+      : sql`DISTINCT matchingAttendee.listing_id`,
+    dailyAttendeesWhere(date),
+  );
 
 type ListingAttendeeKindScope = "attendees" | "attendees-and-servicing";
 
@@ -158,6 +186,18 @@ const attendeeKindFilter = (
     ? "attendee-or-servicing"
     : "attendee";
 
+const listingAttendeesWhere = (
+  listingIds: number[],
+  filter: boolean | ListingAttendeeFilter,
+): AttendeeWhere => {
+  const { activeOnly, kindScope } = listingAttendeeFilter(filter);
+  return {
+    kind: attendeeKindFilter(kindScope),
+    listingIds,
+    realLinesOnly: activeOnly,
+  };
+};
+
 /** Read raw attendees attached to any requested listing. */
 export const attendeesByListingIdsPart = (
   listingIds: number[],
@@ -165,17 +205,21 @@ export const attendeesByListingIdsPart = (
   order: AttendeeOrder = "created_desc",
 ) => {
   if (listingIds.length === 0) return knownPart<Attendee[]>([]);
-  const { activeOnly, kindScope } = listingAttendeeFilter(filter);
-  const statement = bookingAttendees(
-    {
-      kind: attendeeKindFilter(kindScope),
-      listingIds,
-      realLinesOnly: activeOnly,
-    },
-    order,
+  return pageRows(
+    bookingAttendees(listingAttendeesWhere(listingIds, filter), order),
   );
-  return pageRows(statement);
 };
+
+export const listingAttendeeIdsQuery = (
+  listingIds: number[],
+  filter: boolean | ListingAttendeeFilter = false,
+): ValuesStatement<number> =>
+  listingIds.length === 0
+    ? typedSql<ValuesStatement<number>>(sql`SELECT NULL WHERE 0`)
+    : attendeeColumnQuery(
+        sql`matchingAttendee.id`,
+        listingAttendeesWhere(listingIds, filter),
+      );
 
 export const getAttendeesByListingIds = (
   ...args: Parameters<typeof attendeesByListingIdsPart>

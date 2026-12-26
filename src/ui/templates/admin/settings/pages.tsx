@@ -1,5 +1,6 @@
 import { t } from "#i18n";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
+import type { SchemaSettingsFormConfig } from "#shared/settings/form-schema.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import {
   SETTINGS_PAGES,
@@ -129,8 +130,13 @@ const mergedState = ({ advanced, settings }: SettingsViewState) => ({
   ...settings,
 });
 
+type SchemaSettingsForm = Extract<
+  (typeof SETTINGS_FORMS)[keyof typeof SETTINGS_FORMS],
+  SchemaSettingsFormConfig
+>;
+
 const singleForm =
-  (definition: (typeof SETTINGS_FORMS)[keyof typeof SETTINGS_FORMS]) =>
+  (definition: SchemaSettingsForm) =>
   (state: SettingsViewState): JSX.Element =>
     settingsForm(definition, mergedState(state));
 

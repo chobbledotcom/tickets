@@ -11,8 +11,16 @@
  */
 
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
-import { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
-import { knownPart, readPage } from "#db/fill-together.ts";
+import {
+  type StockCapacityRows,
+  sharedGroupCapacitiesRowsPart,
+  stockFromCapacityRows,
+} from "#db/attendees/capacity/groups.ts";
+import {
+  type CapacitySnapshot,
+  capacitySnapshotPart,
+} from "#db/attendees/capacity/snapshot.ts";
+import { knownPart, type PagePart, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
   activeHolidaysPart,
@@ -28,7 +36,7 @@ import { identity, mapById, mapNotNullish, requiredMapValue } from "#fp";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { childIdsMatching } from "#shared/child-parents.ts";
-import type { ListingWithCount } from "#types";
+import { clampDurationDays, type ListingWithCount } from "#types";
 import type { PackageCapacity } from "./child-listings.ts";
 import {
   type ChildCapacityInfo,
@@ -78,12 +86,92 @@ const parentBookable = (
   return !info.isSoldOut && !info.isClosed;
 };
 
+type DiscoveryCapacityRequest = {
+  all: ListingWithCount[];
+  blocked: ReadonlySet<number> | undefined;
+  date: string | null;
+  holidayPart: PagePart<Holiday[]>;
+  ids: readonly number[];
+  involved: readonly number[];
+  needsHolidays: boolean;
+  stockRowsPart: PagePart<StockCapacityRows>;
+  widestSpanDays: number;
+};
+
+const readDiscoveryLinks = <Parts extends Record<string, PagePart<unknown>>>(
+  involved: readonly number[],
+  ids: readonly number[],
+  holidayPart: PagePart<Holiday[]>,
+  extra: Parts,
+) =>
+  listingGroups.withLinks(involved, (reads) =>
+    readPage(
+      {
+        holidays: holidayPart,
+        nonStandaloneChildIds: nonStandaloneChildIdsPart(ids),
+        ...extra,
+      },
+      reads,
+    ),
+  );
+
+const readDiscoveryCapacity = async ({
+  all,
+  blocked,
+  date,
+  holidayPart,
+  ids,
+  involved,
+  needsHolidays,
+  stockRowsPart,
+  widestSpanDays,
+}: DiscoveryCapacityRequest): Promise<{
+  dateSnapshot: CapacitySnapshot | undefined;
+  holidays: Holiday[];
+  membership: ReadonlyMap<number, number[]>;
+  nonStandaloneChildIds: ReadonlySet<number>;
+  stockRows: StockCapacityRows;
+}> => {
+  if (!blocked && date === null) {
+    const measured = await readDiscoveryLinks(involved, ids, holidayPart, {
+      stockRows: stockRowsPart,
+    });
+    return {
+      dateSnapshot: undefined,
+      holidays: measured.holidays,
+      membership: await listingGroups.getIdsByKeys(involved),
+      nonStandaloneChildIds: measured.nonStandaloneChildIds,
+      stockRows: measured.stockRows,
+    };
+  }
+  const gifts = blocked
+    ? {
+        holidays: needsHolidays ? await getActiveHolidays() : [],
+        nonStandaloneChildIds: blocked,
+      }
+    : await readDiscoveryLinks(involved, ids, holidayPart, {});
+  const membership = await listingGroups.getIdsByKeys(involved);
+  const snapshotPart =
+    date === null
+      ? knownPart<CapacitySnapshot | undefined>(undefined)
+      : await capacitySnapshotPart(all, date, widestSpanDays, {
+          groupIdsByListingId: membership,
+        });
+  const measured = await readPage({
+    dateSnapshot: snapshotPart,
+    stockRows: stockRowsPart,
+  });
+  return { ...gifts, ...measured, membership };
+};
+
 /** Cards and detail need stock for the displayed listings too. A link
  * check only needs stock for the parents and children it found. */
 export const loadDiscovery = async (
   listings: readonly ListingWithCount[],
   stockFor: "linked" | "displayed" | "order" = "linked",
   blocked?: ReadonlySet<number>,
+  date: string | null = null,
+  preloaded?: { stockRows: StockCapacityRows },
 ) => {
   const ids = listings.map((l) => l.id);
   const { childrenByParent, parentIdsByChild, parentsByChild } =
@@ -104,34 +192,45 @@ export const loadDiscovery = async (
     ...everyParent,
   ]);
   const needsHolidays = allChildren.length > 0;
-  const { nonStandaloneChildIds, holidays } = blocked
-    ? {
-        holidays: needsHolidays ? await getActiveHolidays() : [],
-        nonStandaloneChildIds: blocked,
-      }
-    : await listingGroups.withLinks(involved, (reads) =>
-        readPage(
-          {
-            holidays: needsHolidays
-              ? activeHolidaysPart()
-              : knownPart<Holiday[]>([]),
-            nonStandaloneChildIds: nonStandaloneChildIdsPart(ids),
-          },
-          reads,
-        ),
-      );
-  const membership = await listingGroups.getIdsByKeys(involved);
-  const stock = await getSharedGroupCapacities(
+  const stockListings =
     stockFor === "linked"
       ? distinctListings([...allChildren, ...everyParent])
-      : all,
-    {
-      dailyChildren: allChildren.filter((child) =>
-        countsPerDate(child.listingType),
-      ),
-      includeDailyTotals: stockFor === "order",
-      membership,
-    },
+      : all;
+  const stockOptions = {
+    dailyChildren: allChildren.filter((child) =>
+      countsPerDate(child.listingType),
+    ),
+    includeDailyTotals: stockFor === "order",
+  };
+  const stockRowsPart = preloaded
+    ? knownPart<StockCapacityRows>(preloaded.stockRows)
+    : sharedGroupCapacitiesRowsPart(stockListings, stockOptions);
+  const widestSpanDays = Math.max(
+    1,
+    ...all
+      .filter((listing) => countsPerDate(listing.listingType))
+      .map((listing) => clampDurationDays(listing.durationDays)),
+  );
+  const stockResult = await readDiscoveryCapacity({
+    all,
+    blocked,
+    date,
+    holidayPart: needsHolidays
+      ? activeHolidaysPart()
+      : knownPart<Holiday[]>([]),
+    ids,
+    involved,
+    needsHolidays,
+    stockRowsPart,
+    widestSpanDays,
+  });
+  const { dateSnapshot, holidays, membership, nonStandaloneChildIds } =
+    stockResult;
+  const stock = stockFromCapacityRows(
+    stockResult.stockRows,
+    stockListings,
+    membership,
+    stockOptions,
   );
   const parentGroupRemaining = stock.ownRemaining;
   const caps = childCapacityInfo(stock, membership);
@@ -205,7 +304,15 @@ export const loadDiscovery = async (
     nonStandaloneChildIds,
     soldOutParentIds,
   };
-  return { all, childrenByParent, classification, holidays, membership, stock };
+  return {
+    all,
+    childrenByParent,
+    classification,
+    dateSnapshot,
+    holidays,
+    membership,
+    stock,
+  };
 };
 
 /** Only cards with a standalone path can start an order or appear in the API. */

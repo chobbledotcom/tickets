@@ -14,6 +14,7 @@
 import * as v from "valibot";
 import {
   type AdminApiChild,
+  type AdminApiCustomRoute,
   type AdminApiDeleteAnswer,
   type AdminApiDeleteBody,
   type AdminApiResource,
@@ -176,17 +177,38 @@ export const adminApiDelete = async (
 /** The row shape a resource's single envelope carries. */
 type Row<E extends AdminApiResource> = v.InferOutput<E["singleSchema"]>;
 
+/** The wire input of a body schema, or unknown when none is declared. */
+type SchemaInput<S> = S extends v.GenericSchema ? v.InferInput<S> : unknown;
+
 /** The body a create sends: the entry's declared schema, or unknown when the
  *  resource carries none and the server owns the validation. */
-type CreateBody<E extends AdminApiResource> =
-  E["createBodySchema"] extends v.GenericSchema
-    ? v.InferOutput<E["createBodySchema"]>
-    : unknown;
+type CreateBody<E extends AdminApiResource> = SchemaInput<
+  E["createBodySchema"]
+>;
 
 /** The body an update sends, under the same rule. */
-type UpdateBody<E extends AdminApiResource> =
-  E["updateBodySchema"] extends v.GenericSchema
-    ? v.InferOutput<E["updateBodySchema"]>
+type UpdateBody<E extends AdminApiResource> = SchemaInput<
+  E["updateBodySchema"]
+>;
+
+/** The list envelope a resource's collection route carries. */
+type ListResponse<E extends AdminApiResource> = v.InferOutput<
+  NonNullable<E["listSchema"]>
+>;
+
+/** The response shape a child create route validates. */
+type ChildResponse<
+  E extends AdminApiResource & { children: Record<string, AdminApiChild> },
+  K extends keyof E["children"] & string,
+> = v.InferOutput<E["children"][K]["responseSchema"]>;
+
+/** The response shape a custom route validates, or unknown when the
+ *  resource or route key is not statically known. */
+type CustomRouteResponse<E extends AdminApiResource, Key extends string> =
+  E["custom"] extends Record<string, AdminApiCustomRoute>
+    ? Key extends keyof E["custom"]
+      ? v.InferOutput<E["custom"][Key]["responseSchema"]>
+      : unknown
     : unknown;
 
 /** List one resource: GET /api/admin/{path}. A resource that serves no
@@ -195,7 +217,7 @@ type UpdateBody<E extends AdminApiResource> =
 export const adminApiList = async <E extends AdminApiResource>(
   transport: AdminApiTransport,
   entry: E,
-): Promise<v.InferOutput<NonNullable<E["listSchema"]>>> => {
+): Promise<ListResponse<E>> => {
   const listSchema = entry.listSchema;
   if (listSchema === undefined) {
     throw new Error(`admin api ${entry.path} serves no list route`);
@@ -302,7 +324,7 @@ export const adminApiChildCreate = async <
   childKey: K,
   parentId: number,
   body: unknown,
-): Promise<v.InferOutput<E["children"][K]["responseSchema"]>> =>
+): Promise<ChildResponse<E, K>> =>
   adminApiChildCall(
     transport,
     entry,
@@ -311,20 +333,31 @@ export const adminApiChildCreate = async <
     parentId,
     undefined,
     body,
-  ) as Promise<v.InferOutput<E["children"][K]["responseSchema"]>>;
+  ) as Promise<ChildResponse<E, K>>;
 
 /** One server-side custom route: the table's method, subpath, and id param.
  *  A filter route can send query parameters (`external_id`, `link_type`). A
  *  write route can send a JSON body. A route whose subpath has no id param
- *  takes no id. Check the response when the route declares its schema. */
-export const adminApiCustomRoute = async <E extends AdminApiResource>(
+ *  takes no id. Return the response that the route schema validates. */
+export function adminApiCustomRoute<
+  E extends AdminApiResource,
+  Key extends string,
+>(
   transport: AdminApiTransport,
   entry: E,
+  routeKey: Key,
+  id: number | undefined,
+  query?: Readonly<Record<string, string>>,
+  body?: unknown,
+): Promise<CustomRouteResponse<E, Key>>;
+export async function adminApiCustomRoute(
+  transport: AdminApiTransport,
+  entry: AdminApiResource,
   routeKey: string,
   id: number | undefined,
   query: Readonly<Record<string, string>> = {},
   body?: unknown,
-): Promise<unknown> => {
+): Promise<unknown> {
   const route = entry.custom?.[routeKey];
   if (!route) {
     throw new Error(`admin api ${entry.path} has no ${routeKey} custom route`);
@@ -341,11 +374,11 @@ export const adminApiCustomRoute = async <E extends AdminApiResource>(
     `:${adminApiIdParam(entry.label, entry.idParam)}`,
     String(id),
   );
-  return request(transport, entry.path, route.responseSchema ?? v.unknown(), {
+  return request(transport, entry.path, route.responseSchema, {
     body,
     method: route.method,
     path: `/api/admin/${entry.path}/${subpath}${
       queryString === "" ? "" : `?${queryString}`
     }`,
   });
-};
+}

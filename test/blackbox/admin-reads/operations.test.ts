@@ -69,7 +69,7 @@ describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
       lines: linesOnDates(stall, [today]),
       name: "Chris Wood",
     });
-    const html = await check(path, 4, "Chris Wood", "Cake stall", "16:30");
+    const html = await check(path, 3, "Chris Wood", "Cake stall", "16:30");
     expect(html).not.toContain("Pat Lane");
   });
 
@@ -90,7 +90,7 @@ describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
     const day = `/admin/calendar?date=${today}`;
     const all = await check(
       day,
-      4,
+      3,
       "Kim Hill",
       "5/6",
       ">Refunded<",
@@ -100,13 +100,13 @@ describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
     expect(all).not.toContain("Pat Lane");
     const filtered = await check(
       `${day}&agent=${van}`,
-      4,
+      3,
       "Gate for Sam Reed",
       "5/6",
     );
     expect(filtered).not.toContain("Kim Hill");
     expect(filtered).not.toContain(">Refunded<");
-    const unassigned = await check(`${day}&agent=none`, 4, "Kim Hill", "5/6");
+    const unassigned = await check(`${day}&agent=none`, 3, "Kim Hill", "5/6");
     expect(unassigned).not.toContain("Gate for Sam Reed");
   });
 

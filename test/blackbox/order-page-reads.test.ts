@@ -42,13 +42,13 @@ import { enableFeature } from "#test-utils/settings.ts";
 describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
   enablePublicOrder();
 
-  it("shows the menu and selected attributes in five calls", async () => {
+  it("shows the menu and selected attributes in four calls", async () => {
     const listing = await createTestListing({ name: "Print" });
     const size = await createTestAttributeWithOptions("Size", ["Large"]);
     await assignTestAttributeOptions(listing.id, size.options);
     await expectWarmPage(
       "/order",
-      5,
+      4,
       'href="/listings"',
       "Print",
       "Size",
@@ -68,9 +68,9 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
     await assertPublicHtml("/");
     const checkCards = async (names: string[]) => {
       using visits = countVisits();
-      await visits.check("/listings", 5, 5, names);
-      await visits.check("/order", 5, 5, names);
-      await visits.check(`/category/${category.slug}`, 5, 5, names);
+      await visits.check("/listings", 4, 4, names);
+      await visits.check("/order", 4, 4, names);
+      await visits.check(`/category/${category.slug}`, 4, 4, names);
     };
     await checkCards(["Morning show"]);
     await addCard("Afternoon show");
@@ -93,11 +93,11 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
       name: "West hall",
     });
     for (const path of ["/order", "/listings"]) {
-      await expectWarmPage(path, 6, "Twin pass", "East hall", "West hall");
+      await expectWarmPage(path, 4, "Twin pass", "East hall", "West hall");
     }
     await bookUnits(first.id, 1);
     for (const path of ["/order", "/listings"]) {
-      const page = await expectWarmPage(path, 6, "East hall", "West hall");
+      const page = await expectWarmPage(path, 4, "East hall", "West hall");
       expect(page).not.toContain("Twin pass");
     }
     const { states } = await fetchAvailability(`select_${first.id}=1`);
@@ -188,11 +188,11 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
         );
         expect(html.includes(link), path).toBe(!full);
       };
-      await cards("/listings", 7);
-      await cards(`/category/${category.slug}`, 6);
+      await cards("/listings", 5);
+      await cards(`/category/${category.slug}`, 5);
       const gallery = await expectWarmPage(
         `/order?start_date=${start}`,
-        7,
+        5,
         stay.name,
         short.name,
       );
@@ -268,7 +268,7 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
       restore();
     }
     await assertPublicHtml(
-      "/order?select_999999=1",
+      `/order?select_999999=1&start_date=${date}`,
       "Day hire",
       'href="/listings"',
     );

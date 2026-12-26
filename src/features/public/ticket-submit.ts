@@ -144,6 +144,7 @@ export const renderTicketFlow =
     slugs: string[],
     options: {
       bookingGroup?: BookingGroup;
+      groupRemaining?: ReadonlyMap<number, number>;
       overrides?: Partial<TicketSharedContext>;
       prefill?: BookingPrefill;
       mode?: "calculate";
@@ -164,9 +165,16 @@ export const renderTicketFlow =
     // caller (group/order/renewal) already hands a non-empty set, so this fires
     // exactly for the all-children case.
     if (withoutChildren.length === 0) return notFoundResponse();
+    const groupRemaining =
+      options.bookingGroup && "groupRemaining" in options.bookingGroup
+        ? options.bookingGroup.groupRemaining
+        : options.groupRemaining;
     const activeListings =
       options.bookingGroup?.capacity?.ticketsFor(withoutChildren) ??
-      (await buildTicketListingsWithGroupCapacity(withoutChildren));
+      (await buildTicketListingsWithGroupCapacity(
+        withoutChildren,
+        groupRemaining,
+      ));
     return handleTicket({
       listings: activeListings,
       mode: options.mode,

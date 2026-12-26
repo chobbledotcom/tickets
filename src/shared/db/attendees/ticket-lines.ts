@@ -15,8 +15,15 @@ import {
   refundedForBooking,
   refundedRowOf,
 } from "#db/attendees/select.ts";
-import { projectPageRows, readPart } from "#db/fill-together.ts";
-import { and, greaterThan, not } from "#db/select/expression.ts";
+import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
+import {
+  and,
+  greaterThan,
+  hasIdsToRead,
+  type IdFilter,
+  idFilterSql,
+  not,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
@@ -58,3 +65,17 @@ export const pairBookingsPart = (pairs: readonly TicketPair[]) =>
 export const getPairBookings = (
   pairs: readonly TicketPair[],
 ): Promise<PairBookings> => readPart(pairBookingsPart(pairs));
+
+/** Live ticket lines for attendees selected by another query in the same batch. */
+export const ticketLinesForAttendeeQueryPart = (attendeeIds: IdFilter) =>
+  pageRows(
+    hasIdsToRead(attendeeIds)
+      ? typedSql<RowsStatement<StoredTicketLine>>(
+          sql`SELECT id, attendee_id, listing_id, quantity, checked_in
+                FROM listing_attendees AS listingAttendee
+               WHERE listingAttendee.attendee_id IN (${idFilterSql(attendeeIds)})
+                 AND ${liveTicketLine(BOOKING_ROW)}
+               ORDER BY listingAttendee.start_at, listingAttendee.id`,
+        )
+      : null,
+  );

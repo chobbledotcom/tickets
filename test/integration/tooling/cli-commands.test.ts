@@ -62,12 +62,14 @@ describe("CLI describe", () => {
       "stock-pools",
       "warehouse",
     ]);
-    // The attendee resource describes only the create and the update verbs.
+    // The attendee resource describes create and update verbs from its wire schemas.
     expect(doc.resources.attendees!.label).toBe("Customer");
-    expect(doc.resources.attendees!.verbs).toEqual({
-      create: { body: { kind: "server" } },
-      update: { body: { kind: "server" } },
-    });
+    expect(Object.keys(doc.resources.attendees!.verbs)).toEqual([
+      "create",
+      "update",
+    ]);
+    expect(doc.resources.attendees!.verbs.create?.body?.kind).toBe("fields");
+    expect(doc.resources.attendees!.verbs.update?.body?.kind).toBe("fields");
     expect(doc.resources["service-costs"]!.verbs.update).toEqual(
       fieldsBody(
         ["amount", "number", true],

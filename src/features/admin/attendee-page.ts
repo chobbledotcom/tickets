@@ -7,7 +7,6 @@
 
 import { balanceStateOf } from "#db/attendees/balance.ts";
 import { readPage } from "#db/fill-together.ts";
-import { packagePathsPart } from "#db/groups.ts";
 import {
   type PaymentMoveSnapshot,
   paymentMovePart,
@@ -32,7 +31,7 @@ import {
 } from "#routes/admin/attendee-overview-data.ts";
 import {
   buildEditFormFromAttendee,
-  buildTemplateData,
+  buildTemplateDataWithExtra,
   getRenderListings,
 } from "#routes/admin/attendee-page-data.ts";
 import {
@@ -41,7 +40,6 @@ import {
   customerPanel,
   stockPanel,
 } from "#routes/admin/attendee-panels.ts";
-import { questionsForExistingPart } from "#routes/admin/attendee-questions.ts";
 import { mergePanelPart } from "#routes/admin/attendees-merge-preview.ts";
 import {
   attendeeActions,
@@ -61,6 +59,7 @@ import type { AuthSession } from "#routes/auth.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { AttendeeFormPanel } from "#templates/admin/attendee-form.tsx";
@@ -230,14 +229,11 @@ const ATTENDEE_ACTIONS: readonly ActionDef<ActionCustomer>[] = [
 const loadEditPanel = async (entity: CustomerRecord, ctx: PageCtx) => {
   const { attendee, existing } = entity;
   const key = await requireRequestPrivateKey();
-  const [renderListings, { header, paths, selection }] = await Promise.all([
-    getRenderListings(existing),
-    readPage({
-      header: attendeeBannerPart(entity, key),
-      paths: packagePathsPart(),
-      selection: questionsForExistingPart(attendee.id, existing, key),
-    }),
-  ]);
+  const { paths, selection } = requireValue(
+    entity.editInputs,
+    "Edit tab inputs missing",
+  );
+  const renderListings = await getRenderListings(existing);
   const { parsed, hasMixedTimings } = buildEditFormFromAttendee(
     attendee,
     existing,
@@ -245,16 +241,17 @@ const loadEditPanel = async (entity: CustomerRecord, ctx: PageCtx) => {
     paths,
   );
   const { assigned, ...questions } = selection;
-  const details = await buildTemplateData(
-    paths,
-    parsed,
-    { assigned, attendee },
-    {
+  const { data: details, extra: header } = await buildTemplateDataWithExtra({
+    extra: attendeeBannerPart(entity, key),
+    opts: {
       ...questions,
       hasMixedTimings,
       returnUrl: ctx.query.get("return_url") ?? "",
     },
-  );
+    parsed,
+    paths,
+    stored: { assigned, attendee },
+  });
   return { banner: header.banner, details };
 };
 

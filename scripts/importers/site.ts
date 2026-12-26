@@ -1,18 +1,15 @@
-import * as v from "valibot";
 import {
   type AdminApiTransport,
   adminApiCustomRoute,
   adminApiList,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
-import {
-  type AdminApiExternalSource,
-  type AdminApiExternalSourceLink,
-  ExternalSourceLinkRowSchema,
+import type {
+  AdminApiExternalSource,
+  AdminApiExternalSourceLink,
 } from "#shared/admin-api-external-sources.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { ItemLinkOption } from "#shared/item-links/target.ts";
-import { parseOrThrow } from "#shared/validation/parse.ts";
 
 export type SiteSource = {
   readonly id: number;
@@ -65,28 +62,20 @@ export const createSource = async (
   return toSiteSource(source);
 };
 
-const SourceLinksSchema = v.object({
-  links: v.array(ExternalSourceLinkRowSchema),
-});
-
 const externalLinks = async (
   transport: AdminApiTransport,
   route: "links" | "linkSearch",
   sourceId?: number,
   query?: Readonly<Record<string, string>>,
 ): Promise<AdminApiExternalSourceLink[]> => {
-  const raw = await adminApiCustomRoute(
+  const { links } = await adminApiCustomRoute(
     transport,
     sourcesResource,
     route,
     sourceId,
     query,
   );
-  return parseOrThrow(
-    SourceLinksSchema,
-    raw,
-    () => new Error("The site's external link answer is invalid."),
-  ).links;
+  return links;
 };
 
 export const sourceLinkRows = (

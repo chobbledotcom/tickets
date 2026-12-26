@@ -11,10 +11,12 @@ import { assignedSiteListingsPart } from "#db/built-sites/claims.ts";
 import { contactPreferencesPart } from "#db/contact-preferences.ts";
 import {
   combinePageParts,
+  knownPart,
   type PagePart,
   readPage,
   readPart,
 } from "#db/fill-together.ts";
+import { packagePathsPart } from "#db/groups.ts";
 import {
   bookedAnswersPart,
   sealedLineAnswersPart,
@@ -27,7 +29,15 @@ import {
   type KeyedLineAnswerRow,
 } from "./attendee-line-answers.ts";
 import { attendeeNoteFeature } from "./attendee-notes.ts";
-import { ATTENDEE_LOG_PREVIEW, withRefundOffer } from "./attendee-page-data.ts";
+import {
+  ATTENDEE_LOG_PREVIEW,
+  type PackagePath,
+  withRefundOffer,
+} from "./attendee-page-data.ts";
+import {
+  type EditQuestions,
+  questionsForAttendeePart,
+} from "./attendee-questions.ts";
 import { customerReservationsPart } from "./attendee-reservation-data.ts";
 import {
   bookedPlanListingIds,
@@ -40,21 +50,38 @@ import {
 } from "./contact-records.ts";
 import { loadPreviousBookingsFromRows } from "./previous-bookings.ts";
 
+type EditPaths = PackagePath[];
+
 /** Every staff tab shows hidden answers. Only Overview needs the rest. */
 export const loadAttendeeRecord = async (id: number, requestedTab: string) => {
   const key = await requireRequestPrivateKey();
   const scope = requestedTab === "" ? "all" : "hidden";
-  const { record, answerRows, statuses } = await readPage({
-    answerRows: sealedLineAnswersPart(id, scope),
-    record: attendeeCorePart(id, key),
-    statuses: attendeeStatusesPart,
-  });
+  const editParts =
+    requestedTab === "edit"
+      ? {
+          editPaths: packagePathsPart(),
+          editSelection: questionsForAttendeePart(id, key),
+        }
+      : {
+          editPaths: knownPart<EditPaths | null>(null),
+          editSelection: knownPart<EditQuestions | null>(null),
+        };
+  const { record, answerRows, statuses, editPaths, editSelection } =
+    await readPage({
+      answerRows: sealedLineAnswersPart(id, scope),
+      record: attendeeCorePart(id, key),
+      statuses: attendeeStatusesPart,
+      ...editParts,
+    });
   if (!record) return null;
   return {
     ...withRefundOffer(record),
     answerRows,
     listingNames: bookedListingNames(record.bookedListings),
     statuses,
+    ...(editPaths === null || editSelection === null
+      ? {}
+      : { editInputs: { paths: editPaths, selection: editSelection } }),
   };
 };
 

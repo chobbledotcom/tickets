@@ -6,7 +6,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { execute } from "#db/client.ts";
+import { execute, queryAll } from "#db/client.ts";
 import {
   dailyAttendeeDatesPart,
   dailyAttendeesPart,
@@ -14,6 +14,7 @@ import {
   getListingWithAttendeeRaw,
   getListingWithAttendeesRaw,
   getRosterAttendeesByListingIds,
+  listingAttendeeIdsQuery,
 } from "#db/listings/attendees.ts";
 import { sql } from "#db/sql.ts";
 import { brunoOnTwoListings } from "#test-utils/attendees/helpers.ts";
@@ -42,7 +43,7 @@ describeWithEnv(
   "db > listings > batched listing and attendee reads",
   { db: true, triggers: true },
   () => {
-    it("getListingWithAttendeesRaw returns listing with attendees", async () => {
+    it("getListingWithAttendeesRaw returns a listing's attendees", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "https://example.com",
@@ -56,8 +57,6 @@ describeWithEnv(
 
       const result = await getListingWithAttendeesRaw(listing.id);
       expect(result).not.toBeNull();
-      expect(result?.listing.id).toBe(listing.id);
-      expect(result?.listing.attendeeCount).toBe(1);
       expect(result?.attendeesRaw.length).toBe(1);
       // The attendee half really is the booking, not the listing row that
       // shares the same batch.
@@ -141,6 +140,18 @@ describeWithEnv(
         const active = await getAttendeesByListingIds([listing.id], filter);
         expect(active.map((a) => a.id)).toEqual([kept.id]);
       }
+      const activeIds = await queryAll<{ id: number }>(
+        sql`SELECT * FROM (${listingAttendeeIdsQuery([listing.id], {
+          activeOnly: true,
+          kindScope: "attendees-and-servicing",
+        })}) AS selected ORDER BY id`,
+      );
+      expect(activeIds.map((row) => row.id)).toEqual([kept.id]);
+      expect(
+        await queryAll<{ id: number }>(
+          sql`SELECT * FROM (${listingAttendeeIdsQuery([])}) AS selected`,
+        ),
+      ).toEqual([]);
       // A filter object that says nothing about active lines keeps them all.
       expect(
         (
@@ -244,28 +255,6 @@ describeWithEnv(
 
     // Income is projected from the ledger, not stored, so a loader that skips
     // the projection reports NaN rather than a number.
-    it("getListingWithAttendeesRaw projects ledger income (never NaN)", async () => {
-      const listing = await createTestListing({
-        maxAttendees: 50,
-        thankYouUrl: "https://example.com",
-      });
-      const attendee = await createTestAttendee(
-        listing.id,
-        listing.slug,
-        "Ada",
-        "ada@example.com",
-      );
-      await postListingSale({
-        attendeeId: attendee.id,
-        gross: 2500,
-        listingId: listing.id,
-      });
-
-      const result = await getListingWithAttendeesRaw(listing.id);
-      expect(Number.isNaN(result?.listing.income)).toBe(false);
-      expect(result?.listing.income).toBe(2500);
-    });
-
     it("getListingWithAttendeeRaw projects ledger income (never NaN)", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,

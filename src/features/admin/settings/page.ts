@@ -22,11 +22,14 @@ import {
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
 import { hostEmail } from "#shared/email.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
+import { getFlashFormId } from "#shared/flash-context.ts";
+import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import {
   paymentProviderHasCredentials,
   paymentProviderMode,
 } from "#shared/payment-provider-status.ts";
 import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
+import { settingsFormId } from "#shared/settings/endpoints.ts";
 import {
   EMAILS_ADMIN_PATH,
   EMAILS_CONFIRMATION_PATH,
@@ -34,6 +37,7 @@ import {
   type SettingsPageKey,
   settingsPagePath,
 } from "#shared/settings/pages.ts";
+import { squareFields } from "#shared/square-validation.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { getSuperuserState, type SuperuserState } from "#shared/superuser.ts";
 import { taxRatePercent } from "#shared/tax/types.ts";
@@ -53,8 +57,11 @@ const hostWalletLabel = (detail: string | undefined): string =>
  *  stored credentials for it say. */
 const shownPaymentProvider = (
   existing: PaymentProviderType | null,
+  forceSquare = false,
 ): ShownPaymentProvider | null => {
-  const provider = settingsRead.paymentProvider ?? existing;
+  const provider = forceSquare
+    ? "square"
+    : (settingsRead.paymentProvider ?? existing);
   return provider === null
     ? null
     : {
@@ -84,6 +91,9 @@ const getSettingsPageState = async (page: SettingsPageKey) => {
   ]);
   const existingPaymentProvider = existingPaymentProviderState();
   const tax = settingsRead.tax;
+  const rejected =
+    getFlashFormId() === settingsFormId("square") ? getSavedFormData() : null;
+  const squareDraft = rejected && squareFields(rejected);
   return {
     /* jscpd:ignore-start -- flat settings page state projection */
     bookingFee: settingsRead.bookingFee,
@@ -102,8 +112,11 @@ const getSettingsPageState = async (page: SettingsPageKey) => {
     paymentProviderRecoveryChoices: existingPaymentProvider.recoveryChoices,
     shownPaymentProvider: shownPaymentProvider(
       existingPaymentProvider.provider,
+      squareDraft !== null,
     ),
     siteFooter: settingsRead.siteFooter,
+    squareLocationId: settingsRead.square.locationId,
+    squareSandboxDraft: squareDraft?.sandbox ?? null,
     squareWebhookConfigured: settingsRead.square.webhookSignatureKey !== "",
     storageEnabled: isStorageEnabled(),
     superuser,

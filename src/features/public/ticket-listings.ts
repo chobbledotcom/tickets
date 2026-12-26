@@ -1,5 +1,8 @@
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
-import { getGroupRemainingByListingId } from "#db/attendees/capacity/groups.ts";
+import {
+  getGroupRemainingByListingId,
+  remainingByListingFromGroups,
+} from "#db/attendees/capacity/groups.ts";
 import { uniqueBy } from "#fp";
 import { isRegistrationClosed } from "#routes/format.ts";
 import type { ListingWithCount } from "#types";
@@ -25,7 +28,10 @@ export const ticketListingWithCapacity =
 
 export const buildTicketListingsWithGroupCapacity = async (
   listings: ListingWithCount[],
+  groupRemainingByGroupId?: ReadonlyMap<number, number>,
 ): Promise<TicketListing[]> => {
-  const groupRemaining = await getGroupRemainingByListingId(listings);
+  const groupRemaining = groupRemainingByGroupId
+    ? await remainingByListingFromGroups(listings, groupRemainingByGroupId)
+    : await getGroupRemainingByListingId(listings);
   return listings.map(ticketListingWithCapacity(groupRemaining));
 };

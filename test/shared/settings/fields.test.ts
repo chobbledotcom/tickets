@@ -11,6 +11,7 @@ import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import {
   CUSTOM_SETTINGS_FIELDS,
   emailTemplateSettingsFields,
+  runSheetTemplateSettingsFields,
   settingsFieldAttributes,
 } from "#shared/settings/fields.ts";
 import { byName } from "#test-utils/fields.ts";
@@ -18,14 +19,11 @@ import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 const en = await allEnglishMessages(["settings"]);
 
-/** The custom endpoints whose routes check their fields. */
+/** The custom endpoints whose routes check their fields outside SETTINGS_FORMS. */
 const ROUTE_ENDPOINTS = [
   "customDomain",
   "email",
-  "emailTemplatesAdmin",
-  "emailTemplatesConfirmation",
   "hostSubdomain",
-  "logisticsRunSheet",
   "square",
   "squareWebhook",
   "stripe",
@@ -45,7 +43,7 @@ const fieldsOf = (endpoint: RouteEndpoint): readonly Field[] => {
 };
 
 describe("CUSTOM_SETTINGS_FIELDS", () => {
-  it("covers exactly the custom endpoints the settings routes use", () => {
+  it("covers exactly the custom endpoints outside SETTINGS_FORMS", () => {
     expect(Object.keys(CUSTOM_SETTINGS_FIELDS).sort()).toEqual(
       [...ROUTE_ENDPOINTS].sort(),
     );
@@ -72,19 +70,11 @@ describe("CUSTOM_SETTINGS_FIELDS", () => {
   });
 
   it("caps every secret at the limit its input kind accepts", () => {
-    // The email templates carry their own cap. The tests below pin it.
-    const capped = routeEndpoints().filter(
-      (name) => !name.startsWith("emailTemplates"),
-    );
-    for (const formId of capped) {
+    for (const formId of routeEndpoints()) {
       for (const field of fieldsOf(formId)) {
         if (field.type === "password") {
           expect(field.maxlength, `${formId} ${field.name}`).toBe(
             MAX_INPUT_LENGTH,
-          );
-        } else if (field.type === "textarea") {
-          expect(field.maxlength, `${formId} ${field.name}`).toBe(
-            MAX_TEXTAREA_LENGTH,
           );
         }
       }
@@ -143,7 +133,7 @@ describe("settingsFieldAttributes", () => {
       settingsFieldAttributes(fieldsOf("email"), "emailFromAddress"),
     ).toEqual({ maxlength: MAX_INPUT_LENGTH, name: "emailFromAddress" });
     expect(
-      settingsFieldAttributes(fieldsOf("logisticsRunSheet"), "heading"),
+      settingsFieldAttributes(runSheetTemplateSettingsFields(), "heading"),
     ).toEqual({ maxlength: MAX_TEXTAREA_LENGTH, name: "heading" });
   });
 

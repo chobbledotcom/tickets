@@ -14,21 +14,14 @@ import { settingsSecret } from "#routes/admin/settings/helpers.ts";
 import { defineProviderCredentialsRoute } from "#routes/admin/settings/provider-credentials.ts";
 import { squareApi } from "#shared/square/api.ts";
 import {
+  squareFields,
   validateSquareAccessToken,
   validateSquareLocationId,
   validateSquareWebhookSignatureKey,
 } from "#shared/square-validation.ts";
 
-type SquareFields = {
-  locationId: string;
-  sandbox: boolean;
-};
-
-export const squareRoutes = defineProviderCredentialsRoute<SquareFields>({
-  extraFields: (form) => ({
-    locationId: form.getString("squareLocationId"),
-    sandbox: form.get("squareSandbox") === "on",
-  }),
+export const squareRoutes = defineProviderCredentialsRoute({
+  extraFields: squareFields,
   logMessage: "Square credentials updated",
   provider: "square",
   saveFields: async ({ locationId, sandbox }) => {

@@ -306,6 +306,14 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
         },
       ]);
     });
+
+    it("exports an empty group with no members", async () => {
+      const group = await createTestGroup({ name: "Empty Export Group" });
+
+      const blob = unwrapExport(await exportGroup(group.id));
+
+      expect(blob.members).toEqual([]);
+    });
   });
 
   describe("import validation", () => {

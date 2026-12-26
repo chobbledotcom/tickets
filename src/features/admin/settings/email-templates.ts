@@ -1,16 +1,17 @@
 /**
- * Admin email template settings routes - save custom email templates.
- * Owner-only access enforced via settingsHandler / withAuth
+ * Admin email template settings savers for `SETTINGS_FORMS`.
  */
 
 import { settings } from "#db/settings.ts";
-import { settingsHandler } from "#routes/admin/settings/helpers.ts";
+import type {
+  SettingsFormSaver,
+  SettingsFormValues,
+} from "#routes/admin/settings/form-handler.ts";
 import { validateEditableTemplate } from "#shared/editable-template.ts";
-import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
+import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
 import type { EmailTemplateType } from "#types";
 
-/** Handle POST /admin/settings/email-templates/:type - save custom email templates */
 const validateTemplateFields = ({
   subject,
   html,
@@ -29,29 +30,17 @@ const validateTemplateFields = ({
   return null;
 };
 
-/** The endpoint that saves each template. */
-const TEMPLATE_ENDPOINTS: Record<EmailTemplateType, SettingsEndpointName> = {
-  admin: "emailTemplatesAdmin",
-  confirmation: "emailTemplatesConfirmation",
-};
-
-export const handleEmailTemplatePost = (type: EmailTemplateType) => {
-  const label = type === "confirmation" ? "Confirmation" : "Admin notification";
-  return settingsHandler<EmailContent>({
-    endpoint: TEMPLATE_ENDPOINTS[type],
-    extract: (form) => ({
-      html: form.getString("html"),
-      subject: form.getString("subject"),
-      text: form.getString("text"),
-    }),
-    label: `${label} email template`,
-    save: async ({ subject, html, text }) => {
-      await Promise.all([
-        settings.update.email.template(type, "subject", subject.trim()),
-        settings.update.email.template(type, "html", html.trim()),
-        settings.update.email.template(type, "text", text.trim()),
-      ]);
-    },
-    validate: validateTemplateFields,
-  });
-};
+export const emailTemplateSaver = (
+  type: EmailTemplateType,
+): SettingsFormSaver<
+  SettingsFormValues<typeof SETTINGS_FORMS.emailTemplatesConfirmation>
+> => ({
+  save: async ({ subject, html, text }) => {
+    await Promise.all([
+      settings.update.email.template(type, "subject", subject),
+      settings.update.email.template(type, "html", html),
+      settings.update.email.template(type, "text", text),
+    ]);
+  },
+  validate: validateTemplateFields,
+});

@@ -9,6 +9,7 @@
 import { buildTicketListing, childSupportsDays } from "#booking/model.ts";
 import type { GroupCapacityInfo } from "#booking/package-cap.ts";
 import {
+  type CapacitySnapshot,
   groupRemainingForSpan,
   loadCapacitySnapshot,
   remainingFromSnapshot,
@@ -38,6 +39,7 @@ export const loadDailyDateAvailability = async (
   date: string,
   holidays: readonly Holiday[],
   groups?: GroupCapacityInfo,
+  preloaded?: CapacitySnapshot,
 ): Promise<ReadonlySet<number>> => {
   const { all: rows, ids } = listingBatch([...daily]);
   if (rows.length === 0) return new Set();
@@ -51,8 +53,11 @@ export const loadDailyDateAvailability = async (
     ...rows,
     ...[...links.childrenByParent.values()].flat(),
   ]);
-  const widestSpan = Math.max(...judged.map(cardSpanDays));
-  const snapshot = await loadCapacitySnapshot(judged, date, widestSpan, groups);
+  const widestSpan = Math.max(1, ...judged.map(cardSpanDays));
+  const snapshot =
+    preloaded && preloaded.days.length >= widestSpan
+      ? preloaded
+      : await loadCapacitySnapshot(judged, date, widestSpan, groups);
   const remaining = remainingFromSnapshot(snapshot, judged, cardSpanDays);
   // The snapshot's own membership: the same read the figures were built
   // from, so the allocation ledger and the capacity figures cannot disagree.

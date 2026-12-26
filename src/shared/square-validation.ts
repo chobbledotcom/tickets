@@ -30,6 +30,12 @@ const APP_CREDENTIAL_PREFIXES = [
 
 import { startsWithAny } from "#fp-strings";
 import { t } from "#i18n";
+import type { FormParams } from "#shared/form-data.ts";
+
+export const squareFields = (form: FormParams) => ({
+  locationId: form.getString("squareLocationId"),
+  sandbox: form.get("squareSandbox") === "on",
+});
 
 const ACCESS_TOKEN_PATTERN =
   /^(EAAA|sq0atp-|sandbox-sq0atp-|eyJ)[0-9A-Za-z._-]+$/;

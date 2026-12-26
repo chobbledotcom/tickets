@@ -79,7 +79,7 @@ const kindLog = (definition: SettingsFormConfig, values: unknown): string => {
   if (typeof values === "boolean") {
     return toggleMessage(definition.routeLabel, values);
   }
-  if (definition.kind === "fields" || values !== "") {
+  if (definition.kind !== "single" || values !== "") {
     return `${definition.routeLabel} updated`;
   }
   return `${definition.routeLabel} cleared`;

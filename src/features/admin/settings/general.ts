@@ -11,11 +11,11 @@ import {
   deleteStorageAndResetDatabase,
   demoResetForm,
 } from "#routes/admin/settings/database-reset.ts";
-import {
-  formTask,
-  settingsHandler,
-  settingsPageRoute,
-} from "#routes/admin/settings/helpers.ts";
+import type {
+  SettingsFormSaver,
+  SettingsFormValues,
+} from "#routes/admin/settings/form-handler.ts";
+import { formTask, settingsPageRoute } from "#routes/admin/settings/helpers.ts";
 import { redirect } from "#routes/response.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
@@ -25,36 +25,34 @@ import {
 } from "#shared/payment-providers.ts";
 import { ok } from "#shared/response.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
+import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
-import { isPaymentProvider, type PaymentProviderType } from "#types";
+import { isPaymentProvider } from "#types";
 
 const PAYMENT_PATH = settingsPagePath("payment");
 
-/**
- * Handle POST /admin/settings/payment-provider - owner only
- */
-export const handlePaymentProviderPost = settingsHandler({
-  endpoint: "paymentProvider",
-  extract: (form) => form.getString("paymentProvider"),
-  log: (v) =>
-    v === "none"
+/** Save handler for POST /admin/settings/payment-provider — owner only. */
+export const paymentProviderSaver: SettingsFormSaver<
+  SettingsFormValues<typeof SETTINGS_FORMS.paymentProvider>
+> = {
+  log: ({ paymentProvider }) =>
+    paymentProvider === "none"
       ? t("success.payment_provider_disabled")
-      : `Payment provider set to ${v}`,
-  save: (v) =>
-    v === "none"
+      : `Payment provider set to ${paymentProvider}`,
+  save: ({ paymentProvider }) =>
+    paymentProvider === "none"
       ? settings.update.setPaymentProviderNone()
-      : settings.update.paymentProvider(v as PaymentProviderType),
+      : settings.update.paymentProvider(paymentProvider),
   taskName: "payment-provider",
-  validate: (v) => {
-    if (v === "none") return null;
-    if (!isPaymentProvider(v)) return t("error.invalid_payment_provider");
+  validate: ({ paymentProvider }) => {
+    if (paymentProvider === "none") return null;
     if (existingPaymentProviderState().recoveryChoices.length > 0) {
       return t("error.payment_provider_activation_requires_recovery");
     }
     // The page switches this off already. Refuse it here too.
-    return providerCurrencyBlock(v, settings.currency);
+    return providerCurrencyBlock(paymentProvider, settings.currency);
   },
-});
+};
 
 /** Record the provider for old payments without turning new sales on. */
 export const handlePaymentProviderRecoveryPost: RequestRoute =

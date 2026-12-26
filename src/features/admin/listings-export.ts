@@ -6,8 +6,11 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
-import { getAttendeeIdsWithPaymentReference } from "#db/payment-references.ts";
+import { readPage } from "#db/fill-together.ts";
+import { listingWithAttendeesRawPart } from "#db/listings/attendees.ts";
+import { paymentReferenceIdsPart } from "#db/payment-references.ts";
+import { questionDataPart } from "#db/questions/attendee-answers/reads.ts";
+import { listingQuestionsPart } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { csvResponse } from "#routes/admin/actions.ts";
 import { generateAttendeesCsv } from "#routes/admin/attendees-csv.ts";
@@ -20,32 +23,39 @@ import {
   completePaymentAttendees,
   filterAttendees,
 } from "#templates/admin/listings/attendees.tsx";
-import {
-  loadListingQuestionData,
-  openRosterDay,
-  rosterSelection,
-} from "./listings-view.ts";
+import { openRosterDay, rosterSelection } from "./listings-view.ts";
 
 export const handleAdminListingExport: TypedRouteHandler<
   "GET /admin/listing/:id/export"
 > = (request, { id }) =>
   pageGuardAt("/admin/listing/:id/export")(request, async () => {
-    const result = await getListingWithAttendeesRaw(id);
-    if (!result) return notFoundResponse();
-    const { listing, attendeesRaw } = result;
+    const { roster, questions } = await readPage({
+      questions: listingQuestionsPart(id),
+      roster: listingWithAttendeesRawPart(id),
+    });
+    if (!roster) return notFoundResponse();
+    const { listing, attendeesRaw } = roster;
     const { state } = rosterSelection(
       listing,
       new URL(request.url).searchParams,
     );
     const { date: dateFilter, checkin, sort } = state;
+    const privateKey = await requireRequestPrivateKey();
     const filteredByDate = await openRosterDay(
       attendeesRaw,
       dateFilter,
-      await requireRequestPrivateKey(),
+      privateKey,
     );
     const isDaily = listing.listingType === "daily";
-    const paymentReferenceAttendeeIds =
-      await getAttendeeIdsWithPaymentReference(filteredByDate);
+    const { paymentReferenceAttendeeIds, questionData } = await readPage({
+      paymentReferenceAttendeeIds: paymentReferenceIdsPart(filteredByDate),
+      questionData: questionDataPart(
+        { questions },
+        [listing.id],
+        filteredByDate.map((attendee) => attendee.id),
+        privateKey,
+      ),
+    });
     // Mirror the on-screen attendee table. Drop the failed-payment rows
     // that are split into the Failed Payments section. Then apply the
     // /in /out check-in filter and the roster's row order.
@@ -58,11 +68,6 @@ export const handleAdminListingExport: TypedRouteHandler<
         ),
         checkin,
       ),
-    );
-
-    const questionData = await loadListingQuestionData(
-      listing.id,
-      exported.map((a) => a.id),
     );
 
     const csv = generateAttendeesCsv(

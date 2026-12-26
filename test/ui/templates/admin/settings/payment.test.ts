@@ -217,6 +217,44 @@ describe("settings payment forms", () => {
         html.match(/<input[^>]*name="squareSandbox"[^>]*>/)?.[0] ?? "";
       assertStringIncludes(checkbox, "checked");
     });
+
+    it("shows the stored Square location and mask while the mode matches", () => {
+      const html = render(ProviderCredentialsForm, {
+        ...showing("square", { configured: true, mode: "sandbox" }),
+        squareLocationId: "L_sandbox",
+        squareSandboxDraft: null,
+      });
+      expectIncludesAll(html, [
+        `value="${MASK_SENTINEL}"`,
+        'value="L_sandbox"',
+      ]);
+      const checkbox =
+        html.match(/<input[^>]*name="squareSandbox"[^>]*>/)?.[0] ?? "";
+      assertStringIncludes(checkbox, "checked");
+    });
+
+    it("clears the Square mask and location when the draft switches mode", () => {
+      const html = render(ProviderCredentialsForm, {
+        ...showing("square", { configured: true, mode: "sandbox" }),
+        squareLocationId: "L_sandbox",
+        squareSandboxDraft: false,
+      });
+      assert(!html.includes(MASK_SENTINEL));
+      assert(!html.includes("L_sandbox"));
+      const checkbox =
+        html.match(/<input[^>]*name="squareSandbox"[^>]*>/)?.[0] ?? "";
+      assert(!checkbox.includes("checked"));
+    });
+
+    it("does not echo a credential-shaped Square Location ID", () => {
+      for (const squareLocationId of ["EAAA_wrong_field", "sq0csp-EXAMPLE"]) {
+        const html = render(ProviderCredentialsForm, {
+          ...showing("square", { configured: true, mode: "live" }),
+          squareLocationId,
+        });
+        assert(!html.includes(squareLocationId));
+      }
+    });
   });
 
   describe("SquareWebhookForm", () => {

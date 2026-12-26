@@ -7,10 +7,12 @@ import {
   treePackageBundleMinimum,
 } from "#booking/package-cap.ts";
 import { buildPagePackage } from "#booking/page-packages.ts";
+import { linkedGroupCapacityRowsPart } from "#db/attendees/capacity/groups.ts";
 import {
   combinePageParts,
   knownPart,
   type PagePart,
+  readPage,
 } from "#db/fill-together.ts";
 import {
   type PackagePrices,
@@ -18,10 +20,12 @@ import {
 } from "#db/groups/statements.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
+  allGroupRowsPart,
   getListingsByGroupIds,
   groupPackagePricesPart,
   groups,
   indexGroupMembers,
+  primeGroupsCache,
 } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getGroupCardImages } from "#db/images.ts";
@@ -32,9 +36,12 @@ import {
   readWithListingLinks,
 } from "#db/listing-parents.ts";
 import {
+  allListingsPart,
   getListingsWithCountsByIds,
   listingSnapshot,
+  primeListingsCache,
 } from "#db/listings/records.ts";
+import { publicPageCache } from "#db/public-page-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { byId, compact, mapNotNullish, requiredMapValue } from "#fp";
 import { isPublicListing } from "#shared/listing-visibility.ts";
@@ -122,10 +129,11 @@ const activeMembers = (candidates: readonly Group[]) =>
 const selectedGroups = async (candidates: readonly Group[]) =>
   withMembers(candidates, await activeMembers(candidates));
 
+const visibleGroups = (scope: "all" | "packages", all: readonly Group[]) =>
+  all.filter((group) => !group.hidden && (scope === "all" || group.isPackage));
+
 const publicGroups = async (scope: "all" | "packages") =>
-  (await groups.getAll()).filter(
-    (group) => !group.hidden && (scope === "all" || group.isPackage),
-  );
+  visibleGroups(scope, await groups.getAll());
 
 type Selection = { groups: GroupWithMembers[]; listings: ListingWithCount[] };
 
@@ -153,12 +161,11 @@ export type CatalogRows =
       listings: ListingWithCount[];
     };
 
-/** Keep hidden members for bundles, but never give them their own card. */
-export const loadCatalogRows = async (
-  scope: "all" | "packages",
+const catalogRows = async (
+  all: ListingWithCount[],
+  candidates: Group[],
+  fresh: boolean,
 ): Promise<CatalogRows> => {
-  const { fresh, rows } = listingSnapshot();
-  const [all, candidates] = await Promise.all([rows, publicGroups(scope)]);
   const listings = all.filter(isPublicListing);
   if (!fresh || !candidates.length)
     return { groups: await selectedGroups(candidates), listings };
@@ -167,6 +174,25 @@ export const loadCatalogRows = async (
     candidates,
     listings,
   };
+};
+
+/** Keep hidden members for bundles, but never give them their own card. */
+export const loadCatalogRows = async (
+  scope: "all" | "packages",
+): Promise<CatalogRows> => {
+  if (publicPageCache() !== undefined) {
+    const { groups: allGroups, listings: all } = await readPage({
+      groups: allGroupRowsPart(),
+      listings: allListingsPart(),
+    });
+    primeListingsCache(all);
+    primeGroupsCache(allGroups);
+    const candidates = visibleGroups(scope, allGroups);
+    return catalogRows(all, candidates, true);
+  }
+  const { fresh, rows } = listingSnapshot();
+  const [all, candidates] = await Promise.all([rows, publicGroups(scope)]);
+  return catalogRows(all, candidates, fresh);
 };
 
 /** Walk the catalogue in its original order. The same links supply group limits. */
@@ -303,6 +329,7 @@ export const loadCatalog = async <T>(
   rows: CatalogRows,
   details: PagePart<T>,
   stockFor: "linked" | "displayed" | "order" = "displayed",
+  date: string | null = null,
 ) => {
   const candidates = "groups" in rows ? groupsOf(rows.groups) : rows.candidates;
   const packages = candidates.filter((group) => group.isPackage);
@@ -316,6 +343,7 @@ export const loadCatalog = async <T>(
       blocked: nonStandaloneChildIdsPart(ids),
       details,
       pricesByGroup: packagePrices(packages),
+      stockRows: linkedGroupCapacityRowsPart(ids),
     },
     (values) => values,
   );
@@ -327,7 +355,9 @@ export const loadCatalog = async <T>(
       : distinctListings([...allMembers(entries), ...rows.listings]);
   const demand =
     stockFor === "linked" && packages.length ? "displayed" : stockFor;
-  const discovery = await loadDiscovery(selected, demand, data.blocked);
+  const discovery = await loadDiscovery(selected, demand, data.blocked, date, {
+    stockRows: data.stockRows,
+  });
   const { classification, membership, stock } = discovery;
   const capacity = ticketCapacity(
     discovery.all,
@@ -345,6 +375,7 @@ export const loadCatalog = async <T>(
   return {
     capacity,
     classification,
+    dateSnapshot: discovery.dateSnapshot,
     details: data.details,
     groups: eligibleGroups(entries, blocked, data.pricesByGroup, capacity),
     orderRemaining: stock.allRemaining,

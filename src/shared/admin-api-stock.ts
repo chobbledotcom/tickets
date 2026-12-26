@@ -237,7 +237,7 @@ const stockResource = <
     row: idRow({
       ...fieldViews(views, "create"),
       ...spec.extraRow,
-      attribute_option_ids: v.array(PositiveWholeNumber),
+      attribute_option_ids: v.optional(v.array(PositiveWholeNumber)),
       revision: RevisionSchema,
       scan_token: StockScanTokenSchema,
       status: spec.status,
@@ -256,7 +256,20 @@ const locationResource = stockResource({
  *  location from the top of the tree down to this one. An update sends the
  *  `revision` that it read. */
 export const StockLocationRowSchema = locationResource.row;
-export const stockLocationApi = locationResource.api;
+const StockLocationTransitionResponseSchema = v.object({
+  location: StockLocationRowSchema,
+  replayed: v.boolean(),
+});
+export const stockLocationApi = {
+  ...locationResource.api,
+  custom: {
+    ...locationResource.api.custom,
+    transition: {
+      ...locationResource.api.custom.transition,
+      responseSchema: StockLocationTransitionResponseSchema,
+    },
+  },
+} as const;
 
 const deleteBodySchema = stockLinkBody(DeleteBodySchema.entries);
 const listingBodies = {

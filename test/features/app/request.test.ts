@@ -303,10 +303,19 @@ describeWithEnv("request pipeline", { db: true }, () => {
       sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('theme', 'dark')`,
       sql`INSERT OR REPLACE INTO settings (key, value) VALUES ('settings_version', '4321')`,
     ]);
-    using _busy = aroundDbRead(
-      (statement) => /\bFROM\s+"?listings\b/i.test(statement),
-      () => Promise.reject(new DatabaseBusyError()),
+    const isListingRead = (statement: string) =>
+      /\bFROM\s+"?listings\b/i.test(statement);
+    const db = getDb();
+    const batch = db.batch.bind(db);
+    using _busy = aroundDbRead(isListingRead, () =>
+      Promise.reject(new DatabaseBusyError()),
     );
+    using _busyBatch = stub(db, "batch", (statements, mode) => {
+      if (statements.some(({ sql }) => isListingRead(sql))) {
+        throw new DatabaseBusyError();
+      }
+      return batch(statements, mode);
+    });
     const response = await handleRequest(mockRequest("/listings"));
     expect(response.status).toBe(503);
     expect(response.headers.get("etag")).toBeNull();

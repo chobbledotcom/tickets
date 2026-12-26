@@ -7,7 +7,9 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
+import { datelessGroupRemainingForListingsPart } from "#db/attendees/capacity/groups.ts";
 import { getBuiltSiteByRenewalTokenIndex } from "#db/built-sites.ts";
+import { readWithListingLinks } from "#db/listing-parents.ts";
 import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { listingDateToCalendarDate } from "#shared/dates.ts";
@@ -19,18 +21,12 @@ import { applyNoindex } from "./types.ts";
 
 const renewalActionUrl = encodedAfter("/renew/?t=");
 
-/** Resolve site by token. A null result becomes 404. */
-const resolveRenewalSite = async (token: string | null) => {
-  if (!token) return null;
-  const tokenIndex = await hmacHash(token);
-  return getBuiltSiteByRenewalTokenIndex(tokenIndex);
-};
-
 /** Shared GET/POST handler: resolve token, build context, call handleTicket. */
 export const handleRenewal = async (request: Request): Promise<Response> => {
   const token = new URL(request.url).searchParams.get("t");
-  const site = await resolveRenewalSite(token);
-  if (!site || !token) return notFoundResponse();
+  if (!token) return notFoundResponse();
+  const site = await getBuiltSiteByRenewalTokenIndex(await hmacHash(token));
+  if (!site) return notFoundResponse();
 
   const tiers = await getQualifyingTierListings();
   if (tiers.length === 0) {
@@ -39,12 +35,20 @@ export const handleRenewal = async (request: Request): Promise<Response> => {
     );
   }
 
+  const ids = tiers.map((tier) => tier.id);
+  const groupRemaining = await readWithListingLinks(
+    ids,
+    ids,
+    datelessGroupRemainingForListingsPart(ids),
+  );
+
   const deadlineDate = site.readOnlyFrom
     ? listingDateToCalendarDate(site.readOnlyFrom)
     : null;
 
   return applyNoindex(
     await renderTicketFlow(request, [], {
+      groupRemaining,
       overrides: {
         actionUrl: renewalActionUrl(token),
         groupDescription: deadlineDate

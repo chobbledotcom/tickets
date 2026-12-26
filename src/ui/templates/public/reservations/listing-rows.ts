@@ -33,7 +33,7 @@ import { renderPayMoreInput } from "./controls.ts";
 import { monthsQuantity, termNoteFor } from "./plan-term.ts";
 import {
   monthLabelsForListing,
-  quantityOptions,
+  quantitySelect,
   restoredPackageQuantity,
   restoredQuantity,
 } from "./quantities.ts";
@@ -122,7 +122,8 @@ const listingControls = (
       : "",
     quantityHtml: hideQuantity
       ? `<input type="hidden" name="${fieldName}" value="1" />`
-      : `<select name="${fieldName}">${quantityOptions(
+      : quantitySelect(
+          fieldName,
           maxPurchasable,
           restoredQuantity(
             listing.id,
@@ -130,9 +131,10 @@ const listingControls = (
             maxPurchasable,
             listing.minQuantity,
           ),
-          monthLabelsForListing(listing, renewal),
+          "",
           listing.minQuantity,
-        )}</select>`,
+          monthLabelsForListing(listing, renewal),
+        ),
     rendered: childPart.rendered,
     termNote: termNoteFor(listing, hideQuantity, renewal),
   };
@@ -263,16 +265,13 @@ const renderPackageControls = (
     .join(" ");
   // An owner can raise a member's minimum after saving the package. The select
   // therefore offers none or the joint minimum upward, and opens at that floor.
-  const selector = `<label>${t(
-    "public.package.quantity",
-  )}<select name="${packageQuantityFieldName(
-    pkg.groupId,
-  )}" data-package-members="${memberIds}">${quantityOptions(
+  const selector = `<label>${t("public.package.quantity")}${quantitySelect(
+    packageQuantityFieldName(pkg.groupId),
     limit,
     restoredPackageQuantity(pkg.groupId, limit, bundleMinimum),
-    undefined,
+    ` data-package-members="${memberIds}"`,
     bundleMinimum,
-  )}</select></label>`;
+  )}</label>`;
   const memberPart = pkg.hideListings
     ? { html: "", rendered }
     : joinRenderedParts(members, rendered, (e, currentRendered) =>

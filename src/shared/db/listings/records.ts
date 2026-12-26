@@ -117,11 +117,16 @@ const listingById = (id: number) =>
     listingReader.statement({ where: { ids: [id] } }),
   );
 
+const listingPart =
+  (decrypt: (row: ListingRecordRow) => Promise<ListingWithCount>) =>
+  (id: number) =>
+    projectPageRows(listingById(id), ([row]) => (row ? decrypt(row) : null));
+
 /** The edit form needs stored values, not the defaults in the page header. */
-export const storedListingPart = (id: number) =>
-  projectPageRows(listingById(id), ([row]) =>
-    row ? decryptStoredListingWithCount(row) : null,
-  );
+export const storedListingPart = listingPart(decryptStoredListingWithCount);
+
+/** One listing with inherited defaults, for a page batch. */
+export const listingWithCountPart = listingPart(decryptListingWithCount);
 
 /** Read one listing's stored values without overlaying inherited defaults. */
 export const getStoredListingWithCount = async (
@@ -232,6 +237,20 @@ export const listingReadsNeedPrimary = () => listingsCache.needsPrimary();
 
 /** Clear the listing entity cache. */
 export const invalidateListingsCache = (): void => listingsCache.invalidate();
+
+/** All listings for a public batch, decoded the same way as the cache load. */
+export const allListingsPart = () =>
+  projectPageRows(
+    typedSql<RowsStatement<ListingRecordRow>>(
+      listingReader.statement({ order: "created_desc", where: {} }),
+    ),
+    (rows) => mapParallel(decryptListingWithCount)(rows),
+    listingReadsNeedPrimary,
+  );
+
+/** Store a complete fresh listing read in the request cache. */
+export const primeListingsCache = (rows: ListingWithCount[]): void =>
+  listingsCache.prime(rows);
 
 /** Read every listing with effective defaults and aggregate projections. */
 /* jscpd:ignore-start -- one-line entity cache facade */

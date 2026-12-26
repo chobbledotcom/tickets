@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  getQuestionsForListing,
   listingQuestionIdsPart,
   listingQuestions,
+  listingQuestionsPart,
   questionListings,
 } from "#db/questions/queries.ts";
 import { questionsOrder } from "#db/questions/tables.ts";
@@ -36,7 +36,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       // default sort_order 0).
       await listingQuestions.setIds(listing.id, [q2.id, q1.id]);
 
-      const questions = await getQuestionsForListing(listing.id);
+      const questions = await readTestPart(listingQuestionsPart(listing.id));
       expectQuestionTexts(questions, ["Q1", "Q2"]);
     });
 
@@ -49,7 +49,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       const listing = await createTestListing();
       await listingQuestions.setIds(listing.id, [q1.id, q2.id]);
 
-      const questions = await getQuestionsForListing(listing.id);
+      const questions = await readTestPart(listingQuestionsPart(listing.id));
       expectQuestionTexts(questions, ["Q2", "Q1"]);
     });
 
@@ -58,7 +58,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       await listingQuestions.setIds(listing.id, [q1.id, q2.id]);
       await listingQuestions.setIds(listing.id, [q2.id]);
 
-      const questions = await getQuestionsForListing(listing.id);
+      const questions = await readTestPart(listingQuestionsPart(listing.id));
       expect(questions).toHaveLength(1);
       expect(questions[0]!.text).toBe("Q2");
     });
@@ -82,7 +82,7 @@ describeWithEnv("custom questions", { db: true }, () => {
 
       const listing = await createTestListing();
 
-      const questions = await getQuestionsForListing(listing.id);
+      const questions = await readTestPart(listingQuestionsPart(listing.id));
       expect(questions.map((question) => question.text)).toEqual([
         "Universal Q",
       ]);
@@ -93,14 +93,14 @@ describeWithEnv("custom questions", { db: true }, () => {
 
     it("returns empty array for listing with no questions", async () => {
       const listing = await createTestListing();
-      const questions = await getQuestionsForListing(listing.id);
+      const questions = await readTestPart(listingQuestionsPart(listing.id));
       expect(questions).toEqual([]);
     });
 
     it("skips questions with no answers", async () => {
       const { listing } = await seedQuestionWithAndWithoutAnswers();
 
-      const questions = await getQuestionsForListing(listing.id);
+      const questions = await readTestPart(listingQuestionsPart(listing.id));
       expect(questions).toHaveLength(1);
       expect(questions[0]!.text).toBe("Has answers");
     });

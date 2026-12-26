@@ -4,7 +4,10 @@
 
 import * as v from "valibot";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { visibleCategoryGroups } from "#db/category-catalog.ts";
+import {
+  type CategoryScope,
+  visibleCategoryGroups,
+} from "#db/category-catalog.ts";
 import { execute, executeBatch, type TxScope } from "#db/client.ts";
 import {
   combinePageParts,
@@ -94,6 +97,16 @@ export const groups = sluggedRowCache(tables.groups, () =>
   allRowsById(tables.groups),
 );
 
+/** All groups in id order for a public batch. */
+export const allGroupRowsPart = () =>
+  pageRows(
+    from(tables.groups).sortedBy("id").everyColumn(),
+    groups.needsPrimary,
+  );
+
+/** Store a complete fresh group read in the request cache. */
+export const primeGroupsCache = (rows: Group[]): void => groups.prime(rows);
+
 /** The values of a new group from the form input. */
 export const newGroupValues: (input: GroupInput) => NewRecord<"groups"> =
   newRecordOf(tables.groups, GROUP_FIELDS);
@@ -109,9 +122,6 @@ export const groupChoicesPart = () =>
 
 export const groupNamesPart = () =>
   projectPart(groupChoicesPart(), (rows) => fieldById("name")(rows));
-
-/** Narrow id to name map for every group without loading the full cache. */
-export const getAllGroupNames = () => readPart(groupNamesPart());
 
 /** Read groups by id straight from the table. */
 export const getGroupsByIds = (
@@ -136,6 +146,15 @@ export const getGroupsInOrder = async (
 /** Read one stored group by id, or null when missing. */
 export const getGroupById = async (id: number): Promise<Group | null> =>
   (await getGroupsByIds([id])).get(id) ?? null;
+
+/** One stored group row for a page batch, or null when no group has this id. */
+export const groupRowPart = (id: number) =>
+  projectPageRows(
+    from(tables.groups)
+      .where({ id: [id] })
+      .everyColumn(),
+    ([row]) => row ?? null,
+  );
 
 /** Get a single group by slug_index from cache. */
 export const getGroupBySlugIndex = (slugIndex: string): Promise<Group | null> =>
@@ -211,11 +230,11 @@ export const listingsByGroupPart = (
   );
 
 /** Active members of the category's visible groups, with their group links. */
-export const categoryGroupListingsPart = (categoryId: number) =>
+export const categoryGroupListingsPart = (scope: CategoryScope) =>
   projectPageRows(
     groupListingStatement({
       activeOnly: true,
-      inGroupIdsQuery: visibleCategoryGroups(categoryId).values(
+      inGroupIdsQuery: visibleCategoryGroups(scope).values(
         (link) => link.groupId,
       ),
     }),

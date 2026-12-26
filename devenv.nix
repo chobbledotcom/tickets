@@ -8,7 +8,30 @@
 
 let
   # Deno stays at the supported Bunny runtime floor.
-  deno = (import inputs.nixpkgs-deno { system = pkgs.stdenv.hostPlatform.system; }).deno;
+  rawDeno = (import inputs.nixpkgs-deno { system = pkgs.stdenv.hostPlatform.system; }).deno;
+  # Native npm addons (sharp, @parcel/watcher) dlopen libstdc++.so.6 with no
+  # RPATH. Add libstdc++.so.6 to deno as a NEEDED library so deno loads it
+  # from its own RUNPATH, and the shell never exports LD_LIBRARY_PATH over
+  # the host devenv CLI's C++ runtime.
+  deno =
+    if pkgs.stdenv.isLinux then
+      pkgs.runCommand "deno-${rawDeno.version}" {
+        nativeBuildInputs = [ pkgs.patchelf ];
+        meta = rawDeno.meta;
+      } ''
+        mkdir -p "$out/bin"
+        cp "${rawDeno}/bin/deno" "$out/bin/deno"
+        chmod u+w "$out/bin/deno"
+        patchelf --add-needed libstdc++.so.6 "$out/bin/deno"
+        chmod u-w "$out/bin/deno"
+        for dir in lib share; do
+          if [ -d "${rawDeno}/$dir" ]; then
+            ln -s "${rawDeno}/$dir" "$out/$dir"
+          fi
+        done
+      ''
+    else
+      rawDeno;
   browserTools = config.ticketsBrowserTools && pkgs.stdenv.isLinux;
   modelTools = config.ticketsModelTools;
   checkTools = with pkgs; [
@@ -33,24 +56,13 @@ let
     exec ${pkgs.jre}/bin/java -jar ${apalacheJar} "$@"
   '';
 
-  runtimeSetup = pkgs.replaceVars ./scripts/devenv/library-path.sh {
-    libraryPath = lib.optionalString pkgs.stdenv.isLinux (
-      lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ]
-    );
-  };
-
   precommitHook = pkgs.writeShellApplication {
     name = "tickets-precommit-hook";
     runtimeInputs = [ deno apalache ] ++ checkTools;
-    text = builtins.readFile (
-      pkgs.replaceVars ./scripts/devenv/precommit.sh {
-        inherit runtimeSetup;
-      }
-    );
+    text = builtins.readFile ./scripts/devenv/precommit.sh;
   };
 
   shellSetup = pkgs.replaceVars ./scripts/devenv/shell.sh {
-    inherit runtimeSetup;
     deno = "${deno}/bin/deno";
     denoVersion = "2.5.6";
     chromium = lib.optionalString browserTools "${pkgs.chromium}/bin/chromium";
