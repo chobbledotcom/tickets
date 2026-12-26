@@ -87,12 +87,13 @@ export const resolveDayCount = async (
  * span gets validation at submit. */
 export const dailyDateItems = async (
   listings: TicketListing[],
+  knownHolidays?: Holiday[],
 ): Promise<CartDateItem[]> => {
   const dailyListings = listings.filter(
     (e) => e.listing.listingType === "daily",
   );
   if (dailyListings.length === 0) return [];
-  const holidays = await getActiveHolidays();
+  const holidays = knownHolidays ?? (await getActiveHolidays());
   return dailyListings.map((e) => ({
     dates: getBookableStartDates(e.listing, holidays),
     id: e.listing.id,
