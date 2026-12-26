@@ -5,7 +5,7 @@ import {
   getGroupRemainingByGroupId,
   getGroupRemainingByListingId,
   getSharedGroupCapacities,
-  groupPerDayPart,
+  groupPerDayForListingsPart,
   remainingByListingOverGroups,
 } from "#db/attendees/capacity/groups.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -129,9 +129,14 @@ describeWithEnv(
         maxAttendees: 1,
         name: "Just one",
       });
-      await createDailyTestListing({ groupId: group.id, name: "Only room" });
+      const listing = await createDailyTestListing({
+        groupId: group.id,
+        name: "Only room",
+      });
 
-      const perDay = await readTestPart(groupPerDayPart([group.id], [day()]));
+      const perDay = await readTestPart(
+        groupPerDayForListingsPart([listing.id], [day()]),
+      );
 
       expect(perDay.get(group.id)?.get(day())).toBe(1);
     });
@@ -150,7 +155,9 @@ describeWithEnv(
       const date = day();
       await bookUnits(daily.id, 2, date);
 
-      const remaining = await readTestPart(groupPerDayPart(ids, [date]));
+      const remaining = await readTestPart(
+        groupPerDayForListingsPart([daily.id], [date]),
+      );
       expect(remaining).toEqual(new Map([[capped.id, new Map([[date, 2]])]]));
     });
 
@@ -169,7 +176,9 @@ describeWithEnv(
       await bookUnits(anyDay.id, 3);
       await bookUnits(daily.id, 2, day());
 
-      const perDay = await readTestPart(groupPerDayPart([group.id], [day()]));
+      const perDay = await readTestPart(
+        groupPerDayForListingsPart([anyDay.id, daily.id], [day()]),
+      );
 
       // 10 less the 3 booked on any day less the 2 booked on this day.
       expect(perDay.get(group.id)?.get(day())).toBe(5);

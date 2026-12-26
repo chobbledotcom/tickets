@@ -22,18 +22,13 @@ import { mapDefinedBy } from "#shared/fp-records.ts";
 import { tightestGroupLimit } from "#shared/group-capacity.ts";
 import {
   type CappedGroupTotal,
-  cappedGroupDailyParts,
   cappedGroups,
   cappedGroupTotals,
   groupIdsForListingQuery,
   remainingOf,
   spotsLeft,
 } from "./capped-groups.ts";
-import {
-  dailyCountsPart,
-  getListingGroupMembership,
-  useListingById,
-} from "./listing.ts";
+import { getListingGroupMembership, useListingById } from "./listing.ts";
 import {
   cappedGroupsAmongListings,
   directChildListingIds,
@@ -185,12 +180,6 @@ export {
   datelessGroupRemainingForListingsPart,
   groupPerDayForListingsPart,
 } from "./listing-groups.ts";
-
-/** Read the fixed total and the daily bookings in the same batch. */
-export const groupPerDayPart = (groupIds: number[], days: string[]) =>
-  dailyCountsPart(uniquePositiveGroupIds(groupIds), (ids) =>
-    cappedGroupDailyParts(cappedGroupsAmong(ids), days),
-  );
 
 const cumulative = (member: ListingForGroupLookup) =>
   !countsPerDate(member.listingType);
