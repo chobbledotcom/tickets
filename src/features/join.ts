@@ -17,38 +17,10 @@ import {
 } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
-import { defineForm } from "#shared/forms/definition.ts";
-import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import { getJoinForm } from "#templates/fields/admin.ts";
 import { joinCompletePage, joinErrorPage, joinPage } from "#templates/join.tsx";
 import type { User } from "#types";
-
-export const joinForm = defineForm({
-  fields: [
-    {
-      autocomplete: "new-password" as const,
-      hint: t("join.set_password.min_chars"),
-      label: t("join.set_password.password"),
-      maxlength: MAX_INPUT_LENGTH,
-      minlength: 8,
-      name: "password" as const,
-      raw: true,
-      required: true,
-      type: "password" as const,
-      validate: (v: string) => (v.length < 8 ? t("error.password_min") : null),
-    },
-    {
-      autocomplete: "new-password" as const,
-      label: t("join.set_password.confirm_password"),
-      maxlength: MAX_INPUT_LENGTH,
-      minlength: 8,
-      name: "passwordConfirm" as const,
-      raw: true,
-      required: true,
-      type: "password" as const,
-    },
-  ] as const,
-});
 
 /** The page an invite that names nobody usable answers with. */
 const invalidInviteResponse = (): Promise<Response> =>
@@ -119,18 +91,15 @@ const joinRoute =
  */
 const handleJoinGet = joinRoute((request, code, _user, username) =>
   publicFormPage(request, (flash) =>
-    joinPage(code, username, joinForm.render(), flash.error),
+    joinPage(code, username, getJoinForm().render(), flash.error),
   ),
 );
 
 const setPasswordRoute = (code: string, user: User) =>
   createFormRoute({
-    form: joinForm,
+    form: getJoinForm(),
     onInvalid: ({ error }) => errorRedirect(`/join/${code}`, error),
     onValid: async ({ values }) => {
-      if (values.password !== values.passwordConfirm) {
-        return errorRedirect(`/join/${code}`, t("error.passwords_mismatch"));
-      }
       // Editors activate keyless with no DATA_KEY to unwrap. Every other role
       // unwraps the handoff with this invite code and re-wraps it under the new
       // password's KEK. validateInvite already guarantees a handoff for
