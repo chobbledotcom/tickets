@@ -79,3 +79,24 @@ describeWithEnv("admin API database budget", { db: true }, () => {
     });
   }
 });
+
+describeWithEnv("admin API site-pages database budget", { db: true }, () => {
+  useSetting(featureSetting("site"));
+
+  it("lists site pages in at most five database calls", async () => {
+    const api = createApi(inProcess, await createTestApiKeyToken());
+    const pageId = await createdId(api, "/api/admin/site-pages", "page", {
+      content: "About text",
+      name: "About",
+      slug: "about",
+    });
+    const read = () => api.get("/api/admin/site-pages");
+    const { calls, result } = await measureWarmRequest(read, read);
+    expect(result).toMatchObject({
+      body: { "site-pages": [{ id: pageId, parent: null }] },
+      status: 200,
+    });
+    expect(calls).toBeGreaterThan(0);
+    expect(calls).toBeLessThanOrEqual(5);
+  });
+});
