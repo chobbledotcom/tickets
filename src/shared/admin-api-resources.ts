@@ -414,7 +414,9 @@ export const ADMIN_API_RESOURCES = {
       admin_level: v.optional(AdminLevelSchema),
       currency: v.optional(v.string()),
       features: v.optional(
-        v.partial(v.looseObject(v.entriesFromList(FIELD_FEATURES, v.boolean()))),
+        v.partial(
+          v.looseObject(v.entriesFromList(FIELD_FEATURES, v.boolean())),
+        ),
       ),
       listings: v.array(ListingRowSchema),
     }),
