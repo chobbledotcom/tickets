@@ -83,7 +83,7 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
     expectIncludesAll(page, ["Access needs", "Programme", 'name="promoCode"']);
   });
 
-  it("checks a group QR and a package QR in four calls", async () => {
+  it("checks a group QR and a package QR in three calls", async () => {
     const { api } = await openShop();
     const group = await createGroup(api, { name: "Club" });
     const pack = await createGroup(api, { is_package: true, name: "Pass" });
@@ -98,7 +98,7 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
       const { calls, result } = await measureWarmRequest(read, read);
       expect(result.status).toBe(200);
       expect(result.html).toContain("<svg");
-      expect(calls).toBeLessThanOrEqual(4);
+      expect(calls).toBeLessThanOrEqual(3);
     }
   });
 
