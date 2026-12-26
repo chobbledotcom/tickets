@@ -31,7 +31,7 @@ import {
   orderedTextChildWrites,
 } from "#routes/admin/ordered-child-routes.ts";
 import { formGuard, formPolicyFor, pageGuardFor } from "#routes/auth.ts";
-import { errorRedirect } from "#routes/response.ts";
+import { errorRedirect, notFoundResponse } from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -88,10 +88,11 @@ const answerCrud = orderedTextChildRoutes({
     if (!aggregates.ok) {
       return errorRedirect(editPath, aggregates.error);
     }
-    await answerWrites.update(question, answer, {
+    const saved = await answerWrites.update(question, answer, {
       active: form.get("active") === "on",
       text,
     });
+    if (!saved) return notFoundResponse();
     await setAnswerModifier(answer.id, modifierId);
     if (aggregates.input) {
       await answerAggregates.update(answer.id, aggregates.input);

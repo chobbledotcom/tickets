@@ -52,6 +52,9 @@ type RecordWithChildren<
  *  parent record, ready to pass to `recordApi`'s `childHandlers`. Parent auth,
  *  primary-pinned parent lookup, child lookup with 404, schema body parsing,
  *  and confirmed delete live here once. */
+const childNotFound = (label: string) =>
+  apiErrorResponse(`${label} not found`, 404);
+
 export const recordChild = <
   ChildKey extends string,
   ChildSpec extends SchemaChild,
@@ -103,9 +106,6 @@ export const recordChild = <
       policy,
     );
 
-  const childNotFound = (): Response =>
-    apiErrorResponse(`${config.childLabel} not found`, 404);
-
   const withChild =
     (
       run: (
@@ -119,7 +119,9 @@ export const recordChild = <
           parent,
           params[childParam] as number,
         );
-        return child ? run(parent, child, session, body) : childNotFound();
+        return child
+          ? run(parent, child, session, body)
+          : childNotFound(config.childLabel);
       });
 
   return (respond) => ({
@@ -173,15 +175,26 @@ export const recordTextChild = <
   },
 ): ((respond: ParentRowResponder) => CrudChildHandlers) => {
   const { add, remove, rename } = config.writes;
-  const withCheckedText = async (
+  const saveText = async (
+    parent: Parent,
+    child: Child | null,
     text: string,
-    run: () => Promise<Response>,
+    session: AuthSession,
+    respond: ParentRowResponder,
   ): Promise<Response> => {
     const error = tooLongErrorOrNull([
       { label: t(config.textLabelKey), max: MAX_INPUT_LENGTH, text },
     ]);
     if (error) return apiErrorResponse(error);
-    return run();
+    if (child === null) {
+      const refusal = config.refuseAdd?.(parent);
+      if (refusal) return refusal;
+      await add(parent, text);
+      return respond(parent.id, session, 201);
+    }
+    return (await rename(parent, child, text))
+      ? respond(parent.id, session)
+      : childNotFound(config.childLabel);
   };
   return recordChild(record, childKey, {
     childLabel: config.childLabel,
@@ -190,19 +203,11 @@ export const recordTextChild = <
     },
     confirmText: (child) => child.text,
     create: (parent, { text }, session, respond) =>
-      withCheckedText(text, async () => {
-        const refusal = config.refuseAdd?.(parent);
-        if (refusal) return refusal;
-        await add(parent, text);
-        return respond(parent.id, session, 201);
-      }),
+      saveText(parent, null, text, session, respond),
     loadChild: (parent, childId) =>
       parent[childKey].find((row) => row.id === childId),
     remove,
     update: (parent, child, { text }, session, respond) =>
-      withCheckedText(text, async () => {
-        await rename(parent, child, text);
-        return respond(parent.id, session);
-      }),
+      saveText(parent, child, text, session, respond),
   });
 };

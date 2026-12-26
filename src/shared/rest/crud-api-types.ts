@@ -95,7 +95,7 @@ export interface CrudChildHandlers {
 export type TextChildMutations<Parent, Child extends { id: number }> = {
   add: (parent: Parent, text: string) => Promise<unknown>;
   remove: (parent: Parent, child: Child) => Promise<boolean>;
-  rename: (parent: Parent, child: Child, text: string) => Promise<unknown>;
+  rename: (parent: Parent, child: Child, text: string) => Promise<boolean>;
 };
 
 /** Re-read the parent row from the primary and answer with its JSON envelope. */
