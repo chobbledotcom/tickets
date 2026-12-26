@@ -5,8 +5,8 @@
  * filter — then renders the rows (with question answers) as CSV.
  */
 
-import { logActivity } from "#db/activity-log.ts";
-import { readPage } from "#db/fill-together.ts";
+import { activityStatement } from "#db/activity-log.ts";
+import { readPage, readPageWithStatement } from "#db/fill-together.ts";
 import { listingWithAttendeesRawPart } from "#db/listings/attendees.ts";
 import { paymentReferenceIdsPart } from "#db/payment-references.ts";
 import { questionDataPart } from "#db/questions/attendee-answers/reads.ts";
@@ -47,15 +47,25 @@ export const handleAdminListingExport: TypedRouteHandler<
       privateKey,
     );
     const isDaily = listing.listingType === "daily";
-    const { paymentReferenceAttendeeIds, questionData } = await readPage({
-      paymentReferenceAttendeeIds: paymentReferenceIdsPart(filteredByDate),
-      questionData: questionDataPart(
-        { questions },
-        [listing.id],
-        filteredByDate.map((attendee) => attendee.id),
-        privateKey,
-      ),
+    const activity = await activityStatement({
+      listing,
+      message: `CSV exported for '${listing.name}'${
+        dateFilter ? ` (date: ${dateFilter})` : ""
+      }`,
     });
+    const { paymentReferenceAttendeeIds, questionData } =
+      await readPageWithStatement(
+        {
+          paymentReferenceAttendeeIds: paymentReferenceIdsPart(filteredByDate),
+          questionData: questionDataPart(
+            { questions },
+            [listing.id],
+            filteredByDate.map((attendee) => attendee.id),
+            privateKey,
+          ),
+        },
+        activity,
+      );
     // Mirror the on-screen attendee table. Drop the failed-payment rows
     // that are split into the Failed Payments section. Then apply the
     // /in /out check-in filter and the roster's row order.
@@ -84,11 +94,5 @@ export const handleAdminListingExport: TypedRouteHandler<
     const filename = dateFilter
       ? `${sanitizedName}_${dateFilter}_attendees.csv`
       : `${sanitizedName}_attendees.csv`;
-    await logActivity(
-      `CSV exported for '${listing.name}'${
-        dateFilter ? ` (date: ${dateFilter})` : ""
-      }`,
-      listing,
-    );
     return csvResponse(csv, filename);
   });
