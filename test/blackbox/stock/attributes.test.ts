@@ -13,6 +13,7 @@ import { addLocation, moveLocation } from "#test/blackbox/stock/locations.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { createTestManagerSession, loginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("blackbox > stock attributes", { db: true }, () => {
@@ -189,6 +190,14 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
           optionIds: [String(locAttr.optionId), String(allAttr.optionId)],
         },
       );
+      const listRead = () => room.app.get("/admin/stock/items");
+      const { calls, result: list } = await measureWarmRequest(
+        listRead,
+        listRead,
+      );
+      expect(list.status).toBe(200);
+      expectIncludesAll(list.html, ["Tent", "Power"]);
+      expect(calls).toBeLessThanOrEqual(3);
 
       // JSON API returns attribute_option_ids, preserves on omitted PUT, and refuses out-of-scope ids.
       const fetchedItem = await room.api.get(

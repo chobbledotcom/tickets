@@ -5,10 +5,11 @@
 
 import { pick } from "@std/collections/pick";
 import {
-  getSelectedAttributesForTargets,
-  selectableAttributes,
+  selectableAttributesPart,
+  selectedAttributesPart,
 } from "#db/attributes.ts";
 import type { TxScope } from "#db/client.ts";
+import { pageRows, readPage } from "#db/fill-together.ts";
 import { readBatch, readBatchOn } from "#db/read.ts";
 import {
   among,
@@ -343,12 +344,12 @@ const loadAttributeState = async (
       attributesByItem: new Map(),
     };
   }
-  const [attributesByItem, attributeCatalog] = await Promise.all([
-    getSelectedAttributesForTargets("stock_item", candidateIds),
-    needListMeta
-      ? selectableAttributes("stock_item")()
-      : Promise.resolve<AttributeFilterGroup[]>([]),
-  ]);
+  const { attributeCatalog, attributesByItem } = await readPage({
+    attributeCatalog: needListMeta
+      ? selectableAttributesPart("stock_item")
+      : pageRows<AttributeFilterGroup>(null),
+    attributesByItem: selectedAttributesPart("stock_item", candidateIds),
+  });
   return { attributeCatalog, attributesByItem };
 };
 
