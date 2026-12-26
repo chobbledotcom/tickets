@@ -326,5 +326,18 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
         formToken: undefined,
       });
     });
+
+    it("accepts an older identifier longer than the current input limit", async () => {
+      const identifier = `${"old".repeat(100)}@example.test`;
+      const { response } = await adminFormPost("/admin/privacy/erase", {
+        contactType: "email",
+        identifier,
+      });
+
+      expect(response.status).toBe(302);
+      expect(parseFlashCookie(response).info).toBe(
+        "No record was found for that email or phone, so there was nothing to delete.",
+      );
+    });
   });
 });

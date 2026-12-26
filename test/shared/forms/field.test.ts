@@ -149,6 +149,26 @@ describe("effectiveMaxLength", () => {
       effectiveMaxLength({ label: "Qty", name: "qty", type: "number" }),
     ).toBe(undefined);
   });
+
+  it("allows a lookup to accept identifiers from before the input limit", () => {
+    expect(
+      effectiveMaxLength({
+        label: "Identifier",
+        lookup: true,
+        name: "identifier",
+        type: "text",
+      }),
+    ).toBe(undefined);
+    expect(
+      effectiveMaxLength({
+        label: "Identifier",
+        lookup: true,
+        maxlength: 9,
+        name: "identifier",
+        type: "text",
+      }),
+    ).toBe(9);
+  });
 });
 
 describe("definedProperties", () => {
