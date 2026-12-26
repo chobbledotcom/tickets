@@ -7,7 +7,10 @@ import {
   treePackageBundleMinimum,
 } from "#booking/package-cap.ts";
 import { buildPagePackage } from "#booking/page-packages.ts";
-import { linkedGroupCapacityRowsPart } from "#db/attendees/capacity/groups.ts";
+import {
+  datelessGroupRemainingForListingsPart,
+  linkedGroupCapacityRowsPart,
+} from "#db/attendees/capacity/groups.ts";
 import {
   combinePageParts,
   knownPart,
@@ -289,13 +292,16 @@ const directory = async <T>(
       {
         details,
         prices: prices ? knownPart(prices) : packagePrices(groupsOf(packages)),
+        remaining: packages.length
+          ? datelessGroupRemainingForListingsPart(packageIds)
+          : knownPart<ReadonlyMap<number, number>>(new Map()),
       },
       (values) => values,
     ),
   );
   const [parents, capacity] = await Promise.all([
     listingParents.getIdsByKeys(ids),
-    loadPackageCapacity(members),
+    loadPackageCapacity(members, data.remaining),
   ]);
   const kept = eligibleGroups(
     entries,
