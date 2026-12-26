@@ -58,6 +58,10 @@ import {
   isOrphanRetentionValue,
   orphanRetentionCutoffIso,
 } from "#shared/orphan-retention.ts";
+import {
+  REFUND_CHECK,
+  REFUND_OWNER_CHOICES,
+} from "#shared/provider-refund-choices.ts";
 import { readProviderRefundCursor } from "#shared/provider-refund-cursor.ts";
 import {
   type OwnerRecoveryRefundTarget,
@@ -134,14 +138,8 @@ const handleRefundCaseGet: RefundCaseRoute = (request, { id }) =>
         );
   });
 
-const OWNER_CHOICE_LOG = {
-  money_recorded: "privacy.refunds.log_money_recorded",
-  provider_confirmed_not_sent: "privacy.refunds.log_not_sent",
-  provider_confirmed_returned: "privacy.refunds.log_returned",
-} as const satisfies Record<ProviderRefundOwnerChoice, string>;
-
 const isOwnerChoice = (value: string): value is ProviderRefundOwnerChoice =>
-  Object.hasOwn(OWNER_CHOICE_LOG, value);
+  Object.hasOwn(REFUND_OWNER_CHOICES, value);
 
 type ExistingProviderRefundResult = Exclude<
   ProviderRefundResult,
@@ -248,18 +246,18 @@ const handleRefundCasePost: RefundCaseRoute = (request, { id }) =>
       const revision = parsePositiveInt(form.getString("revision"));
       if (
         revision === null ||
-        (choice !== "check_again" && !isOwnerChoice(choice))
+        (choice !== REFUND_CHECK && !isOwnerChoice(choice))
       ) {
         return errorRedirect(
           refundCasePath(id),
           t("privacy.refunds.error_choice"),
         );
       }
-      if (choice === "check_again") {
+      if (choice === REFUND_CHECK) {
         return await checkProviderAgain(id, revision);
       }
       const result = await resolveProviderRefundCase({
-        activityMessage: t(OWNER_CHOICE_LOG[choice], { id }),
+        activityMessage: t(REFUND_OWNER_CHOICES[choice].log, { id }),
         choice,
         id,
         privateKey: await requireRequestPrivateKey(),
