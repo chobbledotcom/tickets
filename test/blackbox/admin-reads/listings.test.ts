@@ -108,7 +108,7 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     await check(`${root}/actions`, 2, note, `/admin/emails?listing=${day.id}`);
     await check(`${root}/questions`, 2, "Day ticket", note);
     await check(`${root}/attributes`, 2, "Day ticket", note);
-    await check("/admin/calendar", 4, "Calendar", "Select a date");
+    await check("/admin/calendar", 3, "Calendar", "Select a date");
     expect((await app.get("/admin/listing/999999/duplicate")).status).toBe(404);
   });
 

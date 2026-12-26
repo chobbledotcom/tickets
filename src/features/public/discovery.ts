@@ -154,7 +154,7 @@ const readDiscoveryCapacity = async ({
   const snapshotPart =
     date === null
       ? knownPart<CapacitySnapshot | undefined>(undefined)
-      : await capacitySnapshotPart(all, date, widestSpanDays, {
+      : capacitySnapshotPart(all, date, widestSpanDays, {
           groupIdsByListingId: membership,
         });
   const measured = await readPage({

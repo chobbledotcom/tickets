@@ -352,7 +352,6 @@ const handleAdminCalendarGet = (request: Request) =>
         dateFilter === null
           ? { attendeeIds: [], listingIds: [] }
           : dayQueries(dateFilter, fixedIds);
-      const capacityPart = await capacitySnapshotPart(bookable, dateFilter, 1);
       const {
         attendeeDates,
         capacity,
@@ -366,7 +365,9 @@ const handleAdminCalendarGet = (request: Request) =>
           readPage(
             {
               attendeeDates: dailyAttendeeDatesPart(),
-              capacity: capacityPart,
+              capacity: capacitySnapshotPart(bookable, dateFilter, 1, {
+                groupIdsByListingId: new Map(),
+              }),
               day: calendarDayPart(request, dateFilter, context, "page"),
               holidays: activeHolidaysPart(),
               pairLines: ticketLinesForAttendeeQueryPart(dayIds),
@@ -379,6 +380,11 @@ const handleAdminCalendarGet = (request: Request) =>
             links,
           ),
       );
+      // The link read above filled the request cache for every bookable
+      // listing, so this read answers from cache alone.
+      const membership = await listingGroups.getIdsByKeys(
+        bookable.map((listing) => listing.id),
+      );
       const { agents, agentFilter, attendees } = day;
       const pairBookings = pairBookingsOf(attendees.map(linePair), pairLines);
 
@@ -387,7 +393,10 @@ const handleAdminCalendarGet = (request: Request) =>
         attendeeDates,
         holidays,
       );
-      const remaining = await getListingRemainingForRange(bookable, capacity);
+      const remaining = await getListingRemainingForRange(
+        bookable,
+        { ...capacity, membership },
+      );
 
       return htmlResponse(
         adminCalendarPage(
