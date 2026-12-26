@@ -27,6 +27,7 @@ import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { ORPHAN_RETENTION_OPTIONS } from "#shared/orphan-retention.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProviderRefundCaseQueue } from "#templates/admin/settings/provider-refund-cases.tsx";
+import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseHtml } from "#templates/components/prose-html.tsx";
 import {
@@ -145,14 +146,16 @@ const OrphansForm = ({
       {t("privacy.orphans.auto_label")}
     </label>
     <small>{t("privacy.orphans.auto_hint")}</small>
-    <p class="actions">
-      <button name="action" type="submit" value="save">
-        {t("privacy.orphans.save_button")}
-      </button>{" "}
-      <button class="danger" name="action" type="submit" value="purge">
-        {t("privacy.orphans.purge_button")}
-      </button>
-    </p>
+    <WritableOnly>
+      <p class="actions">
+        <button name="action" type="submit" value="save">
+          {t("privacy.orphans.save_button")}
+        </button>{" "}
+        <button class="danger" name="action" type="submit" value="purge">
+          {t("privacy.orphans.purge_button")}
+        </button>
+      </p>
+    </WritableOnly>
   </AdminPostForm>
 );
 
@@ -174,9 +177,11 @@ const EraseForm = (): JSX.Element => {
       </div>
       <Raw html={renderField("contactType", channel)} />
       <Raw html={renderField("identifier")} />
-      <button class="danger" type="submit">
-        {t("privacy.erase.button")}
-      </button>
+      <WritableOnly>
+        <button class="danger" type="submit">
+          {t("privacy.erase.button")}
+        </button>
+      </WritableOnly>
     </AdminPostForm>
   );
 };
