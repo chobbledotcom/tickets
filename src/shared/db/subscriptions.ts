@@ -208,9 +208,14 @@ export const liveBookingOfAttendees = (
   attendeeIds: readonly number[],
 ): SqlStatement => liveBookings().where({ attendeeId: attendeeIds }).probe();
 
+/** The probe for a booking of the listing with a subscription that still
+ * charges. */
+export const liveListingProbeStatement = (listingId: number): SqlStatement =>
+  liveBookings().where({ listingId }).probe();
+
 /** The refusal while a booking of the listing has a subscription that still
  * charges. */
 export const liveListingRefusal: ListingCheck = refusalWhileRows(
-  (listingId) => liveBookings().where({ listingId }).probe(),
+  liveListingProbeStatement,
   () => t("error.subscription_live"),
 );

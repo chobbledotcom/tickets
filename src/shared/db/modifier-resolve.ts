@@ -344,7 +344,8 @@ const addOnPriceLabel = (modifier: Modifier): string => {
 const addOnCanRequirePayment = (modifier: Modifier): boolean =>
   modifier.calcKind === "fixed" && signedModifierValue(modifier) > 0;
 
-const scopeAddOns = async (
+/** Resolve the opt-in add-ons and their listing scopes from active modifiers. */
+export const optionalAddOnsFromActive = async (
   active: Modifier[],
   resolveGroupScopes?: GroupScopeResolver,
   tx?: TxScope,
@@ -361,10 +362,14 @@ export const optionalAddOnsWithScopes = async (
   resolveGroupScopes?: GroupScopeResolver,
   tx?: TxScope,
 ): Promise<OptionalAddOns> =>
-  scopeAddOns(await getActiveModifiers(tx), resolveGroupScopes, tx);
+  optionalAddOnsFromActive(
+    await getActiveModifiers(tx),
+    resolveGroupScopes,
+    tx,
+  );
 
 const bookingAddOns = async (active: Modifier[], pageListingIds: number[]) => {
-  const { optional, scopes } = await scopeAddOns(active);
+  const { optional, scopes } = await optionalAddOnsFromActive(active);
   const pageIds = new Set(pageListingIds);
   const scoped = optional.filter((modifier) =>
     scopeReachesPage(scopeOf(scopes, modifier), pageIds),
