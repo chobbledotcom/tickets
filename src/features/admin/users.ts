@@ -244,7 +244,8 @@ const userPage: EntityPage<DisplayUser> = defineEntityPage({
 const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
   auth: formPolicyFor(adminDestinationAt("/admin/users")),
   form: {
-    validate: (form) => getInviteUserForm().validate(form),
+    validate: (form) =>
+      getInviteUserForm(settingsRead.features.logistics).validate(form),
   },
   onInvalid: ({ error }) => adminRedirect("userNew", {}, error, false),
   onValid: async ({ values, form, session }) => {
@@ -339,8 +340,14 @@ const pages = recordPages(userRecord, {
       ...userPageOpts(),
       inviteLink: getSearchParam(request, "invite"),
     }),
-  renderNew: async (session, error) =>
-    adminUserNewPage(session, await loadAssignableAgents(), error),
+  renderNew: async (session, error) => {
+    const agents = await loadAssignableAgents();
+    return adminUserNewPage(
+      session,
+      settingsRead.features.logistics ? agents : null,
+      error,
+    );
+  },
 });
 
 export const adminHandlers = defineAdminRoutes({

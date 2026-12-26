@@ -50,7 +50,7 @@ const fieldGroups: { label: string; fields: readonly Field[] }[] = [
   { fields: getLoginForm().fields, label: "login" },
   { fields: getSetupForm().fields, label: "setup" },
   { fields: getChangePasswordForm().fields, label: "changePassword" },
-  { fields: getInviteUserForm().fields, label: "inviteUser" },
+  { fields: getInviteUserForm(true).fields, label: "inviteUser" },
   { fields: getListingForm().fields, label: "listing" },
   { fields: getHolidayForm().fields, label: "holiday" },
   { fields: getBuiltSiteForm().fields, label: "builtSite" },
