@@ -10,8 +10,6 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { t } from "#i18n";
-import { formPost } from "#routes/auth.ts";
-import { requireMessageField } from "#routes/csrf.ts";
 import {
   adminRedirect,
   htmlResponse,
@@ -20,7 +18,8 @@ import {
 import { authResponsePageRoute, formPolicyAt } from "#routes/route-gates.ts";
 import { isSupportEnabled } from "#shared/admin-email.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { createAuthedFormRoute } from "#shared/app-forms.ts";
+import { getSupportForm } from "#shared/forms/contact.ts";
 import { messageFailureText } from "#shared/inbound-message.ts";
 import { bestEffort } from "#shared/logger.ts";
 import {
@@ -53,26 +52,21 @@ const supportGetRoute = authResponsePageRoute(SUPPORT_PATH)(
   },
 );
 
-/** Validate the message, deliver to the host (from the site's business email),
- * then record the submission for the nag. The endpoint 404s when the form is
- * not active, so it only exists when configured. Support always comes from
- * the site's own business email. The submitter's address is not read. */
-const submitSupportMessage = async (form: FormParams): Promise<Response> => {
-  if (!isSupportFormActive()) return notFoundResponse();
-  const message = requireMessageField(form, SUPPORT_PATH);
-  if (message instanceof Response) return message;
-  const result = await sendSupportMessage(message);
-  if (result !== "sent") {
-    return adminRedirect("support", {}, messageFailureText(result), false);
-  }
-  await bestEffort("Record support message time", recordSupportSubmission);
-  return adminRedirect("support", {}, t("support.message_sent"), true);
-};
-
-/** POST /admin/support — owner-only, CSRF-checked support message. */
-const handleSupportPost = formPost(formPolicyAt(SUPPORT_PATH))(
-  submitSupportMessage,
-);
+/** Only the site's business email can identify the sender. */
+const handleSupportPost = createAuthedFormRoute({
+  auth: formPolicyAt(SUPPORT_PATH),
+  form: getSupportForm,
+  loadContext: () => Promise.resolve(isSupportFormActive() ? true : null),
+  onInvalid: ({ error }) => adminRedirect("support", {}, error, false),
+  onValid: async ({ values: { message } }) => {
+    const result = await sendSupportMessage(message);
+    if (result !== "sent") {
+      return adminRedirect("support", {}, messageFailureText(result), false);
+    }
+    await bestEffort("Record support message time", recordSupportSubmission);
+    return adminRedirect("support", {}, t("support.message_sent"), true);
+  },
+});
 
 /** Support routes */
 export const adminHandlers = defineAdminRoutes({
