@@ -96,12 +96,10 @@ export const routeMainApp = async (
 ): Promise<Response> => {
   const { path, method } = route;
   const mode = siteMode();
-  if (mode !== "normal") {
-    const updating = mode === "updating";
-    const blocked = readOnlyBlock(path, method, updating);
-    if (blocked === "api") return readOnlyResponses.api(updating);
-    if (blocked === "page") return readOnlyResponses.page();
-  } else {
+  const blocked = readOnlyBlock(path, method, mode);
+  if (blocked === "api") return readOnlyResponses.api(mode === "updating");
+  if (blocked === "page") return readOnlyResponses.page();
+  if (mode === "normal") {
     const invalidCutoff = invalidReadOnlyCutoffOrNull();
     if (invalidCutoff !== null) {
       void withLazyLogger(({ ErrorCode, logError }) =>

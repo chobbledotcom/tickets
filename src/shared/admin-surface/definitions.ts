@@ -12,6 +12,7 @@
 import { associateBy } from "@std/collections/associate-by";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import type { SiteMode } from "#shared/read-only-mode.ts";
 import {
   normalizeRoutePattern,
   routeParamNames,
@@ -24,7 +25,7 @@ export interface AdminSurfaceContext {
   readonly builder: boolean;
   readonly domains: boolean;
   readonly enabledFeatures: EnabledFeatures;
-  readonly isReadOnly: boolean;
+  readonly mode: SiteMode;
   readonly storage: boolean;
   readonly support: boolean;
 }

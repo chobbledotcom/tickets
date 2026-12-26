@@ -2,7 +2,7 @@
 import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
 import { readOnlyBlock } from "#routes/app/read-only.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
-import { isReadOnly, isUpdateInProgress } from "#shared/read-only-mode.ts";
+import { siteMode } from "#shared/read-only-mode.ts";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 
@@ -42,13 +42,12 @@ const formProps = <P extends LayoutProps>({
   class: resolvedClass(layout, props.class),
 });
 
-const isPostBlocked = (action: string): boolean =>
-  isReadOnly() &&
-  readOnlyBlock(
-    new URL(action, "http://localhost").pathname,
-    "POST",
-    isUpdateInProgress(),
-  ) !== null;
+const isPostBlocked = (action: string): boolean => {
+  const mode = siteMode();
+  if (mode === "normal") return false;
+  const path = new URL(action, "http://localhost").pathname;
+  return readOnlyBlock(path, "POST", mode) !== null;
+};
 
 /** Render a blocked POST form without a form tag or submit button. Action-only
  *  forms disappear, while forms with fields keep readable values disabled. */

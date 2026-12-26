@@ -14,7 +14,7 @@ import {
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+import { siteMode } from "#shared/read-only-mode.ts";
 import {
   RECURRING_CHARGE_KEYS,
   SUBSCRIPTION_STATUS_LABEL_KEYS,
@@ -129,7 +129,8 @@ const renderSubscribers = <Row extends SubscriberRow>(
   const canCancel = adminDestinationAllowed(
     "subscriptionCancel",
     session.adminLevel,
-    isReadOnly(),
+    siteMode(),
+    "POST",
   );
   const columns = [
     ...subscriberTable.columns,

@@ -27,7 +27,7 @@ import {
   splitActions,
   tabPath,
 } from "#shared/entity-pages/core.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+import { isReadOnly, siteMode } from "#shared/read-only-mode.ts";
 import type { AdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   entityPageView,
@@ -223,7 +223,7 @@ const resolveActions = <E>(
         adminDestinationAllowed(
           action.destination,
           ctx.session.adminLevel,
-          isReadOnly(),
+          siteMode(),
         ) && action.visible?.(entity, ctx.session) !== false,
     )
     .map((action) => ({
