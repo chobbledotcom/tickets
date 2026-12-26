@@ -137,17 +137,32 @@ describeWithEnv("the listing CSV export", { db: true }, () => {
     expectIncludesAll(csv, ["Dietary needs?", "Coeliac"]);
   });
 
-  it("exports answers and activity in four calls", async () => {
-    const listing = await setupFreeText();
-    const path = `/admin/listing/${listing.id}/export`;
+  const measureExport = (listingId: number) => {
     const visit = async () => {
-      const response = await adminGet(path);
+      const response = await adminGet(`/admin/listing/${listingId}/export`);
       expect(response.status).toBe(200);
       return response;
     };
-    const { calls, result } = await measureWarmRequest(visit, visit);
-    expect(calls).toBe(4);
+    return measureWarmRequest(visit, visit);
+  };
+
+  it("exports answers and activity in three calls", async () => {
+    const listing = await setupFreeText();
+    const { calls, result } = await measureExport(listing.id);
+    expect(calls).toBe(3);
     expect(await result.text()).toContain("Coeliac");
+  });
+
+  it("exports an empty listing in three calls and logs it", async () => {
+    const listing = await createTestListing({ name: "Empty Export" });
+    const { calls, result } = await measureExport(listing.id);
+    expect(calls).toBe(3);
+    expect(await result.text()).toContain("Email");
+    const entries = await getAllActivityLog(20);
+    assertArrayIncludes(
+      entries.map((entry) => entry.message),
+      ["CSV exported for 'Empty Export'"],
+    );
   });
 
   it("shows the decrypted free-text answer on the roster tab", async () => {
