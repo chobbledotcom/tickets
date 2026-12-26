@@ -45,8 +45,8 @@ describeWithEnv(
           [1],
           [1],
         );
-        expect("nav" in details).toBe(true);
-        expect(details.attributesByListing).toEqual(new Map());
+        expect("nav" in details.fields).toBe(true);
+        expect(details.fields.attributesByListing).toEqual(new Map());
         const out = await renderCtx(pageCtx());
         expect(out.groupIdsByListingId).toBeInstanceOf(Map);
         expect(out.groupRemainingByGroupId).toBeInstanceOf(Map);
@@ -59,7 +59,7 @@ describeWithEnv(
       await withRequestContext(
         async () => {
           const out = await bookingPageFields(null, [1, 2], [1, 2]);
-          expect("nav" in out).toBe(false);
+          expect("nav" in out.fields).toBe(false);
         },
         { iframe: true },
       );
@@ -69,7 +69,7 @@ describeWithEnv(
       await disablePublicSite();
       await withRequestContext(async () => {
         const out = await bookingPageFields(null, [1, 2], [1, 2]);
-        expect("nav" in out).toBe(false);
+        expect("nav" in out.fields).toBe(false);
       });
     });
 
@@ -119,7 +119,7 @@ describeWithEnv(
           [listing.id],
           [listing.id],
         );
-        expect(out.galleryImages.map((row) => row.filename)).toEqual([
+        expect(out.fields.galleryImages.map((row) => row.filename)).toEqual([
           image.filename,
         ]);
       });
@@ -129,7 +129,7 @@ describeWithEnv(
       await disablePublicSite();
       await withRequestContext(async () => {
         const out = await bookingPageFields(null, [1, 2], [1, 2]);
-        expect(out.galleryImages).toEqual([]);
+        expect(out.fields.galleryImages).toEqual([]);
       });
     });
   },
