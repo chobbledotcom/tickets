@@ -5,7 +5,7 @@
 import { linkTableSide } from "#db/link-table.ts";
 import { among, type Condition, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Node } from "#db/select/shape.ts";
+import type { Node, Spec } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { requiredMapValue } from "#fp";
 
@@ -33,9 +33,7 @@ export const groupsAmong = (
 /** `group_listings` joined to its `groups`, filtered by `also`. The one shape
  * for a membership read that names its group. */
 export const groupMemberships = (
-  also: (
-    member: Node<"group_listings", { group: { [key: string]: never } }>,
-  ) => Condition[],
+  also: (member: Node<"group_listings", { group: Spec }>) => Condition[],
 ) => from(tables.group_listings, { group: {} }).where(also);
 
 /** The listing ids in one group, as the same-batch subquery attendee reads use. */
