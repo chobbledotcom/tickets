@@ -5,12 +5,15 @@
  */
 
 import { resultRows, type TxScope } from "#db/client.ts";
+import { combinePageParts } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
   firstTouchingEdgeError,
   getNonStandaloneChildIds,
   listingIdsWithLinks,
   listingParents,
+  nonStandaloneChildIdsPart,
+  readWithListingLinks,
 } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import {
@@ -19,11 +22,12 @@ import {
   type ListingGroupMembership,
   listingIdsInGroups,
   type OptionalAddOns,
+  optionalAddOnsFromActive,
   optionalAddOnsWithScopes,
   reachablePageIds,
   toListingGroupMembership,
 } from "#db/modifier-resolve.ts";
-import { modifierGroups } from "#db/modifiers.ts";
+import { bookingModifierRows, modifierGroups } from "#db/modifiers.ts";
 import { records } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -40,41 +44,46 @@ type GuardRefusal = Promise<string | null>;
  * listing absent from the map keeps its current groups. */
 type WouldBeGroups = ReadonlyMap<number, readonly number[]>;
 
+type ListingState = { active: boolean; id: number };
+
 /** Each listing's id and active flag. Inside a write transaction, the two
- * columns are read through it, because the cache can be stale there. */
-const listingStates = async (
-  tx?: TxScope,
-): Promise<{ active: boolean; id: number }[]> =>
-  tx === undefined
-    ? getAllListings()
-    : resultRows(await tx.execute(from(tables.listings).pick("id", "active")));
+ *  columns are read through it, because the cache can be stale there. */
+const listingStates = async (tx: TxScope): Promise<ListingState[]> =>
+  resultRows(await tx.execute(from(tables.listings).pick("id", "active")));
 
 /** The listing set a guard judges, with the reads behind it: every
- * listing with its pending groups, the non-standalone child ids, and the
- * add-on scopes. The scopes resolve against those groups. `addOns` reads on
- * first use. */
+ *  listing with its pending groups, the non-standalone child ids, and the
+ *  add-on scopes. The scopes resolve against those groups. `addOns` reads on
+ *  first use. */
 type WouldBeBase = {
   addOns: () => Promise<OptionalAddOns>;
   listings: ListingGroupMembership[];
   nonStandalone: Set<number>;
 };
 
-const wouldBeBase = async (
+const withWouldBeGroups = (
+  states: readonly ListingState[],
+  membership: Map<number, number[]>,
   wouldBeGroups: WouldBeGroups,
-  tx?: TxScope,
-): Promise<WouldBeBase> => {
-  const states = await listingStates(tx);
-  const membership = await listingGroups.getIdsByKeys(
-    states.map((listing) => listing.id),
-    tx,
-  );
-  const listings = states.map((state) => {
+): ListingGroupMembership[] =>
+  states.map((state) => {
     const listing = toListingGroupMembership(state, membership);
     const groupIds = wouldBeGroups.get(listing.id);
     return groupIds === undefined
       ? listing
       : { ...listing, groupIds: [...groupIds] };
   });
+
+const wouldBeBaseInTx = async (
+  wouldBeGroups: WouldBeGroups,
+  tx: TxScope,
+): Promise<WouldBeBase> => {
+  const states = await listingStates(tx);
+  const membership = await listingGroups.getIdsByKeys(
+    states.map((listing) => listing.id),
+    tx,
+  );
+  const listings = withWouldBeGroups(states, membership, wouldBeGroups);
   const nonStandalone = await getNonStandaloneChildIds(
     listings.map((listing) => listing.id),
     tx,
@@ -85,6 +94,46 @@ const wouldBeBase = async (
     nonStandalone,
   };
 };
+
+/** Read the pending base for a guard outside a transaction. The links, the
+ *  non-standalone child ids and the active modifiers share one batch. */
+const wouldBeBaseOutsideTx = async (
+  wouldBeGroups: WouldBeGroups,
+): Promise<WouldBeBase> => {
+  const states = await getAllListings();
+  const ids = states.map((listing) => listing.id);
+  const { activeModifiers, nonStandalone } = await readWithListingLinks(
+    ids,
+    ids,
+    combinePageParts(
+      {
+        activeModifiers: bookingModifierRows(),
+        nonStandalone: nonStandaloneChildIdsPart(ids),
+      },
+      (values) => values,
+    ),
+  );
+  const membership = await listingGroups.getIdsByKeys(ids);
+  const listings = withWouldBeGroups(states, membership, wouldBeGroups);
+  return {
+    addOns: once(() =>
+      optionalAddOnsFromActive(
+        activeModifiers,
+        inMemoryGroupScopeResolver(listings),
+      ),
+    ),
+    listings,
+    nonStandalone,
+  };
+};
+
+const wouldBeBase = (
+  wouldBeGroups: WouldBeGroups,
+  tx?: TxScope,
+): Promise<WouldBeBase> =>
+  tx === undefined
+    ? wouldBeBaseOutsideTx(wouldBeGroups)
+    : wouldBeBaseInTx(wouldBeGroups, tx);
 
 /**
  * Run the shared child-scoped-add-on reachability over a pending base, with
@@ -136,9 +185,9 @@ export const deactivationOrphanedAddOnError = async (
   // the only surface a child-only add-on can sell from. Force every deactivated
   // flagged child (a child whose own `bookable_alone` flag is still set) into the
   // suppressed set, matching the edit-save path's untick guard.
+  const base = await wouldBeBase(new Map(), tx);
   const childLinks = await listingParents.getIdsByKeys([...inactiveIds], tx);
   const childIds = listingIdsWithLinks(childLinks);
-  const base = await wouldBeBase(new Map(), tx);
   return orphanedAddOnOverWouldBe(
     base,
     inactiveIds,
@@ -309,7 +358,9 @@ export const listingSaveOrphanedAddOnTx = async (
       `Listing ${existingId} update carries no would-be group ids`,
     );
   const save: ListingSave = {
-    base: once(() => wouldBeBase(new Map([[existingId, wouldBeGroupIds]]), tx)),
+    base: once(() =>
+      wouldBeBaseInTx(new Map([[existingId, wouldBeGroupIds]]), tx),
+    ),
     existingId,
     input,
     tx,
