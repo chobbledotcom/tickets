@@ -7,7 +7,10 @@
  */
 
 import * as v from "valibot";
-import type { BuiltSite, HostingProvider } from "#db/built-sites/types.ts";
+import type {
+  BuiltSite,
+  HostingProvider,
+} from "#features/built-sites/types.ts";
 import { bunnyGetJson, bunnySend } from "#shared/bunny-api.ts";
 import { denoDeployApi } from "#shared/deno-deploy-api.ts";
 import type { DenoEnvVar } from "#shared/deno-deploy-schema.ts";

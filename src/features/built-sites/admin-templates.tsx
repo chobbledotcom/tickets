@@ -1,16 +1,9 @@
-import { type BuiltSite, DEFAULT_UPDATE_TIER } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
-import type { BuiltSitesSort } from "#shared/built-sites-list.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { booleanToCheckbox } from "#shared/forms/values.ts";
-import { builtSiteRecord } from "#shared/records/built-sites.ts";
 import { visitSiteUrl } from "#shared/site-address.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import {
-  BuiltSitesListActions,
-  BuiltSitesListBody,
-} from "#templates/admin/built-sites/list-parts.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   defineRecordPages,
@@ -19,6 +12,10 @@ import {
 import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
 import { getBuiltSiteForm } from "#templates/fields/admin.ts";
 import type { AdminSession, ListingWithCount } from "#types";
+import type { BuiltSitesSort } from "./list.ts";
+import { BuiltSitesListActions, BuiltSitesListBody } from "./list-parts.tsx";
+import { builtSiteRecord } from "./record.ts";
+import { type BuiltSite, DEFAULT_UPDATE_TIER } from "./types.ts";
 
 export const adminBuiltSitesPage = (
   sites: BuiltSite[],

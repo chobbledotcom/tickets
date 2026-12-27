@@ -1,11 +1,11 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { BuiltSite } from "#db/built-sites/types.ts";
+import { SupportMessagePanel } from "#features/built-sites/support-message-template.tsx";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import type { SupportMessageResult } from "#shared/site-support-message.ts";
-import { SupportMessagePanel } from "#templates/admin/built-sites/support-message.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";

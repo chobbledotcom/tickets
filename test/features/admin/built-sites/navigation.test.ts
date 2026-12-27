@@ -1,8 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { BuiltSite } from "#db/built-sites/types.ts";
-import { builtSites } from "#db/built-sites.ts";
+import { builtSites } from "#features/built-sites/db.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,

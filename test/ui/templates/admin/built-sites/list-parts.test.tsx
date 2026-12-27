@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import {
   BuiltSitesListActions,
   BuiltSitesListBody,
-} from "#templates/admin/built-sites/list-parts.tsx";
+} from "#features/built-sites/list-parts.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";
 

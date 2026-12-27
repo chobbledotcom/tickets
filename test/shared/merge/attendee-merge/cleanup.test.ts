@@ -1,9 +1,12 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
-import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
 import { queryAll, queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { takePooledSiteForBuyer } from "#features/built-sites/claims.ts";
+import {
+  getAssignableBuiltSites,
+  insertBuiltSite,
+} from "#features/built-sites/db.ts";
 import {
   createMergePair,
   runMerge,

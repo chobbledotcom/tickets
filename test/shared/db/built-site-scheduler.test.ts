@@ -1,15 +1,15 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { ensureBuiltSiteSchedulerKey } from "#db/built-site-scheduler.ts";
+import { queryOne } from "#db/client.ts";
+import { sql } from "#db/sql.ts";
 import {
   findBuiltSiteById,
   insertBuiltSite,
   updateBuiltSite,
   updateBuiltSiteRenewalState,
-} from "#db/built-sites.ts";
-import { queryOne } from "#db/client.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/built-sites/db.ts";
+import { ensureBuiltSiteSchedulerKey } from "#features/built-sites/scheduler-db.ts";
 import { isScheduledTaskKey } from "#shared/scheduled-keys.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { TEST_SCHEDULED_KEY } from "#test-utils/scheduled.ts";

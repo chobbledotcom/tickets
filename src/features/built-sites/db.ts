@@ -19,11 +19,8 @@ import {
   blobToSiteFields,
   buildSiteDataBlobFromInput,
   parseSiteDataBlob,
-} from "./built-sites/blob.ts";
-import {
-  builtSitePlainColumns,
-  plainColumnValues,
-} from "./built-sites/fields.ts";
+} from "./blob.ts";
+import { builtSitePlainColumns, plainColumnValues } from "./fields.ts";
 import {
   type BuiltSite,
   type BuiltSiteBlobInput,
@@ -33,7 +30,7 @@ import {
   DEFAULT_UPDATE_TIER,
   type HostingProvider,
   type UpdateTier,
-} from "./built-sites/types.ts";
+} from "./types.ts";
 
 /** A stored built-site row, with its blob decrypted. */
 export type BuiltSiteRow = DecodedRowOf<"built_sites">;

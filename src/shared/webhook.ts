@@ -9,9 +9,9 @@ import {
   packageMemberPriceRule,
 } from "#booking/price-tree.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { getBuiltSiteByRenewalTokenIndex } from "#db/built-sites.ts";
 import type { WebhookBookingSource } from "#db/contact-tokens.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { getBuiltSiteByRenewalTokenIndex } from "#features/built-sites/db.ts";
 import { sumOf } from "#fp";
 import { bookedSpanDays } from "#shared/dates.ts";
 import type { EmailEntry } from "#shared/email.ts";

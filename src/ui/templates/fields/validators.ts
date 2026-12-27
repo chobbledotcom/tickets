@@ -9,7 +9,7 @@
  */
 
 import * as v from "valibot";
-import { isUpdateTier } from "#db/built-sites/types.ts";
+import { isUpdateTier } from "#features/built-sites/types.ts";
 import { t } from "#i18n";
 import type { ContactInfoKey } from "#shared/contact-info.ts";
 import { isValidDayName, VALID_DAY_NAMES } from "#shared/day-names.ts";

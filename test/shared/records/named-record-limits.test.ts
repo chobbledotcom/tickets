@@ -7,6 +7,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { attributeRecord } from "#features/attributes/record.ts";
+import { builtSiteRecord } from "#features/built-sites/record.ts";
 import { externalSourceRecord } from "#features/external-sources/record.ts";
 import { holidayRecord } from "#features/holidays/record.ts";
 import { logisticsAgentRecord } from "#features/logistics/agent-record.ts";
@@ -16,7 +17,6 @@ import { sitePageRecord } from "#features/site-pages/record.ts";
 import { statusRecord } from "#features/statuses/record.ts";
 import { t } from "#i18n";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { builtSiteRecord } from "#shared/records/built-sites.ts";
 import { groupRecord } from "#shared/records/groups.ts";
 import { imageRecord } from "#shared/records/images.ts";
 import { listingRecord } from "#shared/records/listings.ts";

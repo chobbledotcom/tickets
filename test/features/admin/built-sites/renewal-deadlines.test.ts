@@ -1,8 +1,8 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { BuiltSite } from "#db/built-sites/types.ts";
-import { builtSites } from "#db/built-sites.ts";
+import { builtSites } from "#features/built-sites/db.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";

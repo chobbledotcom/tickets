@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
-import { renewalPanelFor } from "#templates/admin/built-sites/renewal-panels.tsx";
+import { renewalPanelFor } from "#features/built-sites/renewal-panels.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";
 

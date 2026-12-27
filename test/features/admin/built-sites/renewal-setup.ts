@@ -1,7 +1,10 @@
 import { afterEach, beforeEach } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
-import type { BuiltSite } from "#db/built-sites/types.ts";
-import { builtSites, updateBuiltSiteRenewalState } from "#db/built-sites.ts";
+import {
+  builtSites,
+  updateBuiltSiteRenewalState,
+} from "#features/built-sites/db.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {

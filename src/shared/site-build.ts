@@ -4,8 +4,8 @@
  * it hands out pre-built sites from the pool only.
  */
 
-import { insertBuiltSite } from "#db/built-sites.ts";
 import { initDb } from "#db/migrations.ts";
+import { insertBuiltSite } from "#features/built-sites/db.ts";
 import { validateBootChecks } from "#shared/boot-checks.ts";
 import {
   type BuildSiteInput,

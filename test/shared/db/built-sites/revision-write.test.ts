@@ -4,7 +4,7 @@ import {
   builtSites,
   insertBuiltSite,
   updateBuiltSiteIfUnchanged,
-} from "#db/built-sites.ts";
+} from "#features/built-sites/db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("updateBuiltSiteIfUnchanged", { db: true }, () => {

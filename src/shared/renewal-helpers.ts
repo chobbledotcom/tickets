@@ -2,7 +2,7 @@
  * Shared helpers for the renewal feature used by admin templates and routes.
  */
 
-import type { BuiltSite } from "#db/built-sites/types.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { nowMs } from "#shared/now.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 

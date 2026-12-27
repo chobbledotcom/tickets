@@ -4,14 +4,6 @@
  * through the built-site module rather than a row statement.
  */
 
-import type { BuiltSite, BuiltSiteFormInput } from "#db/built-sites/types.ts";
-import {
-  builtSites,
-  createBuiltSite,
-  findBuiltSiteById,
-  findBuiltSiteByIdPrimary,
-  updateBuiltSite,
-} from "#db/built-sites.ts";
 import { records } from "#db/record-table.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import {
@@ -21,6 +13,14 @@ import {
   type WriteVerdict,
 } from "#shared/rest/record.ts";
 import { deleteCommand } from "#shared/rest/record-command.ts";
+import {
+  builtSites,
+  createBuiltSite,
+  findBuiltSiteById,
+  findBuiltSiteByIdPrimary,
+  updateBuiltSite,
+} from "./db.ts";
+import type { BuiltSite, BuiltSiteFormInput } from "./types.ts";
 
 /** The one built-site rule: the form and the table own the boundary checks,
  * so any string that reached this point is written as it arrived. */

@@ -1,35 +1,31 @@
 /** The owner-only tabbed page for one built site. Expensive provider and
  * database checks belong to their own tabs, so ordinary edits do not run them. */
 
-import type { BuiltSite } from "#db/built-sites/types.ts";
-import { builtSites } from "#db/built-sites.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import type { PageCtx } from "#features/admin/entity-pages.ts";
 import {
   type EditEntityPage,
   panelTab,
 } from "#features/admin/entity-write-tab.ts";
+import { recordPanelPage } from "#features/admin/record-edit-page.ts";
 import { t } from "#i18n";
 import {
   type FlankingNav,
   wrapAroundNeighbours,
 } from "#shared/entity-pages/core.ts";
 import { savedFormValueOrNull } from "#shared/forms/saved-data.ts";
-import { builtSiteRecord } from "#shared/records/built-sites.ts";
 import { loadSiteSecretsStatus } from "#shared/site-secrets.ts";
 import { loadSiteSupportMessage } from "#shared/site-support-message.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
-import { DatabaseKeySection } from "#templates/admin/built-sites/database-key.tsx";
-import {
-  MaintenancePanel,
-  SecretsPanel,
-} from "#templates/admin/built-sites/panels.tsx";
-import { renewalPanelFor } from "#templates/admin/built-sites/renewal-panels.tsx";
-import { SupportMessagePanel } from "#templates/admin/built-sites/support-message.tsx";
-import { BuiltSiteEditPanel } from "#templates/admin/built-sites.tsx";
 import { Icon, type IconName } from "#templates/components/actions.tsx";
-
-import { recordPanelPage } from "./record-edit-page.ts";
+import { BuiltSiteEditPanel } from "./admin-templates.tsx";
+import { DatabaseKeySection } from "./database-key-template.tsx";
+import { builtSites } from "./db.ts";
+import { MaintenancePanel, SecretsPanel } from "./panels.tsx";
+import { builtSiteRecord } from "./record.ts";
+import { renewalPanelFor } from "./renewal-panels.tsx";
+import { SupportMessagePanel } from "./support-message-template.tsx";
+import type { BuiltSite } from "./types.ts";
 
 const renewalTab = panelTab<BuiltSite>(
   "renewal",

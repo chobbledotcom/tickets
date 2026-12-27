@@ -120,7 +120,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["builder", "built-sites", "validation"],
   ),
   builtSites: area(
-    () => import("#features/admin/built-sites.ts"),
+    () => import("#features/built-sites/admin-routes.ts"),
     ["builder", "built-sites", "entity-pages", "validation"],
   ),
   bulkEmail: area(

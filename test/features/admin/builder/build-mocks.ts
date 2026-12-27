@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { stub } from "@std/testing/mock";
-import { builtSites } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
+import { builtSites } from "#features/built-sites/db.ts";
 import { builderApi } from "#shared/builder.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectRedirect } from "#test-utils/assertions.ts";

@@ -3,7 +3,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { BuiltSite } from "#db/built-sites/types.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import {
   type RotateDatabaseKeyCliDeps,
   runRotateDatabaseKeyCli,

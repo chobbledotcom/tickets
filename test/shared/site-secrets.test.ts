@@ -2,7 +2,7 @@ import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import type { BuiltSite } from "#db/built-sites/types.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { collectHostSecrets } from "#shared/builder.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { denoDeployApi } from "#shared/deno-deploy-api.ts";

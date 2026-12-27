@@ -6,7 +6,6 @@ import {
   attendeeParentChildrenPart,
   bookedListingNames,
 } from "#db/attendees/page-read.ts";
-import { assignedSiteListingsPart } from "#db/built-sites/claims.ts";
 import { contactPreferencesPart } from "#db/contact-preferences.ts";
 import {
   combinePageParts,
@@ -21,6 +20,7 @@ import {
   sealedLineAnswersPart,
 } from "#db/questions/attendee-answers/at-booking.ts";
 import { namedLineAnswersPart } from "#db/questions/attendee-answers/names.ts";
+import { assignedSiteListingsPart } from "#features/built-sites/claims.ts";
 import { attendeeStatusesPart } from "#features/statuses/db.ts";
 import { partition } from "#fp";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";

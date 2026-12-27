@@ -1,4 +1,3 @@
-import type { BuiltSite } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {
@@ -7,16 +6,14 @@ import {
 } from "#shared/site-secrets.ts";
 import type { UptimeKumaMonitorDetails } from "#shared/uptime-kuma/matching.ts";
 import type { UptimeKumaMonitorState } from "#shared/uptime-kuma/monitors.ts";
-import {
-  SiteActionForm,
-  TranslatedSubmitButton,
-} from "#templates/admin/built-sites/action-forms.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { StackDetails } from "#templates/components/aggregate-sections.tsx";
 import type { ChildProps } from "#templates/components/child-props.ts";
 import { KeyValueList } from "#templates/components/dashboard.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { Prose } from "#templates/components/prose-heading.tsx";
+import { SiteActionForm, TranslatedSubmitButton } from "./action-forms.tsx";
+import type { BuiltSite } from "./types.ts";
 
 const CodeNameList = ({ names }: { names: string[] }): JSX.Element => (
   <ul>

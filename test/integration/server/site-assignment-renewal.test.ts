@@ -6,7 +6,7 @@ import {
   builtSites,
   getAssignableBuiltSites,
   insertBuiltSite,
-} from "#db/built-sites.ts";
+} from "#features/built-sites/db.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { ErrorCode } from "#shared/logger.ts";

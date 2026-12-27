@@ -5,8 +5,6 @@
  * so two racing notification runs for the same buyer cannot take a site each.
  */
 
-import type { BuiltSite } from "#db/built-sites/types.ts";
-import { builtSites, requireBuiltSiteByIdPrimary } from "#db/built-sites.ts";
 import { execute, withTransaction } from "#db/client.ts";
 import { projectPageRows } from "#db/fill-together.ts";
 import { type Expr, equal, plus, valued } from "#db/select/expression.ts";
@@ -21,6 +19,8 @@ import {
 import { update } from "#db/write.ts";
 import { mapMapValues } from "#shared/fp-records.ts";
 import { firstOf } from "#shared/required-value.ts";
+import { builtSites, requireBuiltSiteByIdPrimary } from "./db.ts";
+import type { BuiltSite } from "./types.ts";
 
 /** One statement over a buyer's site assignments: the select list and the
  * trailing clause vary, the attendee and the listing filter do not. */

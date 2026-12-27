@@ -1,9 +1,12 @@
-import type { BuiltSite, BuiltSiteFormInput } from "#db/built-sites/types.ts";
 import {
   builtSites,
   findBuiltSiteById,
   updateBuiltSiteRenewalState,
-} from "#db/built-sites.ts";
+} from "#features/built-sites/db.ts";
+import type {
+  BuiltSite,
+  BuiltSiteFormInput,
+} from "#features/built-sites/types.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
   checkboxFlags,

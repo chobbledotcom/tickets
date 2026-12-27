@@ -1,15 +1,18 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { parseSiteDataBlob, type SiteDataBlob } from "#db/built-sites/blob.ts";
-import type { BuiltSiteFormInput } from "#db/built-sites/types.ts";
+import { execute } from "#db/client.ts";
+import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
+import {
+  parseSiteDataBlob,
+  type SiteDataBlob,
+} from "#features/built-sites/blob.ts";
 import {
   builtSites,
   findBuiltSiteById,
   insertBuiltSite,
-} from "#db/built-sites.ts";
-import { execute } from "#db/client.ts";
-import { records } from "#db/record-table.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/built-sites/db.ts";
+import type { BuiltSiteFormInput } from "#features/built-sites/types.ts";
 import { getAllCacheStats } from "#shared/cache-registry.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { TEST_SCHEDULED_KEY } from "#test-utils/scheduled.ts";

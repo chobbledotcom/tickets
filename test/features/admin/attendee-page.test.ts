@@ -7,10 +7,13 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
-import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
 import { attendeePage } from "#features/admin/attendee-page.ts";
 import { paymentRecoveryAction } from "#features/admin/attendees-route-helpers.ts";
+import { takePooledSiteForBuyer } from "#features/built-sites/claims.ts";
+import {
+  getAssignableBuiltSites,
+  insertBuiltSite,
+} from "#features/built-sites/db.ts";
 import { setBookingLineQuantity } from "#test/features/admin/refunds-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";

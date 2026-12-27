@@ -1,9 +1,9 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
-import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
+import { takePooledSiteForBuyer } from "#features/built-sites/claims.ts";
+import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import { builderApi } from "#shared/builder.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { nowIso } from "#shared/now.ts";

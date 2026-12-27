@@ -6,11 +6,11 @@
  */
 
 import * as v from "valibot";
-import type { BuiltSite } from "#db/built-sites/types.ts";
 import { sort } from "#fp";
 import { compareByName } from "#shared/name-order.ts";
 import { parseDateMs } from "#shared/time-constants.ts";
 import { guardFor } from "#shared/validation/guard.ts";
+import type { BuiltSite } from "./types.ts";
 
 /* jscpd:ignore-start -- standard valibot picklist and type guard */
 export const BuiltSitesSortSchema = v.picklist([

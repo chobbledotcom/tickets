@@ -2,7 +2,7 @@ import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
-import { updateBuiltSiteRenewalState } from "#db/built-sites.ts";
+import { updateBuiltSiteRenewalState } from "#features/built-sites/db.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";

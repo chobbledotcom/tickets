@@ -4,8 +4,8 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
-import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { getAllListings } from "#db/listings/records.ts";
+import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import { builderApi } from "#shared/builder.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { hostEmail } from "#shared/email.ts";
@@ -19,7 +19,7 @@ import { type FetchReply, stubFetch } from "#test-utils/fetch-stub.ts";
 
 /** Assert exactly one site is assigned and Site B was never touched. */
 export const expectOneSiteClaimed = async (): Promise<void> => {
-  const { builtSites } = await import("#db/built-sites.ts");
+  const { builtSites } = await import("#features/built-sites/db.ts");
   const sites = await builtSites.getAll();
   expect(sites.filter((s) => s.assignedAttendeeId !== null)).toHaveLength(1);
   expect(sites.find((s) => s.name === "Site B")!.assignedAttendeeId).toBe(null);
@@ -144,7 +144,7 @@ export const setUpAssignmentSuite = () => {
   const expectFlagPushOutcome = async (
     site: string,
     expected: string,
-  ): Promise<import("#db/built-sites/types.ts").BuiltSite> => {
+  ): Promise<import("#features/built-sites/types.ts").BuiltSite> => {
     const all = await builtSites.getAll();
     const found = all.find((s) => s.name === site)!;
     expect(found.renewalTokenIndex).not.toBeNull();

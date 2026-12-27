@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { setEncryptionKeyForTest } from "#crypto/encryption.ts";
-import { builtSites } from "#db/built-sites.ts";
+import { builtSites } from "#features/built-sites/db.ts";
 import {
   type BuildSiteResult,
   builderApi,
