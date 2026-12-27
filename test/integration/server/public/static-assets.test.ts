@@ -355,7 +355,7 @@ describeWithEnv(
           "data-child-dates",
           "[data-duplicate-preview]",
           "duration-warning-confirm",
-          "Please select at least one ticket",
+          "form[data-ticket-order]",
         ];
         /* jscpd:ignore-end */
         const response = await handleRequest(mockRequest("/admin.js"));

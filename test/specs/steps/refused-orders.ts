@@ -403,10 +403,9 @@ Then(
   function (this: TicketsWorld): void {
     const attempt = sentOrder(this);
     expect(attempt.wasBooked).toBe(false);
-    // The site's exact words, from src/features/public/ticket-submit/prepare.ts.
     assertStringIncludes(
       attempt.browser.pageText,
-      "Please select at least one ticket",
+      t("public.ticket.select_one"),
     );
   },
 );
