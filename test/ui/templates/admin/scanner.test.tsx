@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { adminScannerPage } from "#templates/admin/scanner.tsx";
+import { adminScannerPage } from "#features/scanner/templates.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

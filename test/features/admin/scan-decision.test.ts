@@ -11,7 +11,7 @@ import {
   owingListings,
   quantityAdmission,
   type ScanDecision,
-} from "#features/admin/scan-decision.ts";
+} from "#features/scanner/decision.ts";
 import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { testTokenEntry } from "#test-utils/factories.ts";
 

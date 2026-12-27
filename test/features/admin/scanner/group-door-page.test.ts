@@ -1,5 +1,5 @@
 /** Tests for the group scanner page, the direct suite beside the routes it
- * exercises in src/features/admin/scanner.ts: GET /admin/groups/:id/scanner -
+ * exercises in src/features/scanner/admin-routes.ts: GET /admin/groups/:id/scanner -
  * one door for every member of a group.
  *
  * The scan API itself has its own suite beside this one; this one owns the

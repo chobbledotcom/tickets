@@ -36,7 +36,7 @@ import type {
   TicketCachePageSchema,
 } from "#shared/ticket-cache.ts";
 import type { Attendee } from "#types";
-import type { ScanScope } from "./scan-answer.ts";
+import type { ScanScope } from "./answer.ts";
 import {
   doorListingNames,
   doorRoute,
@@ -45,7 +45,7 @@ import {
   loadListingDoor,
   personFacts,
   type ScanDoor,
-} from "./scan-door.ts";
+} from "./door.ts";
 
 /** The token digests one round signs at once, so a large door's cache
  * build does not start every digest at the same time. */

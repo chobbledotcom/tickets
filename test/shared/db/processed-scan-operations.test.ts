@@ -5,13 +5,13 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getDb, withTransaction } from "#db/client.ts";
+import { sql } from "#db/sql.ts";
 import {
   claimScanOperation,
   deliveredScanOperation,
   type ScanDelivery,
   scanOperationGuard,
-} from "#db/processed-scan-operations.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/scanner/db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** One claimed delivery: the id a device made up, the digest it stored, and

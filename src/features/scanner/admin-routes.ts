@@ -2,8 +2,8 @@ import {
   listingPickerNamesPart,
   readListingAndGroupChoices,
 } from "#db/listings/catalog.ts";
-import { PRUNE_SCAN_OPERATIONS_RETENTION_DAYS } from "#db/processed-scan-operations.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { listingWithCountHandler } from "#features/admin/listing-entity.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { pageGuardFor } from "#features/auth.ts";
 import {
@@ -15,15 +15,10 @@ import { pageGuardAt } from "#features/route-gates.ts";
 import { sortedByString } from "#fp-strings";
 import { adminDestination } from "#shared/admin-surface.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
-import {
-  adminScannerDoorsPage,
-  adminScannerPage,
-  type ScannerDoor,
-} from "#templates/admin/scanner.tsx";
-import { listingWithCountHandler } from "./listing-entity.ts";
-import { processScan } from "./scan-answer.ts";
-import { scanCacheRoutes } from "./scan-cache.ts";
-import { listingHasDoor } from "./scan-decision.ts";
+import { processScan } from "./answer.ts";
+import { scanCacheRoutes } from "./cache.ts";
+import { PRUNE_SCAN_OPERATIONS_RETENTION_DAYS } from "./db.ts";
+import { listingHasDoor } from "./decision.ts";
 import {
   doorCacheName,
   doorPaths,
@@ -31,8 +26,13 @@ import {
   loadGroupDoor,
   loadListingDoor,
   pageDoorCacheKey,
-} from "./scan-door.ts";
-import { scanSearchRoutes } from "./scan-search.ts";
+} from "./door.ts";
+import { scanSearchRoutes } from "./search.ts";
+import {
+  adminScannerDoorsPage,
+  adminScannerPage,
+  type ScannerDoor,
+} from "./templates.tsx";
 
 /** Handle GET /admin/listing/:id/scanner - render scanner page */
 const handleScannerGet: IdRouteHandler = listingWithCountHandler(

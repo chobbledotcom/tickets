@@ -5,7 +5,7 @@ import {
   type CalendarAttendee,
   type CalendarLogisticsCsv,
   generateCalendarCsv,
-} from "#features/admin/calendar-csv.ts";
+} from "#features/calendar/csv.ts";
 import {
   bookingAssignmentKey,
   type LogisticsAssignment,

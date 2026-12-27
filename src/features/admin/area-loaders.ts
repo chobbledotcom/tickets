@@ -128,7 +128,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["attendees", "bulk-email", "settings", "validation"],
   ),
   calendar: area(
-    () => import("#features/admin/calendar.ts"),
+    () => import("#features/calendar/admin-routes.ts"),
     [
       "attendees",
       "availability",
@@ -299,7 +299,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   // it.
   scanner: {
     load: async () =>
-      (await import("#features/admin/scanner.ts")).adminHandlers,
+      (await import("#features/scanner/admin-routes.ts")).adminHandlers,
     messageGroupsFor: messageGroupsBySegment({
       groups: ["check-in", "groups"],
       listing: ["attendees", "check-in", "listing-qr"],

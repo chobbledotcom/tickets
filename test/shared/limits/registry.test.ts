@@ -19,7 +19,7 @@ import {
 } from "#shared/limits.ts";
 // The Square link limits and the scan-operations retention limit register
 // from their own modules now; load them so the registry holds every entry.
-import "#db/processed-scan-operations.ts";
+import "#features/scanner/db.ts";
 import "#shared/square/limits.ts";
 
 const metadata = LIMIT_ENTRIES.map(({ defaultValue, envKey, label, unit }) => [

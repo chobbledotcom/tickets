@@ -15,7 +15,7 @@ import { generateTicketToken } from "#crypto/utils.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { doorCacheName, pageDoorCacheKey } from "#features/admin/scan-door.ts";
+import { doorCacheName, pageDoorCacheKey } from "#features/scanner/door.ts";
 import { handleRequest } from "#routes";
 import { addDays } from "#shared/dates.ts";
 import { hmacHex } from "#shared/sha256.ts";

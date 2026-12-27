@@ -7,12 +7,12 @@
 import type { TxScope } from "#db/client.ts";
 import { createSystemNote } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
-import type { DeliveredScanOperation } from "#db/processed-scan-operations.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { sumOf, unique } from "#fp";
-import type { ScanDecision } from "./scan-decision.ts";
-import { deliveredAdmission, type QueuedDelivery } from "./scan-delivery.ts";
+import type { DeliveredScanOperation } from "./db.ts";
+import type { ScanDecision } from "./decision.ts";
+import { deliveredAdmission, type QueuedDelivery } from "./delivery.ts";
 
 /** The door's own listing names behind an answer, first occurrence first. */
 export const listingNamesOf = (rows: readonly TokenEntry[]): string =>

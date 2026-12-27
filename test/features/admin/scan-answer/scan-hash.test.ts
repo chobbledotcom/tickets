@@ -5,7 +5,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { scopeAttendees } from "#features/admin/scan-answer.ts";
+import { scopeAttendees } from "#features/scanner/answer.ts";
 import {
   deliverDigest,
   doorDigest,

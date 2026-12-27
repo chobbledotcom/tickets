@@ -23,10 +23,10 @@ import { formatDateLabel } from "#shared/date-labels.ts";
 import { idSet } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { RosterOption } from "#shared/roster-option.ts";
-import type { DoorPaths } from "#templates/admin/scanner.tsx";
 import { hasTicketQuantity } from "#types";
-import { listingScope, type ScanScope } from "./scan-answer.ts";
-import { listingHasDoor, owingListings, scanAdmits } from "./scan-decision.ts";
+import { listingScope, type ScanScope } from "./answer.ts";
+import { listingHasDoor, owingListings, scanAdmits } from "./decision.ts";
+import type { DoorPaths } from "./templates.tsx";
 
 /** The name a door's cache key derives from: the door's kind and id. The
  * cache endpoint and the scanner page derive the same key from the same
