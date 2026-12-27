@@ -3,8 +3,8 @@ import { it } from "@std/testing/bdd";
 import {
   checkItemNames,
   failureCollector,
-} from "#features/admin/catalog-transfer/bundle-names.ts";
-import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
+} from "#features/catalog-transfer/bundle-names.ts";
+import type { CatalogBundle } from "#features/catalog-transfer/schema.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 

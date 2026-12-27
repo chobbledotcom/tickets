@@ -6,7 +6,7 @@ import {
   type DeliveryDayGroup,
   type DeliveryLegView,
   renderRunSheetDays,
-} from "#templates/admin/deliveries/run-sheet.tsx";
+} from "#features/deliveries/run-sheet.tsx";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";

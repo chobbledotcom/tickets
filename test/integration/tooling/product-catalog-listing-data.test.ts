@@ -7,12 +7,12 @@ import {
   composeDescription,
   listingData,
 } from "#cli/product-plan.ts";
-import { listingApiBody } from "#shared/catalog-transfer/listing-api-body.ts";
+import { listingApiBody } from "#features/catalog-transfer/listing-api-body.ts";
 import {
   formatTransferIssues,
   type ListingData,
   ListingDataSchema,
-} from "#shared/catalog-transfer/schema.ts";
+} from "#features/catalog-transfer/schema.ts";
 
 describe("product catalog listing data", () => {
   const productFrontmatter = `---

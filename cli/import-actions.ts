@@ -1,10 +1,10 @@
+import type { ListingApiBody } from "#features/catalog-transfer/listing-api-body.ts";
 import { sumOf } from "#fp";
 import {
   type AdminApiTransport,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import type { ListingApiBody } from "#shared/catalog-transfer/listing-api-body.ts";
 import type { CatalogProduct } from "./product-catalog/parse.ts";
 import type { ImportAction, ImportPlan } from "./product-plan.ts";
 

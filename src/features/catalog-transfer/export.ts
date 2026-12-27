@@ -20,6 +20,13 @@ import { listingNamesByIds, storedListingPart } from "#db/listings/records.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
+import { namedError } from "#shared/named-error.ts";
+import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
+import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
+import { closedFieldsFor } from "#shared/records/write-access.ts";
+import { transferValues } from "#shared/rest/field-reads.ts";
+import type { AdminLevel } from "#types";
+import { listingGroupMembershipsPart } from "./membership.ts";
 import {
   CATALOG_TRANSFER_VERSION,
   formatTransferIssues,
@@ -29,14 +36,7 @@ import {
   ListingDataSchema,
   type ListingMembership,
   type ListingTransfer,
-} from "#shared/catalog-transfer/schema.ts";
-import { namedError } from "#shared/named-error.ts";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
-import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
-import { closedFieldsFor } from "#shared/records/write-access.ts";
-import { transferValues } from "#shared/rest/field-reads.ts";
-import type { AdminLevel } from "#types";
-import { listingGroupMembershipsPart } from "./membership.ts";
+} from "./schema.ts";
 
 /** Returned (not thrown) when a stored row holds a value the transfer format
  * cannot represent. An example is a bookable-day name or contact field the

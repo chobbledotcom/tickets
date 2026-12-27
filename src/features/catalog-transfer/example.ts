@@ -10,13 +10,13 @@
  * Pass" group, and that group lists it as a member.
  */
 
+import { storedListingFields } from "#shared/listing-fields.ts";
 import {
   CATALOG_TRANSFER_VERSION,
   type CatalogBundle,
   type GroupTransfer,
   type ListingTransfer,
-} from "#shared/catalog-transfer/schema.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
+} from "./schema.ts";
 
 /**
  * A listing export/import blob. Shows the listing's own transferable columns

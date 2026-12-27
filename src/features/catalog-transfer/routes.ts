@@ -24,16 +24,13 @@ import {
   redirect,
 } from "#features/response.ts";
 import { t } from "#i18n";
-import type {
-  GroupTransfer,
-  ListingTransfer,
-} from "#shared/catalog-transfer/schema.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { readJson } from "#shared/read-json.ts";
 import { slugify } from "#shared/slug.ts";
-import { adminCatalogImportPage } from "#templates/admin/catalog-transfer.tsx";
+import { adminCatalogImportPage } from "./admin-templates.tsx";
 import { CatalogExportError, exportGroup, exportListing } from "./export.ts";
 import { importCatalog } from "./import.ts";
+import type { GroupTransfer, ListingTransfer } from "./schema.ts";
 
 const IMPORT_PATH = "/admin/catalog/import";
 

@@ -1,4 +1,6 @@
 import * as v from "valibot";
+import { listingApiBody } from "#features/catalog-transfer/listing-api-body.ts";
+import type { ListingData } from "#features/catalog-transfer/schema.ts";
 import {
   type AdminApiTransport,
   adminApiChildCreate,
@@ -11,8 +13,6 @@ import {
   type AdminApiAttribute,
   type GroupRowSchema,
 } from "#shared/admin-api-resources.ts";
-import { listingApiBody } from "#shared/catalog-transfer/listing-api-body.ts";
-import type { ListingData } from "#shared/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {

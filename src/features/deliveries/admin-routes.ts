@@ -41,14 +41,14 @@ import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import { selectableDates } from "#templates/date-picker.tsx";
+import { type Attendee, isStaffRole } from "#types";
 import {
   type DeliveryBookingView,
   type DeliveryDayGroup,
   renderRunSheetDays,
-} from "#templates/admin/deliveries/run-sheet.tsx";
-import { agentDeliveriesPage } from "#templates/admin/deliveries.tsx";
-import { selectableDates } from "#templates/date-picker.tsx";
-import { type Attendee, isStaffRole } from "#types";
+} from "./run-sheet.tsx";
+import { agentDeliveriesPage } from "./templates.tsx";
 
 /** Lookups used to flesh out a bare run-sheet leg into a display row. */
 type LegLookups = {

@@ -10,7 +10,6 @@ import {
 } from "#db/name-registry.ts";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
-import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
 import {
   fieldsTooLongErrorOrNull,
@@ -19,6 +18,7 @@ import {
 import { seenBefore } from "#shared/seen-before.ts";
 import type { BundleFailure } from "./bundle-plan.ts";
 import { nameTakenError } from "./import-listing.ts";
+import type { CatalogBundle } from "./schema.ts";
 
 /** Collects one entry per failing item, naming every reason found for it. */
 export const failureCollector = () => {

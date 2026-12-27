@@ -6,7 +6,7 @@ import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { listingParents } from "#db/listing-parents.ts";
 import { requireListingWithCount } from "#db/listings/records.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
-import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
+import { importCatalog } from "#features/catalog-transfer/import.ts";
 import { getAllModifiers, modifierListings } from "#features/modifiers/db.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { requireEntityImport } from "#test-utils/catalog-import.ts";

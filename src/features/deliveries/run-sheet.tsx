@@ -17,13 +17,13 @@ import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { renderEditableTemplate } from "#shared/editable-template.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
-import {
-  DEFAULT_RUN_SHEET_BODY,
-  DEFAULT_RUN_SHEET_HEADING,
-} from "#templates/admin/deliveries/run-sheet-defaults.ts";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { MapsLinks } from "#templates/components/maps-links.tsx";
 import { PhoneLinks } from "#templates/components/phone-links.tsx";
+import {
+  DEFAULT_RUN_SHEET_BODY,
+  DEFAULT_RUN_SHEET_HEADING,
+} from "./run-sheet-defaults.ts";
 
 /** A single drop-off or collection job within a booking on the run sheet. */
 export type DeliveryLegView = {

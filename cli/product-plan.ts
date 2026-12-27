@@ -4,7 +4,7 @@ import {
   formatTransferIssues,
   type ListingData,
   ListingDataSchema,
-} from "#shared/catalog-transfer/schema.ts";
+} from "#features/catalog-transfer/schema.ts";
 import { frontmatterBlock } from "#shared/frontmatter.ts";
 import { matchKey } from "#shared/keys.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";

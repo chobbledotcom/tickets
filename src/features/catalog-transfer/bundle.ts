@@ -39,7 +39,6 @@ import { TransactionValidationError } from "#db/transaction.ts";
 import { insertingAll } from "#db/write.ts";
 import { groupToMap, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
-import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { SlugWithIndex } from "#shared/slug.ts";
@@ -59,6 +58,7 @@ import {
   nameTakenError,
 } from "./import-listing.ts";
 import { type ImportedMembership, membershipStatements } from "./membership.ts";
+import type { CatalogBundle } from "./schema.ts";
 
 /** Refuse when a row this import links to no longer exists at write time.
  * The link tables carry no foreign key, so a vanished row can become a silent

@@ -13,8 +13,8 @@ import { sql } from "#db/sql.ts";
 import {
   exportGroup,
   exportListing,
-} from "#features/admin/catalog-transfer/export.ts";
-import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
+} from "#features/catalog-transfer/export.ts";
+import { importCatalog } from "#features/catalog-transfer/import.ts";
 import { t } from "#i18n";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {

@@ -6,15 +6,15 @@
  * place these templates are rendered.
  */
 
+import {
+  DEFAULT_RUN_SHEET_BODY,
+  DEFAULT_RUN_SHEET_HEADING,
+} from "#features/deliveries/run-sheet-defaults.ts";
 import { t } from "#i18n";
 import {
   runSheetTemplateSettingsFields,
   settingsFieldAttributes,
 } from "#shared/settings/fields.ts";
-import {
-  DEFAULT_RUN_SHEET_BODY,
-  DEFAULT_RUN_SHEET_HEADING,
-} from "#templates/admin/deliveries/run-sheet-defaults.ts";
 import { LiquidTemplateField } from "#templates/components/liquid-template-field.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
 import { TemplateVariableTable } from "#templates/components/template-variable-table.tsx";

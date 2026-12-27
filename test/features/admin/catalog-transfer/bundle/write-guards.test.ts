@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { countRows, execute, withTransaction } from "#db/client.ts";
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
-import { requireRowsTx } from "#features/admin/catalog-transfer/bundle.ts";
+import { requireRowsTx } from "#features/catalog-transfer/bundle.ts";
 import { expectActivityLogged } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { assertJson } from "#test-utils/assertions.ts";
