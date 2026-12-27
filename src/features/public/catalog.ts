@@ -1,14 +1,16 @@
 import { listingAttributes } from "#db/attributes.ts";
 import { combinePageParts, knownPart } from "#db/fill-together.ts";
 import { activeHolidaysPart } from "#db/holidays.ts";
+import { activeListingIdsQuery } from "#db/listing-ids.ts";
+import type { IdFilter } from "#db/select/expression.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { identity } from "#fp";
 import { sortGroups } from "#shared/catalog-order.ts";
 import { sortListings } from "#shared/sort-listings.ts";
-import { loadCatalog, loadCatalogRows } from "./group-liveness.ts";
+import { loadCatalogFromScope } from "./group-liveness.ts";
 import { pageLayout } from "./page-media.ts";
 
-export const orderGalleryPart = (ids: number[]) =>
+export const orderGalleryPart = (ids: IdFilter) =>
   combinePageParts(
     {
       attributesByListing: listingAttributes(ids),
@@ -25,7 +27,6 @@ export type CatalogRequest = {
 };
 
 export const loadPackageCatalog = async (order?: CatalogRequest) => {
-  const rows = await loadCatalogRows("packages");
   const date =
     order?.preloadDate === undefined
       ? (order?.date ?? null)
@@ -33,7 +34,7 @@ export const loadPackageCatalog = async (order?: CatalogRequest) => {
   const details = combinePageParts(
     {
       gallery: order?.gallery
-        ? orderGalleryPart(rows.listings.map((listing) => listing.id))
+        ? orderGalleryPart(activeListingIdsQuery())
         : knownPart(null),
       holidays: activeHolidaysPart(),
     },
@@ -45,10 +46,11 @@ export const loadPackageCatalog = async (order?: CatalogRequest) => {
     dateSnapshot,
     details: { gallery, holidays },
     groups: packages,
+    listings,
     orderRemaining,
     pricesByGroup,
-  } = await loadCatalog(
-    rows,
+  } = await loadCatalogFromScope(
+    "packages",
     details,
     order?.date === null ? "order" : "displayed",
     date,
@@ -59,7 +61,7 @@ export const loadPackageCatalog = async (order?: CatalogRequest) => {
     dateSnapshot,
     gallery,
     holidays,
-    listings: sortListings(rows.listings, holidays),
+    listings: sortListings(listings, holidays),
     orderRemaining,
     packageGroups: sortGroups(packages, holidays),
     pricesByGroup,

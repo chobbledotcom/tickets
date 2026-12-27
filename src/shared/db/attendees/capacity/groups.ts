@@ -12,7 +12,14 @@ import {
   readPart,
 } from "#db/fill-together.ts";
 import { groupMemberships, listingGroups } from "#db/groups/table.ts";
-import { among, equal, greaterThan, inQuery } from "#db/select/expression.ts";
+import {
+  among,
+  equal,
+  greaterThan,
+  hasIdsToRead,
+  type IdFilter,
+  inQuery,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
@@ -248,7 +255,7 @@ export const getGroupRemainingByListingId: RemainingLookup<
     date !== null,
   );
 
-const relatedGroupIds = (listingIds: readonly number[]) =>
+const relatedGroupIds = (listingIds: IdFilter) =>
   groupIdsForListingQuery(
     relatedListingIds(listingIds, [
       directChildListingIds(listingIds),
@@ -263,17 +270,14 @@ const relatedGroupIds = (listingIds: readonly number[]) =>
 /** Capped group rows for the listings and their direct parent/child neighbours.
  * Callers use this before links load so capacity joins the link batch. */
 export const linkedGroupCapacityRowsPart = (
-  listingIds: readonly number[],
+  listingIds: IdFilter,
 ): PagePart<StockCapacityRows> => {
-  const rows =
-    listingIds.length > 0
-      ? cappedGroupTotals(
-          cappedGroups((group) =>
-            inQuery(group.id, relatedGroupIds(listingIds)),
-          ),
-          groupCountOn(null),
-        )
-      : null;
+  const rows = hasIdsToRead(listingIds)
+    ? cappedGroupTotals(
+        cappedGroups((group) => inQuery(group.id, relatedGroupIds(listingIds))),
+        groupCountOn(null),
+      )
+    : null;
   return combinePageParts(
     {
       caps: pageRows<CappedGroupStatic>(null),

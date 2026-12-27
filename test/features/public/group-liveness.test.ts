@@ -99,9 +99,7 @@ describeWithEnv(
       const seen = await recordGroupPageQueries("group", 1, 3);
 
       const statements = seen.join(" | ");
-      const edgeReads = statements.match(
-        /SELECT parent_listing_id AS key_id, child_listing_id AS value_id/g,
-      );
+      const edgeReads = statements.match(/FROM listing_parents[^|]*ORDER BY/g);
       const singleGroupMembers = seen.filter((sql) =>
         sql.includes(
           "listing.id IN (SELECT listing_id FROM group_listings WHERE group_id = ?)",

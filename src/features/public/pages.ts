@@ -28,9 +28,8 @@ import {
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
 import { homepagePage } from "#templates/public/homepage.tsx";
-import { loadCatalogRows } from "./group-liveness.ts";
 import { pageLayout } from "./page-media.ts";
-import { loadCatalogPageCards } from "./public-listing-cards.ts";
+import { loadListingsPageCards } from "./public-listing-cards.ts";
 import { definePageRead } from "./verified-page-read.ts";
 
 /** One entry per page. Only the menu and picture URLs outlive a request. */
@@ -80,9 +79,8 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     ) {
       return notFoundResponse();
     }
-    const cards = await loadCatalogPageCards(
+    const cards = await loadListingsPageCards(
       request,
-      loadCatalogRows("all"),
       settingsRead.listingsIntroText,
     );
     return htmlResponse(

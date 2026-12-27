@@ -56,8 +56,8 @@ export const relatedListingIds = (
     ])
     .values((listing) => listing.id);
 
-export const cappedGroupsAmongListings = (listingIds: readonly number[]) =>
-  listingIds.length > 0
+export const cappedGroupsAmongListings = (listingIds: IdFilter) =>
+  hasIdsToRead(listingIds)
     ? cappedGroups((group) => inQuery(group.id, listingGroupIds(listingIds)))
     : null;
 
@@ -90,9 +90,7 @@ export const datelessGroupRemainingForListingsPart = (listingIds: IdFilter) =>
 
 /** Date-less remaining for capped groups reached from the members of these
  * groups, read with the page's batch through the membership query. */
-export const datelessGroupRemainingForGroupMembersPart = (
-  groupIds: readonly number[],
-) =>
+export const datelessGroupRemainingForGroupMembersPart = (groupIds: IdFilter) =>
   datelessGroupRemainingForListingsPart(activeGroupListingIdsQuery(groupIds));
 
 /** Daily remaining for each capped group that holds one of `listingIds`,

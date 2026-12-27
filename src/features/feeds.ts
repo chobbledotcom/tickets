@@ -27,7 +27,7 @@ import {
   formatVEvent,
 } from "#routes/feeds/syndication.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
-import { loadCatalog, loadCatalogRows } from "#routes/public/group-liveness.ts";
+import { loadCatalogFromScope } from "#routes/public/group-liveness.ts";
 import {
   icsResponse,
   notFoundResponse,
@@ -55,15 +55,23 @@ import type { Attendee } from "#types";
  *  a booking. Embedded `img#N` references in descriptions resolve to absolute
  *  site URLs so external feed readers can load them. */
 const loadFeedData = async () => {
-  const rows = await loadCatalogRows("all");
-  const open = rows.listings.filter(
-    (listing) => !listing.purchaseOnly && !isRegistrationClosed(listing),
-  );
   const {
     classification,
     groups: publicGroups,
     details: holidays,
-  } = await loadCatalog({ ...rows, listings: open }, activeHolidaysPart());
+    listings: open,
+  } = await loadCatalogFromScope(
+    "all",
+    activeHolidaysPart(),
+    "displayed",
+    null,
+    {
+      selectListings: (rows) =>
+        rows.filter(
+          (listing) => !listing.purchaseOnly && !isRegistrationClosed(listing),
+        ),
+    },
+  );
   const listings = sortListings(open, holidays);
   const candidateGroups = publicGroups.map(({ group, members }) => ({
     group,

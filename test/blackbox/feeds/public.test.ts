@@ -140,7 +140,7 @@ describeWithEnv("blackbox > public listing feeds", { db: true }, () => {
     }
   });
 
-  it("reads capped group feeds in four database calls", async () => {
+  it("reads capped group feeds in three database calls", async () => {
     const { api } = await openShop();
     const group = await createGroup(api, {
       max_attendees: 8,
@@ -156,7 +156,7 @@ describeWithEnv("blackbox > public listing feeds", { db: true }, () => {
       const read = () => app.get(path);
       const { calls, result } = await measureWarmRequest(read, read);
       expect(result.status).toBe(200);
-      expect(calls).toBeLessThanOrEqual(4);
+      expect(calls).toBeLessThanOrEqual(3);
     }
   });
 

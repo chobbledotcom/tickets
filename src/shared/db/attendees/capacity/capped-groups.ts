@@ -1,18 +1,19 @@
 import { groupRunningTotal } from "#db/capacity.ts";
 import { combinePageParts, pageRows } from "#db/fill-together.ts";
 import {
-  among,
   type Condition,
   type Counted,
   type Expr,
   equal,
   greaterThan,
+  type IdFilter,
+  idAmong,
   inQuery,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
-import { mapById, unique } from "#fp";
+import { mapById } from "#fp";
 import { capacityRuleTypeSql } from "#shared/capacity-rules.ts";
 import { mapMapValues } from "#shared/fp-records.ts";
 import { perDayLoads, spanLoadsOf } from "./range.ts";
@@ -52,10 +53,10 @@ export const spotsLeft = (row: CappedGroupTotal) =>
 export const remainingOf = mapById(spotsLeft);
 
 /** Ids of the listings the caller named, as a read of their own rows. */
-export const listedIds = (listingIds: readonly number[]) =>
+export const listedIds = (listingIds: IdFilter) =>
   from(tables.listings)
     .as("listed")
-    .where((listing) => among(listing.id, unique([...listingIds])))
+    .where((listing) => idAmong(listing.id, listingIds))
     .values((listing) => listing.id);
 
 export type ListingIdQuery = ReturnType<typeof listedIds>;
@@ -67,7 +68,7 @@ export const groupIdsForListingQuery = (listingQuery: ListingIdQuery) =>
     .values((member) => member.groupId);
 
 /** Group ids that hold one of `listingIds`. */
-export const listingGroupIds = (listingIds: readonly number[]) =>
+export const listingGroupIds = (listingIds: IdFilter) =>
   groupIdsForListingQuery(listedIds(listingIds));
 
 /** Bookings against the capped groups selected by `cappedIds`, per day. */

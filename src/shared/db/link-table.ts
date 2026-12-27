@@ -16,7 +16,12 @@ import {
   projectPageRows,
 } from "#db/fill-together.ts";
 import { queryAllOn } from "#db/on-tx.ts";
-import { wholeCondition } from "#db/select/expression.ts";
+import {
+  hasIdsToRead,
+  type IdFilter,
+  idFilterSql,
+  wholeCondition,
+} from "#db/select/expression.ts";
 import type { TableHandle, TableName } from "#db/select/tables.ts";
 import {
   type RowsStatement,
@@ -53,7 +58,7 @@ export type LinkTableSide = LinkReader & {
   /** The linked ids for a key, ascending. An optional transaction reads
    * through it, including the transaction's own earlier writes. */
   getIds: (keyId: number, tx?: TxScope) => Promise<number[]>;
-  idsByKeyPart: (ids: readonly number[]) => PagePart<Map<number, number[]>>;
+  idsByKeyPart: (ids: IdFilter) => PagePart<Map<number, number[]>>;
   idsPart: (keyId: number) => PagePart<number[]>;
   /** Remove every row for this key (used before deleting the record). */
   removeAll: (keyId: number) => Promise<void>;
@@ -162,14 +167,17 @@ const byKeysStatement = (
   table: string,
   keyColumn: string,
   valueColumn: string,
-  keyIds: readonly number[],
+  keyIds: IdFilter,
   pinned: Pinned,
 ): RowsStatement<LinkRow> =>
   linkRowsStatement(
     table,
     keyColumn,
     valueColumn,
-    alsoPinned(sql`${columnSql(keyColumn)} IN (${sqlList(keyIds)})`, pinned),
+    alsoPinned(
+      sql`${columnSql(keyColumn)} IN (${idFilterSql(keyIds)})`,
+      pinned,
+    ),
   );
 
 const groupLinkDirection = (
@@ -239,7 +247,7 @@ export const linkTableSide: OverLinkTable<
   const pinned = pinnedOf(options.pinned ?? {});
   const pinnedWords = pinned.map(([, word]) => word);
   const columns = sqlCommas([...pinned.map(([column]) => column), key, value]);
-  const byKeys = (ids: readonly number[]) =>
+  const byKeys = (ids: IdFilter) =>
     byKeysStatement(table, keyColumn, valueColumn, ids, pinned);
   const reader = linkReader(table, byKeys, rowsToIdsByKeys, options.reader);
 
@@ -276,10 +284,16 @@ export const linkTableSide: OverLinkTable<
             ])} FROM ${linkTable} WHERE ${alsoPinned(sql`${key} = ${sourceKeyId}`, pinned)}`,
     getIds: async (keyId, tx?) =>
       requiredMapValue(await linkSide.getIdsByKeys([keyId], tx), keyId),
-    idsByKeyPart: (ids) =>
+    idsByKeyPart: (ids: IdFilter) =>
       projectPageRows(
-        ids.length ? byKeys(ids) : null,
-        (rows) => rowsToIdsByKeys(ids, rows),
+        hasIdsToRead(ids) ? byKeys(ids) : null,
+        (rows) =>
+          "sql" in ids
+            ? groupToMap(
+                (row: LinkRow) => row.key_id,
+                (row: LinkRow) => row.value_id,
+              )(rows)
+            : rowsToIdsByKeys(ids, rows),
         reader.needsPrimary,
       ),
     idsPart: (keyId) =>

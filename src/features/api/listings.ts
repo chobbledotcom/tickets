@@ -13,7 +13,7 @@ import {
 import { isRegistrationClosed } from "#routes/format.ts";
 import { keepDatesSomeChildCanServe } from "#routes/public/booking-dates.ts";
 import { loadPackageCatalog } from "#routes/public/catalog.ts";
-import { publicGroupListItem } from "#routes/public/group-liveness.ts";
+import { publicGroupListItem } from "#routes/public/group-members.ts";
 import { capacityDateFor } from "#shared/capacity-rules.ts";
 import { getAvailableDates, getBookableStartDates } from "#shared/dates.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
