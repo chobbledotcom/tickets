@@ -12,10 +12,9 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 
 import * as v from "valibot";
 import { getAttendeeActivityLog, logActivity } from "#db/activity-log.ts";
-import { setAttendeePhoneIndexIfEmpty } from "#db/attendee-phone-index.ts";
 import { countRows } from "#db/client.ts";
 import { hashPhone, recordContacts } from "#db/contact-preferences.ts";
-import { recordSmsMessage } from "#db/sms-messages.ts";
+import { withAttendee } from "#features/admin/attendees-route-helpers.ts";
 import { type AuthSession, withAuth } from "#features/auth.ts";
 import { htmlResponse, redirect } from "#features/response.ts";
 import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
@@ -26,17 +25,18 @@ import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { bestEffort } from "#shared/logger.ts";
 import { tryResultAsync } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { parseParams, singleParam } from "#shared/validation/params.ts";
+import { setAttendeePhoneIndexIfEmpty } from "./attendee-phone-index.ts";
+import { recordSmsMessage } from "./db.ts";
 import {
   buildMessagePayload,
   getSmsGatewayConfig,
   sendEncryptedMessage,
-} from "#shared/sms/gateway.ts";
-import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
-import { computePhoneIndex } from "#shared/sms/phone-index.ts";
-import { PositiveIntSchema } from "#shared/validation/number.ts";
-import { parseParams, singleParam } from "#shared/validation/params.ts";
-import { type SmsHistoryItem, smsPage } from "#templates/admin/sms.tsx";
-import { withAttendee } from "./attendees-route-helpers.ts";
+} from "./gateway.ts";
+import { SMS_MESSAGE_MAX_LENGTH } from "./message-limit.ts";
+import { computePhoneIndex } from "./phone-index.ts";
+import { type SmsHistoryItem, smsPage } from "./templates.tsx";
 
 /** SMS-related activity-log entries all start with this. */
 const SMS_LOG_PREFIX = "SMS";

@@ -12,9 +12,9 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { SMS_MESSAGE_MAX_LENGTH } from "#features/sms/message-limit.ts";
+import { smsPage } from "#features/sms/templates.tsx";
 import { formatDatetimeShort } from "#shared/dates.ts";
-import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
-import { smsPage } from "#templates/admin/sms.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

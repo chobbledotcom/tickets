@@ -1,5 +1,5 @@
 /**
- * Attendee phone blind-index reads/writes (see #shared/sms/phone-index.ts).
+ * Attendee phone blind-index reads/writes (see ./phone-index.ts).
  */
 
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";

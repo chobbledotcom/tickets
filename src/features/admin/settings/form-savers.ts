@@ -18,12 +18,12 @@ import {
 } from "#features/admin/settings/form-handler.ts";
 import { paymentProviderSaver } from "#features/admin/settings/general.ts";
 import { logisticsRunSheetSaver } from "#features/admin/settings/logistics-run-sheet.ts";
-import { smsGatewaySaver } from "#features/admin/settings/sms.ts";
 import { saveTaxSettings } from "#features/admin/settings/tax.ts";
 import {
   appleWalletSaver,
   googleWalletSaver,
 } from "#features/admin/settings/wallets.ts";
+import { smsGatewaySaver } from "#features/sms/settings.ts";
 import { t } from "#i18n";
 import {
   FOOTER_DEMO_FIELDS,

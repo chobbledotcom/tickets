@@ -2,14 +2,14 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import type { FetchResult } from "#shared/fetch.ts";
-import { decryptField } from "#shared/sms/e2e.ts";
+import { decryptField } from "#features/sms/e2e.ts";
 import {
   buildMessagePayload,
   DEFAULT_SMS_BASE_URL,
   getSmsGatewayConfig,
   sendEncryptedMessage,
-} from "#shared/sms/gateway.ts";
+} from "#features/sms/gateway.ts";
+import type { FetchResult } from "#shared/fetch.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const PASS = "test-passphrase";

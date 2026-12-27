@@ -6,7 +6,6 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -19,6 +18,7 @@ import {
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
 import type { AdminSession, Attendee, ListingWithCount } from "#types";
+import { SMS_MESSAGE_MAX_LENGTH } from "./message-limit.ts";
 
 /** A text-message activity-log entry, shown as conversation history. */
 export type SmsHistoryItem = {

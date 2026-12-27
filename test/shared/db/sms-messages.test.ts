@@ -5,7 +5,7 @@ import {
   getSmsMessageByProviderId,
   pruneSmsMessagesBefore,
   recordSmsMessage,
-} from "#db/sms-messages.ts";
+} from "#features/sms/db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const record = (over: Partial<Parameters<typeof recordSmsMessage>[0]> = {}) =>

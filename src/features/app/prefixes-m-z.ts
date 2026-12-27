@@ -171,7 +171,7 @@ export const PREFIXES_M_Z = {
   // Inbound SMS webhook (JSON only).
   sms: {
     handler: routeFromModule(
-      () => import("#features/api/sms-webhook.ts"),
+      () => import("#features/sms/webhook.ts"),
       "routeSmsWebhook",
     ),
     settings: [
