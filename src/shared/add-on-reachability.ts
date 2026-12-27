@@ -102,17 +102,16 @@ const wouldBeBaseOutsideTx = async (
 ): Promise<WouldBeBase> => {
   const states = await getAllListings();
   const ids = states.map((listing) => listing.id);
-  const { activeModifiers, nonStandalone } = await readWithListingLinks(
+  const { activeModifiers, nonStandalone } = await readWithListingLinks({
     ids,
-    ids,
-    combinePageParts(
+    part: combinePageParts(
       {
         activeModifiers: bookingModifierRows(),
         nonStandalone: nonStandaloneChildIdsPart(ids),
       },
       (values) => values,
     ),
-  );
+  });
   const membership = await listingGroups.getIdsByKeys(ids);
   const listings = withWouldBeGroups(states, membership, wouldBeGroups);
   return {

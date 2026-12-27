@@ -311,10 +311,10 @@ const directory = async <T>(
     packages.length === entries.length
       ? packageIds
       : listingBatch(allMembers(entries)).ids;
-  const data = await readWithListingLinks(
+  const data = await readWithListingLinks({
+    groupKeys: packageIds,
     ids,
-    packageIds,
-    combinePageParts(
+    part: combinePageParts(
       {
         details,
         prices: prices ? knownPart(prices) : packagePrices(groupsOf(packages)),
@@ -324,7 +324,7 @@ const directory = async <T>(
       },
       (values) => values,
     ),
-  );
+  });
   const [parents, capacity] = await Promise.all([
     listingParents.getIdsByKeys(ids),
     loadPackageCapacity(members, data.remaining),
@@ -390,7 +390,7 @@ export const loadCatalog = async <T>(
     },
     (values) => values,
   );
-  const data = await readWithListingLinks(ids, ids, part);
+  const data = await readWithListingLinks({ ids, part });
   const entries = await catalogMembers(rows, ids);
   const selected =
     "groups" in rows

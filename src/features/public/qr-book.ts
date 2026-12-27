@@ -184,17 +184,17 @@ const loadQrBookingLinks = (listing: ListingWithCount) => {
     listing.listingType === "daily"
       ? activeHolidaysPart()
       : knownPart<Holiday[]>([]);
-  return readWithListingLinks(
-    ids,
+  return readWithListingLinks({
     groupKeys,
-    combinePageParts(
+    ids,
+    part: combinePageParts(
       {
         blocked: nonStandaloneChildIdsPart(ids),
         holidays,
       },
       ({ blocked, holidays }) => ({ blocked, holidays }),
     ),
-  );
+  });
 };
 
 /** Once the token is verified and the listing loaded, render or redirect */
