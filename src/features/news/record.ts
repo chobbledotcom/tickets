@@ -3,13 +3,6 @@
  * commands. News pages and the Site content editor both read this declaration.
  */
 
-import {
-  createNewsPost,
-  deleteNewsPostWithImages,
-  getNewsPostSummaries,
-  type NewsPostWriteInput,
-  updateNewsPost,
-} from "#db/news-posts.ts";
 import { records } from "#db/record-table.ts";
 import { NEWS_FIELDS } from "#shared/records/content-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
@@ -17,6 +10,13 @@ import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { indexedResultWrites } from "#shared/rest/record-command.ts";
 import { okResult } from "#shared/result.ts";
 import type { NewsPost, NewsPostSummary } from "#types";
+import {
+  createNewsPost,
+  deleteNewsPostWithImages,
+  getNewsPostSummaries,
+  type NewsPostWriteInput,
+  updateNewsPost,
+} from "./db.ts";
 
 /** An update carries the slug the create generated. */
 const newsUpdateInput = (

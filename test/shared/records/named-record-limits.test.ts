@@ -7,6 +7,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { holidayRecord } from "#features/holidays/record.ts";
+import { newsRecord } from "#features/news/record.ts";
 import { statusRecord } from "#features/statuses/record.ts";
 import { t } from "#i18n";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
@@ -18,7 +19,6 @@ import { imageRecord } from "#shared/records/images.ts";
 import { listingRecord } from "#shared/records/listings.ts";
 import { logisticsAgentRecord } from "#shared/records/logistics-agents.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
-import { newsRecord } from "#shared/records/news.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";

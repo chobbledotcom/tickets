@@ -1,10 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  getNewsPostEditForm,
-  getNewsPostForm,
-} from "#features/admin/news-form.ts";
 import { getSitePageForm } from "#features/admin/site-pages-form.ts";
+import { getNewsPostEditForm, getNewsPostForm } from "#features/news/form.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 

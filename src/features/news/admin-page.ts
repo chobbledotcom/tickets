@@ -8,12 +8,12 @@
 
 import { records } from "#db/record-table.ts";
 import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
-import { newsRecord } from "#shared/records/news.ts";
+import { defineSiteContentPage } from "#features/admin/site-content-page.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
 import { deleteLabelKeyOf } from "#templates/admin/delete-page.tsx";
-import { newsEditPanel } from "#templates/admin/news.tsx";
 import type { NewsPost } from "#types";
-import { defineSiteContentPage } from "./site-content-page.ts";
+import { newsEditPanel } from "./admin-templates.tsx";
+import { newsRecord } from "./record.ts";
 
 /** The tabbed news page. */
 export const newsPage: EditEntityPage<NewsPost> =

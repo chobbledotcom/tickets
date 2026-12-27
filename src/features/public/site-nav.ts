@@ -13,12 +13,12 @@ import { getAllCategories } from "#db/categories.ts";
 import { cachedPart, knownPart, type PagePart } from "#db/fill-together.ts";
 import { getGroupsInOrder } from "#db/groups.ts";
 import { rootCategories, rootPages } from "#db/nav-roots.ts";
-import { hasNewsPosts, newsExistenceRead } from "#db/news-posts.ts";
 import { publicPageCache } from "#db/public-page-reads.ts";
 import { hasReviews, reviewsExistenceRead } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { allPageItemsRead } from "#db/site-page-items.ts";
 import { sitePagesNavRead } from "#db/site-pages.ts";
+import { hasNewsPosts, newsExistenceRead } from "#features/news/db.ts";
 import { filter, map, pipe, unique } from "#fp";
 import {
   categoryAncestorIds,

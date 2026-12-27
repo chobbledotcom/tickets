@@ -8,13 +8,13 @@
  * render must never 404.
  */
 
-import { getNewsPostBySlugIndex, newsPostCards } from "#db/news-posts.ts";
+import { publicIndex } from "#features/public/public-index.ts";
+import { publicSlugRoute } from "#features/public/site-page.ts";
 import { createRouter, defineRoutes } from "#features/router.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
-import { newsListPage, newsPostPage } from "#templates/public/news.tsx";
-import { publicIndex } from "./public-index.ts";
-import { publicSlugRoute } from "./site-page.ts";
+import { getNewsPostBySlugIndex, newsPostCards } from "./db.ts";
+import { newsListPage, newsPostPage } from "./public-templates.tsx";
 
 const handleNewsList = publicIndex("news", newsPostCards, newsListPage);
 

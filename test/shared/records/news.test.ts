@@ -5,8 +5,8 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { deleteNewsPostWithImages } from "#db/news-posts.ts";
-import { newsRecord } from "#shared/records/news.ts";
+import { deleteNewsPostWithImages } from "#features/news/db.ts";
+import { newsRecord } from "#features/news/record.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
 import {

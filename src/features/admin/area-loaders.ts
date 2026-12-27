@@ -277,7 +277,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   news: area(
-    () => import("#features/admin/news.ts"),
+    () => import("#features/news/admin-routes.ts"),
     ["entity-pages", "images", "news", "validation"],
   ),
   privacy: area(

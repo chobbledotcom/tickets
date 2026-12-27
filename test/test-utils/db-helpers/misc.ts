@@ -1,6 +1,6 @@
 import { assertExists, assertStringIncludes } from "@std/assert";
-import type { NewsPostWriteInput } from "#db/news-posts.ts";
 import type { SitePageWriteInput } from "#db/site-pages.ts";
+import type { NewsPostWriteInput } from "#features/news/db.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import type { NewsPost, SitePage } from "#types";
@@ -92,7 +92,7 @@ export const createTestNewsPost = async (
   name: string,
   extra: Partial<Omit<NewsPostWriteInput, "name">> & { created?: string } = {},
 ): Promise<NewsPost> => {
-  const { createNewsPost } = await import("#db/news-posts.ts");
+  const { createNewsPost } = await import("#features/news/db.ts");
   return createNewsPost({
     content: extra.content ?? "",
     ...(extra.created !== undefined ? { created: extra.created } : {}),
