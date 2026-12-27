@@ -1,13 +1,13 @@
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import {
   handleLedgerEntryAddGet,
   handleLedgerEntryAddPost,
   handleLedgerEntryDeletePost,
   handleLedgerEntryEditGet,
   handleLedgerEntryEditPost,
-} from "#features/admin/ledger/entries.ts";
-import { handleLedgerGet } from "#features/admin/ledger/page.ts";
-import { handleAccountStatementGet } from "#features/admin/ledger/statements.ts";
-import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+} from "./entries.ts";
+import { handleLedgerGet } from "./page.ts";
+import { handleAccountStatementGet } from "./statements.ts";
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/ledger": handleLedgerGet,

@@ -40,23 +40,23 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
-import {
-  LedgerDateRange,
-  type LedgerFilterData,
-  LedgerViewToggle,
-  ScopeFilter,
-} from "#templates/admin/ledger/filter.tsx";
-import {
-  humanAmount,
-  humanDescription,
-  transferEventLabel,
-} from "#templates/admin/ledger/formatting.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { TableActionRow } from "#templates/components/table-action-row.tsx";
 import type { ColumnKind } from "#templates/components/table-columns.ts";
 import type { AdminSession } from "#types";
+import {
+  LedgerDateRange,
+  type LedgerFilterData,
+  LedgerViewToggle,
+  ScopeFilter,
+} from "./filter.tsx";
+import {
+  humanAmount,
+  humanDescription,
+  transferEventLabel,
+} from "./formatting.tsx";
 
 /**
  * Display names for the row-backed account legs the ledger renders. Each entry

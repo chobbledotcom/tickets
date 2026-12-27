@@ -19,10 +19,10 @@ import {
 import { allTransfers } from "#accounting/queries.ts";
 import { eventGroup, legReference } from "#accounting/refs.ts";
 import { postTransfers } from "#accounting/store.ts";
+import { humanAmount } from "#features/ledger/formatting.tsx";
 import { t } from "#i18n";
 import { account } from "#shared/ledger/account.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
-import { humanAmount } from "#templates/admin/ledger/formatting.tsx";
 import { tx, useTransactionalDb } from "#test-utils/ledger.ts";
 import { runWrite } from "#test-utils/raw-db.ts";
 

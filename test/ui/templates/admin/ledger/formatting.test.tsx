@@ -9,14 +9,14 @@ import {
   REVENUE,
 } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
-import { account } from "#shared/ledger/account.ts";
-import type { AccountRef } from "#shared/ledger/types.ts";
 import {
   humanAmount,
   humanDescription,
   shownFigure,
   transferEventLabel,
-} from "#templates/admin/ledger/formatting.tsx";
+} from "#features/ledger/formatting.tsx";
+import { account } from "#shared/ledger/account.ts";
+import type { AccountRef } from "#shared/ledger/types.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 
 import { transfer } from "./helpers.ts";

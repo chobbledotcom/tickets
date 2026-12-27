@@ -9,14 +9,14 @@
  */
 
 import type { OrderSummary } from "#db/attendees/balance.ts";
+import {
+  type AccountLedgerData,
+  AccountStatementSection,
+} from "#features/ledger/statement.tsx";
 import type { AttendeeStatus } from "#features/statuses/db.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
-import {
-  type AccountLedgerData,
-  AccountStatementSection,
-} from "#templates/admin/ledger/statement.tsx";
 import { LabelledAmount } from "#templates/components/labelled-amount.tsx";
 import { PageRegions } from "#templates/components/page-structure.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";

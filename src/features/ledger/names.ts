@@ -10,10 +10,7 @@ import { tables } from "#db/select/tables.ts";
 import { attendeeAndListingParts } from "#features/admin/actions.ts";
 import { unique } from "#fp";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
-import {
-  type LedgerNames,
-  ledgerNameOrNull,
-} from "#templates/admin/ledger.tsx";
+import { type LedgerNames, ledgerNameOrNull } from "./templates.tsx";
 
 export const hasLedgerName = (
   type: RowAccountType,

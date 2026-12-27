@@ -12,14 +12,14 @@ import {
   WRITEOFF_TYPE,
 } from "#accounting/accounts.ts";
 import { MANUAL_ATTENDEE_PAYMENT } from "#accounting/manual-entries.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import { account } from "#shared/ledger/account.ts";
-import { statementFor } from "#shared/ledger/project.ts";
-import { statementBalanceKey } from "#templates/admin/ledger/formatting.tsx";
+import { statementBalanceKey } from "#features/ledger/formatting.tsx";
 import {
   AccountStatementSection,
   adminAccountStatementPage,
-} from "#templates/admin/ledger/statement.tsx";
+} from "#features/ledger/statement.tsx";
+import { formatCurrency } from "#shared/currency.ts";
+import { account } from "#shared/ledger/account.ts";
+import { statementFor } from "#shared/ledger/project.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

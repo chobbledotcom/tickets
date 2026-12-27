@@ -5,7 +5,7 @@
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
-import { readableMemo } from "#features/admin/ledger/statements.ts";
+import { readableMemo } from "#features/ledger/statements.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 
 describe("readableMemo", () => {

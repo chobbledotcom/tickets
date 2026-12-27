@@ -6,12 +6,12 @@ import {
   MANUAL_ATTENDEE_PAYMENT,
   MANUAL_ATTENDEE_WRITEOFF,
 } from "#accounting/manual-entries.ts";
-import { FormParams } from "#shared/form-data.ts";
 import {
   defineLedgerEntryAddForm,
   type LedgerEntryAddOption,
   ledgerEntryForm,
-} from "#templates/admin/ledger/entry-form.ts";
+} from "#features/ledger/entry-form.ts";
+import { FormParams } from "#shared/form-data.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
 
