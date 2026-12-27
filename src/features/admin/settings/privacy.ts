@@ -47,17 +47,15 @@ import {
 } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import { createAuthedFormRoute, formHandlerAt } from "#shared/app-forms.ts";
+import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isContactChannel } from "#shared/contact-channel.ts";
+import { getPrivacyOrphansForm, PURGE_ACTION } from "#shared/forms/privacy.ts";
 import {
   getPrivacyEraseForm,
   PRIVACY_ERASE_FORM_ID,
 } from "#shared/forms/privacy-erase.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
-import {
-  isOrphanRetentionValue,
-  orphanRetentionCutoffIso,
-} from "#shared/orphan-retention.ts";
+import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import {
   REFUND_CHECK,
   REFUND_OWNER_CHOICES,
@@ -280,15 +278,14 @@ const privacyRedirect = (message: string, ok: boolean): Response =>
  * The "Delete now" button additionally purges matching records immediately.
  * The "Save" button only stores the settings.
  */
-const handleOrphansPost = formHandlerAt("/admin/privacy/orphans")(
-  async ({ form }) => {
-    const retention = form.getString("retention");
-    if (!isOrphanRetentionValue(retention)) {
-      return privacyRedirect(t("privacy.orphans.error_retention"), false);
-    }
-    await settings.update.orphanPolicy(retention, form.has("autoPurge"));
+const handleOrphansPost = createAuthedFormRoute({
+  auth: formPolicyAt("/admin/privacy/orphans"),
+  form: getPrivacyOrphansForm,
+  onInvalid: ({ error }) => privacyRedirect(error, false),
+  onValid: async ({ values: { action, autoPurge, retention } }) => {
+    await settings.update.orphanPolicy(retention, autoPurge);
 
-    if (form.getString("action") === "purge") {
+    if (action === PURGE_ACTION) {
       const deleted = await purgeOrphanedAttendees(
         orphanRetentionCutoffIso(retention, nowMs()),
       );
@@ -300,7 +297,10 @@ const handleOrphansPost = formHandlerAt("/admin/privacy/orphans")(
     }
     return privacyRedirect(t("privacy.orphans.flash_saved"), true);
   },
-);
+  // Any submitted value marks the box, even an empty string.
+  preprocessForm: (form) =>
+    form.set("autoPurge", String(form.has("autoPurge"))),
+});
 
 /**
  * POST /admin/privacy/erase — delete one contact's recognition record, found
