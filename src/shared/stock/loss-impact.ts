@@ -8,6 +8,7 @@ import { lazyRef, partition, requiredMapValue, sumByKey, sumOf } from "#fp";
 import { addDays } from "#shared/dates.ts";
 import { firstOf } from "#shared/required-value.ts";
 import type { StockHold } from "#shared/stock/holds.ts";
+import type { ActiveAllocationStatus } from "#shared/stock/machines.ts";
 import {
   type TrackingMode,
   UNIT_QUANTITY,
@@ -25,7 +26,7 @@ export type LossAllocationRow = {
   readonly id: number;
   readonly lastDay: DateString | null;
   readonly quantity: number;
-  readonly status: "reserved" | "checked_out";
+  readonly status: ActiveAllocationStatus;
 };
 
 export type LossHold = Pick<
@@ -65,21 +66,25 @@ type DemandInterval = Pick<
 >;
 type DayDelta = { readonly day: DateString; readonly delta: number };
 
-const sumDeltas = sumByKey(
+export const sumDeltas = sumByKey(
   (entry: DayDelta) => entry.day,
   (entry) => entry.delta,
 );
-const maxDay = (a: DateString, b: DateString): DateString => (a > b ? a : b);
+export const maxDay = (a: DateString, b: DateString): DateString =>
+  a > b ? a : b;
 const byId = (a: { id: number }, b: { id: number }) => a.id - b.id;
 
 /** True for a reserved allocation whose booked window ended before `today`. */
-const isPastUnresolvedReservation = (
+export const isPastUnresolvedReservation = (
   row: Pick<LossAllocationRow, "lastDay" | "status">,
   today: DateString,
 ): boolean =>
   row.status === "reserved" && row.lastDay !== null && row.lastDay < today;
 
-const allocationSpan = (row: LossAllocationRow, today: DateString): Span => {
+export const allocationSpan = (
+  row: LossAllocationRow,
+  today: DateString,
+): Span => {
   if (row.firstDay === null || row.lastDay === null) {
     return { firstDay: null, lastDay: null, quantity: row.quantity };
   }
@@ -92,7 +97,24 @@ const allocationSpan = (row: LossAllocationRow, today: DateString): Span => {
   };
 };
 
-const spanDeltas = (span: Span): DayDelta[] => {
+/** Clamp an open hold onto inclusive dates starting from `today`. */
+export const liveHoldSpan = (
+  hold: Pick<StockHold, "firstDay" | "lastDay" | "quantity">,
+  today: DateString,
+): {
+  readonly firstDay: DateString;
+  readonly lastDay: DateString;
+  readonly quantity: number;
+} | null =>
+  hold.lastDay < today
+    ? null
+    : {
+        firstDay: maxDay(hold.firstDay, today),
+        lastDay: hold.lastDay,
+        quantity: hold.quantity,
+      };
+
+export const spanDeltas = (span: Span): DayDelta[] => {
   if (span.firstDay === null) return [];
   const start = { day: span.firstDay, delta: span.quantity };
   // Adding a day to 9999-12-31 overflows YYYY-MM-DD and breaks text sorting.
@@ -211,16 +233,10 @@ export const analyzeLossImpact = (input: {
     item,
     span: allocationSpan(item, today),
   }));
-  const holdEntries = input.holds
-    .filter((item) => item.lastDay >= today)
-    .map((item) => ({
-      item,
-      span: {
-        firstDay: maxDay(item.firstDay, today),
-        lastDay: item.lastDay,
-        quantity: item.quantity,
-      },
-    }));
+  const holdEntries = input.holds.flatMap((hold) => {
+    const span = liveHoldSpan(hold, today);
+    return span ? [{ item: hold, span }] : [];
+  });
   const allSpans = [
     ...holdEntries.map((entry) => entry.span),
     ...orderEntries.map((entry) => entry.span),

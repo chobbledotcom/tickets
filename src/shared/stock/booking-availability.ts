@@ -23,11 +23,17 @@ import { STOCK_ALLOCATION_MACHINE } from "#shared/stock/machines.ts";
 import {
   MAX_STOCK_QUANTITY,
   MAX_STOCK_SKU_LENGTH,
+  PositiveWholeNumber,
 } from "#shared/stock/primitives.ts";
 import {
+  HandoverActionSchema,
+  type HandoverTarget,
+  handoverTargetList,
+  hasReturnDestinations,
   ReservationReviewKey,
   ReturnDestination,
 } from "#shared/stock/reservation-wire.ts";
+import { RevisionSchema } from "#shared/stock/revision.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import {
   type DateString,
@@ -84,6 +90,13 @@ const handoverFields = {
   itemRevision: PositiveIntSchema,
 };
 
+const BulkHandoverTarget = v.strictObject({
+  destination: v.optional(ReturnDestination),
+  itemRevision: RevisionSchema,
+  reservationId: PositiveWholeNumber,
+  revision: RevisionSchema,
+});
+
 const actionForm = <Action extends string, Fields extends v.ObjectEntries>(
   action: Action,
   fields: Fields,
@@ -117,6 +130,19 @@ export const ReservationForm = v.pipe(
         ReturnDestination,
       ),
     }),
+    v.pipe(
+      actionForm("bulk_handover", {
+        ...bookingFields,
+        event: HandoverActionSchema,
+        targets: v.pipe(
+          v.string(),
+          v.transform(parseJsonOrNull),
+          handoverTargetList(BulkHandoverTarget),
+          v.transform((rows): HandoverTarget[] => rows),
+        ),
+      }),
+      v.check(({ event, targets }) => hasReturnDestinations(event, targets)),
+    ),
   ]),
   v.transform(({ csrfToken: _, ...command }) =>
     "holdId" in command
@@ -130,6 +156,7 @@ type FormCommand<Action extends string> = Extract<
 >;
 export type ReservationCommand = FormCommand<"reserve" | "cancel">;
 export type HandoverCommand = FormCommand<"check_out" | "return">;
+export type BulkHandoverCommand = FormCommand<"bulk_handover">;
 export type LossCommand = FormCommand<"reviewLoss" | "mark_lost">;
 
 const ViewFields = v.object({

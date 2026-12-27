@@ -11,6 +11,7 @@ import {
   type BookingAvailability,
   stockView,
 } from "#shared/stock/booking-availability.ts";
+import type { HandoverView } from "#shared/stock/handover.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { StockBookingSection } from "#templates/admin/attendee-detail.tsx";
@@ -25,6 +26,7 @@ import {
   bookingChoices,
 } from "#templates/admin/stock/booking-choices.tsx";
 import { itemColumns } from "#templates/admin/stock/booking-columns.ts";
+import { HandoverSummary } from "#templates/admin/stock/handover.tsx";
 import { packingList } from "#templates/admin/stock/packing-list.tsx";
 import {
   StockQuantity,
@@ -268,16 +270,22 @@ const chooser = (path: string, booking: BookingStock) =>
   );
 
 export const AttendeeStockPanel = ({
+  attendeeId,
   availability,
+  blockerNames,
   bookings,
   error,
+  handover,
   stockPath,
   focus,
 }: {
+  attendeeId: number;
   availability: BookingAvailability;
+  blockerNames: ReadonlyMap<number, string>;
   bookings: readonly BookingStock[];
   error: string | undefined;
   focus: boolean;
+  handover: HandoverView;
   stockPath: string;
 }): JSX.Element => (
   <div class="record-sheet-document stock-work">
@@ -291,18 +299,25 @@ export const AttendeeStockPanel = ({
       {bookings.length === 0 ? (
         <p>{t("stock.booking.none")}</p>
       ) : (
-        bookings.map((booking) =>
-          bookingWork(
-            stockPath,
-            booking,
-            availability.kind === "results" &&
-              availability.bookingId === booking.bookingId
-              ? availability
-              : null,
-            focus,
-            error,
-          ),
-        )
+        <>
+          <HandoverSummary
+            blockerNames={blockerNames}
+            currentAttendeeId={attendeeId}
+            handover={handover}
+          />
+          {bookings.map((booking) =>
+            bookingWork(
+              stockPath,
+              booking,
+              availability.kind === "results" &&
+                availability.bookingId === booking.bookingId
+                ? availability
+                : null,
+              focus,
+              error,
+            ),
+          )}
+        </>
       )}
     </Panel>
   </div>

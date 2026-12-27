@@ -8,7 +8,10 @@ import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { NeededItem, NeededPool } from "#shared/stock/kit-counts.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { reservationActions } from "#templates/admin/stock/booking-actions.tsx";
+import {
+  bulkHandoverActions,
+  reservationActions,
+} from "#templates/admin/stock/booking-actions.tsx";
 import type { AvailabilityResults } from "#templates/admin/stock/booking-choices.tsx";
 import { stockCountColumn } from "#templates/admin/stock/shared.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
@@ -141,21 +144,40 @@ const freeColumn = quantityColumn<Line>(
   ({ choice }) => choice && <span class="packing-free">{choice.free}</span>,
 );
 
-const progress = (booking: BookingStock, missing: number) => {
-  const { needs, reservations } = booking;
-  if (needs.kind === "broken")
-    return <ErrorNote>{t("stock.booking.broken")}</ErrorNote>;
+const progress = (
+  booking: BookingStock,
+  missing: number,
+  path: string,
+  view: string,
+) => {
+  const { handover, needs, overdue, reservations } = booking;
+  const overdueNote = overdue && (
+    <p class="danger-text">{t("stock.handover.overdue")}</p>
+  );
+  if (needs.kind === "broken") {
+    return (
+      <>
+        {overdueNote}
+        <ErrorNote>{t("stock.booking.broken")}</ErrorNote>
+      </>
+    );
+  }
   const reserved = sumOf(reservedCount)(reservations);
   const out = sumOf(outCount)(reservations);
   const summary = () => {
     if (missing) return `${t("stock.booking.gap")}: ${missing}`;
-    if (!needs.items.length && !needs.pools.length)
+    if (!needs.items.length && !needs.pools.length && !reservations.length)
       return t("stock.booking.none");
-    if (!out) return t("stock.booking.complete");
+    if (!out) {
+      return handover.blockers.length
+        ? t("stock.handover.blocked")
+        : t("stock.booking.complete");
+    }
     return t(reserved ? "stock.booking.partial" : "stock.booking.out");
   };
   return (
     <div class="packing-progress">
+      {overdueNote}
       <strong>{summary()}</strong>
       {reservations.length > 0 && (
         <span>
@@ -163,6 +185,7 @@ const progress = (booking: BookingStock, missing: number) => {
           {t("stock.item_status.checked_out")}: {out}
         </span>
       )}
+      {bulkHandoverActions(path, view, booking)}
     </div>
   );
 };
@@ -221,7 +244,7 @@ export const packingList = (
   const extras = groups.get(undefined);
   return (
     <>
-      {progress(booking, missing)}
+      {progress(booking, missing, path, view)}
       {!target && notice?.content}
       {main && table(main)}
       {pools.map((pool) => {

@@ -132,6 +132,21 @@ const command = {
   method: "POST",
 } as const;
 
+export const MAX_HANDOVER_TARGETS = 100;
+export const HandoverActionSchema = v.picklist(["check_out", "return"]);
+type HandoverAction = v.InferOutput<typeof HandoverActionSchema>;
+
+export const hasReturnDestinations = (
+  action: HandoverAction,
+  targets: readonly { readonly destination?: unknown }[],
+) =>
+  targets.every(
+    (row) => (row.destination !== undefined) === (action === "return"),
+  );
+
+export const handoverTargetList = <Item extends v.GenericSchema>(item: Item) =>
+  v.pipe(v.array(item), v.nonEmpty(), v.maxLength(MAX_HANDOVER_TARGETS));
+
 export const reservationApi = {
   cancelReservation: {
     ...command,
@@ -144,14 +159,11 @@ export const reservationApi = {
     bodySchema: v.pipe(
       v.strictObject({
         ...owner,
-        action: v.picklist(["check_out", "return"]),
-        targets: v.pipe(v.array(target), v.nonEmpty(), v.maxLength(100)),
+        action: HandoverActionSchema,
+        targets: handoverTargetList(target),
       }),
       v.check(
-        ({ action, targets }) =>
-          targets.every(
-            (row) => (row.destination !== undefined) === (action === "return"),
-          ),
+        ({ action, targets }) => hasReturnDestinations(action, targets),
         "Supply a destination for each return and none for checkout.",
       ),
     ),

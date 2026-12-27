@@ -3,15 +3,19 @@ import type { BookingStock } from "#db/stock/booking-stock.ts";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
+  BulkHandoverCommand,
   HandoverCommand,
   LossCommand,
   ReservationCommand,
 } from "#shared/stock/booking-availability.ts";
+import { MAX_HANDOVER_TARGETS } from "#shared/stock/reservation-wire.ts";
 import { StockViewForm } from "#templates/admin/attendee-transfer.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 
 type FixedFields =
+  | (Omit<BulkHandoverCommand, "targets"> & { readonly targets: string })
   | Omit<HandoverCommand, "destination">
   | Extract<LossCommand, { action: "reviewLoss" }>
   | Extract<ReservationCommand, { action: "cancel" }>
@@ -46,6 +50,74 @@ const returnBin = (bins: BookingStock["returnBins"]) => {
         ))}
       </select>
     </label>
+  );
+};
+
+export const bulkHandoverActions = (
+  path: string,
+  view: string,
+  booking: BookingStock,
+) => {
+  if (isReadOnly()) return null;
+  const reserved = booking.reservations.filter(
+    (row) => row.status === "reserved",
+  );
+  const out = booking.reservations.filter(
+    (row) => row.status === "checked_out",
+  );
+  const canCheckOutAll =
+    booking.handover.blockers.length === 0 &&
+    reserved.length >= 2 &&
+    reserved.length <= MAX_HANDOVER_TARGETS;
+  const canReturnAll =
+    out.length >= 2 &&
+    out.length <= MAX_HANDOVER_TARGETS &&
+    out.every((row) => row.trackingMode === "bulk");
+  if (!canCheckOutAll && !canReturnAll) return null;
+  const form = (
+    event: BulkHandoverCommand["event"],
+    targets: BulkHandoverCommand["targets"],
+    icon: "arrow-right" | "arrow-left",
+    label: string,
+  ) =>
+    reservationForm(
+      path,
+      view,
+      {
+        action: "bulk_handover",
+        bookingId: booking.bookingId,
+        event,
+        targets: JSON.stringify(targets),
+      },
+      <SubmitButton class="btn outline" icon={icon}>
+        {label}
+      </SubmitButton>,
+    );
+  const targetBase = (row: BookingStock["reservations"][number]) => ({
+    itemRevision: row.itemRevision,
+    reservationId: row.id,
+    revision: row.revision,
+  });
+  return (
+    <div class="packing-bulk">
+      {canCheckOutAll &&
+        form(
+          "check_out",
+          reserved.map(targetBase),
+          "arrow-right",
+          t("stock.custody.checkout_all", { count: String(reserved.length) }),
+        )}
+      {canReturnAll &&
+        form(
+          "return",
+          out.map((row) => ({
+            ...targetBase(row),
+            destination: [row.locationId, row.locationPath] as [number, string],
+          })),
+          "arrow-left",
+          t("stock.custody.return_all", { count: String(out.length) }),
+        )}
+    </div>
   );
 };
 
