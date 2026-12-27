@@ -30,6 +30,7 @@ import type { DeclaredRow, TableName } from "#db/select/tables.ts";
 import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
 import type { AttributeScope } from "#features/attributes/target.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
+import type { InvoiceStatus } from "#features/invoices/status.ts";
 import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
 import { REVIEW_FIELDS } from "#features/reviews/fields.ts";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
@@ -38,7 +39,6 @@ import type {
   SubscriptionStatus,
 } from "#features/subscriptions/plan.ts";
 import { decryptImageFilename } from "#shared/images/broken.ts";
-import type { InvoiceStatus } from "#shared/invoices/status.ts";
 import type { ItemLinkType } from "#shared/item-links/target.ts";
 import type {
   CalcKind,

@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { InvoiceSummary } from "#db/invoices.ts";
+import type { InvoiceSummary } from "#features/invoices/db.ts";
 import {
   BookingStatusBadges,
   InactiveNote,

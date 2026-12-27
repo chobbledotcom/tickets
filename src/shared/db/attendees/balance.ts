@@ -33,7 +33,6 @@ import {
   projectPageRows,
   readPart,
 } from "#db/fill-together.ts";
-import { markOpenInvoicesPaidStatement } from "#db/invoices.ts";
 import { type Condition, equal, inQuery } from "#db/select/expression.ts";
 import { from, tableNode } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
@@ -45,6 +44,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
+import { markOpenInvoicesPaidStatement } from "#features/invoices/db.ts";
 import { requirePaidDefaultStatus } from "#features/statuses/db.ts";
 import { mapNotNullish, mapParallel, requiredMapValue, sumOf } from "#fp";
 import { formatCurrency } from "#shared/currency.ts";

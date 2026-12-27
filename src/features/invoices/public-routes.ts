@@ -1,13 +1,13 @@
 /** Public invoice share page: GET /invoice/:token. */
 
-import { getSharedInvoiceOrNull } from "#db/invoices.ts";
+import { applyNoindex } from "#features/public/types.ts";
 import { notFoundResponse, publicPageResponse } from "#features/response.ts";
 import type { PathMethodRoute } from "#features/types.ts";
 import { signBalanceToken } from "#shared/balance-link.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { openInvoiceBody } from "#shared/invoices/seal.ts";
-import { invoiceSharePage } from "#templates/public/invoice.tsx";
-import { applyNoindex } from "./types.ts";
+import { getSharedInvoiceOrNull } from "./db.ts";
+import { invoiceSharePage } from "./public-templates.tsx";
+import { openInvoiceBody } from "./seal.ts";
 
 const SHARE_PREFIX = "/invoice/";
 

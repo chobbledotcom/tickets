@@ -26,10 +26,6 @@ import {
   pageRows,
 } from "#db/fill-together.ts";
 import {
-  attendeeInvoicesStatement,
-  type InvoiceSummary,
-} from "#db/invoices.ts";
-import {
   customerPaymentRowsPart,
   openCustomerReferences,
   type RefundPaymentReferenceSet,
@@ -44,6 +40,10 @@ import {
   sqlLiteral,
   typedSql,
 } from "#db/sql.ts";
+import {
+  attendeeInvoicesStatement,
+  type InvoiceSummary,
+} from "#features/invoices/db.ts";
 import { sumOf } from "#fp";
 import type { Attendee } from "#types";
 

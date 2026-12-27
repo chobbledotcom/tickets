@@ -15,11 +15,11 @@ import {
 import { readPage } from "#db/fill-together.ts";
 import type { PageCtx } from "#features/admin/entity-pages.ts";
 import { accountLedgerPart } from "#features/admin/ledger/statements.ts";
+import { invoiceCreatePath } from "#features/invoices/attendee-link.ts";
 import { signBalanceToken } from "#shared/balance-link.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
 import { computeReservationDeposit } from "#shared/reservation-amount.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { invoiceCreatePath } from "./attendee-invoice-link.ts";
 import {
   attendeeBannerPart,
   type CustomerRecord,

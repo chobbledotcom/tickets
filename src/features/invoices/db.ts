@@ -31,8 +31,8 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
-import { invoiceBodyKey } from "#shared/invoices/seal.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { invoiceBodyKey } from "./seal.ts";
 
 /** A stored invoice row. The body is sealed under the share token's derived
  * key, and the share token under the owner public key. */

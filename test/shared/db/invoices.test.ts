@@ -7,15 +7,15 @@ import { importAesKeyBytes } from "#crypto/aes-gcm.ts";
 import { decryptWithKey } from "#crypto/encryption.ts";
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 import { fromBase64Url, generateSecureToken } from "#crypto/utils.ts";
+import { records } from "#db/record-table.ts";
 import {
   cancelInvoice,
   createInvoiceOrNull,
   getInvoices,
   getSharedInvoiceOrNull,
   nextInvoiceNumber,
-} from "#db/invoices.ts";
-import { records } from "#db/record-table.ts";
-import { openInvoiceBody } from "#shared/invoices/seal.ts";
+} from "#features/invoices/db.ts";
+import { openInvoiceBody } from "#features/invoices/seal.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
