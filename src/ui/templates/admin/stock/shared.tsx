@@ -32,6 +32,7 @@ import {
 import {
   quantityColumn,
   translatedTableColumn,
+  translatedTableHeader,
 } from "#templates/components/translated-table-column.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
 
@@ -208,8 +209,13 @@ export const StockQuantity = ({
 export const stockCountColumn = <Key extends string>(
   label: string,
   key: Key,
+  tooltipKey?: string,
 ): TableColumn<Readonly<Record<Key, number>>> =>
-  quantityColumn(label, (row) => row[key]);
+  quantityColumn(
+    label,
+    (row) => row[key],
+    tooltipKey ? { headerTitle: translatedTableHeader(tooltipKey) } : undefined,
+  );
 
 /** A column that shows the catalog word for one field of a row. `stem` is the
  *  catalog key before the word. */

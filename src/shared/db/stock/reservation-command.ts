@@ -104,7 +104,7 @@ const liveBooking = (attendeeId: number, id: number) =>
     }));
 
 const allocations = tables.stock_allocations;
-const reservationFields = [
+export const reservationFields = [
   "id",
   "listingAttendeeId",
   "stockItemId",
@@ -115,7 +115,7 @@ const reservationFields = [
   "status",
 ] as const;
 
-const forCustomer =
+export const forCustomer =
   (attendeeId: number) =>
   ({ listingAttendee }: { listingAttendee: Node<"listing_attendees"> }) =>
     equal(listingAttendee.attendeeId, attendeeId);
@@ -331,6 +331,15 @@ const reserve = async (tx: TxScope, attendeeId: number, command: Reserve) => {
 
 type Cancel = Extract<ReservationCommand, { action: "cancel" }>;
 
+export const bookingClaims = (
+  attendeeId: number,
+  bookingId: number,
+  id: number | readonly number[],
+) =>
+  from(allocations, { listingAttendee: {}, stockItem: {} })
+    .where({ id, listingAttendeeId: bookingId })
+    .where(forCustomer(attendeeId));
+
 export const planClaims = async <
   Fields extends Selection,
   T extends Pick<Cancel, "reservationId" | "revision">,
@@ -343,9 +352,7 @@ export const planClaims = async <
   details: (row: Node<"stock_allocations", { stockItem: object }>) => Fields,
 ) => {
   const ids = targets.map((target) => target.reservationId);
-  const read = from(allocations, { listingAttendee: {}, stockItem: {} })
-    .where({ id: ids, listingAttendeeId: bookingId })
-    .where(forCustomer(attendeeId))
+  const read = bookingClaims(attendeeId, bookingId, ids)
     .where((row) => action !== "check_out" || canCheckOut(row, ids))
     .select((row) => ({
       ...details(row),

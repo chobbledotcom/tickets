@@ -132,6 +132,7 @@ describe("runRecalculatePost", () => {
       info: undefined,
       result: undefined,
       success: "Recalculated.",
+      warning: undefined,
     });
   });
 });

@@ -6,6 +6,9 @@ import type { FormParams } from "#shared/form-data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { integerAtLeast, parseSignedInt } from "#shared/validation/number.ts";
 
+/** A whole number of at least 0, used for counts and supplies. */
+export const NonNegativeWholeNumber = integerAtLeast(0);
+
 /** A whole number of at least 1, used for ids and link quantities. */
 export const PositiveWholeNumber = integerAtLeast(1);
 

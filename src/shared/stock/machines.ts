@@ -146,23 +146,25 @@ export const STOCK_ITEM_MACHINE = statusMachine({
   what: "stock item",
 });
 
-/** Only cancelled or returned reservations can leave with the item or booking. */
+/** Only cancelled, returned or lost reservations can leave with the item or booking. */
 export const STOCK_ALLOCATION_MACHINE = statusMachine({
   atlasId: "stock_allocations",
-  eventIds: ["check_out", "return", "cancel"],
+  eventIds: ["check_out", "return", "mark_lost", "cancel"],
   facts: { deletable: false },
   moves: {
     cancelled: {},
-    checked_out: { return: "returned" },
+    checked_out: { mark_lost: "lost", return: "returned" },
+    lost: {},
     reserved: { cancel: "cancelled", check_out: "checked_out" },
     returned: {},
   },
   start: "reserved",
   statusFacts: {
     cancelled: { deletable: true },
+    lost: { deletable: true },
     returned: { deletable: true },
   },
-  statusIds: ["reserved", "checked_out", "returned", "cancelled"],
+  statusIds: ["reserved", "checked_out", "returned", "cancelled", "lost"],
   what: "stock allocation",
 });
 /* jscpd:ignore-end */

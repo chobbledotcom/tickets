@@ -30,6 +30,7 @@ import {
 } from "#shared/stock/machines.ts";
 import {
   IdempotencyKeySchema,
+  NonNegativeWholeNumber,
   PositiveWholeNumber,
   SkippedAccessoryReasonSchema,
   StockLabelPresetIdSchema,
@@ -40,7 +41,6 @@ import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { NonEmptyTextSchema, stringFields } from "#shared/validation/string.ts";
 
-const NonNegativeWholeNumber = integerAtLeast(0);
 const SignedWholeNumber = integerAtLeast(Number.MIN_SAFE_INTEGER);
 
 /** Wire shape of one measured aggregate total. */

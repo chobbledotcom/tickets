@@ -78,6 +78,30 @@ describe("typed table rendering", () => {
     );
   });
 
+  it("applies universal column alignment and header tooltips", () => {
+    const table = defineTable<{ count: number; total: number }>([
+      {
+        align: "center",
+        cell: (row) => row.count,
+        header: "Out",
+        headerTitle: "Checked out",
+      },
+      {
+        align: "right",
+        cell: (row) => row.total,
+        header: "Req",
+        headerTitle: () => "Quantity needed",
+      },
+    ]);
+    const html = String(renderTable(table, [{ count: 2, total: 5 }]));
+    expectIncludesAll(html, [
+      '<th class="col-align-center" title="Checked out">Out</th>',
+      '<th class="col-align-right" title="Quantity needed">Req</th>',
+      '<td class="col-align-center">2</td>',
+      '<td class="col-align-right">5</td>',
+    ]);
+  });
+
   it("hides default-order columns named in hiddenKeys", () => {
     const table = defineKeyedTable<{ hidden: string; shown: string }>([
       { cell: (row) => row.shown, header: "Shown", key: "shown" },

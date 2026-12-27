@@ -217,6 +217,24 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
     );
     await plant(4, "2099-02-01", "2099-02-01", 13);
     await expectAnomalies(4);
+    await execute(
+      sql`UPDATE stock_allocations SET status = 'lost', quantity = 3 WHERE id = 4`,
+    );
+    await execute(
+      sql`UPDATE stock_items SET quantity = 9 WHERE id = ${item.id}`,
+    );
+    await plant(5, "2099-02-01", "2099-02-01", 12);
+    await expectAnomalies();
+    await execute(sql`UPDATE stock_allocations SET quantity = 13 WHERE id = 5`);
+    await expectAnomalies(5);
+    await execute(sql`UPDATE stock_allocations SET quantity = 10 WHERE id = 5`);
+    await plant(6, "2099-02-01", "2099-02-01", 2);
+    await execute(
+      sql`UPDATE stock_allocations SET status = 'checked_out' WHERE id = 6`,
+    );
+    await expectAnomalies();
+    await execute(sql`UPDATE stock_allocations SET quantity = 10 WHERE id = 6`);
+    await expectAnomalies(5, 6);
   });
 
   it("reports every impossible warehouse state and passes clean warehouse rows", async () => {

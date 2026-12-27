@@ -362,7 +362,8 @@ statusMachineSuite({
 statusMachineSuite({
   buttons: {
     cancelled: [],
-    checked_out: ["return"],
+    checked_out: ["return", "mark_lost"],
+    lost: [],
     reserved: ["check_out", "cancel"],
     returned: [],
   },
@@ -370,13 +371,15 @@ statusMachineSuite({
   events: STOCK_ALLOCATION_MACHINE.events,
   expectedMoves: {
     cancelled: {},
-    checked_out: { return: "returned" },
+    checked_out: { mark_lost: "lost", return: "returned" },
+    lost: {},
     reserved: { cancel: "cancelled", check_out: "checked_out" },
     returned: {},
   },
   facts: {
     cancelled: [true],
     checked_out: [false],
+    lost: [true],
     reserved: [false],
     returned: [true],
   },
@@ -387,7 +390,7 @@ statusMachineSuite({
   nodes: STOCK_ALLOCATION_MACHINE.nodes,
   permitted: ["reserved", "cancel", "cancelled"],
   reachable: (from, all) =>
-    from === "reserved" ? all : ["checked_out", "returned"],
+    from === "reserved" ? all : ["checked_out", "returned", "lost"],
   refusedAtEnd: "cancel",
   unknownEvent: "check_in",
 });

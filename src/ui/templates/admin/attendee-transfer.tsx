@@ -2,12 +2,13 @@
 import type * as v from "valibot";
 import type { ReservationReview } from "#db/stock/reservation-command.ts";
 import { t } from "#i18n";
+import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { requireValue } from "#shared/required-value.ts";
 import type { ReservationForm } from "#shared/stock/booking-availability.ts";
 import type { StockHold } from "#shared/stock/holds.ts";
-import { SubmitButton } from "#templates/components/actions.tsx";
+import { type IconName, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
 
@@ -49,6 +50,47 @@ export const transferInputs = ({
 export const stockViewField = (view: string) =>
   view ? <input name="view" type="hidden" value={view} /> : null;
 
+export const StockViewForm = ({
+  children,
+  path,
+  view,
+}: {
+  readonly children: Child;
+  readonly path: string;
+  readonly view: string;
+}) => (
+  <AdminPostForm action={path} layout="inline">
+    {stockViewField(view)}
+    {children}
+  </AdminPostForm>
+);
+
+export const ReviewConfirmForm = ({
+  back,
+  buttonClass,
+  children,
+  icon,
+  label,
+  path,
+  view,
+}: {
+  readonly back: string;
+  readonly buttonClass?: string | undefined;
+  readonly children: Child;
+  readonly icon: IconName;
+  readonly label: string;
+  readonly path: string;
+  readonly view: string;
+}) => (
+  <StockViewForm path={path} view={view}>
+    {children}
+    <SubmitButton {...(buttonClass ? { class: buttonClass } : {})} icon={icon}>
+      {label}
+    </SubmitButton>
+    <a href={back}>{t("common.cancel")}</a>
+  </StockViewForm>
+);
+
 export const transferReview = (
   { path, back, view }: { path: string; back: string; view: string },
   customer: string,
@@ -88,19 +130,20 @@ export const transferReview = (
       <p>
         <strong>{t("stock.transfer.warning")}</strong>
       </p>
-      <AdminPostForm action={path} layout="inline">
+      <ReviewConfirmForm
+        back={back}
+        icon="arrow-right"
+        label={t("stock.transfer.confirm")}
+        path={path}
+        view={view}
+      >
         {transferInputs(command)}
-        {stockViewField(view)}
         <input name="action" type="hidden" value="transfer" />
         <input name="reviewKey" type="hidden" value={reviewKey} />
         {command.includeKit && (
           <input name="includeKit" type="hidden" value="1" />
         )}
-        <SubmitButton icon="arrow-right">
-          {t("stock.transfer.confirm")}
-        </SubmitButton>
-        <a href={back}>{t("common.cancel")}</a>
-      </AdminPostForm>
+      </ReviewConfirmForm>
     </Panel>
   );
 };

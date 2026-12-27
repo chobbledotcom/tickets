@@ -110,9 +110,17 @@ const itemColumns: TableColumn<Line>[] = [
       )}
     </>
   )),
-  stockCountColumn("stock.booking.quantity", "needed"),
+  stockCountColumn(
+    "stock.booking.needed_short",
+    "needed",
+    "stock.booking.quantity",
+  ),
   stockCountColumn("stock.item_status.reserved", "reserved"),
-  stockCountColumn("stock.item_status.checked_out", "out"),
+  stockCountColumn(
+    "stock.booking.out_short",
+    "out",
+    "stock.item_status.checked_out",
+  ),
 ];
 
 const gapColumn = quantityColumn<Line>(

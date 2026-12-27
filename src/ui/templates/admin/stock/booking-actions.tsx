@@ -5,14 +5,15 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type {
   HandoverCommand,
+  LossCommand,
   ReservationCommand,
 } from "#shared/stock/booking-availability.ts";
-import { stockViewField } from "#templates/admin/attendee-transfer.tsx";
+import { StockViewForm } from "#templates/admin/attendee-transfer.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
-import { AdminPostForm } from "#templates/components/admin-form.tsx";
 
 type FixedFields =
   | Omit<HandoverCommand, "destination">
+  | Extract<LossCommand, { action: "reviewLoss" }>
   | Extract<ReservationCommand, { action: "cancel" }>
   | Omit<
       Extract<ReservationCommand, { action: "reserve" }>,
@@ -25,13 +26,12 @@ export const reservationForm = (
   command: FixedFields,
   controls: Child,
 ) => (
-  <AdminPostForm action={path} layout="inline">
-    {stockViewField(view)}
+  <StockViewForm path={path} view={view}>
     {hiddenInputs(
       Object.entries(command).map(([key, value]) => [key, String(value)]),
     )}
     {controls}
-  </AdminPostForm>
+  </StockViewForm>
 );
 
 const returnBin = (bins: BookingStock["returnBins"]) => {
@@ -75,20 +75,34 @@ export const reservationActions = (
           ["destination", JSON.stringify([locationId, locationPath])],
         ])
       : returnBin(returnBins);
-    if (!destination) return t("stock.booking.no_bins");
-    return handover(
-      "return",
+    const markLost = reservationForm(
+      path,
+      view,
+      { ...claim, action: "reviewLoss" },
+      <SubmitButton class="link-button" icon="alert-triangle">
+        {t("stock.loss.action")}
+      </SubmitButton>,
+    );
+    return (
       <>
-        {destination}
-        <SubmitButton icon="arrow-left">
-          {bulk
-            ? t("stock.booking.return_batch", {
-                bin: locationPath,
-                count: String(quantity),
-              })
-            : t("stock.booking.return")}
-        </SubmitButton>
-      </>,
+        {destination
+          ? handover(
+              "return",
+              <>
+                {destination}
+                <SubmitButton icon="arrow-left">
+                  {bulk
+                    ? t("stock.booking.return_batch", {
+                        bin: locationPath,
+                        count: String(quantity),
+                      })
+                    : t("stock.booking.return")}
+                </SubmitButton>
+              </>,
+            )
+          : t("stock.booking.no_bins")}{" "}
+        {markLost}
+      </>
     );
   }
   const cancel = reservationForm(

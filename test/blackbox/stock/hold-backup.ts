@@ -38,11 +38,14 @@ import { rawDbClient, runWrite, runWriteBatch } from "#test-utils/raw-db.ts";
 const PREVIOUS = "Store the quantity of each stock reservation.";
 const TRANSFER = "2026-12-26_named_hold_transfer";
 const HANDOVER = "2026-12-27_stock_handover";
+const LOSS = "2026-12-28_stock_loss";
 const upgradeHandover = () =>
   runUpgradeFromRelease(
     "Link each transferred hold to its stock reservation.",
     HANDOVER,
   );
+const upgradeLoss = () =>
+  runUpgradeFromRelease("Check out and return reserved stock units.", LOSS);
 const columns = sql`id, stock_item_id, item_revision, held_for, quantity,
   first_day, last_day, revision, idempotency_key, outcome`;
 const stored = async () => {
@@ -158,14 +161,21 @@ export const holdBackupCases = (
     const zip = await backup();
     await restore(zip);
     await upgradeHandover();
+    await upgradeLoss();
+    expect(await appliedMigrationIds()).toContain(LOSS);
+    await expect(
+      runWrite(
+        sql`UPDATE stock_allocations SET status = 'bogus' WHERE id = ${reservation.id}`,
+      ),
+    ).rejects.toThrow("CHECK constraint failed");
     expect((await list(api, id)).reservations).toContainEqual({
       ...reservation,
       status: "checked_out",
     });
     expect(await links()).toEqual(savedLinks);
     await runWriteBatch([
-      sql`UPDATE stock_allocations SET status = 'returned' WHERE id = ${reservation.id}`,
-      sql`UPDATE stock_items SET status = 'available' WHERE id = ${unit.id}`,
+      sql`UPDATE stock_allocations SET status = 'lost' WHERE id = ${reservation.id}`,
+      sql`UPDATE stock_items SET status = 'missing' WHERE id = ${unit.id}`,
       remove,
     ]);
     expect(await links()).toEqual([]);

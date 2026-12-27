@@ -88,6 +88,13 @@ const reservation = {
   status: "reserved",
 } as const;
 
+const warnedReservation = (
+  revision: number,
+  status: "checked_out" | "lost",
+) => ({ reservations: [{ ...reservation, revision, status }], warnings: [] });
+const lossTarget = { ...booking, reservation_id: reservation.id };
+const lossClaim = { reservation_id: reservation.id, revision: 2 };
+const lossRevision = { ...lossTarget, revision: 2 };
 const reservationDocs = ({ custom }: typeof WAREHOUSE_RESOURCE) => [
   warehouseDoc(
     custom.reservations,
@@ -131,10 +138,7 @@ const reservationDocs = ({ custom }: typeof WAREHOUSE_RESOURCE) => [
   warehouseDoc(
     custom.handover,
     "Check out or return 1 to 100 whole reservations on one booking line. Send each reservation_id once with its revision. For item_revision, use the current revision from GET /api/admin/stock-items/:itemId. For check_out, omit destination. For return, send [id, path] for each destination. Choose an active bin for a unit. Use the current location for a batch. A conflict returns 409 with the current rows for that line and changes nothing. A successful return lists overloaded paths in warnings.",
-    {
-      reservations: [{ ...reservation, revision: 2, status: "checked_out" }],
-      warnings: [],
-    },
+    warnedReservation(2, "checked_out"),
     {
       ...booking,
       action: "check_out",
@@ -142,6 +146,31 @@ const reservationDocs = ({ custom }: typeof WAREHOUSE_RESOURCE) => [
         { item_revision: 2, reservation_id: reservation.id, revision: 1 },
       ],
     },
+  ),
+  warehouseDoc(
+    custom.reviewLoss,
+    "Preview upcoming shortages, affected holds, affected and undated bookings, and past unresolved reservations before marking one checked-out reservation lost. The preview contains no customer names or hold recipients. Send its preview_token to mark-lost. A missing or non-checked-out reservation returns 409 with the current reservations for that line.",
+    {
+      affected_holds: [],
+      affected_orders: [],
+      affected_ranges: [],
+      after_supply: 0,
+      before_supply: 1,
+      lost_quantity: 1,
+      past_orders: [],
+      preview_token: review.review_key,
+      ...lossClaim,
+      sku: WAREHOUSE_DOC_FIXTURES.item.sku,
+      stock_item_id: item.stock_item_id,
+      undated_orders: [],
+    },
+    lossTarget,
+  ),
+  warehouseDoc(
+    custom.markLost,
+    "Mark one checked-out reservation lost using the preview_token from loss-preview. A single item becomes Missing and records history. A batch reduces its quantity. A 409 carries error, reservations, and code: loss_preview_changed when reservations, holds, dates, or stock details changed since preview, or refused for a stale revision, wrong status, or wrong owner. A 200 lists any warning entries in warnings with affected_count, sku, and kind (bulk_future_shortage or unit_future_reservations).",
+    warnedReservation(3, "lost"),
+    { ...lossRevision, preview_token: review.review_key },
   ),
 ];
 

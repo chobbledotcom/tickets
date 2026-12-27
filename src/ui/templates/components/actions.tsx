@@ -39,6 +39,7 @@ export type IconName =
   | "check"
   | "search"
   | "trash-2"
+  | "alert-triangle"
   | "log-in"
   | "log-out"
   | "shopping-cart"

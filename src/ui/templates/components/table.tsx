@@ -29,10 +29,7 @@ import {
   neighbourAnchors,
   ReorderArrows,
 } from "#templates/components/reorder.tsx";
-import {
-  type ColumnKind,
-  colClass,
-} from "#templates/components/table-columns.ts";
+import { colClass } from "#templates/components/table-columns.ts";
 import { renderFilteredValue } from "#templates/components/table-filters.ts";
 
 type TableRenderShell<TRow, TContext> = {
@@ -88,11 +85,15 @@ type RenderOptionArgs<TContext, TOptions> = [TContext] extends [undefined]
   ? [options?: TOptions]
   : [options: TOptions];
 
-const combineClasses = (
-  kind: ColumnKind | undefined,
+const columnClasses = (
+  column: Pick<TableColumn<never, never>, "align" | "class">,
   ...names: readonly (string | number | boolean | undefined)[]
 ): string =>
-  [kind === undefined ? undefined : colClass(kind), ...names]
+  [
+    column.class === undefined ? undefined : colClass(column.class),
+    column.align === undefined ? undefined : `col-align-${column.align}`,
+    ...names,
+  ]
     .filter((name): name is string => typeof name === "string" && name !== "")
     .join(" ");
 
@@ -165,7 +166,7 @@ const TableCell = <TRow, TContext>({
   filter: CellFilter | undefined;
 }): JSX.Element => {
   const attrs = splitCellAttrs(column.cellAttrs?.(row, ctx));
-  const className = combineClasses(column.class, column.className, attrs.class);
+  const className = columnClasses(column, column.className, attrs.class);
   const content =
     filter !== undefined && column.rawValue !== undefined
       ? renderFilteredValue(
@@ -189,11 +190,15 @@ const headerCell = <TRow, TContext>(
   column: TableColumn<TRow, TContext>,
 ): JSX.Element => {
   const header = resolveColumnText(column.header);
-  const className = combineClasses(column.class, column.headerClassName);
-  return className === "" ? (
-    <th>{header}</th>
-  ) : (
-    <th class={className}>{header}</th>
+  const title = resolveGuideText(column.headerTitle);
+  const className = columnClasses(column, column.headerClassName);
+  return (
+    <th
+      {...(className === "" ? {} : { class: className })}
+      {...(title === undefined ? {} : { title })}
+    >
+      {header}
+    </th>
   );
 };
 

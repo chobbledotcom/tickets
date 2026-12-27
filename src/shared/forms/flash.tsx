@@ -3,36 +3,36 @@ import { consumeFlash, getFlash } from "#shared/flash-context.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { ErrorAlert } from "#templates/components/error.tsx";
 
-export const Flash = ({ error, success, info }: FlashFields): JSX.Element => {
-  if (error || success || info) consumeFlash();
+const FLASH_TONES = ["success", "warning", "info"] as const;
+
+export const Flash = (fields: FlashFields): JSX.Element => {
+  if (fields.error || FLASH_TONES.some((tone) => fields[tone])) {
+    consumeFlash();
+  }
   return (
     <>
-      {success ? (
-        <div class="success" role="alert">
-          {success}
-        </div>
-      ) : null}
-      {info ? (
-        <div class="info" role="alert">
-          {info}
-        </div>
-      ) : null}
-      {error ? <ErrorAlert>{error}</ErrorAlert> : null}
+      {FLASH_TONES.map((tone) =>
+        fields[tone] ? (
+          <div class={tone} role="alert">
+            {fields[tone]}
+          </div>
+        ) : null,
+      )}
+      {fields.error ? <ErrorAlert>{fields.error}</ErrorAlert> : null}
     </>
   );
 };
 
 /** The Flash notice for a page's own message bag: null when the bag holds no
  *  message, so the page shows no notice at all. */
-export const flashNotice = ({
-  error,
-  info,
-  success,
-}: FlashFields): JSX.Element | null => {
-  if (error === undefined && info === undefined && success === undefined) {
+export const flashNotice = (fields: FlashFields): JSX.Element | null => {
+  if (
+    fields.error === undefined &&
+    FLASH_TONES.every((tone) => fields[tone] === undefined)
+  ) {
     return null;
   }
-  return <Flash error={error} info={info} success={success} />;
+  return <Flash {...fields} />;
 };
 
 export const requestFlash = (): JSX.Element | null => flashNotice(getFlash());
