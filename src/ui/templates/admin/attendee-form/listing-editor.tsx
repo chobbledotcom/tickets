@@ -20,6 +20,7 @@ import {
   type AttendeeFormLine,
   isPaymentLockedLine,
   isRetainedLine,
+  type LineFault,
 } from "#routes/admin/attendee-form-model.ts";
 import { toMajorUnits } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
@@ -130,7 +131,7 @@ const displayReview = (line: AttendeeFormLine) =>
   );
 
 const isVisibleByDefault = (line: AttendeeFormLine): boolean =>
-  isRetainedLine(line) || Boolean(line.existingBooking) || Boolean(line.error);
+  isRetainedLine(line) || Boolean(line.existingBooking) || line.fault !== null;
 
 const listingQuantityCell = listingCell((listing, line, _data, index) => {
   const paymentLocked = isPaymentLockedLine(line);
@@ -189,6 +190,20 @@ const listingQuantityCell = listingCell((listing, line, _data, index) => {
   );
 });
 
+const LINE_FAULT_KEYS = {
+  price_invalid: "attendee_form.price_invalid",
+  price_without_quantity: "attendee_form.price_without_quantity",
+  qty_max: "attendee_form.qty_max",
+} as const;
+
+const lineFaultText = (fault: LineFault): string =>
+  fault.code === "conflict"
+    ? fault.message
+    : t(
+        LINE_FAULT_KEYS[fault.code],
+        fault.code === "qty_max" ? { max: fault.max } : undefined,
+      );
+
 const listingNoticesCell = (
   line: AttendeeFormLine,
   data: AttendeeFormTemplateData,
@@ -201,7 +216,7 @@ const listingNoticesCell = (
           {formatDateRangeLabel(reviewed.startAt, reviewed.endAt)}
         </div>
       ) : null}
-      {line.error ? <ErrorAlert>{line.error}</ErrorAlert> : null}
+      {line.fault ? <ErrorAlert>{lineFaultText(line.fault)}</ErrorAlert> : null}
       {(data.lineWarnings.get(line.listingId) ?? []).map((warning) => (
         <div class="warning small" role="alert">
           {warning}

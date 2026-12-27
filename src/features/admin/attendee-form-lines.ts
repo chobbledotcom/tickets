@@ -164,7 +164,7 @@ const parseLine = (
     packagesByListingId,
   );
   return {
-    error: null,
+    fault: null,
     key,
     listingId,
     noQuantity,

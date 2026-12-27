@@ -36,8 +36,8 @@ const bookedLine = (
   delivered: boolean,
   quantity = 1,
 ): AttendeeFormLine => ({
-  error: null,
   existingBooking: null,
+  fault: null,
   key: "",
   listing: testListingWithCount({ id, usesLogistics: delivered }),
   listingId: id,

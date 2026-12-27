@@ -277,7 +277,7 @@ describe("no-quantity persistence + paid-line guard", () => {
         "Refund this line's payment before marking it no quantity.",
       );
     }
-    expect(parsed.lines[0]!.error).toBe(null);
+    expect(result.values.lines[0]!.fault).toBe(null);
   });
 
   it("validateParsedForm blocks a line paid a single unit from going no-quantity", () => {
@@ -305,8 +305,7 @@ describe("no-quantity persistence + paid-line guard", () => {
     });
     const result = validateParsedForm(parsed);
     expect(result.valid).toBe(true);
-    // A valid line's per-line error is cleared to exactly null.
-    expect(parsed.lines[0]!.error).toBe(null);
+    expect(result.values.lines[0]!.fault).toBe(null);
   });
 
   it("validateParsedForm allows a brand-new no-quantity line (no existing booking)", () => {
