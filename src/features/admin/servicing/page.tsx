@@ -7,10 +7,10 @@ import type {
   ServicingEventSummary,
 } from "#db/attendees/servicing.ts";
 import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
+import type { AuthSession } from "#features/auth.ts";
 import { fieldById, map, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import type { AuthSession } from "#routes/auth.ts";
 import { navActiveOf } from "#shared/admin-surface/faces.ts";
 import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";

@@ -3,16 +3,17 @@
  * toggle submit. One module so the listing-scoped attendee routes file stays
  * under its line budget. */
 
+import * as v from "valibot";
 import { ticketCount } from "#booking/ticket-moves.ts";
 import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
 import { hasActiveBookingLine } from "#db/attendees/queries.ts";
+import { htmlResponse, redirect } from "#features/response.ts";
+import { pageGuardRun } from "#features/route-gates.ts";
+import { getSearchParam } from "#features/url.ts";
 import { t } from "#i18n";
-import { pageGuardFor } from "#routes/auth.ts";
-import { htmlResponse, redirect } from "#routes/response.ts";
-import { getSearchParam } from "#routes/url.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { parseParams, singleParam } from "#shared/validation/params.ts";
 import { attendeeCheckinQuantityPage } from "#templates/admin/attendees/checkin-quantity.tsx";
 import {
   attendeeBookingFormAction,
@@ -32,6 +33,9 @@ export const redirectIfNoActiveBookingLine = async (
   return null;
 };
 
+const CHECKIN_PATTERN =
+  "/admin/listing/:listingId/attendee/:attendeeId/checkin";
+
 /** Handle GET /admin/listing/:listingId/attendee/:attendeeId/checkin — the
  * quantity page a multi-ticket line's roster link opens. The same gate and
  * loader as the POST, so a link never promises a page the route refuses. */
@@ -39,11 +43,7 @@ export const handleAttendeeCheckinGet = (
   request: Request,
   { attendeeId, listingId }: { attendeeId: number; listingId: number },
 ): Promise<Response> =>
-  pageGuardFor(
-    adminDestinationAt(
-      "/admin/listing/:listingId/attendee/:attendeeId/checkin",
-    ),
-  )(request, (session) =>
+  pageGuardRun(CHECKIN_PATTERN, request, (session) =>
     withAttendeeBooking(
       listingId,
       attendeeId,
@@ -73,11 +73,23 @@ const rosterLanding = (form: FormParams, listingId: number): string => {
   return `/admin/listing/${listingId}/attendees${filterQs}`;
 };
 
+const checkinFormSchema = () =>
+  v.object({
+    checkIn: singleParam(
+      v.picklist(["true", "false"]),
+      t("admin.checkin.invalid_direction"),
+    ),
+    quantity: singleParam(
+      PositiveIntSchema,
+      t("admin.checkin.invalid_ticket_count"),
+    ),
+  });
+
 /** The context is the person's whole booking on the listing, so a stale
  * page's count cannot overshoot either direction. Admit caps at what the
  * pair owes, and release stops at zero. */
 export const handleAttendeeCheckin = attendeeBookingFormAction(
-  "/admin/listing/:listingId/attendee/:attendeeId/checkin",
+  CHECKIN_PATTERN,
   async (data, _session, form, listingId, attendeeId) => {
     // Refuse on a no-quantity ghost row (checked against the exact (attendee,
     // listing) pair). moveTickets no-ops anyway, but this keeps the message
@@ -91,23 +103,13 @@ export const handleAttendeeCheckin = attendeeBookingFormAction(
     if (noLineRedirect) return noLineRedirect;
 
     const target = rosterLanding(form, listingId);
-    // The direction is the form's one choice between opposite writes, so
-    // only the exact true/false the forms post counts. Anything else is a
-    // damaged form, not a silent admission.
-    const direction = form.getString("checkIn");
-    if (direction !== "true" && direction !== "false") {
-      return redirect(target, t("admin.checkin.invalid_direction"), false, {
-        form,
-      });
+    // The direction is the form's one choice between opposite writes, and every
+    // form names its count. Anything else is a damaged form, not a silent write.
+    const parsed = parseParams(form, checkinFormSchema());
+    if (!parsed.ok) {
+      return redirect(target, parsed.error, false, { form });
     }
-    // Every form names its count. A roster line that shows only part of the
-    // booking (one date, one filter) cannot move the rest.
-    const count = parsePositiveInt(form.getString("quantity"));
-    if (count === null) {
-      return redirect(target, t("admin.checkin.invalid_ticket_count"), false, {
-        form,
-      });
-    }
+    const { checkIn: direction, quantity: count } = parsed.value;
 
     const status = direction === "true" ? "in" : "out";
     const moved = ticketCount(

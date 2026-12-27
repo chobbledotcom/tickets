@@ -3,9 +3,9 @@
 
 import { ATTENDEE } from "#accounting/accounts.ts";
 import type { PaymentSummary } from "#accounting/attendee-payments.ts";
+import type { AuthSession } from "#features/auth.ts";
 import { t } from "#i18n";
 import { isCancellable } from "#payment/subscription-machine-spec.ts";
-import type { AuthSession } from "#routes/auth.ts";
 import {
   adminDestinationAllowed,
   adminPath,
@@ -14,7 +14,7 @@ import {
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+import { siteMode } from "#shared/read-only-mode.ts";
 import {
   RECURRING_CHARGE_KEYS,
   SUBSCRIPTION_STATUS_LABEL_KEYS,
@@ -129,7 +129,8 @@ const renderSubscribers = <Row extends SubscriberRow>(
   const canCancel = adminDestinationAllowed(
     "subscriptionCancel",
     session.adminLevel,
-    isReadOnly(),
+    siteMode(),
+    "POST",
   );
   const columns = [
     ...subscriberTable.columns,

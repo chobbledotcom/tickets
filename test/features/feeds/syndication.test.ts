@@ -12,7 +12,7 @@ import {
   buildNewsRss,
   buildRss,
   formatVEvent,
-} from "#routes/feeds/syndication.ts";
+} from "#features/feeds/syndication.ts";
 import { testGroup, testListingWithCount } from "#test-utils/factories.ts";
 
 type BuildFeedInputs = Parameters<typeof buildFeedItems>[0];

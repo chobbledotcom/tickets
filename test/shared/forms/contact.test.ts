@@ -1,68 +1,91 @@
-/** Direct tests for forms/contact.ts — the public contact form's email field. */
-
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
-import { getContactEmailForm } from "#shared/forms/contact.ts";
-
-import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { getContactForm, getSupportForm } from "#shared/forms/contact.ts";
+import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
-const invalidEmailMessage = "Please enter a valid email address.";
+const email = "buyer@example.test";
+const atLimit = "a".repeat(MAX_TEXTAREA_LENGTH);
 
-describe("getContactEmailForm", () => {
-  it("declares one required email field with autocomplete and the cap", () => {
-    const [email] = getContactEmailForm().fields;
-    expect(email.autocomplete).toBe("email");
-    expect(email.maxlength).toBe(MAX_INPUT_LENGTH);
-    expect(email.name).toBe("email");
-    expect(email.required).toBe(true);
-    expect(email.type).toBe("email");
-  });
-
-  it("renders the catalogued label onto an email input", async () => {
-    // A per-request saved-form slot: another suite's contact POST cannot
-    // leave an "email" value behind, so the echo would appear here if the
-    // slot leaked across requests.
-    expect(await withRequestContext(() => getContactEmailForm().render())).toBe(
-      '<label>Your email address<span aria-hidden="true" class="field-requirement">*</span><span class="visually-hidden">Required</span><input autocomplete="email" maxlength="250" name="email" required type="email"></label>',
+describe("Contact", () => {
+  it("renders a required email field with autocomplete and the cap", async () => {
+    const html = await withRequestContext(() => getContactForm().render());
+    expect(html).toContain(
+      `<label>Your email address<span aria-hidden="true" class="field-requirement">*</span><span class="visually-hidden">Required</span><input autocomplete="email" maxlength="${MAX_INPUT_LENGTH}" name="email" required type="email"></label>`,
     );
   });
 
-  it("rejects a missing email with the invalid-email message", () => {
-    expect(getContactEmailForm().validate(new FormParams())).toEqual({
-      error: invalidEmailMessage,
-      valid: false,
-    });
-  });
-
-  it("rejects a malformed email with the same message as a missing one", () => {
-    for (const value of ["not-an-email", "user@example", "a@b"]) {
-      expect(
-        getContactEmailForm().validate(new FormParams({ email: value })),
-        value,
-      ).toEqual({ error: invalidEmailMessage, valid: false });
+  it("refuses a missing or invalid email before it checks the message", () => {
+    for (const fields of [
+      {},
+      { email: "not-an-email" },
+      { email: "user@example" },
+      { email: "a@b", message: `${atLimit}x` },
+    ]) {
+      expect(getContactForm().validate(new FormParams(fields))).toEqual({
+        error: "Please enter a valid email address.",
+        valid: false,
+      });
     }
   });
 
-  it("accepts a valid email, trimmed and lowercased by parseEmail", () => {
-    expect(
-      getContactEmailForm().validate(
-        new FormParams({ email: "  Buyer@EXAMPLE.test " }),
-      ),
-    ).toEqual({ valid: true, values: { email: "buyer@example.test" } });
+  it("normalises the email and preserves line breaks in the message", () => {
+    const form = new FormParams({
+      email: "  Buyer@EXAMPLE.test ",
+      message: "  Hello\nthere!  ",
+    });
+    expect(getContactForm().validate(form)).toEqual({
+      valid: true,
+      values: { email, message: "Hello\nthere!" },
+    });
   });
 
   it("rejects an email past the 250-character cap", () => {
     const localPart = "a".repeat(MAX_INPUT_LENGTH - "@example.test".length + 1);
-    const result = getContactEmailForm().validate(
-      new FormParams({ email: `${localPart}@example.test` }),
-    );
-    expect(result.valid).toBe(false);
-    if (!result.valid) {
-      expect(result.error).toBe(
-        "Your email address must be 250 characters or fewer",
-      );
-    }
+    const form = new FormParams({ email: `${localPart}@example.test` });
+    expect(getContactForm().validate(form)).toEqual({
+      error: "Your email address must be 250 characters or fewer",
+      valid: false,
+    });
   });
 });
+
+for (const [name, getForm, accepted] of [
+  ["Contact", getContactForm, { email }],
+  ["Support", getSupportForm, {}],
+] as const) {
+  describe(`${name} message`, () => {
+    it("renders a required message box with the server limit", async () => {
+      const html = await withRequestContext(() => getForm().render());
+      expect(html).toContain(
+        `<textarea maxlength="${MAX_TEXTAREA_LENGTH}" name="message" required></textarea>`,
+      );
+    });
+
+    it("refuses a missing or blank message", () => {
+      for (const form of [{ email }, { email, message: " \t\n" }]) {
+        expect(getForm().validate(new FormParams(form))).toEqual({
+          error: "Please enter a message.",
+          valid: false,
+        });
+      }
+    });
+
+    it("accepts the limit after trim and returns only the offered fields", () => {
+      const form = new FormParams({ email, message: ` ${atLimit} ` });
+      expect(getForm().validate(form)).toEqual({
+        valid: true,
+        values: { ...accepted, message: atLimit },
+      });
+    });
+
+    it("refuses one extra character", () => {
+      const form = new FormParams({ email, message: `${atLimit}x` });
+      expect(getForm().validate(form)).toEqual({
+        error: `Message must be ${MAX_TEXTAREA_LENGTH} characters or fewer.`,
+        valid: false,
+      });
+    });
+  });
+}

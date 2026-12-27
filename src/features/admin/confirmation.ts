@@ -2,23 +2,23 @@
  * Confirmation and verification utilities for admin actions
  */
 
-import { asString } from "#fp";
-import { t } from "#i18n";
 import {
   type AuthSession,
+  formGuard,
   formPolicyFor,
   type Guard,
   pageGuardFor,
   type SessionGuard,
-  withAuth,
-} from "#routes/auth.ts";
-import { idRouteFor } from "#routes/entity.ts";
+} from "#features/auth.ts";
+import { idRouteFor } from "#features/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#routes/response.ts";
+} from "#features/response.ts";
+import { asString } from "#fp";
+import { t } from "#i18n";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import {
   type AuthedBase,
@@ -212,12 +212,7 @@ export const resolveAuth = <TSession>(
   const route = adminDestinationAt(pattern);
   return {
     requireSession: pageGuardFor(route) as SessionGuard<TSession>,
-    withForm: ((r: Request, h: ResponseHandler<never[]>) =>
-      withAuth(
-        r,
-        formPolicyFor(route),
-        h as Parameters<typeof withAuth>[2],
-      )) as FormGuard<TSession>,
+    withForm: formGuard(formPolicyFor(route)) as FormGuard<TSession>,
   };
 };
 

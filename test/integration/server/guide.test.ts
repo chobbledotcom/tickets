@@ -135,8 +135,8 @@ const guideChecks: readonly GuideCheck[] = [
   [
     "contains settings overview section",
     "Settings overview",
-    "Business email",
-    "Site theme",
+    "Set your business email",
+    "Set the site theme",
   ],
   [
     "contains listing image, duplicate, and deactivate info",
@@ -272,9 +272,9 @@ const guideChecks: readonly GuideCheck[] = [
     "some domain names use a separate DNS company",
   ],
   [
-    "contains host subdomain in settings overview list",
-    "Host subdomain",
-    "a free address for your site",
+    "lists the domains settings page with its host condition",
+    "Domains — Register a free host subdomain",
+    "(when offered by your host)",
   ],
   [
     "contains read-only mode explanation aimed at end users",

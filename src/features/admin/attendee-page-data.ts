@@ -6,7 +6,6 @@
  * them, so neither imports the other.
  */
 
-import { attendeeStatusesPart } from "#db/attendee-statuses.ts";
 import {
   answeredListingsPart,
   type ExistingLine,
@@ -33,18 +32,19 @@ import {
 import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
 import type { BookedAnswer, QuestionWithAnswers } from "#db/question-types.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { byId, fieldById, filter, requiredMapValue } from "#fp";
-import { editLineAnswerFieldsPart } from "#routes/admin/attendee-form-answers.ts";
-import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
+import { editLineAnswerFieldsPart } from "#features/admin/attendee-form-answers.ts";
+import { resolveSharedDates } from "#features/admin/attendee-form-dates.ts";
 import type {
   AttendeeFormLine,
   ParsedAttendeeForm,
-} from "#routes/admin/attendee-form-model.ts";
-import { attendeeBalanceNotice } from "#routes/admin/attendee-form-validation.ts";
-import { attendeeLogisticsPart } from "#routes/admin/attendee-logistics.ts";
-import type { EditQuestions } from "#routes/admin/attendee-questions.ts";
-import { bookingWarningsPart } from "#routes/admin/booking-warnings.ts";
-import { refundWorkRemains } from "#routes/admin/refunds/candidates.ts";
+} from "#features/admin/attendee-form-model.ts";
+import { attendeeBalanceNotice } from "#features/admin/attendee-form-validation.ts";
+import { attendeeLogisticsPart } from "#features/admin/attendee-logistics.ts";
+import type { EditQuestions } from "#features/admin/attendee-questions.ts";
+import { bookingWarningsPart } from "#features/admin/booking-warnings.ts";
+import { refundWorkRemains } from "#features/admin/refunds/candidates.ts";
+import { attendeeStatusesPart } from "#features/statuses/db.ts";
+import { byId, fieldById, filter, requiredMapValue } from "#fp";
 import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
@@ -155,8 +155,8 @@ const lineForExistingRow = (
   listingsById: Map<number, ListingWithCount>,
   packagePrice: number | null,
 ): AttendeeFormLine => ({
-  error: null,
   existingBooking: existing.booking,
+  fault: null,
   key: existing.key,
   // A stored row's listing always renders: booked inactive listings are in the
   // render set, and deleting a listing deletes its rows.
@@ -189,8 +189,8 @@ const blankLine = (
   packagePrice: number | null,
   quantity: number,
 ): AttendeeFormLine => ({
-  error: null,
   existingBooking: null,
+  fault: null,
   key: "",
   listing,
   listingId: listing.id,

@@ -42,14 +42,19 @@ export type FieldKind =
   | "weekdays";
 /* jscpd:ignore-end */
 
+/* jscpd:ignore-start -- static data, not code */
 /** The site features that a field can need. With the feature off, every
  *  write refuses the field. */
-export type Feature =
-  | "attributes"
-  | "builder"
-  | "categories"
-  | "logistics"
-  | "subscriptions";
+export const FIELD_FEATURES = [
+  "attributes",
+  "builder",
+  "categories",
+  "logistics",
+  "subscriptions",
+] as const;
+/* jscpd:ignore-end */
+
+export type Feature = (typeof FIELD_FEATURES)[number];
 
 /** The writers that a field can be locked against. `nonOwner` is every
  *  writer below the owner. */

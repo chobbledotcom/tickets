@@ -1,7 +1,10 @@
 /** Group ticket pages and the package groups in a cart. */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { datelessGroupRemainingForListingsPart } from "#db/attendees/capacity/groups.ts";
+import {
+  datelessGroupRemainingForGroupMembersPart,
+  datelessGroupRemainingForListingsPart,
+} from "#db/attendees/capacity/groups.ts";
 import { readPage } from "#db/fill-together.ts";
 import type { PackagePrices } from "#db/groups/statements.ts";
 import {
@@ -10,13 +13,17 @@ import {
   listingsByGroupPart,
   packageMemberPricingPart,
 } from "#db/groups.ts";
-import { activeHolidaysPart } from "#db/holidays.ts";
-import { readWithListingLinks } from "#db/listing-parents.ts";
+import {
+  listingLinksForGroupPart,
+  primeListingLinks,
+  readWithListingLinks,
+} from "#db/listing-parents.ts";
+import { activeHolidaysPart } from "#features/holidays/db.ts";
+import { notFoundResponse } from "#features/response.ts";
 import { compact, requiredMapValue, uniqueBy } from "#fp";
-import { notFoundResponse } from "#routes/response.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import type { Group, ListingWithCount } from "#types";
-import { buyerSeesMember, packageFits } from "./group-liveness.ts";
+import { buyerSeesMember, packageFits } from "./group-members.ts";
 import { prepareBookingGroup } from "./ticket-payment.ts";
 import { renderTicketFlow } from "./ticket-submit.ts";
 
@@ -32,10 +39,12 @@ const bookingGroups = async (selected: readonly Group[]) => {
   const packageIds = selected.flatMap((group) =>
     group.isPackage ? [group.id] : [],
   );
-  const { holidays, members, pricing } = await readPage({
+  const { holidays, links, members, pricing, remaining } = await readPage({
     holidays: activeHolidaysPart(),
+    links: listingLinksForGroupPart(ids),
     members: listingsByGroupPart(ids, true),
     pricing: packageMemberPricingPart(packageIds),
+    remaining: datelessGroupRemainingForGroupMembersPart(ids),
   });
   const listingsFor = (group: Group) => {
     const active = requiredMapValue(members, group.id);
@@ -44,33 +53,33 @@ const bookingGroups = async (selected: readonly Group[]) => {
       : active.filter((member) => buyerSeesMember(group, member));
     return sortListings(visible, holidays);
   };
-  return { listingsFor, pricing };
+  primeListingLinks(
+    selected.flatMap((group) => listingsFor(group).map((l) => l.id)),
+    links,
+  );
+  return { listingsFor, pricing, remaining };
 };
 
 /** Child choices and group limits need the same set of listings. */
 export const primeBookingLinks = (listings: readonly ListingWithCount[]) => {
   const ids = listings.map((listing) => listing.id);
-  return readWithListingLinks(
+  return readWithListingLinks({
     ids,
-    ids,
-    datelessGroupRemainingForListingsPart(ids),
-  );
+    part: datelessGroupRemainingForListingsPart(ids),
+  });
 };
 
 /** A direct package link requires a complete bundle that still fits. A regular
  * group can show sold-out listings. */
-const loadActiveGroupListingsBySlug = async (slug: string) => {
-  const group = await getGroupBySlugIndex(await hmacHash(slug));
-  if (!group) return null;
-  const { listingsFor, pricing } = await bookingGroups([group]);
+const loadActiveGroupListings = async (group: Group) => {
+  const { listingsFor, pricing, remaining } = await bookingGroups([group]);
   const listings = listingsFor(group);
   if (!listings.length) return null;
-  const groupRemaining = await primeBookingLinks(listings);
   const booking = await prepareBookingGroup(
     group,
     group.isPackage ? requiredMapValue(pricing, group.id) : null,
     listings,
-    groupRemaining,
+    remaining,
   );
   if (
     booking.pricing &&
@@ -79,6 +88,11 @@ const loadActiveGroupListingsBySlug = async (slug: string) => {
     return null;
   }
   return { ...booking, listings };
+};
+
+const loadActiveGroupListingsBySlug = async (slug: string) => {
+  const group = await getGroupBySlugIndex(await hmacHash(slug));
+  return group ? loadActiveGroupListings(group) : null;
 };
 
 /** The package API applies the same checks as the direct ticket page. */
@@ -118,14 +132,14 @@ export const loadCartPackagesBySlugs = async (
   );
 };
 
-export const handleGroupTicketBySlug = async (
+export const handleGroupTicket = async (
   request: Request,
-  slug: string,
+  group: Group,
   mode?: "calculate",
 ): Promise<Response> => {
-  const loaded = await loadActiveGroupListingsBySlug(slug);
+  const loaded = await loadActiveGroupListings(group);
   if (!loaded) return notFoundResponse();
-  return renderTicketFlow(request, [slug], {
+  return renderTicketFlow(request, [group.slug], {
     bookingGroup: loaded,
     ...(mode !== undefined ? { mode } : {}),
   })(loaded.listings);

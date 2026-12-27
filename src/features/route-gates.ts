@@ -7,8 +7,8 @@
  * with its declaration.
  */
 
-import type { RouteTable } from "#routes/admin/route-tables.ts";
-import { notFoundResponse } from "#routes/response.ts";
+import type { RouteTable } from "#features/admin/route-tables.ts";
+import { notFoundResponse } from "#features/response.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { Flash } from "#shared/flash-context.ts";
@@ -51,7 +51,7 @@ export const gatedPostAt = (route: string) => gatedPost(formPolicyAt(route));
 export const pageGuardRun = (
   route: string,
   request: Request,
-  run: (session: AuthSession) => Promise<Response>,
+  run: ResponseHandler<[session: AuthSession]>,
 ): Promise<Response> => pageGuardAt(route)(request, run);
 
 /** A GET page at a declared route, guarded by the roles that route

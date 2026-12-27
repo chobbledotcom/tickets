@@ -3,8 +3,8 @@ import { describe, it } from "@std/testing/bdd";
 import {
   parseAttendeeForm,
   toLedgerOrder,
-} from "#routes/admin/attendee-form-model.ts";
-import { validateParsedForm } from "#routes/admin/attendee-form-validation.ts";
+} from "#features/admin/attendee-form-model.ts";
+import { validateParsedForm } from "#features/admin/attendee-form-validation.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { line, makeForm, parsedBase } from "./fixtures.ts";
 
@@ -73,9 +73,9 @@ describe("money validation", () => {
         );
         expect(result.valid).toBe(false);
         if (!result.valid) {
-          expect(result.values.lines[0]!.error).toBe(
-            "Enter the agreed price as an amount such as 12.50, or leave it blank.",
-          );
+          expect(result.values.lines[0]!.fault).toEqual({
+            code: "price_invalid",
+          });
         }
       }
     }
@@ -93,9 +93,9 @@ describe("money validation", () => {
       );
       expect(result.valid).toBe(false);
       if (!result.valid) {
-        expect(result.values.lines[0]!.error).toBe(
-          "A price needs a quantity on the same row.",
-        );
+        expect(result.values.lines[0]!.fault).toEqual({
+          code: "price_without_quantity",
+        });
       }
     }
   });

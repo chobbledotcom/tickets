@@ -2,18 +2,18 @@
  * Previous bookings for the attendee Overview and Contact History panels.
  */
 
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import {
   type AttendeeBookingRows,
   getAttendeeBookingRowsByTokens,
 } from "#db/attendees/tokens.ts";
 import type { ContactPreferenceRow } from "#db/contact-preferences.ts";
 import { type BookingToken, decodeBookingTokens } from "#db/contact-tokens.ts";
-import { mapNotNullish, unique } from "#fp";
 import {
   type AttendeeContactHashes,
   presentContactHashes,
-} from "#routes/admin/contact-records.ts";
+} from "#features/admin/contact-records.ts";
+import type { AttendeeStatus } from "#features/statuses/db.ts";
+import { mapNotNullish, unique } from "#fp";
 import type { PreviousBooking } from "#templates/admin/attendee-page.tsx";
 
 /** Build one Previous bookings row from already-loaded booking rows. */

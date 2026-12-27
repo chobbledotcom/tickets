@@ -13,7 +13,7 @@ src/features/response.ts::redirect.flash~0r1iimg  ?? → || audited:0alv5k0 # ma
 src/features/admin/settings/general.ts::paymentProviderSaver.validate~1wzn0s8  0 → 1 audited:0nng68d # recoveryChoices is never length 1: a single configured provider resolves unambiguously in existingPaymentProviderState, so the list is empty or holds two or more
 src/features/admin/settings/logistics-run-sheet.ts::refusal~1upmjlm   → "mutated" audited:0lxjw96 # The Liquid engine reads an empty template and the plain text "mutated" without an error, so validateEditableTemplate gives null for both, as the early return does
 src/features/admin/api-listing-body.ts::bodyToUpdateInput.input.wouldBeGroupIds~18r5byx  ?? → || audited:0ezmasl # fields.groupIds is an array or undefined, and arrays are always truthy
-src/ui/templates/admin/settings/holidays.tsx::HolidayEditPanel.html~1nrsidb  ?? → || audited:1vc29lm # values is a render-values object when present, so it is always truthy
+src/features/holidays/templates.tsx::HolidayEditPanel.html~1nrsidb  ?? → || audited:10weixf # values is a render-values object when present, so it is always truthy
 
 # Paid snapshot collection fallbacks: every present value is an object or array,
 # which remains truthy even when empty; only undefined reaches the empty fallback.
@@ -123,9 +123,6 @@ src/features/admin/users.ts::toDisplayUser.inviteExpired~1fwmcbe  false → true
 src/features/admin/users.ts::userRecord.activityName~0yj4u4w  User → "" audited:1yhvvy6 # Only the standard write handlers read activityName. Users has custom create and delete handlers and no standard edit handler.
 src/features/admin/route-tables.ts::idParamOf.name~0rg3o3r   → "mutated" audited:1wg5gnj # the stand-in name for a path with no "/:" is only ever fed to the guard below, which throws for every name that is not "id" and does not end with "Id", and the message it throws names the pattern rather than the name
 
-# Route ordering (router.ts) — two array fallbacks, and a replacement string
-# whose length cancels out of the only comparison that reads it.
-src/features/router.ts::routeSpecificity.literalLength~023pmbk   → "mutated" audited:11zvgo6 # The router compares literal lengths only for equal parameter counts. A fixed word adds the same length to both paths.
 src/features/admin/settings/bulk-email.ts::getBulkAvailability.disabledReason~0ah9p7f   → "mutated" audited:1dpk8zw # This reason belongs to the configured case. Both pages render disabledReason only when canBulkSend is false.
 src/features/admin/settings/bulk-email.ts::previewGetRoute.providerLabel~0tea227    → "mutated" audited:1dpk8zw # This label belongs to the unavailable case. The preview page renders providerLabel only inside the canBulkSend branch.
 
@@ -165,10 +162,10 @@ src/features/app/routes.ts::routeMainApp~13u1mql  ??→|| audited:19sdc1u # The 
 # Restriction-refusals branch (restriction-refusals): mutants whose observable
 # behavior no reachable caller or input can separate from the original.
 src/features/admin/confirmation.ts::createConfirmedHandlers.post~0ilb5xo  ?? → || audited:173cb9j # onConfirm answers Promise<void> or Promise<Response|undefined>; a Response is never falsy, so the fallthrough runs only for nullish values and both operators redirect the same way
-src/features/admin/settings/statuses.ts::pages.deleteInput~1wh7t1g ??→||  audited:0m9bbbq   # getOptionalInt answers a non-negative integer or null; the only falsy-but-non-null value is 0, and a posted target of 0 misses the two-row target read exactly like an absent one, so both spellings refuse with status_in_use
+src/features/statuses/admin-routes.ts::pages.deleteInput~1wh7t1g ??→||  audited:0tuvwzj   # getOptionalInt answers a non-negative integer or null; the only falsy-but-non-null value is 0, and a posted target of 0 misses the two-row target read exactly like an absent one, so both spellings refuse with status_in_use
 src/shared/db/groups/membership.ts::oneMembershipErrorTx.ownQuantity~00fsoji  ?? → || audited:1lqbo05 # groupStatesTx coalesces stored member quantities to one, so the default only runs for a fresh join; a stored quantity is never 0, so the || side cannot fire on a present value
 src/shared/package-membership.ts::packageMemberQuantityBroken.quantity~1p9t5cr  ?? → || audited:1agvoyd # the judge runs before any message builds, so the pick count is either undefined (both operators give one) or at least one (both give the count)
-src/shared/db/attendee-statuses.ts::reassignHeldAttendees~17u7hro  0 → 1 audited:1vaxsum # deleteStatus only compares the count with null. Both 0 and 1 pass this test.
+src/features/statuses/db.ts::reassignHeldAttendees~17u7hro  0 → 1 audited:0jdka1w # deleteStatus only compares the count with null. Both 0 and 1 pass this test.
 src/shared/db/groups/membership.ts::requireMembershipValidation~1ukeje0 catalog_transfer.member_missing→"" audited:1lqbo05 # the listingMissing arm can never fire: every caller revalidates a listing it just created or resolved in the same transaction (the duplicate afterWrite, both catalog import paths), so no input reaches the refusal message
 
 # The regex captures [^/+]+ (one or more characters), so the captured group
@@ -199,7 +196,6 @@ src/features/admin/auth.ts::handleAdminLogin.completeLogin~11fciup  ?? → || au
 # Admin API attendee create (features/admin/api-attendees-parse.ts): the
 # daily-line count is clamped to the booking range, and a site always has a
 # public default status.
-src/features/admin/api-attendees-parse.ts::LINE_SCHEMA.durationDays~1x7kj9p  1 → 0  audited:0h2jj1j   # the schema's floor feeds clampDurationDays, which clamps to 1..MAX_DURATION_DAYS, so a slipped 0 stores the same one day
 src/features/admin/api-attendees-parse.ts::resolveLineDate.date~0ch97uo  ?? → ||  audited:0h2jj1j   # date reaches the fallback only as undefined or a daily line's real calendar day; "" cannot arrive, because a non-daily line refuses any present date and a daily line demands a real YYYY-MM-DD day
 src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  ?? → ||  audited:0h2jj1j   # the line schema admits undefined or a whole number from 1, never a falsy non-null
 src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  1 → 0  audited:0h2jj1j   # the fallback feeds clampDurationDays, whose floor is 1
@@ -209,8 +205,6 @@ src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1aetpe1  1 →
 # null to the 404 response and agree on every object.
 src/features/admin/record-notes.ts::recordNoteFeature.loadRecordOr404~0v35mfs  ?? → || audited:1y0yawd # loadRecord answers Record | null; every Record is an object (truthy), null is not a value a 404-worthy call yields under ?? that || would not also send — both map null to notFoundResponse
 src/features/admin/attendees-csv.ts::formatPrice~1wguj7n  10 → 0 audited:0vatub4 # price_paid reaches the CSV only through String() of the ledger sale projection (a non-negative integer in minor units), a plain decimal string with no 0x/0o prefix, so parseInt with radix 0 reads it as base 10 exactly like radix 10
-src/features/admin/calendar.ts::handleAdminCalendarGet.capacityPart~0bg5ljh  1 → 0 audited:1p1w8te # expandDailyRange applies clampDurationDays. The minimum is one day, so 0 and 1 select the same date.
-
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  ?? → || audited:0eba4ku # template?.id is a TemplateId or undefined, and a template id is never the empty string, so both operators give the same word
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:0eba4ku # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary
 src/features/admin/item-images.ts::createItemImageHandlers.set~0y9fwa8  ?? → || audited:0owbjts # config.auth?.form is a form guard object or undefined, and an object is never falsy, so both operators keep the same guard

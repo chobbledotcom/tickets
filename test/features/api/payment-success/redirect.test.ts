@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { clearSessionTokens, reserveSession } from "#db/processed-payments.ts";
-import { handlePaymentSuccess } from "#routes/api/payment-success.ts";
+import { handlePaymentSuccess } from "#features/api/payment-success.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";

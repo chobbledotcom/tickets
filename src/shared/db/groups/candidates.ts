@@ -5,7 +5,6 @@ import { customerBookings } from "#db/attendees/ticket-lines.ts";
 import { knownPart, pageRows } from "#db/fill-together.ts";
 import { groupListingIdsQuery } from "#db/groups/table.ts";
 import { groupListingsPart, groupPackagePriceRows } from "#db/groups.ts";
-import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
 import { groupDayPricesPart } from "#db/listing-prices.ts";
 import { listingChoicesPart } from "#db/listings/catalog.ts";
 import {
@@ -29,6 +28,7 @@ import {
   type ValuesStatement,
 } from "#db/select/expression.ts";
 import { sql, typedSql } from "#db/sql.ts";
+import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import type { OrderedListing } from "#shared/catalog-order.ts";
 import {
   type Group,

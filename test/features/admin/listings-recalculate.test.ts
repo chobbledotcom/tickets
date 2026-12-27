@@ -5,7 +5,7 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import {
   handleListingRecalculateGet,
   handleListingRecalculatePost,
-} from "#routes/admin/listings-recalculate.ts";
+} from "#features/admin/listings-recalculate.ts";
 import { RECALCULATE_FIELD_NAME } from "#shared/recalculate-fields.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

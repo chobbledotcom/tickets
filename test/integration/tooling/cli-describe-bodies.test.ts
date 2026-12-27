@@ -101,4 +101,36 @@ describe("CLI describe body fields", () => {
       ]),
     );
   });
+
+  it("describes the attendee create and update wire bodies from their schemas", () => {
+    const doc = describeEntries(Object.entries(testTable));
+    const attendeeShared = [
+      ["address", "string", false],
+      ["answers", "array", false, "object"],
+      ["email", "string", false],
+      ["payments", "array", false, "object"],
+      ["phone", "string", false],
+      ["special_instructions", "string", false],
+      ["status", "string", false],
+      ["adjustments", "array", false, "object"],
+    ] as const;
+    expect(doc.resources.attendees!.verbs).toEqual({
+      create: fieldsBody(
+        ...attendeeShared,
+        ["created", "string", false],
+        ["external_id", "string", false],
+        ["external_source_id", "number", false],
+        ["lines", "array", true, "object"],
+        ["name", "string", true],
+        ["notifications", "boolean", false],
+        ["ticketToken", "string", false],
+      ),
+      update: fieldsBody(
+        ...attendeeShared,
+        ["deleteRemovedAnswers", "boolean", false],
+        ["lines", "array", false, "object"],
+        ["name", "string", false],
+      ),
+    });
+  });
 });

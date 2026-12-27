@@ -2,6 +2,7 @@
 import { remainingTickets } from "#booking/remaining-tickets.ts";
 import type { PairBooking } from "#booking/ticket-moves.ts";
 import { isServicing } from "#db/attendees/kind.ts";
+import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
@@ -131,9 +132,13 @@ const checkinStateBadge = (booking: PairBooking): JSX.Element => {
 };
 
 /** Build the status-cell renderer for one attendee table. */
-export const createStatusRenderer =
-  (options: AttendeeTableOptions): ((row: AttendeeTableRow) => JSX.Element) =>
-  (row) => {
+export const createStatusRenderer = (
+  options: AttendeeTableOptions,
+): ((row: AttendeeTableRow) => JSX.Element) => {
+  const stateOnly =
+    (options.showCheckinState && options.showCheckin === false) ||
+    !siteAllowsAdminPost("listingAttendeeCheckin");
+  return (row) => {
     const attendee = row.attendee;
     if (isServicing(attendee.kind)) {
       return (
@@ -154,7 +159,7 @@ export const createStatusRenderer =
       row.booking,
       `Attendee ${attendee.id} has no booking read`,
     );
-    if (options.showCheckinState && options.showCheckin === false) {
+    if (stateOnly) {
       return checkinStateBadge(booking);
     }
     return CheckinControls({
@@ -168,3 +173,4 @@ export const createStatusRenderer =
       returnUrl: options.returnUrl,
     });
   };
+};

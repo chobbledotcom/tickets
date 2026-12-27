@@ -10,7 +10,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { ADMIN_API, SCANNER_JSON, withAuth } from "#routes/auth.ts";
+import { ADMIN_API, SCANNER_JSON, withAuth } from "#features/auth.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
@@ -132,6 +132,13 @@ describeWithEnv("what a JSON body must look like", { db: true }, () => {
     assertStringIncludes(await response.text(), "Invalid request body");
   });
 
+  it("requires the exact JSON media type on authenticated writes", async () => {
+    for (const contentType of ["application/jsonp", "text/application/json"]) {
+      const response = await post({ contentType });
+      expect(response.status).toBe(400);
+      assertStringIncludes(await response.text(), "Invalid request body");
+    }
+  });
   it("refuses JSON that does not parse", async () => {
     const response = await post({
       body: "{ not json",

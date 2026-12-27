@@ -37,7 +37,7 @@ import {
   type SpanFailure,
   whyNoChildServes,
 } from "#booking/option-refusal.ts";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { requiredMapValue, sumByKey } from "#fp";
 import { isBookingRangeValid } from "#shared/dates.ts";
 import { mapMapValues } from "#shared/fp-records.ts";

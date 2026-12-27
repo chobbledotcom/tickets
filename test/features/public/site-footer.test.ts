@@ -8,13 +8,13 @@ import { insertBuiltSite } from "#db/built-sites.ts";
 import { getDb } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { handleRequest } from "#routes";
 import {
   databaseBusyResponse,
   migrationInProgressResponse,
   publicPageResponse,
   temporaryErrorResponse,
-} from "#routes/response.ts";
+} from "#features/response.ts";
+import { handleRequest } from "#routes";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { siteNotActivatedPage } from "#templates/public/errors.tsx";
 import {
@@ -398,7 +398,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
       await handleRequest(
         mockRequest(`/renew/?t=${encodeURIComponent(token)}`),
       ),
-      200,
+      503,
       "Renewal Unavailable",
       `<img src="/image/${image.filename}" alt="FooterRenewal">`,
     );

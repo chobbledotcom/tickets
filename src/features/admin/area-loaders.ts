@@ -58,11 +58,11 @@ const guideMessageGroups = messageGroupsBySegment({
 /* jscpd:ignore-start -- static admin area loader registry, not code */
 export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   apiKeys: area(
-    () => import("#routes/admin/api-keys.ts"),
+    () => import("#features/admin/api-keys.ts"),
     [...ADMIN_API_MESSAGE_GROUPS, "users"],
   ),
   attendeeNotes: area(
-    () => import("#routes/admin/attendee-notes.ts"),
+    () => import("#features/admin/attendee-notes.ts"),
     [
       "address-lookup",
       "attendees",
@@ -74,11 +74,11 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   attendeeRefunds: area(
-    () => import("#routes/admin/attendee-refunds.ts"),
+    () => import("#features/admin/attendee-refunds.ts"),
     ["attendees", "entity-pages", "ledger", "payment", "validation"],
   ),
   attendees: area(
-    () => import("#routes/admin/attendees.ts"),
+    () => import("#features/admin/attendees.ts"),
     [
       "address-lookup",
       "attendees",
@@ -103,32 +103,32 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   attributes: area(
-    () => import("#routes/admin/settings/attributes.ts"),
+    () => import("#features/admin/settings/attributes.ts"),
     ["attributes", "entity-pages", "validation"],
   ),
   auth: area(
-    () => import("#routes/admin/auth.ts"),
+    () => import("#features/admin/auth.ts"),
     ["login", "users", "validation"],
   ),
   backup: area(
-    () => import("#routes/admin/settings/backups.ts"),
+    () => import("#features/admin/settings/backups.ts"),
     ["backup", "validation"],
   ),
-  bookingOptions: area(() => import("#routes/admin/booking-options.ts")),
+  bookingOptions: area(() => import("#features/admin/booking-options.ts")),
   builder: area(
-    () => import("#routes/admin/builder.ts"),
+    () => import("#features/admin/builder.ts"),
     ["builder", "built-sites", "validation"],
   ),
   builtSites: area(
-    () => import("#routes/admin/built-sites.ts"),
+    () => import("#features/admin/built-sites.ts"),
     ["builder", "built-sites", "entity-pages", "validation"],
   ),
   bulkEmail: area(
-    () => import("#routes/admin/settings/bulk-email.ts"),
+    () => import("#features/admin/settings/bulk-email.ts"),
     ["attendees", "bulk-email", "settings", "validation"],
   ),
   calendar: area(
-    () => import("#routes/admin/calendar.ts"),
+    () => import("#features/admin/calendar.ts"),
     [
       "attendees",
       "availability",
@@ -140,21 +140,21 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   catalogTransfer: area(
-    () => import("#routes/admin/catalog-transfer/routes.ts"),
+    () => import("#features/admin/catalog-transfer/routes.ts"),
     // An import runs the same listing and group validators the admin forms do,
     // so it needs their refusal messages too.
     ["catalog-transfer", "groups", "listings-table", "validation"],
   ),
   categories: area(
-    () => import("#routes/admin/categories.ts"),
+    () => import("#features/admin/categories.ts"),
     ["categories", "entity-pages", "listings-table", "validation"],
   ),
   contactHistory: area(
-    () => import("#routes/admin/contact-history.ts"),
+    () => import("#features/admin/contact-history.ts"),
     ["attendees", "detail-rows", "entity-pages", "privacy"],
   ),
   dashboard: area(
-    () => import("#routes/admin/dashboard.ts"),
+    () => import("#features/admin/dashboard.ts"),
     [
       "attendees",
       "attributes",
@@ -168,23 +168,23 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   debug: area(
-    () => import("#routes/admin/settings/debug.ts"),
+    () => import("#features/admin/settings/debug.ts"),
     ["debug", "settings"],
   ),
   deliveries: area(
-    () => import("#routes/admin/deliveries.ts"),
+    () => import("#features/admin/deliveries.ts"),
     ["attendees", "capacity", "date-picker", "deliveries", "logistics"],
   ),
   externalSources: area(
-    () => import("#routes/admin/settings/external-sources.ts"),
+    () => import("#features/admin/settings/external-sources.ts"),
     ["features"],
   ),
   groupActions: area(
-    () => import("#routes/admin/group-actions.ts"),
+    () => import("#features/admin/group-actions.ts"),
     ["group-actions", "groups", "listings-table", "validation"],
   ),
   groups: area(
-    () => import("#routes/admin/groups.ts"),
+    () => import("#features/admin/groups.ts"),
     [
       "attendees",
       "capacity",
@@ -201,23 +201,23 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   guide: {
-    load: async () => (await import("#routes/admin/guide.ts")).adminHandlers,
+    load: async () => (await import("#features/admin/guide.ts")).adminHandlers,
     messageGroupsFor: guideMessageGroups,
   },
   holidays: area(
-    () => import("#routes/admin/settings/holidays.ts"),
+    () => import("#features/holidays/admin-routes.ts"),
     ["entity-pages", "holidays", "validation"],
   ),
   images: area(
-    () => import("#routes/admin/images.ts"),
-    ["entity-pages", "images", "validation"],
+    () => import("#features/admin/images.ts"),
+    ["entity-pages", "features", "images", "validation"],
   ),
   invoices: area(
-    () => import("#routes/admin/invoices.ts"),
+    () => import("#features/admin/invoices.ts"),
     ["invoices", "validation"],
   ),
   ledger: area(
-    () => import("#routes/admin/ledger.ts"),
+    () => import("#features/admin/ledger.ts"),
     [
       "attendees",
       "date-picker",
@@ -230,11 +230,11 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   listingQr: area(
-    () => import("#routes/admin/listing-qr.ts"),
+    () => import("#features/admin/listing-qr.ts"),
     ["listing-qr", "listings-table", "tickets"],
   ),
   listings: area(
-    () => import("#routes/admin/listings.ts"),
+    () => import("#features/admin/listings.ts"),
     [
       "attendees",
       "attributes",
@@ -262,10 +262,10 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
       "validation",
     ],
   ),
-  markdownPreview: area(() => import("#routes/admin/markdown-preview.ts")),
-  migrate: area(() => import("#routes/admin/migrate.ts"), ["migrate"]),
+  markdownPreview: area(() => import("#features/admin/markdown-preview.ts")),
+  migrate: area(() => import("#features/admin/migrate.ts"), ["migrate"]),
   modifiers: area(
-    () => import("#routes/admin/modifiers.ts"),
+    () => import("#features/admin/modifiers.ts"),
     [
       "date-picker",
       "entity-pages",
@@ -277,19 +277,19 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   news: area(
-    () => import("#routes/admin/news.ts"),
+    () => import("#features/admin/news.ts"),
     ["entity-pages", "images", "news", "validation"],
   ),
   privacy: area(
-    () => import("#routes/admin/settings/privacy.ts"),
+    () => import("#features/admin/settings/privacy.ts"),
     ["attendees", "privacy"],
   ),
   questions: area(
-    () => import("#routes/admin/settings/questions.ts"),
+    () => import("#features/admin/settings/questions.ts"),
     ["entity-pages", "modifiers", "notes", "questions", "validation"],
   ),
   redirects: area(
-    () => import("#routes/admin/settings/redirects.ts"),
+    () => import("#features/redirects/admin-routes.ts"),
     ["entity-pages", "redirects", "validation"],
   ),
   // The scanner serves three segments: the doors list, the listing page's
@@ -297,7 +297,8 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   // group-field copy, while the doors list and the listing scanner never need
   // it.
   scanner: {
-    load: async () => (await import("#routes/admin/scanner.ts")).adminHandlers,
+    load: async () =>
+      (await import("#features/admin/scanner.ts")).adminHandlers,
     messageGroupsFor: messageGroupsBySegment({
       groups: ["check-in", "groups"],
       listing: ["attendees", "check-in", "listing-qr"],
@@ -305,16 +306,16 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     }),
   },
   schemaAtlas: area(
-    () => import("#routes/admin/settings/system-map.ts"),
+    () => import("#features/admin/settings/system-map.ts"),
     ["schema-atlas", "settings"],
   ),
   servicing: area(
-    () => import("#routes/admin/servicing.tsx"),
+    () => import("#features/admin/servicing.tsx"),
     ["listings-table", "logistics", "servicing", "validation"],
   ),
-  sessions: area(() => import("#routes/admin/sessions.ts"), ["users"]),
+  sessions: area(() => import("#features/admin/sessions.ts"), ["users"]),
   settings: area(
-    () => import("#routes/admin/settings.ts"),
+    () => import("#features/admin/settings.ts"),
     [
       "address-lookup",
       "attendees",
@@ -335,53 +336,56 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   settingsLogistics: area(
-    () => import("#routes/admin/settings/logistics.ts"),
+    () => import("#features/admin/settings/logistics.ts"),
     ["entity-pages", "logistics", "settings", "users", "validation"],
   ),
   settingsStatuses: area(
-    () => import("#routes/admin/settings/statuses.ts"),
+    () => import("#features/statuses/admin-routes.ts"),
     ["entity-pages", "settings", "statuses", "validation"],
   ),
   site: area(
-    () => import("#routes/admin/site.ts"),
+    () => import("#features/admin/site.ts"),
     ["images", "site", "validation"],
   ),
   sitePages: area(
-    () => import("#routes/admin/site-pages.ts"),
+    () => import("#features/admin/site-pages.ts"),
     ["entity-pages", "images", "site-pages", "validation"],
   ),
   siteReviews: area(
-    () => import("#routes/admin/site-reviews.ts"),
+    () => import("#features/admin/site-reviews.ts"),
     ["reviews", "site", "validation"],
   ),
   sms: area(
-    () => import("#routes/admin/sms.ts"),
+    () => import("#features/admin/sms.ts"),
     ["attendees", "sms", "validation"],
   ),
   stockItems: area(
-    () => import("#routes/admin/stock-items.ts"),
+    () => import("#features/admin/stock-items.ts"),
     ["attributes", "entity-pages", "images", "notes", "stock", "validation"],
   ),
-  stockLabels: area(() => import("#routes/admin/stock-labels.ts"), ["stock"]),
+  stockLabels: area(() => import("#features/admin/stock-labels.ts"), ["stock"]),
   stockLocations: area(
-    () => import("#routes/admin/stock-locations.ts"),
+    () => import("#features/admin/stock-locations.ts"),
     ["attributes", "entity-pages", "images", "notes", "stock", "validation"],
   ),
   stockPools: area(
-    () => import("#routes/admin/stock-pools.ts"),
+    () => import("#features/admin/stock-pools.ts"),
     ["entity-pages", "stock", "validation"],
   ),
-  stockScanner: area(() => import("#routes/admin/stock-scanner.ts"), ["stock"]),
+  stockScanner: area(
+    () => import("#features/admin/stock-scanner.ts"),
+    ["stock"],
+  ),
   subscriptions: area(
-    () => import("#routes/admin/subscriptions.ts"),
+    () => import("#features/admin/subscriptions.ts"),
     ["subscriptions"],
   ),
   support: area(
-    () => import("#routes/admin/support.ts"),
+    () => import("#features/admin/support.ts"),
     ["contact", "support", "validation"],
   ),
   users: area(
-    () => import("#routes/admin/users.ts"),
+    () => import("#features/admin/users.ts"),
     ["deliveries", "entity-pages", "login", "users", "validation"],
   ),
 };

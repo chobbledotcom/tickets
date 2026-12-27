@@ -2,9 +2,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
+import { readSessionOrder } from "#features/api/payment-processing/metadata.ts";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
-import { readSessionOrder } from "#routes/api/payment-processing/metadata.ts";
 import {
   extractSessionMetadata,
   hasRequiredSessionMetadata,

@@ -4,7 +4,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import type {
   AttendeeFormLine,
   ParsedAttendeeForm,
-} from "#routes/admin/attendee-form-model.ts";
+} from "#features/admin/attendee-form-model.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { ListingEditor } from "#templates/admin/attendee-form/listing-editor.tsx";
 import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
@@ -195,8 +195,8 @@ describe("ListingEditor", () => {
       start_at: "2026-07-01T00:00:00Z",
     });
     const bookedLine = attendeeFormLine({
-      error: "Choose a smaller quantity.",
       existingBooking,
+      fault: { code: "qty_max", max: 3 },
       key: "1|2026-07-01",
       listing: testListingWithCount({
         active: false,
@@ -246,7 +246,7 @@ describe("ListingEditor", () => {
       '<td class="attendee-line-qty">',
       "<th></th>",
       '<label class="small">',
-      "Choose a smaller quantity.",
+      "Quantity must be at most 3.",
       "Checked in",
       "Refunded",
       "Inactive",
@@ -258,21 +258,45 @@ describe("ListingEditor", () => {
     ]);
   });
 
+  it("keeps price errors visible without a booked row", () => {
+    const lines = [
+      attendeeFormLine({ fault: { code: "price_invalid" }, priceRaw: "-1" }),
+      attendeeFormLine({
+        fault: { code: "price_without_quantity" },
+        packageGroupId: 4,
+        priceRaw: "12.50",
+      }),
+    ];
+    const html = String(ListingEditor({ data: data(lines) }));
+    expectIncludesAll(html, [
+      '<div autofocus class="error" role="alert" tabindex="-1">Enter the agreed price as an amount such as 12.50, or leave it blank.</div>',
+      '<div autofocus class="error" role="alert" tabindex="-1">A price needs a quantity on the same row.</div>',
+    ]);
+    expect(html.match(/class="attendee-line"/g)).toHaveLength(2);
+    assert(!html.includes("package-paths-toggle"));
+  });
+
   it("keeps zero-quantity conflicted rows visible and shows reviewed dates without a live booking", () => {
     const html = String(
       ListingEditor({
         data: data(
           [
             attendeeFormLine({
-              error: "This listing was removed on another tab.",
               existingBooking: null,
+              fault: {
+                code: "conflict",
+                message: "This listing was removed on another tab.",
+              },
               key: "",
               listingId: 1,
               quantity: 0,
             }),
             attendeeFormLine({
-              error: "This package listing was removed.",
               existingBooking: null,
+              fault: {
+                code: "conflict",
+                message: "This package listing was removed.",
+              },
               key: "",
               listingId: 2,
               packageGroupId: 4,

@@ -8,8 +8,8 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
+import type { PaymentResult } from "#features/api/webhook-types.ts";
 import { withMessageGroups } from "#i18n";
-import type { PaymentResult } from "#routes/api/webhook-types.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import {
   bookingIntent,

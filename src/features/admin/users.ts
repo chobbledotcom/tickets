@@ -1,10 +1,10 @@
-import { fieldById, keepAndTake, requiredMapValue } from "#fp";
 import {
   defineAdminRoutes,
   entityTabHandler,
   entityTabRoutes,
-} from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+} from "#features/admin/route-tables.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { fieldById, keepAndTake, requiredMapValue } from "#fp";
 
 /**
  * Admin user management routes - owner only
@@ -29,7 +29,6 @@ import {
   isInviteExpired,
   isUsernameTaken,
 } from "#db/users.ts";
-import { t } from "#i18n";
 import {
   defineEntityPage,
   deleteActionTab,
@@ -37,12 +36,14 @@ import {
   overviewTab,
   summarySection,
   type TabDef,
-} from "#routes/admin/entity-pages.ts";
-import { type AuthSession, formPolicyFor } from "#routes/auth.ts";
-import { entityFormById } from "#routes/entity.ts";
-import { adminRedirect, htmlResponse, redirect } from "#routes/response.ts";
-import { getSearchParam } from "#routes/url.ts";
-import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
+} from "#features/admin/entity-pages.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { entityFormById } from "#features/entity.ts";
+import { adminRedirect, htmlResponse, redirect } from "#features/response.ts";
+import { formPolicyAt } from "#features/route-gates.ts";
+import { getSearchParam } from "#features/url.ts";
+import { t } from "#i18n";
+import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getFlash } from "#shared/flash-context.ts";
@@ -242,9 +243,10 @@ const userPage: EntityPage<DisplayUser> = defineEntityPage({
 
 /** Handle POST /admin/users - create invited user */
 const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
-  auth: formPolicyFor(adminDestinationAt("/admin/users")),
+  auth: formPolicyAt("/admin/users"),
   form: {
-    validate: (form) => getInviteUserForm().validate(form),
+    validate: (form) =>
+      getInviteUserForm(settingsRead.features.logistics).validate(form),
   },
   onInvalid: ({ error }) => adminRedirect("userNew", {}, error, false),
   onValid: async ({ values, form, session }) => {
@@ -339,8 +341,14 @@ const pages = recordPages(userRecord, {
       ...userPageOpts(),
       inviteLink: getSearchParam(request, "invite"),
     }),
-  renderNew: async (session, error) =>
-    adminUserNewPage(session, await loadAssignableAgents(), error),
+  renderNew: async (session, error) => {
+    const agents = await loadAssignableAgents();
+    return adminUserNewPage(
+      session,
+      settingsRead.features.logistics ? agents : null,
+      error,
+    );
+  },
 });
 
 export const adminHandlers = defineAdminRoutes({

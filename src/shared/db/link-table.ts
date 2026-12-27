@@ -16,7 +16,12 @@ import {
   projectPageRows,
 } from "#db/fill-together.ts";
 import { queryAllOn } from "#db/on-tx.ts";
-import { wholeCondition } from "#db/select/expression.ts";
+import {
+  hasIdsToRead,
+  type IdFilter,
+  idFilterSql,
+  wholeCondition,
+} from "#db/select/expression.ts";
 import type { TableHandle, TableName } from "#db/select/tables.ts";
 import {
   type RowsStatement,
@@ -34,6 +39,7 @@ import { groupToMap, requiredMapValue } from "#fp";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
 import { groupToMapForKeys, mapMapValues } from "#shared/fp-records.ts";
 import { requestBatchCache } from "#shared/request-cache.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** A link write run on a caller's open write transaction. */
 type TxIdsWrite = (
@@ -43,6 +49,8 @@ type TxIdsWrite = (
 ) => Promise<void>;
 
 export type LinkTableSide = LinkReader & {
+  /** Remember link answers already read by another batched query. */
+  primeLinks: (idsByKey: ReadonlyMap<number, readonly number[]>) => void;
   /** The statement that copies all links from one key to another. A duplicate
    * runs it with its own writes, so the new record keeps its links
    * atomically. */
@@ -50,6 +58,7 @@ export type LinkTableSide = LinkReader & {
   /** The linked ids for a key, ascending. An optional transaction reads
    * through it, including the transaction's own earlier writes. */
   getIds: (keyId: number, tx?: TxScope) => Promise<number[]>;
+  idsByKeyPart: (ids: IdFilter) => PagePart<Map<number, number[]>>;
   idsPart: (keyId: number) => PagePart<number[]>;
   /** Remove every row for this key (used before deleting the record). */
   removeAll: (keyId: number) => Promise<void>;
@@ -111,6 +120,7 @@ const linkReader = <Entry>(
     return {
       getIdsByKeys: cache.getMany,
       needsPrimary: cache.needsPrimary,
+      prime: cache.prime,
       withLinks: (ids, load) =>
         cache.fillWith(ids, async (missing) => {
           const rows = pageRows(missing.length > 0 ? statement(missing) : null);
@@ -122,9 +132,11 @@ const linkReader = <Entry>(
 
   // A transaction bypasses the shared cache and reads only the requested side.
   const reader = shared ?? ownReader();
+  const prime = reader.prime;
   return {
     getIdsByKeys: (ids, tx) => (tx ? fetch(ids, tx) : reader.getIdsByKeys(ids)),
     needsPrimary: reader.needsPrimary,
+    ...(prime ? { prime } : {}),
     withLinks: reader.withLinks,
   };
 };
@@ -155,14 +167,17 @@ const byKeysStatement = (
   table: string,
   keyColumn: string,
   valueColumn: string,
-  keyIds: readonly number[],
+  keyIds: IdFilter,
   pinned: Pinned,
 ): RowsStatement<LinkRow> =>
   linkRowsStatement(
     table,
     keyColumn,
     valueColumn,
-    alsoPinned(sql`${columnSql(keyColumn)} IN (${sqlList(keyIds)})`, pinned),
+    alsoPinned(
+      sql`${columnSql(keyColumn)} IN (${idFilterSql(keyIds)})`,
+      pinned,
+    ),
   );
 
 const groupLinkDirection = (
@@ -199,6 +214,7 @@ type LinkReader<Entry = number[]> = {
     ids: readonly number[],
     load: (reads: FillableRead[]) => Promise<Result>,
   ) => Promise<Result>;
+  prime?: (entries: ReadonlyMap<number, Entry>) => void;
 };
 
 /** A build over a link table, its key column, and its value column. */
@@ -231,7 +247,7 @@ export const linkTableSide: OverLinkTable<
   const pinned = pinnedOf(options.pinned ?? {});
   const pinnedWords = pinned.map(([, word]) => word);
   const columns = sqlCommas([...pinned.map(([column]) => column), key, value]);
-  const byKeys = (ids: readonly number[]) =>
+  const byKeys = (ids: IdFilter) =>
     byKeysStatement(table, keyColumn, valueColumn, ids, pinned);
   const reader = linkReader(table, byKeys, rowsToIdsByKeys, options.reader);
 
@@ -256,6 +272,7 @@ export const linkTableSide: OverLinkTable<
     ];
   };
 
+  const primer = reader.prime;
   const linkSide: LinkTableSide = {
     ...reader,
     copyLinksStatement: (sourceKeyId, newKeyId) =>
@@ -267,12 +284,30 @@ export const linkTableSide: OverLinkTable<
             ])} FROM ${linkTable} WHERE ${alsoPinned(sql`${key} = ${sourceKeyId}`, pinned)}`,
     getIds: async (keyId, tx?) =>
       requiredMapValue(await linkSide.getIdsByKeys([keyId], tx), keyId),
+    idsByKeyPart: (ids: IdFilter) =>
+      projectPageRows(
+        hasIdsToRead(ids) ? byKeys(ids) : null,
+        (rows) =>
+          "sql" in ids
+            ? groupToMap(
+                (row: LinkRow) => row.key_id,
+                (row: LinkRow) => row.value_id,
+              )(rows)
+            : rowsToIdsByKeys(ids, rows),
+        reader.needsPrimary,
+      ),
     idsPart: (keyId) =>
       projectPageRows(
         byKeys([keyId]),
         (rows) => rows.map((row) => row.value_id),
         reader.needsPrimary,
       ),
+    primeLinks: (idsByKey) => {
+      requireValue(
+        primer,
+        "This link table side cannot be primed",
+      )(new Map([...idsByKey].map(([id, ids]) => [id, [...ids]] as const)));
+    },
     removeAll: async (keyId) => {
       await execute(clearStatement([keyId]));
     },
@@ -299,6 +334,7 @@ export type SelfLinkTableSides = {
   /** Keyed by the `valueColumn` record: the `keyColumn` ids pointing at it. */
   pointedAtBy: LinkTableSide;
   readBoth: ReadIdsByKeys<BothDirections>;
+  primeBoth: (entries: ReadonlyMap<number, BothDirections>) => void;
 };
 
 /**
@@ -354,6 +390,12 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
     pointsAt: linkTableSide(handle, keyColumn, valueColumn, {
       reader: directionReader("pointsAt"),
     }),
+    primeBoth: (entries) => {
+      requireValue(
+        links.prime,
+        "This self link table cannot be primed",
+      )(entries);
+    },
     readBoth: links.getIdsByKeys,
   };
 };

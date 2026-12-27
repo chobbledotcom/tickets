@@ -4,7 +4,7 @@ import { buildTicketListing } from "#booking/model.ts";
 import {
   applyBookingPageParentSoldOut,
   applyParentSoldOut,
-} from "#routes/public/discovery.ts";
+} from "#features/public/discovery.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 const ticketListing = (id: number, active = true) =>

@@ -70,7 +70,7 @@ describeWithEnv(
       const { ticketToken } = await createServicingHold();
       // Call the shared builder directly with a stub config so the kind gate
       // (not the config gate) is what's under test.
-      const { buildPkpassForToken } = await import("#routes/wallet/index.ts");
+      const { buildPkpassForToken } = await import("#features/wallet/index.ts");
       expect((await buildPkpassForToken(ticketToken, {} as never)).status).toBe(
         404,
       );

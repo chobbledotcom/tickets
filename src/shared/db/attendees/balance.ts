@@ -21,7 +21,6 @@ import { insertStatement } from "#accounting/rows.ts";
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { requirePaidDefaultStatus } from "#db/attendee-statuses.ts";
 import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import type { AttendeeCoreBundle } from "#db/attendees/page-read.ts";
@@ -46,6 +45,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
+import { requirePaidDefaultStatus } from "#features/statuses/db.ts";
 import { mapNotNullish, mapParallel, requiredMapValue, sumOf } from "#fp";
 import { formatCurrency } from "#shared/currency.ts";
 import { nowIso } from "#shared/now.ts";

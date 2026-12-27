@@ -26,11 +26,15 @@ import {
 } from "#db/listings/delete-check.ts";
 import { getListingWithCount, isSlugTaken } from "#db/listings/records.ts";
 import { isNameTakenAnywhere } from "#db/name-registry.ts";
+import { readBatchPrimary } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { liveListingRefusal } from "#db/subscriptions.ts";
+import {
+  liveListingProbeStatement,
+  liveListingRefusal,
+} from "#db/subscriptions.ts";
 import { firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
@@ -296,28 +300,42 @@ export const validateListingInput = async (
   );
 };
 
+/** The probe for a stock item or pool linked to the listing. */
+const listingStockProbeStatement = (listingId: number) => {
+  const items = from(tables.stock_item_listings).where({ listingId });
+  const pools = from(tables.stock_pool_listings).where({ listingId });
+  return sql`SELECT 1 WHERE ${items.exists()} OR ${pools.exists()}`;
+};
+
 /** The rules of a listing delete, in the order that they answer. A booking
  * whose subscription still charges refuses, because the bookings go with the
  * listing. A link from a stock item or pool also prevents deletion. A deleted
  * listing serves no page, so the deactivation add-on rule applies too. */
 const LISTING_DELETE_CHECKS: readonly ListingCheck[] = [
   liveListingRefusal,
-  refusalWhileRows(
-    (listingId) => {
-      const items = from(tables.stock_item_listings).where({ listingId });
-      const pools = from(tables.stock_pool_listings).where({ listingId });
-      return sql`SELECT 1 WHERE ${items.exists()} OR ${pools.exists()}`;
-    },
-    () => t("error.listing_has_stock"),
+  refusalWhileRows(listingStockProbeStatement, () =>
+    t("error.listing_has_stock"),
   ),
   (listingId, tx) => deactivationOrphanedAddOnError(new Set([listingId]), tx),
 ];
 
-/** Why the listing cannot be deleted, or null. */
-export const listingDeleteError: ListingCheck = (listingId, tx) =>
-  firstProblem((check: ListingCheck) => check(listingId, tx))(
-    LISTING_DELETE_CHECKS,
-  );
+/** Why the listing cannot be deleted, or null. Outside a transaction the
+ *  subscription and stock probes share one primary batch. The add-on guard
+ *  runs only when both pass. */
+export const listingDeleteError: ListingCheck = async (listingId, tx) => {
+  if (tx !== undefined) {
+    return firstProblem((check: ListingCheck) => check(listingId, tx))(
+      LISTING_DELETE_CHECKS,
+    );
+  }
+  const [subscriptionRows, stockRows] = await readBatchPrimary([
+    liveListingProbeStatement(listingId),
+    listingStockProbeStatement(listingId),
+  ]);
+  if (subscriptionRows.length > 0) return t("error.subscription_live");
+  if (stockRows.length > 0) return t("error.listing_has_stock");
+  return deactivationOrphanedAddOnError(new Set([listingId]));
+};
 
 /**
  * Run one guarded lifecycle write. The orphaned-add-on guard and write share

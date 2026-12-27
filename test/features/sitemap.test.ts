@@ -15,8 +15,8 @@ import {
 } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import { handleSitemapXml } from "#features/sitemap.ts";
 import { handleRequest } from "#routes";
-import { handleSitemapXml } from "#routes/sitemap.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -119,7 +119,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
       `/ticket/${member.slug}`,
     ]);
     expect(result).not.toContain("/reviews");
-    expect(calls).toBeLessThanOrEqual(7);
+    expect(calls).toBeLessThanOrEqual(3);
   });
 
   it("lists a content page only while it is not hidden", async () => {

@@ -324,10 +324,8 @@ describe("admin image templates", () => {
       ),
     );
 
-    expectIncludesAll(body, [
-      '<form action="/admin/images/3/edit"',
-      'value="Poster"',
-    ]);
+    expectIncludesAll(body, ["<fieldset disabled>", 'value="Poster"']);
+    assert(!body.includes("<form"));
     // The delete route refuses a read-only session, so the body names no
     // delete action.
     assert(!body.includes('href="/admin/images/3/delete"'));

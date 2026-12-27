@@ -11,12 +11,12 @@ import { createListing, getListingWithCount } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { t } from "#i18n";
 import {
   CatalogExportError,
   exportListing,
-} from "#routes/admin/catalog-transfer/export.ts";
-import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
+} from "#features/admin/catalog-transfer/export.ts";
+import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
+import { t } from "#i18n";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   importedListing,
@@ -464,7 +464,7 @@ describeWithEnv(
       // memberships must not be one statement each. membershipStatements collapses
       // them into one group_listings insert plus one group_day insert.
       const { membershipStatements } = await import(
-        "#routes/admin/catalog-transfer/membership.ts"
+        "#features/admin/catalog-transfer/membership.ts"
       );
       const memberships = Array.from({ length: 40 }, (_, i) => ({
         dayPrices: { 1: 500 },

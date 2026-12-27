@@ -115,7 +115,11 @@ const directFieldResult = (
 ): Result<ValidatedFieldValue> | null => {
   if (field.type === "file") return okResult(null);
   if (field.type === "checkbox") {
-    return okResult(form.get(field.name) === "true");
+    return okResult(
+      field.checkedByPresence
+        ? form.has(field.name)
+        : form.get(field.name) === "true",
+    );
   }
   if (!field.secret) return null;
   const secret = processSecretField(form, field.name);

@@ -14,8 +14,8 @@ import {
   getStoredListingWithCount,
 } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
+import { getListingAndGroups } from "#features/admin/listing-page-data.ts";
 import { handleRequest } from "#routes";
-import { getListingAndGroups } from "#routes/admin/listing-page-data.ts";
 import { audienceSpec } from "#shared/bulk-email-targets/audience.ts";
 import { sendRegistrationEmails } from "#shared/email/registration.ts";
 import { dimensionsOf } from "#shared/listing-templates.ts";

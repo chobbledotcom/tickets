@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
+import { defineProviderCredentialsRoute } from "#features/admin/settings/provider-credentials.ts";
 import { resetI18nForTest } from "#i18n";
-import { defineProviderCredentialsRoute } from "#routes/admin/settings/provider-credentials.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {

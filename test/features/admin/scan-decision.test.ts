@@ -11,8 +11,8 @@ import {
   owingListings,
   quantityAdmission,
   type ScanDecision,
-} from "#routes/admin/scan-decision.ts";
-import type { TokenEntry } from "#routes/tickets/token-utils.ts";
+} from "#features/admin/scan-decision.ts";
+import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { testTokenEntry } from "#test-utils/factories.ts";
 
 /** One booking row on a named listing, ticked or refunded as asked. */

@@ -1,5 +1,5 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 
 /**
  * Admin dashboard route
@@ -15,33 +15,36 @@ import {
   type ListingAttributesById,
   listingAttributes,
 } from "#db/attributes.ts";
-import { readPage } from "#db/fill-together.ts";
+import { knownPart, readPage } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
-import { activeHolidaysPart } from "#db/holidays.ts";
 import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
-import { mapNotNullish } from "#fp";
-import { t } from "#i18n";
 import {
   attendeeAndListingParts,
   csvResponse,
   listingsAndPrivateKey,
-} from "#routes/admin/actions.ts";
-import { withGroupMembers } from "#routes/admin/group-filter.ts";
-import { generateListingsCsv } from "#routes/admin/listings-csv.ts";
-import { returnPathFromQuery } from "#routes/admin/login-return.ts";
+} from "#features/admin/actions.ts";
+import { withGroupMembers } from "#features/admin/group-filter.ts";
+import { generateListingsCsv } from "#features/admin/listings-csv.ts";
+import { returnPathFromQuery } from "#features/admin/login-return.ts";
+import { contentPage, formPost, withSession } from "#features/auth.ts";
+import { flashForPage } from "#features/flash-for-page.ts";
+import { activeHolidaysPart } from "#features/holidays/db.ts";
 import {
-  contentPage,
-  formPost,
-  pageGuardFor,
-  withSession,
-} from "#routes/auth.ts";
-import { flashForPage } from "#routes/flash-for-page.ts";
-import { htmlResponse, redirect, redirectResponse } from "#routes/response.ts";
-import { authPageAt, formPolicyAt } from "#routes/route-gates.ts";
+  htmlResponse,
+  redirect,
+  redirectResponse,
+} from "#features/response.ts";
+import {
+  authPageAt,
+  formPolicyAt,
+  pageGuardRun,
+} from "#features/route-gates.ts";
+import { mapNotNullish } from "#fp";
+import { t } from "#i18n";
 import { adminLandingPath } from "#shared/admin-pages.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
 import {
   attributeFilterGroupsFor,
   filterByAttributes,
@@ -108,15 +111,20 @@ const fullDashboard = async (
 ): Promise<Response> => {
   const { error: imageError, success: successMessage } = getFlash();
   const [listings, privateKey] = await listingsAndPrivateKey();
-  const activeIds = mapNotNullish((listing: ListingWithCount) =>
-    listing.active ? listing.id : null,
-  )(listings);
+  const features = settingsRead.features;
+  const activeIds = features.attributes
+    ? mapNotNullish((listing: ListingWithCount) =>
+        listing.active ? listing.id : null,
+      )(listings)
+    : [];
   const { attributes, holidays, newest, pending, upcoming } = await readPage({
     attributes: listingAttributes(activeIds),
     holidays: activeHolidaysPart(),
     newest: newestAttendeesPart(NEWEST_ATTENDEES_LIMIT),
     pending: pendingNotificationsPart(),
-    upcoming: upcomingServicingPart(privateKey, todayInTz(settings.timezone)),
+    upcoming: features.servicing
+      ? upcomingServicingPart(privateKey, todayInTz(settings.timezone))
+      : knownPart([]),
   });
   const sortedListings = sortListings(listings, holidays);
   return htmlResponse(
@@ -160,9 +168,10 @@ const handleAdminGet = (request: Request): Promise<Response> =>
  * Only the page needs the sale rules for the multi-booking builder. */
 const listingIndex = async (request: Request, forPage: boolean) => {
   const all = await getAllListings();
-  const ids = all.map((listing) => listing.id);
+  const attributesOn = settingsRead.features.attributes;
+  const ids = forPage || attributesOn ? all.map((listing) => listing.id) : [];
   const parts = {
-    attributes: listingAttributes(ids),
+    attributes: listingAttributes(attributesOn ? ids : []),
     holidays: activeHolidaysPart(),
     names: groupNamesPart(),
     unbookableIds: nonStandaloneChildIdsPart(forPage ? ids : []),
@@ -213,7 +222,7 @@ const handleAdminListingsGet: TypedRouteHandler<"GET /admin/listings"> =
 const handleListingsCsvExport: TypedRouteHandler<"GET /admin/listings/csv"> = (
   request,
 ) =>
-  pageGuardFor(adminDestinationAt("/admin/listings/csv"))(request, async () => {
+  pageGuardRun("/admin/listings/csv", request, async () => {
     const {
       attributeContext: { activeAttributeFilters, attributesByListing },
       groupId,

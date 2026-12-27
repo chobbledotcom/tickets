@@ -1,19 +1,22 @@
 import { zip } from "@std/collections/zip";
 import { childActive, childOpen, fixedParentDays } from "#booking/model.ts";
 import { checkLinesCapacity } from "#db/attendees/capacity/checks.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
-import { requiredMapValue } from "#fp";
-import { apiResponse } from "#routes/api/cors.ts";
-import { type ListingChoices, withGuardedListing } from "#routes/api/guards.ts";
+import { apiResponse } from "#features/api/cors.ts";
+import {
+  type ListingChoices,
+  withGuardedListing,
+} from "#features/api/guards.ts";
 import {
   buildChildPublicListings,
   toPublicDiscoveryListings,
   toPublicListing,
-} from "#routes/api/public-listing.ts";
-import { isRegistrationClosed } from "#routes/format.ts";
-import { keepDatesSomeChildCanServe } from "#routes/public/booking-dates.ts";
-import { loadPackageCatalog } from "#routes/public/catalog.ts";
-import { publicGroupListItem } from "#routes/public/group-liveness.ts";
+} from "#features/api/public-listing.ts";
+import { isRegistrationClosed } from "#features/format.ts";
+import { getActiveHolidays } from "#features/holidays/db.ts";
+import { keepDatesSomeChildCanServe } from "#features/public/booking-dates.ts";
+import { loadPackageCatalog } from "#features/public/catalog.ts";
+import { publicGroupListItem } from "#features/public/group-members.ts";
+import { requiredMapValue } from "#fp";
 import { capacityDateFor } from "#shared/capacity-rules.ts";
 import { getAvailableDates, getBookableStartDates } from "#shared/dates.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";

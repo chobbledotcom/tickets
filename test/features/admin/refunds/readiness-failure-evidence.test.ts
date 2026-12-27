@@ -3,8 +3,8 @@ import { it } from "@std/testing/bdd";
 import {
   processRefundBatch,
   type RefundRunDependencies,
-} from "#routes/admin/refunds/provider.ts";
-import { prepareRefundReadiness } from "#routes/admin/refunds/readiness.ts";
+} from "#features/admin/refunds/provider.ts";
+import { prepareRefundReadiness } from "#features/admin/refunds/readiness.ts";
 import { refundLedgerResult } from "#shared/refund-ledger/result.ts";
 import {
   candidate,

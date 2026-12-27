@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   decideUnexpectedCreate,
   type RecoveryFacts,
-} from "#routes/api/payment-processing/recovery-decision.ts";
+} from "#features/api/payment-processing/recovery-decision.ts";
 
 describe("paid booking recovery decision", () => {
   const cases: {

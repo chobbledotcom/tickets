@@ -1,8 +1,8 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { authFailure } from "#features/auth-failures.ts";
 import { t } from "#i18n";
-import { authFailure } from "#routes/auth-failures.ts";
 
 describe("authFailure", () => {
   describe("html channel", () => {

@@ -6,7 +6,6 @@
  * status entity page. Its fields derive from the status field list.
  */
 
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
@@ -14,7 +13,6 @@ import type { FormParams } from "#shared/form-data.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -32,6 +30,8 @@ import { renderListPartTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 import type { AdminSession } from "#types";
+import type { AttendeeStatus } from "./db.ts";
+import { STATUS_FIELDS } from "./fields.ts";
 
 /** Render one row's flag badges. */
 const statusBadges = (s: AttendeeStatus): JSX.Element => (

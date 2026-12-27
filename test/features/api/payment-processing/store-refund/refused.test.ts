@@ -5,11 +5,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { attendeesApi } from "#db/attendees/api.ts";
-import { placeholderRefund } from "#payment/placeholder-refund.ts";
 import {
   datelessGhostBookings,
   storeRefundedBooking,
-} from "#routes/api/payment-processing/store-refund.ts";
+} from "#features/api/payment-processing/store-refund.ts";
+import { placeholderRefund } from "#payment/placeholder-refund.ts";
 import {
   bookingIntent,
   paymentSession,

@@ -7,8 +7,8 @@
  */
 
 import type { SystemNote } from "#db/notes/types.ts";
+import type { WarningsByAttendee } from "#features/admin/attendee-warnings.ts";
 import { t } from "#i18n";
-import type { WarningsByAttendee } from "#routes/admin/attendee-warnings.ts";
 import type {
   AttendeeListSetup,
   AttendeeListState,

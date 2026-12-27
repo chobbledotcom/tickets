@@ -1,5 +1,5 @@
+import type { CustomerReservation } from "#features/admin/attendee-reservation-data.ts";
 import { t } from "#i18n";
-import type { CustomerReservation } from "#routes/admin/attendee-reservation-data.ts";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { bookingDateLabelOrNull } from "#templates/admin/attendee-detail.tsx";

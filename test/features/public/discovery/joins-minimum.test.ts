@@ -12,7 +12,7 @@ import {
   type ChildCapacityInfo,
   childJoinsMinimumBooking,
   evaluateParentPairs,
-} from "#routes/public/discovery/combined-capacity.ts";
+} from "#features/public/discovery/combined-capacity.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";

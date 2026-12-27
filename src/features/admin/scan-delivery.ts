@@ -10,7 +10,7 @@ import {
   type DeliveredScanOperation,
   deliveredScanOperation,
 } from "#db/processed-scan-operations.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
 import { hmacHex, importHmacKey } from "#shared/sha256.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 

@@ -22,6 +22,10 @@ import {
   manualLedgerEntryOptionsFor,
 } from "#accounting/manual-entries.ts";
 import { isServicing } from "#db/attendees/kind.ts";
+import {
+  siteAllowsAction,
+  siteAllowsAdminPost,
+} from "#features/app/action-availability.ts";
 import { t } from "#i18n";
 import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
 import {
@@ -32,7 +36,6 @@ import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import { ledgerEntryEditHref } from "#shared/ledger-links.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -173,10 +176,7 @@ export const accountCellFor =
   (names: LedgerNames) =>
   (account: AccountRef): JSX.Element | string => {
     const { text, href } = resolveAccountLabel(account, names);
-    if (href === undefined) return text;
-    if (isReadOnly() && href === adminRecordPath("servicingEdit", account.id)) {
-      return text;
-    }
+    if (href === undefined || !siteAllowsAction(href, "GET")) return text;
     return <a href={href}>{text}</a>;
   };
 
@@ -184,7 +184,7 @@ export const canAddLedgerEntry = (
   account: AccountRef,
   names: LedgerNames,
 ): boolean =>
-  !isReadOnly() &&
+  siteAllowsAdminPost("ledgerAdd") &&
   manualLedgerEntryOptionsFor(account).length > 0 &&
   resolveAccountLabel(account, names).href !== undefined;
 
@@ -193,7 +193,9 @@ export const amountCell = (
   label: string,
   returnUrl?: string,
 ): JSX.Element | string =>
-  !returnUrl || isReadOnly() || !isManualLedgerTransfer(transfer) ? (
+  !returnUrl ||
+  !siteAllowsAdminPost("ledgerEdit") ||
+  !isManualLedgerTransfer(transfer) ? (
     label
   ) : (
     <a href={ledgerEntryEditHref(transfer.id, returnUrl)}>{label}</a>
@@ -349,7 +351,7 @@ export const adminLedgerPage = (
         <PageBlock>
           <LedgerDateRange data={data} />
           <ScopeFilter data={data} />
-          {!isReadOnly() && (
+          {siteAllowsAdminPost("servicingNew") && (
             <TableActionRow>
               <a href={adminPath("servicingNew", {})}>
                 {t("admin.ledger.record_business_cost")}

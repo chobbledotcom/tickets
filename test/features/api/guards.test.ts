@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { withGuardedListing } from "#routes/api/guards.ts";
-import { LISTING_NOT_FOUND } from "#routes/api/helpers.ts";
+import { withGuardedListing } from "#features/api/guards.ts";
+import { LISTING_NOT_FOUND } from "#features/api/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { makeParent } from "#test-utils/parents.ts";

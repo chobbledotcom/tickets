@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { logActivity } from "#db/activity-log.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import { categoryGroupLinks, categoryListingLinks } from "#db/categories.ts";
@@ -28,16 +29,16 @@ import {
 import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
 import { freshSlugs } from "#db/slug-registry.ts";
+import { createVerifiedFormRoute } from "#features/admin/confirmation.ts";
+import { groupFormPost } from "#features/admin/group-form-post.ts";
+import { groupConfirmBase } from "#features/admin/group-listing-forms.ts";
+import { withGroup } from "#features/admin/groups.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { formPolicyFor, pageGuardFor } from "#features/auth.ts";
+import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import { identity, isNotNullish, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { createVerifiedFormRoute } from "#routes/admin/confirmation.ts";
-import { groupFormPost } from "#routes/admin/group-form-post.ts";
-import { groupConfirmBase } from "#routes/admin/group-listing-forms.ts";
-import { withGroup } from "#routes/admin/groups.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
-import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
 import { deactivationOrphanedAddOnError } from "#shared/add-on-reachability.ts";
 import { adminDestination, adminPath } from "#shared/admin-surface.ts";
 import {
@@ -57,6 +58,8 @@ import {
   NAME_FIELD,
 } from "#shared/rest/field-caps.ts";
 import { sortListings } from "#shared/sort-listings.ts";
+import { parseParams, singleParam } from "#shared/validation/params.ts";
+import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 import {
   adminDeactivateGroupPage,
   adminDuplicateGroupPage,
@@ -199,19 +202,28 @@ const firstDuplicateNameError = async (
   return null;
 };
 
+const duplicateGroupFormSchema = () =>
+  v.object({
+    dateFind: singleParam(v.string()),
+    dateReplace: singleParam(v.string()),
+    nameFind: singleParam(v.string()),
+    nameReplace: singleParam(v.string()),
+    newName: singleParam(
+      NonEmptyTextSchema,
+      t("group_actions.new_name_required"),
+    ),
+  });
+
 const handleDuplicateGroupPost = groupFormPost(
   "/admin/groups/:id/duplicate",
   async (group, form) => {
     const formUrl = adminPath("groupDuplicate", { id: group.id });
-    const newName = form.getString("newName").trim();
-    if (!newName) {
-      return errorRedirect(formUrl, t("group_actions.new_name_required"));
+    const parsed = parseParams(form, duplicateGroupFormSchema());
+    if (!parsed.ok) {
+      return errorRedirect(formUrl, parsed.error);
     }
-
-    const nameFind = form.getString("nameFind");
-    const nameReplace = form.getString("nameReplace");
-    const dateFind = form.getString("dateFind");
-    const dateReplace = form.getString("dateReplace");
+    const { dateFind, dateReplace, nameFind, nameReplace, newName } =
+      parsed.value;
     const dayOffset = computeDayOffset(dateFind, dateReplace);
 
     const listings = await getListingsByGroupId(group.id);

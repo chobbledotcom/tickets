@@ -19,7 +19,7 @@ import {
 } from "#booking/package-cap.ts";
 import type { CapacitySnapshot } from "#db/attendees/capacity/snapshot.ts";
 import { packageMemberMaps } from "#db/groups/statements.ts";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { requiredMapValue } from "#fp";
 import { mapDefinedBy } from "#shared/fp-records.ts";
 import {

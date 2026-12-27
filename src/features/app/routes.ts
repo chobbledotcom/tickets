@@ -4,22 +4,21 @@
  */
 
 import { BOOKING_STOCK_CONFLICT } from "#db/transaction-error.ts";
-import { t, withMessageGroups } from "#i18n";
-import { apiErrorResponse } from "#routes/api/cors.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { missingPageRedirectOrNull } from "#features/redirects/missing-page.ts";
 import {
   notFoundResponse,
   plainResponse,
   redirectResponse,
-} from "#routes/response.ts";
-import { getPrefix } from "#routes/settings-bundles.ts";
-import type { PathMethodRoute } from "#routes/types.ts";
+} from "#features/response.ts";
+import { getPrefix } from "#features/settings-bundles.ts";
+import type { PathMethodRoute } from "#features/types.ts";
+import { t, withMessageGroups } from "#i18n";
 import { withLazyLogger } from "#shared/lazy-logger.ts";
 import {
   invalidReadOnlyCutoffOrNull,
-  isReadOnly,
-  isUpdateInProgress,
+  siteMode,
 } from "#shared/read-only-mode.ts";
-import { missingPageRedirectOrNull } from "./missing-page-redirect.ts";
 import type { PrefixRoute } from "./prefix-fold.ts";
 import { prefixRoutes } from "./prefixes.ts";
 import { readOnlyBlock } from "./read-only.ts";
@@ -96,12 +95,11 @@ export const routeMainApp = async (
   route: AppRouteRequest,
 ): Promise<Response> => {
   const { path, method } = route;
-  if (isReadOnly()) {
-    const updating = isUpdateInProgress();
-    const blocked = readOnlyBlock(path, method, updating);
-    if (blocked === "api") return readOnlyResponses.api(updating);
-    if (blocked === "page") return readOnlyResponses.page();
-  } else {
+  const mode = siteMode();
+  const blocked = readOnlyBlock(path, method, mode);
+  if (blocked === "api") return readOnlyResponses.api(mode === "updating");
+  if (blocked === "page") return readOnlyResponses.page();
+  if (mode === "normal") {
     const invalidCutoff = invalidReadOnlyCutoffOrNull();
     if (invalidCutoff !== null) {
       void withLazyLogger(({ ErrorCode, logError }) =>

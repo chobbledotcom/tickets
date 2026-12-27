@@ -2,9 +2,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { ChildChoice } from "#booking/child-choices.ts";
 import type { TicketListing } from "#booking/model.ts";
-import { resolveParentChildChoices } from "#routes/api/folded-booking.ts";
-import type { ApiChildSelection } from "#routes/api/request-schemas.ts";
-import type { TicketCtx } from "#routes/public/types.ts";
+import { resolveParentChildChoices } from "#features/api/folded-booking.ts";
+import type { ApiChildSelection } from "#features/api/request-schemas.ts";
+import type { TicketCtx } from "#features/public/types.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";
 
 /** Direct, pure tests of the folded-booking API's child-selection layer —

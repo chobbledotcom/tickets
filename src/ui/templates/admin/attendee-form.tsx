@@ -8,13 +8,13 @@
  * works without JavaScript.
  */
 
-import { compact, range } from "#fp";
-import { t } from "#i18n";
 import {
   ATTENDEE_FORM_ID,
   resolveStatusId,
   STATUS_FIELD,
-} from "#routes/admin/attendee-form-model.ts";
+} from "#features/admin/attendee-form-model.ts";
+import { compact, range } from "#fp";
+import { t } from "#i18n";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
@@ -161,7 +161,7 @@ const StatusField = ({ data }: AttendeeFormProps): JSX.Element => {
 const formHasError = (data: AttendeeFormTemplateData): boolean =>
   Boolean(
     data.saveError || data.formError || data.attendeeError || data.dateError,
-  ) || data.parsed.lines.some((line) => line.error !== null);
+  ) || data.parsed.lines.some((line) => line.fault !== null);
 
 /** The attendee's own contact fields — name, status, and the optional email,
  * phone, address, and special instructions. The form's first section. */

@@ -7,7 +7,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { attendeeStatuses } from "#db/attendee-statuses.ts";
+import { attendeeStatuses } from "#features/statuses/db.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectFormErrorPage,

@@ -4,10 +4,10 @@
  */
 
 import { groups } from "#db/groups.ts";
-import { holidays } from "#db/holidays.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { invalidateUsersCache } from "#db/users.ts";
+import { holidays } from "#features/holidays/db.ts";
 import { invalidateCachesForWrite } from "#shared/cache-registry.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { attendeeLineIndex } from "#test-utils/assertions.ts";

@@ -27,7 +27,11 @@ import {
   setGroupListingsActiveStatement,
   validMembers,
 } from "#db/groups/statements.ts";
-import { groupListings, listingGroups } from "#db/groups/table.ts";
+import {
+  groupListings,
+  groupMemberships,
+  listingGroups,
+} from "#db/groups/table.ts";
 import { linkIdsOf } from "#db/listing-parents.ts";
 import {
   groupDayPriceStatements,
@@ -53,7 +57,14 @@ import {
   newRecordOf,
   orderedNameRows,
 } from "#db/record-table.ts";
-import { among, equal } from "#db/select/expression.ts";
+import {
+  among,
+  equal,
+  hasIdsToRead,
+  type IdFilter,
+  idFilterSql,
+  type ValuesStatement,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { generateUniqueEntitySlug, slugTakenIn } from "#db/slug-registry.ts";
@@ -61,7 +72,6 @@ import {
   type RowsStatement,
   type SqlStatement,
   sql,
-  sqlList,
   typedSql,
 } from "#db/sql.ts";
 import { sluggedRowCache } from "#db/table-cache.ts";
@@ -119,9 +129,6 @@ export const groupChoicesPart = () =>
 export const groupNamesPart = () =>
   projectPart(groupChoicesPart(), (rows) => fieldById("name")(rows));
 
-/** Narrow id to name map for every group without loading the full cache. */
-export const getAllGroupNames = () => readPart(groupNamesPart());
-
 /** Read groups by id straight from the table. */
 export const getGroupsByIds = (
   ids: readonly number[],
@@ -145,6 +152,15 @@ export const getGroupsInOrder = async (
 /** Read one stored group by id, or null when missing. */
 export const getGroupById = async (id: number): Promise<Group | null> =>
   (await getGroupsByIds([id])).get(id) ?? null;
+
+/** One stored group row for a page batch, or null when no group has this id. */
+export const groupRowPart = (id: number) =>
+  projectPageRows(
+    from(tables.groups)
+      .where({ id: [id] })
+      .everyColumn(),
+    ([row]) => row ?? null,
+  );
 
 /** Get a single group by slug_index from cache. */
 export const getGroupBySlugIndex = (slugIndex: string): Promise<Group | null> =>
@@ -215,21 +231,30 @@ export const listingsByGroupPart = (
 ) =>
   projectPageRows(
     groupIds.length ? groupListingRows(groupIds, activeOnly) : null,
-    async (rows) => indexGroupMembers(groupIds, await openGroupMembers(rows)),
+    async (rows) => {
+      const opened = await openGroupMembers(rows);
+      listingGroups.primeLinks(
+        new Map(opened.map(({ groupIds, member }) => [member.id, groupIds])),
+      );
+      return indexGroupMembers(groupIds, opened);
+    },
+    groupMembersNeedPrimary,
+  );
+
+/** Active members of the groups a query selects, with their group links. */
+export const activeGroupMembersPart = (
+  groupIdsQuery: ValuesStatement<number>,
+) =>
+  projectPageRows(
+    groupListingStatement({ activeOnly: true, inGroupIdsQuery: groupIdsQuery }),
+    openGroupMembers,
     groupMembersNeedPrimary,
   );
 
 /** Active members of the category's visible groups, with their group links. */
 export const categoryGroupListingsPart = (scope: CategoryScope) =>
-  projectPageRows(
-    groupListingStatement({
-      activeOnly: true,
-      inGroupIdsQuery: visibleCategoryGroups(scope).values(
-        (link) => link.groupId,
-      ),
-    }),
-    openGroupMembers,
-    groupMembersNeedPrimary,
+  activeGroupMembersPart(
+    visibleCategoryGroups(scope).values((link) => link.groupId),
   );
 
 export const getListingsByGroupIds = (
@@ -258,7 +283,7 @@ export const anyHiddenPackageGroup: AnyOf = (groupIds) =>
 /** True when any of `listingIds` belongs to a package group. */
 export const anyListingInPackageGroup: AnyOf = (listingIds) =>
   readExists(
-    from(tables.group_listings, { group: {} }).where((member) => [
+    groupMemberships((member) => [
       among(member.listingId, listingIds),
       equal(member.group.isPackage, 1),
     ]),
@@ -354,8 +379,8 @@ const memberPrices = (scope: SqlStatement) =>
        FROM group_listings AS groupListing ${scope}`,
   );
 
-export const groupPackagePriceRows = (groupIds: readonly number[]) =>
-  memberPrices(sql`WHERE groupListing.group_id IN (${sqlList(groupIds)})
+export const groupPackagePriceRows = (groupIds: IdFilter) =>
+  memberPrices(sql`WHERE groupListing.group_id IN (${idFilterSql(groupIds)})
    ORDER BY groupListing.listing_id ASC`);
 
 /** Keep empty packages for the labels of old lines. Members include inactive
@@ -389,9 +414,9 @@ export const packagePathsPart = () =>
   );
 
 /** Package checks and order quantities use the same membership rows. */
-export const groupPackagePricesPart = (groupIds: readonly number[]) =>
+export const groupPackagePricesPart = (groupIds: IdFilter) =>
   projectPageRows(
-    groupIds.length ? groupPackagePriceRows(groupIds) : null,
+    hasIdsToRead(groupIds) ? groupPackagePriceRows(groupIds) : null,
     (rows) => Map.groupBy(rows, (row) => row.groupId),
   );
 

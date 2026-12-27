@@ -12,7 +12,6 @@ import {
   answerAggregates,
   answerEditPart,
   getAnswerAggregateRecalculationOrNull,
-  setAnswerModifier,
 } from "#db/questions/aggregates.ts";
 import { deleteAnswer } from "#db/questions/delete.ts";
 import { answersOrder } from "#db/questions/tables.ts";
@@ -20,18 +19,18 @@ import { readExists } from "#db/read.ts";
 import { orderedNameRows } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { t } from "#i18n";
 import {
   createRecalculatePageRenderer,
   parseEditableAggregateForm,
   runRecalculatePost,
-} from "#routes/admin/aggregate-recalculation.ts";
+} from "#features/admin/aggregate-recalculation.ts";
 import {
   orderedTextChildRoutes,
   orderedTextChildWrites,
-} from "#routes/admin/ordered-child-routes.ts";
-import { formGuard, formPolicyFor, pageGuardFor } from "#routes/auth.ts";
-import { errorRedirect } from "#routes/response.ts";
+} from "#features/admin/ordered-child-routes.ts";
+import { formGuard, formPolicyFor, pageGuardFor } from "#features/auth.ts";
+import { errorRedirect, notFoundResponse } from "#features/response.ts";
+import { t } from "#i18n";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -88,15 +87,13 @@ const answerCrud = orderedTextChildRoutes({
     if (!aggregates.ok) {
       return errorRedirect(editPath, aggregates.error);
     }
-    await answerWrites.update(question, answer, {
+    const saved = await answerWrites.update(question, answer, {
+      ...aggregates.input,
       active: form.get("active") === "on",
+      modifierId,
       text,
     });
-    await setAnswerModifier(answer.id, modifierId);
-    if (aggregates.input) {
-      await answerAggregates.update(answer.id, aggregates.input);
-    }
-    return;
+    return saved ? undefined : notFoundResponse();
   },
   order: answersOrder,
   parent: questionRecord,

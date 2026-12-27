@@ -5,13 +5,17 @@ import {
   saveContactRecord,
 } from "#db/contact-preferences.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { type AuthSession, withAuth } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
+import {
+  htmlResponse,
+  notFoundResponse,
+  redirect,
+} from "#features/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import { t } from "#i18n";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { type AuthSession, withAuth } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse, notFoundResponse, redirect } from "#routes/response.ts";
-import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";

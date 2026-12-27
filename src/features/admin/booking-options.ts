@@ -5,10 +5,10 @@
 import { pageRows, readPage } from "#db/fill-together.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { contentResponsePage } from "#routes/auth.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { contentResponsePage } from "#features/auth.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import {
   BOOKING_OPTION_KINDS,
   type BookingOption,

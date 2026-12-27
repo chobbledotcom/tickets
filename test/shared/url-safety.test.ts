@@ -103,6 +103,8 @@ describe("url-safety", () => {
       expect(localDestinationOr("/admin/groups?a=1#b", "/admin")).toBe(
         "/admin/groups?a=1#b",
       );
+      const link = "/checkin/ticket-token?next=https%3A%2F%2Fexample.org#door";
+      expect(localDestinationOr(link, "/admin")).toBe(link);
     });
 
     it("rejects empty, foreign-origin, protocol-relative, backslash, and control-char inputs", () => {
@@ -112,6 +114,15 @@ describe("url-safety", () => {
         "",
         "http://[::1",
         "https://evil.com/admin",
+        "admin/path",
+        "http://localhost/admin",
+        "//localhost/admin",
+        "/admin/..//example.org",
+        "/admin/%2e%2e/settings",
+        "/%2fexample.org",
+        "/admin/%5cexample.org",
+        "/admin/%ZZ",
+        "/admin/%0aheader",
         "//evil.com/admin",
         "///evil.com/admin",
         "/\\evil.com/admin",

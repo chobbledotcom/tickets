@@ -8,15 +8,15 @@ import {
   channelFor,
   type ParsedBody,
   parseCsrfBody,
-} from "#routes/auth-body.ts";
-import { type AuthChannel, authFailure } from "#routes/auth-failures.ts";
+} from "#features/auth-body.ts";
+import { type AuthChannel, authFailure } from "#features/auth-failures.ts";
 import {
   getAuthenticatedApiKey,
   getAuthenticatedSession,
   getBearerToken,
-} from "#routes/auth-session.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse } from "#routes/response.ts";
+} from "#features/auth-session.ts";
+import { applyFlash } from "#features/csrf.ts";
+import { htmlResponse } from "#features/response.ts";
 import {
   type AdminDestinationDef,
   ownerOnlyAudience,

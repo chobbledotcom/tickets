@@ -15,8 +15,10 @@ import {
 import { choicePart } from "#db/choice-part.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import {
+  type PagePart,
   pageRows,
   projectPageRows,
+  projectPart,
   readPage,
   readPart,
 } from "#db/fill-together.ts";
@@ -315,13 +317,18 @@ const defineCategoryLinkTable = (
       ]);
     };
 
+  const categoryIdsByItemsPart = (
+    ids: readonly number[],
+  ): PagePart<Map<number, number[]>> =>
+    projectPart(
+      idsByKeyPart("itemId", "categoryId", ids),
+      (categoriesOf) => new Map(ids.map((id) => [id, categoriesOf(id)])),
+    );
+
   return {
-    categoryIdsByItems: async (ids: readonly number[]) => {
-      const categoriesOf = await readPart(
-        idsByKeyPart("itemId", "categoryId", ids),
-      );
-      return new Map(ids.map((id) => [id, categoriesOf(id)]));
-    },
+    categoryIdsByItems: (ids: readonly number[]) =>
+      readPart(categoryIdsByItemsPart(ids)),
+    categoryIdsByItemsPart,
     choicesPart: (id: number) =>
       choicePart({
         options: adminCategoryRowsPart(),

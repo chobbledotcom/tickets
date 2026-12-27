@@ -13,7 +13,7 @@ import { nodesDeepestFirst } from "#booking/node-order.ts";
 import type { OrderSpan } from "#booking/order-span.ts";
 import type { BookingNode, BookingTree } from "#booking/tree.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { compact, requiredMapValue, sumOf, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { mapMapValues } from "#shared/fp-records.ts";

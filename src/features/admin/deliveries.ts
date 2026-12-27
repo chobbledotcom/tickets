@@ -1,4 +1,4 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 
 /**
  * Delivery run sheet routes.
@@ -25,16 +25,16 @@ import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { byId, requiredMapValue, unique, uniqueBy } from "#fp";
-import { t } from "#i18n";
-import { getDateFilter, getMonthFilter } from "#routes/admin/actions.ts";
+import { getDateFilter, getMonthFilter } from "#features/admin/actions.ts";
 import {
   type AuthSession,
   DELIVERY_FORM,
   deliveryPage,
   withAuth,
-} from "#routes/auth.ts";
-import { adminRedirect } from "#routes/response.ts";
+} from "#features/auth.ts";
+import { adminRedirect } from "#features/response.ts";
+import { byId, requiredMapValue, unique, uniqueBy } from "#fp";
+import { t } from "#i18n";
 import { addDays } from "#shared/dates.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { requireValue } from "#shared/required-value.ts";

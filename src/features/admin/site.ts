@@ -1,4 +1,4 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 
 /**
  * Admin site page editor routes - manage public site content.
@@ -8,19 +8,19 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
 import {
   settingsHandler,
   settingsToggle,
-} from "#routes/admin/settings/helpers.ts";
+} from "#features/admin/settings/helpers.ts";
 import {
   type AuthSession,
   requireSiteOr,
   SITE_FORM,
   sitePage,
-} from "#routes/auth.ts";
-import { authFlashPage } from "#routes/auth-flash-page.ts";
-import { errorRedirect, redirect } from "#routes/response.ts";
+} from "#features/auth.ts";
+import { authFlashPage } from "#features/auth-flash-page.ts";
+import { errorRedirect, redirect } from "#features/response.ts";
+import { t } from "#i18n";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isBotpoisonEnabled } from "#shared/config.ts";
 import {

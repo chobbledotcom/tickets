@@ -35,16 +35,17 @@ import {
   type ExternalSourceLink,
 } from "#db/external-sources/types.ts";
 import { externalLinkUrl } from "#db/external-sources/url.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { withAuth } from "#features/auth.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import { requiredMapValue } from "#fp";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import {
   apiFaultText,
   oneOfRule,
   readParam,
+  readParams,
   requiredSingle,
 } from "#shared/param-faults.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
@@ -67,6 +68,11 @@ const LINK_ID_PARAM = requiredSingle(
 );
 const EXTERNAL_ID_PARAM = requiredSingle(NonEmptyTextSchema, "is required");
 
+const RECORD_SEARCH_PARAMS = {
+  link_id: LINK_ID_PARAM,
+  link_type: LINK_TYPE_PARAM,
+};
+
 const readExternalId = (params: URLSearchParams) =>
   readParam(params, "external_id", EXTERNAL_ID_PARAM);
 
@@ -77,11 +83,12 @@ const parseRecordSearch = (
   if (params.get("link_type") === null || params.get("link_id") === null) {
     return errorResult("link_type and link_id go together");
   }
-  const linkType = readParam(params, "link_type", LINK_TYPE_PARAM);
-  if (!linkType.ok) return errorResult(apiFaultText(linkType.error));
-  const linkId = readParam(params, "link_id", LINK_ID_PARAM);
-  if (!linkId.ok) return errorResult(apiFaultText(linkId.error));
-  return okResult(externalLinkTargets.of(linkType.value)(linkId.value));
+  const parsed = readParams(params, RECORD_SEARCH_PARAMS);
+  return parsed.ok
+    ? okResult(
+        externalLinkTargets.of(parsed.value.link_type)(parsed.value.link_id),
+      )
+    : errorResult(apiFaultText(parsed.error));
 };
 
 /** The filter a links read keeps: by external id, by the record a link points

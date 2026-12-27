@@ -5,7 +5,7 @@ import {
   parseEditableAggregateForm,
   runRecalculatePost,
   selectedRecalculationFields,
-} from "#routes/admin/aggregate-recalculation.ts";
+} from "#features/admin/aggregate-recalculation.ts";
 import { parseFlashValue } from "#shared/cookies.ts";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";

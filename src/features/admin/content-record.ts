@@ -1,8 +1,8 @@
 /** A content-editing GET on one record: the audience the listing and group
  * create-edit pages use, the load, and the 404 dance in one shared gate. */
 
-import { type AuthSession, requireContentOr } from "#routes/auth.ts";
-import { notFoundResponse } from "#routes/response.ts";
+import { type AuthSession, requireContentOr } from "#features/auth.ts";
+import { notFoundResponse } from "#features/response.ts";
 
 /** A record load behind the content gate. */
 export type ContentRecordLoad<T> = (

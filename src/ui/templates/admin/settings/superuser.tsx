@@ -4,6 +4,7 @@ import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import type { SuperuserState } from "#shared/superuser.ts";
+import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { SaveButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import type { SuperuserChoice } from "#types";
@@ -68,7 +69,7 @@ export const SuperuserForm = (s: {
             "enable-superuser",
             t("settings.superuser.enable_super", { email: superuser.email }),
           )}
-          {SaveButton()}
+          <WritableOnly>{SaveButton()}</WritableOnly>
         </>
       )}
     </AdminPostForm>

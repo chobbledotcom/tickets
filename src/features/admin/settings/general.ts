@@ -6,17 +6,20 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
 import {
   deleteStorageAndResetDatabase,
-  demoResetForm,
-} from "#routes/admin/settings/database-reset.ts";
+  getResetDatabaseForm,
+} from "#features/admin/settings/database-reset.ts";
 import type {
   SettingsFormSaver,
   SettingsFormValues,
-} from "#routes/admin/settings/form-handler.ts";
-import { formTask, settingsPageRoute } from "#routes/admin/settings/helpers.ts";
-import { redirect } from "#routes/response.ts";
+} from "#features/admin/settings/form-handler.ts";
+import {
+  formTask,
+  settingsPageRoute,
+} from "#features/admin/settings/helpers.ts";
+import { redirect } from "#features/response.ts";
+import { t } from "#i18n";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import {
@@ -88,7 +91,7 @@ export const handlePaymentProviderRecoveryPost: RequestRoute =
  */
 export const handleResetDatabasePost = settingsPageRoute("advanced")(
   async (form, errorPage) => {
-    const phraseResult = demoResetForm.validate(form);
+    const phraseResult = getResetDatabaseForm().validate(form);
     if (!phraseResult.valid) {
       return errorPage(phraseResult.error, "settings-reset-database");
     }

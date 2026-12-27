@@ -23,6 +23,16 @@ const budgetApi = async () => {
 describeWithEnv("admin API database budget", { db: true }, () => {
   useSetting(featureSetting("externalSources"));
 
+  it("lists admin listings in at most five database calls", async () => {
+    const { api } = await budgetApi();
+    await addListing(api, { max_attendees: 10, name: "Hall", unit_price: 500 });
+    const read = () => api.get("/api/admin/listings");
+    const { calls, result } = await measureWarmRequest(read, read);
+    expect(result).toMatchObject({ status: 200 });
+    expect(calls).toBeGreaterThan(0);
+    expect(calls).toBeLessThanOrEqual(5);
+  });
+
   it("reads the requested source in at most five database calls", async () => {
     const { api, sourceId } = await budgetApi();
     const read = () => api.get(sourcePath(sourceId));
@@ -68,4 +78,25 @@ describeWithEnv("admin API database budget", { db: true }, () => {
       expect(calls).toBeLessThanOrEqual(20);
     });
   }
+});
+
+describeWithEnv("admin API site-pages database budget", { db: true }, () => {
+  useSetting(featureSetting("site"));
+
+  it("lists site pages in at most five database calls", async () => {
+    const api = createApi(inProcess, await createTestApiKeyToken());
+    const pageId = await createdId(api, "/api/admin/site-pages", "page", {
+      content: "About text",
+      name: "About",
+      slug: "about",
+    });
+    const read = () => api.get("/api/admin/site-pages");
+    const { calls, result } = await measureWarmRequest(read, read);
+    expect(result).toMatchObject({
+      body: { "site-pages": [{ id: pageId, parent: null }] },
+      status: 200,
+    });
+    expect(calls).toBeGreaterThan(0);
+    expect(calls).toBeLessThanOrEqual(5);
+  });
 });

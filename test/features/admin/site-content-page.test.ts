@@ -7,9 +7,9 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { panelTab } from "#features/admin/entity-write-tab.ts";
+import { defineSiteContentPage } from "#features/admin/site-content-page.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { panelTab } from "#routes/admin/entity-write-tab.ts";
-import { defineSiteContentPage } from "#routes/admin/site-content-page.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";

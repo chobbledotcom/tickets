@@ -5,15 +5,15 @@ import { settingsRead } from "#db/settings/read.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import type { ListingWrite } from "#db/stock/listing-links.ts";
 import { poolListingLinks } from "#db/stock/pool-listings.ts";
-import { t } from "#i18n";
 import {
   createEntityHandler,
   type EntityLoader,
   type IdParam,
-} from "#routes/entity.ts";
-import { htmlResponse, redirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
-import { parseRequest } from "#routes/url.ts";
+} from "#features/entity.ts";
+import { htmlResponse, redirect } from "#features/response.ts";
+import { formGuardAt } from "#features/route-gates.ts";
+import { parseRequest } from "#features/url.ts";
+import { t } from "#i18n";
 import { type AdminDestinationId, adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {

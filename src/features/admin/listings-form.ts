@@ -26,9 +26,9 @@ import {
 } from "#db/listings/daily-switch.ts";
 import { records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { formDataToParams } from "#features/csrf.ts";
 import { range } from "#fp";
 import { t } from "#i18n";
-import { formDataToParams } from "#routes/csrf.ts";
 import { listingSaveOrphanedAddOnTx } from "#shared/add-on-reachability.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import {

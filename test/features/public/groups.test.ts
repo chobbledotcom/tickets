@@ -10,10 +10,10 @@ import { it } from "@std/testing/bdd";
 import { groups } from "#db/groups.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import {
-  handleGroupTicketBySlug,
+  handleGroupTicket,
   loadBookablePackageBySlug,
   loadCartPackagesBySlugs,
-} from "#routes/public/groups.ts";
+} from "#features/public/groups.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
@@ -103,9 +103,9 @@ describeWithEnv("public package slug loading", { db: true }, () => {
     });
     expect(listing.maxAttendees).toBe(0);
 
-    const response = await handleGroupTicketBySlug(
+    const response = await handleGroupTicket(
       mockRequest(`/ticket/${group.slug}`),
-      group.slug,
+      group,
     );
     expect(response.status).toBe(200);
   });

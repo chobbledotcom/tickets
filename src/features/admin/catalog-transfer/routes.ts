@@ -1,5 +1,5 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 
 /**
  * Admin routes for catalog import/export.
@@ -11,19 +11,19 @@ import type { TypedRouteHandler } from "#routes/router.ts";
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import { t } from "#i18n";
 import {
   type ContentRecordLoad,
   contentRecordPage,
-} from "#routes/admin/content-record.ts";
-import { contentMultipartRoute, contentPage } from "#routes/auth.ts";
-import { requireUploadedFile } from "#routes/csrf.ts";
+} from "#features/admin/content-record.ts";
+import { contentMultipartRoute, contentPage } from "#features/auth.ts";
+import { requireUploadedFile } from "#features/csrf.ts";
 import {
   downloadResponse,
   encodeBody,
   errorRedirect,
   redirect,
-} from "#routes/response.ts";
+} from "#features/response.ts";
+import { t } from "#i18n";
 import type {
   GroupTransfer,
   ListingTransfer,

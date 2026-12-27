@@ -4,7 +4,6 @@
  */
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { activeHolidaysPart } from "#db/holidays.ts";
 import { imageUrlsFor } from "#db/image-urls.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
@@ -15,9 +14,7 @@ import {
 import { getNewsPostSummaries } from "#db/news-posts.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { identity, mapById } from "#fp";
-import { t } from "#i18n";
-import { withAuth } from "#routes/auth.ts";
+import { withAuth } from "#features/auth.ts";
 import {
   buildFeedItems,
   buildIcs,
@@ -25,15 +22,18 @@ import {
   buildNewsRss,
   buildRss,
   formatVEvent,
-} from "#routes/feeds/syndication.ts";
-import { isRegistrationClosed } from "#routes/format.ts";
-import { loadCatalog, loadCatalogRows } from "#routes/public/group-liveness.ts";
+} from "#features/feeds/syndication.ts";
+import { isRegistrationClosed } from "#features/format.ts";
+import { activeHolidaysPart } from "#features/holidays/db.ts";
+import { loadCatalogFromScope } from "#features/public/group-liveness.ts";
 import {
   icsResponse,
   notFoundResponse,
   rssResponse,
-} from "#routes/response.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
+} from "#features/response.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
+import { identity, mapById } from "#fp";
+import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
   absoluteImageUrls,
@@ -55,15 +55,23 @@ import type { Attendee } from "#types";
  *  a booking. Embedded `img#N` references in descriptions resolve to absolute
  *  site URLs so external feed readers can load them. */
 const loadFeedData = async () => {
-  const rows = await loadCatalogRows("all");
-  const open = rows.listings.filter(
-    (listing) => !listing.purchaseOnly && !isRegistrationClosed(listing),
-  );
   const {
     classification,
     groups: publicGroups,
     details: holidays,
-  } = await loadCatalog({ ...rows, listings: open }, activeHolidaysPart());
+    listings: open,
+  } = await loadCatalogFromScope(
+    "all",
+    activeHolidaysPart(),
+    "displayed",
+    null,
+    {
+      selectListings: (rows) =>
+        rows.filter(
+          (listing) => !listing.purchaseOnly && !isRegistrationClosed(listing),
+        ),
+    },
+  );
   const listings = sortListings(open, holidays);
   const candidateGroups = publicGroups.map(({ group, members }) => ({
     group,

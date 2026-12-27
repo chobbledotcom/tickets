@@ -2,7 +2,7 @@
 import { intersect } from "@std/collections/intersect";
 import type { CartLengthItem } from "#booking/cart-conflicts.ts";
 import { childKindOf, SPAN_RULES } from "#booking/span-rules.ts";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { hasDateLessCap } from "#shared/capacity-rules.ts";
 import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
 import {

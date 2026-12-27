@@ -108,8 +108,21 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     await check(`${root}/actions`, 2, note, `/admin/emails?listing=${day.id}`);
     await check(`${root}/questions`, 2, "Day ticket", note);
     await check(`${root}/attributes`, 2, "Day ticket", note);
-    await check("/admin/calendar", 4, "Calendar", "Select a date");
+    await check("/admin/calendar", 3, "Calendar", "Select a date");
     expect((await app.get("/admin/listing/999999/duplicate")).status).toBe(404);
+  });
+
+  it("reads the delete and deactivate confirmation pages in three and two calls", async () => {
+    const { check, day } = await adminReadShop();
+    const root = `/admin/listing/${day.id}`;
+    const remove = await check(`${root}/delete`, 3, "Delete: Day ticket");
+    expect(remove).toContain("Delete: Day ticket");
+    const deactivate = await check(
+      `${root}/deactivate`,
+      2,
+      "Deactivate: Day ticket",
+    );
+    expect(deactivate).toContain("Deactivate: Day ticket");
   });
 
   it("opens Edit for an editor and never fetches contacts for a hidden tab or action", async () => {

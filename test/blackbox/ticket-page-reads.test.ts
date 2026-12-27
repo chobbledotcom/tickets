@@ -40,6 +40,16 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
     expect(scan.calls).toBeLessThanOrEqual(6);
   });
 
+  it("serves a daily listing ticket page in at most three database calls", async () => {
+    const { api } = await openShop();
+    const show = await addListing(api, {
+      listing_type: "daily",
+      max_attendees: 10,
+      name: "Festival",
+    });
+    await expectWarmPage(`/ticket/${show.slug}`, 3, "Festival");
+  });
+
   it("counts both dates for one customer and keeps the other customer's ticket separate", async () => {
     const { api, app } = await openShop();
     const show = await addListing(api, {

@@ -8,8 +8,8 @@ import {
   ServicingNotFoundError,
 } from "#db/attendees/servicing-errors.ts";
 import { StaleServicingEditError } from "#db/attendees/servicing-rules.ts";
+import { costRefusalMessage } from "#features/admin/servicing/draft.ts";
 import { t } from "#i18n";
-import { costRefusalMessage } from "#routes/admin/servicing/draft.ts";
 import type { Missing, Refused } from "#shared/rest/record-contract.ts";
 
 /** Only a known refusal can expose its message to the caller. */

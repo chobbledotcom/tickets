@@ -5,7 +5,7 @@ import {
   anyPackageBundleMismatch,
   expectedItemPrice,
   packageBundleMismatch,
-} from "#routes/api/payment-processing/package-pricing.ts";
+} from "#features/api/payment-processing/package-pricing.ts";
 import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";
 
 const pkg: RegistrationPackagePricing = {

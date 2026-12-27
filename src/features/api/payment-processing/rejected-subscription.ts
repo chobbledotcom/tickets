@@ -1,5 +1,4 @@
 import { bookingEventGroup } from "#accounting/mappers.ts";
-import { requirePublicStatusId } from "#db/attendee-statuses.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { queryOnePrimary } from "#db/client.ts";
 import {
@@ -11,6 +10,31 @@ import {
   releaseReservation,
 } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
+import { attendeeBaseFields } from "#features/api/payment-processing/create.ts";
+import { extractIntent } from "#features/api/payment-processing/metadata.ts";
+import {
+  type HeldRefundTarget,
+  loadRefundResume,
+  requireRefundClaim,
+  storedPlaceholderOutcome,
+} from "#features/api/payment-processing/placeholder-resume.ts";
+import {
+  NOTHING_TO_REFUND,
+  ownedRejection,
+  type RejectionHandler,
+  type RejectionOutcome,
+  refundRejectedCharge,
+} from "#features/api/payment-processing/refunds.ts";
+import {
+  completeRejectedMoney,
+  readRejectedAuthority,
+} from "#features/api/payment-processing/rejected-money.ts";
+import { withRejectedSession } from "#features/api/payment-processing/rejected-session.ts";
+import {
+  datelessGhostBookings,
+  storeClaimedPlaceholder,
+} from "#features/api/payment-processing/store-refund.ts";
+import { requirePublicStatusId } from "#features/statuses/db.ts";
 import {
   type PlaceholderRefund,
   placeholderRefund,
@@ -20,30 +44,6 @@ import {
   taggedPaymentReference,
 } from "#payment/provider-reference.ts";
 import type { MalformedRejection } from "#payment/validated-session.ts";
-import { attendeeBaseFields } from "#routes/api/payment-processing/create.ts";
-import { extractIntent } from "#routes/api/payment-processing/metadata.ts";
-import {
-  type HeldRefundTarget,
-  loadRefundResume,
-  requireRefundClaim,
-  storedPlaceholderOutcome,
-} from "#routes/api/payment-processing/placeholder-resume.ts";
-import {
-  NOTHING_TO_REFUND,
-  ownedRejection,
-  type RejectionHandler,
-  type RejectionOutcome,
-  refundRejectedCharge,
-} from "#routes/api/payment-processing/refunds.ts";
-import {
-  completeRejectedMoney,
-  readRejectedAuthority,
-} from "#routes/api/payment-processing/rejected-money.ts";
-import { withRejectedSession } from "#routes/api/payment-processing/rejected-session.ts";
-import {
-  datelessGhostBookings,
-  storeClaimedPlaceholder,
-} from "#routes/api/payment-processing/store-refund.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";

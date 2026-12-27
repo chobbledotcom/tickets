@@ -6,9 +6,13 @@
 import { getAllImages } from "#db/images.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { resetDatabase } from "#db/migrations.ts";
+import {
+  errorRedirect,
+  notFoundResponse,
+  redirect,
+} from "#features/response.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
 import { t } from "#i18n";
-import { errorRedirect, notFoundResponse, redirect } from "#routes/response.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
 import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
@@ -24,26 +28,20 @@ import {
   demoResetPage,
   RESET_DATABASE_PHRASE,
   RESET_PHRASE_MISMATCH_ERROR,
+  resetConfirmationField,
 } from "#templates/admin/settings/database-reset.tsx";
 
 /** Guard: require demo mode, else 404 */
 const withDemoResetAccess = featureGate(isDemoMode, notFoundResponse);
 
-/** Form schema for database reset confirmation */
-export const demoResetForm = defineForm({
-  fields: [
-    {
-      autocomplete: "off" as const,
-      label: "Confirmation phrase",
-      name: "confirmPhrase",
-      type: "text" as const,
-    },
-  ] as const,
-  validate: (values) =>
-    values.confirmPhrase !== RESET_DATABASE_PHRASE
-      ? RESET_PHRASE_MISMATCH_ERROR
-      : null,
-});
+export const getResetDatabaseForm = () =>
+  defineForm({
+    fields: [resetConfirmationField()] as const,
+    validate: ({ confirmPhrase }) =>
+      confirmPhrase === RESET_DATABASE_PHRASE
+        ? null
+        : RESET_PHRASE_MISMATCH_ERROR,
+  });
 
 /** Wrap a demo-reset handler behind the demo-mode gate (else 404). */
 const demoResetRoute =
@@ -55,7 +53,7 @@ const demoResetRoute =
 
 /** Handle GET /demo/reset - show reset confirmation page */
 const handleDemoResetGet = demoResetRoute((request) =>
-  publicFormPage(request, () => demoResetPage()),
+  publicFormPage(request, demoResetPage),
 );
 
 export const deleteStorageAndResetDatabase = async (): Promise<void> => {
@@ -67,7 +65,7 @@ export const deleteStorageAndResetDatabase = async (): Promise<void> => {
 };
 
 const resetRoute = createFormRoute({
-  form: demoResetForm,
+  form: { validate: (form) => getResetDatabaseForm().validate(form) },
   onInvalid: ({ error }) => errorRedirect("/demo/reset", error),
   onValid: async () => {
     await deleteStorageAndResetDatabase();

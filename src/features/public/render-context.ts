@@ -5,13 +5,17 @@
 
 import { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
 import { listingAttributes } from "#db/attributes.ts";
-import { readPage } from "#db/fill-together.ts";
+import { pageRows, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
 import { imageColumns } from "#db/images.ts";
 import { bookingFieldsPart } from "#db/modifier-resolve.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import {
+  activeHolidaysPart,
+  getActiveHolidays,
+  type Holiday,
+} from "#features/holidays/db.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { allChildListings } from "./child-listings.ts";
 import { childCapacityInfo } from "./discovery/combined-capacity.ts";
@@ -25,16 +29,18 @@ export const bookingPageFields = async (
   target: TicketCtx["galleryTarget"],
   pageListingIds: number[],
   allListingIds: number[],
+  includeHolidays = false,
 ) => {
-  const { fields, ...details } = await readPage({
+  const { fields, holidays, ...details } = await readPage({
     attributesByListing: listingAttributes(allListingIds),
     fields: bookingFieldsPart(pageListingIds, allListingIds),
+    holidays: includeHolidays ? activeHolidaysPart() : pageRows<Holiday>(null),
     ...pageMedia(target),
     ...(!getIframeMode() && settingsRead.features.site
       ? { nav: publicMenu(bookingNavKey(target)) }
       : {}),
   });
-  return { ...fields, ...details };
+  return { fields: { ...fields, ...details }, holidays };
 };
 
 /** The render-only view of the context: a parent whose children are all

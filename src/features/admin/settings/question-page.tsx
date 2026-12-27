@@ -19,12 +19,12 @@ import {
   deleteActionTab,
   type EntityPage,
   overviewTab,
-} from "#routes/admin/entity-pages.ts";
+} from "#features/admin/entity-pages.ts";
 import {
   type EditPanelLoader,
   editErrorRenderer,
   submittedValueProps,
-} from "#routes/admin/entity-write-tab.ts";
+} from "#features/admin/entity-write-tab.ts";
 import { flatText } from "#shared/flat-text.ts";
 import {
   QuestionAnswersSection,

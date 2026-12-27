@@ -84,15 +84,21 @@ describe("frontmatter import into a site with attributes off", () => {
     ]);
   });
 
-  it("refuses a listing answer that does not name the site features", async () => {
+  it("requires a valid attributes flag before any other request", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
-    const { api } = scriptedApi({
-      ...siteRoutes(false),
-      "GET /api/admin/listings": () => ({ listings: [] }),
-    });
-
-    await expect(
-      runImport({ dir, plan: false, update: false }, api),
-    ).rejects.toThrow("features");
+    for (const bad of [
+      { listings: [] },
+      { features: {}, listings: [] },
+      { features: { attributes: "yes" }, listings: [] },
+      { features: { attributes: true, logistics: 0 }, listings: [] },
+    ]) {
+      const { api, calls } = scriptedApi({
+        "GET /api/admin/listings": () => bad,
+      });
+      await expect(
+        runImport({ dir, plan: false, update: false }, api),
+      ).rejects.toThrow("features");
+      expect(callPaths(calls)).toEqual(["GET /api/admin/listings"]);
+    }
   });
 });

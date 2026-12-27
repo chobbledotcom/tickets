@@ -1,12 +1,7 @@
-import {
-  type AuthPolicy,
-  type AuthSession,
-  formPolicyFor,
-  withAuth,
-} from "#routes/auth.ts";
-import { applyFlash, requireCsrfFormWithMessage } from "#routes/csrf.ts";
-import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
+import { applyFlash, withCsrfForm } from "#features/csrf.ts";
+import { notFoundResponse, publicPageResponse } from "#features/response.ts";
+import { formPolicyAt } from "#features/route-gates.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import type { Flash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -83,7 +78,7 @@ export const formHandlerAt =
     handle: AuthedHandleStep<Record<string, never>, void>,
   ): ParamsRoute<Record<string, never>> =>
     createAuthedHandler({
-      auth: formPolicyFor(adminDestinationAt(pattern)),
+      auth: formPolicyAt(pattern),
       handle,
     });
 
@@ -168,13 +163,13 @@ type PublicHandlerArgs<TValues, TParams> = {
 type PublicInvalidArgs<TParams> = {
   error: string;
   params: TParams;
-};
+} & ({ form: FormParams } | { status: number });
 
 type PublicFormRouteConfig<TValues, TParams> = {
   form: FormValidator<TValues>;
-  /** Must return a synchronous Response (used as the CSRF error handler too). */
-  onInvalid: (args: PublicInvalidArgs<TParams>) => Response;
+  onInvalid: ResponseHandler<[args: PublicInvalidArgs<TParams>]>;
   onValid: ResponseHandler<[args: PublicHandlerArgs<TValues, TParams>]>;
+  skipStash?: boolean;
 };
 
 /** Render a public page that carries a form: sign a CSRF token for it, pick
@@ -196,16 +191,15 @@ export const createFormRoute =
   <TValues, TParams = Record<string, never>>(
     config: PublicFormRouteConfig<TValues, TParams>,
   ) =>
-  async (request: Request, params: TParams): Promise<Response> => {
-    const csrf = await requireCsrfFormWithMessage(request, (error) =>
-      config.onInvalid({ error, params }),
+  (request: Request, params: TParams): Promise<Response> =>
+    withCsrfForm(
+      request,
+      (error, status) => config.onInvalid({ error, params, status }),
+      (form) => {
+        const result = config.form.validate(form);
+        return result.valid
+          ? config.onValid({ form, params, values: result.values })
+          : config.onInvalid({ error: result.error, form, params });
+      },
+      config.skipStash,
     );
-    if (!csrf.ok) return csrf.response;
-
-    const { form } = csrf;
-    const result = config.form.validate(form);
-
-    return result.valid
-      ? config.onValid({ form, params, values: result.values })
-      : config.onInvalid({ error: result.error, params });
-  };

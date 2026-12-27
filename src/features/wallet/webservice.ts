@@ -8,9 +8,9 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
-import { withTokenRateLimit } from "#routes/tickets/token-utils.ts";
-import { buildPkpassForToken } from "#routes/wallet/index.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
+import { withTokenRateLimit } from "#features/tickets/token-utils.ts";
+import { buildPkpassForToken } from "#features/wallet/index.ts";
 import {
   type SigningCredentials,
   trimAuthToken,

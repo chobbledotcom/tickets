@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { handlePublicContactSubmit } from "#routes/public/pages.ts";
+import { handlePublicContactSubmit } from "#features/public/pages.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { makeImage } from "#test-utils/admin-images.ts";

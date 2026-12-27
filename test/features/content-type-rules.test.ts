@@ -5,7 +5,7 @@ import {
   isValidContentType,
   lowerContentType,
   shouldBufferRequestBody,
-} from "#routes/content-type-rules.ts";
+} from "#features/content-type-rules.ts";
 
 const requestWithType = (method: string, contentType?: string): Request =>
   new Request("http://localhost/test", {
@@ -51,6 +51,12 @@ describe("isValidContentType", () => {
     expect(lowerContentType(requestWithType("POST"))).toBe("");
   });
 
+  it("keeps only the media type before the first parameter", () => {
+    const params = "; charset=utf-8; boundary=form";
+    expect(lowerContentType(requestWithType("POST", params))).toBe("");
+    const request = requestWithType("POST", `Application/JSON ${params}`);
+    expect(lowerContentType(request)).toBe("application/json");
+  });
   it("non-POST requests need no content type", () => {
     expect(isValidContentType(requestWithType("PATCH"), "/admin/login")).toBe(
       true,
@@ -121,6 +127,18 @@ describe("isValidContentType", () => {
     ).toBe(true);
   });
 
+  it("does not accept a media type by prefix or suffix", () => {
+    for (const [path, media] of [
+      ["/api/listings", "application/jsonp"],
+      ["/admin/login", "multipart/form-datax"],
+      ["/admin/login", "application/x-www-form-urlencoded-extra"],
+      ["/admin/login", "text/application/x-www-form-urlencoded"],
+    ] as const) {
+      const request = requestWithType("POST", media);
+      expect(isValidContentType(request, path)).toBe(false);
+      expect(shouldBufferRequestBody(request)).toBe(false);
+    }
+  });
   it("ordinary forms reject missing content", () => {
     expect(isValidContentType(requestWithType("POST"), "/admin/login")).toBe(
       false,

@@ -92,7 +92,7 @@ export type AdminApiExternalSourceLink = v.InferOutput<
 >;
 
 /** One external id: trimmed non-empty text within the short-input cap. */
-const RequiredExternalIdSchema = v.pipe(
+export const RequiredExternalIdSchema: v.GenericSchema<string> = v.pipe(
   v.string("external_id must be a string"),
   v.trim(),
   v.nonEmpty("external_id is required"),
@@ -102,12 +102,16 @@ const RequiredExternalIdSchema = v.pipe(
   ),
 );
 
+/** One external source id as a body carries it. */
+export const ExternalSourceIdSchema: v.GenericSchema<number> =
+  positiveIntegerSchema(
+    "external_source_id must be a whole number of 1 or more",
+  );
+
 /** The source id and external id pair another resource's create body carries. */
 const ExternalLinkReferenceSchema = v.object({
   external_id: RequiredExternalIdSchema,
-  external_source_id: positiveIntegerSchema(
-    "external_source_id must be a whole number of 1 or more",
-  ),
+  external_source_id: ExternalSourceIdSchema,
 });
 
 /** The external id and source id that one body names, or none. */

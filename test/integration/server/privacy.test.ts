@@ -296,18 +296,57 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       expect(await attendeeExists(id)).toBe(true);
     });
 
-    it("rejects an invalid retention value", async () => {
+    it("Delete now removes eligible records but keeps payment work", async () => {
+      const eligible = await insertOrphan(oldIso());
+      const protectedId = await insertPaymentWorkOrphan();
       const { response } = await adminFormPost("/admin/privacy/orphans", {
-        action: "save",
-        retention: "abc",
+        action: "purge",
+        autoPurge: "1",
+        retention: "0",
       });
 
       await expectFlashRedirect(
         "/admin/privacy",
-        "Please choose how old records must be before they are deleted.",
-        false,
+        "Deleted 1 orphaned record.",
       )(response);
+      expect(settings.orphanPurgeRetention).toBe("0");
+      expect(settings.autoPurgeOrphans).toBe(true);
+      expect(await attendeeExists(eligible)).toBe(false);
+      expect(await attendeeExists(protectedId)).toBe(true);
     });
+
+    it("saves a present checkbox without an explicit action", async () => {
+      await adminFormPost("/admin/privacy/orphans", {
+        autoPurge: "",
+        retention: "1825",
+      });
+      expect(settings.orphanPurgeRetention).toBe("1825");
+      expect(settings.autoPurgeOrphans).toBe(true);
+    });
+
+    for (const retention of ["abc", ""]) {
+      it(`refuses Delete now for retention "${retention}"`, async () => {
+        await adminFormPost("/admin/privacy/orphans", {
+          action: "save",
+          retention: "365",
+        });
+        const id = await insertOrphan(oldIso());
+        const { response } = await adminFormPost("/admin/privacy/orphans", {
+          action: "purge",
+          autoPurge: "1",
+          retention,
+        });
+
+        await expectFlashRedirect(
+          "/admin/privacy",
+          "Please choose how old records must be before they are deleted.",
+          false,
+        )(response);
+        expect(settings.orphanPurgeRetention).toBe("365");
+        expect(settings.autoPurgeOrphans).toBe(false);
+        expect(await attendeeExists(id)).toBe(true);
+      });
+    }
   });
 
   describe("POST /admin/privacy/erase", () => {

@@ -11,17 +11,17 @@ import { buildTicketListing, quantityBelowMin } from "#booking/model.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getGroupRemainingForListing } from "#db/attendees/capacity/groups.ts";
 import { combinePageParts, knownPart } from "#db/fill-together.ts";
-import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
 import {
   listingChildren,
   nonStandaloneChildIdsPart,
   readWithListingLinks,
 } from "#db/listing-parents.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
+import { isRegistrationClosed } from "#features/format.ts";
+import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
+import { publicPageResponse } from "#features/response.ts";
+import { getSearchParam } from "#features/url.ts";
 import { t } from "#i18n";
-import { isRegistrationClosed } from "#routes/format.ts";
-import { publicPageResponse } from "#routes/response.ts";
-import { getSearchParam } from "#routes/url.ts";
 import { capacityDateFor, countsPerDate } from "#shared/capacity-rules.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { saleProviderOrNull } from "#shared/config.ts";
@@ -184,17 +184,17 @@ const loadQrBookingLinks = (listing: ListingWithCount) => {
     listing.listingType === "daily"
       ? activeHolidaysPart()
       : knownPart<Holiday[]>([]);
-  return readWithListingLinks(
-    ids,
+  return readWithListingLinks({
     groupKeys,
-    combinePageParts(
+    ids,
+    part: combinePageParts(
       {
         blocked: nonStandaloneChildIdsPart(ids),
         holidays,
       },
       ({ blocked, holidays }) => ({ blocked, holidays }),
     ),
-  );
+  });
 };
 
 /** Once the token is verified and the listing loaded, render or redirect */

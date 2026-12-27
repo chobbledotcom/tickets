@@ -276,7 +276,7 @@ const NON_WRITE_HELPERS: Record<string, true> = {
 
 /** A call that can write: a raw batch, transaction, or execute; a table's
  * insert, update, or delete; or a bare helper named for a write, such as
- * setAnswerModifier or logActivity. Files mostly write through the last
+ * setModifierAnswers or logActivity. Files mostly write through the last
  * two, so the transaction question must see them. Member calls such as
  * document.createElement and state setters are not writes, and a bare
  * logging helper such as logError is not one either. */

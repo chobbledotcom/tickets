@@ -4,8 +4,8 @@ import {
   type ParsedBookingSlot,
   parseBookingSlotKey,
 } from "#db/attendees/booking-slot.ts";
+import type { AttendeeFormLine } from "#features/admin/attendee-form-model.ts";
 import { mapNotNullish, uniqueBy } from "#fp";
-import type { AttendeeFormLine } from "#routes/admin/attendee-form-model.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
   parseNonNegativeInt,
@@ -164,7 +164,7 @@ const parseLine = (
     packagesByListingId,
   );
   return {
-    error: null,
+    fault: null,
     key,
     listingId,
     noQuantity,

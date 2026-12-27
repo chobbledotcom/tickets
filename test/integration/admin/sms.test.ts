@@ -6,10 +6,9 @@
  * replace the compose form, sending a text and being told, the history, and
  * the refusals a real send can reach.
  *
- * These own what a browser cannot reach: a target that does not exist, target
- * ids the page would never build, messages past the browser-enforced limit,
- * the gateway id recorded so an inbound reply can find its way back, and the
- * contact-history write failing after the text has already gone.
+ * These tests cover malformed targets, message limits and draft recovery.
+ * They also check the gateway id for inbound replies and a failure to record
+ * contact history after the gateway accepts the text.
  */
 
 import { assert, assertStringIncludes } from "@std/assert";
@@ -21,14 +20,25 @@ import { settings } from "#db/settings.ts";
 import { getSmsMessageByProviderId } from "#db/sms-messages.ts";
 import { sql } from "#db/sql.ts";
 import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
+import { inProcess, type Target } from "#test/blackbox/driver.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
+import {
+  expectErrorFlash,
+  followRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
+import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
+import {
+  createBooking,
+  createTestAttendeeDirect,
+} from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 
 const PHONE = "+447700900123";
+const OVERLONG_MESSAGE = "x".repeat(SMS_MESSAGE_MAX_LENGTH + 1);
 
 const configureGateway = async (): Promise<void> => {
   await settings.update.smsGatewayPassphrase("pass-1");
@@ -51,6 +61,7 @@ const setup = async (phone = PHONE) => {
   return {
     attendee,
     form: { attendee: String(attendee.id), listing: String(listing.id) },
+    listing,
   };
 };
 
@@ -65,6 +76,30 @@ const queuedLog = async (attendeeId: number) =>
 const expectNothingSent = async (attendeeId: number): Promise<void> => {
   expect(await countRows("sms_messages")).toBe(0);
   expect(await queuedLog(attendeeId)).toBe(false);
+};
+
+const rejectOverlongMessage = async (form: {
+  attendee: string;
+  listing: string;
+}) => {
+  const post = await adminFormPost("/admin/sms", {
+    ...form,
+    message: OVERLONG_MESSAGE,
+  });
+  expectErrorFlash(post.response, "A message must be 1000 characters or fewer");
+  return post;
+};
+
+const expectDraft = async (
+  { cookie, response }: { cookie: string; response: Response },
+  message: string,
+  target: Target = inProcess,
+): Promise<void> => {
+  const page = await followRedirectWithFlash(response, target, cookie);
+  const root = pageRoot(await page.text());
+  expect(root.querySelector('textarea[name="message"]')?.textContent).toBe(
+    message,
+  );
 };
 
 describeWithEnv("admin sms", { db: true }, () => {
@@ -84,28 +119,85 @@ describeWithEnv("admin sms", { db: true }, () => {
     assert(!html.includes("Send a text message"));
   });
 
-  it("POST rejects a message past the composed limit", async () => {
-    // The compose box caps at SMS_MESSAGE_MAX_LENGTH, so a longer send is one
-    // no browser could have made; the route must refuse it unread.
+  it("returns an overlong message for correction without a send", async () => {
     await configureGateway();
     const { attendee, form } = await setup();
     using fetchStub = stubFetch(new Response('{"id":"msg-9"}'));
-    const { response } = await adminFormPost("/admin/sms", {
-      ...form,
-      message: "x".repeat(SMS_MESSAGE_MAX_LENGTH + 1),
-    });
-    expect(response.status).toBe(302);
+    await expectDraft(await rejectOverlongMessage(form), OVERLONG_MESSAGE);
     expect(fetchStub.calls).toHaveLength(0);
     await expectNothingSent(attendee.id);
   });
 
-  it("POST records the gateway id against the attendee", async () => {
+  it("restores a refused text once without another gateway call", async () => {
+    await configureGateway();
+    const { attendee, form } = await setup();
+    using gateway = stubFetch(new Response("Denied", { status: 403 }));
+    const message = "Jane & Joe\nMeet at <Gate A> </textarea>";
+    const post = await adminFormPost("/admin/sms", { ...form, message });
+    expectErrorFlash(post.response, "Message could not be queued");
+    await expectDraft(post, message);
+    await expectDraft(post, "");
+    expect(gateway.calls).toHaveLength(1);
+    await expectNothingSent(attendee.id);
+  });
+
+  it("keeps the draft off another customer or listing", async () => {
+    await configureGateway();
+    const { attendee, listing } = await setup();
+    const other = await createTestListing();
+    const created = await assertJson(
+      createBooking(listing.id, {
+        lines: [
+          { listingId: listing.id, quantity: 1 },
+          { listingId: other.id, quantity: 1 },
+        ],
+        phone: "+447700900124",
+      }),
+      201,
+    );
+    using gateway = stubFetch(new Response('{"id":"msg-9"}'));
+    for (const [key, id] of [
+      ["attendee", attendee.id],
+      ["listing", other.id],
+    ] as const) {
+      const post = await rejectOverlongMessage({
+        attendee: String(created.attendee.id),
+        listing: String(listing.id),
+      });
+      await expectDraft(post, "", (request) => {
+        const url = new URL(request.url);
+        url.searchParams.set(key, String(id));
+        return inProcess(new Request(url, request));
+      });
+    }
+    expect(gateway.calls).toHaveLength(0);
+  });
+
+  it("does not choose a draft from two submitted messages", async () => {
+    await configureGateway();
+    const { attendee, form } = await setup();
+    using gateway = stubFetch(new Response('{"id":"msg-9"}'));
+    const post = await adminFormPost("/admin/sms", {
+      ...form,
+      message: ["First", "Second"],
+    });
+    await expectDraft(post, "");
+    expect(gateway.calls).toHaveLength(0);
+    await expectNothingSent(attendee.id);
+  });
+
+  it("records the gateway id against the customer and clears the draft", async () => {
     // The webhook that reports delivery or carries a reply knows only the
     // gateway's own id, so this row is the only way back to the person.
     await configureGateway();
     const { attendee, form } = await setup();
-    using _fetch = stubFetch(new Response('{"id":"msg-9"}'));
-    await adminFormPost("/admin/sms", { ...form, message: "Hello Jane" });
+    using gateway = stubFetch(new Response('{"id":"msg-9"}'));
+    const sent = await adminFormPost("/admin/sms", {
+      ...form,
+      message: "x".repeat(SMS_MESSAGE_MAX_LENGTH),
+    });
+    await expectDraft(sent, "");
+    expect(gateway.calls).toHaveLength(1);
 
     const row = await getSmsMessageByProviderId("msg-9");
     expect(row).not.toBeNull();

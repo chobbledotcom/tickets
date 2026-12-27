@@ -24,6 +24,9 @@ import {
   optionalAddOnsWithScopes,
   toListingGroupMembership,
 } from "#db/modifier-resolve.ts";
+import { redirect } from "#features/response.ts";
+import { formGuardAt } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import {
   byId,
   compact,
@@ -33,9 +36,6 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
-import { redirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
 import { resolveWouldBeAddOns } from "#shared/add-on-reachability.ts";
 import {
   childEdgeIneligibility,

@@ -1,12 +1,12 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { SessionRejection } from "#payment/validated-session.ts";
-import { refundRejectedCharge } from "#routes/api/payment-processing/refunds.ts";
+import { refundRejectedCharge } from "#features/api/payment-processing/refunds.ts";
 import {
   answerRejectedSession,
   settleRejectedCharge,
-} from "#routes/api/payment-processing/rejected-target.ts";
+} from "#features/api/payment-processing/rejected-target.ts";
+import type { SessionRejection } from "#payment/validated-session.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { webhookMeta } from "#test-utils/factories.ts";

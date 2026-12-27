@@ -3,7 +3,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { bodyToUpdateInput } from "#routes/admin/api-listing-body.ts";
+import { bodyToUpdateInput } from "#features/admin/api-listing-body.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { editorSession, requestAs } from "#test-utils/api/admin-json.ts";
 import { expectApiError } from "#test-utils/assertions.ts";

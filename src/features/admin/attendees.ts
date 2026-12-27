@@ -16,19 +16,18 @@ import {
   textAnswersOf,
 } from "#db/questions/attendee-answers/reads.ts";
 import { isTicketHeld } from "#db/questions/line-answers.ts";
-import { partition } from "#fp";
-import { t } from "#i18n";
-import { emailPendingForAdminLines } from "#routes/admin/attendees-route-helpers.ts";
+import { emailPendingForAdminLines } from "#features/admin/attendees-route-helpers.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
   entityTabRoutes,
-} from "#routes/admin/route-tables.ts";
-import { formPolicyFor } from "#routes/auth.ts";
-import { redirect } from "#routes/response.ts";
-import { featureRoutes } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
-import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
+} from "#features/admin/route-tables.ts";
+import { redirect } from "#features/response.ts";
+import { featureRoutes, formPolicyAt } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { partition } from "#fp";
+import { t } from "#i18n";
+import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { createdBookingEntries } from "#shared/booking-lines.ts";
 import {
@@ -173,9 +172,7 @@ const handleAddAttendee: TypedRouteHandler<"POST /admin/listing/:listingId/atten
     { listingId: number },
     ListingWithCount
   >({
-    auth: formPolicyFor(
-      adminDestinationAt("/admin/listing/:listingId/attendee"),
-    ),
+    auth: formPolicyAt("/admin/listing/:listingId/attendee"),
     form: (listing) => ({
       validate: (form) =>
         validateForm<AddAttendeeFormValues>(

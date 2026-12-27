@@ -249,13 +249,6 @@ const assignedQuestions = (rows: JoinedRow[]) =>
 export const listingQuestionsPart = (listingId: number) =>
   projectPageRows(listingQuestionRows(listingId), assignedQuestions);
 
-/** Get questions assigned to a listing, in the global question order.
- * Questions with no answers are excluded (nothing useful to ask). */
-export const getQuestionsForListing = async (
-  listingId: number,
-): Promise<QuestionWithAnswers[]> =>
-  assignedQuestions(await readRows(listingQuestionRows(listingId)));
-
 /** Map from question ID to the set of listing IDs that use it */
 export type QuestionListingMap = Map<number, number[]>;
 

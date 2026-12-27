@@ -5,8 +5,8 @@ import { attendeesApi } from "#db/attendees/api.ts";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { routeBalance } from "#features/public/balance.ts";
 import { handleRequest } from "#routes";
-import { routeBalance } from "#routes/public/balance.ts";
 import {
   createMixedConcealedAttendee,
   createNonReservation,

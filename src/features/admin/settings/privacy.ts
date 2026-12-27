@@ -17,21 +17,16 @@ import {
   purgeableOrphanCountPart,
   purgeOrphanedAttendees,
 } from "#db/orphan-attendees.ts";
-import {
-  type ProviderRefundOwnerChoice,
-  resolveProviderRefundCase,
-} from "#db/provider-refund-case-resolution.ts";
+import { resolveProviderRefundCase } from "#db/provider-refund-case-resolution.ts";
 import {
   loadProviderRefundCase,
   type ProviderRefundCase,
   providerRefundCasesPart,
 } from "#db/provider-refund-cases.ts";
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
-import { refundEvidenceActionAllowed } from "#payment/refund-authority-lifecycle.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { withAuth } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { withAuth } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
 import {
   adminRedirect,
   errorRedirect,
@@ -39,25 +34,30 @@ import {
   infoRedirect,
   notFoundResponse,
   redirect,
-} from "#routes/response.ts";
+} from "#features/response.ts";
 import {
   authResponsePageRoute,
   formPolicyAt,
   pageGuardAt,
-} from "#routes/route-gates.ts";
-import { getSearchParam } from "#routes/url.ts";
+} from "#features/route-gates.ts";
+import { getSearchParam } from "#features/url.ts";
+import { t } from "#i18n";
+import { refundEvidenceActionAllowed } from "#payment/refund-authority-lifecycle.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import { createAuthedFormRoute, formHandlerAt } from "#shared/app-forms.ts";
+import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isContactChannel } from "#shared/contact-channel.ts";
+import { getPrivacyOrphansForm, PURGE_ACTION } from "#shared/forms/privacy.ts";
 import {
   getPrivacyEraseForm,
   PRIVACY_ERASE_FORM_ID,
 } from "#shared/forms/privacy-erase.ts";
+import { ownNameOf } from "#shared/fp-records.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
+import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import {
-  isOrphanRetentionValue,
-  orphanRetentionCutoffIso,
-} from "#shared/orphan-retention.ts";
+  REFUND_CHECK,
+  REFUND_OWNER_CHOICES,
+} from "#shared/provider-refund-choices.ts";
 import { readProviderRefundCursor } from "#shared/provider-refund-cursor.ts";
 import {
   type OwnerRecoveryRefundTarget,
@@ -134,14 +134,7 @@ const handleRefundCaseGet: RefundCaseRoute = (request, { id }) =>
         );
   });
 
-const OWNER_CHOICE_LOG = {
-  money_recorded: "privacy.refunds.log_money_recorded",
-  provider_confirmed_not_sent: "privacy.refunds.log_not_sent",
-  provider_confirmed_returned: "privacy.refunds.log_returned",
-} as const satisfies Record<ProviderRefundOwnerChoice, string>;
-
-const isOwnerChoice = (value: string): value is ProviderRefundOwnerChoice =>
-  Object.hasOwn(OWNER_CHOICE_LOG, value);
+const isOwnerChoice = ownNameOf(REFUND_OWNER_CHOICES);
 
 type ExistingProviderRefundResult = Exclude<
   ProviderRefundResult,
@@ -248,18 +241,18 @@ const handleRefundCasePost: RefundCaseRoute = (request, { id }) =>
       const revision = parsePositiveInt(form.getString("revision"));
       if (
         revision === null ||
-        (choice !== "check_again" && !isOwnerChoice(choice))
+        (choice !== REFUND_CHECK && !isOwnerChoice(choice))
       ) {
         return errorRedirect(
           refundCasePath(id),
           t("privacy.refunds.error_choice"),
         );
       }
-      if (choice === "check_again") {
+      if (choice === REFUND_CHECK) {
         return await checkProviderAgain(id, revision);
       }
       const result = await resolveProviderRefundCase({
-        activityMessage: t(OWNER_CHOICE_LOG[choice], { id }),
+        activityMessage: t(REFUND_OWNER_CHOICES[choice].log, { id }),
         choice,
         id,
         privateKey: await requireRequestPrivateKey(),
@@ -282,15 +275,14 @@ const privacyRedirect = (message: string, ok: boolean): Response =>
  * The "Delete now" button additionally purges matching records immediately.
  * The "Save" button only stores the settings.
  */
-const handleOrphansPost = formHandlerAt("/admin/privacy/orphans")(
-  async ({ form }) => {
-    const retention = form.getString("retention");
-    if (!isOrphanRetentionValue(retention)) {
-      return privacyRedirect(t("privacy.orphans.error_retention"), false);
-    }
-    await settings.update.orphanPolicy(retention, form.has("autoPurge"));
+const handleOrphansPost = createAuthedFormRoute({
+  auth: formPolicyAt("/admin/privacy/orphans"),
+  form: getPrivacyOrphansForm,
+  onInvalid: ({ error }) => privacyRedirect(error, false),
+  onValid: async ({ values: { action, autoPurge, retention } }) => {
+    await settings.update.orphanPolicy(retention, autoPurge);
 
-    if (form.getString("action") === "purge") {
+    if (action === PURGE_ACTION) {
       const deleted = await purgeOrphanedAttendees(
         orphanRetentionCutoffIso(retention, nowMs()),
       );
@@ -302,7 +294,7 @@ const handleOrphansPost = formHandlerAt("/admin/privacy/orphans")(
     }
     return privacyRedirect(t("privacy.orphans.flash_saved"), true);
   },
-);
+});
 
 /**
  * POST /admin/privacy/erase — delete one contact's recognition record, found

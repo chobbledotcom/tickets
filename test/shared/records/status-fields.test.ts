@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
+import { STATUS_FIELDS } from "#features/statuses/fields.ts";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount-hint.ts";
 
 describe("the attendee status fields", () => {

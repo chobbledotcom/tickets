@@ -3,8 +3,8 @@
 
 import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
+import type { AuthSession } from "#features/auth.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import type {
   AdminApiChild,
   AdminApiCustomRoute,
@@ -95,7 +95,7 @@ export interface CrudChildHandlers {
 export type TextChildMutations<Parent, Child extends { id: number }> = {
   add: (parent: Parent, text: string) => Promise<unknown>;
   remove: (parent: Parent, child: Child) => Promise<boolean>;
-  rename: (parent: Parent, child: Child, text: string) => Promise<unknown>;
+  rename: (parent: Parent, child: Child, text: string) => Promise<boolean>;
 };
 
 /** Re-read the parent row from the primary and answer with its JSON envelope. */

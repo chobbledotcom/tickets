@@ -7,9 +7,9 @@ import { setListingGroups } from "#db/groups.ts";
 import {
   finishFoldedBooking,
   processParentApiBooking,
-} from "#routes/api/folded-booking.ts";
-import { handleBookPackage } from "#routes/api/packages.ts";
-import { ListingBookingBodySchema } from "#routes/api/request-schemas.ts";
+} from "#features/api/folded-booking.ts";
+import { handleBookPackage } from "#features/api/packages.ts";
+import { ListingBookingBodySchema } from "#features/api/request-schemas.ts";
 import { type CheckoutIntent, checkoutItem } from "#shared/payments.ts";
 import { flushAsync, stubWebhookFetch } from "#test/shared/webhook/helpers.ts";
 import type { BookResponseBody } from "#test-utils/api/helpers.ts";

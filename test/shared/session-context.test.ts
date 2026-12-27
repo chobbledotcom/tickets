@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { AuthSession } from "#routes/auth.ts";
+import type { AuthSession } from "#features/auth.ts";
 import { getCachedSession, setCachedSession } from "#shared/session-context.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 

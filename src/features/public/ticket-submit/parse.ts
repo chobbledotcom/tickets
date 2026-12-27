@@ -28,17 +28,17 @@ import {
   quantityFieldName,
   standaloneListingIds,
 } from "#booking/tree.ts";
-import { byId } from "#fp";
 import {
   type AnswerInfo,
   listingAnswerMaps,
   parseQuantities,
   ticketFormErrorResponse,
-} from "#routes/public/ticket-form.ts";
+} from "#features/public/ticket-form.ts";
 import {
   REGISTRATION_CLOSED_SUBMIT_MESSAGE,
   type TicketCtx,
-} from "#routes/public/types.ts";
+} from "#features/public/types.ts";
+import { byId } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
 import { getTicketFieldsSetting } from "#shared/listing-fields.ts";
 import { verifyQrBookToken } from "#shared/qr-token.ts";

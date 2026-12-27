@@ -8,6 +8,7 @@
  * that is not a field list — the attendee-status checkboxes — still fits.
  */
 
+import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { navEntryAtOrNull } from "#shared/admin-surface/faces.ts";
@@ -20,7 +21,6 @@ import { adminPath, adminPattern } from "#shared/admin-surface.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
   AdminRecord,
   FullRowOf,
@@ -150,7 +150,7 @@ export const editNameColumn = <
   route: Id,
 ): TableColumn<TEntity> =>
   translatedTableColumn("common.name", (entity) =>
-    isReadOnly() ? (
+    !siteAllowsAdminPost(route) ? (
       entity.name
     ) : (
       <a href={adminPath(route, { id: entity.id } as AdminPathParams<Id>)}>
@@ -245,7 +245,7 @@ export const defineRecordPages = <
 
 /** The Add button of a list page, hidden in read-only mode. */
 export const addButton = (href: string, labelKey: string): JSX.Element => (
-  <WritableOnly>
+  <WritableOnly action={href}>
     <ActionButton href={href} icon="plus">
       {t(labelKey)}
     </ActionButton>

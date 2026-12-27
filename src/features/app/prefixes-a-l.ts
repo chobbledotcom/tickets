@@ -5,13 +5,13 @@
  */
 
 import { CONFIG_KEYS } from "#db/settings.ts";
+import { defineRoutes } from "#features/router.ts";
 import {
   ADMIN_SHELL_MESSAGE_GROUPS,
   JOIN_MESSAGE_GROUPS,
   PUBLIC_LISTINGS_MESSAGE_GROUPS,
   publicMessageGroups,
 } from "#locales/groups.ts";
-import { defineRoutes } from "#routes/router.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
 import type { PrefixSpec } from "./prefix-fold.ts";
@@ -54,7 +54,7 @@ export const PREFIXES_A_L = {
   "address-lookup": {
     getOnly: true,
     handler: routerFromModule(
-      () => import("#routes/public/address-lookup.ts"),
+      () => import("#features/public/address-lookup.ts"),
       ({ handleAddressLookupGet }) =>
         defineRoutes({ "GET /address-lookup": handleAddressLookupGet }),
     ),
@@ -68,7 +68,7 @@ export const PREFIXES_A_L = {
   // Everything (can touch any setting).
   admin: {
     handler: routeFromModule(
-      () => import("#routes/admin/index.ts"),
+      () => import("#features/admin/index.ts"),
       "routeAdmin",
     ),
     settings: ADMIN_SETTINGS,
@@ -80,7 +80,7 @@ export const PREFIXES_A_L = {
   attachment: {
     getOnly: true,
     handler: routerFromModule(
-      () => import("#routes/attachments.ts"),
+      () => import("#features/attachments.ts"),
       ({ attachmentRoutes }) => attachmentRoutes,
     ),
     settings: [],
@@ -109,7 +109,7 @@ export const PREFIXES_A_L = {
   [PUBLIC_PAGES.category.prefix]: {
     ...publicSiteGetRoute(
       routerFromModule(
-        () => import("#routes/public/category.ts"),
+        () => import("#features/public/category.ts"),
         ({ categoryRoutes }) => categoryRoutes,
       ),
     ),
@@ -119,7 +119,7 @@ export const PREFIXES_A_L = {
   // Check-in (owner-authenticated admin view).
   checkin: {
     handler: routeFromModule(
-      () => import("#routes/checkin.ts"),
+      () => import("#features/checkin.ts"),
       "routeCheckin",
     ),
     messageGroups: [
@@ -139,7 +139,7 @@ export const PREFIXES_A_L = {
   [PUBLIC_PAGES.contact.prefix]: {
     gate: requirePublicSiteGet(PUBLIC_PAGES.contact.path),
     handler: getPostRoute(
-      () => import("#routes/public/pages.ts"),
+      () => import("#features/public/pages.ts"),
       "handlePublicContact",
       "handlePublicContactSubmit",
       PUBLIC_PAGES.contact.path,
@@ -154,7 +154,7 @@ export const PREFIXES_A_L = {
   },
   demo: {
     handler: routeFromModule(
-      () => import("#routes/admin/settings/database-reset.ts"),
+      () => import("#features/admin/settings/database-reset.ts"),
       "routeDatabaseReset",
     ),
     messageGroups: [
@@ -184,7 +184,7 @@ export const PREFIXES_A_L = {
   gwallet: {
     getOnly: true,
     handler: routeFromModule(
-      () => import("#routes/wallet/google.ts"),
+      () => import("#features/wallet/google.ts"),
       "routeGoogleWallet",
     ),
     messageGroups: publicMessageGroups("tickets"),
@@ -193,13 +193,13 @@ export const PREFIXES_A_L = {
   // Binary and JSON responses, or pure redirects.
   image: {
     getOnly: true,
-    handler: routeFromModule(() => import("#routes/images.ts"), "routeImage"),
+    handler: routeFromModule(() => import("#features/images.ts"), "routeImage"),
     settings: [],
   },
   // Inter-instance machine endpoint: reads built_sites + an env key only.
   instance: {
     handler: routerFromModule(
-      () => import("#routes/instance.ts"),
+      () => import("#features/instance.ts"),
       ({ instanceRoutes }) => instanceRoutes,
     ),
     settings: [],
@@ -208,14 +208,14 @@ export const PREFIXES_A_L = {
   // shared pay button, and reads the site currency for the amount it charges.
   invoice: {
     handler: routeFromModule(
-      () => import("#routes/public/invoice.ts"),
+      () => import("#features/public/invoice.ts"),
       "routeInvoice",
     ),
     messageGroups: publicMessageGroups("invoices", "payment"),
     settings: [CONFIG_KEYS.COUNTRY],
   },
   join: {
-    handler: routeFromModule(() => import("#routes/join.ts"), "routeJoin"),
+    handler: routeFromModule(() => import("#features/join.ts"), "routeJoin"),
     messageGroups: JOIN_MESSAGE_GROUPS,
     settings: [],
   },

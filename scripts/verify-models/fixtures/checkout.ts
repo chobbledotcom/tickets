@@ -3,15 +3,15 @@ import { stub } from "@std/testing/mock";
 import { bookingEventGroup, mapBooking } from "#accounting/mappers.ts";
 import { postTransferGroups } from "#accounting/store.ts";
 import { generateKeyPair } from "#crypto/hybrid.ts";
-import { ensureDefaultAttendeeStatus } from "#db/attendee-statuses.ts";
 import { execute, queryAll } from "#db/client.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
 import { sql } from "#db/sql.ts";
+import { findHeldAnchor } from "#features/api/payment-processing/placeholder-resume.ts";
+import { ensureDefaultAttendeeStatus } from "#features/statuses/db.ts";
 import { once, sumOf } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { taggedPaymentReference } from "#payment/provider-reference.ts";
-import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
 import {
   installPublicKey,
   MODEL_TIME,

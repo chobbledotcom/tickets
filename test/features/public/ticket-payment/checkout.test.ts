@@ -6,7 +6,7 @@ import { attendeesApi } from "#db/attendees/api.ts";
 import {
   checkAvailability,
   runCheckoutFlow,
-} from "#routes/public/ticket-payment.ts";
+} from "#features/public/ticket-payment.ts";
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import {
   type CheckoutIntent,

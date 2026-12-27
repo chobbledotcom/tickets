@@ -1,11 +1,45 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { addBooking, addGroup } from "#test/blackbox/seed.ts";
+import { formToken, toggleFeature } from "#test/blackbox/settings.ts";
 import { seedHoliday } from "#test/blackbox/shop-subjects.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
 import { adminReadShop } from "./shop.ts";
 
 describeWithEnv("admin catalogue reads", { db: true, triggers: true }, () => {
+  it("skips the queries for disabled catalogue features", async () => {
+    const { app, group } = await adminReadShop();
+    const token = await formToken(app);
+    const queries = async (path: string) => {
+      const reads: string[] = [];
+      using _trace = { [Symbol.dispose]: recordQueries(reads) };
+      const page = await app.get(path);
+      expect(page.status, path).toBe(200);
+      expect(page.html).toContain("Day ticket");
+      return reads.join(" ");
+    };
+    const listings = ["/admin/listings", `/admin/listings/csv?group=${group}`];
+    const attributes = "attribute_option_links";
+    const servicing = "MAX(hold.end_at)";
+    const enabled = await queries("/admin");
+    expect(enabled).toContain(servicing);
+    expect(enabled).toContain(attributes);
+    for (const path of listings) {
+      expect(await queries(path)).toContain(attributes);
+    }
+
+    await toggleFeature(app, token, "attributes", false);
+    const dashboard = await queries("/admin");
+    expect(dashboard).not.toContain(attributes);
+    expect(dashboard).toContain(servicing);
+    for (const path of listings) {
+      expect(await queries(path)).not.toContain(attributes);
+    }
+    await toggleFeature(app, token, "servicing", false);
+    expect(await queries("/admin")).not.toContain(servicing);
+  });
+
   it("shows new bookings on the dashboard without a call per attendee", async () => {
     const { api, check, night } = await adminReadShop();
     await check("/admin", 2, "Day ticket", "Night ticket", "Amy Visitor");

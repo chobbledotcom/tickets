@@ -5,15 +5,16 @@
  * paths surface these refusals in place.
  */
 
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
-import { t } from "#i18n";
 import {
   type AttendeeFormLine,
   isBookedLine,
   isNoQuantityLine,
   isPaymentLockedLine,
+  type LineFault,
   type ParsedAttendeeForm,
-} from "#routes/admin/attendee-form-model.ts";
+} from "#features/admin/attendee-form-model.ts";
+import type { AttendeeStatus } from "#features/statuses/db.ts";
+import { t } from "#i18n";
 import { quantityOverCap } from "#shared/booking-inputs.ts";
 import { BOOKING_DAY_LIMITS } from "#shared/booking-timing.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
@@ -61,21 +62,19 @@ const isBookedDaily = (line: AttendeeFormLine): boolean =>
  * non-blocking warnings elsewhere, not as errors. The paid-line no-quantity rule
  * is enforced form-wide ({@link validatePaidNoQuantity}) so its message lands at
  * the top of the page, not buried in the quantity table. */
-const validateLine = (line: AttendeeFormLine): string | null => {
+const validateLine = (line: AttendeeFormLine): LineFault | null => {
   if (line.priceRaw !== "" && parseOptionalMinorUnits(line.priceRaw) === null) {
-    return t("attendee_form.price_invalid");
+    return { code: "price_invalid" };
   }
   // A price on a row that books nothing is a mistake worth refusing: the
   // operator probably meant the quantity on this row.
   if (!isBookedLine(line)) {
-    return line.priceRaw === ""
-      ? null
-      : t("attendee_form.price_without_quantity");
+    return line.priceRaw === "" ? null : { code: "price_without_quantity" };
   }
   // isBookedLine already guarantees an integer quantity ≥ 1. The only quantity
   // error left is exceeding the listing's per-booking maximum.
   if (quantityOverCap(line.quantity, line.listing.maxQuantity)) {
-    return t("attendee_form.qty_max", { max: line.listing.maxQuantity });
+    return { code: "qty_max", max: line.listing.maxQuantity };
   }
   return null;
 };
@@ -110,10 +109,10 @@ export const validateParsedForm = (
 
   const lines = parsed.lines.map((line) => ({
     ...line,
-    error: validateLine(line),
+    fault: validateLine(line),
   }));
   const values: ParsedAttendeeForm = { ...parsed, lines };
-  const hasLineError = lines.some((line) => line.error !== null);
+  const hasLineError = lines.some((line) => line.fault !== null);
 
   if (attendeeError || dateError || formError || hasLineError) {
     return {

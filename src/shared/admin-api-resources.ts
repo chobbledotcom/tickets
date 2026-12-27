@@ -11,6 +11,13 @@
  */
 
 import * as v from "valibot";
+import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
+import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
+import { STATUS_FIELDS } from "#features/statuses/fields.ts";
+import {
+  CreateAttendeeBodySchema,
+  UpdateAttendeeBodySchema,
+} from "#shared/admin-api-attendees.ts";
 import type { DeleteBodySchema } from "#shared/admin-api-delete.ts";
 import {
   CreateExternalLinkBodySchema,
@@ -53,7 +60,6 @@ import {
 } from "#shared/records/category-body.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
 import { groupApi } from "#shared/records/group-body.ts";
-import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import {
   CreateListingBodySchema,
   UpdateListingBodySchema,
@@ -62,8 +68,6 @@ import {
   LISTING_FIELDS,
   LISTING_WRITE_KEYS,
 } from "#shared/records/listing-fields.ts";
-import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import {
   type ApiBody,
   apiBodyPair,
@@ -71,9 +75,14 @@ import {
   fieldViews,
   idRow,
 } from "#shared/rest/api-body-fields.ts";
-import type { FieldSpecs, KeyAccess } from "#shared/rest/field-specs.ts";
+import {
+  FIELD_FEATURES,
+  type FieldSpecs,
+  type KeyAccess,
+} from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { requiredTextSchema } from "#shared/validation/string.ts";
+import { AdminLevelSchema } from "#types";
 
 /* ===========================================================================
  * Row schemas — the shapes the JSON API answers with. The client validates
@@ -308,14 +317,14 @@ export const ADMIN_API_RESOURCES = {
     updateBodySchema: attendeeStatusApi.bodies.update,
   },
   attendees: {
+    createBodySchema: CreateAttendeeBodySchema,
     idParam: "attendeeId",
     // The create and the update are the standard routes this surface serves.
-    // A booking needs the server's full validation, so the table declares no
-    // client body schema. The server owns the request shape.
     label: "Customer",
     path: "attendees",
     serves: { create: true, update: true },
     singleSchema: v.looseObject({ attendee: AttendeeRowSchema }),
+    updateBodySchema: UpdateAttendeeBodySchema,
   },
   attributes: {
     children: {
@@ -400,9 +409,15 @@ export const ADMIN_API_RESOURCES = {
     /* jscpd:ignore-end */
     fields: LISTING_FIELDS,
     ...resourceTableRow("Listing", "listings", ListingRowSchema),
-    /** The list answer carries the site currency beside the rows. */
+    /** Older sites omit some metadata. Keep extra keys for CLI output. */
     listSchema: v.looseObject({
+      admin_level: v.optional(AdminLevelSchema),
       currency: v.optional(v.string()),
+      features: v.optional(
+        v.partial(
+          v.looseObject(v.entriesFromList(FIELD_FEATURES, v.boolean())),
+        ),
+      ),
       listings: v.array(ListingRowSchema),
     }),
     updateBodySchema: UpdateListingBodySchema,

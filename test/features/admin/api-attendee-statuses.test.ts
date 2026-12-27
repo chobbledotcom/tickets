@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { attendeeStatuses, getAttendeeStatus } from "#db/attendee-statuses.ts";
 import { getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
+import { attendeeStatuses, getAttendeeStatus } from "#features/statuses/db.ts";
 import {
   deleteJson,
   expectApiRecord,

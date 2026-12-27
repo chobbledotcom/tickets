@@ -13,6 +13,7 @@
 
 import { groupNotesByTargetId } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
+import { siteAllowsAction } from "#features/app/action-availability.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
@@ -22,7 +23,6 @@ import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { renderMarkdown, withoutLinksTo } from "#shared/markdown.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
@@ -198,7 +198,7 @@ export const AddNoteLink = ({ href }: { href: string }): JSX.Element => (
  * heading, hidden in read-only mode. `href` carries the note page URL with its
  * return-url query. */
 export const addNoteLinkProse = (href: string): Promise<JSX.Element | null> =>
-  Promise.resolve(isReadOnly() ? null : AddNoteLink({ href }));
+  Promise.resolve(siteAllowsAction(href, "GET") ? AddNoteLink({ href }) : null);
 
 /** The words at the top of an attendee list summary, for a count of
  * attendees. */

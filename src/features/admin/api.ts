@@ -10,31 +10,31 @@
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import { categoryListingLinks } from "#db/categories.ts";
-import { readPart } from "#db/fill-together.ts";
+import { readPage, readPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { attributeApiRoutes } from "#features/admin/api-attributes.ts";
+import { categoryApiRoutes } from "#features/admin/api-categories.ts";
+import { externalSourceApiRoutes } from "#features/admin/api-external-sources.ts";
+import { groupApiRoutes } from "#features/admin/api-groups.ts";
+import { imageApiRoutes } from "#features/admin/api-images.ts";
+import { questionApiRoutes } from "#features/admin/api-questions.ts";
+import { reviewApiRoutes } from "#features/admin/api-reviews.ts";
+import { servicingApiRoutes } from "#features/admin/api-servicing.ts";
+import { settingsApiRoutes } from "#features/admin/api-settings.ts";
+import { sitePageApiRoutes } from "#features/admin/api-site-pages.ts";
+import { warehouseApiRoutes } from "#features/admin/api-stock.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { withAuth } from "#features/auth.ts";
+import { holidayApiRoutes } from "#features/holidays/api.ts";
+import { redirectApiRoutes } from "#features/redirects/api.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+import { attendeeStatusApiRoutes } from "#features/statuses/api.ts";
 import { mapById, requiredMapValue } from "#fp";
-import { attendeeStatusApiRoutes } from "#routes/admin/api-attendee-statuses.ts";
-import { attributeApiRoutes } from "#routes/admin/api-attributes.ts";
-import { categoryApiRoutes } from "#routes/admin/api-categories.ts";
-import { externalSourceApiRoutes } from "#routes/admin/api-external-sources.ts";
-import { groupApiRoutes } from "#routes/admin/api-groups.ts";
-import { holidayApiRoutes } from "#routes/admin/api-holidays.ts";
-import { imageApiRoutes } from "#routes/admin/api-images.ts";
-import { questionApiRoutes } from "#routes/admin/api-questions.ts";
-import { redirectApiRoutes } from "#routes/admin/api-redirects.ts";
-import { reviewApiRoutes } from "#routes/admin/api-reviews.ts";
-import { servicingApiRoutes } from "#routes/admin/api-servicing.ts";
-import { settingsApiRoutes } from "#routes/admin/api-settings.ts";
-import { sitePageApiRoutes } from "#routes/admin/api-site-pages.ts";
-import { warehouseApiRoutes } from "#routes/admin/api-stock.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { withoutKey } from "#shared/fp-records.ts";
 import { itemLinkOptionsPart } from "#shared/item-links/options.ts";
@@ -113,25 +113,24 @@ const handleToggleActive = (
 export const toAdminListing: (row: ListingWithCount) => AdminListing =
   withoutKey("slugIndex");
 
-/** Batched join-table hydration for a set of listing rows, keyed by listing
- * id. One query per link table covers the whole list rather than one per row.
- * The single-row `hydrate` reuses it with a one-element list. */
+/** Read a set of listing rows' group, attribute-option and category links in
+ * one batch, keyed by listing id. The single-row `hydrate` reuses it with a
+ * one-element list. */
 /* jscpd:ignore-start -- unrelated batch lookup shape */
 const hydrateListingJoins = async (
   rows: { id: number }[],
 ): Promise<HydratedRows> => {
   const ids = rows.map((row) => row.id);
-  const [groupIdsByListing, optionIdsByListing, categoryIdsByListing] =
-    await Promise.all([
-      listingGroups.getIdsByKeys(ids),
-      listingAttributeOptions.getIdsByKeys(ids),
-      categoryListingLinks.categoryIdsByItems(ids),
-    ]);
+  const { categories, groups, options } = await readPage({
+    categories: categoryListingLinks.categoryIdsByItemsPart(ids),
+    groups: listingGroups.idsByKeyPart(ids),
+    options: listingAttributeOptions.idsByKeyPart(ids),
+  });
   /* jscpd:ignore-end */
   return mapById((row: (typeof rows)[number]) => ({
-    attribute_option_ids: requiredMapValue(optionIdsByListing, row.id),
-    category_ids: requiredMapValue(categoryIdsByListing, row.id),
-    group_ids: listingGroups.idsFor(groupIdsByListing, row.id),
+    attribute_option_ids: requiredMapValue(options, row.id),
+    category_ids: requiredMapValue(categories, row.id),
+    group_ids: listingGroups.idsFor(groups, row.id),
   }))(rows);
 };
 

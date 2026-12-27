@@ -1,6 +1,10 @@
 /** The list route can read the record rows or a model specific to this page. */
 
-import { type AuthSession, authPage, type SessionGuard } from "#routes/auth.ts";
+import {
+  type AuthSession,
+  authPage,
+  type SessionGuard,
+} from "#features/auth.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type {
   AdminRecord,

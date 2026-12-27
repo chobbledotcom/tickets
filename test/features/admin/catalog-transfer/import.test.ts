@@ -4,8 +4,8 @@ import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { getListingsByGroupId } from "#db/groups.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
+import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
 import { t } from "#i18n";
-import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { requireEntityImport } from "#test-utils/catalog-import.ts";
@@ -76,7 +76,10 @@ describeWithEnv("catalog group import", { db: true }, () => {
     const cases: readonly (readonly [Record<string, unknown>, string[]])[] = [
       [
         { listing: member.name, packagePrice: 500, quantity: 2 },
-        ["Only a package group can hold", "packagePrice"],
+        [
+          "Only a package group can hold packagePrice, quantity",
+          "Remove them or make the group a package.",
+        ],
       ],
       // One value gets a message that says to remove it, not them.
       [
@@ -117,7 +120,10 @@ describeWithEnv("catalog group import", { db: true }, () => {
 
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("The package import should be rejected");
-    assertStringIncludes(result.error, "5-day");
+    assertStringIncludes(
+      result.error,
+      `"Package day member" does not offer a 5-day booking, so it can't carry a package day-price override for it.`,
+    );
   });
 });
 

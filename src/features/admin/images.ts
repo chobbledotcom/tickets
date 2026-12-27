@@ -4,8 +4,7 @@
 
 import { imageTargetsPart } from "#db/images.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { t } from "#i18n";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import {
   type AuthSession,
   CONTENT_FORM,
@@ -15,21 +14,27 @@ import {
   formGuard,
   requireContentOr,
   withAuth,
-} from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { createIdEntityHandler, type IdRouteHandler } from "#routes/entity.ts";
+} from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
+import {
+  createIdEntityHandler,
+  type IdRouteHandler,
+} from "#features/entity.ts";
 import {
   adminRedirect,
   htmlResponse,
   jsonResponse,
   notFoundResponse,
-} from "#routes/response.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
-import { getSearchParam } from "#routes/url.ts";
+} from "#features/response.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { getSearchParam } from "#features/url.ts";
+import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
+import { itemLinkKindRefusal } from "#shared/images/library.ts";
 import { imageOptionsOf } from "#shared/images/picker.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { readItemLinkChoices } from "#shared/item-links/options.ts";
+import { ItemLinkTypeSchema } from "#shared/item-links/target.ts";
 import { imageRecord } from "#shared/records/images.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
@@ -120,6 +125,11 @@ const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
 
 const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
   imageHandlers.post(async (image, form, session) => {
+    const features = settingsRead.features;
+    const preserveHiddenKinds = ItemLinkTypeSchema.options.filter(
+      (kind) =>
+        itemLinkKindRefusal(session.adminLevel, features, kind) !== null,
+    );
     const verdict = await imageRecord.update(
       image.id,
       {
@@ -128,7 +138,7 @@ const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
         filenameThumb: image.filenameThumb,
         items: parseItemLinkTargets(form, "imageItems"),
         name: form.getString("name"),
-        preserveHiddenWarehouseLinks: !settingsRead.features.warehouse,
+        preserveHiddenKinds,
         skipMissingItems: true,
       },
       undefined,

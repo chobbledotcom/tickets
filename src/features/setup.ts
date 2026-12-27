@@ -4,14 +4,14 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { SetupAlreadyCompleteError, settings } from "#db/settings.ts";
-import { t } from "#i18n";
-import { applyFlash, parseFormWithCsrf } from "#routes/csrf.ts";
+import { applyFlash, parseFormWithCsrf } from "#features/csrf.ts";
 import {
   errorRedirect,
   htmlResponse,
   redirectResponse,
-} from "#routes/response.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
+} from "#features/response.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
+import { t } from "#i18n";
 import { DEFAULT_COUNTRY, isValidCountry } from "#shared/countries.ts";
 import { signCsrfToken, verifySignedCsrfToken } from "#shared/csrf.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -41,37 +41,16 @@ const validateSetupForm = (form: FormParams): SetupValidation => {
   logDebug("Setup", "Validating form data...");
   logDebug("Setup", `Form keys: ${Array.from(form.keys()).join(", ")}`);
 
-  const validation = getSetupForm().validate(form);
+  const acceptedAgreement = form.get("acceptAgreement") === "yes";
+  const validation = getSetupForm().validate(form, acceptedAgreement);
   if (!validation.valid) {
     logDebug("Setup", `Form framework validation failed: ${validation.error}`);
     return validation;
   }
 
-  const {
-    adminUsername: username,
-    adminPassword: password,
-    adminPasswordConfirm: passwordConfirm,
-  } = validation.values;
+  const { adminUsername: username, adminPassword: password } =
+    validation.values;
   const country = (form.get("country") || DEFAULT_COUNTRY).trim().toUpperCase();
-
-  // Check Data Controller Agreement acceptance
-  const acceptAgreement = form.get("acceptAgreement");
-  if (acceptAgreement !== "yes") {
-    logDebug("Setup", "Agreement not accepted");
-    return {
-      error: t("error.agreement_required"),
-      valid: false,
-    };
-  }
-
-  if (password.length < 8) {
-    logDebug("Setup", `Password too short: ${password.length}`);
-    return { error: t("error.password_min"), valid: false };
-  }
-  if (password !== passwordConfirm) {
-    logDebug("Setup", "Passwords do not match");
-    return { error: t("error.passwords_mismatch"), valid: false };
-  }
   if (!isValidCountry(country)) {
     logDebug("Setup", `Invalid country code: ${country}`);
     return { error: t("error.country_invalid"), valid: false };

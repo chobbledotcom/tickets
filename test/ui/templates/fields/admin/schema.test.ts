@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { getHolidayForm } from "#features/holidays/form.ts";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import {
   getBuiltSiteForm,
   getChangePasswordForm,
-  getHolidayForm,
   getInviteUserForm,
   getLoginForm,
   getSetupForm,
@@ -301,7 +301,7 @@ describe("admin field schemas", () => {
   });
 
   it("the invite-user form serves exactly its declared fields", () => {
-    expect(getInviteUserForm().fields.map(fieldShape)).toEqual([
+    expect(getInviteUserForm(true).fields.map(fieldShape)).toEqual([
       {
         hint: "Letters, numbers, hyphens, underscores (1-250 characters)",
         label: "Username",

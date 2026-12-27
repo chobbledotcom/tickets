@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { buildPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/build.ts";
+import { buildPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/build.ts";
 import type {
   SnapshotDayPriceRow,
   SnapshotRows,
-} from "#routes/api/payment-processing/snapshot/types.ts";
+} from "#features/api/payment-processing/snapshot/types.ts";
 
 const rows = (overrides: Partial<SnapshotRows> = {}): SnapshotRows => ({
   childEdges: [],

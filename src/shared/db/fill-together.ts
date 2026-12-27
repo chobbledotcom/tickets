@@ -1,7 +1,13 @@
 /** One round trip per set of independent reads. Each read owns its cache. */
 
 import type { ResultSet } from "@libsql/client";
-import { queryAll, queryBatch, resultRows } from "#db/client.ts";
+import {
+  execute,
+  executeBatchWithResults,
+  queryAll,
+  queryBatch,
+  resultRows,
+} from "#db/client.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { Read, RowsStatement, SqlStatement } from "#db/sql.ts";
 import { identity, mapNotNullish, mapParallel } from "#fp";
@@ -128,20 +134,25 @@ export const combinePageParts = <
   };
 };
 
+const completePage = async <Value>(
+  part: PagePart<Value>,
+  fill: () => Promise<void>,
+): Promise<Awaited<Value>> => {
+  await Promise.all([fill(), part.alongside]);
+  return await part.rows();
+};
+
 /** Run a part on its own or with extra cache reads. */
-export const readPart = async <Value>(
+export const readPart = <Value>(
   part: PagePart<Value>,
   prime: readonly FillableRead[] = [],
 ): Promise<Awaited<Value>> => {
   const batch = prime.length ? [...prime, ...part.reads] : part.reads;
-  const fill = () => fillTogether(batch);
-  await Promise.all([
+  const fill = () =>
     batch.some((read) => read.needsPrimary?.())
-      ? runWithPrimaryReads(fill)
-      : fill(),
-    part.alongside,
-  ]);
-  return await part.rows();
+      ? runWithPrimaryReads(() => fillTogether(batch))
+      : fillTogether(batch);
+  return completePage(part, fill);
 };
 
 /** One batch per set of known inputs. Keep each result under its name. */
@@ -151,15 +162,44 @@ export const readPage = <Parts extends Record<string, PagePart<unknown>>>(
 ): Promise<PageValues<Parts>> =>
   readPart(combinePageParts(parts, identity<PageValues<Parts>>), prime);
 
+/** Read the page's parts and run one write in the same primary batch. */
+export const readPageWithStatement = <
+  Parts extends Record<string, PagePart<unknown>>,
+>(
+  parts: Parts,
+  statement: SqlStatement,
+): Promise<PageValues<Parts>> => {
+  const combined = combinePageParts(parts, identity<PageValues<Parts>>);
+  const fill = async () => {
+    if (!combined.reads.length) {
+      await execute(statement);
+      return;
+    }
+    const results = await executeBatchWithResults([
+      ...combined.reads.map((read) => read.statement),
+      statement,
+    ]);
+    primeReads(combined.reads, results);
+  };
+  return completePage(combined, fill);
+};
+
+const primeReads = (
+  reads: readonly FillableRead[],
+  results: readonly ResultSet[],
+): void => {
+  for (const [index, read] of reads.entries()) {
+    read.prime(
+      requireValue(results[index], `Batched read ${index} went unanswered`),
+    );
+  }
+};
+
 /** Answer every read in one round trip, then prime each one's cache. */
 const fillTogether = async (reads: readonly FillableRead[]): Promise<void> => {
   const [first] = reads;
   if (!first) return;
   if (reads.length === 1) return first.run();
   const results = await queryBatch(reads.map(({ statement }) => statement));
-  for (const [index, read] of reads.entries()) {
-    read.prime(
-      requireValue(results[index], `Batched read ${index} went unanswered`),
-    );
-  }
+  primeReads(reads, results);
 };

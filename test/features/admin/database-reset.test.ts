@@ -3,8 +3,10 @@ import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { insertImageRecord } from "#db/images.ts";
 import { updateListing } from "#db/listings/records.ts";
+import { resetI18nForTest } from "#i18n";
 import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { runWithStorageConfig } from "#shared/storage.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import {
@@ -16,14 +18,18 @@ import {
   expectDatabaseResetRedirect,
   expectFlash,
   expectRedirectWithFlash,
+  followRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
+  inputNamed,
 } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { TEST_STORAGE_ZONE } from "#test-utils/internal.ts";
 import { installUrlHandler, withFetchMock } from "#test-utils/mocks.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
@@ -130,32 +136,46 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       );
     });
 
-    it("rejects wrong confirmation phrase", async () => {
+    it("rejects a missing, blank or incorrect confirmation phrase", async () => {
       setDemoModeForTest(true);
-      const response = await submitDemoResetForm({
-        confirmPhrase: "wrong phrase",
-      });
-      // Back to the reset page itself, with the mismatch error.
-      expect(response.status).toBe(302);
-      expect(
-        new URL(response.headers.get("location")!, "http://localhost").pathname,
-      ).toBe("/demo/reset");
-      expectFlash(
-        response,
-        expect.stringContaining(RESET_PHRASE_MISMATCH_ERROR),
-        false,
-      );
+      for (const confirmPhrase of [
+        undefined,
+        "",
+        "wrong phrase",
+        RESET_DATABASE_PHRASE.toLowerCase(),
+        RESET_DATABASE_PHRASE.slice(0, -1),
+      ]) {
+        const response = await submitDemoResetForm(
+          confirmPhrase === undefined ? {} : { confirmPhrase },
+        );
+        await expectFlashRedirect(
+          "/demo/reset",
+          RESET_PHRASE_MISMATCH_ERROR,
+          false,
+          "",
+        )(response);
+      }
     });
 
-    it("rejects empty confirmation phrase", async () => {
+    it("uses the site label for a long phrase and leaves the box empty", async () => {
       setDemoModeForTest(true);
-      const response = await submitDemoResetForm({ confirmPhrase: "" });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining(RESET_PHRASE_MISMATCH_ERROR),
-        false,
-      );
+      using _env = withEnv({ I18N_REPLACEMENTS: "phrase|code" });
+      resetI18nForTest();
+      try {
+        const response = await submitDemoResetForm({
+          confirmPhrase: "x".repeat(MAX_INPUT_LENGTH + 1),
+        });
+        const page = await followRedirectWithFlash(response, handleRequest);
+        const html = await expectHtmlResponse(
+          page,
+          200,
+          `Confirmation code must be ${MAX_INPUT_LENGTH} characters or fewer`,
+          '<label for="confirm_phrase">Confirmation code</label>',
+        );
+        expect(inputNamed(html, "confirmPhrase")).not.toContain("value=");
+      } finally {
+        resetI18nForTest();
+      }
     });
 
     it("resets database and redirects to setup in demo mode", async () => {

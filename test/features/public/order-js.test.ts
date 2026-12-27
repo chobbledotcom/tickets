@@ -5,8 +5,8 @@ import { spy } from "@std/testing/mock";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
+import { orderWidgetBody } from "#features/assets.ts";
 import { handleRequest } from "#routes";
-import { orderWidgetBody } from "#routes/assets.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -84,7 +84,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     const read = async () => (await orderJs()).text();
     const { calls, result } = await measureWarmRequest(read, read);
     expectIncludesAll(result, ['"packages"', '"camp-bundle"', '"Tent"']);
-    expect(calls).toBeLessThanOrEqual(4);
+    expect(calls).toBeLessThanOrEqual(3);
   });
 
   it("a hidden package's bundle is still bookable from the widget", async () => {

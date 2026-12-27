@@ -12,11 +12,11 @@ import {
   storedOrderSummaryPart,
 } from "#db/attendees/balance.ts";
 import { readPart } from "#db/fill-together.ts";
+import { withCsrfForm } from "#features/csrf.ts";
+import { runCheckoutFlow } from "#features/public/ticket-payment.ts";
+import { publicPageResponse } from "#features/response.ts";
+import type { PathMethodRoute } from "#features/types.ts";
 import { t } from "#i18n";
-import { withCsrfForm } from "#routes/csrf.ts";
-import { runCheckoutFlow } from "#routes/public/ticket-payment.ts";
-import { publicPageResponse } from "#routes/response.ts";
-import type { PathMethodRoute } from "#routes/types.ts";
 import { verifyBalanceToken } from "#shared/balance-link.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { orderLineItems } from "#shared/order-line-items.ts";

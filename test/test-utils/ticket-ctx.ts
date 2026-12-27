@@ -12,12 +12,12 @@ import {
   ctxToBuildTreeInput,
   getTicketContext,
   prepareBookingGroup,
-} from "#routes/public/ticket-payment.ts";
+} from "#features/public/ticket-payment.ts";
 import {
   type PrepareResult,
   prepareOrder,
-} from "#routes/public/ticket-submit/prepare.ts";
-import type { TicketCtx } from "#routes/public/types.ts";
+} from "#features/public/ticket-submit/prepare.ts";
+import type { TicketCtx } from "#features/public/types.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { testPackagePrices } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

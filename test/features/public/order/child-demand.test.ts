@@ -5,7 +5,7 @@ import { N_PLUS_ONE_THRESHOLD } from "#db/query-log.ts";
 import {
   judgeOrderOptions,
   loadOrderCatalog,
-} from "#routes/public/order-catalog.ts";
+} from "#features/public/order-catalog.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import {

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getAttendeeStatus } from "#db/attendee-statuses.ts";
+import { getAttendeeStatus } from "#features/statuses/db.ts";
 import { adminApiTestTransport } from "#test-utils/admin-api-transport.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 

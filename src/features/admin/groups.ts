@@ -9,14 +9,17 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { getAdminCategories } from "#db/categories.ts";
 import { generateUniqueGroupSlug, getGroupById } from "#db/groups.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { t } from "#i18n";
 import {
   handleAddListingsToGroup,
   handleRemoveListingsGet,
   handleRemoveListingsPost,
   handleSetGroupListings,
-} from "#routes/admin/group-listing-forms.ts";
-import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
+} from "#features/admin/group-listing-forms.ts";
+import {
+  defineAdminRoutes,
+  recordRoutes,
+} from "#features/admin/route-tables.ts";
+import { t } from "#i18n";
 import {
   applyDemoOverrides,
   GROUP_DEMO_FIELDS,

@@ -10,7 +10,7 @@ import { deleteQuestion } from "#db/questions/delete.ts";
 import {
   emptySelectedQuestionAnswers,
   loadQuestionsForExisting,
-} from "#routes/admin/attendee-questions.ts";
+} from "#features/admin/attendee-questions.ts";
 import { tableRows } from "#test/blackbox/record-pages.ts";
 import { assignQuestion } from "#test/shared/db/questions/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

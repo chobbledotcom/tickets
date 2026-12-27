@@ -11,7 +11,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
-import { loadDiscovery } from "#routes/public/discovery.ts";
+import { loadDiscovery } from "#features/public/discovery.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
@@ -207,6 +207,15 @@ describeWithEnv(
         await assertSoldOut(parent.slug);
       });
 
+      it("a daily parent and daily child sharing a one-spot group are sold out", async () => {
+        const { parent } = await makeParent({
+          children: [{ daily: true, name: "Daily add-on" }],
+          group: { maxAttendees: 1, name: "Shared pool" },
+          parent: { daily: true, name: "Daily base" },
+        });
+        await assertSoldOut(parent.slug);
+      });
+
       it("a parent + child sharing a capped group with 2 spots is bookable", async () => {
         // With two spots free, the combined parent+child demand fits, so the
         // parent keeps its Book link.
@@ -389,6 +398,13 @@ describeWithEnv(
         expect(addOnChildIds.has(tuesdayBulk!.id)).toBe(true);
         expect(addOnChildIds.has(mondayExtra!.id)).toBe(false);
         expect(addOnChildIds.has(child.id)).toBe(false);
+        const dated = await loadDiscovery(
+          [parent, ...children],
+          "displayed",
+          undefined,
+          "2030-01-07",
+        );
+        expect(dated.dateSnapshot?.days[0]).toBe("2030-01-07");
         const body = await publicBody("/listings");
         assertStringIncludes(body, `href="/ticket/${parent.slug}"`);
       });

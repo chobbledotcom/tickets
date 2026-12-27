@@ -13,7 +13,7 @@ import {
   childSupportsDays,
   type TicketListing,
 } from "#booking/model.ts";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 
 /** Why the form refuses to book an option. The order is the declared
  * precedence: a structural refusal outranks a span refusal, which outranks a

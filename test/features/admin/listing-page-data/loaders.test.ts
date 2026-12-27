@@ -13,8 +13,8 @@ import {
   listingActivityPreviewPart,
   listingHasEmailableAttendees,
   loadListingForPage,
-} from "#routes/admin/listing-page-data.ts";
-import type { AuthSession } from "#routes/auth.ts";
+} from "#features/admin/listing-page-data.ts";
+import type { AuthSession } from "#features/auth.ts";
 import {
   getListingActivityLog,
   logActivity,

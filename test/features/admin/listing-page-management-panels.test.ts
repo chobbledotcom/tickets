@@ -8,13 +8,13 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
-import type { PageCtx } from "#routes/admin/entity-pages.ts";
+import type { PageCtx } from "#features/admin/entity-pages.ts";
 import {
   type LoadedListing,
   loadListingForPage,
-} from "#routes/admin/listing-page-data.ts";
-import { loadListingEditPanel } from "#routes/admin/listing-page-management-panels.ts";
-import type { AuthSession } from "#routes/auth.ts";
+} from "#features/admin/listing-page-data.ts";
+import { loadListingEditPanel } from "#features/admin/listing-page-management-panels.ts";
+import type { AuthSession } from "#features/auth.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

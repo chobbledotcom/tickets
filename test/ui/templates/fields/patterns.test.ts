@@ -1,12 +1,12 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { getHolidayForm } from "#features/holidays/form.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import {
   getBuiltSiteForm,
   getChangePasswordForm,
-  getHolidayForm,
   getInviteUserForm,
   getLoginForm,
   getSetupForm,
@@ -50,7 +50,7 @@ const fieldGroups: { label: string; fields: readonly Field[] }[] = [
   { fields: getLoginForm().fields, label: "login" },
   { fields: getSetupForm().fields, label: "setup" },
   { fields: getChangePasswordForm().fields, label: "changePassword" },
-  { fields: getInviteUserForm().fields, label: "inviteUser" },
+  { fields: getInviteUserForm(true).fields, label: "inviteUser" },
   { fields: getListingForm().fields, label: "listing" },
   { fields: getHolidayForm().fields, label: "holiday" },
   { fields: getBuiltSiteForm().fields, label: "builtSite" },

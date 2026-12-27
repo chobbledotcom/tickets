@@ -5,13 +5,13 @@
 
 import { attributeChoicesPart } from "#db/attributes.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
+import { destinationRoutes } from "#features/admin/route-tables.ts";
+import { STAFF_FORM, STAFF_MULTIPART } from "#features/auth.ts";
+import { createIdEntityHandler, type EntityLoader } from "#features/entity.ts";
+import { redirect } from "#features/response.ts";
+import { featureRoutes, formGuardAt } from "#features/route-gates.ts";
 import { t } from "#i18n";
-import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
-import { destinationRoutes } from "#routes/admin/route-tables.ts";
-import { STAFF_FORM, STAFF_MULTIPART } from "#routes/auth.ts";
-import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
-import { redirect } from "#routes/response.ts";
-import { featureRoutes, formGuardAt } from "#routes/route-gates.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";

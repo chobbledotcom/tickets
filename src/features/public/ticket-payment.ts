@@ -20,15 +20,15 @@ import type { BookingTree } from "#booking/tree.ts";
 import type { LineBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import type { PackagePrices } from "#db/groups/statements.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
 import { getBookingFields } from "#db/modifier-resolve.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { getActiveHolidays } from "#features/holidays/db.ts";
+import { checkoutResponse } from "#features/payment-response.ts";
+import { getBaseUrl } from "#features/url.ts";
 import {
   type CheckoutOutcome,
   startCheckoutWith,
 } from "#payment/checkout-outcome.ts";
-import { checkoutResponse } from "#routes/payment-response.ts";
-import { getBaseUrl } from "#routes/url.ts";
 import { bookingDateFields } from "#shared/booking-date-fields.ts";
 import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
 import { logDebug } from "#shared/logger.ts";
@@ -55,7 +55,12 @@ import {
 import { judgeSubmittedCart } from "./judge-cart.ts";
 import { bookingPageFields } from "./render-context.ts";
 import { listingsWithQuantity } from "./ticket-form.ts";
-import type { ListingQty, TicketCtx, TicketSharedContext } from "./types.ts";
+import type {
+  ChildrenByParentId,
+  ListingQty,
+  TicketCtx,
+  TicketSharedContext,
+} from "./types.ts";
 
 /** What starting a checkout with the site's provider answered. */
 export type CheckoutStart = { kind: "no_provider" } | CheckoutOutcome;
@@ -301,6 +306,42 @@ const bookingSelection = (
   };
 };
 
+/** The page's rendered fields, daily dates and holidays. The rendered page
+ * reads holidays in the same batch as its fields. Submit and quote paths read
+ * holidays only when the page has children. */
+const loadBookingPage = async (
+  activeListings: TicketListing[],
+  galleryTarget: TicketCtx["galleryTarget"],
+  listingIds: number[],
+  allListingIds: number[],
+  childrenByParentId: ChildrenByParentId,
+  showPage: boolean,
+) => {
+  const hasChildren = childrenByParentId.size > 0;
+  const needsHolidays =
+    hasChildren ||
+    activeListings.some(({ listing }) => listing.listingType === "daily");
+  if (showPage) {
+    const rendered = await bookingPageFields(
+      galleryTarget,
+      listingIds,
+      allListingIds,
+      needsHolidays,
+    );
+    return {
+      cartDateItems: await dailyDateItems(activeListings, rendered.holidays),
+      fields: rendered.fields,
+      holidays: rendered.holidays,
+    };
+  }
+  const [cartDateItems, fields] = await Promise.all([
+    dailyDateItems(activeListings),
+    getBookingFields(listingIds, allListingIds),
+  ]);
+  const holidays = hasChildren ? await getActiveHolidays() : [];
+  return { cartDateItems, fields, holidays };
+};
+
 export const getTicketContext = async (
   activeListings: TicketListing[],
   selection?: BookingGroup | CartSelection,
@@ -319,17 +360,14 @@ export const getTicketContext = async (
   const globalTerms = settingsRead.terms;
   const galleryTarget = ticketGalleryTarget(activeListings, group);
   const allListingIds = listingIdsWithChildren(listingIds, childrenByParentId);
-  const [cartDateItems, fields] = await Promise.all([
-    dailyDateItems(activeListings),
-    showPage
-      ? bookingPageFields(galleryTarget, listingIds, allListingIds)
-      : getBookingFields(listingIds, allListingIds),
-  ]);
-  // A daily parent's offered dates must intersect the union of its children's
-  // bookable dates. The client compatibility script also needs each daily
-  // child's serveable dates. Both are holiday-aware, so fetch holidays once
-  // when the page has any parents. Pages with none skip it entirely.
-  const holidays = childrenByParentId.size > 0 ? await getActiveHolidays() : [];
+  const { cartDateItems, fields, holidays } = await loadBookingPage(
+    activeListings,
+    galleryTarget,
+    listingIds,
+    allListingIds,
+    childrenByParentId,
+    showPage,
+  );
   // The dates the page can offer start from what EVERY daily listing supports.
   const sharedDates = intersect(...cartDateItems.map((item) => item.dates));
   const dailyParent = singleDailyParent(activeListings, childrenByParentId);

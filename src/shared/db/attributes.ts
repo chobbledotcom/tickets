@@ -32,6 +32,9 @@ import {
   equal,
   equalIf,
   given,
+  hasIdsToRead,
+  type IdFilter,
+  idAmong,
   not,
 } from "#db/select/expression.ts";
 import { from, via } from "#db/select/query.ts";
@@ -178,11 +181,10 @@ export const {
   onReplica: getAttributeWithOptions,
 } = onReplicaAndPrimary(attributeJoinedSql, attributeFromRows);
 
-const selectableAttributesPart = (kind: AttributeTargetKind) =>
+/** The attribute catalog one kind can select, as a page part for shared
+ * batches. */
+export const selectableAttributesPart = (kind: AttributeTargetKind) =>
   projectPageRows(attributeJoinedSql(undefined, kind), groupAttributeRows);
-
-export const selectableAttributes = (kind: AttributeTargetKind) => () =>
-  readPart(selectableAttributesPart(kind));
 
 /** Each record can select options only within its own scope. */
 export const attributeChoicesPart = (kind: AttributeTargetKind, id: number) =>
@@ -271,11 +273,11 @@ export const deleteAttribute = (attributeId: number): Promise<void> =>
     deleteFrom(tables.attributes).where({ id: attributeId }),
   ]);
 
-const selectedOptionRows = (kind: AttributeTargetKind, entityIds: number[]) =>
+const selectedOptionRows = (kind: AttributeTargetKind, entityIds: IdFilter) =>
   from(tables.attribute_option_links, { option: { attribute: {} } })
     .where((link) => [
       equal(link.entityType, kind),
-      among(link.entityId, unique(entityIds)),
+      idAmong(link.entityId, entityIds),
     ])
     .orderBy((link) => [
       link.entityId,
@@ -298,15 +300,26 @@ const attributesByTarget = (
   );
 
 /** The attribute selections for the listings on a page. */
-export const listingAttributes = (ids: number[]) =>
+export const listingAttributes = (ids: IdFilter) =>
   projectPageRows(
-    ids.length ? selectedOptionRows("listing", ids) : null,
+    hasIdsToRead(ids) ? selectedOptionRows("listing", ids) : null,
+    attributesByTarget,
+  );
+
+/** Selected attributes grouped by record id, as a page part for shared
+ * batches. */
+export const selectedAttributesPart = (
+  kind: AttributeTargetKind,
+  entityIds: IdFilter,
+) =>
+  projectPageRows(
+    hasIdsToRead(entityIds) ? selectedOptionRows(kind, entityIds) : null,
     attributesByTarget,
   );
 
 /** Selected attributes grouped by record id for one target kind. */
-export const getSelectedAttributesForTargets = async (
+export const getSelectedAttributesForTargets = (
   kind: AttributeTargetKind,
   entityIds: number[],
 ): Promise<ListingAttributesById> =>
-  attributesByTarget(await readRows(selectedOptionRows(kind, entityIds)));
+  readPart(selectedAttributesPart(kind, entityIds));

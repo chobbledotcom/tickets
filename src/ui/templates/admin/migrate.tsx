@@ -17,6 +17,7 @@ import {
   PAYMENT_PROVIDERS,
 } from "#shared/payment-providers.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
+import { SubmitRow } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseHtml } from "#templates/components/prose-html.tsx";
 
@@ -93,9 +94,7 @@ const RebuildForm = ({
           type="text"
         />
       </label>
-      <p class="actions">
-        <button type="submit">{t("migrate.rebuild.button")}</button>
-      </p>
+      <SubmitRow labelKey="migrate.rebuild.button" />
     </AdminPostForm>
   );
 };

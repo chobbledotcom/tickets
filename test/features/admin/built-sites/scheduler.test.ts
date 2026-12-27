@@ -36,6 +36,40 @@ describeWithEnv(
       expect(isScheduledTaskKey(key ?? "")).toBe(true);
     });
 
+    it("explains why it cannot replace a key that only the child holds", async () => {
+      const site = await insertScheduledTestSite(null);
+      stubBunnySchedulerSecrets(stubs, ["SCHEDULED_TASK_KEY"], { ok: true });
+      const { response } = await adminFormPost(
+        `/admin/built-sites/${site.id}/provision-scheduler`,
+      );
+      expectFlash(
+        response,
+        "The child already has a scheduled task key that this site cannot read.",
+        false,
+      );
+    });
+
+    for (const [verification, message] of [
+      [
+        () => new Response(null, { status: 403 }),
+        "The child did not accept the scheduled task key.",
+      ],
+      [
+        () => new Error("network down"),
+        "The child could not verify the scheduled task key.",
+      ],
+    ] as const) {
+      it(message, async () => {
+        const site = await insertScheduledTestSite();
+        stubBunnySchedulerSecrets(stubs, [], { ok: true });
+        using _fetch = stubFetch(verification());
+        const { response } = await adminFormPost(
+          `/admin/built-sites/${site.id}/provision-scheduler`,
+        );
+        expectFlash(response, message, false);
+      });
+    }
+
     it("retries a failed provider write with the retained key", async () => {
       const site = await insertScheduledTestSite(null);
       const pushed: string[] = [];

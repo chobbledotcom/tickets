@@ -26,10 +26,6 @@ import { insertInto } from "#db/write.ts";
 import { join } from "node:path";
 import * as v from "valibot";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
-import {
-  attendeeStatuses,
-  ensureDefaultAttendeeStatus,
-} from "#db/attendee-statuses.ts";
 import { executeBatch, getDb, setDb } from "#db/client.ts";
 import { TRIGGERS } from "#db/migrations/schema/triggers.ts";
 import { SCHEMA_MIGRATIONS_TABLE } from "#db/migrations/schema/version.ts";
@@ -38,6 +34,10 @@ import { LATEST_UPDATE, SCHEMA_HASH } from "#db/migrations.ts";
 import { INSTALL_CONTENT_REVISION } from "#db/revision-sql.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
+import {
+  attendeeStatuses,
+  ensureDefaultAttendeeStatus,
+} from "#features/statuses/db.ts";
 import { lazyRef, once } from "#fp";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { createTestDbClient } from "#test-utils/db-client.ts";

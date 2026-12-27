@@ -10,7 +10,7 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { datelessGroupRemainingForListingsPart } from "#db/attendees/capacity/groups.ts";
 import { getBuiltSiteByRenewalTokenIndex } from "#db/built-sites.ts";
 import { readWithListingLinks } from "#db/listing-parents.ts";
-import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
+import { notFoundResponse, publicPageResponse } from "#features/response.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { listingDateToCalendarDate } from "#shared/dates.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
@@ -31,16 +31,18 @@ export const handleRenewal = async (request: Request): Promise<Response> => {
   const tiers = await getQualifyingTierListings();
   if (tiers.length === 0) {
     return applyNoindex(
-      await publicPageResponse(() => renewalErrorPage({ siteName: site.name })),
+      await publicPageResponse(
+        () => renewalErrorPage({ siteName: site.name }),
+        503,
+      ),
     );
   }
 
   const ids = tiers.map((tier) => tier.id);
-  const groupRemaining = await readWithListingLinks(
+  const groupRemaining = await readWithListingLinks({
     ids,
-    ids,
-    datelessGroupRemainingForListingsPart(ids),
-  );
+    part: datelessGroupRemainingForListingsPart(ids),
+  });
 
   const deadlineDate = site.readOnlyFrom
     ? listingDateToCalendarDate(site.readOnlyFrom)

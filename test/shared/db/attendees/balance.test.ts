@@ -9,10 +9,6 @@ import {
 } from "#accounting/manual-entries.ts";
 import { eventGroup, legReference } from "#accounting/refs.ts";
 import {
-  attendeeStatuses,
-  requirePaidDefaultStatus,
-} from "#db/attendee-statuses.ts";
-import {
   getAttendeeBalanceState,
   settleAttendeeBalance,
   storedOrderSummaryPart,
@@ -25,6 +21,10 @@ import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
+import {
+  attendeeStatuses,
+  requirePaidDefaultStatus,
+} from "#features/statuses/db.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import {

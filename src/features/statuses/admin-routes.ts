@@ -1,27 +1,30 @@
 import {
+  defineAdminRoutes,
+  recordRoutes,
+} from "#features/admin/route-tables.ts";
+import { htmlResponse } from "#features/response.ts";
+import { getFlash } from "#shared/flash-context.ts";
+import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { formFieldsInput } from "#shared/rest/field-reads.ts";
+import { recordPages } from "#shared/rest/record-pages.ts";
+import { attendeeStatusPage } from "./admin-page.ts";
+import {
   type AttendeeStatus,
   type AttendeeStatusWriteInput,
   attendeeStatusDeleteMessage,
   attendeeStatusOrder,
   heldAttendeeCount,
   statusDeleteProspects,
-} from "#db/attendee-statuses.ts";
-import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { htmlResponse } from "#routes/response.ts";
-import { getFlash } from "#shared/flash-context.ts";
-import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
-import { statusRecord } from "#shared/records/statuses.ts";
-import { formFieldsInput } from "#shared/rest/field-reads.ts";
-import { recordPages } from "#shared/rest/record-pages.ts";
+} from "./db.ts";
+import { STATUS_FIELDS } from "./fields.ts";
+import { statusRecord } from "./record.ts";
 import {
   getStatusForm,
   retireStatusDeletePage,
   type StatusRetire,
   statusPages,
-} from "#templates/admin/settings/statuses.tsx";
-import { attendeeStatusPage } from "./status-page.ts";
+} from "./templates.tsx";
 
 /** The status fields the form shows. The reservation amount applies only to
  *  a reservation, so the input leaves it out for any other status. The

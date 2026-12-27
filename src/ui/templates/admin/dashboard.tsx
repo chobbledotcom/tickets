@@ -4,7 +4,8 @@
 
 import type { ActiveListingStats } from "#db/attendee-types.ts";
 import type { ServicingEventSummary } from "#db/attendees/servicing.ts";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
+import { HolidayTable } from "#features/holidays/templates.tsx";
 import { filter, joinStrings, map, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -48,7 +49,6 @@ import {
   renderListingsTableSection,
 } from "#templates/admin/listing-table.tsx";
 import { upcomingServicingSection } from "#templates/admin/servicing-events.tsx";
-import { HolidayTable } from "#templates/admin/settings/holidays.tsx";
 import { WelcomeBanner } from "#templates/admin/welcome-banner.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import {

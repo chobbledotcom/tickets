@@ -6,7 +6,7 @@ import {
   ListingBookingBodySchema,
   PackageBookingBodySchema,
   PackageChildrenSchema,
-} from "#routes/api/request-schemas.ts";
+} from "#features/api/request-schemas.ts";
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean =>
   v.safeParse(schema, input).success;

@@ -17,14 +17,14 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import { records, rowValuesOf } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { t } from "#i18n";
-import { bodyToUpdateInput } from "#routes/admin/api-listing-body.ts";
+import { bodyToUpdateInput } from "#features/admin/api-listing-body.ts";
 import {
   type PreparedListingJoins,
   persistListingJoins,
   prepareChildEdges,
   prepareListingJoins,
-} from "#routes/admin/api-listing-joins.ts";
+} from "#features/admin/api-listing-joins.ts";
+import { t } from "#i18n";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { errorResult, okResult } from "#shared/result.ts";
 import { assertJson } from "#test-utils/assertions.ts";

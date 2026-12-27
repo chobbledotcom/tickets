@@ -6,8 +6,8 @@
  */
 
 import { getGroupById } from "#db/groups.ts";
-import { formPolicyAt } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+import { formPolicyAt } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import { createAuthedHandler } from "#shared/app-forms.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";

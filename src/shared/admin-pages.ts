@@ -17,8 +17,10 @@ import {
   adminDestination,
   adminDestinationAllowed,
   adminPath,
+  adminRouteOpen,
 } from "#shared/admin-surface.ts";
 import { normalizePath } from "#shared/path.ts";
+import type { SiteMode } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
 import type { AdminLevel, LabeledLink } from "#types";
@@ -36,8 +38,13 @@ export type SettingsIndexItem = LabeledLink & {
 const hrefOf = (entry: AdminNavEntry): string =>
   adminDestination(entry.id).pattern;
 
-const canFollow = (entry: AdminNavEntry, ctx: AdminSurfaceContext): boolean =>
-  adminDestinationAllowed(entry.id, ctx.adminLevel, ctx.isReadOnly) &&
+/** True when the viewer's role, the read-only state, and any feature gate
+ *  allow this navigation entry. */
+export const adminEntryAllowed = (
+  entry: AdminNavEntry,
+  ctx: AdminSurfaceContext,
+): boolean =>
+  adminDestinationAllowed(entry.id, ctx.adminLevel, ctx.mode) &&
   (entry.visible === undefined || entry.visible(ctx));
 
 /** Show the links on the active path and their siblings. A detail page marks
@@ -52,7 +59,7 @@ export const adminNavigation = (
     selected: AdminNavEntry | undefined,
   ): NavNode[] =>
     mapNotNullish((entry: AdminNavEntry) =>
-      canFollow(entry, ctx)
+      adminEntryAllowed(entry, ctx)
         ? {
             active: entry === selected,
             href: hrefOf(entry),
@@ -64,7 +71,9 @@ export const adminNavigation = (
 
   const route = typeof active === "string" ? active : active.section;
   const found = navPathAtOrNull(route);
-  const path = found?.every((entry) => canFollow(entry, ctx)) ? found : [];
+  const path = found?.every((entry) => adminEntryAllowed(entry, ctx))
+    ? found
+    : [];
   const levels =
     typeof active === "string"
       ? path.flatMap((entry, index) => {
@@ -96,7 +105,7 @@ export const visibleSettingsIndex = (
     build: (entry: AdminNavEntry, base: LabeledLink) => T,
   ): T[] =>
     mapNotNullish((entry: AdminNavEntry) =>
-      canFollow(entry, ctx)
+      adminEntryAllowed(entry, ctx)
         ? build(entry, { href: hrefOf(entry), label: labelFor(entry.labelKey) })
         : null,
     )(items);
@@ -149,26 +158,11 @@ const routePatterns = (
     .filter(keep)
     .map((route) => route.pattern);
 
-/** The admin writes read-only mode keeps open. In update mode it keeps only
- * the ones declared `"always"`, because the migration must see a still
- * database. */
 export const readOnlyWriteRoutePatterns = (
-  updating: boolean,
+  mode: Exclude<SiteMode, "normal">,
 ): readonly string[] =>
-  routePatterns(
-    (route) =>
-      route.readOnlyWrite !== undefined &&
-      (!updating || route.readOnlyWrite === "always"),
-  );
+  routePatterns((route) => adminRouteOpen(route, mode, "POST"));
 
-/** A write whose declaration carries `readOnlyGet` serves a page on its GET
- * (the built-site support message), so read-only mode keeps serving it instead
- * of redirecting it. A write declared `readOnlyWrite` keeps its GET through
- * the same declaration. */
+/** Both restricted modes keep the same pages open. */
 export const readOnlyGetRoutePatterns = (): readonly string[] =>
-  routePatterns(
-    (route) =>
-      route.intent === "write-form" &&
-      route.readOnlyGet !== true &&
-      route.readOnlyWrite === undefined,
-  );
+  routePatterns((route) => !adminRouteOpen(route, "read-only", "GET"));

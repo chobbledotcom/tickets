@@ -28,7 +28,7 @@ import {
   formatCurrentHoldsSummary,
   restoreServicingDraft,
   servicingCostRowId,
-} from "#routes/admin/servicing/draft.ts";
+} from "#features/admin/servicing/draft.ts";
 import { parseBookingDays } from "#shared/booking-timing.ts";
 import { FormParams } from "#shared/form-data.ts";
 import {

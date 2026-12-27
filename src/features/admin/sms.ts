@@ -1,4 +1,4 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 
 /**
  * Admin SMS page, reached at `/admin/sms?listing=:id&attendee=:id`.
@@ -16,13 +16,13 @@ import { setAttendeePhoneIndexIfEmpty } from "#db/attendee-phone-index.ts";
 import { countRows } from "#db/client.ts";
 import { hashPhone, recordContacts } from "#db/contact-preferences.ts";
 import { recordSmsMessage } from "#db/sms-messages.ts";
+import { type AuthSession, withAuth } from "#features/auth.ts";
+import { htmlResponse, redirect } from "#features/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
 import { t } from "#i18n";
-import { type AuthSession, pageGuardFor, withAuth } from "#routes/auth.ts";
-import { htmlResponse, redirect } from "#routes/response.ts";
-import { formPolicyAt } from "#routes/route-gates.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { bestEffort } from "#shared/logger.ts";
 import { tryResultAsync } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
@@ -47,6 +47,23 @@ const SmsTargetSchema = v.object({
 });
 
 type SmsTarget = v.InferOutput<typeof SmsTargetSchema>;
+
+// A draft can exceed the send limit, but it must name one recipient.
+const SmsDraftSchema = v.object({
+  ...SmsTargetSchema.entries,
+  message: singleParam(v.string()),
+});
+
+const smsDraft = (target: SmsTarget): string => {
+  const form = getSavedFormData();
+  if (!form) return "";
+  const draft = parseParams(form, SmsDraftSchema);
+  return draft.ok &&
+    draft.value.attendee === target.attendee &&
+    draft.value.listing === target.listing
+    ? draft.value.message
+    : "";
+};
 
 const smsMessageSchema = () =>
   v.object({
@@ -76,7 +93,7 @@ const historyFor = async (attendeeId: number): Promise<SmsHistoryItem[]> =>
 
 /** GET /admin/sms */
 const handleSmsGet = (request: Request): Promise<Response> =>
-  pageGuardFor(adminDestinationAt("/admin/sms"))(request, async (session) => {
+  pageGuardRun("/admin/sms", request, async (session) => {
     const target = parseParams(request, SmsTargetSchema);
     const flash = getFlash();
     const queueCount = await countRows("sms_messages");
@@ -92,6 +109,7 @@ const handleSmsGet = (request: Request): Promise<Response> =>
       htmlResponse(
         smsPage(session, {
           configured,
+          draft: smsDraft(target.value),
           flash,
           history: await historyFor(target.value.attendee),
           queueCount,

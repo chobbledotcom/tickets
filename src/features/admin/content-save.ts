@@ -5,10 +5,10 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
-import type { EntityPage } from "#routes/admin/entity-pages.ts";
-import { type RouteTable, recordRoutes } from "#routes/admin/route-tables.ts";
-import { SITE_FORM, SITE_MULTIPART } from "#routes/auth.ts";
-import { redirect } from "#routes/response.ts";
+import type { EntityPage } from "#features/admin/entity-pages.ts";
+import { type RouteTable, recordRoutes } from "#features/admin/route-tables.ts";
+import { SITE_FORM, SITE_MULTIPART } from "#features/auth.ts";
+import { redirect } from "#features/response.ts";
 import { adminDestination, type RecordAreaId } from "#shared/admin-surface.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";

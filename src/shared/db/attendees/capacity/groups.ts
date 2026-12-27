@@ -2,38 +2,46 @@ import {
   buildGroupCountSql,
   cappedMemberships,
   dateToRange,
-  groupRunningTotal,
 } from "#db/capacity.ts";
 import {
   combinePageParts,
+  type PagePart,
   pageRows,
   projectPageRows,
+  projectPart,
   readPart,
 } from "#db/fill-together.ts";
-import { groupsAmong, listingGroups } from "#db/groups/table.ts";
+import { groupMemberships, listingGroups } from "#db/groups/table.ts";
 import {
   among,
-  type Condition,
-  type Counted,
-  type Expr,
   equal,
   greaterThan,
+  hasIdsToRead,
+  type IdFilter,
   inQuery,
-  or,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
-import { fieldById, flatMap, mapById, partition, unique } from "#fp";
-import { capacityRuleTypeSql, countsPerDate } from "#shared/capacity-rules.ts";
-import { mapDefinedBy, mapMapValues } from "#shared/fp-records.ts";
+import { flatMap, partition, unique } from "#fp";
+import { countsPerDate } from "#shared/capacity-rules.ts";
+import { mapDefinedBy } from "#shared/fp-records.ts";
 import { tightestGroupLimit } from "#shared/group-capacity.ts";
 import {
-  dailyCountsPart,
-  getListingGroupMembership,
-  useListingById,
-} from "./listing.ts";
-import { perDayLoads, spanLoadsOf } from "./range.ts";
+  type CappedGroupTotal,
+  cappedGroups,
+  cappedGroupTotals,
+  groupIdsForListingQuery,
+  remainingOf,
+  spotsLeft,
+} from "./capped-groups.ts";
+import { getListingGroupMembership, useListingById } from "./listing.ts";
+import {
+  cappedGroupsAmongListings,
+  directChildListingIds,
+  listingLinkIds,
+  relatedListingIds,
+} from "./listing-groups.ts";
 import type { ListingForGroupLookup } from "./types.ts";
 
 type RemainingMap = Map<number, number>;
@@ -47,27 +55,13 @@ type RemainingLookup<Input> = (
 const uniquePositiveGroupIds = (groupIds: number[]): number[] =>
   unique(groupIds.filter((id) => id > 0));
 
-/** The read of the groups among `ids` that carry a cap. */
 const cappedGroupsAmong = (ids: readonly number[]) =>
-  groupsAmong(ids, (group) => greaterThan(group.maxAttendees, 0));
+  cappedGroups((group) => among(group.id, ids));
 
-/** Capped groups that pass `keep`, each with the total spent against it. */
-const cappedGroupRows = (
-  keep: (group: Node<"groups">) => Condition,
-  total: (group: Node<"groups">) => Expr<Counted>,
-) =>
-  from(tables.groups)
-    .where((group) => [greaterThan(group.maxAttendees, 0), keep(group)])
-    .select((group) => ({
-      id: group.id,
-      maxAttendees: group.maxAttendees,
-      total: total(group),
-    }));
-
-const cappedGroupTotals = (
-  ids: readonly number[],
-  total: (group: Node<"groups">) => Expr<Counted>,
-) => cappedGroupRows((group) => among(group.id, ids), total);
+const cappedGroupStaticForListings = (listingIds: readonly number[]) => {
+  const rows = cappedGroupsAmongListings(listingIds);
+  return rows ? rows.pick("id", "maxAttendees") : null;
+};
 
 const groupCountOn = (date: string | null) => {
   const range = date ? dateToRange(date) : null;
@@ -77,14 +71,82 @@ const groupCountOn = (date: string | null) => {
 };
 
 const bookedGroups = (ids: number[], date: string | null) =>
-  ids.length ? cappedGroupTotals(ids, groupCountOn(date)) : null;
+  ids.length
+    ? cappedGroupTotals(cappedGroupsAmong(ids), groupCountOn(date))
+    : null;
 
-type CappedGroupTotal = { id: number; maxAttendees: number; total: Counted };
+/** Capped-group totals for the children of one daily parent, read with the
+ * parent's link and holiday batch. The count reads the same running total as
+ * `bookedGroups`, but the group ids come from the child edges instead of a
+ * membership read. */
+export const childGroupRemainingPart = (parentId: number) =>
+  projectPageRows(
+    cappedMembershipsOfChildren(parentId)
+      .groupBy((member) => [member.group.id])
+      .select((member) => ({
+        id: member.group.id,
+        maxAttendees: member.group.maxAttendees,
+        total: buildGroupCountSql(null, null, member.group.id),
+      })),
+    remainingOf,
+  );
 
-const spotsLeft = (row: CappedGroupTotal) =>
-  Math.max(0, row.maxAttendees - Number(row.total));
+/** The capped groups of a daily parent's children, joined through the child
+ * edges. The QR child-capacity read asks for their totals. */
+const cappedMembershipsOfChildren = (parentId: number) =>
+  groupMemberships((member) => [
+    inQuery(
+      member.listingId,
+      from(tables.listing_parents)
+        .where((edge) => equal(edge.parentListingId, parentId))
+        .values((edge) => edge.childListingId),
+    ),
+    greaterThan(member.group.maxAttendees, 0),
+  ]);
 
-const remainingOf = mapById(spotsLeft);
+type CappedGroupStatic = { id: number; maxAttendees: number };
+
+export type StockCapacityRows = {
+  caps: CappedGroupStatic[];
+  totals: CappedGroupTotal[];
+};
+
+export type StockCapacityOptions = {
+  dailyChildren: ListingForGroupLookup[];
+  includeDailyTotals: boolean;
+};
+
+/** Raw capacity rows for a set of listings, independent of membership. */
+export const sharedGroupCapacitiesRowsPart = (
+  listings: ListingForGroupLookup[],
+  options?: StockCapacityOptions,
+): PagePart<StockCapacityRows> => {
+  const [members, perDate] = partition(cumulative)(listings);
+  const daily = options?.includeDailyTotals
+    ? perDate
+    : (options?.dailyChildren ?? perDate);
+  const memberIds = members.map((member) => member.id);
+  const dailyIds = daily.map((member) => member.id);
+  const totalIds = options?.includeDailyTotals
+    ? [...memberIds, ...dailyIds]
+    : memberIds;
+  return combinePageParts(
+    {
+      caps: pageRows<CappedGroupStatic>(
+        !options?.includeDailyTotals
+          ? cappedGroupStaticForListings(dailyIds)
+          : null,
+      ),
+      totals: pageRows<CappedGroupTotal>(
+        cappedGroupTotals(
+          cappedGroupsAmongListings(totalIds),
+          groupCountOn(null),
+        ),
+      ),
+    },
+    (rows) => rows,
+  );
+};
 
 /** The group with the fewest places left. The lowest id wins a tie. */
 export const listingGroupPart = (listingId: number, date: string | null) => {
@@ -121,74 +183,11 @@ export const getGroupRemainingByGroupId: RemainingLookup<number> = (
   date,
 ) => readPart(groupRemainingPart(groupIds, date));
 
-const directChildListingIds = (listingIds: readonly number[]) =>
-  from(tables.listing_parents)
-    .where((link) => among(link.parentListingId, listingIds))
-    .values((link) => link.childListingId);
-
-const relatedCumulativeListings = (listingIds: readonly number[]) => {
-  const children = directChildListingIds(listingIds);
-  return from(tables.listings)
-    .where((listing) => [
-      or(among(listing.id, listingIds), inQuery(listing.id, children)),
-      capacityRuleTypeSql("dateLessCap", listing.listingType),
-    ])
-    .values((listing) => listing.id);
-};
-
-/** Date-less remaining for the capped groups reached from cumulative listings
- * and their direct children, ready to join the listing-link batch. */
-export const datelessGroupRemainingForListingsPart = (
-  listingIds: readonly number[],
-) => {
-  const related = relatedCumulativeListings(listingIds);
-  const rows = cappedGroupRows(
-    (group) =>
-      inQuery(
-        group.id,
-        from(tables.group_listings)
-          .where((member) => inQuery(member.listingId, related))
-          .values((member) => member.groupId),
-      ),
-    groupCountOn(null),
-  );
-  return projectPageRows(rows, remainingOf);
-};
-
-/** A member outside the page still takes places from its group. */
-const groupDayLoads = (ids: number[], days: string[]) => {
-  const cappedIds = cappedGroupsAmong(ids).values((group) => group.id);
-  const lines = from(tables.listing_attendees, { listing: {} })
-    .as("attendee")
-    .join("membership", tables.group_listings, (line) =>
-      equal(line.membership.listingId, line.listingId),
-    )
-    .where((line) => [
-      inQuery(line.membership.groupId, cappedIds),
-      capacityRuleTypeSql("perDateCap", line.listing.listingType),
-    ]);
-  return spanLoadsOf(lines, days, (line) => line.membership.groupId);
-};
-
-/** Read the fixed total and the daily bookings in the same batch. */
-export const groupPerDayPart = (groupIds: number[], days: string[]) =>
-  dailyCountsPart(uniquePositiveGroupIds(groupIds), (ids) => {
-    const totals = cappedGroupTotals(ids, (group) =>
-      groupRunningTotal(group.id, "dateLessCap"),
-    );
-    const parts = {
-      caps: pageRows(totals),
-      lines: pageRows(groupDayLoads(ids, days)),
-    };
-    return combinePageParts(parts, ({ caps, lines }) => {
-      const byGroup = Map.groupBy(lines, (row) => row.owner_id);
-      return mapById(({ id, maxAttendees, total }: CappedGroupTotal) => {
-        const places = maxAttendees - Number(total);
-        const loads = perDayLoads(byGroup.get(id) ?? [], days);
-        return mapMapValues(loads, (booked) => places - booked);
-      })(caps);
-    });
-  });
+export {
+  datelessGroupRemainingForGroupMembersPart,
+  datelessGroupRemainingForListingsPart,
+  groupPerDayForListingsPart,
+} from "./listing-groups.ts";
 
 const cumulative = (member: ListingForGroupLookup) =>
   !countsPerDate(member.listingType);
@@ -256,58 +255,90 @@ export const getGroupRemainingByListingId: RemainingLookup<
     date !== null,
   );
 
-/** A daily child needs the fixed cap, not the sum of sales on every date.
- * The order ledger without a date also needs totals for daily groups. */
-export const sharedGroupCapacitiesPart = async (
-  listings: ListingForGroupLookup[],
-  options?: {
-    membership: ReadonlyMap<number, number[]>;
-    dailyChildren: ListingForGroupLookup[];
-    includeDailyTotals: boolean;
-  },
-) => {
-  const membership =
-    options?.membership ?? (await getListingGroupMembership(listings));
-  const [members, perDate] = partition(cumulative)(listings);
-  const groupIds = groupsOf(membership);
-  const counted = uniquePositiveGroupIds(groupIds(members));
-  const countedIds = new Set(counted);
-  const daily = uniquePositiveGroupIds(
-    groupIds(
-      options?.includeDailyTotals
-        ? perDate
-        : (options?.dailyChildren ?? perDate),
-    ),
-  ).filter((id) => !countedIds.has(id));
-  const withTotals = options?.includeDailyTotals
-    ? [...counted, ...daily]
-    : counted;
+const relatedGroupIds = (listingIds: IdFilter) =>
+  groupIdsForListingQuery(
+    relatedListingIds(listingIds, [
+      directChildListingIds(listingIds),
+      listingLinkIds(
+        (link) => link.childListingId,
+        (link) => link.parentListingId,
+        listingIds,
+      ),
+    ]),
+  );
+
+/** Capped group rows for the listings and their direct parent/child neighbours.
+ * Callers use this before links load so capacity joins the link batch. */
+export const linkedGroupCapacityRowsPart = (
+  listingIds: IdFilter,
+): PagePart<StockCapacityRows> => {
+  const rows = hasIdsToRead(listingIds)
+    ? cappedGroupTotals(
+        cappedGroups((group) => inQuery(group.id, relatedGroupIds(listingIds))),
+        groupCountOn(null),
+      )
+    : null;
   return combinePageParts(
     {
-      caps: pageRows(
-        !options?.includeDailyTotals && daily.length
-          ? cappedGroupsAmong(daily).pick("id", "maxAttendees")
-          : null,
-      ),
-      totals: pageRows(bookedGroups(withTotals, null)),
+      caps: pageRows<CappedGroupStatic>(null),
+      totals: pageRows<CappedGroupTotal>(rows),
     },
-    ({ caps, totals }) => {
-      const allRemaining = remainingOf(totals);
-      const remaining =
-        options?.includeDailyTotals && daily.length
-          ? remainingOf(totals.filter(({ id }) => countedIds.has(id)))
-          : allRemaining;
-      return {
-        allRemaining,
-        ownRemaining: remainingByListingOverGroups(
-          members.map((member) => member.id),
-          membership,
-          remaining,
-        ),
-        remaining,
-        staticCap: fieldById("maxAttendees")([...totals, ...caps]),
-      };
-    },
+    (values) => values,
+  );
+};
+
+/** Turn raw group rows into the capacity view for the calling listings. */
+export const stockFromCapacityRows = (
+  rows: StockCapacityRows,
+  listings: readonly ListingForGroupLookup[],
+  membership: ReadonlyMap<number, number[]>,
+  options?: StockCapacityOptions,
+) => {
+  const [members, perDate] = partition(cumulative)(listings);
+  const dailyListings = options?.includeDailyTotals
+    ? perDate
+    : (options?.dailyChildren ?? perDate);
+  const counted = uniquePositiveGroupIds(groupsOf(membership)(members));
+  const countedIds = new Set(counted);
+  const daily = uniquePositiveGroupIds(
+    groupsOf(membership)(dailyListings),
+  ).filter((id) => !countedIds.has(id));
+  const staticIds = new Set([...countedIds, ...daily]);
+  const staticTotals = rows.totals.filter(({ id }) => staticIds.has(id));
+  const totals = options?.includeDailyTotals
+    ? staticTotals
+    : rows.totals.filter(({ id }) => countedIds.has(id));
+  const caps = rows.caps.filter(({ id }) => daily.includes(id));
+  const allRemaining = remainingOf(totals);
+  const remaining =
+    options?.includeDailyTotals && daily.length
+      ? remainingOf(totals.filter(({ id }) => countedIds.has(id)))
+      : allRemaining;
+  return {
+    allRemaining,
+    ownRemaining: remainingByListingOverGroups(
+      members.map((member) => member.id),
+      membership,
+      remaining,
+    ),
+    remaining,
+    staticCap: new Map(
+      [...staticTotals, ...caps].map(({ id, maxAttendees }) => [
+        id,
+        maxAttendees,
+      ]),
+    ),
+  };
+};
+
+export const sharedGroupCapacitiesPart = async (
+  listings: ListingForGroupLookup[],
+  options?: StockCapacityOptions,
+) => {
+  const rowsPart = sharedGroupCapacitiesRowsPart(listings, options);
+  const membership = await getListingGroupMembership(listings);
+  return projectPart(rowsPart, (rows) =>
+    stockFromCapacityRows(rows, listings, membership, options),
   );
 };
 

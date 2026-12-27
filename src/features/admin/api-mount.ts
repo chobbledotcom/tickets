@@ -9,7 +9,7 @@ import {
   type AuthPolicy,
   type AuthSession,
   authenticateFor,
-} from "#routes/auth.ts";
+} from "#features/auth.ts";
 import { ALL_ADMIN_LEVELS } from "#types";
 
 export const ADMIN_API_MOUNT: AuthPolicy<"json"> = {

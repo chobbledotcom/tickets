@@ -1,8 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import type { SystemNote } from "#db/notes/types.ts";
+import type { AttendeeStatus } from "#features/statuses/db.ts";
 import {
   attendeeBanner,
   ContactHistory,

@@ -40,7 +40,7 @@ import {
 } from "#db/sql.ts";
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
 import { mapNotNullish } from "#fp";
-import { foldGroupedForKeys, loadByUniqueIds } from "#shared/fp-records.ts";
+import { foldGroupedForKeys } from "#shared/fp-records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import type { PackageMemberInput } from "#shared/records/group-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -254,9 +254,6 @@ export const groupDayPricesByGroupPart = (ids: readonly number[]) =>
       foldGroupDayRows,
     ),
   );
-
-export const getGroupDayPricesByGroupIds = (groupIds: readonly number[]) =>
-  loadByUniqueIds(groupIds, (ids) => readPart(groupDayPricesByGroupPart(ids)));
 
 /** A full replace of a listing's per-day prices. These rows are the SOURCE of
  * truth, so the write paths pass the submitted prices rather than re-derive

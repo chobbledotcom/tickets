@@ -10,7 +10,7 @@ import { updateListing } from "#db/listings/records.ts";
 import { readOneRow } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { processUploadsAndRedirect } from "#routes/admin/listings-uploads.ts";
+import { processUploadsAndRedirect } from "#features/admin/listings-uploads.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -49,44 +49,41 @@ describe("the redirect after a save that handled uploads", () => {
 });
 
 describeWithEnv("removing a listing's attachment", { db: true }, () => {
-  it("keeps the stored URL when the file could not be deleted", async () => {
-    // No storage zone is configured here, so the delete fails. Clearing the
-    // record anyway would lose the only pointer to a file still sitting in
-    // storage, so the record keeps it and the operator is told.
+  const expectStorageOff = async (id: number) => {
+    const { response } = await adminFormPost(
+      `/admin/listing/${id}/attachment/delete`,
+      {},
+    );
+    expectRedirectWithFlash(
+      `/admin/listing/${id}`,
+      "File storage is not configured.",
+      false,
+    )(response);
+  };
+
+  it("refuses deletion and keeps the attachment when storage is off", async () => {
     const listing = await createTestListing({ name: "Has A Leaflet" });
     await updateListing(listing.id, {
       attachmentName: "leaflet.pdf",
       attachmentUrl: "https://example.test/leaflet.pdf",
     });
 
-    const { response } = await adminFormPost(
-      `/admin/listing/${listing.id}/attachment/delete`,
-      {},
-    );
-
-    expectRedirectWithFlash(
-      `/admin/listing/${listing.id}`,
-      "Attachment removal failed",
-      false,
-    )(response);
+    await expectStorageOff(listing.id);
     expect(
       await readOneRow(
-        from(tables.listings).where({ id: listing.id }).pick("attachmentUrl"),
+        from(tables.listings)
+          .where({ id: listing.id })
+          .pick("attachmentName", "attachmentUrl"),
       ),
-    ).toEqual({ attachmentUrl: "https://example.test/leaflet.pdf" });
+    ).toEqual({
+      attachmentName: "leaflet.pdf",
+      attachmentUrl: "https://example.test/leaflet.pdf",
+    });
   });
 
-  it("reports success when there was nothing to remove", async () => {
+  it("refuses removal even if the listing has no attachment", async () => {
     const listing = await createTestListing({ name: "No Leaflet" });
 
-    const { response } = await adminFormPost(
-      `/admin/listing/${listing.id}/attachment/delete`,
-      {},
-    );
-
-    expectRedirectWithFlash(
-      `/admin/listing/${listing.id}`,
-      "Attachment removed",
-    )(response);
+    await expectStorageOff(listing.id);
   });
 });

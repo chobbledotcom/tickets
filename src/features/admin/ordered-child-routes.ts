@@ -17,20 +17,24 @@ import {
   recordsOf,
 } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
-import { t } from "#i18n";
 import {
   createVerifiedFormRoute,
   verifiedDelete,
-} from "#routes/admin/confirmation.ts";
-import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
+} from "#features/admin/confirmation.ts";
 import {
   createEntityHandler,
   type IdRouteHandler,
   orNotFound,
   throughParent,
-} from "#routes/entity.ts";
-import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+} from "#features/entity.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  notFoundResponse,
+  redirect,
+} from "#features/response.ts";
+import { formPolicyAt, pageGuardAt } from "#features/route-gates.ts";
+import { t } from "#i18n";
 import {
   createAuthedFormRoute,
   type FormValidator,
@@ -63,7 +67,7 @@ export type OrderedTextChildWrites<
   Child extends TextChildRow,
   Patch extends { text: string } = { text: string },
 > = TextChildMutations<Parent, Child> & {
-  update: (parent: Parent, child: Child, patch: Patch) => Promise<void>;
+  update: (parent: Parent, child: Child, patch: Patch) => Promise<boolean>;
 };
 
 /** Build the add, update/rename, and delete writes for one ordered text child
@@ -102,9 +106,10 @@ export const orderedTextChildWrites = <
     parent: Parent,
     child: Child,
     patch: RecordChanges<Name> & { text: string },
-  ): Promise<void> => {
-    await tableRecords.update(child.id, patch);
+  ): Promise<boolean> => {
+    if ((await tableRecords.update(child.id, patch)) === null) return false;
     await log(patch.text, "updated in", parent);
+    return true;
   };
   return {
     add: async (parent, text) => {
@@ -236,7 +241,7 @@ export const orderedTextChildRoutes = <
   const { add, remove, rename } = config.writes;
   const { messagePrefix } = config;
   const handleAdd = createAuthedFormRoute<{ text: string }, { id: number }>({
-    auth: formPolicyFor(adminDestinationAt(collectionPath)),
+    auth: formPolicyAt(collectionPath),
     form: config.form,
     onInvalid: ({ error, params }) =>
       errorRedirect(parentPath(params.id), error),
@@ -253,15 +258,14 @@ export const orderedTextChildRoutes = <
       }),
   });
 
-  const handleDeleteGet = entity(
-    pageGuardFor(adminDestinationAt(deletePattern)),
-  )(({ child, parent }, session) =>
-    htmlResponse(
-      config.renderDelete({ parent, row: child }, session, getFlash().error),
-    ),
+  const handleDeleteGet = entity(pageGuardAt(deletePattern))(
+    ({ child, parent }, session) =>
+      htmlResponse(
+        config.renderDelete({ parent, row: child }, session, getFlash().error),
+      ),
   );
 
-  const handleEditGet = entity(pageGuardFor(adminDestinationAt(editPattern)))(
+  const handleEditGet = entity(pageGuardAt(editPattern))(
     async ({ child, parent }, session) =>
       htmlResponse(
         await config.renderEdit(parent, child, session, getFlash().error),
@@ -270,7 +274,7 @@ export const orderedTextChildRoutes = <
 
   const handleDeletePost = createVerifiedFormRoute<Params, Context>({
     actionLabel: "deletion",
-    auth: formPolicyFor(adminDestinationAt(deletePattern)),
+    auth: formPolicyAt(deletePattern),
     identifier: ({ child }) => child.text,
     identifierLabel: () => t(`${messagePrefix}_label`),
     loadContext,
@@ -287,7 +291,7 @@ export const orderedTextChildRoutes = <
     Params,
     Context
   >({
-    auth: formPolicyFor(adminDestinationAt(editPattern)),
+    auth: formPolicyAt(editPattern),
     form: config.form,
     loadContext,
     onInvalid: ({ error, params }) => errorRedirect(editPath(params), error),
@@ -301,8 +305,8 @@ export const orderedTextChildRoutes = <
           text: values.text,
         });
         if (failure) return failure;
-      } else {
-        await rename(parent, child, values.text);
+      } else if (!(await rename(parent, child, values.text))) {
+        return notFoundResponse();
       }
       return redirect(
         parentPath(parent.id),

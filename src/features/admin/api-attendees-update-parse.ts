@@ -1,8 +1,8 @@
-/** Body parsing for PUT /api/admin/attendees/:attendeeId. Every field is
- * optional, and a field the body leaves out keeps its stored value. `payments`
- * and `adjustments` are the complete lists, in the shape the create takes.
- * An update refuses fields that only a new booking accepts.
- * Pure data-in/data-out. The route owns the writes. */
+/** Domain validation for PUT /api/admin/attendees/:attendeeId after the wire
+ *  schema (`UpdateAttendeeBodySchema`) accepts the JSON shape. Every field is
+ *  optional, and an omitted field keeps its stored value. Create-only fields
+ *  (`created`, `external_id`, `external_source_id`, `notifications`,
+ *  `ticketToken`) are refused by the schema. */
 
 import type { DesiredListingLine } from "#db/attendee-types.ts";
 import {
@@ -12,22 +12,18 @@ import {
 } from "#db/attendees/atomic-update.ts";
 import { desiredLinesFromExisting } from "#db/attendees/servicing-rules.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
-import { parseReceipts } from "#shared/booking-inputs.ts";
+import {
+  type AttendeeLineInput,
+  UpdateAttendeeBodySchema,
+} from "#shared/admin-api-attendees.ts";
 import type { CreateReceipts } from "#shared/checkout-complete.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result } from "#shared/result.ts";
 import type { Attendee, ContactInfo } from "#types";
 import { withApiAnswers } from "./api-attendee-answers.ts";
-import {
-  ATTENDEE_CREATE_ONLY_FIELDS,
-  type AttendeeBody,
-} from "./api-attendee-body.ts";
 import { namedLines } from "./api-attendee-lines.ts";
 import {
   parseCheckedLines,
-  parseContact,
-  parseFlag,
-  readLinesArray,
-  resolveStatusId,
+  withAttendeeHeader,
 } from "./api-attendees-parse.ts";
 import { answerSlotOf } from "./attendee-answer-slots.ts";
 
@@ -52,57 +48,44 @@ export type ParsedApiUpdate = {
 
 /** The lines the attendee holds after the update, or the refusal. */
 const parseDesiredLines = async (
-  raw: unknown,
+  raw: readonly AttendeeLineInput[] | undefined,
   existing: ExistingLine[],
 ): Promise<Result<DesiredListingLine[]>> => {
   if (raw === undefined) return okResult(desiredLinesFromExisting(existing));
-  const array = readLinesArray(raw);
-  if (!array.ok) return array;
-  const lines = await parseCheckedLines(array.value);
+  const lines = await parseCheckedLines(raw);
   return lines.ok ? okResult(namedLines(lines.value, existing)) : lines;
 };
 
 /** Parse and validate an update body. Nothing is written when any field is
  *  refused. */
-export const parseUpdateBody = async (
-  body: AttendeeBody,
+export const parseUpdateBody = (
+  body: Record<string, unknown>,
   { attendee, existing }: AttendeeToUpdate,
-): Promise<Result<ParsedApiUpdate>> => {
-  const fixed = ATTENDEE_CREATE_ONLY_FIELDS.find((key) =>
-    Object.hasOwn(body, key),
+): Promise<Result<ParsedApiUpdate>> =>
+  withAttendeeHeader(
+    UpdateAttendeeBodySchema,
+    body,
+    (key) => attendee[key],
+    () => attendee.status_id,
+    async ({ contact, data, statusId }) => {
+      const desired = await parseDesiredLines(data.lines, existing);
+      if (!desired.ok) return desired;
+      return withApiAnswers(
+        data.answers,
+        desired.value.map(answerSlotOf),
+        (answers) => ({
+          answers,
+          contact,
+          desired: desired.value,
+          receipts: {
+            adjustments: data.adjustments ?? [],
+            payments: data.payments ?? [],
+          },
+          removedLineAnswers: removedLineAnswersFor(
+            data.deleteRemovedAnswers ?? false,
+          ),
+          statusId,
+        }),
+      );
+    },
   );
-  if (fixed !== undefined) return errorResult(`${fixed} cannot be changed`);
-  const contact = parseContact({ ...attendee, ...body });
-  if (!contact.ok) return contact;
-  const statusId = await resolveStatusId(body.status, () => attendee.status_id);
-  if (!statusId.ok) return statusId;
-  const received = parseReceipts(body.payments, body.adjustments);
-  if (!received.ok) return received;
-  const taxableAt = received.value.adjustments.findIndex(
-    (adjustment) => adjustment.taxable === true,
-  );
-  if (taxableAt >= 0) {
-    return errorResult(
-      `adjustments[${taxableAt}].taxable only applies when a booking is created`,
-    );
-  }
-  const desired = await parseDesiredLines(body.lines, existing);
-  if (!desired.ok) return desired;
-  const deleteAnswers = parseFlag(
-    "deleteRemovedAnswers",
-    false,
-  )(body.deleteRemovedAnswers);
-  if (!deleteAnswers.ok) return deleteAnswers;
-  return withApiAnswers(
-    body.answers,
-    desired.value.map(answerSlotOf),
-    (answers) => ({
-      answers,
-      contact: contact.value,
-      desired: desired.value,
-      receipts: received.value,
-      removedLineAnswers: removedLineAnswersFor(deleteAnswers.value),
-      statusId: statusId.value,
-    }),
-  );
-};

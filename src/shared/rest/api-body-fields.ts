@@ -27,7 +27,7 @@ export type ApiBody<Schema extends v.GenericSchema> = v.InferOutput<Schema>;
 
 /** One field's message: the required message when the key is absent, and the
  *  refused message otherwise. */
-const issueMessage =
+export const issueMessage =
   (requiredMessage: string, refusedMessage: string) =>
   (issue: v.BaseIssue<unknown>): string =>
     issue.received === "undefined" ? requiredMessage : refusedMessage;

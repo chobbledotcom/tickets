@@ -1,15 +1,15 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { readOnlyBlock } from "#routes/app/read-only.ts";
+import { readOnlyBlock } from "#features/app/read-only.ts";
 import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
 
 /** The ordinary expired-deadline mode: READ_ONLY_FROM in the past. */
 const ordinary = (path: string, method: string): "api" | "page" | null =>
-  readOnlyBlock(path, method, false);
+  readOnlyBlock(path, method, "read-only");
 
 /** Update mode: UPDATE_IN_PROGRESS is set. */
 const updating = (path: string, method: string): "api" | "page" | null =>
-  readOnlyBlock(path, method, true);
+  readOnlyBlock(path, method, "updating");
 
 describe("read-only request guard", () => {
   for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {

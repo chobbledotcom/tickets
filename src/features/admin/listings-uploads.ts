@@ -8,11 +8,11 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { updateListing } from "#db/listings/records.ts";
+import { redirect } from "#features/response.ts";
+import { formGuardAt } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { redirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
 import {
@@ -116,6 +116,9 @@ export const handleAttachmentDelete: TypedRouteHandler<"POST /admin/listing/:id/
   listingWithCountHandler(formGuardAt("/admin/listing/:id/attachment/delete"))(
     async (listing, _session, _form, _request, { id }) => {
       const returnPath = entityReturnPath("/admin/listings", id);
+      if (!isStorageEnabled()) {
+        return redirect(returnPath, t("images.storage_off"), false);
+      }
       const url = listing.attachmentUrl;
       if (url) {
         const [deleteResult] = await Promise.allSettled([deleteFile(url)]);

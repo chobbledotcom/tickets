@@ -69,7 +69,7 @@ describePublicApi(() => {
       // The booking carries the public-default status, matching the web free
       // path so a balance-carrying attendee is never left status-less.
       const { requirePublicStatusId } = await import(
-        "#db/attendee-statuses.ts"
+        "#features/statuses/db.ts"
       );
       expect(attendee?.status_id).toBe(await requirePublicStatusId());
     });

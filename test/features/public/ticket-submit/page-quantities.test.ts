@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { packageQuantityFieldName } from "#booking/tree.ts";
-import { resolvePageQuantities } from "#routes/public/ticket-submit/parse.ts";
+import { resolvePageQuantities } from "#features/public/ticket-submit/parse.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import type { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";

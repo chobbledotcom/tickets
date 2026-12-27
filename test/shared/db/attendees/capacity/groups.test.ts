@@ -5,7 +5,7 @@ import {
   getGroupRemainingByGroupId,
   getGroupRemainingByListingId,
   getSharedGroupCapacities,
-  groupPerDayPart,
+  groupPerDayForListingsPart,
   remainingByListingOverGroups,
 } from "#db/attendees/capacity/groups.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -57,6 +57,40 @@ describeWithEnv(
       expect(remaining.has(dailyGroup.id)).toBe(false);
     });
 
+    it("returns empty maps for no listings", async () => {
+      expect(await getSharedGroupCapacities([])).toEqual({
+        allRemaining: new Map(),
+        ownRemaining: new Map(),
+        remaining: new Map(),
+        staticCap: new Map(),
+      });
+    });
+
+    it("reads daily totals and daily child caps when options are given", async () => {
+      const capped = await createTestGroup({
+        maxAttendees: 5,
+        name: "Capped Pool",
+      });
+      const daily = await createDailyTestListing({ groupId: capped.id });
+      const standard = await createTestListing({ groupId: capped.id });
+      const expected = {
+        allRemaining: new Map([[capped.id, 5]]),
+        ownRemaining: new Map([[standard.id, 5]]),
+        remaining: new Map([[capped.id, 5]]),
+        staticCap: new Map([[capped.id, 5]]),
+      };
+      const withTotals = await getSharedGroupCapacities([standard, daily], {
+        dailyChildren: [daily],
+        includeDailyTotals: true,
+      });
+      expect(withTotals).toEqual(expected);
+      const withoutChildren = await getSharedGroupCapacities(
+        [standard, daily],
+        { dailyChildren: [], includeDailyTotals: false },
+      );
+      expect(withoutChildren).toEqual(expected);
+    });
+
     it("returns static caps only for capped groups", async () => {
       const capped = await createTestGroup({
         maxAttendees: 5,
@@ -95,9 +129,14 @@ describeWithEnv(
         maxAttendees: 1,
         name: "Just one",
       });
-      await createDailyTestListing({ groupId: group.id, name: "Only room" });
+      const listing = await createDailyTestListing({
+        groupId: group.id,
+        name: "Only room",
+      });
 
-      const perDay = await readTestPart(groupPerDayPart([group.id], [day()]));
+      const perDay = await readTestPart(
+        groupPerDayForListingsPart([listing.id], [day()]),
+      );
 
       expect(perDay.get(group.id)?.get(day())).toBe(1);
     });
@@ -116,7 +155,9 @@ describeWithEnv(
       const date = day();
       await bookUnits(daily.id, 2, date);
 
-      const remaining = await readTestPart(groupPerDayPart(ids, [date]));
+      const remaining = await readTestPart(
+        groupPerDayForListingsPart([daily.id], [date]),
+      );
       expect(remaining).toEqual(new Map([[capped.id, new Map([[date, 2]])]]));
     });
 
@@ -135,7 +176,9 @@ describeWithEnv(
       await bookUnits(anyDay.id, 3);
       await bookUnits(daily.id, 2, day());
 
-      const perDay = await readTestPart(groupPerDayPart([group.id], [day()]));
+      const perDay = await readTestPart(
+        groupPerDayForListingsPart([anyDay.id, daily.id], [day()]),
+      );
 
       // 10 less the 3 booked on any day less the 2 booked on this day.
       expect(perDay.get(group.id)?.get(day())).toBe(5);

@@ -12,7 +12,7 @@ import {
   type ConfirmedHandlerConfig,
   createConfirmedHandlers,
   createVerifiedFormRoute,
-} from "#routes/admin/confirmation.ts";
+} from "#features/admin/confirmation.ts";
 import { setFlashContext } from "#shared/flash-context.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";

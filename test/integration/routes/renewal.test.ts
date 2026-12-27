@@ -20,6 +20,7 @@ import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
@@ -64,7 +65,39 @@ describeWithEnv("routes > renewal", { db: true }, () => {
     return { response, token };
   };
 
+  for (const method of ["GET", "POST"]) {
+    it(`${method} shows the unavailable page without a qualifying tier`, async () => {
+      const { token } = await setupRenewalSite();
+      const url = `/renew/?t=${encodeURIComponent(token)}`;
+      const request =
+        method === "POST" ? mockFormRequest(url, {}) : mockRequest(url);
+      const response = await handleRequest(request);
+      expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+      const html = await expectHtmlResponse(
+        response,
+        503,
+        "Renewal Unavailable",
+        "no longer valid",
+      );
+      assert(!html.includes(`name="quantity`));
+    });
+  }
+
   describe("GET /renew/", () => {
+    it("keeps the picker open after the cutoff but not during an update", async () => {
+      const { response, token } = await visitRenewalPicker();
+      const path = `/renew/?t=${encodeURIComponent(token)}`;
+      const form = `action="${path}"`;
+      expect(await response.text()).toContain(form);
+      using _cutoff = withEnv({ READ_ONLY_FROM: "2000-01-01" });
+      const expired = await handleRequest(mockRequest(path));
+      expect(await expired.text()).toContain(form);
+      using _update = withEnv({ UPDATE_IN_PROGRESS: "1" });
+      const blocked = await handleRequest(mockRequest(path));
+      expect(blocked.status).toBe(200);
+      expect(await blocked.text()).not.toContain("data-ticket-order");
+    });
+
     it("renders renewal picker with every qualifying tier listing", async () => {
       const monthly = await createTestListing({
         hidden: true,
@@ -186,21 +219,6 @@ describeWithEnv("routes > renewal", { db: true }, () => {
     it("returns 404 when token is missing", async () => {
       const response = await handleRequest(mockRequest("/renew/"));
       expect(response.status).toBe(404);
-    });
-
-    it("renders error page when no qualifying tier listings exist", async () => {
-      const { token } = await setupRenewalSite();
-
-      const response = await handleRequest(
-        mockRequest(`/renew/?t=${encodeURIComponent(token)}`),
-      );
-      const html = await expectHtmlResponse(
-        response,
-        200,
-        "Renewal Unavailable",
-        "no longer valid",
-      );
-      assert(!html.includes(`name="quantity`));
     });
 
     it("excludes inactive tier listings from the picker", async () => {

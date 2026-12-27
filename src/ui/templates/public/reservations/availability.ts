@@ -16,7 +16,6 @@ import {
 } from "#booking/tree.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { firstOf } from "#shared/required-value.ts";
 import type { ListingWithCount } from "#types";
 
@@ -25,7 +24,7 @@ export const unavailableMessage = (
   allClosed: boolean,
   isSingleListing: boolean,
 ): string => {
-  if (isReadOnly() || allClosed) return t("public.ticket.registration_closed");
+  if (allClosed) return t("public.ticket.registration_closed");
   return isSingleListing
     ? t("public.ticket.listing_full")
     : t("public.multi.all_sold_out");

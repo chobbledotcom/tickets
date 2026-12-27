@@ -2,7 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { attendeeQuestionDataPart } from "#db/questions/attendee-answers/reads.ts";
-import type { ActionHandlerConfig } from "#routes/admin/actions.ts";
+import type { ActionHandlerConfig } from "#features/admin/actions.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -22,7 +22,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
   describe("routes/admin/utils.ts (helper factories)", () => {
     it("withEntityLoader returns handler response when entity exists", async () => {
       const { withEntityLoader } = await import(
-        "#routes/admin/entity-handlers.ts"
+        "#features/admin/entity-handlers.ts"
       );
 
       const response = await withEntityLoader((id: number) =>
@@ -35,7 +35,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
 
     it("withEntityFromParam returns 404 for invalid ids", async () => {
       const { withEntityFromParam } = await import(
-        "#routes/admin/entity-handlers.ts"
+        "#features/admin/entity-handlers.ts"
       );
 
       const response = await withEntityFromParam(
@@ -52,7 +52,9 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       path: string,
       fields: Record<string, string> = {},
     ): Promise<Response> => {
-      const { createActionHandler } = await import("#routes/admin/actions.ts");
+      const { createActionHandler } = await import(
+        "#features/admin/actions.ts"
+      );
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
       const handler = createActionHandler(config);
@@ -92,7 +94,9 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
     });
 
     it("createActionHandler with owner auth and form body redirects on success", async () => {
-      const { createActionHandler } = await import("#routes/admin/actions.ts");
+      const { createActionHandler } = await import(
+        "#features/admin/actions.ts"
+      );
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
@@ -115,7 +119,9 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
     });
 
     it("createActionHandler with multipart body redirects on success", async () => {
-      const { createActionHandler } = await import("#routes/admin/actions.ts");
+      const { createActionHandler } = await import(
+        "#features/admin/actions.ts"
+      );
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
@@ -218,7 +224,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
     });
 
     it("getDateFilter returns valid date", async () => {
-      const { getDateFilter } = await import("#routes/admin/actions.ts");
+      const { getDateFilter } = await import("#features/admin/actions.ts");
 
       const request = mockRequest("/test?date=2024-01-15");
       expect(getDateFilter(request)).toBe("2024-01-15");
@@ -226,26 +232,26 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
 
     it("getDateFilter returns null for an invalid date", async () => {
       // Exhaustive date-format coverage lives in the isIsoDate unit test.
-      const { getDateFilter } = await import("#routes/admin/actions.ts");
+      const { getDateFilter } = await import("#features/admin/actions.ts");
 
       expect(getDateFilter(mockRequest("/test?date=not-a-date"))).toBeNull();
     });
 
     it("getDateFilter returns null when absent", async () => {
-      const { getDateFilter } = await import("#routes/admin/actions.ts");
+      const { getDateFilter } = await import("#features/admin/actions.ts");
 
       expect(getDateFilter(mockRequest("/test"))).toBeNull();
       expect(getDateFilter(mockRequest("/test?date="))).toBeNull();
     });
 
     it("getMonthFilter returns valid month", async () => {
-      const { getMonthFilter } = await import("#routes/admin/actions.ts");
+      const { getMonthFilter } = await import("#features/admin/actions.ts");
 
       expect(getMonthFilter(mockRequest("/test?cal=2026-07"))).toBe("2026-07");
     });
 
     it("getMonthFilter returns null for invalid format", async () => {
-      const { getMonthFilter } = await import("#routes/admin/actions.ts");
+      const { getMonthFilter } = await import("#features/admin/actions.ts");
 
       expect(getMonthFilter(mockRequest("/test?cal=2026-7"))).toBeNull();
       expect(getMonthFilter(mockRequest("/test?cal=2026-07-01"))).toBeNull();
@@ -253,14 +259,14 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
     });
 
     it("getMonthFilter returns null when absent", async () => {
-      const { getMonthFilter } = await import("#routes/admin/actions.ts");
+      const { getMonthFilter } = await import("#features/admin/actions.ts");
 
       expect(getMonthFilter(mockRequest("/test"))).toBeNull();
       expect(getMonthFilter(mockRequest("/test?cal="))).toBeNull();
     });
 
     it("csvResponse returns proper CSV response", async () => {
-      const { csvResponse } = await import("#routes/admin/actions.ts");
+      const { csvResponse } = await import("#features/admin/actions.ts");
 
       const response = csvResponse(
         "name,email\nJohn,john@test.com",

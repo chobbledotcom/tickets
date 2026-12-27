@@ -1,6 +1,6 @@
-import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { attendeeStatuses } from "#features/statuses/db.ts";
 import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 

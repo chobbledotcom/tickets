@@ -78,21 +78,16 @@ export const hasPathEscapeShape = (decodedPath: string): boolean =>
 export const isPathUnder = (path: string, prefix: string): boolean =>
   path === prefix || path.startsWith(`${prefix}/`);
 
-const LOCAL_BASE = "http://localhost";
-
-/** Parse a site-local destination (path, query, and hash), or return null.
- *  Rejects absent, unparseable, foreign-origin, control-character, and
- *  protocol-relative values. */
+/** Check the path before URL normalisation can remove a parent segment. */
 export const localDestinationUrlOrNull = (
   raw: string | null | undefined,
 ): URL | null => {
-  if (!raw || hasControlCharacter(raw)) return null;
-  if (!URL.canParse(raw, LOCAL_BASE)) return null;
-  const parsed = new URL(raw, LOCAL_BASE);
-  if (parsed.origin !== LOCAL_BASE || parsed.pathname.startsWith("//")) {
+  if (!raw?.startsWith("/") || hasControlCharacter(raw)) return null;
+  const path = decodeUriComponentOrNull(raw.replace(/[?#].*$/s, ""));
+  if (path === null || hasPathEscapeShape(path) || hasControlCharacter(path)) {
     return null;
   }
-  return parsed;
+  return new URL(raw, "http://localhost");
 };
 
 /** Format a parsed site-local destination without its synthetic origin. */

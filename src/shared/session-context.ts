@@ -3,7 +3,7 @@
  * Keep the verified identity for the current request.
  */
 
-import type { AuthKind, AuthSession } from "#routes/auth.ts";
+import type { AuthKind, AuthSession } from "#features/auth.ts";
 import {
   currentRequestStore,
   writeRequestField,

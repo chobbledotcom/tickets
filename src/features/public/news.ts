@@ -9,7 +9,7 @@
  */
 
 import { getNewsPostBySlugIndex, newsPostCards } from "#db/news-posts.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { newsListPage, newsPostPage } from "#templates/public/news.tsx";

@@ -2,7 +2,7 @@ import { readPublicPageRevisionOrNull } from "#db/public-page-revision.ts";
 import {
   canCheckPublicMaintenance,
   claimOrganicMaintenanceWake,
-} from "#routes/app/rules.ts";
+} from "#features/app/rules.ts";
 import {
   PRIVATE_NO_STORE,
   PUBLIC_PAGE_HEADERS,
@@ -110,6 +110,8 @@ export const servePublicPage = async (
   condition: string | null,
   render: () => Promise<PipelineResult>,
 ): Promise<PipelineResult> => {
+  // A conditional request can resolve the site mode before the page renders.
+  const clock = beginPublicPageDeadline();
   const check =
     condition === null
       ? "pending"
@@ -118,7 +120,6 @@ export const servePublicPage = async (
   if (check !== "pending" && "response" in check) return check;
   writeRequestField("publicPageOpening", check);
 
-  const clock = beginPublicPageDeadline();
   const result = await render();
   const { response } = result;
   const revision = shareableRevisionOrNull(response);

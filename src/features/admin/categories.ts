@@ -26,20 +26,23 @@ import type { Node, Query } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
-import { t } from "#i18n";
 import {
   customSection,
   defineEntityPage,
   deleteActionTab,
   overviewTab,
   summarySection,
-} from "#routes/admin/entity-pages.ts";
+} from "#features/admin/entity-pages.ts";
 import {
   editErrorRenderer,
   type RejectedEdit,
   writeFormTab,
-} from "#routes/admin/entity-write-tab.ts";
-import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
+} from "#features/admin/entity-write-tab.ts";
+import {
+  defineAdminRoutes,
+  recordRoutes,
+} from "#features/admin/route-tables.ts";
+import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import {
   categoryChildren,

@@ -5,7 +5,7 @@ import { execute } from "#db/client.ts";
 import { getGroupPackagePrices } from "#db/groups.ts";
 import { listingParents } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
-import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
+import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
 import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
 import {
   requireBundleImport,

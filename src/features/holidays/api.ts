@@ -4,10 +4,10 @@
  * reads come from the holiday fields.
  */
 
-import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
-import { holidayRecord } from "#shared/records/holidays.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
+import { HOLIDAY_FIELDS } from "./fields.ts";
+import { holidayRecord } from "./record.ts";
 
 export const holidayApiRoutes = recordApi(
   holidayRecord,

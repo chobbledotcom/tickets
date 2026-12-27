@@ -3,10 +3,10 @@
 
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { findBuiltSiteByIdPrimary } from "#db/built-sites.ts";
+import { createIdEntityHandler } from "#features/entity.ts";
+import { htmlResponse, redirectResponse } from "#features/response.ts";
+import { pageGuardAt } from "#features/route-gates.ts";
 import { t } from "#i18n";
-import { createIdEntityHandler } from "#routes/entity.ts";
-import { htmlResponse, redirectResponse } from "#routes/response.ts";
-import { pageGuardAt } from "#routes/route-gates.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import {
   completeDatabaseKeyRotation,

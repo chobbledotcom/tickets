@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { mergePageImageUrls } from "#db/image-urls.ts";
-import type { ModifierLine } from "#routes/tickets/modifier-shares.ts";
+import type { ModifierLine } from "#features/tickets/modifier-shares.ts";
 import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
 import { ticketViewPage } from "#templates/tickets.tsx";
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";

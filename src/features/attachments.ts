@@ -9,8 +9,8 @@
 import { hasActiveBookingLine } from "#db/attendees/queries.ts";
 import { incrementAttachmentDownloads } from "#db/attendees/update.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { notFoundResponse } from "#routes/response.ts";
-import { defineRoutes, type TypedRouteHandler } from "#routes/router.ts";
+import { notFoundResponse } from "#features/response.ts";
+import { defineRoutes, type TypedRouteHandler } from "#features/router.ts";
 import { getAttachmentMediaType } from "#shared/attachment-media-type.ts";
 import { verifyAttachmentUrl } from "#shared/attachment-url.ts";
 import {

@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getAllListings } from "#db/listings/records.ts";
+import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
 import { t } from "#i18n";
-import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createPlanListing,

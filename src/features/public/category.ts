@@ -17,15 +17,16 @@ import {
 } from "#db/fill-together.ts";
 import { categoryGroupListingsPart, indexGroupMembers } from "#db/groups.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import { defineRoutes, type TypedRouteHandler } from "#features/router.ts";
 import { byId, mapNotNullish } from "#fp";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
-import { defineRoutes, type TypedRouteHandler } from "#routes/router.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { categoryPage } from "#templates/public/category-page.tsx";
 import type { ListingWithCount } from "#types";
-import { loadCatalog, withMembers } from "./group-liveness.ts";
+import { loadCatalog } from "./group-liveness.ts";
+import { withMembers } from "./group-members.ts";
 import { loadCatalogPageCards } from "./public-listing-cards.ts";
 
 const categoryCandidatesPart = (scope: CategoryScope) =>

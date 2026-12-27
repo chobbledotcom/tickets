@@ -28,6 +28,9 @@ import {
 } from "#db/codecs/kinds.ts";
 import type { ExternalLinkKind } from "#db/external-sources/types.ts";
 import type { DeclaredRow, TableName } from "#db/select/tables.ts";
+import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
+import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
+import { STATUS_FIELDS } from "#features/statuses/fields.ts";
 import { decryptImageFilename } from "#shared/images/broken.ts";
 import type { InvoiceStatus } from "#shared/invoices/status.ts";
 import type { ItemLinkType } from "#shared/item-links/target.ts";
@@ -40,13 +43,10 @@ import type {
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
 import { CATEGORY_FIELDS } from "#shared/records/category-fields.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
-import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
-import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
 import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import {
   STOCK_ITEM_FIELDS,
   STOCK_LOCATION_FIELDS,

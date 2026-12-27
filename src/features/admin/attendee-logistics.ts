@@ -20,14 +20,14 @@ import {
 } from "#db/logistics.ts";
 import { logisticsAgentsPart } from "#db/logistics-agents.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { requiredMapValue, uniqueBy } from "#fp";
 import {
   type AttendeeFormLine,
   isBookedLine,
   isNoQuantityLine,
   type ResolvedFormLine,
-} from "#routes/admin/attendee-form-model.ts";
-import type { CustomerReservation } from "#routes/admin/attendee-reservation-data.ts";
+} from "#features/admin/attendee-form-model.ts";
+import type { CustomerReservation } from "#features/admin/attendee-reservation-data.ts";
+import { requiredMapValue, uniqueBy } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
 import { boxNameOfKind } from "#shared/forms/prefixed-name.ts";
 import { requireValue } from "#shared/required-value.ts";

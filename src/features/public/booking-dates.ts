@@ -9,15 +9,20 @@
 import type { CartDateItem } from "#booking/cart-conflicts.ts";
 import { childSelectableForSpan } from "#booking/fold-tree.ts";
 import {
+  buildTicketListing,
   type ChildDatesByDayCount,
   fixedParentDays,
   keepOptionsSomeChildSupports,
   type TicketListing,
   updateForMembersWithChildren,
 } from "#booking/model.ts";
-import { getActiveHolidays, type Holiday } from "#db/holidays.ts";
+import { listingGroups } from "#db/groups/table.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
+import { isRegistrationClosed } from "#features/format.ts";
+import { getActiveHolidays, type Holiday } from "#features/holidays/db.ts";
+import { requiredMapValue } from "#fp";
 import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
+import { tightestGroupLimit } from "#shared/group-capacity.ts";
 import { pairKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -82,12 +87,13 @@ export const resolveDayCount = async (
  * span gets validation at submit. */
 export const dailyDateItems = async (
   listings: TicketListing[],
+  knownHolidays?: Holiday[],
 ): Promise<CartDateItem[]> => {
   const dailyListings = listings.filter(
     (e) => e.listing.listingType === "daily",
   );
   if (dailyListings.length === 0) return [];
-  const holidays = await getActiveHolidays();
+  const holidays = knownHolidays ?? (await getActiveHolidays());
   return dailyListings.map((e) => ({
     dates: getBookableStartDates(e.listing, holidays),
     id: e.listing.id,
@@ -205,11 +211,14 @@ export const buildChildDatesById = (
     }),
   );
 
-/** Keeps daily parent dates where at least one required child can be booked. */
+/** Keeps daily parent dates where at least one required child can be booked.
+ * `remaining` is the capped-group capacity the caller already read with its
+ * batch. Without it, the child membership and group totals read here. */
 export const keepParentDailyDatesChildrenCanServe = async (
   parent: ListingWithCount,
   parentDates: string[],
   holidays: Holiday[],
+  remaining?: ReadonlyMap<number, number>,
 ): Promise<string[]> => {
   const { listingsByKey: childrenByParent } = await hydrateListingLinks(
     listingChildren,
@@ -217,7 +226,22 @@ export const keepParentDailyDatesChildrenCanServe = async (
   );
   const childRows = childrenByParent.get(parent.id);
   if (!childRows || childRows.length === 0) return parentDates;
-  const children = await buildTicketListingsWithGroupCapacity(childRows);
+  const membership = remaining
+    ? await listingGroups.getIdsByKeys(childRows.map((child) => child.id))
+    : null;
+  const children =
+    remaining && membership
+      ? childRows.map((child) =>
+          buildTicketListing(
+            child,
+            isRegistrationClosed(child),
+            tightestGroupLimit(
+              requiredMapValue(membership, child.id),
+              remaining,
+            ),
+          ),
+        )
+      : await buildTicketListingsWithGroupCapacity(childRows);
   return keepDatesSomeChildCanServe(parentDates, children, {
     fixedDays: fixedParentDays(parent),
     holidays,

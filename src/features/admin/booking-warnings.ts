@@ -7,13 +7,13 @@
 
 import { linesCapacityPart } from "#db/attendees/capacity/checks.ts";
 import { projectPart } from "#db/fill-together.ts";
-import { compact, mapNotNullish, sumOf } from "#fp";
-import { t } from "#i18n";
 import {
   type BookedFormLine,
   isBookedLine,
   type ParsedAttendeeForm,
-} from "#routes/admin/attendee-form-model.ts";
+} from "#features/admin/attendee-form-model.ts";
+import { compact, mapNotNullish, sumOf } from "#fp";
+import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 

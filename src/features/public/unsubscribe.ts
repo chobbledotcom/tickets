@@ -12,25 +12,24 @@ import {
   resubscribeHash,
   unsubscribeHash,
 } from "#db/contact-preferences.ts";
-import { t } from "#i18n";
-import { withCsrfForm } from "#routes/csrf.ts";
-import { flashForPage } from "#routes/flash-for-page.ts";
+import { flashForPage } from "#features/flash-for-page.ts";
 import {
+  errorRedirect,
   infoRedirect,
   publicPageResponse,
   redirect,
-} from "#routes/response.ts";
+} from "#features/response.ts";
+import { t } from "#i18n";
+import { createFormRoute } from "#shared/app-forms.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
-import { unsubscribeActionOrNull } from "#shared/forms/unsubscribe-action.ts";
+import {
+  contactHashOrNull,
+  unsubscribeForm,
+} from "#shared/forms/unsubscribe.ts";
 import { unsubscribePage } from "#templates/public/unsubscribe.tsx";
 
-const pagePath = encodedAfter("/unsubscribe?email=");
-
-/** A contact hash has 32 bytes. Its last base64 digit has two zero pad bits. */
-const contactHashOrNull = (params: URLSearchParams): string | null => {
-  const hash = params.get("email") ?? "";
-  return /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/.test(hash) ? hash : null;
-};
+const UNSUBSCRIBE_PATH = "/unsubscribe";
+const pagePath = encodedAfter(`${UNSUBSCRIBE_PATH}?email=`);
 
 /** GET /unsubscribe?email=<hash> — show current status and the toggle form. */
 export const handleUnsubscribeGet = async (
@@ -50,53 +49,42 @@ export const handleUnsubscribeGet = async (
   );
 };
 
+const unsubscribeRoute = createFormRoute({
+  form: unsubscribeForm,
+  onInvalid: (failure) => {
+    const { error } = failure;
+    if ("status" in failure) {
+      return publicPageResponse(
+        () => unsubscribePage({ error, hash: null, unsubscribed: false }),
+        failure.status,
+      );
+    }
+    const hash = contactHashOrNull(failure.form);
+    return errorRedirect(hash ? pagePath(hash) : UNSUBSCRIBE_PATH, error);
+  },
+  onValid: async ({ values: { action, email: hash } }): Promise<Response> => {
+    switch (action) {
+      case "resubscribe":
+        await resubscribeHash(hash);
+        return redirect(
+          pagePath(hash),
+          t("unsubscribe.resubscribed_flash"),
+          true,
+        );
+      case "forget":
+        await forgetContact(hash);
+        return redirect(UNSUBSCRIBE_PATH, t("unsubscribe.deleted_flash"), true);
+      case "unsubscribe":
+        await unsubscribeHash(hash);
+        return infoRedirect(
+          pagePath(hash),
+          t("unsubscribe.unsubscribed_flash"),
+        );
+    }
+  },
+  skipStash: true,
+});
+
 /** POST /unsubscribe — toggle subscription state for the link's hash. */
 export const handleUnsubscribePost = (request: Request): Promise<Response> =>
-  withCsrfForm(
-    request,
-    (message, status) =>
-      publicPageResponse(
-        () =>
-          unsubscribePage({
-            error: message,
-            hash: null,
-            unsubscribed: false,
-          }),
-        status,
-      ),
-    async (form): Promise<Response> => {
-      const hash = contactHashOrNull(form);
-      if (!hash) {
-        return redirect(
-          "/unsubscribe",
-          t("unsubscribe.invalid_link_flash"),
-          false,
-        );
-      }
-      switch (unsubscribeActionOrNull(form)) {
-        case null:
-          return redirect(
-            pagePath(hash),
-            t("unsubscribe.invalid_action_flash"),
-            false,
-            { form: new URLSearchParams() },
-          );
-        case "resubscribe":
-          await resubscribeHash(hash);
-          return redirect(
-            pagePath(hash),
-            t("unsubscribe.resubscribed_flash"),
-            true,
-          );
-        case "forget":
-          await forgetContact(hash);
-          return redirect("/unsubscribe", t("unsubscribe.deleted_flash"), true);
-        case "unsubscribe":
-          await unsubscribeHash(hash);
-          return infoRedirect(
-            pagePath(hash),
-            t("unsubscribe.unsubscribed_flash"),
-          );
-      }
-    },
-  );
+  unsubscribeRoute(request, {});

@@ -13,8 +13,8 @@ import { records } from "#db/record-table.ts";
 import { writeRowInTransaction } from "#db/row-write.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
+import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
 import { t } from "#i18n";
-import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
 import {
   generateUniqueListingSlug,
   validateListingInput,

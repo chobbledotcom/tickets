@@ -1,5 +1,5 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 
 /**
  * Admin debug route - shows configuration status for troubleshooting
@@ -10,8 +10,8 @@ import { isValidRsaPrivateKey } from "#crypto/rsa-private-key.ts";
 import { databaseHostFor } from "#db/host.ts";
 import { SCHEMA_HASH } from "#db/migrations.ts";
 import { settings } from "#db/settings.ts";
+import { authPageAt, gatedPostAt } from "#features/route-gates.ts";
 import { t } from "#i18n";
-import { authPageAt, gatedPostAt } from "#routes/route-gates.ts";
 import {
   isValidAppleCertificate,
   isValidCertificate,

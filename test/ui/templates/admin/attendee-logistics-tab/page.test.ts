@@ -21,7 +21,7 @@ import {
   endTimeField,
   startAgentField,
   startTimeField,
-} from "#routes/admin/attendee-logistics.ts";
+} from "#features/admin/attendee-logistics.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

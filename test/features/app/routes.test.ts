@@ -4,8 +4,8 @@ import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
-import { prefixRoutes } from "#routes/app/prefixes.ts";
-import { routeMainApp, servesBodyRequests } from "#routes/app/routes.ts";
+import { prefixRoutes } from "#features/app/prefixes.ts";
+import { routeMainApp, servesBodyRequests } from "#features/app/routes.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { provisionTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
@@ -146,13 +146,11 @@ describeWithEnv("main app router", { db: true }, () => {
     expect((await route("/address-lookup")).status).toBe(400);
   });
 
-  it("routes renewal GET requests", async () => {
-    expect((await routeRenewal("GET")).status).toBe(200);
-  });
-
-  it("routes renewal POST requests", async () => {
-    expect((await routeRenewal("POST")).status).toBe(200);
-  });
+  for (const method of ["GET", "POST"]) {
+    it(`returns 503 for renewal ${method} without an eligible tier`, async () => {
+      expect((await routeRenewal(method)).status).toBe(503);
+    });
+  }
 
   it("routes unsubscribe GET requests", async () => {
     expect((await route("/unsubscribe")).status).toBe(200);

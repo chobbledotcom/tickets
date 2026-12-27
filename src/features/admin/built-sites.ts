@@ -5,10 +5,13 @@ import {
   isUpdateTier,
   providerOrBunny,
 } from "#db/built-sites/types.ts";
+import {
+  defineAdminRoutes,
+  recordRoutes,
+} from "#features/admin/route-tables.ts";
+import { notFoundResponse } from "#features/response.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import { t } from "#i18n";
-import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { notFoundResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
 import {
   inBuiltSitesOrder,
   readBuiltSitesSort,
@@ -20,7 +23,10 @@ import { isProvisioned, isReservedRenewal } from "#shared/renewal-helpers.ts";
 import { getQualifyingTierListings } from "#shared/renewal-tier.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { rotateRenewalToken } from "#shared/site-renewal.ts";
-import { provisionSiteScheduler } from "#shared/site-scheduler.ts";
+import {
+  provisionSiteScheduler,
+  type SchedulerFault,
+} from "#shared/site-scheduler.ts";
 import { addMissingSiteSecrets } from "#shared/site-secrets.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import {
@@ -91,15 +97,29 @@ const pages = recordPages(builtSiteRecord, {
   toInput: extractBuiltSiteInput,
 });
 
-const handleProvisionSiteScheduler = builtSiteFormPost(
-  async (site, _session, _form, _request) =>
-    answerTab(
+const SCHEDULER_FAULT_KEYS: Record<SchedulerFault["code"], string> = {
+  already_set: "built_sites.scheduler_already_set",
+  not_accepted: "built_sites.scheduler_not_accepted",
+  not_verified: "built_sites.scheduler_not_verified",
+};
+
+const handleProvisionSiteScheduler = builtSiteFormPost(async (site) => {
+  const result = await provisionSiteScheduler(site.id);
+  if (!result.ok) {
+    const { error } = result;
+    return refuseTab(
       "maintenance",
       site.id,
-      await provisionSiteScheduler(site.id),
-      t("built_sites.maintenance_provisioned"),
-    ),
-);
+      typeof error === "string" ? error : t(SCHEDULER_FAULT_KEYS[error.code]),
+    );
+  }
+  return answerTab(
+    "maintenance",
+    site.id,
+    result,
+    t("built_sites.maintenance_provisioned"),
+  );
+});
 
 const handleAddUptimeMonitor = builtSiteFormPost(
   async (site, _session, _form, _request) => {

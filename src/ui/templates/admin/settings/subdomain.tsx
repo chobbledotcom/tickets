@@ -9,6 +9,7 @@ import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import type { AdvancedSettingsPageState } from "#templates/admin/settings/advanced-state.ts";
 import { DomainPaymentWebhookWarning } from "#templates/admin/settings/domain-payment-warning.tsx";
+import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
@@ -51,17 +52,22 @@ const SubdomainFormContent = (s: AdvancedSettingsPageState): SafeHtml => {
           name="save"
           value="1"
         />
-        <footer>
-          <SubmitButton disabled={s.paymentProviderRecoveryNeeded} icon="plus">
-            {t("settings.subdomain.register_button")}
-          </SubmitButton>
-          <a
-            class="btn secondary"
-            href="/admin/settings/domains#settings-host-subdomain"
-          >
-            {t("common.cancel")}
-          </a>
-        </footer>
+        <WritableOnly>
+          <footer>
+            <SubmitButton
+              disabled={s.paymentProviderRecoveryNeeded}
+              icon="plus"
+            >
+              {t("settings.subdomain.register_button")}
+            </SubmitButton>
+            <a
+              class="btn secondary"
+              href="/admin/settings/domains#settings-host-subdomain"
+            >
+              {t("common.cancel")}
+            </a>
+          </footer>
+        </WritableOnly>
       </>
     );
   }
@@ -80,9 +86,11 @@ const SubdomainFormContent = (s: AdvancedSettingsPageState): SafeHtml => {
         <span class="muted">{s.bunnyDnsSubdomainSuffix}</span>
       </label>
       <DomainPaymentWebhookWarning {...s} />
-      <SubmitButton icon="search">
-        {t("settings.subdomain.check_button")}
-      </SubmitButton>
+      <WritableOnly>
+        <SubmitButton icon="search">
+          {t("settings.subdomain.check_button")}
+        </SubmitButton>
+      </WritableOnly>
     </>
   );
 };

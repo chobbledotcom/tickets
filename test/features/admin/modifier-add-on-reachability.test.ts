@@ -5,7 +5,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { childAddOnSaveError } from "#routes/admin/modifier-add-on-reachability.ts";
+import { childAddOnSaveError } from "#features/admin/modifier-add-on-reachability.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { optInAddOnForListings } from "#test-utils/modifiers.ts";
 import { makeParent } from "#test-utils/parents.ts";

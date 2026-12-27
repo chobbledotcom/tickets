@@ -31,7 +31,7 @@ import {
  * aliases, and whether it drives the app through a helper it reaches. */
 export type TestImports = {
   /** True when a helper the test reaches imports the `#routes` app entry or
-   * a route module under `#routes/…`: the test drives real pages, so it is
+   * a route module under `#features/…`: the test drives real pages, so it is
    * an integration suite however it loads them (issue #2312). */
   loadsApp: boolean;
   path: string;

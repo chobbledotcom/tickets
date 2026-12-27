@@ -6,13 +6,13 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { resetI18nForTest, t } from "#i18n";
 import {
   verifiedDelete,
   verifyIdentifierOrJsonError,
   verifyOrRedirect,
-} from "#routes/admin/confirmation.ts";
-import type { AuthSession } from "#routes/auth.ts";
+} from "#features/admin/confirmation.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { resetI18nForTest, t } from "#i18n";
 import type { AuthedHandlerArgs } from "#shared/app-forms.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";

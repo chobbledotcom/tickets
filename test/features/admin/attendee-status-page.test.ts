@@ -7,7 +7,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { attendeeStatuses } from "#db/attendee-statuses.ts";
+import { attendeeStatuses } from "#features/statuses/db.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -63,7 +63,7 @@ describeWithEnv("the attendee status page", { db: true }, () => {
     // the operator does not lose what they typed.
     const status = await seedStatus();
     const { attendeeStatusPage } = await import(
-      "#routes/admin/settings/status-page.ts"
+      "#features/statuses/admin-page.ts"
     );
 
     const response = await attendeeStatusPage.renderEditError(

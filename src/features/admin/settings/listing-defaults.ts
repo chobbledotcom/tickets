@@ -10,13 +10,14 @@
 
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
+import { settingsHandler } from "#features/admin/settings/helpers.ts";
+import { authPageAt } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import { t } from "#i18n";
-import { settingsHandler } from "#routes/admin/settings/helpers.ts";
-import { authPageAt } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { maxLengthError } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   type ListingDefaultField,
@@ -126,13 +127,11 @@ const parseBookNowText = (
 ): { error: string | null; value: string } => {
   const value = form.getString(BOOK_NOW_TEXT_FIELD).trim();
   return {
-    error:
-      value.length > MAX_INPUT_LENGTH
-        ? t("fields.validation.max_length", {
-            label: t("listing_defaults.book_now_text.label"),
-            max: MAX_INPUT_LENGTH,
-          })
-        : null,
+    error: maxLengthError(
+      t("listing_defaults.book_now_text.label"),
+      MAX_INPUT_LENGTH,
+      value,
+    ),
     value,
   };
 };

@@ -209,7 +209,12 @@ export type Field<
   | ChoiceField<"select", string, TName, TSection>
   | ChoiceField<"radio", string, TName, TSection>
   | ChoiceField<"checkbox-group", string, TName, TSection>
-  | DirectField<"checkbox", { labelClass?: string }, TName, TSection>
+  | DirectField<
+      "checkbox",
+      { checkedByPresence?: true; labelClass?: string },
+      TName,
+      TSection
+    >
   | DirectField<
       "file",
       { accept?: string; defaultValue?: never },

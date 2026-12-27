@@ -9,8 +9,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { EMPTY_QR_VALUES } from "#features/admin/listing-qr.ts";
 import { handleRequest } from "#routes";
-import { EMPTY_QR_VALUES } from "#routes/admin/listing-qr.ts";
 import { addDays } from "#shared/dates.ts";
 import { verifyQrBookToken } from "#shared/qr-token.ts";
 import { todayInTz } from "#shared/timezone.ts";
@@ -41,7 +41,7 @@ describe("EMPTY_QR_VALUES", () => {
 const setupParentWithMondayChild = async () => {
   const { listingChildren } = await import("#db/listing-parents.ts");
   const { getBookableStartDates } = await import("#shared/dates.ts");
-  const { getActiveHolidays } = await import("#db/holidays.ts");
+  const { getActiveHolidays } = await import("#features/holidays/db.ts");
   const { getListingWithCount } = await import("#db/listings/records.ts");
   const parent = await createDailyTestListing({ unitPrice: 500 });
   const child = await createDailyTestListing({

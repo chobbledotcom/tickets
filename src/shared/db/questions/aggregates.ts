@@ -6,7 +6,7 @@
  * The `modifier_id` column links an answer to the price modifier it triggers.
  */
 
-import { execute, queryOne } from "#db/client.ts";
+import { queryOne } from "#db/client.ts";
 import {
   type AggregateRecalculation,
   type AggregateValues,
@@ -19,7 +19,6 @@ import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { update } from "#db/write.ts";
 import { fieldById } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -84,13 +83,3 @@ export const answerEditPart = (answerId: number) =>
       return { modifierId, timesSelected };
     },
   );
-
-/** Point a single answer at an "answer"-trigger modifier, or clear the link
- * (null). The inverse of setModifierAnswers, driven from the answer's own edit
- * page so an answer carries at most one modifier. */
-export const setAnswerModifier = async (
-  answerId: number,
-  modifierId: number | null,
-): Promise<void> => {
-  await execute(update(tables.answers, { modifierId }).where({ id: answerId }));
-};

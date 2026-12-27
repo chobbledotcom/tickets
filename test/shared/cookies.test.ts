@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
-import { parseCookies } from "#routes/url.ts";
+import { parseCookies } from "#features/url.ts";
 import {
   isSecureMode,
   resetEffectiveDomain,

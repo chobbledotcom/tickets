@@ -9,10 +9,10 @@
  * and never depends on the best-effort form stash to reach the next GET.
  */
 
-import { type AuthSession, recordPageGuardFor } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
-import { getBaseUrl } from "#routes/url.ts";
+import { type AuthSession, recordPageGuardFor } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
+import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import { getBaseUrl } from "#features/url.ts";
 import type { AdminRouteIntent } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import {
@@ -27,7 +27,7 @@ import {
   splitActions,
   tabPath,
 } from "#shared/entity-pages/core.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+import { isReadOnly, siteMode } from "#shared/read-only-mode.ts";
 import type { AdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   entityPageView,
@@ -223,7 +223,7 @@ const resolveActions = <E>(
         adminDestinationAllowed(
           action.destination,
           ctx.session.adminLevel,
-          isReadOnly(),
+          siteMode(),
         ) && action.visible?.(entity, ctx.session) !== false,
     )
     .map((action) => ({

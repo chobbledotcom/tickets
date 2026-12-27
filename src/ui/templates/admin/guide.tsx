@@ -6,6 +6,7 @@
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { accountsSections } from "#templates/admin/guide/accounts.tsx";
@@ -31,7 +32,10 @@ import { ticketsSections } from "#templates/admin/guide/tickets.tsx";
 import type { AdminSession } from "#types";
 
 /** The whole guide as one ordered list of sections. */
-export const guideSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
+export const guideSections = (
+  hostConfig?: GuideHostConfig,
+  ctx?: AdminSurfaceContext,
+): GuideSection[] => [
   ...gettingStartedSections(),
   ...listingsSections(),
   ...importExportSections(),
@@ -40,7 +44,7 @@ export const guideSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
   ...ticketsSections(hostConfig),
   ...accountsSections(),
   ...emailSections(hostConfig),
-  ...domainsSections(hostConfig),
+  ...domainsSections(hostConfig, ctx),
   ...integrationsSections(),
   externalSourcesSection,
   ...operationsSections(),
@@ -87,12 +91,13 @@ const guideShell = ({
 export const adminGuidePage = (
   adminSession: AdminSession,
   hostConfig?: GuideHostConfig,
+  ctx?: AdminSurfaceContext,
 ): string =>
   guideShell({
     heading: t("guide.title"),
     proseExtra: <p class="search-hint">{t("guide.search_hint")}</p>,
     route: "guide",
-    sections: renderGuideSections(guideSections(hostConfig)),
+    sections: renderGuideSections(guideSections(hostConfig, ctx)),
     session: adminSession,
     title: t("guide.title"),
   });

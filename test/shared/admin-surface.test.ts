@@ -77,18 +77,30 @@ describe("admin surface paths", () => {
     );
   });
 
-  it("allows write forms only for their audience while writable", () => {
-    expect(adminDestinationAllowed("modifierEdit", "manager", false)).toBe(
+  it("keeps the role check separate from the site mode", () => {
+    expect(adminDestinationAllowed("modifierEdit", "manager", "normal")).toBe(
       true,
     );
-    expect(adminDestinationAllowed("modifierEdit", "editor", false)).toBe(
+    expect(adminDestinationAllowed("modifierEdit", "editor", "normal")).toBe(
       false,
     );
-    expect(adminDestinationAllowed("modifierEdit", "owner", true)).toBe(false);
+    expect(adminDestinationAllowed("modifierEdit", "owner", "read-only")).toBe(
+      false,
+    );
+    expect(adminDestinationAllowed("modifiers", "manager", "read-only")).toBe(
+      true,
+    );
   });
 
-  it("allows view routes in read-only mode", () => {
-    expect(adminDestinationAllowed("modifiers", "manager", true)).toBe(true);
+  it("distinguishes a readable page from permission to submit it", () => {
+    const allowed = adminDestinationAllowed;
+    expect(allowed("builtSiteSupportMessage", "owner", "read-only")).toBe(true);
+    expect(
+      allowed("builtSiteSupportMessage", "owner", "read-only", "POST"),
+    ).toBe(false);
+    expect(allowed("backupCreate", "owner", "read-only", "POST")).toBe(true);
+    expect(allowed("backupCreate", "editor", "read-only", "POST")).toBe(false);
+    expect(allowed("backupCreate", "owner", "updating", "POST")).toBe(false);
   });
 
   it("takes each route's intent from the group it is declared in", () => {

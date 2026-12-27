@@ -117,11 +117,16 @@ const listingById = (id: number) =>
     listingReader.statement({ where: { ids: [id] } }),
   );
 
+const listingPart =
+  (decrypt: (row: ListingRecordRow) => Promise<ListingWithCount>) =>
+  (id: number) =>
+    projectPageRows(listingById(id), ([row]) => (row ? decrypt(row) : null));
+
 /** The edit form needs stored values, not the defaults in the page header. */
-export const storedListingPart = (id: number) =>
-  projectPageRows(listingById(id), ([row]) =>
-    row ? decryptStoredListingWithCount(row) : null,
-  );
+export const storedListingPart = listingPart(decryptStoredListingWithCount);
+
+/** One listing with inherited defaults, for a page batch. */
+export const listingWithCountPart = listingPart(decryptListingWithCount);
 
 /** Read one listing's stored values without overlaying inherited defaults. */
 export const getStoredListingWithCount = async (
@@ -252,9 +257,6 @@ export const primeListingsCache = (rows: ListingWithCount[]): void =>
 export const getAllListings = (): Promise<ListingWithCount[]> =>
   listingsCache.getAll();
 /* jscpd:ignore-end */
-
-/** The catalogue can reuse members from this request, not a previous visit. */
-export const listingSnapshot = () => listingsCache.snapshot();
 
 /** Read every listing keyed by id. */
 export const getListingsById = async (): Promise<

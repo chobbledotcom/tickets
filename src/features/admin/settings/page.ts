@@ -6,11 +6,11 @@
 import { getAdminFeatureUsage } from "#db/admin-features.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { serializeTaxPolicy } from "#db/settings/tax.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
-import { pageGuardRun } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
+import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import { pageGuardRun } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import { enabledFeaturesWithUsage } from "#shared/admin-features.ts";
 import { getCdnHostname } from "#shared/bunny-cdn.ts";
 import {

@@ -1,4 +1,4 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 
 /**
  * Admin builder routes — create new Tickets instances via Bunny API
@@ -9,12 +9,10 @@ import { logActivity } from "#db/activity-log.ts";
 import { providerOrBunny } from "#db/built-sites/types.ts";
 import { builtSites, updateBuiltSite } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
+import { adminRedirect, notFoundResponse } from "#features/response.ts";
+import { authPageAt, formPolicyAt } from "#features/route-gates.ts";
 import { lazyRef } from "#fp";
 import { t } from "#i18n";
-import { formPolicyFor } from "#routes/auth.ts";
-import { adminRedirect, notFoundResponse } from "#routes/response.ts";
-import { authPageAt } from "#routes/route-gates.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { builderApi } from "#shared/builder.ts";
 import {
@@ -75,7 +73,7 @@ const dbProviderConfigError = (
 };
 
 const builderPost = createAuthedFormRoute({
-  auth: formPolicyFor(adminDestinationAt("/admin/builder")),
+  auth: formPolicyAt("/admin/builder"),
   form: builderForm,
   onInvalid: ({ error }) => adminRedirect("builder", {}, error, false),
   onValid: async ({ form, values }) => {

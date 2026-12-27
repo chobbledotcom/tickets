@@ -8,7 +8,6 @@
 import { logActivity } from "#db/activity-log.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
 import { setLogisticsAssignments } from "#db/logistics.ts";
-import { t } from "#i18n";
 import {
   ATTENDEE_LOGISTICS_FORM_ID,
   buildAttendeeLogisticsData,
@@ -17,17 +16,18 @@ import {
   type LogisticsFormErrors,
   type LogisticsFormValues,
   parseLogisticsPlan,
-} from "#routes/admin/attendee-logistics.ts";
-import { attendeePage, logisticsPanel } from "#routes/admin/attendee-page.ts";
+} from "#features/admin/attendee-logistics.ts";
+import { attendeePage, logisticsPanel } from "#features/admin/attendee-page.ts";
 import {
   type LoadedAttendee,
   loadAttendeeForEdit,
   storedFormLines,
-} from "#routes/admin/attendee-page-data.ts";
-import { attendeeFormPost } from "#routes/admin/attendees-route-helpers.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { notFoundResponse, redirect } from "#routes/response.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+} from "#features/admin/attendee-page-data.ts";
+import { attendeeFormPost } from "#features/admin/attendees-route-helpers.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { notFoundResponse, redirect } from "#features/response.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { t } from "#i18n";
 import {
   LOGISTICS_DEMO_FIELDS,
   loadAfterDemoOverrides,

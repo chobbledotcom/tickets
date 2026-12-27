@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
+import type { AttendeeBooking } from "#features/admin/attendee-form-dates.ts";
 import {
   AttendeeBookingsTable,
   AttendeeOrderHistoryTable,

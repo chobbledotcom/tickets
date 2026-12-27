@@ -3,17 +3,14 @@
  * declaration. A redirect is added and deleted, never edited.
  */
 
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
-import { redirectRecord } from "#shared/records/redirects.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { pageRenders } from "#templates/admin/resource-pages.tsx";
-import {
-  getRedirectPages,
-  redirectDeletePage,
-} from "#templates/admin/settings/redirects.tsx";
-import { getRedirectForm } from "#templates/fields/redirect.ts";
+import { REDIRECT_FIELDS } from "./fields.ts";
+import { getRedirectForm } from "./form.ts";
+import { redirectRecord } from "./record.ts";
+import { getRedirectPages, redirectDeletePage } from "./templates.tsx";
 
 const pages = recordPages(redirectRecord, {
   form: getRedirectForm(),

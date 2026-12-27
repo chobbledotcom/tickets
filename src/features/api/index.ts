@@ -7,19 +7,19 @@
  * one. This file only wires them into the route map.
  */
 
-import { handleBook } from "#routes/api/booking.ts";
+import { handleBook } from "#features/api/booking.ts";
 import {
   handleGetCategory,
   handleListCategories,
-} from "#routes/api/categories.ts";
-import { handleOptions } from "#routes/api/cors.ts";
+} from "#features/api/categories.ts";
+import { handleOptions } from "#features/api/cors.ts";
 import {
   handleCheckAvailability,
   handleGetListing,
   handleListListings,
-} from "#routes/api/listings.ts";
-import { handleBookPackage, handleGetPackage } from "#routes/api/packages.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
+} from "#features/api/listings.ts";
+import { handleBookPackage, handleGetPackage } from "#features/api/packages.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
 
 /** The handlers each public API path serves. */
 const endpoints = {

@@ -7,21 +7,21 @@
  * with no add/remove buttons and no server round-trips.
  */
 
-import {
-  type AttendeeStatus,
-  publicDefaultStatusOf,
-} from "#db/attendee-statuses.ts";
 import type { DesiredListingLine, ListingBooking } from "#db/attendee-types.ts";
 import type {
   BookingSnapshot,
   StoredBooking,
 } from "#db/attendees/booking-review.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { bookingDurationDays } from "#routes/admin/attendee-form-dates.ts";
+import { bookingDurationDays } from "#features/admin/attendee-form-dates.ts";
 import {
   type PackagePricesByListingId,
   parseLines,
-} from "#routes/admin/attendee-form-lines.ts";
+} from "#features/admin/attendee-form-lines.ts";
+import {
+  type AttendeeStatus,
+  publicDefaultStatusOf,
+} from "#features/statuses/db.ts";
 import { parseBookingDays } from "#shared/booking-timing.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
@@ -49,6 +49,12 @@ export const ATTENDEE_FORM_ID = "attendee-form";
 // ---------------------------------------------------------------------------
 // Domain types
 // ---------------------------------------------------------------------------
+
+export type LineFault =
+  | { readonly code: "price_invalid" }
+  | { readonly code: "price_without_quantity" }
+  | { readonly code: "qty_max"; readonly max: number }
+  | { readonly code: "conflict"; readonly message: string };
 
 /** One row of the listing editor, and its quantity. The row is one booking
  * PATH of a listing: its own standalone row, one package's row, or an
@@ -83,8 +89,7 @@ export type AttendeeFormLine = {
   key: string;
   /** Absent on a fresh form or a direct post. Null means an incomplete review. */
   reviewed?: BookingSnapshot | null | undefined;
-  /** Line-level validation error (set by validateParsedForm). */
-  error: string | null;
+  fault: LineFault | null;
 };
 
 /** A form line whose listing resolved (booked or no-quantity sentinel). */

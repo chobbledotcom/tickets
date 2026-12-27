@@ -1,15 +1,15 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   type ActionDef,
   defineEntityPage,
   deleteActionTab,
   type EntityPageDef,
-} from "#routes/admin/entity-pages.ts";
-import { defineEditEntityPage } from "#routes/admin/entity-write-tab.ts";
-import type { AuthSession } from "#routes/auth.ts";
+} from "#features/admin/entity-pages.ts";
+import { defineEditEntityPage } from "#features/admin/entity-write-tab.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

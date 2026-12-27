@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
+import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
 import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { requireBundleImport } from "#test-utils/catalog-import.ts";

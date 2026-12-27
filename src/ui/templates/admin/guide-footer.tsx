@@ -9,6 +9,7 @@ import {
   adminDestinationAllowed,
   adminPattern,
 } from "#shared/admin-surface.ts";
+import { siteMode } from "#shared/read-only-mode.ts";
 import {
   type GuideSectionId,
   sectionHeading,
@@ -26,7 +27,7 @@ export const guideFooter = (
   id: GuideSectionId,
   adminLevel: AdminLevel,
 ): JSX.Element | null => {
-  if (!adminDestinationAllowed("guide", adminLevel, false)) return null;
+  if (!adminDestinationAllowed("guide", adminLevel, siteMode())) return null;
   const section = t(`guide.sections.${sectionHeading(id).titleKey}`);
   return (
     <p class="guide-footer">

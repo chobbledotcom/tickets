@@ -1,8 +1,8 @@
 import { bookingError } from "#booking/form.ts";
 import { belowMinError } from "#booking/min-refusal.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import { t } from "#i18n";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
 
 /**
  * Admin route for generating pre-filled booking QR codes for an listing.
@@ -14,6 +14,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
  * can refresh the QR client-side (every minute) without a full reload.
  */
 
+import { childGroupRemainingPart } from "#db/attendees/capacity/groups.ts";
 import {
   type FillableRead,
   knownPart,
@@ -21,19 +22,18 @@ import {
   readPage,
   readPart,
 } from "#db/fill-together.ts";
-import { activeHolidaysPart } from "#db/holidays.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { withEntityLoader } from "#routes/admin/entity-handlers.ts";
-import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
-import { keepParentDailyDatesChildrenCanServe } from "#routes/public/booking-dates.ts";
-import { standalonePageServes } from "#routes/public/page-listings.ts";
+import { withEntityLoader } from "#features/admin/entity-handlers.ts";
+import { activeHolidaysPart } from "#features/holidays/db.ts";
+import { keepParentDailyDatesChildrenCanServe } from "#features/public/booking-dates.ts";
+import { standalonePageServes } from "#features/public/page-listings.ts";
 import {
   htmlResponse,
   jsonResponse,
   notFoundResponse,
-} from "#routes/response.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+} from "#features/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
 import {
   createAuthedFormRoute,
   type FormValidator,
@@ -85,19 +85,23 @@ const loadQrOptions = async <Checkout>(
       canDirectCheckout: await readPart(checkout, prime),
     };
   }
-  const { canDirectCheckout, holidays } = await listingChildren.withLinks(
-    [listing.id],
-    (links) =>
+  const { canDirectCheckout, holidays, remaining } =
+    await listingChildren.withLinks([listing.id], (links) =>
       readPage(
-        { canDirectCheckout: checkout, holidays: activeHolidaysPart() },
+        {
+          canDirectCheckout: checkout,
+          holidays: activeHolidaysPart(),
+          remaining: childGroupRemainingPart(listing.id),
+        },
         [...prime, ...links],
       ),
-  );
+    );
   const bookableDates = () =>
     keepParentDailyDatesChildrenCanServe(
       listing,
       getBookableStartDates(listing, holidays),
       holidays,
+      remaining,
     );
   return { bookableDates, canDirectCheckout };
 };
@@ -308,7 +312,7 @@ const handlePost = createAuthedFormRoute<
   { id: number },
   QrContext
 >({
-  auth: formPolicyFor(adminDestinationAt("/admin/listing/:id/qr")),
+  auth: formPolicyAt("/admin/listing/:id/qr"),
   form: ({ bookableDates, listing }) =>
     createQrFormValidator(listing, bookableDates),
   loadContext: ({ id }) => loadQrContext(id),
@@ -329,7 +333,7 @@ const handleJsonGet: TypedRouteHandler<"GET /admin/listing/:id/qr.json"> = (
   request,
   { id },
 ) =>
-  pageGuardFor(adminDestinationAt("/admin/listing/:id/qr.json"))(request, () =>
+  pageGuardRun("/admin/listing/:id/qr.json", request, () =>
     withListing(id)((listing) =>
       unlessChild(listing, async () => {
         const form = new FormParams(new URL(request.url).searchParams);

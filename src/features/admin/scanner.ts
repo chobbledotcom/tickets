@@ -4,12 +4,15 @@ import {
 } from "#db/listings/catalog.ts";
 import { PRUNE_SCAN_OPERATIONS_RETENTION_DAYS } from "#db/processed-scan-operations.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { pageGuardFor } from "#features/auth.ts";
+import {
+  createIdEntityHandler,
+  type IdRouteHandler,
+} from "#features/entity.ts";
+import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import { pageGuardAt } from "#features/route-gates.ts";
 import { sortedByString } from "#fp-strings";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { pageGuardFor } from "#routes/auth.ts";
-import { createIdEntityHandler, type IdRouteHandler } from "#routes/entity.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
-import { pageGuardAt } from "#routes/route-gates.ts";
 import { adminDestination } from "#shared/admin-surface.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import {

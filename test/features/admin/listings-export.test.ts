@@ -1,4 +1,5 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
+import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { moveTickets } from "#db/attendees/update.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
@@ -14,6 +15,7 @@ import {
   freeTextQuestionsOn,
   seedQuestion,
 } from "#test-utils/db-helpers/question-seeds.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("the listing CSV export", { db: true }, () => {
@@ -133,6 +135,34 @@ describeWithEnv("the listing CSV export", { db: true }, () => {
     const response = await adminGet(`/admin/listing/${listing.id}/export`);
     const csv = await response.text();
     expectIncludesAll(csv, ["Dietary needs?", "Coeliac"]);
+  });
+
+  const measureExport = (listingId: number) => {
+    const visit = async () => {
+      const response = await adminGet(`/admin/listing/${listingId}/export`);
+      expect(response.status).toBe(200);
+      return response;
+    };
+    return measureWarmRequest(visit, visit);
+  };
+
+  it("exports answers and activity in three calls", async () => {
+    const listing = await setupFreeText();
+    const { calls, result } = await measureExport(listing.id);
+    expect(calls).toBe(3);
+    expect(await result.text()).toContain("Coeliac");
+  });
+
+  it("exports an empty listing in three calls and logs it", async () => {
+    const listing = await createTestListing({ name: "Empty Export" });
+    const { calls, result } = await measureExport(listing.id);
+    expect(calls).toBe(3);
+    expect(await result.text()).toContain("Email");
+    const entries = await getAllActivityLog(20);
+    assertArrayIncludes(
+      entries.map((entry) => entry.message),
+      ["CSV exported for 'Empty Export'"],
+    );
   });
 
   it("shows the decrypted free-text answer on the roster tab", async () => {

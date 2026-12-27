@@ -3,11 +3,11 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { Holiday, HolidayInput } from "#db/holidays.ts";
+import type { Holiday, HolidayInput } from "#features/holidays/db.ts";
+import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
+import { STATUS_FIELDS } from "#features/statuses/fields.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
-import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import {
   bodyMappers,
   formInput,
