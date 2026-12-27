@@ -8,10 +8,9 @@ import { ticketCount } from "#booking/ticket-moves.ts";
 import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
 import { hasActiveBookingLine } from "#db/attendees/queries.ts";
 import { t } from "#i18n";
-import { pageGuardFor } from "#routes/auth.ts";
 import { htmlResponse, redirect } from "#routes/response.ts";
+import { pageGuardRun } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { parseParams, singleParam } from "#shared/validation/params.ts";
@@ -34,6 +33,9 @@ export const redirectIfNoActiveBookingLine = async (
   return null;
 };
 
+const CHECKIN_PATTERN =
+  "/admin/listing/:listingId/attendee/:attendeeId/checkin";
+
 /** Handle GET /admin/listing/:listingId/attendee/:attendeeId/checkin — the
  * quantity page a multi-ticket line's roster link opens. The same gate and
  * loader as the POST, so a link never promises a page the route refuses. */
@@ -41,11 +43,7 @@ export const handleAttendeeCheckinGet = (
   request: Request,
   { attendeeId, listingId }: { attendeeId: number; listingId: number },
 ): Promise<Response> =>
-  pageGuardFor(
-    adminDestinationAt(
-      "/admin/listing/:listingId/attendee/:attendeeId/checkin",
-    ),
-  )(request, (session) =>
+  pageGuardRun(CHECKIN_PATTERN, request, (session) =>
     withAttendeeBooking(
       listingId,
       attendeeId,
@@ -91,7 +89,7 @@ const checkinFormSchema = () =>
  * page's count cannot overshoot either direction. Admit caps at what the
  * pair owes, and release stops at zero. */
 export const handleAttendeeCheckin = attendeeBookingFormAction(
-  "/admin/listing/:listingId/attendee/:attendeeId/checkin",
+  CHECKIN_PATTERN,
   async (data, _session, form, listingId, attendeeId) => {
     // Refuse on a no-quantity ghost row (checked against the exact (attendee,
     // listing) pair). moveTickets no-ops anyway, but this keeps the message

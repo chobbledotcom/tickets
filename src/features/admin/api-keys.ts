@@ -11,11 +11,12 @@ import {
   defineAdminRoutes,
   entityTabRoutes,
 } from "#routes/admin/route-tables.ts";
-import { type AuthSession, pageGuardFor } from "#routes/auth.ts";
+import type { AuthSession } from "#routes/auth.ts";
 import { htmlResponse } from "#routes/response.ts";
+import { pageGuardRun } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { apiDocs } from "#shared/admin-api-example.ts";
-import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { type ApiKeyDisplay, apiKeyRecord } from "#shared/records/api-keys.ts";
 import { writeAccessFor } from "#shared/records/write-access.ts";
@@ -69,16 +70,13 @@ const apiKeyPage: EntityPage<ApiKeyDisplay> = defineEntityPage({
 const handleApiDocsGet: TypedRouteHandler<"GET /admin/api-keys/docs"> = (
   request,
 ) =>
-  pageGuardFor(adminDestinationAt("/admin/api-keys/docs"))(
-    request,
-    (session) => {
-      const docs = apiDocs({
-        access: writeAccessFor(session.adminLevel),
-        features: settingsRead.features,
-      });
-      return htmlResponse(adminApiDocsPage(session, docs.public, docs.admin));
-    },
-  );
+  pageGuardRun("/admin/api-keys/docs", request, (session) => {
+    const docs = apiDocs({
+      access: writeAccessFor(session.adminLevel),
+      features: settingsRead.features,
+    });
+    return htmlResponse(adminApiDocsPage(session, docs.public, docs.admin));
+  });
 
 /** The API key page routes, bound from the API key record's declaration. */
 const pages = recordPages(apiKeyRecord, {
