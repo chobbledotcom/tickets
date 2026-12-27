@@ -40,7 +40,7 @@ import type { RecordedFetchCall } from "#test-utils/mocks.ts";
 
 /** The site's own words, read from production rather than written out here:
  * what it says when a support message went. The wording lives in the route
- * that sends it, src/features/admin/support.ts. */
+ * that sends it, src/features/support/admin-routes.ts. */
 const SENT = "Your message has been sent";
 
 const ENTER_A_MESSAGE = "Please enter a message.";

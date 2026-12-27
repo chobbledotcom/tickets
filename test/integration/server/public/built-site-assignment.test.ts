@@ -1,7 +1,7 @@
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { builderApi } from "#features/builder/build.ts";
 import { insertBuiltSite } from "#features/built-sites/db.ts";
-import { builderApi } from "#shared/builder.ts";
 import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

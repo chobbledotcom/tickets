@@ -28,8 +28,8 @@ import {
   recordSupportSubmission,
   sendSupportMessage,
   supportNagLabel,
-} from "#shared/support.ts";
-import { adminSupportPage } from "#templates/admin/support.tsx";
+} from "./messages.ts";
+import { adminSupportPage } from "./templates.tsx";
 
 const SUPPORT_PATH = adminPattern("support");
 

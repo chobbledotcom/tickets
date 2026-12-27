@@ -14,7 +14,6 @@ import { authPageAt, formPolicyAt } from "#features/route-gates.ts";
 import { lazyRef } from "#fp";
 import { t } from "#i18n";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
-import { builderApi } from "#shared/builder.ts";
 import {
   isBuilderEnabled,
   isBunnyDbEnabled,
@@ -22,12 +21,10 @@ import {
   isTursoEnabled,
 } from "#shared/config.ts";
 import { siteBaseUrl } from "#shared/site-address.ts";
-import { retainPreparedSite } from "#shared/site-build.ts";
-import {
-  adminBuilderPage,
-  type BuiltSiteDisplay,
-} from "#templates/admin/builder.tsx";
-import { builderForm } from "#templates/fields/builder.ts";
+import { builderApi } from "./build.ts";
+import { builderForm } from "./fields.ts";
+import { retainPreparedSite } from "./site-build.ts";
+import { adminBuilderPage, type BuiltSiteDisplay } from "./templates.tsx";
 
 /** Convert built sites to display format */
 const toDisplay = (

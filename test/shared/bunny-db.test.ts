@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { runWithSiteBuildScope } from "#shared/builder-dry-run.ts";
+import { runWithSiteBuildScope } from "#features/builder/dry-run.ts";
 import { bunnyDbClient, bunnyDbProvider } from "#shared/bunny-db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";

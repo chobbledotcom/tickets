@@ -11,14 +11,14 @@
  * fresh key orphans the site's existing encrypted data.
  */
 
-import type { BuiltSite } from "#features/built-sites/types.ts";
-import { compact } from "#fp";
-import { t } from "#i18n";
 import {
   collectHostSecrets,
   HOST_INFRA_SECRET_KEYS,
   pairSiblingOrNull,
-} from "#shared/builder.ts";
+} from "#features/builder/build.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
+import { compact } from "#fp";
+import { t } from "#i18n";
 import type { Result } from "#shared/result.ts";
 import {
   resolveHostingProvider,

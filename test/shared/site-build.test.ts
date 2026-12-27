@@ -3,13 +3,13 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { setEncryptionKeyForTest } from "#crypto/encryption.ts";
-import { builtSites } from "#features/built-sites/db.ts";
 import {
   type BuildSiteResult,
   builderApi,
   type PreparedBuildSite,
-} from "#shared/builder.ts";
-import { buildRetainedSite } from "#shared/site-build.ts";
+} from "#features/builder/build.ts";
+import { buildRetainedSite } from "#features/builder/site-build.ts";
+import { builtSites } from "#features/built-sites/db.ts";
 import { withBuildSiteMocks } from "#test-utils/builder-mocks.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
