@@ -7,7 +7,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { listingAttributeOptions } from "#db/attributes.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroups } from "#db/groups.ts";
@@ -24,6 +23,7 @@ import {
   prepareChildEdges,
   prepareListingJoins,
 } from "#features/admin/api-listing-joins.ts";
+import { listingAttributeOptions } from "#features/attributes/db.ts";
 import { t } from "#i18n";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { errorResult, okResult } from "#shared/result.ts";

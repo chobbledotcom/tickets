@@ -4,10 +4,6 @@
  */
 
 import { pick } from "@std/collections/pick";
-import {
-  selectableAttributesPart,
-  selectedAttributesPart,
-} from "#db/attributes.ts";
 import type { TxScope } from "#db/client.ts";
 import { pageRows, readPage } from "#db/fill-together.ts";
 import { readBatch, readBatchOn } from "#db/read.ts";
@@ -44,12 +40,16 @@ import type {
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
 import { onHandQuantity, outQuantity } from "#db/stock/on-hand.ts";
-import { compact, fieldById, groupToMap, mapById, requiredMapValue } from "#fp";
+import {
+  selectableAttributesPart,
+  selectedAttributesPart,
+} from "#features/attributes/db.ts";
 import {
   type AttributeFilterGroup,
   facetedAttributeFilterGroups,
   filterByAttributes,
-} from "#shared/attribute-filter.ts";
+} from "#features/attributes/filter.ts";
+import { compact, fieldById, groupToMap, mapById, requiredMapValue } from "#fp";
 import { idSet } from "#shared/fp-records.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import {

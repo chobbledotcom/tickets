@@ -5,6 +5,7 @@
  */
 
 import * as v from "valibot";
+import { ATTRIBUTE_PREFIX } from "#features/attributes/filter.ts";
 import { byId, requiredMapValue } from "#fp";
 import {
   ADMIN_API_RESOURCES,
@@ -15,7 +16,6 @@ import type {
   StockImageRowSchema,
   StockNoteRowSchema,
 } from "#shared/admin-api-stock.ts";
-import { ATTRIBUTE_PREFIX } from "#shared/attribute-filter.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";

@@ -7,13 +7,6 @@
  */
 
 import {
-  type AttributeScope,
-  type AttributeTargetKind,
-  attributeTargets,
-  kindsOfferedBy,
-  scopesOffering,
-} from "#db/attributes/target.ts";
-import {
   inOneBatch,
   removalWithChildren,
   targetRowsRemoval,
@@ -46,6 +39,13 @@ import { deleteFrom } from "#db/write.ts";
 import { mapFields, mapNotNullish, unique } from "#fp";
 import { mapGroupedRows, mapMapValues } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
+import {
+  type AttributeScope,
+  type AttributeTargetKind,
+  attributeTargets,
+  kindsOfferedBy,
+  scopesOffering,
+} from "./target.ts";
 
 export type Attribute = DecodedRowOf<"attributes">;
 

@@ -1,9 +1,9 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { listingAttributeOptions } from "#db/attributes.ts";
 import { getListingsByGroupId, groups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
+import { listingAttributeOptions } from "#features/attributes/db.ts";
 import { t } from "#i18n";
 import {
   expectFlash,

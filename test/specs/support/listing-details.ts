@@ -4,7 +4,7 @@
  * because that is where a detail earns its keep.
  */
 
-import { getAllAttributesWithOptions } from "#db/attributes.ts";
+import { getAllAttributesWithOptions } from "#features/attributes/db.ts";
 import {
   addTextItems,
   openAdminPage,

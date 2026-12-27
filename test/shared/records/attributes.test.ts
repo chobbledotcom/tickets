@@ -1,5 +1,5 @@
 /**
- * Non-HTTP technical invariants for `src/shared/records/attributes.ts`:
+ * Non-HTTP technical invariants for `src/features/attributes/record.ts`:
  * primary-read write-mode batching for option creation under a lagging replica,
  * plus atomic SQLite transaction rollbacks when order writes or feature-enable
  * writes fail mid-request.
@@ -11,7 +11,7 @@ import { it } from "@std/testing/bdd";
 import {
   getAllAttributesWithOptions,
   getAttributeWithOptions,
-} from "#db/attributes.ts";
+} from "#features/attributes/db.ts";
 import { adminApiChildCreate } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { adminApiTestTransport } from "#test-utils/admin-api-transport.ts";

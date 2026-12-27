@@ -4,12 +4,12 @@
  *  links. One component for every list page, so the stock, listings, and
  *  attendee bars render identical markup. */
 
-import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   type AttributeFilterGroup,
   attributeFilterBarOptions,
   type SelectedAttributeFilters,
-} from "#shared/attribute-filter.ts";
+} from "#features/attributes/filter.ts";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import { type FilterBarOption, renderFilterBar } from "#shared/filter-bar.ts";
 
 /** The bar's label, or null for a bar whose options name themselves. */

@@ -11,6 +11,7 @@
  */
 
 import * as v from "valibot";
+import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
 import {
@@ -53,7 +54,6 @@ import { sitePagesApiResource } from "#shared/admin-api-site-pages.ts";
 import { stockApiResources } from "#shared/admin-api-stock.ts";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
-import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
 import {
   CategoryRowSchema,
   categoryApi,

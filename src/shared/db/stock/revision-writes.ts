@@ -7,10 +7,6 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
-import {
-  clearAttributeLinksStatement,
-  saveEntityAttributeOptionsTx,
-} from "#db/attributes.ts";
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
   queryOnePrimary,
@@ -32,6 +28,10 @@ import {
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
+import {
+  clearAttributeLinksStatement,
+  saveEntityAttributeOptionsTx,
+} from "#features/attributes/db.ts";
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";

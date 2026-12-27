@@ -4,16 +4,16 @@
  * attribute record.
  */
 
-import { attributeOptionWrites } from "#features/admin/settings/attributes.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
-import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
-import { attributeRecord } from "#shared/records/attributes.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import { recordTextChild } from "#shared/rest/child-surface.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";
+import { attributeOptionWrites } from "./admin-routes.ts";
+import { ATTRIBUTE_FIELDS } from "./fields.ts";
+import { attributeRecord } from "./record.ts";
 
 /** JSON body accepted by POST /api/admin/attributes */
 export type CreateAttributeBody = ApiBody<

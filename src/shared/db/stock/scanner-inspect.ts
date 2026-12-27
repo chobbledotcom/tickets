@@ -4,10 +4,6 @@
  */
 
 import { pick } from "@std/collections/pick";
-import {
-  getSelectedAttributesForTargets,
-  type ListingAttributesById,
-} from "#db/attributes.ts";
 import { readBatch } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { and, equal } from "#db/select/expression.ts";
@@ -25,6 +21,10 @@ import type { StockItem } from "#db/stock/items.ts";
 import { onHandQuantity } from "#db/stock/on-hand.ts";
 import { capacityReads, onHandStock } from "#db/stock/query.ts";
 import { itemReservations } from "#db/stock/reservations.ts";
+import {
+  getSelectedAttributesForTargets,
+  type ListingAttributesById,
+} from "#features/attributes/db.ts";
 import { byId, requiredMapValue } from "#fp";
 import {
   type LocationCapacity,

@@ -4,7 +4,7 @@ import type {
   AttributeOption,
   AttributeWithOptions,
   ListingAttributesById,
-} from "#db/attributes.ts";
+} from "#features/attributes/db.ts";
 import {
   attributeFilterBarOptions,
   attributeFilterGroupsFor,
@@ -13,7 +13,7 @@ import {
   filterByAttributes,
   selectedAttributeFiltersFromRequest,
   selectedAttributeWords,
-} from "#shared/attribute-filter.ts";
+} from "#features/attributes/filter.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 const option = (

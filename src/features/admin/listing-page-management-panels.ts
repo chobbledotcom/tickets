@@ -1,5 +1,4 @@
 import { listingActivityPart } from "#db/activity-log.ts";
-import { attributeChoicesPart } from "#db/attributes.ts";
 import { choicePart } from "#db/choice-part.ts";
 import { type PagePart, projectPart } from "#db/fill-together.ts";
 import { itemGallery } from "#db/images.ts";
@@ -10,6 +9,8 @@ import {
 import { listingStockPart } from "#db/stock/item-listings.ts";
 import type { PageCtx } from "#features/admin/entity-pages.ts";
 import type { AssignPageContext } from "#features/admin/listings-switch.ts";
+import { attributeChoicesPart } from "#features/attributes/db.ts";
+import { ListingAttributesPanel } from "#features/attributes/templates.tsx";
 import { imageChoicesOf } from "#shared/images/picker.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
@@ -17,7 +18,6 @@ import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
 import { ListingQrPanel } from "#templates/admin/listing-qr.tsx";
 import { ListingEditPanel } from "#templates/admin/listings/edit-panel.tsx";
 import { ListingImagesPanel } from "#templates/admin/listings/listing-images.tsx";
-import { ListingAttributesPanel } from "#templates/admin/settings/attributes.tsx";
 import { ListingQuestionsPanel } from "#templates/admin/settings/questions.tsx";
 import { ListingStockPanel } from "#templates/admin/stock/item-listings.tsx";
 import type { ListingWithCount } from "#types";

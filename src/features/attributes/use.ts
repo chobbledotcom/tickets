@@ -1,7 +1,6 @@
 /** Read which records (listings, stock items, or stock locations) selected
  *  options of one attribute, for the attribute detail and option edit pages. */
 
-import type { AttributeTargetKind } from "#db/attributes/target.ts";
 import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
 import type { ListingOption } from "#db/listings/catalog.ts";
 import { type Expr, equal } from "#db/select/expression.ts";
@@ -23,6 +22,7 @@ import {
   type StockTargetKind,
   stockOptionLabel,
 } from "#shared/stock/targets.ts";
+import type { AttributeTargetKind } from "./target.ts";
 
 type AttributeUseRow = {
   readonly active: boolean;

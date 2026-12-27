@@ -3,6 +3,12 @@
  * Its options are the child surface the pages and the JSON API both address.
  */
 
+import type { TxScope } from "#db/client.ts";
+import { tables } from "#db/select/tables.ts";
+import { t } from "#i18n";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
+import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
   type Attribute,
   type AttributeWithOptions,
@@ -12,14 +18,8 @@ import {
   getAttributeWithOptions,
   getAttributeWithOptionsOnPrimary,
   scopeLeavesLinksBehind,
-} from "#db/attributes.ts";
-import type { TxScope } from "#db/client.ts";
-import { tables } from "#db/select/tables.ts";
-import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import type { AttributeInput } from "#shared/records/attribute-fields.ts";
-import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
+} from "./db.ts";
+import type { AttributeInput } from "./fields.ts";
 
 /** Refuse a scope that leaves out a record that still uses the attribute. A
  * write that names no scope keeps the stored one. */

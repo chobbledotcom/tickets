@@ -7,10 +7,10 @@ import {
 } from "#booking/model.ts";
 import { packageBundleTotal } from "#booking/price-tree.ts";
 import type { BookingTree } from "#booking/tree.ts";
-import type { ListingAttributesById } from "#db/attributes.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { asksEachLine } from "#db/questions/line-answers.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
+import type { ListingAttributesById } from "#features/attributes/db.ts";
 import { dayPriceFor, type ListingWithCount } from "#types";
 import { foldReserveByChildId } from "./child-pricing.ts";
 import type { ChildRenderCtx } from "./types.ts";

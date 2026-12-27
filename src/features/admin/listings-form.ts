@@ -8,7 +8,6 @@
 
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
-import { listingAttributeOptions } from "#db/attributes.ts";
 import type { TxScope } from "#db/client.ts";
 import {
   requireMembershipValidation,
@@ -26,6 +25,7 @@ import {
 } from "#db/listings/daily-switch.ts";
 import { records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { listingAttributeOptions } from "#features/attributes/db.ts";
 import { formDataToParams } from "#features/csrf.ts";
 import { range } from "#fp";
 import { t } from "#i18n";

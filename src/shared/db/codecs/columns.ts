@@ -15,7 +15,6 @@ import type {
   OwnerKeyEncrypted,
   WrappedKey,
 } from "#crypto/sealed.ts";
-import type { AttributeScope } from "#db/attributes/target.ts";
 import { fieldCodecs, sealed } from "#db/codecs/fields.ts";
 import {
   blankAsItself,
@@ -28,6 +27,8 @@ import {
 } from "#db/codecs/kinds.ts";
 import type { ExternalLinkKind } from "#db/external-sources/types.ts";
 import type { DeclaredRow, TableName } from "#db/select/tables.ts";
+import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
+import type { AttributeScope } from "#features/attributes/target.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
 import { REVIEW_FIELDS } from "#features/reviews/fields.ts";
@@ -41,7 +42,6 @@ import type {
   ModifierScope,
   ModifierTrigger,
 } from "#shared/price-modifier.ts";
-import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
 import { CATEGORY_FIELDS } from "#shared/records/category-fields.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";

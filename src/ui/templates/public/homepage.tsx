@@ -2,8 +2,8 @@
 /** Public listings page shell (prose list or gallery grid). */
 
 import type { TicketListing } from "#booking/model.ts";
-import type { ListingAttributesById } from "#db/attributes.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import type { ListingAttributesById } from "#features/attributes/db.ts";
 import { joinStrings, partition } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";

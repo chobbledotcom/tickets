@@ -11,10 +11,6 @@ import { decryptAttendees } from "#db/attendees/pii.ts";
 import { newestAttendeesPart } from "#db/attendees/queries.ts";
 import { upcomingServicingPart } from "#db/attendees/servicing.ts";
 import { getActiveListingStats } from "#db/attendees/stats.ts";
-import {
-  type ListingAttributesById,
-  listingAttributes,
-} from "#db/attributes.ts";
 import { knownPart, readPage } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
 import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
@@ -29,6 +25,15 @@ import {
 import { withGroupMembers } from "#features/admin/group-filter.ts";
 import { generateListingsCsv } from "#features/admin/listings-csv.ts";
 import { returnPathFromQuery } from "#features/admin/login-return.ts";
+import {
+  type ListingAttributesById,
+  listingAttributes,
+} from "#features/attributes/db.ts";
+import {
+  attributeFilterGroupsFor,
+  filterByAttributes,
+  selectedAttributeFiltersFromRequest,
+} from "#features/attributes/filter.ts";
 import { contentPage, formPost, withSession } from "#features/auth.ts";
 import { flashForPage } from "#features/flash-for-page.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
@@ -45,11 +50,6 @@ import {
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import { adminLandingPath } from "#shared/admin-pages.ts";
-import {
-  attributeFilterGroupsFor,
-  filterByAttributes,
-  selectedAttributeFiltersFromRequest,
-} from "#shared/attribute-filter.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { groupScopeOptions } from "#shared/ledger-scope.ts";
 import {

@@ -1,8 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { AttributeWithOptions } from "#db/attributes.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
+import type { AttributeWithOptions } from "#features/attributes/db.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { detectIframeMode } from "#shared/request-context.ts";

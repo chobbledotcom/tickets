@@ -1,6 +1,5 @@
 import * as v from "valibot";
 import { logActivity } from "#db/activity-log.ts";
-import { listingAttributeOptions } from "#db/attributes.ts";
 import { categoryGroupLinks, categoryListingLinks } from "#db/categories.ts";
 import {
   executeBatch,
@@ -34,6 +33,7 @@ import { groupFormPost } from "#features/admin/group-form-post.ts";
 import { groupConfirmBase } from "#features/admin/group-listing-forms.ts";
 import { withGroup } from "#features/admin/groups.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { listingAttributeOptions } from "#features/attributes/db.ts";
 import { formPolicyFor, pageGuardFor } from "#features/auth.ts";
 import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
