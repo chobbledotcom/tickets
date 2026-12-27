@@ -1,5 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { attendeesApi } from "#db/attendees/api.ts";
+import { getAttendeeOrNull } from "#db/attendees/queries.ts";
+import { getDb } from "#db/client.ts";
+import { records } from "#db/record-table.ts";
+import { sql, sqlLiteral } from "#db/sql.ts";
 import {
   attendeeStatuses,
   attendeeStatusOrder,
@@ -10,12 +15,7 @@ import {
   requirePaidDefaultStatus,
   requirePublicDefaultStatus,
   requirePublicStatusId,
-} from "#db/attendee-statuses.ts";
-import { attendeesApi } from "#db/attendees/api.ts";
-import { getAttendeeOrNull } from "#db/attendees/queries.ts";
-import { getDb } from "#db/client.ts";
-import { records } from "#db/record-table.ts";
-import { sql, sqlLiteral } from "#db/sql.ts";
+} from "#features/statuses/db.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { statusInput } from "#test-utils/db-helpers/attendee-statuses.ts";

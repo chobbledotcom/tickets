@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { type Stub, stub } from "@std/testing/mock";
-import { requirePaidDefaultStatus } from "#db/attendee-statuses.ts";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { requirePaidDefaultStatus } from "#features/statuses/db.ts";
 import { handleRequest } from "#routes";
 import { signBalanceToken } from "#shared/balance-link.ts";
 import type { StripeCheckoutSession } from "#shared/stripe/schemas.ts";
@@ -103,7 +103,7 @@ export const createMixedConcealedAttendee = async (group: {
   plainName: string;
 }> => {
   const { requirePublicDefaultStatus } = await import(
-    "#db/attendee-statuses.ts"
+    "#features/statuses/db.ts"
   );
   const { attendeesApi } = await import("#db/attendees/api.ts");
   const { bookedAttendee } = await import(

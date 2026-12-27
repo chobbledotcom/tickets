@@ -9,7 +9,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { attendeeStatuses } from "#db/attendee-statuses.ts";
+import { attendeeStatuses } from "#features/statuses/db.ts";
 import { t } from "#i18n";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount.ts";
 import { inputNamed } from "#test-utils/assertions.ts";

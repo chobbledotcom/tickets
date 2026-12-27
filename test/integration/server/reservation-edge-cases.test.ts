@@ -1,10 +1,10 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import { storedOrderSummaryPart } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { attendeeStatuses } from "#features/statuses/db.ts";
 import { handleRequest } from "#routes";
 import { signBalanceToken } from "#shared/balance-link.ts";
 import {

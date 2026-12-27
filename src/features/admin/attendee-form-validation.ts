@@ -5,7 +5,6 @@
  * paths surface these refusals in place.
  */
 
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import {
   type AttendeeFormLine,
   isBookedLine,
@@ -14,6 +13,7 @@ import {
   type LineFault,
   type ParsedAttendeeForm,
 } from "#features/admin/attendee-form-model.ts";
+import type { AttendeeStatus } from "#features/statuses/db.ts";
 import { t } from "#i18n";
 import { quantityOverCap } from "#shared/booking-inputs.ts";
 import { BOOKING_DAY_LIMITS } from "#shared/booking-timing.ts";

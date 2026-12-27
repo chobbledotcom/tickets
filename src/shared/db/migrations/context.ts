@@ -49,7 +49,7 @@ const syncCurrentSchemaForMigration = async (): Promise<void> => {
  *  into every cold start. */
 export const ensureDefaultAttendeeStatus = async (): Promise<void> => {
   const { ensureDefaultAttendeeStatus: seedDefaultStatus } = await import(
-    "#db/attendee-statuses.ts"
+    "#features/statuses/db.ts"
   );
   await seedDefaultStatus();
 };

@@ -4,6 +4,17 @@
  * single-default invariants. The rule owns the field checks both doors share.
  */
 
+import { tables } from "#db/select/tables.ts";
+import { t } from "#i18n";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { validateReservationAmount } from "#shared/reservation-amount.ts";
+import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
+import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
+import {
+  removeRowOrRefuse,
+  resultWrites,
+} from "#shared/rest/record-command.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   type AttendeeStatus,
   type AttendeeStatusSaveError,
@@ -13,19 +24,8 @@ import {
   attendeeStatusSaveMessage,
   attendeeStatusWrites,
   getAttendeeStatus,
-} from "#db/attendee-statuses.ts";
-import { tables } from "#db/select/tables.ts";
-import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
-import { validateReservationAmount } from "#shared/reservation-amount.ts";
-import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
-import {
-  removeRowOrRefuse,
-  resultWrites,
-} from "#shared/rest/record-command.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+} from "./db.ts";
+import { STATUS_FIELDS } from "./fields.ts";
 
 /** The one status rule: a paid default that is never a reservation, and a
  * valid reservation amount. */

@@ -7,10 +7,6 @@
  * with no add/remove buttons and no server round-trips.
  */
 
-import {
-  type AttendeeStatus,
-  publicDefaultStatusOf,
-} from "#db/attendee-statuses.ts";
 import type { DesiredListingLine, ListingBooking } from "#db/attendee-types.ts";
 import type {
   BookingSnapshot,
@@ -22,6 +18,10 @@ import {
   type PackagePricesByListingId,
   parseLines,
 } from "#features/admin/attendee-form-lines.ts";
+import {
+  type AttendeeStatus,
+  publicDefaultStatusOf,
+} from "#features/statuses/db.ts";
 import { parseBookingDays } from "#shared/booking-timing.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";

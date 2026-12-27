@@ -6,10 +6,10 @@
  * attendee-specific content it composes.
  */
 
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import type { ContactRecord } from "#db/contact-preferences.ts";
 import type { InvoiceSummary } from "#db/invoices.ts";
 import type { AttendeePageWarnings } from "#features/admin/attendee-warnings.ts";
+import type { AttendeeStatus } from "#features/statuses/db.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";

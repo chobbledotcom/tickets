@@ -1,7 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import {
   isBookedLine,
   isNoQuantityLine,
@@ -9,6 +8,7 @@ import {
   resolveStatusId,
 } from "#features/admin/attendee-form-model.ts";
 import { validateParsedForm } from "#features/admin/attendee-form-validation.ts";
+import type { AttendeeStatus } from "#features/statuses/db.ts";
 import {
   line,
   parsedBase,

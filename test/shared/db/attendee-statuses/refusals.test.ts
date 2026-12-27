@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { records } from "#db/record-table.ts";
 import {
   type AttendeeStatusDeleteError,
   type AttendeeStatusSaveError,
@@ -10,8 +11,7 @@ import {
   heldAttendeeCount,
   statusDeleteBlocker,
   statusDeleteProspects,
-} from "#db/attendee-statuses.ts";
-import { records } from "#db/record-table.ts";
+} from "#features/statuses/db.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createAttendeeWithStatus } from "./held.ts";

@@ -1,7 +1,6 @@
 /** The customer record supplies the ids for the banner and the active tab. */
 
 import { attendeeActivityPart } from "#db/activity-log.ts";
-import { attendeeStatusesPart } from "#db/attendee-statuses.ts";
 import {
   attendeeCorePart,
   attendeeParentChildrenPart,
@@ -22,6 +21,7 @@ import {
   sealedLineAnswersPart,
 } from "#db/questions/attendee-answers/at-booking.ts";
 import { namedLineAnswersPart } from "#db/questions/attendee-answers/names.ts";
+import { attendeeStatusesPart } from "#features/statuses/db.ts";
 import { partition } from "#fp";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {

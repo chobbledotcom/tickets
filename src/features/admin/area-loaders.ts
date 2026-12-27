@@ -340,7 +340,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["entity-pages", "logistics", "settings", "users", "validation"],
   ),
   settingsStatuses: area(
-    () => import("#features/admin/settings/statuses.ts"),
+    () => import("#features/statuses/admin-routes.ts"),
     ["entity-pages", "settings", "statuses", "validation"],
   ),
   site: area(

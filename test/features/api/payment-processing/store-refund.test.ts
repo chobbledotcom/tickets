@@ -5,7 +5,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
-import { requirePublicStatusId } from "#db/attendee-statuses.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { execute, queryOne, withTransaction } from "#db/client.ts";
 import {
@@ -22,6 +21,7 @@ import {
   specForFailure,
   storeRefundedBooking,
 } from "#features/api/payment-processing/store-refund.ts";
+import { requirePublicStatusId } from "#features/statuses/db.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

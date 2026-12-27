@@ -1,16 +1,16 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import {
-  type AttendeeStatus,
-  attendeeStatuses,
-  attendeeStatusWrites,
-  getAttendeeStatus,
-} from "#db/attendee-statuses.ts";
 import { getDb, withTransaction } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
+import {
+  type AttendeeStatus,
+  attendeeStatuses,
+  attendeeStatusWrites,
+  getAttendeeStatus,
+} from "#features/statuses/db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createAttendeeWithStatus } from "./held.ts";
 

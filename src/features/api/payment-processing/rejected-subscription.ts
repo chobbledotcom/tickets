@@ -1,5 +1,4 @@
 import { bookingEventGroup } from "#accounting/mappers.ts";
-import { requirePublicStatusId } from "#db/attendee-statuses.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { queryOnePrimary } from "#db/client.ts";
 import {
@@ -35,6 +34,7 @@ import {
   datelessGhostBookings,
   storeClaimedPlaceholder,
 } from "#features/api/payment-processing/store-refund.ts";
+import { requirePublicStatusId } from "#features/statuses/db.ts";
 import {
   type PlaceholderRefund,
   placeholderRefund,

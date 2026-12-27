@@ -6,7 +6,6 @@
  * them, so neither imports the other.
  */
 
-import { attendeeStatusesPart } from "#db/attendee-statuses.ts";
 import {
   answeredListingsPart,
   type ExistingLine,
@@ -44,6 +43,7 @@ import { attendeeLogisticsPart } from "#features/admin/attendee-logistics.ts";
 import type { EditQuestions } from "#features/admin/attendee-questions.ts";
 import { bookingWarningsPart } from "#features/admin/booking-warnings.ts";
 import { refundWorkRemains } from "#features/admin/refunds/candidates.ts";
+import { attendeeStatusesPart } from "#features/statuses/db.ts";
 import { byId, fieldById, filter, requiredMapValue } from "#fp";
 import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
