@@ -45,6 +45,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { byId, compact, mapNotNullish, requiredMapValue } from "#fp";
 import type {
   Group,
+  GroupListing,
   GroupWithMembers,
   ItemImageColumns,
   ListingWithCount,
