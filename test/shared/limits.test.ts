@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 // The scan-operation retention limit registers from the delivery-ledger
 // module now; load it so the registry holds every entry.
-import { PRUNE_SCAN_OPERATIONS_RETENTION_DAYS } from "#db/processed-scan-operations.ts";
+import { PRUNE_SCAN_OPERATIONS_RETENTION_DAYS } from "#features/scanner/db.ts";
 import {
   formatBytes,
   formatLimitValue,

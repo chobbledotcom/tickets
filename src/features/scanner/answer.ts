@@ -1,6 +1,6 @@
 /** One scan's whole answer: the door's scope, the person the request names,
  * the decision, and the writes the answer performs. The routes in
- * `src/features/admin/scanner.ts` hand these their request bodies. The JSON
+ * `src/features/scanner/admin-routes.ts` hand these their request bodies. The JSON
  * the door reads lives in `scan-reply.ts`. A queued delivery's identity,
  * digest match, and ledger row live in `scan-delivery.ts`. */
 
@@ -16,7 +16,6 @@ import {
 import type { BrowsingAttendee } from "#db/attendees/queries.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { getRosterAttendeesByListingIds } from "#db/listings/attendees.ts";
-import { scanOperationGuard } from "#db/processed-scan-operations.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { jsonResponse } from "#features/response.ts";
 import {
@@ -30,13 +29,14 @@ import {
   getRequestPrivateKey,
   requireRequestPrivateKey,
 } from "#shared/session-private-key.ts";
+import { scanOperationGuard } from "./db.ts";
 import {
   decideScan,
   quantityAdmission,
   type ScanDecision,
   type ScanUnit,
   unitTickets,
-} from "./scan-decision.ts";
+} from "./decision.ts";
 import {
   attendeeById,
   attendeeByTokenHash,
@@ -45,7 +45,7 @@ import {
   type PersonLoader,
   type QueuedDelivery,
   queuedDelivery,
-} from "./scan-delivery.ts";
+} from "./delivery.ts";
 import {
   type AdmissionWrite,
   acknowledgedAnswer,
@@ -58,7 +58,7 @@ import {
   overAdmissionNoteText,
   scanBody,
   wrongListingResponse,
-} from "./scan-reply.ts";
+} from "./reply.ts";
 
 /** What one door's scan resolves against: the listings it admits, and its
  * group's stored choice between one listing per scan and all of them. */

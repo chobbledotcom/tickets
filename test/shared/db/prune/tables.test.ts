@@ -2,10 +2,10 @@ import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#db/processed-scan-operations.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { getAllSessions } from "#db/sessions.ts";
 import { settings } from "#db/settings.ts";
+import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#features/scanner/db.ts";
 import {
   MAINTENANCE_PRUNE_BATCH,
   PRUNE_CONTACTS_RETENTION_MS,

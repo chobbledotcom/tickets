@@ -5,10 +5,10 @@
  * The check-out select offers what it still holds admitted. */
 
 import { remainingTickets } from "#booking/remaining-tickets.ts";
+import { ticketCountText } from "#features/scanner/templates.tsx";
 import { t } from "#i18n";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { ticketCountText } from "#templates/admin/scanner.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";

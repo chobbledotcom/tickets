@@ -19,12 +19,12 @@ import { loadCatalogPair } from "#db/name-registry.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { csvResponse } from "#features/admin/actions.ts";
 import { loadAttendeeListDetails } from "#features/admin/attendee-warnings.ts";
+import { withPageData } from "#features/admin/page-route.ts";
+import type { AuthSession } from "#features/auth.ts";
 import {
   generateCalendarCsv,
   toCalendarAttendees,
-} from "#features/admin/calendar-csv.ts";
-import { withPageData } from "#features/admin/page-route.ts";
-import type { AuthSession } from "#features/auth.ts";
+} from "#features/calendar/csv.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
 import { htmlResponse } from "#features/response.ts";
 import type { TypedRouteHandler } from "#features/router.ts";

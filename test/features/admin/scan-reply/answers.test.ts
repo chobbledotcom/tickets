@@ -1,4 +1,4 @@
-/** The direct suite of src/features/admin/scan-reply.ts: the JSON answers
+/** The direct suite of src/features/scanner/reply.ts: the JSON answers
  * one scan sends. What a door reads when another door took its tickets
  * first, the delivery claims that make the answer name a tier and quantity
  * a prior send put in, the wrong-listing answer, and the over-admission
@@ -8,14 +8,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
-import { claimScanOperation } from "#db/processed-scan-operations.ts";
-import type { ScanDecision } from "#features/admin/scan-decision.ts";
+import { claimScanOperation } from "#features/scanner/db.ts";
+import type { ScanDecision } from "#features/scanner/decision.ts";
 import {
   admissionAnswer,
   listingNamesOf,
   overAdmissionNoteText,
   wrongListingResponse,
-} from "#features/admin/scan-reply.ts";
+} from "#features/scanner/reply.ts";
 import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testTokenEntry } from "#test-utils/factories.ts";

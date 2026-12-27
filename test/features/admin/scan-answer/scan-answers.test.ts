@@ -1,5 +1,5 @@
 /** Tests for the group scanner's answer edges, the direct suite beside the
- * routes it exercises in src/features/admin/scanner.ts:
+ * routes it exercises in src/features/scanner/admin-routes.ts:
  * POST /admin/groups/:id/scan - the same JSON check-in API over the group's
  * members
  *

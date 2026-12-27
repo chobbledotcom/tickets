@@ -5,7 +5,7 @@ import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
 import {
   deliveredScanOperation,
   scanOperationGuard,
-} from "#db/processed-scan-operations.ts";
+} from "#features/scanner/db.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";

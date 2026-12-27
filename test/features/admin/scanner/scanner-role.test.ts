@@ -1,5 +1,5 @@
 /** The scanner class's whole surface, the direct suite beside the routes it
- * exercises in src/features/admin/scanner.ts: the doors list a scanner login
+ * exercises in src/features/scanner/admin-routes.ts: the doors list a scanner login
  * lands on, the two door pages, the door scan API, and every refusal around
  * them.
  *

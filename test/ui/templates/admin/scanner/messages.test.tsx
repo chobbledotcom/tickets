@@ -2,13 +2,13 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { adminScannerPage } from "#features/scanner/templates.tsx";
 import { t } from "#i18n";
 import {
   SCANNER_WORDS,
   type ScannerWords,
   ScannerWordsSchema,
 } from "#shared/scanner-words.ts";
-import { adminScannerPage } from "#templates/admin/scanner.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

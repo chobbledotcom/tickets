@@ -1,9 +1,9 @@
-import type { AgentFilter } from "#features/logistics/filter.ts";
-import type { AvailabilityRow } from "#templates/admin/availability-checker.tsx";
 import {
   adminCalendarPage,
   type CalendarAttendeeRow,
-} from "#templates/admin/calendar.tsx";
+} from "#features/calendar/templates.tsx";
+import type { AgentFilter } from "#features/logistics/filter.ts";
+import type { AvailabilityRow } from "#templates/admin/availability-checker.tsx";
 import type { DatePickerDate } from "#templates/date-picker.tsx";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { shownLineBookings } from "#test-utils/attendees/pair-bookings.ts";

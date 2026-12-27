@@ -22,8 +22,8 @@ import { listingDetails } from "#shared/listing-details.ts";
 import { appleMapsUrl, googleMapsUrl } from "#shared/maps.ts";
 import { formatDatetimeShortInTz } from "#shared/timezone.ts";
 import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
-import type { CalendarAttendeeRow } from "#templates/admin/calendar.tsx";
 import type { Attendee } from "#types";
+import type { CalendarAttendeeRow } from "./templates.tsx";
 
 /** Attendee with associated listing info for calendar CSV. */
 export type CalendarAttendee = Omit<CalendarAttendeeRow, "listingId">;

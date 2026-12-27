@@ -35,11 +35,6 @@ import {
   getMonthFilter,
   listingsAndPrivateKey,
 } from "#features/admin/actions.ts";
-import {
-  type CalendarLogisticsCsv,
-  generateCalendarCsv,
-  toCalendarAttendees,
-} from "#features/admin/calendar-csv.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import { logisticsAgentsPart } from "#features/logistics/agents-db.ts";
@@ -77,10 +72,6 @@ import { idSet } from "#shared/fp-records.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import type { AvailabilityRow } from "#templates/admin/availability-checker.tsx";
-import {
-  adminCalendarPage,
-  type CalendarAttendeeRow,
-} from "#templates/admin/calendar.tsx";
 import type { DatePickerDate } from "#templates/date-picker.tsx";
 import {
   type Attendee,
@@ -88,6 +79,12 @@ import {
   type ListingWithCount,
   type LogisticsAgent,
 } from "#types";
+import {
+  type CalendarLogisticsCsv,
+  generateCalendarCsv,
+  toCalendarAttendees,
+} from "./csv.ts";
+import { adminCalendarPage, type CalendarAttendeeRow } from "./templates.tsx";
 
 /** The date picker and the selected day use the same set of fixed listings. */
 const standardByDate = (listings: ListingWithCount[]) =>

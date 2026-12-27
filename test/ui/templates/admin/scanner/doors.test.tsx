@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { adminScannerDoorsPage } from "#features/scanner/templates.tsx";
 import { t } from "#i18n";
-import { adminScannerDoorsPage } from "#templates/admin/scanner.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

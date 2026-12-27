@@ -184,10 +184,10 @@ src/features/checkin.ts::doorSafeEntries.attendee.address~0l1hej5  → "mutated"
 src/features/checkin.ts::doorSafeEntries.attendee.email~12hbckl  → "mutated" audited:0opaomw # same: email is absent from DOOR_SAFE_COLUMNS, so the blanked value is unobservable
 src/features/checkin.ts::doorSafeEntries.attendee.phone~0opqph9  → "mutated" audited:0opaomw # same: phone is absent from DOOR_SAFE_COLUMNS, so the blanked value is unobservable
 src/features/checkin.ts::doorSafeEntries.attendee.special_instructions~169zrbe  → "mutated" audited:0opaomw # same: special instructions are absent from DOOR_SAFE_COLUMNS, so the blanked value is unobservable
-src/features/admin/scan-answer.ts::listingScope.checkInEveryListing~0fgw13m  false → true audited:1rb0zgh # With one listing, the first listing is the entire set. The warning needs more than one listing.
-src/features/admin/scan-answer.ts::personLoader.token~15m14rg  ?? → || audited:1rb0zgh # The token lookup gives an AttendeeWithBookings object or undefined. Only undefined selects the fallback.
-src/features/admin/scan-answer.ts::personLoader.attendee_id~0idmeoo  ?? → || audited:1rb0zgh # The id lookup gives an AttendeeWithBookings object or undefined. Only undefined selects the fallback.
-src/features/admin/scan-decision.ts::decideScan.share~1r19kyt  ?? → || audited:0wj9zfs # count reaches decideScan only through isAdmitCount, a positive safe integer or undefined; the falsy 0 never occurs, so ?? and || agree
+src/features/scanner/answer.ts::listingScope.checkInEveryListing~0fgw13m  false → true audited:1bxw37b # With one listing, the first listing is the entire set. The warning needs more than one listing.
+src/features/scanner/answer.ts::personLoader.token~15m14rg  ?? → || audited:1bxw37b # The token lookup gives an AttendeeWithBookings object or undefined. Only undefined selects the fallback.
+src/features/scanner/answer.ts::personLoader.attendee_id~0idmeoo  ?? → || audited:1bxw37b # The id lookup gives an AttendeeWithBookings object or undefined. Only undefined selects the fallback.
+src/features/scanner/decision.ts::decideScan.share~1r19kyt  ?? → || audited:09rhsoe # count reaches decideScan only through isAdmitCount, a positive safe integer or undefined; the falsy 0 never occurs, so ?? and || agree
 src/features/admin/auth.ts::handleAdminLogin.completeLogin~11fciup  ?? → || audited:15ieal3 # returnPath answers null or a target whose decoded path starts with "/admin/", and that prefix makes every target truthy
 
 # Contact history editor (features/admin/contact-history.ts): the counter
