@@ -3,7 +3,7 @@
 /// <reference lib="dom.iterable" />
 /** Block submission of the public ticket form when no tickets are selected.
  *
- * Mirrors the server-side check in processSubmission so users get immediate
+ * Mirrors the server-side check in prepareOrder so users get immediate
  * feedback instead of a redirect that loses their typed contact details.
  *
  * Fails open: if anything unexpected happens the form is allowed through and
@@ -11,7 +11,11 @@
 import { sumOf } from "#fp";
 import { stateCell } from "#shared/fp-cells.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
-import { enhanceAll, textElement } from "#src/ui/client/dom.ts";
+import {
+  enhanceAll,
+  requiredAttribute,
+  textElement,
+} from "#src/ui/client/dom.ts";
 
 type QuantityInput = HTMLSelectElement | HTMLInputElement;
 
@@ -23,12 +27,11 @@ const selectedTicketQuantity = sumOf(
   (input: QuantityInput) => parsePositiveInt(input.value) ?? 0,
 );
 
-const buildErrorBanner = (form: HTMLFormElement): HTMLDivElement => {
-  const errorEl = textElement(
-    "div",
-    "Please select at least one ticket",
-    "error",
-  );
+const buildErrorBanner = (
+  form: HTMLFormElement,
+  message: string,
+): HTMLDivElement => {
+  const errorEl = textElement("div", message, "error");
   errorEl.setAttribute("role", "alert");
   form.insertBefore(errorEl, form.firstChild);
   return errorEl;
@@ -44,12 +47,13 @@ export const initTicketQuantityRequired = enhanceAll<HTMLFormElement>(
     ].filter((input) => TICKET_QUANTITY_NAME.test(input.name));
     if (qtyInputs.length === 0) return;
 
+    const message = requiredAttribute(form, "data-quantity-error");
     const errorEl = stateCell<HTMLDivElement | null>(null);
 
     const ensureBanner = (): HTMLDivElement => {
       const current = errorEl.get();
       if (current !== null) return current;
-      const created = buildErrorBanner(form);
+      const created = buildErrorBanner(form, message);
       errorEl.write(created);
       return created;
     };

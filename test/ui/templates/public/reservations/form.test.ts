@@ -369,6 +369,7 @@ describe("ticketPage — fields & form", () => {
       'action="/ticket/ab12c+cd34e"',
       'method="POST"',
       "data-ticket-order",
+      'data-quantity-error="Please select at least one ticket"',
       '<fieldset class="ticket-listings"><legend>Select items</legend>',
       'formaction="/calculate/ab12c+cd34e"',
     ]);

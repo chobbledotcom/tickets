@@ -118,7 +118,7 @@ describeWithEnv(
         await expectHtmlResponse(
           response,
           200,
-          "Please select at least one ticket",
+          ">Please select at least one ticket<",
         );
       });
 

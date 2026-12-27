@@ -23,6 +23,7 @@
   "public.ticket.date_duration_hint": "each item reserves {durationDays, plural, one {# day} other {# days}}",
   "public.ticket.no_booking_lengths": "No lengths are currently available.",
   "public.ticket.number_of_days": "Number of days",
+  "public.ticket.select_one": "Please select at least one ticket",
   "public.ticket.select_placeholder": "— Select —",
   "public.ticket.day_option": "{count, plural, one {# day} other {# days}}",
   "public.ticket.month_option": "{count, plural, one {# month} other {# months}}",

@@ -218,7 +218,11 @@ export const TicketPageForm = ({
     ? { name: prefill.name }
     : {};
   return (
-    <CsrfForm action={actionUrl} data-ticket-order>
+    <CsrfForm
+      action={actionUrl}
+      data-quantity-error={t("public.ticket.select_one")}
+      data-ticket-order
+    >
       {cartConflicts?.map((conflict) => (
         <ErrorNote>{conflict}</ErrorNote>
       ))}
