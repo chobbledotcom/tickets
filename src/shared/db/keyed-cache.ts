@@ -19,8 +19,6 @@ import { requestCache } from "#shared/request-cache.ts";
 /** Reads over a keyed entity cache. */
 export type KeyedCache<T> = CacheReadPolicy & {
   getAll: () => Promise<T[]>;
-  /** A fresh snapshot comes from this request, not the shared cache. */
-  snapshot: () => { rows: Promise<T[]>; fresh: boolean };
   getById: (id: number) => Promise<T | null>;
   getByIds: (ids: number[]) => Promise<(T | null)[]>;
   getByKey: (key: string) => Promise<T | null>;
@@ -101,14 +99,13 @@ const keyedRows = <T>(
   };
 
   const pageRows = page ? requestCache(loadFull) : null;
-  const snapshot = () => {
+  const getAll = () => {
     const full = getFull();
     if (full && now() - full.loadedAt < ttlMs) {
-      return { fresh: pageRows !== null, rows: Promise.resolve(full.ordered) };
+      return Promise.resolve(full.ordered);
     }
-    return { fresh: true, rows: pageRows ? pageRows.getAll() : loadFull() };
+    return pageRows ? pageRows.getAll() : loadFull();
   };
-  const getAll = () => snapshot().rows;
 
   const resolveMany = async <Key>(
     keys: Key[],
@@ -156,7 +153,6 @@ const keyedRows = <T>(
     peekByKey: (key: string) => byKey.get(key),
     prime: (ordered) => rememberAll(generation.current(), ordered),
     size: () => byId.size(),
-    snapshot,
   };
 };
 
@@ -187,6 +183,5 @@ export const createKeyedCache = <T>(
     peekByKey: (key: string) => rows.current().peekByKey(key),
     prime: (ordered) => rows.current().prime(ordered),
     size: () => rows.current().size(),
-    snapshot: () => rows.current().snapshot(),
   };
 };

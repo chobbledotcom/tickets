@@ -161,7 +161,6 @@ export const soldOutPackageIds = (
   );
 
 export type CatalogSelection = {
-  candidates: Group[];
   ids: number[];
   known: ListingWithCount[];
   packages: Group[];
@@ -175,7 +174,6 @@ export const catalogSelection = (rows: CatalogRows): CatalogSelection => {
       ? distinctListings([...allMembers(rows.groups), ...rows.listings])
       : rows.active;
   return {
-    candidates,
     ids: known.map((row) => row.id),
     known,
     packages,

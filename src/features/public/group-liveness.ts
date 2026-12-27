@@ -200,9 +200,7 @@ const directory = async <T>(
       {
         details,
         prices: prices ? knownPart(prices) : packagePrices(groupsOf(packages)),
-        remaining: packages.length
-          ? datelessGroupRemainingForListingsPart(packageIds)
-          : knownPart<ReadonlyMap<number, number>>(new Map()),
+        remaining: datelessGroupRemainingForListingsPart(packageIds),
       },
       (values) => values,
     ),
