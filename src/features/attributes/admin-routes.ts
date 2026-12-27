@@ -1,16 +1,3 @@
-import { getAttributeUse } from "#db/attribute-use.ts";
-import { kindsOfferedBy } from "#db/attributes/target.ts";
-import {
-  type AttributeOption,
-  type AttributeWithOptions,
-  attributeOptionsOrder,
-  attributesOrder,
-  deleteAttributeOption,
-  getAttributeIdsOrdered,
-  getAttributeWithOptions,
-  listingAttributeOptions,
-  splitOptionIds,
-} from "#db/attributes.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { createListingChoicePost } from "#features/admin/listing-choice-post.ts";
@@ -26,30 +13,37 @@ import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
-import { attributeRecord } from "#shared/records/attributes.ts";
 import { formFieldsInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   defineRecordPages,
   formFields,
 } from "#templates/admin/resource-pages.tsx";
+import type { AdminSession } from "#types";
+import {
+  type AttributeOption,
+  type AttributeWithOptions,
+  attributeOptionsOrder,
+  attributesOrder,
+  deleteAttributeOption,
+  getAttributeIdsOrdered,
+  getAttributeWithOptions,
+  listingAttributeOptions,
+  splitOptionIds,
+} from "./db.ts";
+import { ATTRIBUTE_FIELDS } from "./fields.ts";
+import { attributeOptionForm, getAttributeForm } from "./form.ts";
+import { attributeUsageGroups, optionUsageCounts } from "./page-data.ts";
+import { attributeRecord } from "./record.ts";
+import { kindsOfferedBy } from "./target.ts";
 import {
   adminAttributeDeletePage,
   adminAttributeOptionDeletePage,
   adminAttributeOptionEditPage,
   adminAttributePage,
   adminAttributesPage,
-} from "#templates/admin/settings/attributes.tsx";
-import {
-  attributeOptionForm,
-  getAttributeForm,
-} from "#templates/fields/attribute.ts";
-import type { AdminSession } from "#types";
-import {
-  attributeUsageGroups,
-  optionUsageCounts,
-} from "./attribute-page-data.ts";
+} from "./templates.tsx";
+import { getAttributeUse } from "./use.ts";
 
 const pages = recordPages(attributeRecord, {
   form: getAttributeForm(),

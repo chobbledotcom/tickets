@@ -1,7 +1,7 @@
 // effects: pure
 /** One public category page: its description above its listing cards. */
 
-import type { ListingAttributesById } from "#db/attributes.ts";
+import type { ListingAttributesById } from "#features/attributes/db.ts";
 import type { Category, Group, ItemImageColumns } from "#types";
 import { type CatalogCardItem, homepagePage } from "./homepage.tsx";
 import type { ChildCardState, DailyDateFilter } from "./listing-cards.tsx";

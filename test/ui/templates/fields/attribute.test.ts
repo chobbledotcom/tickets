@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   attributeOptionForm,
   getAttributeForm,
-} from "#templates/fields/attribute.ts";
+} from "#features/attributes/form.ts";
 
 describe("attribute editor forms", () => {
   it("the name form asks for an attribute name", () => {

@@ -1,11 +1,11 @@
-import type { AttributeScope } from "#db/attributes/target.ts";
+import { records } from "#db/record-table.ts";
 import {
   type AttributeOption,
   type AttributeWithOptions,
   attributesOrder,
   listingAttributeOptions,
-} from "#db/attributes.ts";
-import { records } from "#db/record-table.ts";
+} from "#features/attributes/db.ts";
+import type { AttributeScope } from "#features/attributes/target.ts";
 
 export const createTestAttribute = async (
   name = "Test attribute",

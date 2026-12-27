@@ -6,11 +6,11 @@
  * This module is pure — the route handlers fetch, these functions compute.
  */
 
-import type { AttributeKindUse } from "#db/attribute-use.ts";
-import type { AttributeTargetKind } from "#db/attributes/target.ts";
-import type { AttributeOption } from "#db/attributes.ts";
 import type { ListingOption } from "#db/listings/catalog.ts";
 import { flatMap, groupToMap, sumOf } from "#fp";
+import type { AttributeOption } from "./db.ts";
+import type { AttributeTargetKind } from "./target.ts";
+import type { AttributeKindUse } from "./use.ts";
 
 /** One record that has at least one of an attribute's options set. */
 export type AttributeUseRow = ListingOption & {

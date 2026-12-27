@@ -2,15 +2,12 @@
 /** The attribute fields: the stored row, the write input, the API bodies, the
  *  JSON body read, and the form derive from this one list. */
 
-import {
-  AttributeScopeSchema,
-  DEFAULT_ATTRIBUTE_SCOPE,
-} from "#db/attributes/target.ts";
 import type { FieldsInput, FormField } from "#shared/rest/field-specs.ts";
 import {
   keyedLabel,
   picklistOptions,
 } from "#templates/fields/picklist-options.ts";
+import { AttributeScopeSchema, DEFAULT_ATTRIBUTE_SCOPE } from "./target.ts";
 
 export const ATTRIBUTE_FIELDS = [
   {

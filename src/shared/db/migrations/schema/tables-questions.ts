@@ -1,11 +1,6 @@
 // effects: pure
 /** Form tables: questions, answers, attributes, built sites, notes. */
 
-import {
-  ATTRIBUTE_SCOPES,
-  ATTRIBUTE_TARGET_KINDS,
-  DEFAULT_ATTRIBUTE_SCOPE,
-} from "#db/attributes/target.ts";
 import { UPDATE_TIERS } from "#db/built-sites/types.ts";
 import { NOTE_ENTITIES } from "#db/notes/target.ts";
 import { SYSTEM_NOTE_TYPES } from "#db/notes/types.ts";
@@ -15,6 +10,11 @@ import {
   QUESTION_DISPLAY_TYPES,
 } from "#db/question-types.ts";
 import { sql } from "#db/sql.ts";
+import {
+  ATTRIBUTE_SCOPES,
+  ATTRIBUTE_TARGET_KINDS,
+  DEFAULT_ATTRIBUTE_SCOPE,
+} from "#features/attributes/target.ts";
 import { attendeeIdColumn, sortOrderColumn } from "./columns.ts";
 import {
   checked,

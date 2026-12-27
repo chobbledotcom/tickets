@@ -8,7 +8,7 @@ import {
   DEFAULT_ATTRIBUTE_SCOPE,
   kindsOfferedBy,
   scopesOffering,
-} from "#db/attributes/target.ts";
+} from "#features/attributes/target.ts";
 
 describe("attribute targets", () => {
   it("names the kinds of record that can select an option", () => {

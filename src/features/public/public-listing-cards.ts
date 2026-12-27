@@ -6,14 +6,14 @@
 
 import type { GroupCapacityInfo } from "#booking/package-cap.ts";
 import type { CapacitySnapshot } from "#db/attendees/capacity/snapshot.ts";
-import {
-  type ListingAttributesById,
-  listingAttributes,
-} from "#db/attributes.ts";
 import { combinePageParts } from "#db/fill-together.ts";
 import { activeListingIdsQuery } from "#db/listing-ids.ts";
 import type { IdFilter } from "#db/select/expression.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import {
+  type ListingAttributesById,
+  listingAttributes,
+} from "#features/attributes/db.ts";
 import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import { identity, partition } from "#fp";
 import {

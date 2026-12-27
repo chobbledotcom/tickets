@@ -1,11 +1,5 @@
 // effects: pure
 
-import type { AttributeTargetKind } from "#db/attributes/target.ts";
-import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
-import type {
-  AttributeUsageGroup,
-  AttributeUseRow,
-} from "#features/admin/settings/attribute-page-data.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
@@ -42,11 +36,11 @@ import {
 } from "#templates/components/reorder-list.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import {
-  attributeOptionForm,
-  getAttributeForm,
-} from "#templates/fields/attribute.ts";
 import type { AdminSession } from "#types";
+import type { AttributeOption, AttributeWithOptions } from "./db.ts";
+import { attributeOptionForm, getAttributeForm } from "./form.ts";
+import type { AttributeUsageGroup, AttributeUseRow } from "./page-data.ts";
+import type { AttributeTargetKind } from "./target.ts";
 
 /** An attribute's name on one line: the name its pages show. */
 const attributeName: (attribute: AttributeWithOptions) => string =

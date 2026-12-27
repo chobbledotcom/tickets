@@ -6,7 +6,6 @@
 
 import * as v from "valibot";
 import { logActivity } from "#db/activity-log.ts";
-import { ATTRIBUTE_OPTION_LINKS } from "#db/attributes.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -24,6 +23,7 @@ import {
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { resolveWarehouseScan } from "#db/stock/scan.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
+import { ATTRIBUTE_OPTION_LINKS } from "#features/attributes/db.ts";
 import { type AuthSession, withAuth } from "#features/auth.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn } from "#features/router.ts";

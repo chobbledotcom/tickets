@@ -3,12 +3,12 @@
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
-import { mapNotNullish, unique } from "#fp";
 import {
   ATTRIBUTE_PREFIX,
   attributeIdFromKey,
   type SelectedAttributeFilters,
-} from "#shared/attribute-filter.ts";
+} from "#features/attributes/filter.ts";
+import { mapNotNullish, unique } from "#fp";
 import {
   codedAs,
   oneOfRule,

@@ -19,7 +19,7 @@ import {
 import type {
   AttributeWithOptions,
   ListingAttributesById,
-} from "#db/attributes.ts";
+} from "#features/attributes/db.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { renderMarkdown } from "#shared/markdown.ts";

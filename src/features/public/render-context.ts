@@ -4,13 +4,13 @@
  */
 
 import { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
-import { listingAttributes } from "#db/attributes.ts";
 import { pageRows, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
 import { imageColumns } from "#db/images.ts";
 import { bookingFieldsPart } from "#db/modifier-resolve.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { listingAttributes } from "#features/attributes/db.ts";
 import {
   activeHolidaysPart,
   getActiveHolidays,

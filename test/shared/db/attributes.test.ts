@@ -6,15 +6,15 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { queryAll, withTransaction } from "#db/client.ts";
+import { sql } from "#db/sql.ts";
 import {
   ATTRIBUTE_OPTION_LINKS,
   deleteAttribute,
   getSelectedAttributesForTargets,
   listingAttributeOptions,
   splitOptionIds,
-} from "#db/attributes.ts";
-import { queryAll, withTransaction } from "#db/client.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/attributes/db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestAttribute,

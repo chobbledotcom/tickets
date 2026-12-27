@@ -8,7 +8,6 @@
  */
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { listingAttributeOptions } from "#db/attributes.ts";
 import { categoryListingLinks } from "#db/categories.ts";
 import { readPage, readPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -16,7 +15,6 @@ import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { attributeApiRoutes } from "#features/admin/api-attributes.ts";
 import { categoryApiRoutes } from "#features/admin/api-categories.ts";
 import { externalSourceApiRoutes } from "#features/admin/api-external-sources.ts";
 import { groupApiRoutes } from "#features/admin/api-groups.ts";
@@ -27,6 +25,8 @@ import { settingsApiRoutes } from "#features/admin/api-settings.ts";
 import { sitePageApiRoutes } from "#features/admin/api-site-pages.ts";
 import { warehouseApiRoutes } from "#features/admin/api-stock.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
+import { attributeApiRoutes } from "#features/attributes/api.ts";
+import { listingAttributeOptions } from "#features/attributes/db.ts";
 import { withAuth } from "#features/auth.ts";
 import { holidayApiRoutes } from "#features/holidays/api.ts";
 import { redirectApiRoutes } from "#features/redirects/api.ts";

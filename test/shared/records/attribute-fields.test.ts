@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
+import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
 
 describe("the attribute fields", () => {
   it("hold the name field, labelled for its length refusal, and the scope choice", () => {

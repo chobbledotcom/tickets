@@ -7,16 +7,16 @@ import type {
   LinkOptionChoice,
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
-import { compact } from "#fp";
-import { t } from "#i18n";
-import type { Child } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
 import {
   type AttributeFilterGroup,
   attributeFilterParam,
   selectedAttributeWords,
   toggleAttributeFilter,
-} from "#shared/attribute-filter.ts";
+} from "#features/attributes/filter.ts";
+import { compact } from "#fp";
+import { t } from "#i18n";
+import type { Child } from "#jsx/jsx-runtime.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import { pageFaultText, paramLabel } from "#shared/param-faults.ts";
 import {
   STOCK_FILTER_WORDS,

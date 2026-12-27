@@ -1,12 +1,12 @@
 // effects: pure
-import type { ListingAttributesById } from "#db/attributes.ts";
-import { compact } from "#fp";
+import type { ListingAttributesById } from "#features/attributes/db.ts";
 import {
   type AttributeFilterGroup,
   attributeFilterParams,
   type SelectedAttributeFilters,
   toggleAttributeFilter,
-} from "#shared/attribute-filter.ts";
+} from "#features/attributes/filter.ts";
+import { compact } from "#fp";
 import type { ListingFilter } from "#shared/listing-filter.ts";
 
 export type ListingAttributeFilterView = {

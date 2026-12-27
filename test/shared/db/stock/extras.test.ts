@@ -2,7 +2,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { ATTRIBUTE_OPTION_LINKS } from "#db/attributes.ts";
 import { chooseItemImages } from "#db/image-selection.ts";
 import { getImagesForItem, insertImageRecord } from "#db/images.ts";
 import { createOwnerNote, getNoteRows } from "#db/notes/queries.ts";
@@ -18,6 +17,7 @@ import {
   stockLocationWrites,
   transitionStockLocation,
 } from "#db/stock/locations.ts";
+import { ATTRIBUTE_OPTION_LINKS } from "#features/attributes/db.ts";
 import { sortStrings } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";

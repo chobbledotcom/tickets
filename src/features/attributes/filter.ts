@@ -1,12 +1,12 @@
 // effects: pure
 import * as v from "valibot";
-import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
 import { byId, filter, flatMap, map, mapNotNullish, pipe } from "#fp";
 import { t } from "#i18n";
 import type { FilterBarOption } from "#shared/filter-bar.ts";
 import { mapGroupedRows } from "#shared/fp-records.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
+import type { AttributeOption, AttributeWithOptions } from "./db.ts";
 
 type SortableById = {
   id: number;

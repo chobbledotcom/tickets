@@ -3,11 +3,11 @@
  *  in-memory filter. `filter-parse.ts` reads the state from a query string. */
 
 import * as v from "valibot";
-import { identity } from "#fp";
 import {
   attributeFilterParams,
   type SelectedAttributeFilters,
-} from "#shared/attribute-filter.ts";
+} from "#features/attributes/filter.ts";
+import { identity } from "#fp";
 import { filterParams, type ParamWriter } from "#shared/filter-href.ts";
 import type { StockMeasureItem } from "#shared/stock/calculators.ts";
 import {

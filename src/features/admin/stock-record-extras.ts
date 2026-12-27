@@ -3,10 +3,11 @@
  * and stock locations. One factory wires both records identically.
  */
 
-import { attributeChoicesPart } from "#db/attributes.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
 import { destinationRoutes } from "#features/admin/route-tables.ts";
+import { attributeChoicesPart } from "#features/attributes/db.ts";
+import { RecordAttributesPanel } from "#features/attributes/templates.tsx";
 import { STAFF_FORM, STAFF_MULTIPART } from "#features/auth.ts";
 import { createIdEntityHandler, type EntityLoader } from "#features/entity.ts";
 import { redirect } from "#features/response.ts";
@@ -19,7 +20,6 @@ import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { parseIdList } from "#shared/validation/params.ts";
 import { ItemImagesPanel } from "#templates/admin/images.tsx";
-import { RecordAttributesPanel } from "#templates/admin/settings/attributes.tsx";
 import { StockLabelPanel } from "#templates/admin/stock/labels.tsx";
 import { isOwnerRole } from "#types";
 import { imagePanelRoutes, itemImagesPart } from "./item-images.ts";
