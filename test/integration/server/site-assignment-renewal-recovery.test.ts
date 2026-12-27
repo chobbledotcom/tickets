@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
+import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { nowIso } from "#shared/now.ts";
@@ -39,7 +39,7 @@ describeWithEnv(
     const runFailedFirstPush = async (
       firstRun: () => Promise<void>,
       siteName: string,
-    ): Promise<import("#db/built-sites/types.ts").BuiltSite> => {
+    ): Promise<import("#features/built-sites/types.ts").BuiltSite> => {
       suite.secretStub.restore();
       using _failStub = failingRenewalUrlPush();
       await firstRun();
@@ -59,8 +59,8 @@ describeWithEnv(
       resend: () => Promise<void>,
       siteName: string,
     ): Promise<{
-      afterFirst: import("#db/built-sites/types.ts").BuiltSite;
-      afterResend: import("#db/built-sites/types.ts").BuiltSite;
+      afterFirst: import("#features/built-sites/types.ts").BuiltSite;
+      afterResend: import("#features/built-sites/types.ts").BuiltSite;
     }> => {
       const afterFirst = await runFailedFirstPush(firstRun, siteName);
       expect(afterFirst.assignedAttendeeId).not.toBeNull();

@@ -4,7 +4,7 @@
  * the host holds what it takes to reach a site on it.
  */
 
-import type { HostingProvider } from "#db/built-sites/types.ts";
+import type { HostingProvider } from "#features/built-sites/types.ts";
 import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
 import { denoHostingProvider } from "#shared/deno-deploy-api.ts";
 import { getEnv } from "#shared/env.ts";

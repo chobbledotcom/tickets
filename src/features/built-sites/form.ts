@@ -2,13 +2,13 @@
  * by its route id, and answers 404 when the site is gone. Then it runs the form
  * policy that the route declares, CSRF check included. */
 
-import type { BuiltSite } from "#db/built-sites/types.ts";
-import { findBuiltSiteByIdPrimary } from "#db/built-sites.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { createIdEntityHandler, type IdParam } from "#features/entity.ts";
 import { formGuardAt } from "#features/route-gates.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import { findBuiltSiteByIdPrimary } from "./db.ts";
+import type { BuiltSite } from "./types.ts";
 
 /** What a gated built-site form POST hands its handler: the loaded site, the
  * session, the parsed form, the request, and the route params. */

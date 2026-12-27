@@ -10,8 +10,11 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
-import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
+import { takePooledSiteForBuyer } from "#features/built-sites/claims.ts";
+import {
+  getAssignableBuiltSites,
+  insertBuiltSite,
+} from "#features/built-sites/db.ts";
 import { t } from "#i18n";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
@@ -53,7 +56,7 @@ const expectResendLeavesSiteUnclaimed = async (
 ) => {
   await resend(attendeeId, name);
   expect(await registeredEntries()).toBe(notifiedLines);
-  const { builtSites } = await import("#db/built-sites.ts");
+  const { builtSites } = await import("#features/built-sites/db.ts");
   const sites = await builtSites.getAll();
   expect(
     sites.find((site) => site.name === siteName)!.assignedAttendeeId,
@@ -152,7 +155,7 @@ describeWithEnv(
 
       // Both rows notified, and the plan row's site is now assigned.
       expect((await registeredEntries()) - before).toBe(2);
-      const { builtSites } = await import("#db/built-sites.ts");
+      const { builtSites } = await import("#features/built-sites/db.ts");
       const sites = await builtSites.getAll();
       expect(
         sites.find((s) => s.name === "For The Plan")!.assignedAttendeeId,

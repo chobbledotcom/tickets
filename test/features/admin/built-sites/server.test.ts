@@ -1,8 +1,11 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { BuiltSite, BuiltSiteFormInput } from "#db/built-sites/types.ts";
-import { findBuiltSiteById } from "#db/built-sites.ts";
+import { findBuiltSiteById } from "#features/built-sites/db.ts";
+import type {
+  BuiltSite,
+  BuiltSiteFormInput,
+} from "#features/built-sites/types.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectActivityLogShows,
@@ -73,7 +76,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
         siteUrl: "https://taken.b-cdn.net",
       });
       const { takePooledSiteForBuyer } = await import(
-        "#db/built-sites/claims.ts"
+        "#features/built-sites/claims.ts"
       );
       await takePooledSiteForBuyer([site], 42, [7], 7);
 

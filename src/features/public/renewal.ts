@@ -8,8 +8,8 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import { datelessGroupRemainingForListingsPart } from "#db/attendees/capacity/groups.ts";
-import { getBuiltSiteByRenewalTokenIndex } from "#db/built-sites.ts";
 import { readWithListingLinks } from "#db/listing-parents.ts";
+import { getBuiltSiteByRenewalTokenIndex } from "#features/built-sites/db.ts";
 import { notFoundResponse, publicPageResponse } from "#features/response.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { listingDateToCalendarDate } from "#shared/dates.ts";

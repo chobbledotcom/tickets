@@ -6,7 +6,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
-import { findBuiltSiteByIdPrimary, updateBuiltSite } from "#db/built-sites.ts";
+import {
+  findBuiltSiteByIdPrimary,
+  updateBuiltSite,
+} from "#features/built-sites/db.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { DATABASE_KEY_PAUSE_SECONDS } from "#shared/database-key-rotation.ts";

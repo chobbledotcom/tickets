@@ -1,8 +1,6 @@
 /** The database key option on a built site: the two steps that replace the
  * site's key, and the timer page between them. */
 
-import type { BuiltSite } from "#db/built-sites/types.ts";
-import { findBuiltSiteByIdPrimary } from "#db/built-sites.ts";
 import { createIdEntityHandler } from "#features/entity.ts";
 import { htmlResponse, redirectResponse } from "#features/response.ts";
 import { pageGuardAt } from "#features/route-gates.ts";
@@ -15,9 +13,11 @@ import {
   startDatabaseKeyRotation,
 } from "#shared/database-key-rotation.ts";
 import { isUpdateInProgress } from "#shared/read-only-mode.ts";
-import { DatabaseKeyRotationPage } from "#templates/admin/built-sites/database-key.tsx";
-import { builtSiteFormPost } from "./built-site-form.ts";
-import { answerLoggedTab, refuseTab } from "./built-site-tab.ts";
+import { DatabaseKeyRotationPage } from "./database-key-template.tsx";
+import { findBuiltSiteByIdPrimary } from "./db.ts";
+import { builtSiteFormPost } from "./form.ts";
+import { answerLoggedTab, refuseTab } from "./tab.ts";
+import type { BuiltSite } from "./types.ts";
 
 const ROTATION_PATTERN = "/admin/built-sites/:id/rotate-database-key";
 

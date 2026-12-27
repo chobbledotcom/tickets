@@ -89,7 +89,7 @@ describeWithEnv(
       });
 
       const { insertBuiltSite, builtSites } = await import(
-        "#db/built-sites.ts"
+        "#features/built-sites/db.ts"
       );
       const { provisionTestBuiltSite } = await import(
         "#test-utils/db-helpers/built-sites.ts"
@@ -208,7 +208,7 @@ describeWithEnv(
       const { addMonthsIso } = await import("#shared/dates.ts");
       const { getAllListings } = await import("#db/listings/records.ts");
       const { insertBuiltSite, builtSites } = await import(
-        "#db/built-sites.ts"
+        "#features/built-sites/db.ts"
       );
       const { provisionTestBuiltSite } = await import(
         "#test-utils/db-helpers/built-sites.ts"

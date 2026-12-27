@@ -11,7 +11,7 @@ import {
   insertBuiltSite,
   requireBuiltSiteByIdPrimary,
   updateBuiltSite,
-} from "#db/built-sites.ts";
+} from "#features/built-sites/db.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import {

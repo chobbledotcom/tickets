@@ -11,7 +11,7 @@
  * fresh key orphans the site's existing encrypted data.
  */
 
-import type { BuiltSite } from "#db/built-sites/types.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import {

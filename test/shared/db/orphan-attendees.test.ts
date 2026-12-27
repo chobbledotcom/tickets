@@ -9,8 +9,6 @@
 import { assertExists } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
-import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
 import { execute, getDb, queryOne, requireOne } from "#db/client.ts";
 import { createSystemNote, getNoteRows } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
@@ -22,6 +20,11 @@ import {
 import { tables } from "#db/select/tables.ts";
 import { sql, sqlName } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
+import { takePooledSiteForBuyer } from "#features/built-sites/claims.ts";
+import {
+  getAssignableBuiltSites,
+  insertBuiltSite,
+} from "#features/built-sites/db.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { insertCheckoutStage } from "#test-utils/checkout-stages.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

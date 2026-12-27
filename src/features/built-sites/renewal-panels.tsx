@@ -1,4 +1,3 @@
-import type { BuiltSite } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {
@@ -8,13 +7,14 @@ import {
 } from "#shared/renewal-helpers.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { renewalUrlFor } from "#shared/site-renewal.ts";
+import { ErrorNote } from "#templates/components/error.tsx";
+import { ProsePanel } from "#templates/components/prose-panel.tsx";
 import {
   ConfirmActionButton,
   SiteActionForm,
   TranslatedSubmitButton,
-} from "#templates/admin/built-sites/action-forms.tsx";
-import { ErrorNote } from "#templates/components/error.tsx";
-import { ProsePanel } from "#templates/components/prose-panel.tsx";
+} from "./action-forms.tsx";
+import type { BuiltSite } from "./types.ts";
 
 const MonthsInput = ({ id }: { id?: string | undefined }): JSX.Element => (
   <input id={id} max="120" min="1" name="months" type="number" value="1" />

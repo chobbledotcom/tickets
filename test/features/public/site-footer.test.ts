@@ -4,10 +4,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
-import { insertBuiltSite } from "#db/built-sites.ts";
 import { getDb } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
+import { insertBuiltSite } from "#features/built-sites/db.ts";
 import {
   databaseBusyResponse,
   migrationInProgressResponse,

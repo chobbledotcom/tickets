@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { parseSiteDataBlob } from "#db/built-sites/blob.ts";
+import { parseSiteDataBlob } from "#features/built-sites/blob.ts";
 import {
   hasAssignedBuiltSite,
   takePooledSiteForBuyer,
-} from "#db/built-sites/claims.ts";
+} from "#features/built-sites/claims.ts";
 import {
   builtSites,
   createBuiltSite,
@@ -14,7 +14,7 @@ import {
   insertBuiltSite,
   updateBuiltSite,
   updateBuiltSiteRenewalState,
-} from "#db/built-sites.ts";
+} from "#features/built-sites/db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("assignable built sites", { db: true }, () => {

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { BuiltSiteFormInput } from "#db/built-sites/types.ts";
-import { builtSiteRecord } from "#shared/records/built-sites.ts";
+import { builtSiteRecord } from "#features/built-sites/record.ts";
+import type { BuiltSiteFormInput } from "#features/built-sites/types.ts";
 import {
   expectCreateThenDelete,
   expectWrittenAndLogged,

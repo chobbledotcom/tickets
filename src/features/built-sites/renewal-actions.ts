@@ -3,7 +3,6 @@
  * of built-sites.ts, which keeps the route table wired to these exports. */
 
 import { logActivity } from "#db/activity-log.ts";
-import type { BuiltSite } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { isProvisioned, isReservedRenewal } from "#shared/renewal-helpers.ts";
@@ -17,9 +16,10 @@ import {
 } from "#shared/site-renewal.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
-import { type BuiltSitePost, builtSiteFormPost } from "./built-site-form.ts";
-import { answerRenewalPush } from "./built-site-push.ts";
-import { answerTab, refuseTab } from "./built-site-tab.ts";
+import { type BuiltSitePost, builtSiteFormPost } from "./form.ts";
+import { answerRenewalPush } from "./push.ts";
+import { answerTab, refuseTab } from "./tab.ts";
+import type { BuiltSite } from "./types.ts";
 
 /** Max months any single bump/provision can request — guards against form tampering. */
 const MAX_RENEWAL_MONTHS = 120;

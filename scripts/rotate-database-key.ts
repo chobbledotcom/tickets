@@ -17,7 +17,7 @@
  *   deno task rotate:db-key
  */
 
-import { builtSites } from "#db/built-sites.ts";
+import { builtSites } from "#features/built-sites/db.ts";
 import { runRotateDatabaseKeyCli } from "#scripts/rotate-database-key/run.ts";
 import { runDenoScript } from "#scripts/script-runner.ts";
 import {

@@ -8,8 +8,8 @@ import {
   refundedRowOf,
   remainingBalanceFromLedger,
 } from "#db/attendees/select.ts";
-import { buyerPlanPart } from "#db/built-sites/claims.ts";
 import { sql } from "#db/sql.ts";
+import { buyerPlanPart } from "#features/built-sites/claims.ts";
 import type { Attendee } from "#types";
 
 /** One booking row of a buyer on a plan listing. `id` is the buyer. */

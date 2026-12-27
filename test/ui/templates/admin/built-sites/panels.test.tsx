@@ -1,10 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { signCsrfToken } from "#shared/csrf.ts";
 import {
   MaintenancePanel,
   SecretsPanel,
-} from "#templates/admin/built-sites/panels.tsx";
+} from "#features/built-sites/panels.tsx";
+import { signCsrfToken } from "#shared/csrf.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";

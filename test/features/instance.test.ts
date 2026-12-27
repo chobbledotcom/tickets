@@ -10,8 +10,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { Stub } from "@std/testing/mock";
-import type { UpdateTier } from "#db/built-sites/types.ts";
-import { insertBuiltSite } from "#db/built-sites.ts";
+import { insertBuiltSite } from "#features/built-sites/db.ts";
+import type { UpdateTier } from "#features/built-sites/types.ts";
 import { handleRequest } from "#routes";
 import { ErrorCode } from "#shared/logger.ts";
 import { initSentry } from "#shared/sentry.ts";

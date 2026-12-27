@@ -2,14 +2,14 @@ import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { ensureBuiltSiteSchedulerKey } from "#db/built-site-scheduler.ts";
+import { getDb } from "#db/client.ts";
+import type { SqlStatement } from "#db/sql.ts";
 import {
   findBuiltSiteById,
   insertBuiltSite,
   updateBuiltSite,
-} from "#db/built-sites.ts";
-import { getDb } from "#db/client.ts";
-import type { SqlStatement } from "#db/sql.ts";
+} from "#features/built-sites/db.ts";
+import { ensureBuiltSiteSchedulerKey } from "#features/built-sites/scheduler-db.ts";
 import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
 import { provisionSiteScheduler } from "#shared/site-scheduler.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

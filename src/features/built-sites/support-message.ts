@@ -6,8 +6,8 @@ import {
   saveSiteSupportMessage,
   supportMessageTooLong,
 } from "#shared/site-support-message.ts";
-import { builtSiteFormPost } from "./built-site-form.ts";
-import { answerTab, refuseTab } from "./built-site-tab.ts";
+import { builtSiteFormPost } from "./form.ts";
+import { answerTab, refuseTab } from "./tab.ts";
 
 /** POST /admin/built-sites/:id/support-message — persistence is one variable
  * upsert, so an exact replay saves the same text again. */

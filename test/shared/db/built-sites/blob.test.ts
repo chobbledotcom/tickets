@@ -4,7 +4,7 @@ import {
   blobToSiteFields,
   buildSiteDataBlobFromInput,
   parseSiteDataBlob,
-} from "#db/built-sites/blob.ts";
+} from "#features/built-sites/blob.ts";
 import { TEST_SCHEDULED_KEY } from "#test-utils/scheduled.ts";
 
 it("builds and parses every current site-data field", () => {

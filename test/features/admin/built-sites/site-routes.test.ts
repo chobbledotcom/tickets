@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { findBuiltSiteById } from "#db/built-sites.ts";
+import { findBuiltSiteById } from "#features/built-sites/db.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectFlash,

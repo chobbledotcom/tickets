@@ -1,24 +1,14 @@
 import { mapValues } from "@std/collections/map-values";
 import { logActivity } from "#db/activity-log.ts";
 import {
-  type BuiltSiteFormInput,
-  isUpdateTier,
-  providerOrBunny,
-} from "#db/built-sites/types.ts";
-import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
 import { notFoundResponse } from "#features/response.ts";
 import type { RouteHandlerFn } from "#features/router.ts";
 import { t } from "#i18n";
-import {
-  inBuiltSitesOrder,
-  readBuiltSitesSort,
-} from "#shared/built-sites-list.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
-import { builtSiteRecord } from "#shared/records/built-sites.ts";
 import { isProvisioned, isReservedRenewal } from "#shared/renewal-helpers.ts";
 import { getQualifyingTierListings } from "#shared/renewal-tier.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
@@ -29,24 +19,31 @@ import {
 } from "#shared/site-scheduler.ts";
 import { addMissingSiteSecrets } from "#shared/site-secrets.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
+import { getBuiltSiteForm } from "#templates/fields/admin.ts";
 import {
   adminBuiltSiteDeletePage,
   adminBuiltSitesPage,
   builtSitePages,
-} from "#templates/admin/built-sites.tsx";
-import { getBuiltSiteForm } from "#templates/fields/admin.ts";
-import { databaseKeyRoutes } from "./built-site-database-key.ts";
-import { builtSiteFormPost } from "./built-site-form.ts";
-import { builtSitePage } from "./built-site-page.tsx";
-import { answerRenewalPush } from "./built-site-push.ts";
+} from "./admin-templates.tsx";
+import { databaseKeyRoutes } from "./database-key.ts";
+import { builtSiteFormPost } from "./form.ts";
+import { inBuiltSitesOrder, readBuiltSitesSort } from "./list.ts";
+import { builtSitePage } from "./page.tsx";
+import { answerRenewalPush } from "./push.ts";
+import { builtSiteRecord } from "./record.ts";
 import {
   handleBumpDeadline,
   handleOverrideDeadline,
   handleProvisionRenewal,
   handleReSyncDeadline,
-} from "./built-site-renewal-actions.ts";
-import { handleSaveSiteSupportMessage } from "./built-site-support-message.ts";
-import { answerTab, refuseTab } from "./built-site-tab.ts";
+} from "./renewal-actions.ts";
+import { handleSaveSiteSupportMessage } from "./support-message.ts";
+import { answerTab, refuseTab } from "./tab.ts";
+import {
+  type BuiltSiteFormInput,
+  isUpdateTier,
+  providerOrBunny,
+} from "./types.ts";
 
 /**
  * `updates` is carried only when the form submitted a recognised channel. An

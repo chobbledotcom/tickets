@@ -2,8 +2,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
-import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
-import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
 import { queryOne } from "#db/client.ts";
 import {
   getListingWithCount,
@@ -13,6 +11,11 @@ import { createSystemNote, getNoteRows } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
 import { reserveSession } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
+import { takePooledSiteForBuyer } from "#features/built-sites/claims.ts";
+import {
+  getAssignableBuiltSites,
+  insertBuiltSite,
+} from "#features/built-sites/db.ts";
 import { getAllModifiers } from "#features/modifiers/db.ts";
 import { modifierUsedQuantities } from "#features/modifiers/usage-db.ts";
 import { emptyBookingLine } from "#test-utils/attendees/helpers.ts";

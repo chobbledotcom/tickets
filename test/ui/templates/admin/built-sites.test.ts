@@ -1,15 +1,15 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { SecretsPanel } from "#templates/admin/built-sites/panels.tsx";
-import { renewalPanelFor } from "#templates/admin/built-sites/renewal-panels.tsx";
 import {
   adminBuiltSiteDeletePage,
   adminBuiltSitesPage,
   BuiltSiteEditPanel,
   builtSitePages,
   builtSiteToFieldValues,
-} from "#templates/admin/built-sites.tsx";
+} from "#features/built-sites/admin-templates.tsx";
+import { SecretsPanel } from "#features/built-sites/panels.tsx";
+import { renewalPanelFor } from "#features/built-sites/renewal-panels.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

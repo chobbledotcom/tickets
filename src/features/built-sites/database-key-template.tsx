@@ -3,7 +3,6 @@
  * settings the rotation reads, so the button never offers work the route
  * refuses. */
 
-import type { BuiltSite } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import {
@@ -12,8 +11,9 @@ import {
   databaseKeyRotationAccess,
 } from "#shared/database-key-rotation.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { ConfirmActionButton } from "#templates/admin/built-sites/action-forms.tsx";
 import type { AdminSession } from "#types";
+import { ConfirmActionButton } from "./action-forms.tsx";
+import type { BuiltSite } from "./types.ts";
 
 export const DatabaseKeySection = ({
   site,

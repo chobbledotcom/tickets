@@ -3,18 +3,18 @@
  * provider stores it, and the markdown editor that saves it back per site.
  */
 
-import type { BuiltSite } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { savedFormValueOrNull } from "#shared/forms/saved-data.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { SupportMessageResult } from "#shared/site-support-message.ts";
-import { TabErrorNote } from "#templates/admin/built-sites/panels.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
+import { TabErrorNote } from "./panels.tsx";
+import type { BuiltSite } from "./types.ts";
 
 export const SupportMessagePanel = ({
   site,

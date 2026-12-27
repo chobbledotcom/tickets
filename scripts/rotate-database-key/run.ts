@@ -9,8 +9,8 @@
  * point of the walk: one wrong pick would take a live site down.
  */
 
-import type { BuiltSite } from "#db/built-sites/types.ts";
 import { databaseHostFor } from "#db/host.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { taskWithoutArguments } from "#scripts/no-argument-task.ts";
 import type { ScriptIo } from "#scripts/script-runner.ts";
 import { numberedLines, readMenuChoice } from "#scripts/site-migration/menu.ts";

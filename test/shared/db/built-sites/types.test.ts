@@ -6,7 +6,7 @@ import {
   providerOrBunny,
   siteAcceptsDeployTier,
   UPDATE_TIERS,
-} from "#db/built-sites/types.ts";
+} from "#features/built-sites/types.ts";
 
 describe("built-site update tiers", () => {
   it("orders channels from most to least eager", () => {

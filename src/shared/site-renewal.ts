@@ -3,13 +3,13 @@
  * provider pushes that carry them.
  */
 
-import type { BuiltSite } from "#db/built-sites/types.ts";
 import {
   requireBuiltSiteByIdPrimary,
   updateBuiltSite,
   updateBuiltSiteIfUnchanged,
   updateBuiltSiteRenewalState,
-} from "#db/built-sites.ts";
+} from "#features/built-sites/db.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { compact, range } from "#fp";
 import { addMonthsIso } from "#shared/dates.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";

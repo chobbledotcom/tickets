@@ -1,7 +1,7 @@
 /** The renewal tab's answer after a hosting push, and the lines it shows. */
 
-import type { BuiltSite } from "#db/built-sites/types.ts";
-import { answerLoggedTab } from "./built-site-tab.ts";
+import { answerLoggedTab } from "./tab.ts";
+import type { BuiltSite } from "./types.ts";
 
 /** What a renewal push answers with: the activity line a push that worked
  * leaves, then the tab's own line for either outcome. */
