@@ -9,8 +9,7 @@ import * as v from "valibot";
 import type {
   CreateSitePageBody,
   UpdateSitePageBody,
-} from "#features/admin/api-site-pages-input.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "#features/site-pages/admin-api-input.ts";
 import {
   type AdminApiSitePage,
   FIXED_PAGE_REFUSALS,
@@ -20,7 +19,8 @@ import {
   fixedPageRouteTable,
   ListingsPageBodySchema,
   ListingsPageWithoutCategoriesBodySchema,
-} from "#shared/admin-api-site-pages.ts";
+} from "#features/site-pages/body.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import { crudDocs, type EndpointDoc, json } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";

@@ -5,11 +5,11 @@
  * of the pure {@link buildForest} core.
  */
 
-import { getAllPageItems } from "#db/site-page-items.ts";
-import { sitePages } from "#db/site-pages.ts";
-import { buildForest } from "#shared/site-pages/core.ts";
-import type { Forest } from "#shared/site-pages/types.ts";
 import type { SitePageItem, SitePageNavRow } from "#types";
+import { buildForest } from "./core.ts";
+import { sitePages } from "./db.ts";
+import { getAllPageItems } from "./items-db.ts";
+import type { Forest } from "./types.ts";
 
 /** Load the nav rows + item edges once and fold them into the page forest,
  * returning the forest plus the raw rows/items its callers still consume. */

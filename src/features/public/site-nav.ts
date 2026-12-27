@@ -14,8 +14,6 @@ import { getGroupsInOrder } from "#db/groups.ts";
 import { rootCategories, rootPages } from "#db/nav-roots.ts";
 import { publicPageCache } from "#db/public-page-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { allPageItemsRead } from "#db/site-page-items.ts";
-import { sitePagesNavRead } from "#db/site-pages.ts";
 import { getAllCategories } from "#features/categories/db.ts";
 import {
   categoryAncestorIds,
@@ -25,6 +23,23 @@ import {
 } from "#features/categories/tree.ts";
 import { hasNewsPosts, newsExistenceRead } from "#features/news/db.ts";
 import { hasReviews, reviewsExistenceRead } from "#features/reviews/db.ts";
+import {
+  buildForest,
+  buildNavModel,
+  navChainPageIds,
+  pageNavNode,
+} from "#features/site-pages/core.ts";
+import { sitePagesNavRead } from "#features/site-pages/db.ts";
+import { allPageItemsRead } from "#features/site-pages/items-db.ts";
+import { loadPageForest } from "#features/site-pages/load.ts";
+import { sitePageItemTargets } from "#features/site-pages/target.ts";
+import type {
+  NavModel,
+  NavNode,
+  ResolvedTarget,
+  TargetKey,
+  TargetMap,
+} from "#features/site-pages/types.ts";
 import { filter, map, pipe, unique } from "#fp";
 import { isStandaloneBookable } from "#shared/listing-visibility.ts";
 import {
@@ -33,21 +48,6 @@ import {
 } from "#shared/public-listings-mode.ts";
 import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
 import { getIframeMode } from "#shared/request-context.ts";
-import {
-  buildForest,
-  buildNavModel,
-  navChainPageIds,
-  pageNavNode,
-} from "#shared/site-pages/core.ts";
-import { loadPageForest } from "#shared/site-pages/load.ts";
-import { sitePageItemTargets } from "#shared/site-pages/target.ts";
-import type {
-  NavModel,
-  NavNode,
-  ResolvedTarget,
-  TargetKey,
-  TargetMap,
-} from "#shared/site-pages/types.ts";
 import {
   navFlags,
   type PublicListingsNav,

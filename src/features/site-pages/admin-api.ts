@@ -12,7 +12,6 @@ import { pageRows, readPage } from "#db/fill-together.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settings } from "#db/settings.ts";
-import { allPageItemsRead, getAllPageItems } from "#db/site-page-items.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { jsonResponse } from "#features/response.ts";
@@ -20,18 +19,10 @@ import type { RouteHandlerFn } from "#features/router.ts";
 import { mapById } from "#fp";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import {
-  FIXED_PAGE_REFUSALS,
-  type FixedPage,
-  type FixedPageMethod,
-  fixedPageRouteTable,
-} from "#shared/admin-api-site-pages.ts";
-import { sitePageRecord } from "#shared/records/site-pages.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { apiBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";
-import { pageParentMapFromEdges } from "#shared/site-pages/core.ts";
 import type { SitePage } from "#types";
 import {
   planParentChange,
@@ -39,7 +30,16 @@ import {
   toListingsPageUpdate,
   toPageCreate,
   toPageUpdate,
-} from "./api-site-pages-input.ts";
+} from "./admin-api-input.ts";
+import {
+  FIXED_PAGE_REFUSALS,
+  type FixedPage,
+  type FixedPageMethod,
+  fixedPageRouteTable,
+} from "./body.ts";
+import { pageParentMapFromEdges } from "./core.ts";
+import { allPageItemsRead, getAllPageItems } from "./items-db.ts";
+import { sitePageRecord } from "./record.ts";
 
 const ENTRY = ADMIN_API_RESOURCES["site-pages"];
 const RESPONSE_KEY = "page";

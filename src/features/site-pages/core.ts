@@ -13,19 +13,16 @@
 import { minWith } from "@std/collections/min-with";
 import { byId, mapNotNullish, requiredMapValue, uniqueBy } from "#fp";
 import { mapMapValues } from "#shared/fp-records.ts";
-import {
-  sitePageItemTargets,
-  targetOfPageItem,
-} from "#shared/site-pages/target.ts";
+import { ancestorWalk, wouldCycle } from "#shared/tree.ts";
+import type { SitePageItem, SitePageItemType, SitePageNavRow } from "#types";
+import { sitePageItemTargets, targetOfPageItem } from "./target.ts";
 import type {
   Forest,
   NavModel,
   NavNode,
   TargetKey,
   TargetMap,
-} from "#shared/site-pages/types.ts";
-import { ancestorWalk, wouldCycle } from "#shared/tree.ts";
-import type { SitePageItem, SitePageItemType, SitePageNavRow } from "#types";
+} from "./types.ts";
 
 const pageTarget = sitePageItemTargets.of("page");
 

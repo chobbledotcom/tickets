@@ -1,12 +1,16 @@
 // effects: pure
 import { settingsRead } from "#db/settings/read.ts";
+import type {
+  NavLevel,
+  NavModel,
+  NavNode,
+} from "#features/site-pages/types.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { renderPageMarkdown } from "#shared/markdown.ts";
-import type { NavLevel, NavModel, NavNode } from "#shared/site-pages/types.ts";
 import {
   LabelledAmount,
   type LabelledAmountProps,

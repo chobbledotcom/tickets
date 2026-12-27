@@ -13,13 +13,13 @@ import { queryAll } from "#db/client.ts";
 import { isGroupSlugTaken } from "#db/groups.ts";
 import { isSlugTaken } from "#db/listings/records.ts";
 import { type NewRecord, records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
 import {
   getSitePageBySlugIndex,
   sitePageOrder,
   sitePages,
   updateSitePage,
-} from "#db/site-pages.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/site-pages/db.ts";
 import { getAllCacheStats } from "#shared/cache-registry.ts";
 import { expectEncryptedAtRest } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

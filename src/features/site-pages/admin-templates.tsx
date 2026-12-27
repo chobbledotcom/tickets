@@ -3,14 +3,9 @@
  * page carrying the item manager), and the delete confirmation.
  */
 
-import {
-  getSitePageEditForm,
-  getSitePageForm,
-} from "#features/admin/site-pages-form.ts";
 import { t } from "#i18n";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { sitePageRecord } from "#shared/records/site-pages.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,
@@ -37,6 +32,8 @@ import type {
   SitePageItemType,
   SitePageNavRow,
 } from "#types";
+import { getSitePageEditForm, getSitePageForm } from "./form.ts";
+import { sitePageRecord } from "./record.ts";
 
 const LIST = "/admin/site/pages";
 export type ResolvedItem = {

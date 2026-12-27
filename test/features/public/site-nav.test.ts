@@ -6,11 +6,15 @@ import { execute } from "#db/client.ts";
 import { readPart } from "#db/fill-together.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { records } from "#db/record-table.ts";
-import { addPageItem } from "#db/site-page-items.ts";
 import { sql } from "#db/sql.ts";
 import { publicMenu, publicNavModel } from "#features/public/site-nav.ts";
-import { sitePageItemTargets } from "#shared/site-pages/target.ts";
-import type { NavModel, NavNode, TargetKey } from "#shared/site-pages/types.ts";
+import { addPageItem } from "#features/site-pages/items-db.ts";
+import { sitePageItemTargets } from "#features/site-pages/target.ts";
+import type {
+  NavModel,
+  NavNode,
+  TargetKey,
+} from "#features/site-pages/types.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createGroupWithListings,

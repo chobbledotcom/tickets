@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   getSitePageEditForm,
   getSitePageForm,
-} from "#features/admin/site-pages-form.ts";
+} from "#features/site-pages/form.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { builderForm } from "#templates/fields/builder.ts";

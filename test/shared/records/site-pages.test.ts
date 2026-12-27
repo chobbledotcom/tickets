@@ -8,7 +8,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { sitePageRecord, sitePageRule } from "#shared/records/site-pages.ts";
+import { sitePageRecord, sitePageRule } from "#features/site-pages/record.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { withExpectedError } from "#test-utils/mocks.ts";

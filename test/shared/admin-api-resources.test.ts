@@ -1,6 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import {
+  CreateSitePageBodySchema,
+  SitePageRowSchema,
+  UpdateSitePageBodySchema,
+} from "#features/site-pages/body.ts";
 import { QuestionRowSchema } from "#shared/admin-api-questions.ts";
 import {
   ADMIN_API_RESOURCES,
@@ -8,11 +13,6 @@ import {
   adminApiServes,
   HolidayRowSchema,
 } from "#shared/admin-api-resources.ts";
-import {
-  CreateSitePageBodySchema,
-  SitePageRowSchema,
-  UpdateSitePageBodySchema,
-} from "#shared/admin-api-site-pages.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 
 const RESOURCES: Record<string, AdminApiResource> = ADMIN_API_RESOURCES;

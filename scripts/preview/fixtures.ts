@@ -5,8 +5,8 @@
 
 import type * as v from "valibot";
 import type { CreateReviewBody } from "#features/reviews/api-schema.ts";
+import type { CreateSitePageBodySchema } from "#features/site-pages/body.ts";
 import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
-import type { CreateSitePageBodySchema } from "#shared/admin-api-site-pages.ts";
 import type { CreateGroupBody } from "#shared/records/group-body.ts";
 import type { CreateListingBody } from "#shared/records/listing-body.ts";
 

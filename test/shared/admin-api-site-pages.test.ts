@@ -4,7 +4,7 @@ import * as v from "valibot";
 import {
   ListingsPageBodySchema,
   SitePageRowSchema,
-} from "#shared/admin-api-site-pages.ts";
+} from "#features/site-pages/body.ts";
 
 const firstIssueMessage = (schema: v.GenericSchema, input: unknown): string => {
   const result = v.safeParse(schema, input);

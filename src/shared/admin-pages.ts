@@ -1,4 +1,6 @@
 // effects: pure
+
+import type { NavLevel, NavNode } from "#features/site-pages/types.ts";
 import { mapNotNullish } from "#fp";
 import type {
   AdminDestinationDef,
@@ -22,7 +24,6 @@ import {
 import { normalizePath } from "#shared/path.ts";
 import type { SiteMode } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
 import type { AdminLevel, LabeledLink } from "#types";
 
 interface AdminNavigation {

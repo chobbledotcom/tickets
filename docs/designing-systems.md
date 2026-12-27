@@ -67,7 +67,7 @@ mechanisms to copy:
   `where`/`whereMany`/`whereChosenBy` clauses, the matching deletes, and an
   existence check. Notes (`src/shared/db/notes/target.ts`), image links
   (`src/shared/db/images.ts`), and site page items
-  (`src/shared/site-pages/target.ts`) all use it — a fourth "attach something to
+  (`src/features/site-pages/target.ts`) all use it — a fourth "attach something to
   any record" feature declares its kinds, it does not invent a fourth
   vocabulary.
 - **A data table plus one fold.** `LISTING_DEFAULT_FIELDS` +

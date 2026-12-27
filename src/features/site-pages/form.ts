@@ -6,9 +6,9 @@
  * saved page.
  */
 
+import { contentSlugField } from "#features/admin/content-form-fields.ts";
 import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
 import { fieldsFormWithSlug } from "#templates/fields/record-fields.ts";
-import { contentSlugField } from "./content-form-fields.ts";
 
 export const getSitePageForm = fieldsFormWithSlug(
   SITE_PAGE_FIELDS,

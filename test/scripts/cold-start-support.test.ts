@@ -2,8 +2,8 @@ import { expect } from "@std/expect";
 import { describe, test } from "@std/testing/bdd";
 import { groups } from "#db/groups.ts";
 import { getAllListings } from "#db/listings/records.ts";
-import { getAllPageItems } from "#db/site-page-items.ts";
-import { sitePages } from "#db/site-pages.ts";
+import { sitePages } from "#features/site-pages/db.ts";
+import { getAllPageItems } from "#features/site-pages/items-db.ts";
 import {
   BENCHMARK_BOOKING_SLUG,
   BENCHMARK_NAV_PAGES,

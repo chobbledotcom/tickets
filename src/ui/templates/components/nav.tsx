@@ -10,7 +10,7 @@
  * level follows the top-level row as its own bar.
  */
 
-import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
+import type { NavLevel, NavNode } from "#features/site-pages/types.ts";
 
 /** The class one nav link carries: its active state and its flat-list indent. */
 const nodeClassName = (node: NavNode): string | undefined => {

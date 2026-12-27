@@ -1,9 +1,9 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { buildForest, buildNavModel } from "#features/site-pages/core.ts";
+import type { TargetMap } from "#features/site-pages/types.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { buildForest, buildNavModel } from "#shared/site-pages/core.ts";
-import type { TargetMap } from "#shared/site-pages/types.ts";
 import {
   PublicNav,
   type PublicNavProps,
