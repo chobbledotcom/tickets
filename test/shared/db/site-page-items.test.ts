@@ -19,8 +19,8 @@ import {
   invalidatePageItemsCache,
   removePageItem,
   sitePageItemOrder,
-} from "#db/site-page-items.ts";
-import { sitePageItemTargets } from "#shared/site-pages/target.ts";
+} from "#features/site-pages/items-db.ts";
+import { sitePageItemTargets } from "#features/site-pages/target.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";

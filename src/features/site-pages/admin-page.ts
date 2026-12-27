@@ -7,18 +7,17 @@
  */
 
 import { records } from "#db/record-table.ts";
-import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
-import { sitePageRecord } from "#shared/records/site-pages.ts";
+import {
+  type EditEntityPage,
+  writeFormTab,
+} from "#features/admin/entity-write-tab.ts";
+import { defineSiteContentPage } from "#features/admin/site-content-page.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
 import { deleteLabelKeyOf } from "#templates/admin/delete-page.tsx";
-import {
-  sitePageEditPanel,
-  sitePageItemsPanel,
-} from "#templates/admin/site-pages.tsx";
 import type { SitePage } from "#types";
-import { writeFormTab } from "./entity-write-tab.ts";
-import { defineSiteContentPage } from "./site-content-page.ts";
-import { buildEditModel } from "./site-pages-data.ts";
+import { buildEditModel } from "./admin-data.ts";
+import { sitePageEditPanel, sitePageItemsPanel } from "./admin-templates.tsx";
+import { sitePageRecord } from "./record.ts";
 
 /** The page's contents manager. Edit-like (it mutates the page), so it hides in
  * read-only mode alongside the Edit tab. */

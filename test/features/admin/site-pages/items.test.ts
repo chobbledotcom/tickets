@@ -1,6 +1,6 @@
 /**
- * Direct technical tests for `src/features/admin/site-pages.ts` and
- * `src/features/admin/site-pages-data.ts`:
+ * Direct technical tests for `src/features/site-pages/admin-routes.ts` and
+ * `src/features/site-pages/admin-data.ts`:
  * - empty-named page (`""`) keeps its blank label while a dangling
  *   `site_page_items` edge renders `"(missing)"` in admin and is skipped cleanly
  *   on public `/page/:slug` (neither state can be seeded through HTTP)
@@ -12,8 +12,8 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
-import { addPageItem } from "#db/site-page-items.ts";
 import type { SqlStatement } from "#db/sql.ts";
+import { addPageItem } from "#features/site-pages/items-db.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";

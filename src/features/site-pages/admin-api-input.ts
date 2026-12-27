@@ -7,20 +7,7 @@
 
 import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
-import {
-  addPageItem,
-  clearItemEdgesStatement,
-  pageHasItem,
-  removePageItem,
-} from "#db/site-page-items.ts";
-import type { SitePageWriteInput } from "#db/site-pages.ts";
 import { t } from "#i18n";
-import {
-  type CreateSitePageBodySchema,
-  FixedPageBodySchema,
-  ListingsPageBodySchema,
-  UpdateSitePageBodySchema,
-} from "#shared/admin-api-site-pages.ts";
 import type { ListingMode } from "#shared/listing-mode.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import type { PublicListingsMode } from "#shared/public-listings-mode.ts";
@@ -32,11 +19,24 @@ import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import { readOpenBody } from "#shared/rest/field-reads.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { wouldCreateCycle } from "#shared/site-pages/core.ts";
-import { loadPageForest } from "#shared/site-pages/load.ts";
-import { sitePageItemTargets } from "#shared/site-pages/target.ts";
 import { normalizeSlug, validateSlug } from "#shared/slug.ts";
 import type { SitePage } from "#types";
+import {
+  type CreateSitePageBodySchema,
+  FixedPageBodySchema,
+  ListingsPageBodySchema,
+  UpdateSitePageBodySchema,
+} from "./body.ts";
+import { wouldCreateCycle } from "./core.ts";
+import type { SitePageWriteInput } from "./db.ts";
+import {
+  addPageItem,
+  clearItemEdgesStatement,
+  pageHasItem,
+  removePageItem,
+} from "./items-db.ts";
+import { loadPageForest } from "./load.ts";
+import { sitePageItemTargets } from "./target.ts";
 
 /** JSON body accepted by POST /api/admin/site-pages. A new page is always a
  *  root page, so the create body carries no parent. */

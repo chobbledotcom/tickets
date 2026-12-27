@@ -6,6 +6,7 @@
  */
 
 import * as v from "valibot";
+import { FixedPageResponseSchema } from "#features/site-pages/body.ts";
 import {
   PREVIEW_HOME,
   PREVIEW_LISTINGS_PAGE,
@@ -19,7 +20,6 @@ import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
 } from "#shared/admin-api-resources.ts";
-import { FixedPageResponseSchema } from "#shared/admin-api-site-pages.ts";
 
 type FixedPageAnswer = v.InferOutput<typeof FixedPageResponseSchema>["page"];
 

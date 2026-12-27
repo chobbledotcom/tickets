@@ -9,7 +9,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { UpdateSitePageBodySchema } from "#shared/admin-api-site-pages.ts";
+import { UpdateSitePageBodySchema } from "#features/site-pages/body.ts";
 import {
   type Api,
   createSessionApi,

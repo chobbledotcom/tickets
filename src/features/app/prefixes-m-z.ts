@@ -97,7 +97,7 @@ export const PREFIXES_M_Z = {
   [PUBLIC_PAGES.sitePage.prefix]: {
     ...publicSiteGetRoute(
       routeFromModule(
-        () => import("#features/public/site-page.ts"),
+        () => import("#features/site-pages/public-routes.ts"),
         "routeSitePage",
       ),
     ),

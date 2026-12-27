@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeAll, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
+import { buildForest, buildNavModel } from "#features/site-pages/core.ts";
+import type { TargetMap } from "#features/site-pages/types.ts";
 import { t } from "#i18n";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import { buildForest, buildNavModel } from "#shared/site-pages/core.ts";
-import type { TargetMap } from "#shared/site-pages/types.ts";
 import { AdminPage } from "#templates/admin/admin-page-spec.tsx";
 import { SuccessCompletePage } from "#templates/components/success-complete-page.tsx";
 import { joinErrorPage } from "#templates/join.tsx";

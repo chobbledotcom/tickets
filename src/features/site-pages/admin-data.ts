@@ -12,24 +12,17 @@ import {
   listingAndGroupParts,
   listingPickerNamesPart,
 } from "#db/listings/catalog.ts";
-import { allPageItemsRead } from "#db/site-page-items.ts";
-import { sitePagesNavRead } from "#db/site-pages.ts";
 import { fieldById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
-import { eligibleChildPages } from "#shared/site-pages/core.ts";
-import { loadPageForest } from "#shared/site-pages/load.ts";
-import {
-  sitePageItemTargets,
-  targetOfPageItem,
-} from "#shared/site-pages/target.ts";
-import type {
-  EditModel,
-  ListModel,
-  ResolvedItem,
-} from "#templates/admin/site-pages.tsx";
 import type { SitePage, SitePageItemType } from "#types";
+import type { EditModel, ListModel, ResolvedItem } from "./admin-templates.tsx";
+import { eligibleChildPages } from "./core.ts";
+import { sitePagesNavRead } from "./db.ts";
+import { allPageItemsRead } from "./items-db.ts";
+import { loadPageForest } from "./load.ts";
+import { sitePageItemTargets, targetOfPageItem } from "./target.ts";
 
 /** Can this listing be placed on a page? Active (its public page must not
  * 404), not a renewal tier, and not a child listing. A renewal tier needs a

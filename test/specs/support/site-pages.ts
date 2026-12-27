@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { sitePages } from "#db/site-pages.ts";
+import { sitePages } from "#features/site-pages/db.ts";
 import { occurrencesIn } from "#fp-strings";
 import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";

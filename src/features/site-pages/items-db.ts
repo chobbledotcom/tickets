@@ -25,20 +25,14 @@ import { existsOn } from "#db/record-table.ts";
 import type { Condition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { existingSitePageIdsStatement } from "#db/site-pages.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
 import { requestCache } from "#shared/request-cache.ts";
-import {
-  pageParentMapFromEdges,
-  wouldCreateCycle,
-} from "#shared/site-pages/core.ts";
-import {
-  type SitePageItemTarget,
-  sitePageItemTargets,
-} from "#shared/site-pages/target.ts";
 import type { SitePageItem, SitePageItemType } from "#types";
+import { pageParentMapFromEdges, wouldCreateCycle } from "./core.ts";
+import { existingSitePageIdsStatement } from "./db.ts";
+import { type SitePageItemTarget, sitePageItemTargets } from "./target.ts";
 
 const SELECT_COLS = sql`page_id AS pageId, item_type AS itemType, item_id AS itemId,
   sort_order AS sortOrder`;

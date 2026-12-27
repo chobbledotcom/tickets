@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { sitePages } from "#db/site-pages.ts";
 import { hasNewsPosts } from "#features/news/db.ts";
+import { sitePages } from "#features/site-pages/db.ts";
 import {
   expectRedirectWithFlash,
   followRedirectWithFlash,

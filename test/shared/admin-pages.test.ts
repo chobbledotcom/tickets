@@ -1,6 +1,7 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import type { NavNode } from "#features/site-pages/types.ts";
 import {
   parseEnabledFeatures,
   setFeatureEnabled,
@@ -19,7 +20,6 @@ import type {
 import type { NavActive } from "#shared/admin-surface/faces.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
 import { normalizePath } from "#shared/path.ts";
-import type { NavNode } from "#shared/site-pages/types.ts";
 import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 
 const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");

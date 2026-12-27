@@ -30,6 +30,7 @@ import {
   UpdateReviewBodySchema,
 } from "#features/reviews/api-schema.ts";
 import { servicingApiResources } from "#features/servicing/body.ts";
+import { sitePagesApiResource } from "#features/site-pages/body.ts";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
 import {
   CreateAttendeeBodySchema,
@@ -52,7 +53,6 @@ import {
   questionApi,
 } from "#shared/admin-api-questions.ts";
 import { settingsApiResource } from "#shared/admin-api-settings.ts";
-import { sitePagesApiResource } from "#shared/admin-api-site-pages.ts";
 import { stockApiResources } from "#shared/admin-api-stock.ts";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";

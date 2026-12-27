@@ -1,6 +1,6 @@
 import { assertExists, assertStringIncludes } from "@std/assert";
-import type { SitePageWriteInput } from "#db/site-pages.ts";
 import type { NewsPostWriteInput } from "#features/news/db.ts";
+import type { SitePageWriteInput } from "#features/site-pages/db.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import type { NewsPost, SitePage } from "#types";
@@ -73,7 +73,7 @@ export const createTestSitePage = async (
   slug: string,
   extra: Partial<Omit<SitePageWriteInput, "slug">> = {},
 ): Promise<SitePage> => {
-  const { createSitePage } = await import("#db/site-pages.ts");
+  const { createSitePage } = await import("#features/site-pages/db.ts");
   const result = await createSitePage({
     content: extra.content ?? "",
     hidden: extra.hidden ?? false,

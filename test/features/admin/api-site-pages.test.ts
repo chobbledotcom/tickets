@@ -1,5 +1,5 @@
 /**
- * Technical non-HTTP invariants for `src/features/admin/api-site-pages.ts`:
+ * Technical non-HTTP invariants for `src/features/site-pages/admin-api.ts`:
  * in-transaction concurrent parent-move rollback via SQLite trigger and
  * preserving pre-existing over-cap `terms` text on a silent `PUT {}`.
  */

@@ -17,12 +17,11 @@ import { getNonStandaloneChildIds } from "#db/listing-parents.ts";
 import { getListingOfferFlags } from "#db/listings/catalog.ts";
 import { readExists } from "#db/read.ts";
 import {
-  addPageItem,
-  getItemsForPage,
-  removePageItem,
-  sitePageItemOrder,
-} from "#db/site-page-items.ts";
-import { sitePageOrder } from "#db/site-pages.ts";
+  contentPagePaths,
+  contentRecordRoutes,
+  contentSlugInput,
+  saveContent,
+} from "#features/admin/content-save.ts";
 import { formGuard, SITE_FORM } from "#features/auth.ts";
 import {
   createEntityHandler,
@@ -35,31 +34,32 @@ import { adminPattern } from "#shared/admin-surface.ts";
 import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
-import { sitePageRecord } from "#shared/records/site-pages.ts";
 import { listWith } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { eligibleChildPages } from "#shared/site-pages/core.ts";
-import { loadPageForest } from "#shared/site-pages/load.ts";
-import type { SitePageItemTarget } from "#shared/site-pages/target.ts";
-import {
-  adminSitePageDeletePage,
-  adminSitePageNewPage,
-  adminSitePagesListPage,
-} from "#templates/admin/site-pages.tsx";
 import {
   isSitePageItemType,
   type SitePage,
   type SitePageItemType,
 } from "#types";
+import { loadPageList, offerableListing } from "./admin-data.ts";
+import { sitePageEntityPage } from "./admin-page.ts";
 import {
-  contentPagePaths,
-  contentRecordRoutes,
-  contentSlugInput,
-  saveContent,
-} from "./content-save.ts";
-import { loadPageList, offerableListing } from "./site-pages-data.ts";
-import { getSitePageEditForm, getSitePageForm } from "./site-pages-form.ts";
-import { sitePageEntityPage } from "./site-pages-page.ts";
+  adminSitePageDeletePage,
+  adminSitePageNewPage,
+  adminSitePagesListPage,
+} from "./admin-templates.tsx";
+import { eligibleChildPages } from "./core.ts";
+import { sitePageOrder } from "./db.ts";
+import { getSitePageEditForm, getSitePageForm } from "./form.ts";
+import {
+  addPageItem,
+  getItemsForPage,
+  removePageItem,
+  sitePageItemOrder,
+} from "./items-db.ts";
+import { loadPageForest } from "./load.ts";
+import { sitePageRecord } from "./record.ts";
+import type { SitePageItemTarget } from "./target.ts";
 
 // ─── Page CRUD ──────────────────────────────────────────────────
 

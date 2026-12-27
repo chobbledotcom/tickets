@@ -3,11 +3,11 @@ import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { settings } from "#db/settings.ts";
-import { addPageItem } from "#db/site-page-items.ts";
 import {
   getFromEmailIfConfigured,
   handleTicketQrGet,
 } from "#features/public/ticket-routes.ts";
+import { addPageItem } from "#features/site-pages/items-db.ts";
 import { handleRequest } from "#routes";
 import { hostEmail } from "#shared/email.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

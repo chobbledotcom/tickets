@@ -1,8 +1,8 @@
 import { assert } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { buildForest, buildNavModel } from "#shared/site-pages/core.ts";
-import { sitePagePage } from "#templates/public/site-page.tsx";
+import { buildForest, buildNavModel } from "#features/site-pages/core.ts";
+import { sitePagePage } from "#features/site-pages/public-templates.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { navKey, navPage } from "#test-utils/site-pages/nav-fixtures.ts";
 import type { SitePage } from "#types";
