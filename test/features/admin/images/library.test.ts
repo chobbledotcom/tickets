@@ -33,6 +33,7 @@ import {
   testCookie,
   testCsrfToken,
 } from "#test-utils/session.ts";
+import { featureSetting, testWithSetting } from "#test-utils/settings.ts";
 import type { Image } from "#types";
 
 const NEWS_GATED =
@@ -173,25 +174,29 @@ describeWithEnv(
         });
       });
 
-      it("offers news posts to an owner, and not to a manager", async () => {
-        const post = await createTestNewsPost("Linkable post");
-        const listing = await createTestListing({ name: "Linkable listing" });
-        const image = await makeImage("Library image");
-        const path = `/admin/images/${image.id}/edit`;
+      testWithSetting(
+        "offers news posts to an owner, and not to a manager",
+        featureSetting("site"),
+        async () => {
+          const post = await createTestNewsPost("Linkable post");
+          const listing = await createTestListing({ name: "Linkable listing" });
+          const image = await makeImage("Library image");
+          const path = `/admin/images/${image.id}/edit`;
 
-        const owner = await (await adminGet(path)).text();
-        const manager = await (
-          await handleRequest(
-            mockRequest(path, {
-              headers: { cookie: await createTestManagerSession() },
-            }),
-          )
-        ).text();
+          const owner = await (await adminGet(path)).text();
+          const manager = await (
+            await handleRequest(
+              mockRequest(path, {
+                headers: { cookie: await createTestManagerSession() },
+              }),
+            )
+          ).text();
 
-        expect(owner).toContain(`value="news:${post.id}"`);
-        expect(manager).toContain(`value="listing:${listing.id}"`);
-        expect(manager).not.toContain(`value="news:${post.id}"`);
-      });
+          expect(owner).toContain(`value="news:${post.id}"`);
+          expect(manager).toContain(`value="listing:${listing.id}"`);
+          expect(manager).not.toContain(`value="news:${post.id}"`);
+        },
+      );
     });
 
     /** A stored image that the news post of that name uses. */
@@ -248,22 +253,26 @@ describeWithEnv(
         expect(await imageNamesForItem("news", post.id)).toEqual([]);
       });
 
-      it("keeps every link an owner submits", async () => {
-        const ownerCookie = await testCookie();
-        const { listing, post, response } =
-          await submitListingAndNewsEdit(ownerCookie);
+      testWithSetting(
+        "keeps every link an owner submits",
+        featureSetting("site"),
+        async () => {
+          const ownerCookie = await testCookie();
+          const { listing, post, response } =
+            await submitListingAndNewsEdit(ownerCookie);
 
-        await expectFlashRedirect(
-          "/admin/images",
-          "Image updated",
-          true,
-          ownerCookie,
-        )(response);
-        expect(await imageNamesForItem("listing", listing.id)).toEqual([
-          "Renamed",
-        ]);
-        expect(await imageNamesForItem("news", post.id)).toEqual(["Renamed"]);
-      });
+          await expectFlashRedirect(
+            "/admin/images",
+            "Image updated",
+            true,
+            ownerCookie,
+          )(response);
+          expect(await imageNamesForItem("listing", listing.id)).toEqual([
+            "Renamed",
+          ]);
+          expect(await imageNamesForItem("news", post.id)).toEqual(["Renamed"]);
+        },
+      );
     });
   },
 );
