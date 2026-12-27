@@ -5,7 +5,10 @@ import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  followRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import {
   expectIncludesAll,
   expectRedirect,
@@ -176,6 +179,18 @@ describeWithEnv(
     // Botpoison solved/rejected flows and crafted POST guards that the JS-less
     // Cucumber journey does not submit.
     describe("POST /contact", () => {
+      it("restores only the email after a refused submission", async () => {
+        await activateContactForm();
+        const response = await postContactForm({
+          email: "not-an-email",
+          message: "Private question",
+        });
+        const page = await followRedirectWithFlash(response, handleRequest);
+        const html = await page.text();
+        assertStringIncludes(html, 'value="not-an-email"');
+        expect(html).not.toContain("Private question");
+      });
+
       it("delivers a submission whose puzzle was solved and verified", async () => {
         await activateContactForm();
         await withContactFetch({ botpoisonOk: true }, async (mock) => {

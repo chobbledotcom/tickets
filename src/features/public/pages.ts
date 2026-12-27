@@ -5,20 +5,19 @@
 import { readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import { requireMessageField, withCsrfForm } from "#routes/csrf.ts";
 import {
   errorRedirect,
   htmlResponse,
   notFoundResponse,
   redirect,
 } from "#routes/response.ts";
+import { createFormRoute } from "#shared/app-forms.ts";
 import { BOTPOISON_FIELD, verifyBotpoisonSolution } from "#shared/botpoison.ts";
 import { getBotpoisonPublicKey, isBotpoisonEnabled } from "#shared/config.ts";
 import { sendContactMessage } from "#shared/contact-form.ts";
 import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import { getContactEmailForm } from "#shared/forms/contact.ts";
+import { getContactForm } from "#shared/forms/contact.ts";
 import { messageFailureText } from "#shared/inbound-message.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
@@ -141,33 +140,28 @@ const renderContactPage = async (): Promise<Response> => {
 export const handlePublicContact: ResponseHandler<[request: Request]> = () =>
   requirePublicSite(renderContactPage);
 
-/** Process a CSRF-checked contact form submission: validate, run Botpoison
- * verification, and only deliver to the owner when verification passes. */
-const processContactSubmission = async (
-  form: FormParams,
-): Promise<Response> => {
-  const result = getContactEmailForm().validate(form);
-  if (!result.valid) {
-    return errorRedirect("/contact", result.error);
-  }
-  const message = requireMessageField(form, "/contact");
-  if (message instanceof Response) return message;
+const CONTACT_PATH = "/contact";
 
-  if (isBotpoisonEnabled()) {
-    const verified = await verifyBotpoisonSolution(
-      form.getString(BOTPOISON_FIELD),
-    );
-    if (!verified) {
-      return errorRedirect("/contact", t("public.verification_failed"));
+const contactSubmitRoute = createFormRoute({
+  form: { validate: (form) => getContactForm().validate(form) },
+  onInvalid: ({ error }) => errorRedirect(CONTACT_PATH, error),
+  onValid: async ({ form, values: { email, message } }) => {
+    if (isBotpoisonEnabled()) {
+      const verified = await verifyBotpoisonSolution(
+        form.getString(BOTPOISON_FIELD),
+      );
+      if (!verified) {
+        return errorRedirect(CONTACT_PATH, t("public.verification_failed"));
+      }
     }
-  }
 
-  const delivery = await sendContactMessage(result.values.email, message);
-  if (delivery !== "sent") {
-    return errorRedirect("/contact", messageFailureText(delivery));
-  }
-  return redirect("/contact", t("public.message_sent"), true);
-};
+    const delivery = await sendContactMessage(email, message);
+    if (delivery !== "sent") {
+      return errorRedirect(CONTACT_PATH, messageFailureText(delivery));
+    }
+    return redirect(CONTACT_PATH, t("public.message_sent"), true);
+  },
+});
 
 /** Handle POST /contact - contact form submission. 404 when the form is not
  * active so the endpoint only exists when the feature is fully configured. */
@@ -175,11 +169,5 @@ export const handlePublicContactSubmit: ResponseHandler<[request: Request]> = (
   request,
 ) => {
   if (!isContactFormActive()) return notFoundResponse();
-  return requirePublicSite(() =>
-    withCsrfForm(
-      request,
-      (message) => errorRedirect("/contact", message),
-      processContactSubmission,
-    ),
-  );
+  return requirePublicSite(() => contactSubmitRoute(request, {}));
 };

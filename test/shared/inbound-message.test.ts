@@ -1,9 +1,7 @@
 /**
- * The shared pieces of the "send us a message" email forms: the message-field
- * validator, the HTML/plain-text notification body builders, provider
- * resolution, and the low-level send.
+ * The contact and support emails share body builders and a delivery policy.
  *
- * The builders lock the free-text length rule, the exact body layout, and —
+ * The builders lock the exact body layout and —
  * most importantly — that every caller-supplied value is HTML-escaped in the
  * HTML body so a submitted message can't inject markup into the notification
  * email. The IO helpers lock the provider fallback (settings → host env, with a
@@ -21,9 +19,7 @@ import {
   type MessageResult,
   messageFailureText,
   resolveMessageEmailConfig,
-  validateMessageText,
 } from "#shared/inbound-message.ts";
-import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { emailTestSandbox, validEmail } from "#test-utils/email.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 
@@ -35,26 +31,6 @@ describe("inbound-message", () => {
     expect(messageFailureText("unknown")).toBe(
       "We cannot tell if your message went through. Do not send it again.",
     );
-  });
-
-  describe("validateMessageText", () => {
-    it("rejects an empty message", () => {
-      expect(validateMessageText("")).toBe("Please enter a message.");
-    });
-
-    it("accepts a normal message", () => {
-      expect(validateMessageText("Hello there")).toBeNull();
-    });
-
-    it("accepts a message exactly at the length limit", () => {
-      expect(validateMessageText("a".repeat(MAX_TEXTAREA_LENGTH))).toBeNull();
-    });
-
-    it("rejects a message one character over the limit", () => {
-      expect(validateMessageText("a".repeat(MAX_TEXTAREA_LENGTH + 1))).toBe(
-        `Message must be ${MAX_TEXTAREA_LENGTH} characters or fewer.`,
-      );
-    });
   });
 
   describe("buildMessageHtml", () => {
