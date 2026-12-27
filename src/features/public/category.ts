@@ -25,7 +25,8 @@ import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { categoryPage } from "#templates/public/category-page.tsx";
 import type { ListingWithCount } from "#types";
-import { loadCatalog, withMembers } from "./group-liveness.ts";
+import { loadCatalog } from "./group-liveness.ts";
+import { withMembers } from "./group-members.ts";
 import { loadCatalogPageCards } from "./public-listing-cards.ts";
 
 const categoryCandidatesPart = (scope: CategoryScope) =>

@@ -84,7 +84,7 @@ describeWithEnv("order.js", { db: true, triggers: true }, () => {
     const read = async () => (await orderJs()).text();
     const { calls, result } = await measureWarmRequest(read, read);
     expectIncludesAll(result, ['"packages"', '"camp-bundle"', '"Tent"']);
-    expect(calls).toBeLessThanOrEqual(4);
+    expect(calls).toBeLessThanOrEqual(3);
   });
 
   it("a hidden package's bundle is still bookable from the widget", async () => {

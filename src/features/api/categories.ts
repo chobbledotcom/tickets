@@ -13,7 +13,7 @@ import {
   toPublicDiscoveryListings,
 } from "#routes/api/public-listing.ts";
 import { publicCategoryReads } from "#routes/public/category.ts";
-import { publicGroupListItem } from "#routes/public/group-liveness.ts";
+import { publicGroupListItem } from "#routes/public/group-members.ts";
 import { categoryChildren, categoryTree } from "#shared/category-tree.ts";
 import type { Category } from "#types";
 

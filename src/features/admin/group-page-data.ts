@@ -27,10 +27,8 @@ import { groupListingsPart } from "#db/groups.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type PageCtx, panelWithBanner } from "#routes/admin/entity-pages.ts";
-import {
-  buyerSeesMember,
-  packageShareable,
-} from "#routes/public/group-liveness.ts";
+import { packageShareable } from "#routes/public/group-liveness.ts";
+import { buyerSeesMember } from "#routes/public/group-members.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";

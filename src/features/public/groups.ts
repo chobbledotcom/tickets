@@ -23,7 +23,7 @@ import { compact, requiredMapValue, uniqueBy } from "#fp";
 import { notFoundResponse } from "#routes/response.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import type { Group, ListingWithCount } from "#types";
-import { buyerSeesMember, packageFits } from "./group-liveness.ts";
+import { buyerSeesMember, packageFits } from "./group-members.ts";
 import { prepareBookingGroup } from "./ticket-payment.ts";
 import { renderTicketFlow } from "./ticket-submit.ts";
 

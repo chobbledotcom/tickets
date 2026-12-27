@@ -26,10 +26,16 @@ import {
   listingReadsNeedPrimary,
   requireListingsWithCountsByIds,
 } from "#db/listings/records.ts";
-import { inQuery, or } from "#db/select/expression.ts";
+import {
+  hasIdsToRead,
+  type IdFilter,
+  idAmong,
+  idFilterSql,
+  or,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import {
   firstProblem,
@@ -119,17 +125,15 @@ export const listingIdsWithLinks = (
     [...links].flatMap(([id, linkedIds]) => (linkedIds.length > 0 ? [id] : [])),
   );
 
-/** Parent/child edges touching the members of the selected groups. */
-export const listingLinksForGroupPart = (groupIds: readonly number[]) =>
+const listingLinksForPart = (memberIds: IdFilter) =>
   projectPageRows(
     from(tables.listing_parents)
-      .where((link) => {
-        const members = groupListingIdsForGroupsQuery(groupIds);
-        return or(
-          inQuery(link.parentListingId, members),
-          inQuery(link.childListingId, members),
-        );
-      })
+      .where((link) =>
+        or(
+          idAmong(link.parentListingId, memberIds),
+          idAmong(link.childListingId, memberIds),
+        ),
+      )
       .orderBy((link) => [link.parentListingId, link.childListingId])
       .select((link) => ({
         childId: link.childListingId,
@@ -137,6 +141,14 @@ export const listingLinksForGroupPart = (groupIds: readonly number[]) =>
       })),
     identity<ParentChildEdge[]>,
   );
+
+/** Parent/child edges touching the members of the selected groups. */
+export const listingLinksForGroupPart = (groupIds: IdFilter) =>
+  listingLinksForPart(groupListingIdsForGroupsQuery(groupIds));
+
+/** Parent/child edges touching the selected listings. */
+export const listingLinksForListingsPart = (listingIds: IdFilter) =>
+  listingLinksForPart(listingIds);
 
 /** Prime both link directions for the given listings from rows already read. */
 export const primeListingLinks = (
@@ -158,18 +170,18 @@ export const primeListingLinks = (
   );
 };
 
-const nonStandaloneChildren = (ids: readonly number[] | "all") =>
+const nonStandaloneChildren = (ids: IdFilter | "all") =>
   typedSql<RowsStatement<{ id: number }>>(
     sql`SELECT DISTINCT listingParent.child_listing_id AS id
           FROM listing_parents AS listingParent
           JOIN listings AS listing ON listing.id = listingParent.child_listing_id
          WHERE listing.bookable_alone = 0
-           ${ids === "all" ? sql`` : sql`AND listingParent.child_listing_id IN (${sqlList(ids)})`}`,
+           ${ids === "all" ? sql`` : sql`AND listingParent.child_listing_id IN (${idFilterSql(ids)})`}`,
   );
 
-export const nonStandaloneChildIdsPart = (ids: readonly number[] | "all") =>
+export const nonStandaloneChildIdsPart = (ids: IdFilter | "all") =>
   projectPageRows(
-    ids === "all" || ids.length > 0 ? nonStandaloneChildren(ids) : null,
+    ids === "all" || hasIdsToRead(ids) ? nonStandaloneChildren(ids) : null,
     idSet<number>,
     listingReadsNeedPrimary,
   );

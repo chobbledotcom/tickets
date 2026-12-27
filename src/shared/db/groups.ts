@@ -57,7 +57,14 @@ import {
   newRecordOf,
   orderedNameRows,
 } from "#db/record-table.ts";
-import { among, equal, type ValuesStatement } from "#db/select/expression.ts";
+import {
+  among,
+  equal,
+  hasIdsToRead,
+  type IdFilter,
+  idFilterSql,
+  type ValuesStatement,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { generateUniqueEntitySlug, slugTakenIn } from "#db/slug-registry.ts";
@@ -65,7 +72,6 @@ import {
   type RowsStatement,
   type SqlStatement,
   sql,
-  sqlList,
   typedSql,
 } from "#db/sql.ts";
 import { sluggedRowCache } from "#db/table-cache.ts";
@@ -373,8 +379,8 @@ const memberPrices = (scope: SqlStatement) =>
        FROM group_listings AS groupListing ${scope}`,
   );
 
-export const groupPackagePriceRows = (groupIds: readonly number[]) =>
-  memberPrices(sql`WHERE groupListing.group_id IN (${sqlList(groupIds)})
+export const groupPackagePriceRows = (groupIds: IdFilter) =>
+  memberPrices(sql`WHERE groupListing.group_id IN (${idFilterSql(groupIds)})
    ORDER BY groupListing.listing_id ASC`);
 
 /** Keep empty packages for the labels of old lines. Members include inactive
@@ -408,9 +414,9 @@ export const packagePathsPart = () =>
   );
 
 /** Package checks and order quantities use the same membership rows. */
-export const groupPackagePricesPart = (groupIds: readonly number[]) =>
+export const groupPackagePricesPart = (groupIds: IdFilter) =>
   projectPageRows(
-    groupIds.length ? groupPackagePriceRows(groupIds) : null,
+    hasIdsToRead(groupIds) ? groupPackagePriceRows(groupIds) : null,
     (rows) => Map.groupBy(rows, (row) => row.groupId),
   );
 

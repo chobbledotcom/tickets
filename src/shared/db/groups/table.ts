@@ -3,13 +3,15 @@
  * side, listing records read the other, so the table homes apart from both. */
 
 import { linkTableSide } from "#db/link-table.ts";
+import { activeListingIdsQuery } from "#db/listing-ids.ts";
 import {
   among,
   and,
   type Condition,
   equal,
+  type IdFilter,
+  idAmong,
   inQuery,
-  literal,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
@@ -59,18 +61,16 @@ export const groupListingIdsQuery = (groupId: number) =>
   groupListingIdsWhere((member) => equal(member.groupId, groupId));
 
 /** The listing ids in any selected group, as a same-batch subquery. */
-export const groupListingIdsForGroupsQuery = (groupIds: readonly number[]) =>
-  groupListingIdsWhere((member) => among(member.groupId, groupIds));
+export const groupListingIdsForGroupsQuery = (groupIds: IdFilter) =>
+  groupListingIdsWhere((member) => idAmong(member.groupId, groupIds));
 
 /** Active listing ids in any selected group, as a same-batch subquery. */
-export const activeGroupListingIdsQuery = (groupIds: readonly number[]) => {
-  const active = from(tables.listings)
-    .as("groupMemberListing")
-    .where({ active: literal(1) })
-    .values((listing) => listing.id);
-  return groupListingIdsWhere(
+export const activeGroupListingIdsQuery = (groupIds: IdFilter) =>
+  groupListingIdsWhere(
     (member) =>
-      and(among(member.groupId, groupIds), inQuery(member.listingId, active)),
+      and(
+        idAmong(member.groupId, groupIds),
+        inQuery(member.listingId, activeListingIdsQuery()),
+      ),
     "groupMemberLink",
   );
-};

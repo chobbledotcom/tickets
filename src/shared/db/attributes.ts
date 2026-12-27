@@ -32,6 +32,9 @@ import {
   equal,
   equalIf,
   given,
+  hasIdsToRead,
+  type IdFilter,
+  idAmong,
   not,
 } from "#db/select/expression.ts";
 import { from, via } from "#db/select/query.ts";
@@ -270,11 +273,11 @@ export const deleteAttribute = (attributeId: number): Promise<void> =>
     deleteFrom(tables.attributes).where({ id: attributeId }),
   ]);
 
-const selectedOptionRows = (kind: AttributeTargetKind, entityIds: number[]) =>
+const selectedOptionRows = (kind: AttributeTargetKind, entityIds: IdFilter) =>
   from(tables.attribute_option_links, { option: { attribute: {} } })
     .where((link) => [
       equal(link.entityType, kind),
-      among(link.entityId, unique(entityIds)),
+      idAmong(link.entityId, entityIds),
     ])
     .orderBy((link) => [
       link.entityId,
@@ -297,9 +300,9 @@ const attributesByTarget = (
   );
 
 /** The attribute selections for the listings on a page. */
-export const listingAttributes = (ids: number[]) =>
+export const listingAttributes = (ids: IdFilter) =>
   projectPageRows(
-    ids.length ? selectedOptionRows("listing", ids) : null,
+    hasIdsToRead(ids) ? selectedOptionRows("listing", ids) : null,
     attributesByTarget,
   );
 
@@ -307,10 +310,10 @@ export const listingAttributes = (ids: number[]) =>
  * batches. */
 export const selectedAttributesPart = (
   kind: AttributeTargetKind,
-  entityIds: number[],
+  entityIds: IdFilter,
 ) =>
   projectPageRows(
-    entityIds.length ? selectedOptionRows(kind, entityIds) : null,
+    hasIdsToRead(entityIds) ? selectedOptionRows(kind, entityIds) : null,
     attributesByTarget,
   );
 
