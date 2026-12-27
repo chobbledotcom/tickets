@@ -164,9 +164,11 @@ const handleLoss = async (
       command.bookingId,
       command.reservationId,
     );
-    return preview === "refused" || preview.revision !== command.revision
-      ? reject(409, t("stock.custody.conflict"))
-      : showPanel(preview);
+    return showPanel(
+      preview === "refused" || preview.revision !== command.revision
+        ? "refused"
+        : preview,
+    );
   }
   const outcome = await markLost(
     id,

@@ -130,6 +130,7 @@ describeWithEnv("Booking stock loss page", { db: true, triggers: true }, () => {
     ]);
 
     expect((await app.postRaw(path, confirm)).status).toBe(409);
+    expect((await app.postRaw(path, fields)).status).toBe(409);
   });
 
   it("separates past, upcoming, undated orders and holds, refreshes stale previews, and warns on commit", async () => {
