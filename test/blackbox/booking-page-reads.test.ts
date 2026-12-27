@@ -73,6 +73,18 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
       ]);
     }));
 
+  it("serves a listing in a capped group in three calls", async () => {
+    const { api } = await openShop();
+    const group = await createGroup(api, { max_attendees: 10, name: "Club" });
+    const member = await addListing(api, {
+      group_ids: [group.id],
+      max_attendees: 10,
+      name: "Visit",
+    });
+    const html = await warmBookingPage(member.slug);
+    expect(html).toContain("Visit");
+  });
+
   it("keeps assigned questions, add-ons and the promo box in the same budget", async () => {
     const { api, app } = await openShop();
     const listing = await addListing(api, { max_attendees: 10, name: "Play" });

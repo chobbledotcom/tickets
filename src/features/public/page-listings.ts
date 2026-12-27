@@ -7,9 +7,9 @@
 import type { TicketListing } from "#booking/model.ts";
 import {
   anyNonStandaloneChild,
-  canBookDirectly,
   listingChildren,
   listingParents,
+  readDirectBookingLinks,
 } from "#db/listing-parents.ts";
 import { getListingsBySlugs } from "#db/listings/records.ts";
 import { compact, requiredMapValue } from "#fp";
@@ -88,8 +88,10 @@ export const withActiveListings = async (
 ): Promise<Response> => {
   const listings = await getListingsBySlugs(slugs);
   const active = compact(listings).filter((e) => e.active);
-  if (active.length === 0 || !(await canBookDirectly(active))) {
-    return notFoundResponse();
-  }
-  return handler(await buildTicketListingsWithGroupCapacity(active));
+  if (active.length === 0) return notFoundResponse();
+  const { blocked, groupRemaining } = await readDirectBookingLinks(active);
+  if (blocked.size > 0) return notFoundResponse();
+  return handler(
+    await buildTicketListingsWithGroupCapacity(active, groupRemaining),
+  );
 };
