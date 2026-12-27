@@ -4,7 +4,7 @@ import {
   csvResponse,
   getDateFilter,
   getMonthFilter,
-} from "#routes/admin/actions.ts";
+} from "#features/admin/actions.ts";
 import { mockRequest } from "#test-utils/request.ts";
 
 const asked = (query: string): Request =>

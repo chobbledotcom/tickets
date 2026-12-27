@@ -13,9 +13,9 @@
 
 import { groupNotesByTargetId } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
+import { siteAllowsAction } from "#features/app/action-availability.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { siteAllowsAction } from "#routes/app/action-availability.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { formatRecordDate } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";

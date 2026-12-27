@@ -3,9 +3,9 @@
  * Payment page templates - success, cancel, error pages
  */
 
+import type { StaffDiagnostics } from "#features/payment-response.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import type { StaffDiagnostics } from "#routes/payment-response.ts";
 import { appendIframeParam, getIframeMode } from "#shared/request-context.ts";
 import { ActionButton, Icon } from "#templates/components/actions.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";

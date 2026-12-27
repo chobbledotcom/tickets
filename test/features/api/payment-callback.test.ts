@@ -2,11 +2,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { markSessionFailed, reserveSession } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
-import { handleRequest } from "#routes";
 import {
   type CallbackOutcome,
   settlePaymentCallback,
-} from "#routes/api/payment-callback.ts";
+} from "#features/api/payment-callback.ts";
+import { handleRequest } from "#routes";
 import { resolveSumupCheckoutById } from "#shared/sumup/checkout-resolution.ts";
 import { releasedTextMeta } from "#test-utils/checkout-text.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

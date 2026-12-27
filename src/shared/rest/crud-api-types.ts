@@ -3,8 +3,8 @@
 
 import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
+import type { AuthSession } from "#features/auth.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import type {
   AdminApiChild,
   AdminApiCustomRoute,

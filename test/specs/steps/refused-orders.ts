@@ -9,8 +9,8 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { customPriceFieldName, quantityFieldName } from "#booking/tree.ts";
 import { settings } from "#db/settings.ts";
+import { TICKETS_UNAVAILABLE_MESSAGE } from "#features/public/ticket-submit/paths.ts";
 import { t } from "#i18n";
-import { TICKETS_UNAVAILABLE_MESSAGE } from "#routes/public/ticket-submit/paths.ts";
 import {
   addAnswer,
   assignQuestion,

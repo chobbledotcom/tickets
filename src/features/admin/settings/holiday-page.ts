@@ -4,8 +4,8 @@
  */
 
 import type { Holiday } from "#db/holidays.ts";
-import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
-import { recordPanelPage } from "#routes/admin/record-edit-page.ts";
+import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
+import { recordPanelPage } from "#features/admin/record-edit-page.ts";
 import { holidayRecord } from "#shared/records/holidays.ts";
 import { HolidayEditPanel } from "#templates/admin/settings/holidays.tsx";
 

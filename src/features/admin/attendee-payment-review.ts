@@ -5,10 +5,10 @@ import {
   acknowledgeCurrentPaymentReview,
   paymentReviewPart,
 } from "#db/payment-review.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { adminRedirect, errorRedirect } from "#features/response.ts";
 import { t } from "#i18n";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { adminRedirect, errorRedirect } from "#routes/response.ts";
 import { adminPaymentReviewPage } from "#templates/admin/attendees.tsx";
 import {
   attendeeActions,

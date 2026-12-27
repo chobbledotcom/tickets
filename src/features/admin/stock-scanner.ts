@@ -8,13 +8,13 @@ import { findStockIdByScanToken } from "#db/stock/scan.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
-} from "#routes/admin/route-tables.ts";
-import { notFoundResponse, redirectResponse } from "#routes/response.ts";
+} from "#features/admin/route-tables.ts";
+import { notFoundResponse, redirectResponse } from "#features/response.ts";
 import {
   authPageAt,
   featureRoutes,
   pageGuardRun,
-} from "#routes/route-gates.ts";
+} from "#features/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { StockScanTokenSchema } from "#shared/stock/primitives.ts";
 import {

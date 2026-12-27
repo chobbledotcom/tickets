@@ -3,7 +3,7 @@
  * declaration. A redirect is added and deleted, never edited.
  */
 
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
 import { redirectRecord } from "#shared/records/redirects.ts";
 import { formInput } from "#shared/rest/field-reads.ts";

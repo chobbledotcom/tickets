@@ -1,5 +1,5 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 
 /**
  * Admin dashboard route
@@ -22,20 +22,28 @@ import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
-import { mapNotNullish } from "#fp";
-import { t } from "#i18n";
 import {
   attendeeAndListingParts,
   csvResponse,
   listingsAndPrivateKey,
-} from "#routes/admin/actions.ts";
-import { withGroupMembers } from "#routes/admin/group-filter.ts";
-import { generateListingsCsv } from "#routes/admin/listings-csv.ts";
-import { returnPathFromQuery } from "#routes/admin/login-return.ts";
-import { contentPage, formPost, withSession } from "#routes/auth.ts";
-import { flashForPage } from "#routes/flash-for-page.ts";
-import { htmlResponse, redirect, redirectResponse } from "#routes/response.ts";
-import { authPageAt, formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
+} from "#features/admin/actions.ts";
+import { withGroupMembers } from "#features/admin/group-filter.ts";
+import { generateListingsCsv } from "#features/admin/listings-csv.ts";
+import { returnPathFromQuery } from "#features/admin/login-return.ts";
+import { contentPage, formPost, withSession } from "#features/auth.ts";
+import { flashForPage } from "#features/flash-for-page.ts";
+import {
+  htmlResponse,
+  redirect,
+  redirectResponse,
+} from "#features/response.ts";
+import {
+  authPageAt,
+  formPolicyAt,
+  pageGuardRun,
+} from "#features/route-gates.ts";
+import { mapNotNullish } from "#fp";
+import { t } from "#i18n";
 import { adminLandingPath } from "#shared/admin-pages.ts";
 import {
   attributeFilterGroupsFor,

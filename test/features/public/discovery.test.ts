@@ -11,7 +11,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
-import { loadDiscovery } from "#routes/public/discovery.ts";
+import { loadDiscovery } from "#features/public/discovery.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";

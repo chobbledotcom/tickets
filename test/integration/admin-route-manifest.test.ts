@@ -11,8 +11,8 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { ADMIN_AREA_LOADERS } from "#features/admin/area-loaders.ts";
 import { requiredMapValue } from "#fp";
-import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 import { adminPathSegment } from "#shared/admin-surface/definitions.ts";
 import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
 import { routePathPatternToRegex } from "#shared/route-pattern.ts";

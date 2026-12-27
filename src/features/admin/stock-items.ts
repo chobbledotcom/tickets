@@ -20,25 +20,25 @@ import {
   queryFilteredStockItems,
 } from "#db/stock/query.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
-import { requiredMapValue } from "#fp";
-import { t } from "#i18n";
 import {
   defineAdminRoutes,
   destinationRoutes,
-} from "#routes/admin/route-tables.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { createIdEntityHandler } from "#routes/entity.ts";
+} from "#features/admin/route-tables.ts";
+import { applyFlash } from "#features/csrf.ts";
+import { createIdEntityHandler } from "#features/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
   infoRedirect,
   redirect,
-} from "#routes/response.ts";
+} from "#features/response.ts";
 import {
   featureRoutes,
   formGuardAt,
   pageGuardAt,
-} from "#routes/route-gates.ts";
+} from "#features/route-gates.ts";
+import { requiredMapValue } from "#fp";
+import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import { maxLengthMessage } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";

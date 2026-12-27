@@ -17,15 +17,15 @@ import {
 } from "#db/attendees/capacity/snapshot.ts";
 import { readPart } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { compact, requiredMapValue } from "#fp";
-import { t } from "#i18n";
 import {
   htmlResponse,
   jsonResponse,
   notFoundResponse,
   redirectResponse,
-} from "#routes/response.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
+} from "#features/response.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
+import { compact, requiredMapValue } from "#fp";
+import { t } from "#i18n";
 import { evaluateOrder } from "#shared/order/evaluate.ts";
 import type {
   OrderOption,

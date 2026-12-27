@@ -21,30 +21,28 @@ import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { fieldById, identity, mapById } from "#fp";
-import { t } from "#i18n";
-import { parseEditLineAnswers } from "#routes/admin/attendee-form-answers.ts";
-import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
+import { parseEditLineAnswers } from "#features/admin/attendee-form-answers.ts";
+import { resolveSharedDates } from "#features/admin/attendee-form-dates.ts";
 import {
   type ParsedAttendeeForm,
   parseAttendeeForm,
   resolveStatusId,
-} from "#routes/admin/attendee-form-model.ts";
+} from "#features/admin/attendee-form-model.ts";
 import {
   buildConflictEditForm,
   hasReviewedLines,
   reconcileEditLines,
   reviewedDates,
-} from "#routes/admin/attendee-form-review.ts";
+} from "#features/admin/attendee-form-review.ts";
 import {
   applyCreate,
   applyEdit,
   type LogisticsPlan,
   type SaveOutcome,
-} from "#routes/admin/attendee-form-save.ts";
-import { validateParsedForm } from "#routes/admin/attendee-form-validation.ts";
-import { parseLogisticsPlan } from "#routes/admin/attendee-logistics.ts";
-import { attendeePage } from "#routes/admin/attendee-page.ts";
+} from "#features/admin/attendee-form-save.ts";
+import { validateParsedForm } from "#features/admin/attendee-form-validation.ts";
+import { parseLogisticsPlan } from "#features/admin/attendee-logistics.ts";
+import { attendeePage } from "#features/admin/attendee-page.ts";
 import {
   buildCreateForm,
   buildEditFormFromAttendee,
@@ -54,18 +52,20 @@ import {
   loadPackagePaths,
   type PackagePath,
   packagesByListingIdFrom,
-} from "#routes/admin/attendee-page-data.ts";
+} from "#features/admin/attendee-page-data.ts";
 import {
   type EditQuestions,
   emptySelectedQuestionAnswers,
   loadQuestionsForExisting,
-} from "#routes/admin/attendee-questions.ts";
-import { type AuthSession, withAuth } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
-import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
-import { getSearchParam } from "#routes/url.ts";
+} from "#features/admin/attendee-questions.ts";
+import { type AuthSession, withAuth } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
+import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { getSearchParam } from "#features/url.ts";
+import { fieldById, identity, mapById } from "#fp";
+import { t } from "#i18n";
 import {
   keepIndividualDates,
   type SharedDates,

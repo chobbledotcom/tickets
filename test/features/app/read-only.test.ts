@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { readOnlyBlock } from "#routes/app/read-only.ts";
+import { readOnlyBlock } from "#features/app/read-only.ts";
 import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
 
 /** The ordinary expired-deadline mode: READ_ONLY_FROM in the past. */

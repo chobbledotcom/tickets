@@ -19,8 +19,8 @@ import {
   primeListingLinks,
   readWithListingLinks,
 } from "#db/listing-parents.ts";
+import { notFoundResponse } from "#features/response.ts";
 import { compact, requiredMapValue, uniqueBy } from "#fp";
-import { notFoundResponse } from "#routes/response.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import type { Group, ListingWithCount } from "#types";
 import { buyerSeesMember, packageFits } from "./group-members.ts";

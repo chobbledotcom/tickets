@@ -17,24 +17,24 @@ import {
 } from "#db/notes/queries.ts";
 import { type NoteEntity, noteTargets } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
-import { t } from "#i18n";
 import {
   type PageCtx,
   type PanelBody,
   panelWithBanner,
   type SlotLoader,
-} from "#routes/admin/entity-pages.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { createEntityHandler } from "#routes/entity.ts";
+} from "#features/admin/entity-pages.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
+import { createEntityHandler } from "#features/entity.ts";
 import {
   htmlResponse,
   notFoundResponse,
   orResponse,
   redirect,
-} from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
-import { getSearchParam } from "#routes/url.ts";
+} from "#features/response.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
+import { getSearchParam } from "#features/url.ts";
+import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";

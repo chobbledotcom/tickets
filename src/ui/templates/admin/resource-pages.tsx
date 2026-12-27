@@ -8,9 +8,9 @@
  * that is not a field list — the attendee-status checkboxes — still fits.
  */
 
+import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { siteAllowsAdminPost } from "#routes/app/action-availability.ts";
 import { navEntryAtOrNull } from "#shared/admin-surface/faces.ts";
 import type {
   AdminDestinationId,

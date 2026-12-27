@@ -4,12 +4,12 @@
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { builtSites } from "#db/built-sites.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { t } from "#i18n";
-import type { PageCtx } from "#routes/admin/entity-pages.ts";
+import type { PageCtx } from "#features/admin/entity-pages.ts";
 import {
   type EditEntityPage,
   panelTab,
-} from "#routes/admin/entity-write-tab.ts";
+} from "#features/admin/entity-write-tab.ts";
+import { t } from "#i18n";
 import {
   type FlankingNav,
   wrapAroundNeighbours,

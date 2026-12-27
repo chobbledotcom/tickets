@@ -9,11 +9,11 @@ import {
   deleteHiddenLineAnswers,
 } from "#db/questions/attendee-answers/hidden.ts";
 import { namedLineAnswersPart } from "#db/questions/attendee-answers/names.ts";
+import { buildLineAnswerRows } from "#features/admin/attendee-line-answers.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { adminRedirect, errorRedirect } from "#features/response.ts";
 import { isNotNullish } from "#fp";
 import { t } from "#i18n";
-import { buildLineAnswerRows } from "#routes/admin/attendee-line-answers.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { adminRedirect, errorRedirect } from "#routes/response.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {

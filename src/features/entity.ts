@@ -2,8 +2,8 @@
  * Entity loading patterns for route handlers
  */
 
-import type { AuthSession, Guard } from "#routes/auth.ts";
-import { formPolicyAt, pageGuardAt } from "#routes/route-gates.ts";
+import type { AuthSession, Guard } from "#features/auth.ts";
+import { formPolicyAt, pageGuardAt } from "#features/route-gates.ts";
 import { createAuthedHandler } from "#shared/app-forms.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
@@ -19,7 +19,7 @@ export const orNotFound = async <T>(
   const data = await load;
   return data
     ? handler(data)
-    : (await import("#routes/response.ts")).notFoundResponse();
+    : (await import("#features/response.ts")).notFoundResponse();
 };
 
 /** Loads a record by its id, or null when there is none. The one loader shape

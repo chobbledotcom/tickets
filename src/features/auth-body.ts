@@ -2,12 +2,12 @@
  * CSRF validation and request body parsing for authenticated routes.
  */
 
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import type { JsonBodyReader } from "#routes/api/json-body.ts";
-import { type AuthChannel, authFailure } from "#routes/auth-failures.ts";
-import { lowerContentType } from "#routes/content-type-rules.ts";
-import { parseFormData } from "#routes/csrf.ts";
-import { readJsonBody } from "#routes/read-json-body.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import type { JsonBodyReader } from "#features/api/json-body.ts";
+import { type AuthChannel, authFailure } from "#features/auth-failures.ts";
+import { lowerContentType } from "#features/content-type-rules.ts";
+import { parseFormData } from "#features/csrf.ts";
+import { readJsonBody } from "#features/read-json-body.ts";
 import { verifySignedCsrfToken } from "#shared/csrf.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";

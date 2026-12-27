@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { readOnlyBlock } from "#routes/app/read-only.ts";
+import { readOnlyBlock } from "#features/app/read-only.ts";
 import { normalizePath } from "#shared/path.ts";
 import type { SiteMode } from "#shared/read-only-mode.ts";
 import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";

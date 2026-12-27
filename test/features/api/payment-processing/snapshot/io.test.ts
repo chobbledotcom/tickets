@@ -9,7 +9,7 @@ import { setGroupPackageMembers, setListingGroups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { modifierGroups, modifierListings } from "#db/modifiers.ts";
 import { sql } from "#db/sql.ts";
-import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
+import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { bookingIntent } from "#test/features/api/payment-processing/index/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

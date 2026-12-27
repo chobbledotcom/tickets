@@ -8,7 +8,7 @@
 import type { TransactionStateReader, TxScope } from "#db/client.ts";
 import type { OrderedCollection } from "#db/ordered-collection.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
-import type { AuthSession } from "#routes/auth.ts";
+import type { AuthSession } from "#features/auth.ts";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import type {
   AdminDestinationId,

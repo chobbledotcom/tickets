@@ -7,8 +7,8 @@ import { combinePageParts, type PagePart } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import type { IdFilter } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
+import { attendeeAndListingParts } from "#features/admin/actions.ts";
 import { unique } from "#fp";
-import { attendeeAndListingParts } from "#routes/admin/actions.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import {
   type LedgerNames,

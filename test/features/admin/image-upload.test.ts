@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { ensureMessageGroups } from "#i18n";
 import {
   createImageFromUpload,
   imageMetadataFromForm,
   withUploadedImage,
-} from "#routes/admin/image-upload.ts";
+} from "#features/admin/image-upload.ts";
+import { ensureMessageGroups } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";

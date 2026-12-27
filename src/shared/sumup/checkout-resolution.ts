@@ -14,11 +14,11 @@ import {
   openSumupCheckout,
   type SealedSumupCheckout,
 } from "#db/sumup-checkouts.ts";
+import { sessionStanding } from "#features/api/payment-processing/session-standing.ts";
 import {
   type SessionRejection,
   validatedPaymentSession,
 } from "#payment/validated-session.ts";
-import { sessionStanding } from "#routes/api/payment-processing/session-standing.ts";
 import { type LogCategory, logDebug } from "#shared/logger.ts";
 import { toCanonicalIso } from "#shared/payment-helpers.ts";
 import type {

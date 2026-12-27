@@ -23,12 +23,12 @@ import type { PackagePrices } from "#db/groups/statements.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { getBookingFields } from "#db/modifier-resolve.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { checkoutResponse } from "#features/payment-response.ts";
+import { getBaseUrl } from "#features/url.ts";
 import {
   type CheckoutOutcome,
   startCheckoutWith,
 } from "#payment/checkout-outcome.ts";
-import { checkoutResponse } from "#routes/payment-response.ts";
-import { getBaseUrl } from "#routes/url.ts";
 import { bookingDateFields } from "#shared/booking-date-fields.ts";
 import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
 import { logDebug } from "#shared/logger.ts";

@@ -12,14 +12,14 @@ import {
   resubscribeHash,
   unsubscribeHash,
 } from "#db/contact-preferences.ts";
-import { t } from "#i18n";
-import { flashForPage } from "#routes/flash-for-page.ts";
+import { flashForPage } from "#features/flash-for-page.ts";
 import {
   errorRedirect,
   infoRedirect,
   publicPageResponse,
   redirect,
-} from "#routes/response.ts";
+} from "#features/response.ts";
+import { t } from "#i18n";
 import { createFormRoute } from "#shared/app-forms.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
 import {

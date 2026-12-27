@@ -1,8 +1,8 @@
 // effects: pure
 /** The page that deletes the answers no booked ticket shows. */
 
+import type { KeyedLineAnswerRow } from "#features/admin/attendee-line-answers.ts";
 import { t } from "#i18n";
-import type { KeyedLineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
 import { HiddenAnswerList } from "#templates/admin/attendee-warnings.tsx";
 import { attendeeRouteConfirm } from "#templates/admin/attendees.tsx";
 import type { Attendee } from "#types";

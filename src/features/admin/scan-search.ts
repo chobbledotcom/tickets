@@ -3,8 +3,8 @@
  * The only way to put the whole list on a device is the logged offline
  * download in `scan-cache.ts`. */
 
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { jsonResponse } from "#routes/response.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { jsonResponse } from "#features/response.ts";
 import { matchingPeople, SEARCH_MIN_LENGTH } from "#shared/roster-option.ts";
 import { scopeAttendees } from "./scan-answer.ts";
 import {

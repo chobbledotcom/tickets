@@ -9,7 +9,7 @@ import {
 } from "#db/payment-admit-move.ts";
 import { providerRefundCasesPart } from "#db/provider-refund-cases.ts";
 import { sql } from "#db/sql.ts";
-import { processPaymentSession } from "#routes/api/payment-processing/index.ts";
+import { processPaymentSession } from "#features/api/payment-processing/index.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";

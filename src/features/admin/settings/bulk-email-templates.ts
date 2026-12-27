@@ -5,12 +5,12 @@
  */
 
 import { countRows } from "#db/client.ts";
-import { t } from "#i18n";
 import {
   COMPOSE_PATH,
   validatedEmailPost,
-} from "#routes/admin/settings/bulk-email-form.ts";
-import { errorRedirect } from "#routes/response.ts";
+} from "#features/admin/settings/bulk-email-form.ts";
+import { errorRedirect } from "#features/response.ts";
+import { t } from "#i18n";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import type { BulkEmailTarget } from "#shared/bulk-email-targets/types.ts";
 import { MAX_EMAIL_TEMPLATES } from "#shared/limits.ts";

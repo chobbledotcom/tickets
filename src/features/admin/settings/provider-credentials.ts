@@ -5,14 +5,14 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
 import {
   formTask,
   settingsPageRoute,
   testRoute,
   withSettingsFields,
-} from "#routes/admin/settings/helpers.ts";
-import { redirect } from "#routes/response.ts";
+} from "#features/admin/settings/helpers.ts";
+import { redirect } from "#features/response.ts";
+import { t } from "#i18n";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {

@@ -2,9 +2,9 @@
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
-import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
 import {

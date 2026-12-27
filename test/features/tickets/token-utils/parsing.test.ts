@@ -5,7 +5,7 @@ import {
   extractTokenSegment,
   parseTokens,
   WALLET_CACHE_CONTROL,
-} from "#routes/tickets/token-utils.ts";
+} from "#features/tickets/token-utils.ts";
 
 describe("parseTokens", () => {
   it("splits on +, drops empty segments, and de-duplicates", () => {

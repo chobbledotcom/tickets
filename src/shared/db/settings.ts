@@ -45,7 +45,7 @@ import {
   setTestOverrides,
 } from "#db/settings/snapshot.ts";
 import { updateTaxPolicy } from "#db/settings/tax.ts";
-import { cssUsesBunnyFonts } from "#routes/public/bunny-fonts.ts";
+import { cssUsesBunnyFonts } from "#features/public/bunny-fonts.ts";
 import {
   type ListingDefaults,
   serializeListingDefaults,

@@ -9,12 +9,12 @@ import { unwrapSessionDataKey } from "#crypto/keys.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { deleteUser } from "#db/users.ts";
-import { t } from "#i18n";
 import {
   type ErrorPageFn,
   settingsPageOk,
   settingsPageRoute,
-} from "#routes/admin/settings/helpers.ts";
+} from "#features/admin/settings/helpers.ts";
+import { t } from "#i18n";
 import { getActiveEmailConfig } from "#shared/email.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";

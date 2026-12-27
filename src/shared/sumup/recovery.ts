@@ -8,8 +8,8 @@
  * inescapable state.
  */
 
+import type { CallbackOutcome } from "#features/api/payment-callback.ts";
 import type { RecoveryEventId } from "#payment/sumup-recovery-machine-spec.ts";
-import type { CallbackOutcome } from "#routes/api/payment-callback.ts";
 import type { SumupCheckoutStatus } from "#shared/sumup-observation.ts";
 
 /** What the checkout read came back as. An unusable read is not a status. It

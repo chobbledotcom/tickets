@@ -2,13 +2,13 @@
 /** The warnings box above the attendee page tabs. It looks like a system note
  * but has no "×": a warning goes away only when the booking changes. */
 
-import { t } from "#i18n";
-import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
+import type { LineAnswerRow } from "#features/admin/attendee-line-answers.ts";
 import type {
   AttendeePageWarnings,
   AttendeeWarning,
   WarningsByAttendee,
-} from "#routes/admin/attendee-warnings.ts";
+} from "#features/admin/attendee-warnings.ts";
+import { t } from "#i18n";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import type { KindAnswers } from "#shared/fp-bind.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";

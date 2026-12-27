@@ -23,12 +23,12 @@ import {
 } from "#db/processed-payments.ts";
 import { loadRefundAuthorityById } from "#db/provider-refund-authority.ts";
 import { sql } from "#db/sql.ts";
-import { completedAtOf } from "#payment/refund-authority-state.ts";
-import type { SessionRejection } from "#payment/validated-session.ts";
 import {
   answerRejectedSession,
   settleRejectedCharge,
-} from "#routes/api/payment-processing/rejected-target.ts";
+} from "#features/api/payment-processing/rejected-target.ts";
+import { completedAtOf } from "#payment/refund-authority-state.ts";
+import type { SessionRejection } from "#payment/validated-session.ts";
 import { recordProviderRefunds } from "#shared/provider-refunds.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";

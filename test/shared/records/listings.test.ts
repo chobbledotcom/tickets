@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { SqlStatement } from "#db/sql.ts";
-import { t } from "#i18n";
 import {
   createListingFromForm,
   parseListingUpdateForm,
-} from "#routes/admin/listings-form.ts";
+} from "#features/admin/listings-form.ts";
+import { t } from "#i18n";
 import { listingRecord } from "#shared/records/listings.ts";
 import { listingFormView } from "#templates/fields/listing.ts";
 import {

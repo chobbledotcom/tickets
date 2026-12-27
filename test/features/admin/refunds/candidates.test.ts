@@ -11,7 +11,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { getRefundCandidates } from "#routes/admin/refunds/candidates.ts";
+import { getRefundCandidates } from "#features/admin/refunds/candidates.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

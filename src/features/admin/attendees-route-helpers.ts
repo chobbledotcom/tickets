@@ -12,25 +12,29 @@ import {
 import { getListingWithAttendeeRaw } from "#db/listings/attendees.ts";
 import { requireListingWithCount } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
-import { requiredMapValue } from "#fp";
-import { t } from "#i18n";
-import type { PaymentRecoveryAction } from "#payment/admit-move.ts";
 import {
   type AttendeeFormLine,
   isNoQuantityLine,
-} from "#routes/admin/attendee-form-model.ts";
-import { verifyOrRedirect } from "#routes/admin/confirmation.ts";
-import { withEntityLoader } from "#routes/admin/entity-handlers.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
+} from "#features/admin/attendee-form-model.ts";
+import { verifyOrRedirect } from "#features/admin/confirmation.ts";
+import { withEntityLoader } from "#features/admin/entity-handlers.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
 import {
   createEntityHandler,
   entityFormById,
   type IdFormHandler,
-} from "#routes/entity.ts";
-import { htmlResponse } from "#routes/response.ts";
-import { formGuardAt, formPolicyAt, pageGuardAt } from "#routes/route-gates.ts";
-import { getSearchParam } from "#routes/url.ts";
+} from "#features/entity.ts";
+import { htmlResponse } from "#features/response.ts";
+import {
+  formGuardAt,
+  formPolicyAt,
+  pageGuardAt,
+} from "#features/route-gates.ts";
+import { getSearchParam } from "#features/url.ts";
+import { requiredMapValue } from "#fp";
+import { t } from "#i18n";
+import type { PaymentRecoveryAction } from "#payment/admit-move.ts";
 import { createAuthedHandler } from "#shared/app-forms.ts";
 import {
   PENDING_NOTIFICATION,

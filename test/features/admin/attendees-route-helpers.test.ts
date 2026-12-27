@@ -2,16 +2,16 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { deleteListing } from "#db/listings/delete.ts";
-import { handleRequest } from "#routes";
-import type { AttendeeFormLine } from "#routes/admin/attendee-form-model.ts";
+import type { AttendeeFormLine } from "#features/admin/attendee-form-model.ts";
 import {
   anyNoQuantityLineMatches,
   attendeeActions,
   attendeeActionUrlWithReturn,
   emailPendingForAdminLines,
   loadAttendeeForListing,
-} from "#routes/admin/attendees-route-helpers.ts";
-import { getSearchParam } from "#routes/url.ts";
+} from "#features/admin/attendees-route-helpers.ts";
+import { getSearchParam } from "#features/url.ts";
+import { handleRequest } from "#routes";
 import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import { setupRefundTest } from "#test/features/admin/refunds-helpers.ts";

@@ -29,9 +29,7 @@ import { StaleServicingEditError } from "#db/attendees/servicing-rules.ts";
 import { readPage } from "#db/fill-together.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { fieldById } from "#fp";
-import { t } from "#i18n";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import {
   costEditFeedback,
   costRefusalMessage,
@@ -44,31 +42,36 @@ import {
   SERVICING_REVISION_FIELD,
   type ServicingPrefill,
   servicingCostRowId,
-} from "#routes/admin/servicing/draft.ts";
-import { parseCostTarget } from "#routes/admin/servicing/form-model.ts";
+} from "#features/admin/servicing/draft.ts";
+import { parseCostTarget } from "#features/admin/servicing/form-model.ts";
 import {
   parseServiceInput,
   recordEventCost,
-} from "#routes/admin/servicing/input.ts";
+} from "#features/admin/servicing/input.ts";
 import {
   renderServicingList,
   renderServicingPage,
-} from "#routes/admin/servicing/page.tsx";
-import { type AuthSession, withAuth } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { createEntityHandler, createIdEntityHandler } from "#routes/entity.ts";
+} from "#features/admin/servicing/page.tsx";
+import { type AuthSession, withAuth } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
+import {
+  createEntityHandler,
+  createIdEntityHandler,
+} from "#features/entity.ts";
 import {
   adminRedirect,
   htmlResponse,
   notFoundResponse,
-} from "#routes/response.ts";
+} from "#features/response.ts";
 import {
   authPageAt,
   formGuardAt,
   formPolicyAt,
   pageGuardAt,
-} from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+} from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { fieldById } from "#fp";
+import { t } from "#i18n";
 import { setFlashContext } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {

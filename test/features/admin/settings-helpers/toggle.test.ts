@@ -4,7 +4,7 @@ import { beforeEach, it } from "@std/testing/bdd";
 import {
   type ErrorPageFn,
   toggleHandler,
-} from "#routes/admin/settings/helpers.ts";
+} from "#features/admin/settings/helpers.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

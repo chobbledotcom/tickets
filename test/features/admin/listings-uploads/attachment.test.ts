@@ -10,7 +10,7 @@ import { requireOne } from "#db/client.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { processUploadsAndRedirect } from "#routes/admin/listings-uploads.ts";
+import { processUploadsAndRedirect } from "#features/admin/listings-uploads.ts";
 import { MAX_ATTACHMENT_SIZE } from "#shared/limits.ts";
 import { ATTACHMENT_ERROR_MESSAGES } from "#shared/storage.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";

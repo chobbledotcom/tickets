@@ -7,7 +7,7 @@
 
 import { records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { NEWS_FIELDS } from "#shared/records/content-fields.ts";
 import { newsRecord } from "#shared/records/news.ts";
 import { formInput } from "#shared/rest/field-reads.ts";

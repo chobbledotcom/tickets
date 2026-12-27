@@ -8,9 +8,9 @@ import type { TxScope } from "#db/client.ts";
 import { createSystemNote } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
 import type { DeliveredScanOperation } from "#db/processed-scan-operations.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { sumOf, unique } from "#fp";
-import { jsonResponse } from "#routes/response.ts";
-import type { TokenEntry } from "#routes/tickets/token-utils.ts";
 import type { ScanDecision } from "./scan-decision.ts";
 import { deliveredAdmission, type QueuedDelivery } from "./scan-delivery.ts";
 

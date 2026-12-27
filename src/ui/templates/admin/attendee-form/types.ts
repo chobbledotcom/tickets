@@ -1,10 +1,10 @@
 // effects: pure
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import type { SelectedQuestionAnswers } from "#db/question-types.ts";
-import type { EditLineAnswerField } from "#routes/admin/attendee-form-answers.ts";
-import type { ParsedAttendeeForm } from "#routes/admin/attendee-form-model.ts";
-import type { BalanceNotice } from "#routes/admin/attendee-form-validation.ts";
-import type { AttendeeLogisticsData } from "#routes/admin/attendee-logistics.ts";
+import type { EditLineAnswerField } from "#features/admin/attendee-form-answers.ts";
+import type { ParsedAttendeeForm } from "#features/admin/attendee-form-model.ts";
+import type { BalanceNotice } from "#features/admin/attendee-form-validation.ts";
+import type { AttendeeLogisticsData } from "#features/admin/attendee-logistics.ts";
 import type { TaxSavePreview } from "#shared/tax/save.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import type { Attendee } from "#types";

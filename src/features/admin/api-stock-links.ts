@@ -20,12 +20,12 @@ import {
   type StockPoolListing,
 } from "#db/stock/pool-listings.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
+import { identifierMismatchMessage } from "#features/admin/confirmation.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
 import { t } from "#i18n";
-import { identifierMismatchMessage } from "#routes/admin/confirmation.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { stockItemApi, stockPoolApi } from "#shared/admin-api-stock.ts";
 import { camelCaseKeys, snakeCaseKeys } from "#shared/column-names.ts";
 import {

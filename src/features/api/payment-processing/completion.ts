@@ -1,8 +1,8 @@
 import {
   type CreatedEntry,
   sessionSuccess,
-} from "#routes/api/payment-processing/create.ts";
-import type { PaymentResult } from "#routes/api/webhook-types.ts";
+} from "#features/api/payment-processing/create.ts";
+import type { PaymentResult } from "#features/api/webhook-types.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";
 import type { RegistrationPackageFacts } from "#shared/registration-package-facts.ts";

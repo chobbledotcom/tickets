@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
-import type { RefundCounts } from "#routes/admin/refunds/provider.ts";
+import type { RefundCandidate } from "#features/admin/refunds/candidates.ts";
+import type { RefundCounts } from "#features/admin/refunds/provider.ts";
 import type {
   ProviderRefundResult,
   RefundAuthorityReceipt,

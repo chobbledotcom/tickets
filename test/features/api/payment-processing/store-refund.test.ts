@@ -16,12 +16,12 @@ import { getRefundPaymentReferencesForAttendee } from "#db/payment-references.ts
 import { markSessionFailed, reserveSession } from "#db/processed-payments.ts";
 import { providerRefundCasesPart } from "#db/provider-refund-cases.ts";
 import { sql } from "#db/sql.ts";
-import { processPaymentSession } from "#routes/api/payment-processing/index.ts";
+import { processPaymentSession } from "#features/api/payment-processing/index.ts";
 import {
   placeholderBookings,
   specForFailure,
   storeRefundedBooking,
-} from "#routes/api/payment-processing/store-refund.ts";
+} from "#features/api/payment-processing/store-refund.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

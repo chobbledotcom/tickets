@@ -6,7 +6,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { RouteTable } from "#routes/admin/route-tables.ts";
+import type { RouteTable } from "#features/admin/route-tables.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf, RecordSpec } from "#shared/rest/record.ts";

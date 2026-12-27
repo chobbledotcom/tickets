@@ -46,7 +46,7 @@ describe("the matchers read code, not raw text", () => {
 
   it("does not count a lazyExport entry inside a comment", () => {
     expectNotImported(
-      '// lazyExport(() => import("#routes/foo.ts"), "routeFoo")\nexport const bar = 1;',
+      '// lazyExport(() => import("#features/foo.ts"), "routeFoo")\nexport const bar = 1;',
       "routeFoo",
     );
   });
@@ -54,7 +54,7 @@ describe("the matchers read code, not raw text", () => {
   it("still detects a lazyExport entry that shares a file with comments", () => {
     const content = [
       "// The route table defers each page's module.",
-      'lazyExport(() => import("#routes/foo.ts"), "routeFoo"),',
+      'lazyExport(() => import("#features/foo.ts"), "routeFoo"),',
     ].join("\n");
     expect(isSymbolImported("routeFoo", content)).toBe(true);
     expect(importedSymbolsOf(mapOf([["a.ts", content]])).has("routeFoo")).toBe(
@@ -68,7 +68,7 @@ describe("the matchers read code, not raw text", () => {
       "export const routeAdmin = () => 1;",
       "export const admin = () => 2;",
       "export const routeTable = [",
-      '  lazyExport(() => import("#routes/admin/index.ts"), "routeAdmin"),',
+      '  lazyExport(() => import("#features/admin/index.ts"), "routeAdmin"),',
       "];",
     ].join("\n");
     // The clause names the REMOTE module and its export. Neither is a read of
@@ -82,7 +82,7 @@ describe("the matchers read code, not raw text", () => {
 
   it("does not credit a lazyExport shape whose name is not double-quoted", () => {
     expectNotImported(
-      "lazyExport(() => import(\"#routes/foo.ts\"), 'routeFoo'),",
+      "lazyExport(() => import(\"#features/foo.ts\"), 'routeFoo'),",
       "routeFoo",
     );
   });
@@ -90,7 +90,7 @@ describe("the matchers read code, not raw text", () => {
   it("still detects a routeFromModule entry that shares a file with comments", () => {
     const content = [
       "// The declaration defers each prefix's module.",
-      'routeFromModule(() => import("#routes/foo.ts"), "routeFoo"),',
+      'routeFromModule(() => import("#features/foo.ts"), "routeFoo"),',
     ].join("\n");
     expect(isSymbolImported("routeFoo", content)).toBe(true);
     expect(isUsedInSameFile("routeFoo", content)).toBe(false);
@@ -98,7 +98,7 @@ describe("the matchers read code, not raw text", () => {
 
   it("keeps a getPostRoute entry's handler names and not its path", () => {
     const content = [
-      'getPostRoute(() => import("#routes/renewal.ts"), "handleRenewalGet", "handleRenewalPost", "renew"),',
+      'getPostRoute(() => import("#features/renewal.ts"), "handleRenewalGet", "handleRenewalPost", "renew"),',
     ].join("\n");
     expect(isSymbolImported("handleRenewalGet", content)).toBe(true);
     expect(isSymbolImported("handleRenewalPost", content)).toBe(true);

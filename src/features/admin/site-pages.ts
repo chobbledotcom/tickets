@@ -1,5 +1,5 @@
 import { records } from "#db/record-table.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 
 /**
  * Admin CRUD for user-created content Pages, under Site → Pages. Owner +
@@ -23,14 +23,14 @@ import {
   sitePageItemOrder,
 } from "#db/site-page-items.ts";
 import { sitePageOrder } from "#db/site-pages.ts";
-import { t } from "#i18n";
-import { formGuard, SITE_FORM } from "#routes/auth.ts";
+import { formGuard, SITE_FORM } from "#features/auth.ts";
 import {
   createEntityHandler,
   createIdEntityHandler,
   throughParent,
-} from "#routes/entity.ts";
-import { errorRedirect } from "#routes/response.ts";
+} from "#features/entity.ts";
+import { errorRedirect } from "#features/response.ts";
+import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";

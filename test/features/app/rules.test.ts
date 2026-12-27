@@ -11,7 +11,7 @@ import {
   runOrganicMaintenanceWhenDue,
   shouldPrefetchSettings,
   trackingRedirectLocation,
-} from "#routes/app/rules.ts";
+} from "#features/app/rules.ts";
 import { resetAllCaches } from "#shared/cache-registry.ts";
 
 const request = (method: string, contentType?: string): Request =>

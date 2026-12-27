@@ -74,11 +74,11 @@ describe("parseImportSpecifiers", () => {
   it("captures dynamic import() specifiers alongside static ones", () => {
     const text = [
       'import { settings } from "#db/settings.ts";',
-      'const mod = await import("#routes/wallet/google.ts");',
+      'const mod = await import("#features/wallet/google.ts");',
     ].join("\n");
     expect(parseImportSpecifiers(text)).toEqual([
       "#db/settings.ts",
-      "#routes/wallet/google.ts",
+      "#features/wallet/google.ts",
     ]);
   });
 
@@ -87,9 +87,9 @@ describe("parseImportSpecifiers", () => {
     const text = [
       'type M = typeof import("#db/table.ts");',
       'const row = {} as import("#db/attendee-types.ts").Row;',
-      'const mod = await import("#routes/wallet/google.ts");',
+      'const mod = await import("#features/wallet/google.ts");',
     ].join("\n");
-    expect(parseImportSpecifiers(text)).toEqual(["#routes/wallet/google.ts"]);
+    expect(parseImportSpecifiers(text)).toEqual(["#features/wallet/google.ts"]);
   });
 
   it("skips type-only import and export statements", () => {

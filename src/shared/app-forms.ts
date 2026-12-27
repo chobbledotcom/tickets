@@ -1,7 +1,7 @@
-import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
-import { applyFlash, withCsrfForm } from "#routes/csrf.ts";
-import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
-import { formPolicyAt } from "#routes/route-gates.ts";
+import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
+import { applyFlash, withCsrfForm } from "#features/csrf.ts";
+import { notFoundResponse, publicPageResponse } from "#features/response.ts";
+import { formPolicyAt } from "#features/route-gates.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import type { Flash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";

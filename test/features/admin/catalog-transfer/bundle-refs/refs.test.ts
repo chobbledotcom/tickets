@@ -7,7 +7,7 @@ import {
   resolveReferences,
   siteIdsOf,
   siteParentIdsOf,
-} from "#routes/admin/catalog-transfer/bundle-refs.ts";
+} from "#features/admin/catalog-transfer/bundle-refs.ts";
 
 /** A site index with one listing and two legacy rows of one name. */
 const siteIndex: NameIndex = new Map([

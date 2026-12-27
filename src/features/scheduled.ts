@@ -1,6 +1,6 @@
 import { initDb } from "#db/migrations.ts";
 import { settings } from "#db/settings.ts";
-import { requestScopedHandler } from "#routes/request-scopes.ts";
+import { requestScopedHandler } from "#features/request-scopes.ts";
 import {
   loadEffectiveDomain,
   seedEffectiveDomainHost,

@@ -14,11 +14,11 @@ import {
   rebuildLegacyPaymentReferences,
   type StatedPaymentProviders,
 } from "#db/payment-reference-rebuild.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
+import { authResponsePageRoute } from "#features/route-gates.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
-import { authResponsePageRoute } from "#routes/route-gates.ts";
 import { formHandlerAt } from "#shared/app-forms.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
 import type { FormParams } from "#shared/form-data.ts";

@@ -1,6 +1,7 @@
 // effects: pure
+
+import { siteAllowsAction } from "#features/app/action-availability.ts";
 import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
-import { siteAllowsAction } from "#routes/app/action-availability.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { SpanOrLink } from "#templates/components/actions.tsx";
 

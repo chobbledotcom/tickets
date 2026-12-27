@@ -8,12 +8,12 @@ import { tables } from "#db/select/tables.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { inspectWarehouseRecord } from "#db/stock/scanner-inspect.ts";
 import { moveStockItem } from "#db/stock/scanner-ops.ts";
+import { stockRowBodyRoute } from "#features/admin/api-stock-links.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { withAuth } from "#features/auth.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import { t } from "#i18n";
-import { stockRowBodyRoute } from "#routes/admin/api-stock-links.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
 import { adminApiIdParam } from "#shared/admin-api-resources.ts";
 import {
   StockItemMoveResponseSchema,

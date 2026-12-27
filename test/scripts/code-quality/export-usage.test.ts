@@ -98,7 +98,7 @@ describe("isSymbolImported", () => {
     expect(
       isSymbolImported(
         "routeFoo",
-        'lazyExport(() => import("#routes/foo.ts"), "routeFoo"),',
+        'lazyExport(() => import("#features/foo.ts"), "routeFoo"),',
       ),
     ).toBe(true);
   });
@@ -107,7 +107,7 @@ describe("isSymbolImported", () => {
     expect(
       isSymbolImported(
         "routeFoo",
-        'lazyExport(\n  () => import("#routes/foo.ts"),\n  "routeFoo",\n),',
+        'lazyExport(\n  () => import("#features/foo.ts"),\n  "routeFoo",\n),',
       ),
     ).toBe(true);
   });

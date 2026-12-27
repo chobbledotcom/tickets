@@ -3,8 +3,8 @@ import { describe, it } from "@std/testing/bdd";
 import {
   parseAttendeeForm,
   toLedgerOrder,
-} from "#routes/admin/attendee-form-model.ts";
-import { validateParsedForm } from "#routes/admin/attendee-form-validation.ts";
+} from "#features/admin/attendee-form-model.ts";
+import { validateParsedForm } from "#features/admin/attendee-form-validation.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { line, makeForm, parsedBase } from "./fixtures.ts";
 

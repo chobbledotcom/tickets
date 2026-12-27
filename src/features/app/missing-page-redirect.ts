@@ -4,7 +4,7 @@
  */
 
 import { redirectCount, redirectTargetOrNull } from "#db/redirects.ts";
-import { permanentRedirectResponse } from "#routes/response.ts";
+import { permanentRedirectResponse } from "#features/response.ts";
 import {
   redirectKeyOfRequest,
   redirectsServe,

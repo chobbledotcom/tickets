@@ -2,9 +2,9 @@
  * Route definitions, endpoint handlers, and the routeTicket router
  */
 
-import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
-import { withTokenLookupRateLimit } from "#routes/tickets/token-utils.ts";
+import { notFoundResponse, publicPageResponse } from "#features/response.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
+import { withTokenLookupRateLimit } from "#features/tickets/token-utils.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getEmailConfig, hostEmail } from "#shared/email.ts";
 import { generateQrSvg } from "#shared/qr.ts";

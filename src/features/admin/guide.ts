@@ -1,12 +1,12 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 
 /**
  * Admin guide route
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { contentPage } from "#routes/auth.ts";
-import { authPageAt } from "#routes/route-gates.ts";
+import { contentPage } from "#features/auth.ts";
+import { authPageAt } from "#features/route-gates.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
 import { hostEmail } from "#shared/email.ts";

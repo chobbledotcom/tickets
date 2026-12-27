@@ -2,12 +2,12 @@
  * booking or price a quote. */
 
 import { placeOrder, withPaidBookingMetadata } from "#booking/place-order.ts";
-import { withCsrfForm } from "#routes/csrf.ts";
-import { ticketFormErrorResponse } from "#routes/public/ticket-form.ts";
-import { ticketPageUrl } from "#routes/public/ticket-page-url.ts";
-import { checkAvailability } from "#routes/public/ticket-payment.ts";
-import type { TicketCtx } from "#routes/public/types.ts";
-import { errorRedirect, htmlResponse } from "#routes/response.ts";
+import { withCsrfForm } from "#features/csrf.ts";
+import { ticketFormErrorResponse } from "#features/public/ticket-form.ts";
+import { ticketPageUrl } from "#features/public/ticket-page-url.ts";
+import { checkAvailability } from "#features/public/ticket-payment.ts";
+import type { TicketCtx } from "#features/public/types.ts";
+import { errorRedirect, htmlResponse } from "#features/response.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import {

@@ -3,9 +3,9 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
+import { BUNNY_FONTS_ORIGIN } from "#features/public/bunny-fonts.ts";
+import { encodeBody } from "#features/response.ts";
 import { compact } from "#fp";
-import { BUNNY_FONTS_ORIGIN } from "#routes/public/bunny-fonts.ts";
-import { encodeBody } from "#routes/response.ts";
 import { ASSET_CDN_ORIGIN } from "#shared/asset-paths.ts";
 import { SLUG_PATTERN } from "#shared/booking-embed.ts";
 import { PRIVATE_NO_STORE } from "#shared/cache-headers.ts";

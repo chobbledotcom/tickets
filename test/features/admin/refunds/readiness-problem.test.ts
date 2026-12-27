@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { RefundReadinessRead } from "#routes/admin/refunds/readiness.ts";
-import { refundReadinessMessage } from "#routes/admin/refunds/readiness-problem.ts";
+import type { RefundReadinessRead } from "#features/admin/refunds/readiness.ts";
+import { refundReadinessMessage } from "#features/admin/refunds/readiness-problem.ts";
 
 const messageForEvidence = (
   evidence: RefundReadinessRead["evidence"],

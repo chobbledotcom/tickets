@@ -5,13 +5,13 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { notFoundResponse } from "#routes/response.ts";
+import { notFoundResponse } from "#features/response.ts";
 import {
   createTokenRoute,
   lookupSingleTokenPassData,
   tokenOutcomeFromResponse,
   WALLET_CACHE_CONTROL,
-} from "#routes/tickets/token-utils.ts";
+} from "#features/tickets/token-utils.ts";
 import { buildPkpass, type SigningCredentials } from "#shared/apple-wallet.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";

@@ -8,8 +8,6 @@ import type {
 } from "#db/attendees/servicing.ts";
 import { ServicingInputError } from "#db/attendees/servicing-errors.ts";
 import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
-import { mapNotNullish } from "#fp";
-import { t } from "#i18n";
 import {
   invalidServiceDays,
   SERVICING_FIELDS,
@@ -17,7 +15,9 @@ import {
   serviceTimings,
   singleQuantity,
   submittedQuantities,
-} from "#routes/admin/servicing/draft.ts";
+} from "#features/admin/servicing/draft.ts";
+import { mapNotNullish } from "#fp";
+import { t } from "#i18n";
 import {
   BOOKING_DAY_LIMITS,
   keepIndividualDates,

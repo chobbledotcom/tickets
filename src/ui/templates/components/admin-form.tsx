@@ -1,6 +1,7 @@
 // effects: pure
+
+import { siteAllowsAction } from "#features/app/action-availability.ts";
 import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
-import { siteAllowsAction } from "#routes/app/action-availability.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";

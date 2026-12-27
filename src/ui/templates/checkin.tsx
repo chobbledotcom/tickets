@@ -7,9 +7,9 @@
 
 import { remainingTickets } from "#booking/remaining-tickets.ts";
 import type { PairBookings } from "#booking/ticket-moves.ts";
+import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { map, pipe } from "#fp";
 import { t } from "#i18n";
-import type { TokenEntry } from "#routes/tickets/token-utils.ts";
 import {
   type AttendeeTableRow,
   attendeeLineRow,

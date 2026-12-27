@@ -5,8 +5,8 @@
 
 import { settings } from "#db/settings.ts";
 import { getUserById, verifyUserPassword } from "#db/users.ts";
+import { settingsPageRoute } from "#features/admin/settings/helpers.ts";
 import { t } from "#i18n";
-import { settingsPageRoute } from "#routes/admin/settings/helpers.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ok } from "#shared/response.ts";

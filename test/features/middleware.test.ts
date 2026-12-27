@@ -10,7 +10,7 @@ import {
   EMBEDDABLE_PATH,
   getCleanUrl,
   getSecurityHeaders,
-} from "#routes/middleware.ts";
+} from "#features/middleware.ts";
 import {
   resetEffectiveDomain,
   setEffectiveDomainForTest,

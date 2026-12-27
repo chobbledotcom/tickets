@@ -10,10 +10,10 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
+import { createIdEntityHandler } from "#features/entity.ts";
+import { errorRedirect, redirect } from "#features/response.ts";
+import { formGuardAt } from "#features/route-gates.ts";
 import { t } from "#i18n";
-import { createIdEntityHandler } from "#routes/entity.ts";
-import { errorRedirect, redirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
 import { parseSignedMinorUnits } from "#shared/validation/money.ts";
 
 /** Configuration for one entity's money-correction handler. */

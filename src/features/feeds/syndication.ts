@@ -5,9 +5,9 @@
  */
 
 import type { Holiday } from "#db/holidays.ts";
+import type { CoreListingFields } from "#features/api/public-listing.ts";
 import { compact, mapNotNullish } from "#fp";
 import { t } from "#i18n";
-import type { CoreListingFields } from "#routes/api/public-listing.ts";
 import { inDateAndNameOrder } from "#shared/attendee-list-controls.ts";
 import {
   groupSortKey,

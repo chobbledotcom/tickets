@@ -13,8 +13,8 @@ import {
   type UserDisplayFields,
   userDisplayFieldsPart,
 } from "#db/users.ts";
-import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
-import { recordEditPage } from "#routes/admin/record-edit-page.ts";
+import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
+import { recordEditPage } from "#features/admin/record-edit-page.ts";
 import { logisticsAgentRecord } from "#shared/records/logistics-agents.ts";
 import {
   type AgentUserOption,

@@ -1,16 +1,16 @@
 /** The status button of a stock record page. The pages of a location and of
  *  an item share it. */
 
-import { t } from "#i18n";
 import {
   defineAdminRoutes,
   destinationRoutes,
   type RouteTable,
   recordRoutes,
-} from "#routes/admin/route-tables.ts";
-import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
-import { adminRedirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
+} from "#features/admin/route-tables.ts";
+import { createIdEntityHandler, type EntityLoader } from "#features/entity.ts";
+import { adminRedirect } from "#features/response.ts";
+import { formGuardAt } from "#features/route-gates.ts";
+import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {

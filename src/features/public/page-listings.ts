@@ -12,8 +12,8 @@ import {
   readDirectBookingLinks,
 } from "#db/listing-parents.ts";
 import { getListingsBySlugs } from "#db/listings/records.ts";
+import { notFoundResponse } from "#features/response.ts";
 import { compact, requiredMapValue } from "#fp";
-import { notFoundResponse } from "#routes/response.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import type { ListingWithCount } from "#types";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";

@@ -6,9 +6,9 @@ import { loadStockLabelsForParams } from "#db/stock/labels.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
-} from "#routes/admin/route-tables.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
-import { featureRoutes, pageGuardRun } from "#routes/route-gates.ts";
+} from "#features/admin/route-tables.ts";
+import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import { featureRoutes, pageGuardRun } from "#features/route-gates.ts";
 import {
   DEFAULT_LABEL_PRESET,
   STOCK_LABEL_PRESETS,

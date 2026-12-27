@@ -23,12 +23,12 @@ import {
 } from "#db/stock/query.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { resolveWarehouseScan } from "#db/stock/scan.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { type AuthSession, withAuth } from "#features/auth.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { type AuthSession, withAuth } from "#routes/auth.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
 import {
   ADMIN_API_RESOURCES,
   adminApiIdParam,

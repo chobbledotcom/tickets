@@ -4,8 +4,8 @@ import {
   type TicketListing,
 } from "#booking/model.ts";
 import type { Holiday } from "#db/holidays.ts";
+import { selectableCards } from "#features/public/discovery.ts";
 import { keepAndTake } from "#fp";
-import { selectableCards } from "#routes/public/discovery.ts";
 import { getAvailableDates } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { availableDayCounts, dayPriceFor, type ListingWithCount } from "#types";

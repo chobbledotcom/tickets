@@ -9,7 +9,7 @@ import * as v from "valibot";
 import {
   ApiQuantitySchema,
   PACKAGE_BOOKING_FIELDS,
-} from "#routes/api/request-schemas.ts";
+} from "#features/api/request-schemas.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import {
   mergeListingFields,
@@ -26,7 +26,7 @@ import { DayPricesSchema, MAX_DURATION_DAYS } from "#types";
 
 /**
  * Shape of a public listing as returned by the JSON API (mirrors the production
- * `PublicListing` type from `#routes/api/public-listing.ts`). `strictObject` rejects any
+ * `PublicListing` type from `#features/api/public-listing.ts`). `strictObject` rejects any
  * unexpected key, so a leaked internal field (id, max_attendees, hidden, …)
  * fails the parse. JSON object keys are strings, so `dayPrices` is keyed by
  * string here. `entriesFromList` groups same-typed fields to keep it compact.

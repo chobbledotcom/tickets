@@ -112,8 +112,8 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
       expect(setupResponse.status).toBe(200);
 
-      const { withAuth } = await import("#routes/auth.ts");
-      const { jsonResponse } = await import("#routes/response.ts");
+      const { withAuth } = await import("#features/auth.ts");
+      const { jsonResponse } = await import("#features/response.ts");
 
       const response = await withRequestContext(async () => {
         const { signCsrfToken } = await import("#shared/csrf.ts");

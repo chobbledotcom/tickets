@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { ValidatedItem } from "#routes/api/payment-processing/package-pricing.ts";
+import type { ValidatedItem } from "#features/api/payment-processing/package-pricing.ts";
 import {
   checkoutIntentForSession,
   orderLineTotal,
   paidByItem,
   paidPricingRefund,
-} from "#routes/api/payment-processing/pricing.ts";
+} from "#features/api/payment-processing/pricing.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { type PricedOrder, priceCheckout } from "#shared/checkout-pricing.ts";
 import type { CheckoutItem, ModifierSpec } from "#shared/payments.ts";

@@ -13,8 +13,8 @@ import type { PagePackage } from "#booking/page-packages.ts";
 import {
   type JudgeCartCtx,
   judgeSubmittedCart,
-} from "#routes/public/judge-cart.ts";
-import { buildTicketListingsWithGroupCapacity } from "#routes/public/ticket-listings.ts";
+} from "#features/public/judge-cart.ts";
+import { buildTicketListingsWithGroupCapacity } from "#features/public/ticket-listings.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

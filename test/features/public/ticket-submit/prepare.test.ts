@@ -17,7 +17,7 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import {
   prepareOrder,
   singleListingThankYouUrl,
-} from "#routes/public/ticket-submit/prepare.ts";
+} from "#features/public/ticket-submit/prepare.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";

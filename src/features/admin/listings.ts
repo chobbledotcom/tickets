@@ -2,7 +2,7 @@ import {
   defineAdminRoutes,
   destinationRoutes,
   entityTabRoutes,
-} from "#routes/admin/route-tables.ts";
+} from "#features/admin/route-tables.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 /**
  * Admin listing management routes — assembled from per-feature modules:

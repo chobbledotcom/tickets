@@ -24,7 +24,7 @@ import { queryOne } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { attendeeTaxSaveWork } from "#routes/admin/attendee-tax.ts";
+import { attendeeTaxSaveWork } from "#features/admin/attendee-tax.ts";
 import {
   apiCreateLedgerPoster,
   postBookingLegsTx,

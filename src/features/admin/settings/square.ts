@@ -5,13 +5,13 @@
  */
 
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
 import {
   connectionTest,
   squareConnectionAnswer,
-} from "#routes/admin/settings/connection-lines.ts";
-import { settingsSecret } from "#routes/admin/settings/helpers.ts";
-import { defineProviderCredentialsRoute } from "#routes/admin/settings/provider-credentials.ts";
+} from "#features/admin/settings/connection-lines.ts";
+import { settingsSecret } from "#features/admin/settings/helpers.ts";
+import { defineProviderCredentialsRoute } from "#features/admin/settings/provider-credentials.ts";
+import { t } from "#i18n";
 import { squareApi } from "#shared/square/api.ts";
 import {
   squareFields,

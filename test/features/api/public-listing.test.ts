@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { resolvedToPublicListing } from "#routes/api/public-listing.ts";
+import { resolvedToPublicListing } from "#features/api/public-listing.ts";
 import type { ListingWithCount } from "#types";
 
 const listing = (overrides: Partial<ListingWithCount> = {}): ListingWithCount =>

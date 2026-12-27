@@ -9,9 +9,9 @@ import {
 const IMPORT_MAP = {
   "#cli/": "./cli/",
   "#db/": "./src/shared/db/",
+  "#features/": "./src/features/",
   "#fp": "./src/fp.ts",
   "#routes": "./src/features/index.ts",
-  "#routes/": "./src/features/",
   "#scripts/": "./scripts/",
   "#shared/": "./src/shared/",
   "#test-utils/": "./test/test-utils/",
@@ -275,7 +275,7 @@ describe("test subjects", () => {
     it("marks a test app-loading when a helper reaches a route module", async () => {
       const files = {
         "test/features/maintenance.test.ts": `import { postSetting } from "#test-utils/session.ts";`,
-        "test/test-utils/session.ts": `const { handleRequest } = await import("#routes/admin/settings.ts");`,
+        "test/test-utils/session.ts": `const { handleRequest } = await import("#features/admin/settings.ts");`,
       };
       expect(
         (await walkTree(files, "test/features/maintenance.test.ts")).loadsApp,
@@ -286,7 +286,7 @@ describe("test subjects", () => {
       // The test file's own import names its subject on purpose, so it stays
       // a move candidate — only a helper's reach makes a test integration.
       const files = {
-        "test/ui/templates/checkin/routes.test.ts": `const { routeCheckin } = await import("#routes/checkin.ts");`,
+        "test/ui/templates/checkin/routes.test.ts": `const { routeCheckin } = await import("#features/checkin.ts");`,
       };
       const walked = await walkTree(
         files,

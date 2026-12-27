@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { ADMIN_AREA_LOADERS } from "#features/admin/area-loaders.ts";
 import { t, withMessageGroups } from "#i18n";
-import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 import { withColdMessages } from "#test-utils/i18n.ts";
 
 it("catalog transfer loads while image copy stays unloaded", () =>

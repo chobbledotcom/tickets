@@ -5,12 +5,12 @@
 
 /* jscpd:ignore-start -- imports */
 import type { PackageDisplay } from "#db/groups/package-display.ts";
+import type { ModifierLine } from "#features/tickets/modifier-shares.ts";
+import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { requiredMapValue, sumOf } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import type { ModifierLine } from "#routes/tickets/modifier-shares.ts";
-import type { TokenEntry } from "#routes/tickets/token-utils.ts";
 import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
 import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
 import { formatDatetimeLabel, widestDatedEntry } from "#shared/dates.ts";

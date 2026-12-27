@@ -3,10 +3,10 @@
  * every owner POST that starts from the compose form runs first.
  */
 
+import { formPost } from "#features/auth.ts";
+import { errorRedirect } from "#features/response.ts";
+import { formPolicyAt } from "#features/route-gates.ts";
 import { t } from "#i18n";
-import { formPost } from "#routes/auth.ts";
-import { errorRedirect } from "#routes/response.ts";
-import { formPolicyAt } from "#routes/route-gates.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { validateDraftInput } from "#shared/bulk-email.ts";
 import {

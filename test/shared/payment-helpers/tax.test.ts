@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { extractIntent } from "#routes/api/payment-processing/metadata.ts";
+import { extractIntent } from "#features/api/payment-processing/metadata.ts";
 import {
   assembleCheckoutMetadata,
   buildMetadata,

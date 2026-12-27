@@ -13,16 +13,16 @@ import {
   type StoredBooking,
 } from "#db/attendees/booking-review.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
-import { sameOn } from "#fp";
-import { t } from "#i18n";
-import { bookingDurationDays } from "#routes/admin/attendee-form-dates.ts";
+import { bookingDurationDays } from "#features/admin/attendee-form-dates.ts";
 import {
   type AttendeeFormLine,
   desiredLineFor,
   isRetainedLine,
   type LineFault,
   type ParsedAttendeeForm,
-} from "#routes/admin/attendee-form-model.ts";
+} from "#features/admin/attendee-form-model.ts";
+import { sameOn } from "#fp";
+import { t } from "#i18n";
 import {
   resolveBookingTimings,
   type SharedDates,

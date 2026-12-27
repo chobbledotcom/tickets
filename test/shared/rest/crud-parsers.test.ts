@@ -5,7 +5,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { ADMIN_API } from "#routes/auth.ts";
+import { ADMIN_API } from "#features/auth.ts";
 import { dateField, textField } from "#shared/rest/api-body-fields.ts";
 import {
   answerParsed,

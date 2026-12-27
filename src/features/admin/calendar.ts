@@ -1,4 +1,4 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 
 /**
  * Admin calendar view routes
@@ -38,6 +38,21 @@ import type { ValuesStatement } from "#db/select/expression.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sql, sqlRows, typedSql } from "#db/sql.ts";
 import {
+  csvResponse,
+  getDateFilter,
+  getMonthFilter,
+  listingsAndPrivateKey,
+} from "#features/admin/actions.ts";
+import {
+  type CalendarLogisticsCsv,
+  generateCalendarCsv,
+  toCalendarAttendees,
+} from "#features/admin/calendar-csv.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { htmlResponse, redirect } from "#features/response.ts";
+import { pageGuardRun } from "#features/route-gates.ts";
+import { getSearchParam } from "#features/url.ts";
+import {
   fieldById,
   flatMap,
   groupToMap,
@@ -50,21 +65,6 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
-import {
-  csvResponse,
-  getDateFilter,
-  getMonthFilter,
-  listingsAndPrivateKey,
-} from "#routes/admin/actions.ts";
-import {
-  type CalendarLogisticsCsv,
-  generateCalendarCsv,
-  toCalendarAttendees,
-} from "#routes/admin/calendar-csv.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { htmlResponse, redirect } from "#routes/response.ts";
-import { pageGuardRun } from "#routes/route-gates.ts";
-import { getSearchParam } from "#routes/url.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { getAvailableDates, listingDateToCalendarDate } from "#shared/dates.ts";

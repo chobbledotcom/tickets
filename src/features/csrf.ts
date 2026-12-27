@@ -2,7 +2,7 @@
  * Form parsing and CSRF utilities
  */
 
-import { getSearchParam } from "#routes/url.ts";
+import { getSearchParam } from "#features/url.ts";
 import {
   csrfInvalidFormMessage,
   signCsrfToken,

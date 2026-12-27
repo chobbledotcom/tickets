@@ -11,22 +11,22 @@ import {
   loadRefundAllBatch,
   type RefundAllSummary,
 } from "#db/refund-all-candidates.ts";
-import { compact } from "#fp";
-import { t } from "#i18n";
-import type { ListingRouteParams } from "#routes/admin/attendees-route-helpers.ts";
-import { verifyOrRedirect } from "#routes/admin/confirmation.ts";
-import { getRefundCandidates } from "#routes/admin/refunds/candidates.ts";
+import type { ListingRouteParams } from "#features/admin/attendees-route-helpers.ts";
+import { verifyOrRedirect } from "#features/admin/confirmation.ts";
+import { getRefundCandidates } from "#features/admin/refunds/candidates.ts";
 import {
   processRefundBatch,
   type RefundBatchResult,
   type RefundCounts,
-} from "#routes/admin/refunds/provider.ts";
-import { refundReferenceProblemMessage } from "#routes/admin/refunds/readiness-problem.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { pageGuardFor } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { entityFormById } from "#routes/entity.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
+} from "#features/admin/refunds/provider.ts";
+import { refundReferenceProblemMessage } from "#features/admin/refunds/readiness-problem.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { pageGuardFor } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
+import { entityFormById } from "#features/entity.ts";
+import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import { compact } from "#fp";
+import { t } from "#i18n";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { fail, ok } from "#shared/response.ts";

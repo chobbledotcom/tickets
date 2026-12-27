@@ -12,9 +12,9 @@ import type {
   TextAnswer,
 } from "#db/question-types.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
+import { errorRedirect, htmlResponse } from "#features/response.ts";
 import { filter, groupToMap, map } from "#fp";
 import { t } from "#i18n";
-import { errorRedirect, htmlResponse } from "#routes/response.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";

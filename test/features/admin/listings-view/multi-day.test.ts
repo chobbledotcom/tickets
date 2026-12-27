@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { dateOptionsFor, filterByDate } from "#routes/admin/listings-view.ts";
+import { dateOptionsFor, filterByDate } from "#features/admin/listings-view.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
 import type { Attendee, ListingWithCount } from "#types";

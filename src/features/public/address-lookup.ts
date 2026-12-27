@@ -12,12 +12,12 @@
  */
 
 import { makeIpRateLimiter } from "#db/login-attempts.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { getAuthenticatedSession } from "#features/auth-session.ts";
+import { jsonResponse, notFoundResponse } from "#features/response.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { getSearchParam } from "#features/url.ts";
 import { t } from "#i18n";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { getAuthenticatedSession } from "#routes/auth-session.ts";
-import { jsonResponse, notFoundResponse } from "#routes/response.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
-import { getSearchParam } from "#routes/url.ts";
 import { activeAddressLookupProvider } from "#shared/address-lookup/meta.ts";
 import { lookupAddresses } from "#shared/address-lookup/service.ts";
 import {

@@ -8,8 +8,8 @@ import {
   questionOptionsPart,
 } from "#db/questions/queries.ts";
 import { listingStockPart } from "#db/stock/item-listings.ts";
-import type { PageCtx } from "#routes/admin/entity-pages.ts";
-import type { AssignPageContext } from "#routes/admin/listings-switch.ts";
+import type { PageCtx } from "#features/admin/entity-pages.ts";
+import type { AssignPageContext } from "#features/admin/listings-switch.ts";
 import { imageChoicesOf } from "#shared/images/picker.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";

@@ -5,9 +5,9 @@
 
 import { expect } from "@std/expect";
 import { beforeAll, it } from "@std/testing/bdd";
+import { bodyToCreateInput } from "#features/admin/api-listing-body.ts";
+import { createListingFromForm } from "#features/admin/listings-form.ts";
 import { ensureMessageGroups } from "#i18n";
-import { bodyToCreateInput } from "#routes/admin/api-listing-body.ts";
-import { createListingFromForm } from "#routes/admin/listings-form.ts";
 import type { CreateListingBody } from "#shared/records/listing-body.ts";
 import { listingFormView } from "#templates/fields/listing.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

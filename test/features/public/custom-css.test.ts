@@ -2,11 +2,11 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { handleRequest } from "#routes";
 import {
   emptyCustomCssResponse,
   isCssResponse,
-} from "#routes/public/custom-css.ts";
+} from "#features/public/custom-css.ts";
+import { handleRequest } from "#routes";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockRequest } from "#test-utils/request.ts";

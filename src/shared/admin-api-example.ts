@@ -7,8 +7,8 @@
  */
 
 import * as v from "valibot";
-import { toAdminListing } from "#routes/admin/api.ts";
-import type { AdminApiAttendee } from "#routes/admin/api-attendees.ts";
+import { toAdminListing } from "#features/admin/api.ts";
+import type { AdminApiAttendee } from "#features/admin/api-attendees.ts";
 import {
   ADMIN_API_RESOURCES,
   AttendeeRowSchema,

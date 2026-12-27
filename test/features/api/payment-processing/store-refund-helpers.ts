@@ -7,7 +7,7 @@ import {
   placeholderBookings,
   specForFailure,
   storeRefundedBooking,
-} from "#routes/api/payment-processing/store-refund.ts";
+} from "#features/api/payment-processing/store-refund.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { bookingIntent, trustedPayment } from "./index/helpers.ts";
 

@@ -13,6 +13,11 @@ import {
   type PreparedRefundAuthority,
   prepareRefundAuthority,
 } from "#db/provider-refund-authority.ts";
+import type {
+  ListingValidation,
+  PaymentFailureResult,
+  PaymentResult,
+} from "#features/api/webhook-types.ts";
 import {
   type PlaceholderRefund,
   placeholderRefund,
@@ -27,11 +32,6 @@ import {
   paidPaymentReferenceOf,
   type SessionRejection,
 } from "#payment/validated-session.ts";
-import type {
-  ListingValidation,
-  PaymentFailureResult,
-  PaymentResult,
-} from "#routes/api/webhook-types.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
 import { nowMs } from "#shared/now.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";

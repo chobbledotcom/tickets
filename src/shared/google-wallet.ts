@@ -12,9 +12,9 @@
 
 import { importRsaPrivateKey } from "#crypto/rsa-private-key.ts";
 import { toBase64Url } from "#crypto/utils.ts";
+import type { WalletPassData } from "#features/tickets/token-utils.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import type { WalletPassData } from "#routes/tickets/token-utils.ts";
 import { currencyFormat } from "#shared/currency-format.ts";
 import { startOfHour } from "#shared/dates.ts";
 

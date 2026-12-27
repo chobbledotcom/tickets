@@ -9,7 +9,7 @@ import {
   settingsFormRouteHandler,
   toggleMessage,
   type ValidateFn,
-} from "#routes/admin/settings/helpers.ts";
+} from "#features/admin/settings/helpers.ts";
 import {
   applyDemoOverrides,
   type DemoFieldMap,

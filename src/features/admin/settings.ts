@@ -3,47 +3,47 @@
  * the POST handlers declared in `#shared/settings/endpoints.ts`.
  */
 
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import {
   handleCustomDomainPost,
   handleCustomDomainValidatePost,
   handleHostSubdomainPost,
-} from "#routes/admin/settings/domains.ts";
+} from "#features/admin/settings/domains.ts";
 import {
   handleEmailPost,
   handleEmailTestPost,
-} from "#routes/admin/settings/email.ts";
+} from "#features/admin/settings/email.ts";
 import {
   handleFeatureGet,
   handleFeaturePost,
-} from "#routes/admin/settings/features.ts";
-import { settingsFormRoute } from "#routes/admin/settings/form-savers.ts";
+} from "#features/admin/settings/features.ts";
+import { settingsFormRoute } from "#features/admin/settings/form-savers.ts";
 import {
   handlePaymentProviderRecoveryPost,
   handleResetDatabasePost,
-} from "#routes/admin/settings/general.ts";
+} from "#features/admin/settings/general.ts";
 import {
   handleHeaderImageDeletePost,
   handleHeaderImagePost,
-} from "#routes/admin/settings/header-image.ts";
+} from "#features/admin/settings/header-image.ts";
 import {
   handleListingDefaultsGet,
   handleListingDefaultsPost,
-} from "#routes/admin/settings/listing-defaults.ts";
+} from "#features/admin/settings/listing-defaults.ts";
 import {
   handleAdminSettingsGet,
   handleEmailsAdminGet,
   handleEmailsConfirmationGet,
   handleSettingsPageGet,
-} from "#routes/admin/settings/page.ts";
-import { handleAdminSettingsPost } from "#routes/admin/settings/password.ts";
+} from "#features/admin/settings/page.ts";
+import { handleAdminSettingsPost } from "#features/admin/settings/password.ts";
 import {
   handleAdminSquareWebhookPost,
   squareRoutes,
-} from "#routes/admin/settings/square.ts";
-import { stripeRoutes } from "#routes/admin/settings/stripe.ts";
-import { sumupRoutes } from "#routes/admin/settings/sumup.ts";
-import { handleSuperuserPost } from "#routes/admin/settings/superuser.ts";
+} from "#features/admin/settings/square.ts";
+import { stripeRoutes } from "#features/admin/settings/stripe.ts";
+import { sumupRoutes } from "#features/admin/settings/sumup.ts";
+import { handleSuperuserPost } from "#features/admin/settings/superuser.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import {
   SETTINGS_ENDPOINT_NAMES,

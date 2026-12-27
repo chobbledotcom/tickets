@@ -24,11 +24,9 @@ import {
   providerRefundCasesPart,
 } from "#db/provider-refund-cases.ts";
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
-import { refundEvidenceActionAllowed } from "#payment/refund-authority-lifecycle.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { withAuth } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { withAuth } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
 import {
   adminRedirect,
   errorRedirect,
@@ -36,13 +34,15 @@ import {
   infoRedirect,
   notFoundResponse,
   redirect,
-} from "#routes/response.ts";
+} from "#features/response.ts";
 import {
   authResponsePageRoute,
   formPolicyAt,
   pageGuardAt,
-} from "#routes/route-gates.ts";
-import { getSearchParam } from "#routes/url.ts";
+} from "#features/route-gates.ts";
+import { getSearchParam } from "#features/url.ts";
+import { t } from "#i18n";
+import { refundEvidenceActionAllowed } from "#payment/refund-authority-lifecycle.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isContactChannel } from "#shared/contact-channel.ts";

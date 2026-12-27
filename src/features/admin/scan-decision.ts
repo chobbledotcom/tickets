@@ -5,8 +5,8 @@
  * group) decides through this one rule. */
 
 import { remainingTickets } from "#booking/remaining-tickets.ts";
+import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { sumOf } from "#fp";
-import type { TokenEntry } from "#routes/tickets/token-utils.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** One listing's share of one admission: the rows the scan admits there, and

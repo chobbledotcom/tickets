@@ -18,8 +18,8 @@ import {
   defineEntityPage,
   type EntityPage,
   type PageCtx,
-} from "#routes/admin/entity-pages.ts";
-import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
+} from "#features/admin/entity-pages.ts";
+import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";

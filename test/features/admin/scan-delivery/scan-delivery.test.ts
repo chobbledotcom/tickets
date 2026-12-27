@@ -7,12 +7,12 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { deriveDoorCacheKey } from "#crypto/hashing.ts";
 import type { AttendeeWithBookings } from "#db/attendee-types.ts";
-import { scopeAttendees } from "#routes/admin/scan-answer.ts";
+import { scopeAttendees } from "#features/admin/scan-answer.ts";
 import {
   attendeeByTokenHash,
   type QueuedDelivery,
   queuedDelivery,
-} from "#routes/admin/scan-delivery.ts";
+} from "#features/admin/scan-delivery.ts";
 import { hmacHex } from "#shared/sha256.ts";
 import { groupDoor } from "#test/features/admin/scanner/support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

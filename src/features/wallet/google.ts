@@ -4,12 +4,12 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { notFoundResponse } from "#routes/response.ts";
+import { notFoundResponse } from "#features/response.ts";
 import {
   createTokenRoute,
   tokenOutcomeFromResponse,
   WALLET_CACHE_CONTROL,
-} from "#routes/tickets/token-utils.ts";
+} from "#features/tickets/token-utils.ts";
 import { buildGoogleWalletUrl } from "#shared/google-wallet.ts";
 import { withPassData } from "./index.ts";
 

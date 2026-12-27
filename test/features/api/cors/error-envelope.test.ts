@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { apiError, apiErrorResponse } from "#routes/api/cors.ts";
+import { apiError, apiErrorResponse } from "#features/api/cors.ts";
 import { expectCorsHeaders } from "#test-utils/api/helpers.ts";
 
 describe("apiError", () => {

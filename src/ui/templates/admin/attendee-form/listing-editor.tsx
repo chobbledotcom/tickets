@@ -2,8 +2,6 @@ import {
   bookingSnapshot,
   reviewForDisplay,
 } from "#db/attendees/booking-review.ts";
-import { compact } from "#fp";
-import { t } from "#i18n";
 import {
   LINE_EXPECTED_END_PREFIX,
   LINE_EXPECTED_ID_PREFIX,
@@ -15,13 +13,15 @@ import {
   NO_QUANTITY_PREFIX,
   PRICE_PREFIX,
   QTY_PREFIX,
-} from "#routes/admin/attendee-form-lines.ts";
+} from "#features/admin/attendee-form-lines.ts";
 import {
   type AttendeeFormLine,
   isPaymentLockedLine,
   isRetainedLine,
   type LineFault,
-} from "#routes/admin/attendee-form-model.ts";
+} from "#features/admin/attendee-form-model.ts";
+import { compact } from "#fp";
+import { t } from "#i18n";
 import { toMajorUnits } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";

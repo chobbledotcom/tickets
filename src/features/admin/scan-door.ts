@@ -11,10 +11,10 @@ import type { BrowsingAttendee } from "#db/attendees/queries.ts";
 import { readGroupDoor } from "#db/groups/door.ts";
 import { getListingPickerNames } from "#db/listings/catalog.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { type AuthSession, SCANNER_JSON, withAuth } from "#features/auth.ts";
+import type { IdRouteHandler } from "#features/entity.ts";
+import { jsonResponse } from "#features/response.ts";
 import { sumOf } from "#fp";
-import { type AuthSession, SCANNER_JSON, withAuth } from "#routes/auth.ts";
-import type { IdRouteHandler } from "#routes/entity.ts";
-import { jsonResponse } from "#routes/response.ts";
 import {
   type AdminDestinationId,
   adminRecordPath,

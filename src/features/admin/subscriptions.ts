@@ -14,12 +14,12 @@ import {
   subscribedRowsPart,
   subscriberIds,
 } from "#db/subscriptions.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { createIdEntityHandler } from "#features/entity.ts";
+import { adminRedirect, errorRedirect } from "#features/response.ts";
+import { authPageAt, formGuardAt } from "#features/route-gates.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { createIdEntityHandler } from "#routes/entity.ts";
-import { adminRedirect, errorRedirect } from "#routes/response.ts";
-import { authPageAt, formGuardAt } from "#routes/route-gates.ts";
 import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";

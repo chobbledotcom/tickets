@@ -2,7 +2,7 @@
 
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import type { ParsedAttendeeForm } from "#routes/admin/attendee-form-model.ts";
+import type { ParsedAttendeeForm } from "#features/admin/attendee-form-model.ts";
 import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";
 

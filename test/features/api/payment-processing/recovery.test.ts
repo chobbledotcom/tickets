@@ -8,8 +8,8 @@ import {
   reserveSession,
 } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
-import { recoverOrRefundUnexpectedCreate } from "#routes/api/payment-processing/recovery.ts";
-import type { PaymentResult } from "#routes/api/webhook-types.ts";
+import { recoverOrRefundUnexpectedCreate } from "#features/api/payment-processing/recovery.ts";
+import type { PaymentResult } from "#features/api/webhook-types.ts";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";

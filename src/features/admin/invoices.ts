@@ -20,24 +20,24 @@ import {
 } from "#db/invoices.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
-import { escapeHtml } from "#jsx/escape-html.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { withAuth } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { createIdEntityHandler } from "#routes/entity.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { withAuth } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
+import { createIdEntityHandler } from "#features/entity.ts";
 import {
   adminRedirect,
   errorRedirect,
   htmlResponse,
-} from "#routes/response.ts";
+} from "#features/response.ts";
 import {
   authPageAt,
   formGuardAt,
   formPolicyAt,
   pageGuardAt,
-} from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+} from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { t } from "#i18n";
+import { escapeHtml } from "#jsx/escape-html.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { getActiveEmailConfig } from "#shared/email.ts";

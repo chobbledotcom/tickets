@@ -1,5 +1,5 @@
 /** Admin attendee refund routes. */
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { bulkRefundHandlers } from "./attendee-refunds/bulk.ts";
 import { singleRefundHandlers } from "./attendee-refunds/single.ts";
 

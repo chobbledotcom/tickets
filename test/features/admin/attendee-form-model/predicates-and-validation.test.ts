@@ -7,8 +7,8 @@ import {
   isNoQuantityLine,
   isRetainedLine,
   resolveStatusId,
-} from "#routes/admin/attendee-form-model.ts";
-import { validateParsedForm } from "#routes/admin/attendee-form-validation.ts";
+} from "#features/admin/attendee-form-model.ts";
+import { validateParsedForm } from "#features/admin/attendee-form-validation.ts";
 import {
   line,
   parsedBase,

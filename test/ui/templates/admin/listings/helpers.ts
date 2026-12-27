@@ -1,8 +1,8 @@
 import { beforeAll } from "@std/testing/bdd";
 import type { PairBookings } from "#booking/ticket-moves.ts";
+import type { WarningsByAttendee } from "#features/admin/attendee-warnings.ts";
+import { rosterListSetup } from "#features/admin/listings-view.ts";
 import { fieldById } from "#fp";
-import type { WarningsByAttendee } from "#routes/admin/attendee-warnings.ts";
-import { rosterListSetup } from "#routes/admin/listings-view.ts";
 import type {
   AttendeeFilter,
   AttendeeSort,

@@ -2,11 +2,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { updateListing } from "#db/listings/records.ts";
+import * as itemsValidator from "#features/api/payment-processing/items.ts";
+import type { ValidatedItem } from "#features/api/payment-processing/package-pricing.ts";
+import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
+import type { PaymentResult } from "#features/api/webhook-types.ts";
 import { withMessageGroups } from "#i18n";
-import * as itemsValidator from "#routes/api/payment-processing/items.ts";
-import type { ValidatedItem } from "#routes/api/payment-processing/package-pricing.ts";
-import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
-import type { PaymentResult } from "#routes/api/webhook-types.ts";
 import { validateAllItems } from "#test/features/api/payment-processing/items/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

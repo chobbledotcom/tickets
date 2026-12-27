@@ -10,12 +10,12 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import {
   parentRequiresChild,
   withActiveListings,
-} from "#routes/public/page-listings.ts";
+} from "#features/public/page-listings.ts";
 import {
   foldSelectedChildren,
   getTicketContext,
-} from "#routes/public/ticket-payment.ts";
-import type { TicketCtx } from "#routes/public/types.ts";
+} from "#features/public/ticket-payment.ts";
+import type { TicketCtx } from "#features/public/types.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,

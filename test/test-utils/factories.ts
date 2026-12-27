@@ -2,7 +2,7 @@ import type { BlindIndex } from "#crypto/sealed.ts";
 import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
-import type { TokenEntry } from "#routes/tickets/token-utils.ts";
+import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import type { EmailEntry, EmailListing } from "#shared/email.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";

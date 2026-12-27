@@ -1,8 +1,8 @@
 import { bookingError } from "#booking/form.ts";
 import { belowMinError } from "#booking/min-refusal.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import { t } from "#i18n";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
 
 /**
  * Admin route for generating pre-filled booking QR codes for an listing.
@@ -25,15 +25,15 @@ import {
 import { activeHolidaysPart } from "#db/holidays.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { withEntityLoader } from "#routes/admin/entity-handlers.ts";
-import { keepParentDailyDatesChildrenCanServe } from "#routes/public/booking-dates.ts";
-import { standalonePageServes } from "#routes/public/page-listings.ts";
+import { withEntityLoader } from "#features/admin/entity-handlers.ts";
+import { keepParentDailyDatesChildrenCanServe } from "#features/public/booking-dates.ts";
+import { standalonePageServes } from "#features/public/page-listings.ts";
 import {
   htmlResponse,
   jsonResponse,
   notFoundResponse,
-} from "#routes/response.ts";
-import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
+} from "#features/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
 import {
   createAuthedFormRoute,
   type FormValidator,

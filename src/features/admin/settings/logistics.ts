@@ -8,9 +8,12 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { agentUsers } from "#db/user-agents.ts";
-import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { htmlResponse } from "#routes/response.ts";
-import { authPageAt, featureRoutes } from "#routes/route-gates.ts";
+import {
+  defineAdminRoutes,
+  recordRoutes,
+} from "#features/admin/route-tables.ts";
+import { htmlResponse } from "#features/response.ts";
+import { authPageAt, featureRoutes } from "#features/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";

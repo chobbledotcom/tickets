@@ -5,13 +5,13 @@ import {
   changeReservation,
   reviewReservation,
 } from "#db/stock/reservation-command.ts";
+import { attendeePage } from "#features/admin/attendee-page.ts";
+import { stockPanel } from "#features/admin/attendee-panels.ts";
+import { attendeeFormPost } from "#features/admin/attendees-route-helpers.ts";
+import { singleFields } from "#features/admin/stock-form-input.ts";
+import { plainResponse, redirect } from "#features/response.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { attendeePage } from "#routes/admin/attendee-page.ts";
-import { stockPanel } from "#routes/admin/attendee-panels.ts";
-import { attendeeFormPost } from "#routes/admin/attendees-route-helpers.ts";
-import { singleFields } from "#routes/admin/stock-form-input.ts";
-import { plainResponse, redirect } from "#routes/response.ts";
 import {
   type HandoverCommand,
   RESERVE_ACTION,

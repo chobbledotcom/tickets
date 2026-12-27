@@ -6,7 +6,7 @@
  * drifting.
  */
 
-import type { TabDef } from "#routes/admin/entity-pages.ts";
+import type { TabDef } from "#features/admin/entity-pages.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";

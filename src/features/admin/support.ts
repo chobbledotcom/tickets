@@ -1,4 +1,4 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 /**
  * Admin Support page routes — let the site operator message the platform host.
  *
@@ -9,13 +9,13 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
  */
 
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { t } from "#i18n";
 import {
   adminRedirect,
   htmlResponse,
   notFoundResponse,
-} from "#routes/response.ts";
-import { authResponsePageRoute, formPolicyAt } from "#routes/route-gates.ts";
+} from "#features/response.ts";
+import { authResponsePageRoute, formPolicyAt } from "#features/route-gates.ts";
+import { t } from "#i18n";
 import { isSupportEnabled } from "#shared/admin-email.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";

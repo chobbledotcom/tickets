@@ -16,11 +16,11 @@ import {
   endTimeField,
   startAgentField,
   startTimeField,
-} from "#routes/admin/attendee-logistics.ts";
+} from "#features/admin/attendee-logistics.ts";
 import {
   bookedIntervals,
   overlapsAnyInterval,
-} from "#routes/admin/attendee-logistics-tab.ts";
+} from "#features/admin/attendee-logistics-tab.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { DEMO_ADDRESSES } from "#shared/demo/samples.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

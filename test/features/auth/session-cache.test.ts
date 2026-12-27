@@ -13,7 +13,7 @@ import { sql } from "#db/sql.ts";
 import {
   getAuthenticatedApiKey,
   getAuthenticatedSession,
-} from "#routes/auth-session.ts";
+} from "#features/auth-session.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
