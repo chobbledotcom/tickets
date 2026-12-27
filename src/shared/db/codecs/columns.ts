@@ -29,6 +29,7 @@ import {
 import type { ExternalLinkKind } from "#db/external-sources/types.ts";
 import type { DeclaredRow, TableName } from "#db/select/tables.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
+import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
 import { decryptImageFilename } from "#shared/images/broken.ts";
 import type { InvoiceStatus } from "#shared/invoices/status.ts";
 import type { ItemLinkType } from "#shared/item-links/target.ts";
@@ -44,7 +45,6 @@ import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
-import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
 import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import {

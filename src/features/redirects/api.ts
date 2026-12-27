@@ -4,10 +4,10 @@
  * added and deleted, never edited, so the record gives no update mapper.
  */
 
-import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
-import { redirectRecord } from "#shared/records/redirects.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
+import { REDIRECT_FIELDS } from "./fields.ts";
+import { redirectRecord } from "./record.ts";
 
 const { toCreateInput } = bodyMappers(REDIRECT_FIELDS);
 

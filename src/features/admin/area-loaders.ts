@@ -289,7 +289,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["entity-pages", "modifiers", "notes", "questions", "validation"],
   ),
   redirects: area(
-    () => import("#features/admin/settings/redirects.ts"),
+    () => import("#features/redirects/admin-routes.ts"),
     ["entity-pages", "redirects", "validation"],
   ),
   // The scanner serves three segments: the doors list, the listing page's

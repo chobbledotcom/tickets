@@ -4,6 +4,12 @@
  * declares no update.
  */
 
+import { tables } from "#db/select/tables.ts";
+import { t } from "#i18n";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
+import { removeRow, resultWrites } from "#shared/rest/record-command.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   createRedirect,
   deleteRedirect,
@@ -11,18 +17,12 @@ import {
   type RedirectConflict,
   type RedirectInput,
   redirects,
-} from "#db/redirects.ts";
-import { tables } from "#db/select/tables.ts";
-import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "./db.ts";
 import {
   checkRedirectFrom,
   checkRedirectTo,
   redirectKeyOfTarget,
-} from "#shared/redirect-paths.ts";
-import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
-import { removeRow, resultWrites } from "#shared/rest/record-command.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+} from "./paths.ts";
 
 /** The one redirect rule. It keeps the key of the missing page and the new
  *  address. It refuses an unsafe address and a redirect to its own page. Both
