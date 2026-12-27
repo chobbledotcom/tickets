@@ -23,17 +23,17 @@ const budgetApi = async () => {
 describeWithEnv("admin API database budget", { db: true }, () => {
   useSetting(featureSetting("externalSources"));
 
-  it("lists admin listings in at most five database calls", async () => {
+  it("lists admin listings in at most four database calls", async () => {
     const { api } = await budgetApi();
     await addListing(api, { max_attendees: 10, name: "Hall", unit_price: 500 });
     const read = () => api.get("/api/admin/listings");
     const { calls, result } = await measureWarmRequest(read, read);
     expect(result).toMatchObject({ status: 200 });
     expect(calls).toBeGreaterThan(0);
-    expect(calls).toBeLessThanOrEqual(5);
+    expect(calls).toBeLessThanOrEqual(4);
   });
 
-  it("reads the requested source in at most five database calls", async () => {
+  it("reads the requested source in at most four database calls", async () => {
     const { api, sourceId } = await budgetApi();
     const read = () => api.get(sourcePath(sourceId));
     const { calls, result } = await measureWarmRequest(read, read);
@@ -42,7 +42,7 @@ describeWithEnv("admin API database budget", { db: true }, () => {
       status: 200,
     });
     expect(calls).toBeGreaterThan(0);
-    expect(calls).toBeLessThanOrEqual(5);
+    expect(calls).toBeLessThanOrEqual(4);
   });
 
   for (const [lineCount, payments] of [
@@ -83,7 +83,7 @@ describeWithEnv("admin API database budget", { db: true }, () => {
 describeWithEnv("admin API site-pages database budget", { db: true }, () => {
   useSetting(featureSetting("site"));
 
-  it("lists site pages in at most five database calls", async () => {
+  it("lists site pages in at most four database calls", async () => {
     const api = createApi(inProcess, await createTestApiKeyToken());
     const pageId = await createdId(api, "/api/admin/site-pages", "page", {
       content: "About text",
@@ -97,6 +97,6 @@ describeWithEnv("admin API site-pages database budget", { db: true }, () => {
       status: 200,
     });
     expect(calls).toBeGreaterThan(0);
-    expect(calls).toBeLessThanOrEqual(5);
+    expect(calls).toBeLessThanOrEqual(4);
   });
 });

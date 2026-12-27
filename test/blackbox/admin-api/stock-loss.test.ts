@@ -380,9 +380,7 @@ describeWithEnv("Warehouse loss API", { db: true, triggers: true }, () => {
     const winner = loss.status === 200 ? "lost" : "returned";
     const afterBatch = (await listedItems(api))[0]!;
     expect(afterBatch.quantity).toBe(winner === "lost" ? 3 : 5);
-    expect(afterBatch.revision).toBe(
-      batch.revision + (winner === "lost" ? 2 : 1),
-    );
+    expect(afterBatch.revision).toBe(batch.revision + 2);
     expect((await list(api, id)).reservations).toEqual([
       { ...out, revision: out.revision + 1, status: winner },
     ]);

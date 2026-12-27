@@ -7,9 +7,9 @@ import { getQueryLog } from "#db/query-log-read.ts";
 import {
   createApiKey,
   deleteApiKey,
-  findApiKeyAuthOrNull,
   findApiKeyForUser,
   getApiKeysForUser,
+  readApiKeyAuth,
   touchApiKeyLastUsed,
 } from "#features/api-keys/db.ts";
 import { withSubrequestAllowance } from "#shared/subrequest-budget.ts";
@@ -51,8 +51,9 @@ describeWithEnv("db > api keys", { db: true }, () => {
       );
 
       expect(second).toEqual({ apiKey: "fixed-token", id: id + 1 });
-      const found = await findApiKeyAuthOrNull("fixed-token");
-      expect(found).toEqual({
+      const auth = await readApiKeyAuth("api-keys-test", "fixed-token");
+      expect(auth.limited).toBe(false);
+      expect(auth.apiKey).toEqual({
         adminLevel: expect.any(String),
         id: id + 1,
         userId: 1,
@@ -62,7 +63,7 @@ describeWithEnv("db > api keys", { db: true }, () => {
 
     it("wraps the data key under the token, and only that token", async () => {
       const { apiKey } = await createTestApiKeyFull();
-      const found = await findApiKeyAuthOrNull(apiKey);
+      const { apiKey: found } = await readApiKeyAuth("api-keys-test", apiKey);
       if (found === null) throw new Error("the key was not stored");
 
       const unwrapped = await unwrapKeyWithToken(found.wrappedDataKey, apiKey);
@@ -73,7 +74,9 @@ describeWithEnv("db > api keys", { db: true }, () => {
     });
 
     it("answers null for a token no key carries", async () => {
-      expect(await findApiKeyAuthOrNull("nonexistent-token")).toBeNull();
+      expect(
+        await readApiKeyAuth("api-keys-test", "nonexistent-token"),
+      ).toEqual({ apiKey: null, limited: false });
     });
   });
 
