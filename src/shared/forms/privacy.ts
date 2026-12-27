@@ -26,6 +26,7 @@ export const getPrivacyOrphansForm = defineFieldsForm(() => {
       type: "select",
     },
     {
+      checkedByPresence: true,
       hint: t("privacy.orphans.auto_hint"),
       label: t("privacy.orphans.auto_label"),
       labelClass: "checkbox",

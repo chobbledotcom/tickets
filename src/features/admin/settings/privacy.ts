@@ -297,9 +297,6 @@ const handleOrphansPost = createAuthedFormRoute({
     }
     return privacyRedirect(t("privacy.orphans.flash_saved"), true);
   },
-  // Any submitted value marks the box, even an empty string.
-  preprocessForm: (form) =>
-    form.set("autoPurge", String(form.has("autoPurge"))),
 });
 
 /**
