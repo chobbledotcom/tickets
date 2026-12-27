@@ -25,10 +25,10 @@ import {
   typed,
   yesNo,
 } from "#db/codecs/kinds.ts";
-import type { ExternalLinkKind } from "#db/external-sources/types.ts";
 import type { DeclaredRow, TableName } from "#db/select/tables.ts";
 import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
 import type { AttributeScope } from "#features/attributes/target.ts";
+import type { ExternalLinkKind } from "#features/external-sources/types.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import type { InvoiceStatus } from "#features/invoices/status.ts";
 import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
@@ -66,9 +66,11 @@ import type { SitePageItemType } from "#types";
  *  through the client, so they load on first use. */
 const adminSealed: Codec<OwnerKeyEncrypted, string> = {
   decode: async (stored) =>
-    (await import("#db/external-sources/sealing.ts")).openForAdmin(stored),
+    (await import("#features/external-sources/sealing.ts")).openForAdmin(
+      stored,
+    ),
   encode: async (app) =>
-    (await import("#db/external-sources/sealing.ts")).sealForAdmin(app),
+    (await import("#features/external-sources/sealing.ts")).sealForAdmin(app),
 };
 
 /** An image filename. One that will not open reads as the broken-image

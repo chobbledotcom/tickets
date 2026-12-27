@@ -5,11 +5,11 @@
  * database holds, so an operator can check it without any other tool.
  */
 
-import { externalSourceDirectory } from "#db/external-sources/queries.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { authPageAt, featureRoutes } from "#features/route-gates.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import { adminExternalSourcesPage } from "#templates/admin/settings/external-sources.tsx";
+import { externalSourceDirectory } from "./queries.ts";
+import { adminExternalSourcesPage } from "./templates.tsx";
 
 const LIST_PATH = adminPattern("externalSources");
 

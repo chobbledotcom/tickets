@@ -176,7 +176,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["attendees", "capacity", "date-picker", "deliveries", "logistics"],
   ),
   externalSources: area(
-    () => import("#features/admin/settings/external-sources.ts"),
+    () => import("#features/external-sources/admin-routes.ts"),
     ["features"],
   ),
   groupActions: area(

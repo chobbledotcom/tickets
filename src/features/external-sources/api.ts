@@ -11,30 +11,6 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import {
-  createExternalSourceLink,
-  deleteExternalSourceLink,
-  getAllExternalSources,
-  getExternalSourceLinkOrNull,
-  listExternalLinksForTarget,
-  listExternalSourceLinks,
-  lookupExternalLinks,
-  sourcesById,
-  updateExternalSourceLink,
-} from "#db/external-sources/queries.ts";
-import {
-  type ExternalLinkTarget,
-  externalLinkTargets,
-} from "#db/external-sources/target.ts";
-import {
-  type ExternalLinkFilter,
-  type ExternalLinkKind,
-  ExternalLinkKindSchema,
-  type ExternalLinkWrite,
-  type ExternalSource,
-  type ExternalSourceLink,
-} from "#db/external-sources/types.ts";
-import { externalLinkUrl } from "#db/external-sources/url.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { withAuth } from "#features/auth.ts";
 import { jsonResponse } from "#features/response.ts";
@@ -48,8 +24,6 @@ import {
   readParams,
   requiredSingle,
 } from "#shared/param-faults.ts";
-import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
-import { externalSourceRecord } from "#shared/records/external-sources.ts";
 import { recordChild } from "#shared/rest/child-surface.ts";
 import { answerParsed, withApiEntity } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
@@ -57,6 +31,29 @@ import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
+import { EXTERNAL_SOURCE_FIELDS } from "./fields.ts";
+import {
+  createExternalSourceLink,
+  deleteExternalSourceLink,
+  getAllExternalSources,
+  getExternalSourceLinkOrNull,
+  listExternalLinksForTarget,
+  listExternalSourceLinks,
+  lookupExternalLinks,
+  sourcesById,
+  updateExternalSourceLink,
+} from "./queries.ts";
+import { externalSourceRecord } from "./record.ts";
+import { type ExternalLinkTarget, externalLinkTargets } from "./target.ts";
+import {
+  type ExternalLinkFilter,
+  type ExternalLinkKind,
+  ExternalLinkKindSchema,
+  type ExternalLinkWrite,
+  type ExternalSource,
+  type ExternalSourceLink,
+} from "./types.ts";
+import { externalLinkUrl } from "./url.ts";
 
 const LINK_TYPE_PARAM = requiredSingle(
   ExternalLinkKindSchema,

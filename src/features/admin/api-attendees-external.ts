@@ -4,13 +4,13 @@
  * the first run stored. */
 
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
-import { holderOfExternalIdOrNull } from "#db/external-sources/new-record-link.ts";
+import { records } from "#db/record-table.ts";
+import { holderOfExternalIdOrNull } from "#features/external-sources/new-record-link.ts";
 import {
   externalIdHeldRefusal,
   type LinkRefusal,
-} from "#db/external-sources/queries.ts";
-import type { ExternalSource } from "#db/external-sources/types.ts";
-import { records } from "#db/record-table.ts";
+} from "#features/external-sources/queries.ts";
+import type { ExternalSource } from "#features/external-sources/types.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Attendee } from "#types";

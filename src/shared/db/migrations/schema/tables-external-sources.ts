@@ -2,9 +2,9 @@
 /** The external sources directory: places records are also kept, and the
  *  records' ids there. */
 
-/* jscpd:ignore-start */
-import { EXTERNAL_LINK_KINDS } from "#db/external-sources/types.ts";
 import { sql } from "#db/sql.ts";
+/* jscpd:ignore-start */
+import { EXTERNAL_LINK_KINDS } from "#features/external-sources/types.ts";
 import { datedRowColumns } from "./columns.ts";
 import {
   checked,

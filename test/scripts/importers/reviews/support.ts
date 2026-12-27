@@ -1,10 +1,10 @@
+import type { AdminApiExternalSourceLink } from "#features/external-sources/api-schema.ts";
 import type {
   Provider,
   ReviewOptions,
 } from "#scripts/importers/reviews/flags.ts";
 import { runReviewImport } from "#scripts/importers/reviews/import.ts";
 import type { AdminApiTransport } from "#shared/admin-api-client.ts";
-import type { AdminApiExternalSourceLink } from "#shared/admin-api-external-sources.ts";
 import {
   answer,
   type Routes,

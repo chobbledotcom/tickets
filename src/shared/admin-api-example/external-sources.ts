@@ -4,7 +4,7 @@ import type {
   AdminApiCreateExternalLinkBody,
   AdminApiExternalSource,
   AdminApiExternalSourceLink,
-} from "#shared/admin-api-external-sources.ts";
+} from "#features/external-sources/api-schema.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiCreateExternalSourceBody,

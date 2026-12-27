@@ -1,7 +1,7 @@
 // effects: pure
 /** How stored rows tied to an attendee behave when that attendee is deleted. */
 
-import type { ExternalLinkKind } from "#db/external-sources/types.ts";
+import type { ExternalLinkKind } from "#features/external-sources/types.ts";
 
 /* jscpd:ignore-start -- discriminated dependent-rule union */
 export type AttendeeDataRule =

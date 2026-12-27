@@ -4,13 +4,6 @@
  * the pattern it stores, and every link it holds.
  */
 
-import type { ExternalLinkMatch } from "#db/external-sources/queries.ts";
-/* jscpd:ignore-start */
-import type {
-  ExternalSource,
-  ExternalSourceLink,
-} from "#db/external-sources/types.ts";
-import { externalLinkUrl } from "#db/external-sources/url.ts";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
@@ -19,6 +12,10 @@ import { defineTable } from "#shared/tables/definition.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import type { ExternalLinkMatch } from "./queries.ts";
+/* jscpd:ignore-start */
+import type { ExternalSource, ExternalSourceLink } from "./types.ts";
+import { externalLinkUrl } from "./url.ts";
 /* jscpd:ignore-end */
 
 /** One source and the links it holds, as the page shows them. */

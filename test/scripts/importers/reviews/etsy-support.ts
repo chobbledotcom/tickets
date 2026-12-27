@@ -1,8 +1,8 @@
 /** The Etsy review fixtures the two review test files share. */
 
+import type { AdminApiExternalSourceLink } from "#features/external-sources/api-schema.ts";
 import { ETSY_REVIEW_ACTOR } from "#scripts/importers/reviews/etsy.ts";
 import { etsyCollection } from "#scripts/importers/reviews/urls.ts";
-import type { AdminApiExternalSourceLink } from "#shared/admin-api-external-sources.ts";
 import { reviewLinkRow } from "#test/scripts/importers/reviews/support.ts";
 import {
   answer,

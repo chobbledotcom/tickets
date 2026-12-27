@@ -7,6 +7,8 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
 import { queryOne } from "#db/client.ts";
+import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
 import {
   createExternalSourceLink,
   deleteExternalSource,
@@ -16,11 +18,9 @@ import {
   getExternalSourceLinkOrNull,
   listExternalSourceLinks,
   updateExternalSourceLink,
-} from "#db/external-sources/queries.ts";
-import type { ExternalSourceLink } from "#db/external-sources/types.ts";
-import { externalLinkUrl } from "#db/external-sources/url.ts";
-import { records } from "#db/record-table.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/external-sources/queries.ts";
+import type { ExternalSourceLink } from "#features/external-sources/types.ts";
+import { externalLinkUrl } from "#features/external-sources/url.ts";
 import { requireSuccess } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";

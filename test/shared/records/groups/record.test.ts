@@ -4,16 +4,16 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
-import {
-  createExternalSourceLink,
-  listExternalSourceLinks,
-} from "#db/external-sources/queries.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getImagesForItem, setItemsForImage } from "#db/images.ts";
 import { createOwnerNote, getNoteRows } from "#db/notes/queries.ts";
 import { noteTargets } from "#db/notes/target.ts";
 import { addPageItem, getItemsForPage } from "#db/site-page-items.ts";
 import { sql } from "#db/sql.ts";
+import {
+  createExternalSourceLink,
+  listExternalSourceLinks,
+} from "#features/external-sources/queries.ts";
 import { groupRecord } from "#shared/records/groups.ts";
 import { groupInput } from "#test/features/admin/groups/helpers.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";

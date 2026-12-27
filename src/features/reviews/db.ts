@@ -15,14 +15,6 @@ import {
   withTransaction,
 } from "#db/client.ts";
 import { existenceProbe } from "#db/existence.ts";
-import {
-  ExternalIdTaken,
-  linkNewRecord,
-} from "#db/external-sources/new-record-link.ts";
-import {
-  clearExternalLinksStatement,
-  externalLinkTargets,
-} from "#db/external-sources/target.ts";
 import { type FillableRead, pageRows } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { missingItemLinkTargets } from "#db/item-link-targets.ts";
@@ -33,6 +25,14 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
+import {
+  ExternalIdTaken,
+  linkNewRecord,
+} from "#features/external-sources/new-record-link.ts";
+import {
+  clearExternalLinksStatement,
+  externalLinkTargets,
+} from "#features/external-sources/target.ts";
 import { groupToMap } from "#fp";
 import {
   type ItemLinkTarget,

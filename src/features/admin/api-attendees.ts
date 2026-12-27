@@ -12,11 +12,12 @@
 import type { AttendeeCreationWork } from "#db/attendees/create-batch.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
-import { linkNewAttendee } from "#db/external-sources/new-record-link.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { ADMIN_API, withAuth } from "#features/auth.ts";
+import { logLinkActivity } from "#features/external-sources/api.ts";
+import { linkNewAttendee } from "#features/external-sources/new-record-link.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn } from "#features/router.ts";
 import { byId } from "#fp";
@@ -40,7 +41,6 @@ import {
   type ParsedApiCreate,
   parseCreateBody,
 } from "./api-attendees-parse.ts";
-import { logLinkActivity } from "./api-external-sources.ts";
 import { saveAttendeeCreate } from "./attendee-create-save.ts";
 
 /** One attendee booking row as the admin API answers with it: the decrypted

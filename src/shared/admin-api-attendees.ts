@@ -7,7 +7,7 @@ import * as v from "valibot";
 import {
   ExternalSourceIdSchema,
   RequiredExternalIdSchema,
-} from "#shared/admin-api-external-sources.ts";
+} from "#features/external-sources/api-schema.ts";
 import {
   AdjustmentItemSchema,
   LinePriceSchema,

@@ -11,15 +11,15 @@
  */
 
 import * as v from "valibot";
-import {
-  EXTERNAL_LINK_KINDS,
-  ExternalLinkKindSchema,
-  ExternalUrlPatternSchema,
-} from "#db/external-sources/types.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { oneOfRule } from "#shared/param-faults.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
+import {
+  EXTERNAL_LINK_KINDS,
+  ExternalLinkKindSchema,
+  ExternalUrlPatternSchema,
+} from "./types.ts";
 
 /** The writable fields of one source as an answer carries them. They are the
  *  name an admin reads and the URL pattern the source uses for one external
