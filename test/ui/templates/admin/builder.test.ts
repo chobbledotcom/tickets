@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   adminBuilderPage,
   type BuiltSiteDisplay,
-} from "#templates/admin/builder.tsx";
+} from "#features/builder/templates.tsx";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 

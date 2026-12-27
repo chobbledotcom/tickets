@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { builderForm } from "#templates/fields/builder.ts";
+import { builderForm } from "#features/builder/fields.ts";
 
 it("builder form defines every field and option exactly", () => {
   expect(JSON.parse(JSON.stringify(builderForm.fields))).toEqual([

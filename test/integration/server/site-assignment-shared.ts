@@ -5,8 +5,8 @@ import { expect } from "@std/expect";
 import { afterEach, beforeEach } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { getAllListings } from "#db/listings/records.ts";
+import { builderApi } from "#features/builder/build.ts";
 import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
-import { builderApi } from "#shared/builder.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { hostEmail } from "#shared/email.ts";
 import {

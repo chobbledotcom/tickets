@@ -1,7 +1,7 @@
 import { assertExists, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { type Stub, stub } from "@std/testing/mock";
-import { builderApi } from "#shared/builder.ts";
+import { builderApi } from "#features/builder/build.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { denoDeployApi } from "#shared/deno-deploy-api.ts";

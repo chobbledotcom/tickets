@@ -15,8 +15,8 @@ import { NewTabUrl } from "#templates/components/new-tab-link.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import { builderForm } from "#templates/fields/builder.ts";
 import type { AdminSession } from "#types";
+import { builderForm } from "./fields.ts";
 
 export type BuiltSiteDisplay = {
   name: string;

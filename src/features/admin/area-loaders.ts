@@ -116,7 +116,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   ),
   bookingOptions: area(() => import("#features/admin/booking-options.ts")),
   builder: area(
-    () => import("#features/admin/builder.ts"),
+    () => import("#features/builder/admin-routes.ts"),
     ["builder", "built-sites", "validation"],
   ),
   builtSites: area(
@@ -382,7 +382,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["subscriptions"],
   ),
   support: area(
-    () => import("#features/admin/support.ts"),
+    () => import("#features/support/admin-routes.ts"),
     ["contact", "support", "validation"],
   ),
   users: area(

@@ -1,9 +1,12 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import {
+  collectHostSecrets,
+  HOST_INFRA_SECRET_KEYS,
+} from "#features/builder/build.ts";
 import { unique } from "#fp";
 import { relativeToProject } from "#scripts/path.ts";
 import { stringSpanTexts } from "#scripts/typescript-lex.ts";
-import { collectHostSecrets, HOST_INFRA_SECRET_KEYS } from "#shared/builder.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 

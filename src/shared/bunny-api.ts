@@ -4,6 +4,7 @@
  *  reads none of them. */
 
 import * as v from "valibot";
+import { dryRunOrFetchText } from "#features/builder/dry-run.ts";
 import { iterateUntilAsync } from "#fp";
 import {
   type ApiClient,
@@ -12,7 +13,6 @@ import {
   defineApiClient,
   type NotFoundAnswer,
 } from "#shared/api-client.ts";
-import { dryRunOrFetchText } from "#shared/builder-dry-run.ts";
 import { getBunnyApiKey } from "#shared/config.ts";
 import { type FetchResult, parseApiError } from "#shared/fetch.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";

@@ -13,12 +13,9 @@ import type {
   DbProvider,
   HostingProvider,
 } from "#features/built-sites/types.ts";
+import { getSupportPageText } from "#features/support/messages.ts";
 import { mapNotNullish } from "#fp";
 import { t, withMessageGroups } from "#i18n";
-import {
-  dryRunOrFetchText,
-  runWithSiteBuildScope,
-} from "#shared/builder-dry-run.ts";
 import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { getDefaultDbProvider } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
@@ -32,10 +29,10 @@ import {
   supportMessageApi,
   supportMessageTooLong,
 } from "#shared/site-support-message.ts";
-import { getSupportPageText } from "#shared/support.ts";
 import { tryStep } from "#shared/try-step.ts";
 import { tursoDbProvider } from "#shared/turso-api.ts";
 import { fetchLatestRelease } from "#shared/update.ts";
+import { dryRunOrFetchText, runWithSiteBuildScope } from "./dry-run.ts";
 
 /**
  * Secrets copied from the host environment to every built site (when set).

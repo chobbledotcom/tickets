@@ -8,12 +8,12 @@ import {
 import { readSettingEntries, settingsQuery } from "#db/settings/cache.ts";
 import { settingUpsert } from "#db/settings/raw-writes.ts";
 import { sql } from "#db/sql.ts";
-import { compact, lazyRef } from "#fp";
-import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build-info.ts";
 import {
   DRY_RUN_RELEASE_ASSET_URL,
   siteBuildDryRunEnabled,
-} from "#shared/builder-dry-run.ts";
+} from "#features/builder/dry-run.ts";
+import { compact, lazyRef } from "#fp";
+import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build-info.ts";
 import { logDebug } from "#shared/logger.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
 import { parseJson } from "#shared/validation/parse.ts";

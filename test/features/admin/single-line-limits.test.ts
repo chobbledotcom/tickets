@@ -1,13 +1,13 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { builderForm } from "#features/builder/fields.ts";
 import {
   getSitePageEditForm,
   getSitePageForm,
 } from "#features/site-pages/form.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { builderForm } from "#templates/fields/builder.ts";
 import { inputNamed } from "#test-utils/assertions.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 

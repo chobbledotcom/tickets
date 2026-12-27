@@ -7,6 +7,7 @@
 
 import { partition } from "@std/collections/partition";
 import { settingsRead } from "#db/settings/read.ts";
+import { runWithSiteBuildScope } from "#features/builder/dry-run.ts";
 import { takePooledSiteForBuyer } from "#features/built-sites/claims.ts";
 import { getAssignableBuiltSites } from "#features/built-sites/db.ts";
 import type { BuiltSite } from "#features/built-sites/types.ts";
@@ -18,7 +19,6 @@ import {
   sumOf,
   unique,
 } from "#fp";
-import { runWithSiteBuildScope } from "#shared/builder-dry-run.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
 import {
   type EmailEntry,

@@ -8,11 +8,11 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { builderApi } from "#shared/builder.ts";
+import { builderApi } from "#features/builder/build.ts";
 import {
   dryRunOrFetchText,
   runWithSiteBuildScope,
-} from "#shared/builder-dry-run.ts";
+} from "#features/builder/dry-run.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { supportMessageApi } from "#shared/site-support-message.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -205,7 +205,9 @@ describeWithEnv(
     it("performs the real fetch for a near-miss of a mapped endpoint", async () => {
       using _env = withDryRunEnv();
       using _network = stubFetch(() => new Response("{}", { status: 200 }));
-      const { dryRunOrFetchText } = await import("#shared/builder-dry-run.ts");
+      const { dryRunOrFetchText } = await import(
+        "#features/builder/dry-run.ts"
+      );
 
       // Near misses of mapped shapes: another origin that ends like a mapped
       // path, a pull-zone action the build never takes, a database path
