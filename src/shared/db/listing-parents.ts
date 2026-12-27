@@ -7,8 +7,14 @@
  * evaluate it at render/submit against the submitted date.
  */
 
+import { datelessGroupRemainingForListingsPart } from "#db/attendees/capacity/groups.ts";
 import { queryIdColumn, resultRows, type TxScope } from "#db/client.ts";
-import { type PagePart, projectPageRows, readPart } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  projectPageRows,
+  readPart,
+} from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { type LinkTableSide, selfLinkTableSides } from "#db/link-table.ts";
 import { guardEdgeWriteTx } from "#db/listing-edge-write.ts";
@@ -29,6 +35,7 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
+import { countsPerDate } from "#shared/capacity-rules.ts";
 import { idSet } from "#shared/fp-records.ts";
 import {
   type EdgeListing,
@@ -140,17 +147,26 @@ export const readWithListingLinks = <T>({
     ),
   );
 
-/** Read the live sale rule with the links for child choices and group limits.
- * The group membership also answers the rendered page without a later read. */
-export const canBookDirectly = async (
+/** The child blockers and date-less capped-group remaining for direct booking,
+ * with their links. The primed membership answers the rendered page without a
+ * later read. */
+export const readDirectBookingLinks = async (
   listings: readonly ListingWithCount[],
-): Promise<boolean> => {
+) => {
   const ids = listings.map((listing) => listing.id);
-  const blocked = await readWithListingLinks({
+  const dateLessIds = mapNotNullish((listing: ListingWithCount) =>
+    countsPerDate(listing.listingType) ? null : listing.id,
+  )(listings);
+  return readWithListingLinks({
     ids,
-    part: nonStandaloneChildIdsPart(ids),
+    part: combinePageParts(
+      {
+        blocked: nonStandaloneChildIdsPart(ids),
+        groupRemaining: datelessGroupRemainingForListingsPart(dateLessIds),
+      },
+      (values) => values,
+    ),
   });
-  return blocked.size === 0;
 };
 
 /** Of the given listing ids, the set that are children not sold on their own
