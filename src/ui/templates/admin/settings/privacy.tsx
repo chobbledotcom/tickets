@@ -19,21 +19,17 @@ import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlashFormId } from "#shared/flash-context.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { Flash } from "#shared/forms/flash.tsx";
+import { getPrivacyOrphansForm, PURGE_ACTION } from "#shared/forms/privacy.ts";
 import {
   getPrivacyEraseForm,
   PRIVACY_ERASE_FORM_ID,
 } from "#shared/forms/privacy-erase.ts";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
-import { ORPHAN_RETENTION_OPTIONS } from "#shared/orphan-retention.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProviderRefundCaseQueue } from "#templates/admin/settings/provider-refund-cases.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseHtml } from "#templates/components/prose-html.tsx";
-import {
-  choiceOptions,
-  SelectField,
-} from "#templates/components/select-field.tsx";
 
 export type PrivacyPageData = {
   /** Bounded, PII-free cases whose provider outcome still needs attention. */
@@ -48,17 +44,37 @@ export type PrivacyPageData = {
   autoPurgeOrphans: boolean;
 } & FlashFields;
 
-/** The "older than" age dropdown, current age pre-selected. */
-const RetentionSelect = ({ selected }: { selected: string }): JSX.Element => (
-  <label>
-    {t("privacy.orphans.retention_label")}
-    <SelectField
-      name="retention"
-      options={choiceOptions(ORPHAN_RETENTION_OPTIONS)}
-      value={selected}
-    />
-  </label>
-);
+const OrphanControls = ({
+  orphanRetention,
+  autoPurgeOrphans,
+}: Pick<
+  PrivacyPageData,
+  "orphanRetention" | "autoPurgeOrphans"
+>): JSX.Element => {
+  const { fields, renderField } = getPrivacyOrphansForm();
+  const [, , action] = fields;
+  return (
+    <>
+      <Raw html={renderField("retention", orphanRetention)} />
+      <Raw html={renderField("autoPurge", String(autoPurgeOrphans))} />
+      <WritableOnly>
+        <p class="actions">
+          <button name={action.name} type="submit" value="save">
+            {t("privacy.orphans.save_button")}
+          </button>{" "}
+          <button
+            class="danger"
+            name={action.name}
+            type="submit"
+            value={PURGE_ACTION}
+          >
+            {t("privacy.orphans.purge_button")}
+          </button>
+        </p>
+      </WritableOnly>
+    </>
+  );
+};
 
 /** Tidy-up-orphans form: age + auto-purge toggle, with Save / Delete-now. */
 const OrphansForm = ({
@@ -135,27 +151,10 @@ const OrphansForm = ({
         </section>
       )}
     </div>
-    <RetentionSelect selected={orphanRetention} />
-    <label class="checkbox">
-      <input
-        checked={autoPurgeOrphans}
-        name="autoPurge"
-        type="checkbox"
-        value="1"
-      />{" "}
-      {t("privacy.orphans.auto_label")}
-    </label>
-    <small>{t("privacy.orphans.auto_hint")}</small>
-    <WritableOnly>
-      <p class="actions">
-        <button name="action" type="submit" value="save">
-          {t("privacy.orphans.save_button")}
-        </button>{" "}
-        <button class="danger" name="action" type="submit" value="purge">
-          {t("privacy.orphans.purge_button")}
-        </button>
-      </p>
-    </WritableOnly>
+    <OrphanControls
+      autoPurgeOrphans={autoPurgeOrphans}
+      orphanRetention={orphanRetention}
+    />
   </AdminPostForm>
 );
 

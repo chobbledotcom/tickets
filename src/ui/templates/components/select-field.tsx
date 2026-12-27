@@ -9,17 +9,9 @@
  * value when nothing is chosen and the same comparison selects it.
  */
 
-import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import type { ChoiceOption } from "#shared/choice.ts";
 
 export type SelectOption = { value: string; label: Child };
-
-/** Turn `{value, labelKey}` choices into options, translating each label. */
-export const choiceOptions = (
-  choices: readonly ChoiceOption[],
-): SelectOption[] =>
-  choices.map((choice) => ({ label: t(choice.labelKey), value: choice.value }));
 
 /** Turn records that carry a numeric id into options, with the label each
  * caller names. The id becomes the string value the select compares. */
