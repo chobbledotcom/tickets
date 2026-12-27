@@ -34,7 +34,11 @@ import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import {
   liveBookingOfAttendees,
   liveListingRefusal,
-} from "#db/subscriptions.ts";
+} from "#features/subscriptions/db.ts";
+import {
+  type SubscriptionPlan,
+  SubscriptionStatusSchema,
+} from "#features/subscriptions/plan.ts";
 import { mapSequential } from "#fp";
 import {
   installPublicKey,
@@ -54,10 +58,6 @@ import {
   conflictBookingEntries,
   validateAttendeeMergeDecision,
 } from "#shared/merge/diff-rules.ts";
-import {
-  type SubscriptionPlan,
-  SubscriptionStatusSchema,
-} from "#shared/subscriptions/plan.ts";
 
 /** Compare stored bytes. Even a fresh encryption of the same value is a change. */
 const stored = <Name extends TableName>(table: TableHandle<Name>) =>

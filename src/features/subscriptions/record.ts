@@ -12,11 +12,6 @@
 import { mapRenewal } from "#accounting/mappers.ts";
 import { postTransferGroups } from "#accounting/store.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import {
-  type LiveRow,
-  renewalBookingGuard,
-  statusWrite,
-} from "#db/subscriptions.ts";
 import { partition } from "#fp";
 import type { ProviderRead, ProviderReader } from "#payment/provider-read.ts";
 import { observedStatusNode } from "#payment/subscription-machine-spec.ts";
@@ -24,10 +19,8 @@ import type { TransferInput } from "#shared/ledger/types.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
 import type { StripePaidInvoice } from "#shared/stripe/schemas.ts";
 import { stripeApi } from "#shared/stripe.ts";
-import {
-  renewalTax,
-  type SubscriptionStatus,
-} from "#shared/subscriptions/plan.ts";
+import { type LiveRow, renewalBookingGuard, statusWrite } from "./db.ts";
+import { renewalTax, type SubscriptionStatus } from "./plan.ts";
 
 /** A paid invoice after the first one. The checkout paid the first one, and
  * the booking already holds that payment. */

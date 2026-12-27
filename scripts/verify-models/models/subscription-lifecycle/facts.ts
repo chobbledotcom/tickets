@@ -1,7 +1,8 @@
 /** The states that one subscribed row can hold, and the two commands that run
  * against each state. */
+
+import { SubscriptionStatusSchema } from "#features/subscriptions/plan.ts";
 import type { TlaFact } from "#scripts/verify-models/compiler/data.ts";
-import { SubscriptionStatusSchema } from "#shared/subscriptions/plan.ts";
 
 /* jscpd:ignore-start -- a list of strings, not code */
 export const INPUT_FIELDS = {

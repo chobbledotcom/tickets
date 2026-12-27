@@ -5,7 +5,11 @@ import { stub } from "@std/testing/mock";
 import { eventGroup } from "#accounting/refs.ts";
 import { execute, queryOnePrimary } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { getSubscribedRowOrNull } from "#db/subscriptions.ts";
+import { cancelOwnerSubscription } from "#features/subscriptions/cancellation.ts";
+import { getSubscribedRowOrNull } from "#features/subscriptions/db.ts";
+import type { SubscriptionStatus } from "#features/subscriptions/plan.ts";
+import { recordObserved } from "#features/subscriptions/record.ts";
+import { runSubscriptionCheck } from "#features/subscriptions/status-check.ts";
 import { mapSequential, once } from "#fp";
 import {
   paidInvoice,
@@ -16,10 +20,6 @@ import {
 import { type RecordCell, recordCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { stripeApi } from "#shared/stripe.ts";
-import { cancelOwnerSubscription } from "#shared/subscriptions/cancellation.ts";
-import type { SubscriptionStatus } from "#shared/subscriptions/plan.ts";
-import { recordObserved } from "#shared/subscriptions/record.ts";
-import { runSubscriptionCheck } from "#shared/subscriptions/status-check.ts";
 import {
   type LifecycleCase,
   type LifecycleFacts,

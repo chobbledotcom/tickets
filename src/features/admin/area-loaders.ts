@@ -377,7 +377,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["stock"],
   ),
   subscriptions: area(
-    () => import("#features/admin/subscriptions.ts"),
+    () => import("#features/subscriptions/admin-routes.ts"),
     ["subscriptions"],
   ),
   support: area(

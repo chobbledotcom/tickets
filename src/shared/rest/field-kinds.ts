@@ -17,6 +17,11 @@ import {
   QuestionDisplayTypeSchema,
   questionDisplayTypeError,
 } from "#db/question-types.ts";
+import {
+  type RecurringIntervalChoice,
+  RecurringIntervalChoiceSchema,
+  RecurringIntervalSchema,
+} from "#features/subscriptions/plan.ts";
 import type { ValueForm } from "#shared/admin-api-example/field-docs.ts";
 import { TEXT } from "#shared/admin-api-example/value-forms.ts";
 import { columnName } from "#shared/column-names.ts";
@@ -39,11 +44,6 @@ import {
   type FieldSpec,
 } from "#shared/rest/field-specs.ts";
 import { commaParts } from "#shared/split.ts";
-import {
-  type RecurringIntervalChoice,
-  RecurringIntervalChoiceSchema,
-  RecurringIntervalSchema,
-} from "#shared/subscriptions/plan.ts";
 import {
   IsoDateSchema,
   isUtcInstantOfRealDay,

@@ -21,6 +21,7 @@ import type {
   QuestionAnswerLevel,
   QuestionDisplayType,
 } from "#db/question-types.ts";
+import type { RecurringIntervalChoice } from "#features/subscriptions/plan.ts";
 import { columnName } from "#shared/column-names.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
@@ -30,7 +31,6 @@ import type {
   FieldSpec,
   FieldSpecs,
 } from "#shared/rest/field-specs.ts";
-import type { RecurringIntervalChoice } from "#shared/subscriptions/plan.ts";
 import {
   clampDurationDays,
   type ListingFields,

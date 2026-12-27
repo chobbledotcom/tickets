@@ -8,11 +8,11 @@
  */
 
 import * as v from "valibot";
-import { getLiveRowBySubscriptionIdOrNull } from "#db/subscriptions.ts";
 import { ResourceIdSchema } from "#payment/resource-id.ts";
 import type { KindOnly } from "#shared/kind-only.ts";
 import type { WebhookEvent } from "#shared/payments.ts";
 import type { SubscriptionWebhookEvent } from "#shared/stripe/webhook-events.ts";
+import { getLiveRowBySubscriptionIdOrNull } from "./db.ts";
 import { type ReportOutcome, recordStripeReport } from "./record.ts";
 
 /** An invoice of the pinned API version names the subscription that made it

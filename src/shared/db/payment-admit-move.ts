@@ -25,7 +25,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { reservedUnits } from "#db/stock/reservations.ts";
-import { liveBookingOfAttendees } from "#db/subscriptions.ts";
+import { liveBookingOfAttendees } from "#features/subscriptions/db.ts";
 import { t } from "#i18n";
 import {
   mirroredMoveRefusalOrNull,

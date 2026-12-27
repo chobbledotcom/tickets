@@ -6,13 +6,13 @@
 import type { BlindIndex, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import type { AttendeeKind } from "#db/attendees/kind.ts";
 import type { BookingSource } from "#db/contact-tokens.ts";
-import type { AttendeeCreationFailureReason } from "#shared/attendee-failures.ts";
-import type { PendingNotificationFlag } from "#shared/attendees/notification-flags.ts";
 import type {
   RecurringIntervalChoice,
   SubscriptionPlan,
   SubscriptionStatus,
-} from "#shared/subscriptions/plan.ts";
+} from "#features/subscriptions/plan.ts";
+import type { AttendeeCreationFailureReason } from "#shared/attendee-failures.ts";
+import type { PendingNotificationFlag } from "#shared/attendees/notification-flags.ts";
 import type { Attendee, ContactFields, ContactInfo } from "#types";
 
 /** Per-(child, parent) unit allocation from the booking fold: the quantity of

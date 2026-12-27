@@ -2,6 +2,11 @@
 
 import { assert, assertEquals } from "@std/assert";
 import { stub } from "@std/testing/mock";
+import {
+  type RecurringInterval,
+  type SubscriptionStart,
+  SubscriptionStatusSchema,
+} from "#features/subscriptions/plan.ts";
 import { providerSubscription } from "#scripts/verify-models/fixtures/db.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { stripeClientRuntime } from "#shared/stripe/runtime.ts";
@@ -11,11 +16,6 @@ import type {
 } from "#shared/stripe/schemas.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
-import {
-  type RecurringInterval,
-  type SubscriptionStart,
-  SubscriptionStatusSchema,
-} from "#shared/subscriptions/plan.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { roundedRatio } from "#test-utils/exact-money.ts";
 import { intentOf, item } from "./admission.ts";

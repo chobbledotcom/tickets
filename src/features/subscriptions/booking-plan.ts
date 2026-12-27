@@ -2,11 +2,8 @@
 /** Put the plan of a started subscription on the booking row it belongs to. */
 
 import type { ListingBooking } from "#db/attendee-types.ts";
-import {
-  planOfStart,
-  type SubscriptionStart,
-} from "#shared/subscriptions/plan.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
+import { planOfStart, type SubscriptionStart } from "./plan.ts";
 
 /** A row booked on its own: not through a package, and not as an add-on. */
 const isOwnRowOf =

@@ -7,7 +7,12 @@ import { execute, executeBatch } from "#db/client.ts";
 import { readPart } from "#db/fill-together.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { type SubscribedRow, subscribedRowsPart } from "#db/subscriptions.ts";
+import { withSubscriptionPlan } from "#features/subscriptions/booking-plan.ts";
+import { cancelOwnerSubscription } from "#features/subscriptions/cancellation.ts";
+import {
+  type SubscribedRow,
+  subscribedRowsPart,
+} from "#features/subscriptions/db.ts";
 import {
   checkoutPublicKey,
   checkoutReference,
@@ -20,8 +25,6 @@ import {
 import { requireValue } from "#shared/required-value.ts";
 import { subscriptionStartOf } from "#shared/stripe/subscription.ts";
 import { stripeApi } from "#shared/stripe.ts";
-import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";
-import { cancelOwnerSubscription } from "#shared/subscriptions/cancellation.ts";
 import { observeCheckoutCase } from "#test/shared/subscriptions/cancellation/checkout-fixture.ts";
 import type {
   RenewalCase,

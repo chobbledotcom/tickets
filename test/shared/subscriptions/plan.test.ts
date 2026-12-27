@@ -6,7 +6,7 @@ import {
   recurringCharge,
   renewalTax,
   type SubscriptionStart,
-} from "#shared/subscriptions/plan.ts";
+} from "#features/subscriptions/plan.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import * as fc from "#test-utils/fast-check.ts";
 

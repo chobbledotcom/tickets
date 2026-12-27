@@ -1,9 +1,9 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { SubscriptionStatusSchema } from "#features/subscriptions/plan.ts";
 import { once } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
-import { SubscriptionStatusSchema } from "#shared/subscriptions/plan.ts";
 import { liveStatus } from "#test/shared/subscriptions/records/facts.ts";
 import { checkoutFacts } from "./checkout-fixture.ts";
 

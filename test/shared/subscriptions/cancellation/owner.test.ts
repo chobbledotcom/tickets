@@ -3,10 +3,10 @@ import { pick } from "@std/collections/pick";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { eventGroup } from "#accounting/refs.ts";
+import { SubscriptionStatusSchema } from "#features/subscriptions/plan.ts";
 import { once } from "#fp";
 import { withModelDb } from "#scripts/verify-models/fixtures/db.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { SubscriptionStatusSchema } from "#shared/subscriptions/plan.ts";
 import { liveStatus } from "#test/shared/subscriptions/records/facts.ts";
 import { guardedWriteFacts, ownerFacts } from "./owner-fixture.ts";
 

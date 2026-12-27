@@ -5,12 +5,12 @@
  */
 
 import { LedgerConflictError } from "#accounting/conflicts.ts";
-import { getCheckedRows, type LiveRow } from "#db/subscriptions.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import type { MaintenanceTaskContext } from "#shared/maintenance/definition.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { SUBSCRIPTION_CHECK_BATCH } from "#shared/subscriptions/limits.ts";
-import { recordStripeReport } from "#shared/subscriptions/record.ts";
+import { getCheckedRows, type LiveRow } from "./db.ts";
+import { SUBSCRIPTION_CHECK_BATCH } from "./limits.ts";
+import { recordStripeReport } from "./record.ts";
 
 /** A ledger conflict needs an operator, and every later pass meets it again.
  * The check logs it and moves on, so one row cannot stop the check of every

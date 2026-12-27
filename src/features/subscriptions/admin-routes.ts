@@ -7,13 +7,6 @@ import { attendeeNamesPart } from "#db/attendees/queries.ts";
 import { knownPart, readPage } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  getSubscribedRowOrNull,
-  type SubscribedRow,
-  subscribedListingIds,
-  subscribedRowsPart,
-  subscriberIds,
-} from "#db/subscriptions.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { createIdEntityHandler } from "#features/entity.ts";
 import { adminRedirect, errorRedirect } from "#features/response.ts";
@@ -23,15 +16,19 @@ import { t } from "#i18n";
 import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { cancelOwnerSubscription, type OwnerCancel } from "./cancellation.ts";
 import {
-  cancelOwnerSubscription,
-  type OwnerCancel,
-} from "#shared/subscriptions/cancellation.ts";
+  getSubscribedRowOrNull,
+  type SubscribedRow,
+  subscribedListingIds,
+  subscribedRowsPart,
+  subscriberIds,
+} from "./db.ts";
 import {
   adminSubscriptionsPage,
   type SubscriberRow,
   type Subscribers,
-} from "#templates/admin/subscriptions.tsx";
+} from "./templates.tsx";
 
 /** Pair each row with its subscriber and ticket names, and what the
  * subscriber paid. A failed checkout can retain a zero-quantity row after the

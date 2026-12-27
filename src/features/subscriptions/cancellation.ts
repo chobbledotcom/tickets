@@ -1,16 +1,10 @@
 /** Stop subscription charges for an owner or a failed checkout. */
 
-import type { LiveRow } from "#db/subscriptions.ts";
 import { isCancellable } from "#payment/subscription-machine-spec.ts";
 import { stripeApi } from "#shared/stripe.ts";
-import {
-  SUBSCRIPTION_NODE_OF,
-  type SubscriptionStart,
-} from "#shared/subscriptions/plan.ts";
-import {
-  readForSubscription,
-  recordObserved,
-} from "#shared/subscriptions/record.ts";
+import type { LiveRow } from "./db.ts";
+import { SUBSCRIPTION_NODE_OF, type SubscriptionStart } from "./plan.ts";
+import { readForSubscription, recordObserved } from "./record.ts";
 
 const cancelOrRead = async (id: string) => {
   const cancelled = await stripeApi.cancelSubscription(id);

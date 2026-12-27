@@ -34,7 +34,8 @@ import { sql } from "#db/sql.ts";
 import {
   liveListingProbeStatement,
   liveListingRefusal,
-} from "#db/subscriptions.ts";
+} from "#features/subscriptions/db.ts";
+import { recurringPlanError } from "#features/subscriptions/listing-rules.ts";
 import { firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
@@ -60,7 +61,6 @@ import { optionalFieldsSchema } from "#shared/rest/field-kinds.ts";
 import { transferValues } from "#shared/rest/field-reads.ts";
 import { generateUniqueSlug, type SlugWithIndex } from "#shared/slug.ts";
 import { deleteListingAttachmentFile } from "#shared/storage-cleanup.ts";
-import { recurringPlanError } from "#shared/subscriptions/listing-rules.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";
 import {
   availableDayCounts,

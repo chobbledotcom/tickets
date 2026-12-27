@@ -41,6 +41,7 @@ import type {
   PaymentFailureResult,
   PaymentResult,
 } from "#features/api/webhook-types.ts";
+import { withSubscriptionPlan } from "#features/subscriptions/booking-plan.ts";
 import {
   type PlaceholderRefund,
   placeholderRefund,
@@ -56,7 +57,6 @@ import { sendNtfyError } from "#shared/ntfy.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 
 /** User-facing message when the outstanding balance changed mid-payment. */

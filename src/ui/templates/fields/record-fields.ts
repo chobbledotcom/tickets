@@ -2,6 +2,7 @@
 /** The form box of every declared field, built per request so each label
  *  follows the active language. */
 
+import { RecurringIntervalSchema } from "#features/subscriptions/plan.ts";
 import { t } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
@@ -20,7 +21,6 @@ import {
   type FormField,
   type FormFieldKind,
 } from "#shared/rest/field-specs.ts";
-import { RecurringIntervalSchema } from "#shared/subscriptions/plan.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
 import {

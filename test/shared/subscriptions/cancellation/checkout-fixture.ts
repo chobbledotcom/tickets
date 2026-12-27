@@ -1,5 +1,10 @@
 /** Run exported production rejected-session and placeholder completion tails. */
 import { assertEquals } from "@std/assert";
+import {
+  SUBSCRIPTION_NODE_OF,
+  type SubscriptionStart,
+  SubscriptionStatusSchema,
+} from "#features/subscriptions/plan.ts";
 import { mapSequential, range } from "#fp";
 import {
   isSessionRejection,
@@ -22,11 +27,6 @@ import {
 } from "#scripts/verify-models/fixtures/db.ts";
 import { recordCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  SUBSCRIPTION_NODE_OF,
-  type SubscriptionStart,
-  SubscriptionStatusSchema,
-} from "#shared/subscriptions/plan.ts";
 import {
   cancellationRefusalCases,
   REJECTED_REQUEST_REFUSAL,

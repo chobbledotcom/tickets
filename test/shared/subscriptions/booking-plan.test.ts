@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { ListingBooking } from "#db/attendee-types.ts";
-import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";
-import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
+import { withSubscriptionPlan } from "#features/subscriptions/booking-plan.ts";
+import type { SubscriptionStart } from "#features/subscriptions/plan.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 
 const start: SubscriptionStart = {

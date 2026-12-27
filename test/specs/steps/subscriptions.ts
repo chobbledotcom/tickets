@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { settings } from "#db/settings.ts";
+import { firstRecurringChargeAt } from "#features/subscriptions/plan.ts";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
-import { firstRecurringChargeAt } from "#shared/subscriptions/plan.ts";
 import {
   CUSTOMER,
   ORGANISER,

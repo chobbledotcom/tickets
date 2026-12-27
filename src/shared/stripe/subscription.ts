@@ -1,7 +1,7 @@
 // effects: pure
 /** What a Stripe subscription read tells a completed checkout. */
 
-import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
+import type { SubscriptionStart } from "#features/subscriptions/plan.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { StripeInvoicePayments, StripeSubscription } from "./schemas.ts";
 

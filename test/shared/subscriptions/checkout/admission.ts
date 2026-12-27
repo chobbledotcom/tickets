@@ -1,9 +1,10 @@
 /** Admission facts call both production gates, including every refusal. */
-import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
+
 import {
   subscriptionCheckoutError,
   subscriptionOrderError,
-} from "#shared/subscriptions/checkout-rules.ts";
+} from "#features/subscriptions/checkout-rules.ts";
+import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
 import { PaymentProviderSchema } from "#types";
 
 export const item: CheckoutItem = {
