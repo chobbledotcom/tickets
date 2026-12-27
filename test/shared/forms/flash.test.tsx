@@ -15,7 +15,7 @@ describe("Flash", () => {
   it("consumes the request flash for any single flash kind", () => {
     // Rendering one message must consume the flash, whatever kind it is, so
     // the Layout backstop does not show it a second time on the same request.
-    for (const field of ["error", "success", "info"] as const) {
+    for (const field of ["error", "success", "info", "warning"] as const) {
       withRequestContext(() => {
         const html = String(Flash({ [field]: "Message" }));
         assertStringIncludes(html, "Message");
@@ -36,6 +36,11 @@ describe("Flash", () => {
     expectIncludesAll(html, ['class="info"', "Heads up"]);
   });
 
+  it("renders a warning message inside a warning alert", () => {
+    const html = String(Flash({ warning: "Short by 1" }));
+    expectIncludesAll(html, ['class="warning"', "Short by 1"]);
+  });
+
   it("renders an error message inside the error alert", () => {
     const html = String(Flash({ error: "Bad" }));
     assertStringIncludes(html, "Bad");
@@ -44,6 +49,7 @@ describe("Flash", () => {
   it("renders nothing when no field carries a message", () => {
     const html = String(Flash({}));
     assert(!html.includes('class="success"'));
+    assert(!html.includes('class="warning"'));
     assert(!html.includes('class="info"'));
     assert(!html.includes("alert"));
   });

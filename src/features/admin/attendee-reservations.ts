@@ -13,6 +13,7 @@ import { stockPanel } from "#routes/admin/attendee-panels.ts";
 import { attendeeFormPost } from "#routes/admin/attendees-route-helpers.ts";
 import { singleFields } from "#routes/admin/stock-form-input.ts";
 import { plainResponse, redirect } from "#routes/response.ts";
+import type { FlashLevel } from "#shared/cookies.ts";
 import {
   type HandoverCommand,
   type LossCommand,
@@ -87,12 +88,14 @@ const showSavedChange = (
   back: string,
   root: SavedRoot,
   message: string,
+  level?: FlashLevel,
 ) => {
   const past =
     root.lastDay !== null &&
     root.lastDay < todayDateInTz(settingsRead.timezone);
   return redirect(past ? path : back, message, true, {
     formId: past ? `stock-handover-${bookingId}` : "stock-result",
+    ...(level ? { level } : {}),
     result: String(root.stockItemId),
   });
 };
@@ -116,7 +119,14 @@ const save = async (
     const message = warnings.length
       ? `${confirmation} ${t("stock.custody.warning", { paths: warnings.join(", ") })}`
       : confirmation;
-    return showSavedChange(command.bookingId, path, back, root, message);
+    return showSavedChange(
+      command.bookingId,
+      path,
+      back,
+      root,
+      message,
+      warnings.length ? "warning" : undefined,
+    );
   }
   const outcome = await changeReservation(id, saveCommand(command));
   if (typeof outcome === "string") return outcome;
@@ -188,6 +198,7 @@ const handleLoss = async (
     ctx.back,
     outcome.root,
     message,
+    warning ? "warning" : undefined,
   );
 };
 

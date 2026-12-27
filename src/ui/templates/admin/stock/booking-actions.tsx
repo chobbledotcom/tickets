@@ -8,9 +8,8 @@ import type {
   LossCommand,
   ReservationCommand,
 } from "#shared/stock/booking-availability.ts";
-import { stockViewField } from "#templates/admin/attendee-transfer.tsx";
+import { StockViewForm } from "#templates/admin/attendee-transfer.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
-import { AdminPostForm } from "#templates/components/admin-form.tsx";
 
 type FixedFields =
   | Omit<HandoverCommand, "destination">
@@ -27,13 +26,12 @@ export const reservationForm = (
   command: FixedFields,
   controls: Child,
 ) => (
-  <AdminPostForm action={path} layout="inline">
-    {stockViewField(view)}
+  <StockViewForm path={path} view={view}>
     {hiddenInputs(
       Object.entries(command).map(([key, value]) => [key, String(value)]),
     )}
     {controls}
-  </AdminPostForm>
+  </StockViewForm>
 );
 
 const returnBin = (bins: BookingStock["returnBins"]) => {
@@ -81,7 +79,7 @@ export const reservationActions = (
       path,
       view,
       { ...claim, action: "reviewLoss" },
-      <SubmitButton class="link-button" icon="trash-2">
+      <SubmitButton class="link-button" icon="alert-triangle">
         {t("stock.loss.action")}
       </SubmitButton>,
     );

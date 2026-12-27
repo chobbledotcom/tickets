@@ -118,6 +118,8 @@ describeWithEnv("Booking stock loss page", { db: true, triggers: true }, () => {
     expect(await historyOf(app, unit.id)).toEqual(beforeHistory);
 
     const done = await followed(app, await app.postRaw(path, confirm));
+    expect(done.html).toContain('class="success"');
+    expect(done.html).not.toContain('class="warning"');
     expect(pageText(done)).toContain(
       t("stock.loss.saved", { name: unit.name }),
     );
@@ -268,7 +270,7 @@ describeWithEnv("Booking stock loss page", { db: true, triggers: true }, () => {
     const staleConfirm = confirmForm(preview);
 
     const secret = "Secret choir";
-    const held = await placeHold(
+    await placeHold(
       api,
       savedItem(await api.get(`${PATH}/${cables.id}`)),
       secret,
@@ -279,11 +281,15 @@ describeWithEnv("Booking stock loss page", { db: true, triggers: true }, () => {
     const refreshed = await freshApp.postRaw(path, staleConfirm);
     expect(refreshed.status).toBe(409);
     const text = pageText(refreshed);
-    expect(text).toContain(`Hold #${held.id}:`);
-    expect(text).not.toContain(secret);
+    expect(text).toContain(secret);
+    expect(refreshed.html).toContain(`/admin/stock/items/${cables.id}#holds`);
+    expect(text).not.toContain("Hold #");
+    expect(text).not.toContain("Booking #");
     expect(text).not.toContain("Frank Unaffected");
     expectIncludesAll(text, [
       t("stock.loss.changed"),
+      "Cable Hire",
+      "19-20 Dec 26",
       t("stock.loss.upcoming_heading"),
       t("stock.loss.affected_holds"),
       t("stock.loss.affected_orders"),
@@ -309,9 +315,13 @@ describeWithEnv("Booking stock loss page", { db: true, triggers: true }, () => {
       freshApp,
       await freshApp.postRaw(path, freshConfirm),
     );
+    expect(committed.html).toContain('class="warning"');
+    expect(committed.html).not.toContain('class="success"');
+    expect(committed.html).toContain(`/admin/stock/items/${cables.id}`);
     expectIncludesAll(pageText(committed), [
       t("stock.loss.saved", { name: cables.name }),
       t("stock.loss.warning.bulk", { count: 1, sku: cables.sku }),
+      t("stock.loss.open_item"),
     ]);
     expect((await listedItems(api))[0]?.quantity).toBe(3);
   });
@@ -363,9 +373,12 @@ describeWithEnv("Booking stock loss page", { db: true, triggers: true }, () => {
 
     await toggleFeature(app, await formToken(app), "warehouse", true);
     const done = await followed(app, await app.postRaw(path, confirm));
+    expect(done.html).toContain('class="warning"');
+    expect(done.html).toContain(`/admin/stock/items/${unit.id}`);
     expectIncludesAll(pageText(done), [
       t("stock.loss.saved", { name: unit.name }),
       t("stock.loss.warning.unit", { count: 1, sku: unit.sku }),
+      t("stock.loss.open_item"),
     ]);
   });
 });

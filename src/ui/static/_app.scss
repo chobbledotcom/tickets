@@ -35,6 +35,13 @@ output.success {
   padding: var(--space-m);
 }
 
+.warning {
+  background: #fff7e6;
+  border-left: 4px solid #b45309;
+  color: #7c2d12;
+  padding: var(--space-m);
+}
+
 [data-theme="dark"] .error {
   --error-glow: rgba(255, 85, 85, 0.5);
   background: #3c2020;
@@ -47,6 +54,11 @@ output.success {
 [data-theme="dark"] .info {
   background: #1f2a3c;
   color: #8ab4ff;
+}
+[data-theme="dark"] .warning {
+  background: #3c2d16;
+  border-left-color: #f59e0b;
+  color: #fbbf24;
 }
 
 /* A live error alert (the shared ErrorAlert component: role="alert", raised in

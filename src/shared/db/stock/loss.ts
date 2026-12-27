@@ -6,7 +6,7 @@ import { hmacHashSync } from "#crypto/hashing.ts";
 import { constantTimeEqual } from "#crypto/utils.ts";
 import { logActivities } from "#db/activity-log.ts";
 import { attendeeNames } from "#db/attendees/queries.ts";
-import { queryAllPrimary, withTransaction } from "#db/client.ts";
+import { withTransaction } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import {
   type Expr,
@@ -84,6 +84,9 @@ const shownOrdersQuery = (ids: readonly number[]) =>
       attendeeId: r.listingAttendee.attendeeId,
       id: r.id,
     }));
+
+const shownHoldsQuery = (ids: readonly number[]) =>
+  from(tables.stock_holds).where({ id: ids }).pick("id", "heldFor");
 
 const holdRowsFor = (stockItemId: SelectedIds, today: DateString) =>
   liveHoldRows(today, stockItemId).pick(
@@ -216,11 +219,20 @@ export type LossOrderView = BookingPeriod & {
   readonly status: LossAllocationRow["status"];
 };
 
+export type LossHoldView = {
+  readonly firstDay: DateString;
+  readonly heldFor: string;
+  readonly lastDay: DateString;
+  readonly quantity: number;
+};
+
 export type LossPagePreview = Omit<
   Exclude<Awaited<ReturnType<typeof reviewLoss>>, "refused">,
-  "affectedOrders" | "pastOrders" | "stockItemId" | "undatedOrders"
+  "affectedHolds" | "affectedOrders" | "pastOrders" | "undatedOrders"
 > & {
+  readonly affectedHolds: readonly LossHoldView[];
   readonly affectedOrders: readonly LossOrderView[];
+  readonly booking: BookingPeriod & { readonly listingName: string };
   readonly bookingId: number;
   readonly itemName: string;
   readonly pastOrders: readonly LossOrderView[];
@@ -228,7 +240,7 @@ export type LossPagePreview = Omit<
   readonly undatedOrders: readonly LossOrderView[];
 };
 
-/** Read the confirmation page preview, fetching and decrypting only displayed orders. */
+/** Read the confirmation page preview, fetching and decrypting displayed rows. */
 export const reviewLossForPage = (
   attendeeId: number,
   bookingId: number,
@@ -241,16 +253,21 @@ export const reviewLossForPage = (
       ...impact.undatedOrders,
       ...impact.pastOrders,
     ].map((r) => r.id);
-    const shownRows = shownIds.length
-      ? await queryAllPrimary(shownOrdersQuery(shownIds))
-      : [];
+    const holdIds = impact.affectedHolds.map((h) => h.id);
+    const [shownRows, holdRows] = await readBatchPrimary([
+      shownOrdersQuery([target.id, ...shownIds]),
+      shownHoldsQuery(holdIds),
+    ]);
     const shownById = byId(shownRows);
-    const contacts = uniqueBy((r: (typeof shownRows)[number]) => r.attendeeId)(
-      shownRows,
+    const targetBooking = requiredMapValue(shownById, target.id);
+    const otherRows = shownIds.map((id) => requiredMapValue(shownById, id));
+    const contacts = uniqueBy((r: (typeof otherRows)[number]) => r.attendeeId)(
+      otherRows,
     ).map((r) => ({ id: r.attendeeId, piiBlob: r.piiBlob }));
     const names = contacts.length
       ? await attendeeNames(contacts, await requireRequestPrivateKey())
       : new Map<number, string>();
+    const holdsById = byId(holdRows);
     const hydrate = (rows: readonly LossAllocationRow[]): LossOrderView[] =>
       rows.map(({ id, quantity, status }) => {
         const { attendeeId, date, endAt, listingName, startAt } =
@@ -266,10 +283,21 @@ export const reviewLossForPage = (
           status,
         };
       });
-    const { stockItemId: _stockItemId, ...preview } = toPreview(target, signed);
     return {
-      ...preview,
+      ...toPreview(target, signed),
+      affectedHolds: impact.affectedHolds.map((h) => ({
+        firstDay: h.firstDay,
+        heldFor: requiredMapValue(holdsById, h.id).heldFor,
+        lastDay: h.lastDay,
+        quantity: h.quantity,
+      })),
       affectedOrders: hydrate(impact.affectedOrders),
+      booking: {
+        date: targetBooking.date,
+        endAt: targetBooking.endAt,
+        listingName: targetBooking.listingName,
+        startAt: targetBooking.startAt,
+      },
       bookingId,
       itemName: target.itemName,
       pastOrders: hydrate(impact.pastOrders),

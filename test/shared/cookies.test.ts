@@ -151,6 +151,15 @@ describe("buildFlashCookie", () => {
     );
   });
 
+  it("encodes warning message as JSON", () => {
+    setEffectiveDomainForTest("localhost");
+    const cookie = buildFlashCookie("abc123", "Heads up", true, "7", "warning");
+    assertStringIncludes(
+      cookie,
+      encodeURIComponent(JSON.stringify({ m: "Heads up", r: "7", t: "w" })),
+    );
+  });
+
   it("sets short Max-Age", () => {
     setEffectiveDomainForTest("localhost");
     const cookie = buildFlashCookie("abc123", "Saved", true);
@@ -196,6 +205,7 @@ describe("parseFlashValue", () => {
       info: undefined,
       result: undefined,
       success: "Listing created",
+      warning: undefined,
     });
   });
 
@@ -207,6 +217,7 @@ describe("parseFlashValue", () => {
       info: undefined,
       result: undefined,
       success: undefined,
+      warning: undefined,
     });
   });
 
@@ -218,6 +229,19 @@ describe("parseFlashValue", () => {
       info: "You've unsubscribed",
       result: undefined,
       success: undefined,
+      warning: undefined,
+    });
+  });
+
+  it("parses warning flash value", () => {
+    const encoded = JSON.stringify({ m: "Short by 1", t: "w" });
+    expect(parseFlashValue(encoded)).toEqual({
+      error: undefined,
+      formToken: undefined,
+      info: undefined,
+      result: undefined,
+      success: undefined,
+      warning: "Short by 1",
     });
   });
 
@@ -231,6 +255,7 @@ describe("parseFlashValue", () => {
       info: undefined,
       result: undefined,
       success: "Hello world",
+      warning: undefined,
     });
   });
 
@@ -242,6 +267,7 @@ describe("parseFlashValue", () => {
       info: undefined,
       result: "abc123",
       success: "Created",
+      warning: undefined,
     });
   });
 

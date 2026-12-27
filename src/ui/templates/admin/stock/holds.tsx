@@ -166,6 +166,7 @@ export const StockHoldsPanel = ({
           <HoldForm available={available} item={item} today={today} />
         ) : null
       }
+      id="holds"
       title={t("stock.hold.heading")}
     >
       <StatStrip
