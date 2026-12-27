@@ -2,6 +2,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
+import { enableQueryLog } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 import {
   createApiKey,
   deleteApiKey,
@@ -9,9 +11,7 @@ import {
   findApiKeyForUser,
   getApiKeysForUser,
   touchApiKeyLastUsed,
-} from "#db/api-keys.ts";
-import { enableQueryLog } from "#db/query-log.ts";
-import { getQueryLog } from "#db/query-log-read.ts";
+} from "#features/api-keys/db.ts";
 import { withSubrequestAllowance } from "#shared/subrequest-budget.ts";
 import { setTouchOverride } from "#shared/test-overrides.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

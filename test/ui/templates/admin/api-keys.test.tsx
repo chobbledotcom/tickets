@@ -6,7 +6,7 @@ import {
   adminApiKeyDeletePage,
   adminApiKeysPage,
   apiKeySummaryRows,
-} from "#templates/admin/api-keys.tsx";
+} from "#features/api-keys/templates.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

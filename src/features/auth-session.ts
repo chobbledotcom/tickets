@@ -3,10 +3,13 @@
  */
 
 import { unwrapKeyWithToken } from "#crypto/keys.ts";
-import { apiKeyLimiter } from "#db/api-key-attempts.ts";
-import { findApiKeyAuthOrNull, touchApiKeyLastUsed } from "#db/api-keys.ts";
 import { deleteSession, getSessionWithUser } from "#db/sessions.ts";
 import { decryptAdminLevel } from "#db/users.ts";
+import { apiKeyLimiter } from "#features/api-keys/attempts.ts";
+import {
+  findApiKeyAuthOrNull,
+  touchApiKeyLastUsed,
+} from "#features/api-keys/db.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { parseCookies } from "#features/url.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
