@@ -461,5 +461,20 @@
   "stock.scanner.audit_unexpected_heading": "Unexpected ({count})",
   "stock.scanner.capacity_items": "{count} item(s)",
   "stock.scanner.kit_ready": "{ready} of {total} ready",
-  "stock.scanner.on_hand_here": "On hand here"
+  "stock.scanner.on_hand_here": "On hand here",
+  "stock.custody.checkout_all": "Check out all ({count})",
+  "stock.custody.return_all": "Return all ({count})",
+  "stock.custody.bulk_out": "{count, plural, one {1 reservation checked out.} other {# reservations checked out.}}",
+  "stock.custody.bulk_back": "{count, plural, one {1 reservation returned.} other {# reservations returned.}}",
+  "stock.handover.ready": "Ready to hand over.",
+  "stock.handover.blocked": "Handover blocked.",
+  "stock.handover.partial": "Partial handover.",
+  "stock.handover.unassigned": "Some needed stock is not assigned yet.",
+  "stock.handover.remaining": "Still to hand over: {sku} × {count}",
+  "stock.handover.overdue": "This booking has overdue stock that has not been returned.",
+  "stock.handover.more_orders": "+{count} more",
+  "stock.handover.blocker_claimed": "{sku} is reserved or held on",
+  "stock.handover.blocker_ended": "{sku} booking ended on",
+  "stock.handover.blocker_out": "{sku} is still checked out.",
+  "stock.handover.blocker_unavailable": "{sku} is not available."
 }

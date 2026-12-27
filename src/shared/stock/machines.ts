@@ -2,7 +2,7 @@
 /** Each stock machine declares its statuses and events. A missing move
  *  means that the machine refuses the event in that status. */
 
-import type * as v from "valibot";
+import * as v from "valibot";
 import {
   type StatusState,
   statusMachine,
@@ -177,6 +177,13 @@ export const StockAllocationStatusSchema =
 
 export const ACTIVE_ALLOCATION_STATUSES =
   STOCK_ALLOCATION_MACHINE.statusesWhere((node) => !node.deletable);
+
+export const ActiveAllocationStatusSchema = v.picklist(
+  ACTIVE_ALLOCATION_STATUSES,
+);
+export type ActiveAllocationStatus = v.InferOutput<
+  typeof ActiveAllocationStatusSchema
+>;
 
 export const StockLocationStatusSchema = STOCK_LOCATION_MACHINE.StatusSchema;
 export type StockLocationStatus = v.InferOutput<

@@ -38,13 +38,6 @@ const scope = ({ mode, sku }: AvailabilityResults) =>
     ? t("stock.filter.search_for", { q: sku })
     : t("stock.filter.showing_all");
 
-const unfilled = (row: { assigned: number; quantity: number }) =>
-  row.assigned < row.quantity;
-
-const stillNeeded = ({ needs }: BookingStock) =>
-  needs.kind === "items" &&
-  (needs.items.some(unfilled) || needs.pools.some(unfilled));
-
 const empty = ({ mode, after }: AvailabilityResults) => {
   if (mode === "sku") return t("stock.booking.empty_sku");
   if (mode === "all") return t("stock.booking.empty_all");
@@ -87,7 +80,8 @@ export const bookingChoices = (
       {search(path, results)}
     </div>
   );
-  const emptyPage = !results.items.length && (!needed || stillNeeded(booking));
+  const emptyPage =
+    !results.items.length && (!needed || booking.handover.unassigned);
   return (
     <>
       {!needed && tools}

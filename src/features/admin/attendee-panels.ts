@@ -72,9 +72,10 @@ const stockData = async (entity: CustomerMoneyRecord, { query }: PageCtx) =>
   readWithBanner(entity, await bookingStockPart(entity, query));
 
 export const stockPanel = (error?: string) => ({
-  loadPanel: customerPanel(stockData, (details, _entity, { query, tabHref }) =>
+  loadPanel: customerPanel(stockData, (details, entity, { query, tabHref }) =>
     AttendeeStockPanel({
       ...details,
+      attendeeId: entity.attendee.id,
       error,
       focus: query.has("booking"),
       stockPath: tabHref("stock"),

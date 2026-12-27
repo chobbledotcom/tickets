@@ -22,6 +22,21 @@
     }
   }
 
+  .handover-summary {
+    margin: 0 0 var(--space-s);
+
+    p, ul {
+      margin: 0.25rem 0;
+    }
+  }
+
+  .packing-bulk {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.35rem;
+  }
+
   .packing-progress, .packing-pool, .packing-notice [role="alert"] {
     margin: 0;
     font-size: 0.9rem;

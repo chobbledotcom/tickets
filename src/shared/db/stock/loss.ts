@@ -41,6 +41,7 @@ import {
   lossPreviewMessage,
 } from "#shared/stock/loss-impact.ts";
 import {
+  ActiveAllocationStatusSchema,
   STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
 } from "#shared/stock/machines.ts";
@@ -125,7 +126,7 @@ type StoredLossRow = Omit<LossAllocationRow, "status"> & {
 
 const toLossRow = (row: StoredLossRow): LossAllocationRow => ({
   ...pick(row, ["firstDay", "id", "lastDay", "quantity"]),
-  status: v.parse(v.picklist(["reserved", "checked_out"]), row.status),
+  status: v.parse(ActiveAllocationStatusSchema, row.status),
 });
 
 const signLossPreview = (

@@ -1,5 +1,6 @@
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { liveTicketLine } from "#db/attendees/ticket-lines.ts";
+import { columnsNamed } from "#db/picked-columns.ts";
 import {
   among,
   and,
@@ -9,9 +10,11 @@ import {
   type Counted,
   type Expr,
   equal,
+  idAmong,
   lessThan,
   named,
   or,
+  type SelectedIds,
   valued,
   when,
 } from "#db/select/expression.ts";
@@ -95,11 +98,11 @@ export const peakQuantity = (...args: Parameters<typeof stockPeak>) =>
 type Reservation = Node<"stock_allocations", { stockItem: object }>;
 
 /** Each selected promise starts today, once, even if several share an item. */
-export const canCheckOut = (row: Reservation, ids?: readonly number[]) => {
+export const canCheckOut = (row: Reservation, ids: readonly number[]) => {
   const day = today();
   const id = named<number>("reservation.id");
   const peak = peakQuantity(row.stockItemId, day, row.lastDay, {
-    checkout: ids ? among(id, ids) : equal(id, row.id),
+    checkout: among(id, ids),
   });
   return and(
     equal(row.status, STOCK_ALLOCATION_MACHINE.start),
@@ -167,6 +170,24 @@ export const claimState = (row: Reservation) => ({
   trackingMode: row.stockItem.trackingMode,
 });
 
+const competingFields = columnsNamed([
+  "firstDay",
+  "id",
+  "lastDay",
+  "quantity",
+  "status",
+  "stockItemId",
+]);
+
+export const competingClaimsFor = (itemIds: SelectedIds) =>
+  from(tables.stock_allocations, { listingAttendee: {} })
+    .where(reserved)
+    .where((row) => idAmong(row.stockItemId, itemIds))
+    .select((row) => ({
+      ...competingFields(row),
+      attendeeId: row.listingAttendee.attendeeId,
+    }));
+
 export const bookingClaims = claims(claimItems, coverageFields);
 export const customerReservations = claims(claimItems, label);
 export const bookingReservations = claims(
@@ -174,10 +195,11 @@ export const bookingReservations = claims(
   (row) => ({
     ...coverageFields(row),
     ...label(row),
-    canCheckOut: canCheckOut(row),
+    itemQuantity: row.stockItem.quantity,
     itemRevision: row.stockItem.revision,
     locationId: row.stockItem.locationId,
     locationPath: row.stockItem.location.path,
+    rawItemStatus: row.stockItem.status,
     ...claimState(row),
   }),
 );

@@ -15,6 +15,7 @@ import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import type { FlashLevel } from "#shared/cookies.ts";
 import {
+  type BulkHandoverCommand,
   type HandoverCommand,
   type LossCommand,
   RESERVE_ACTION,
@@ -57,7 +58,7 @@ const submission = (fields: ReturnType<typeof singleFields>) => {
 
 type SaveCommand = Exclude<
   Submission,
-  HandoverCommand | LossCommand | { action: "reviewHold" }
+  HandoverCommand | BulkHandoverCommand | LossCommand | { action: "reviewHold" }
 >;
 
 const lossWarningMessage = (warning: LossWarning): string =>
@@ -93,40 +94,74 @@ const showSavedChange = (
   const past =
     root.lastDay !== null &&
     root.lastDay < todayDateInTz(settingsRead.timezone);
+  const result =
+    level === "warning" && !root.stockItemId
+      ? undefined
+      : String(root.stockItemId);
   return redirect(past ? path : back, message, true, {
     formId: past ? `stock-handover-${bookingId}` : "stock-result",
     ...(level ? { level } : {}),
-    result: String(root.stockItemId),
+    ...(result ? { result } : {}),
   });
+};
+
+const handoverConfirmation = (
+  command: HandoverCommand | BulkHandoverCommand,
+  name: string,
+): string => {
+  if (command.action === "bulk_handover") {
+    return t(
+      command.event === "check_out"
+        ? "stock.custody.bulk_out"
+        : "stock.custody.bulk_back",
+      { count: command.targets.length },
+    );
+  }
+  return command.action === "check_out"
+    ? t("stock.custody.out", { name })
+    : t("stock.custody.back", { bin: command.destination[1], name });
+};
+
+const saveHandover = async (
+  id: number,
+  command: HandoverCommand | BulkHandoverCommand,
+  path: string,
+  back: string,
+) => {
+  const isBulk = command.action === "bulk_handover";
+  const event = isBulk ? command.event : command.action;
+  const targets = isBulk ? command.targets : [command];
+  const outcome = await handOver(id, command.bookingId, event, targets);
+  if (typeof outcome === "string") return outcome;
+  const { name, root, warnings } = outcome;
+  const confirmation = handoverConfirmation(command, name);
+  const message = warnings.length
+    ? `${confirmation} ${t("stock.custody.warning", { paths: warnings.join(", ") })}`
+    : confirmation;
+  const targetRoot =
+    isBulk && warnings.length > 0 ? { ...root, stockItemId: 0 } : root;
+  return showSavedChange(
+    command.bookingId,
+    path,
+    back,
+    targetRoot,
+    message,
+    warnings.length ? "warning" : undefined,
+  );
 };
 
 const save = async (
   id: number,
-  command: SaveCommand | HandoverCommand,
+  command: SaveCommand | HandoverCommand | BulkHandoverCommand,
   path: string,
   back: string,
 ) => {
-  if (command.action === "check_out" || command.action === "return") {
-    const outcome = await handOver(id, command.bookingId, command.action, [
-      command,
-    ]);
-    if (typeof outcome === "string") return outcome;
-    const { name, root, warnings } = outcome;
-    const confirmation =
-      command.action === "check_out"
-        ? t("stock.custody.out", { name })
-        : t("stock.custody.back", { bin: command.destination[1], name });
-    const message = warnings.length
-      ? `${confirmation} ${t("stock.custody.warning", { paths: warnings.join(", ") })}`
-      : confirmation;
-    return showSavedChange(
-      command.bookingId,
-      path,
-      back,
-      root,
-      message,
-      warnings.length ? "warning" : undefined,
-    );
+  if (
+    command.action === "check_out" ||
+    command.action === "return" ||
+    command.action === "bulk_handover"
+  ) {
+    return saveHandover(id, command, path, back);
   }
   const outcome = await changeReservation(id, saveCommand(command));
   if (typeof outcome === "string") return outcome;
@@ -246,7 +281,9 @@ export const handleReservation = attendeeFormPost(
     if (outcome === "refused")
       return reject(
         409,
-        "itemRevision" in command ? t("stock.custody.conflict") : undefined,
+        "itemRevision" in command || command.action === "bulk_handover"
+          ? t("stock.custody.conflict")
+          : undefined,
       );
     return outcome;
   },
