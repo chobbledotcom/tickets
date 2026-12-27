@@ -40,20 +40,20 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expectFlash(response, expect.stringContaining("required"), false);
     });
 
-    it("rejects password shorter than 8 characters", async () => {
-      // The browser's own minlength rule blocks this send; only a crafted
-      // POST can reach the server-side length check.
-      const { response } = await adminFormPost("/admin/settings", {
-        currentPassword: TEST_ADMIN_PASSWORD,
-        newPassword: "short",
-        newPasswordConfirm: "short",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("at least 8 characters"),
-        false,
-      );
+    it("checks required fields before length, then length before a mismatch", async () => {
+      for (const [confirmation, error] of [
+        ["", "Confirm new password is required"],
+        ["1234567", "New password must be at least 8 characters"],
+        ["different", "New password must be at least 8 characters"],
+      ] as const) {
+        const { response } = await adminFormPost("/admin/settings", {
+          currentPassword: "wrongpassword",
+          newPassword: "1234567",
+          newPasswordConfirm: confirmation,
+        });
+        expect(response.status).toBe(302);
+        expectFlash(response, error, false);
+      }
     });
 
     it("rejects a new password past the input length", async () => {
@@ -110,10 +110,10 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       const { response } = await adminFormPost("/admin/settings", {
         currentPassword: TEST_ADMIN_PASSWORD,
         newPassword: "newpassword123",
-        newPasswordConfirm: "differentpassword",
+        newPasswordConfirm: "x",
       });
       expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("do not match"), false);
+      expectFlash(response, "New passwords do not match", false);
     });
 
     it("clears the session and records the change in the activity log", async () => {

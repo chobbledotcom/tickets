@@ -103,34 +103,31 @@ describe("fields contracts", () => {
   });
 
   describe("password fields", () => {
-    it("a new-password field enforces an 8-char minimum; its confirm twin does not", () => {
-      const setup = getSetupForm().fields;
-      const password = byName(setup, "adminPassword");
-      expect(password.type).toBe("password");
-      expect(password.required).toBe(true);
-      expect(password.minlength).toBe(8);
+    for (const [fields, name] of [
+      [getSetupForm().fields, "adminPassword"],
+      [getChangePasswordForm().fields, "newPassword"],
+    ] as const) {
+      it(`${name} and its confirmation have the same limits`, () => {
+        for (const key of [name, `${name}Confirm`]) {
+          expect(byName(fields, key)).toMatchObject({
+            maxlength: MAX_INPUT_LENGTH,
+            minlength: 8,
+            required: true,
+            type: "password",
+          });
+        }
+      });
+    }
 
-      const confirm = byName(setup, "adminPasswordConfirm");
-      expect(confirm.required).toBe(true);
-      // The confirm field must NOT carry a minlength — it only has to match.
-      expect("minlength" in confirm).toBe(false);
-    });
-
-    it("change-password reuses the same new-password rules", () => {
-      const fields = getChangePasswordForm().fields;
-      expect(byName(fields, "currentPassword").required).toBe(true);
-      expect(byName(fields, "newPassword").minlength).toBe(8);
-      expect("minlength" in byName(fields, "newPasswordConfirm")).toBe(false);
-    });
-
-    it("caps chosen passwords but not the credential being checked", () => {
-      const login = byName(getLoginForm().fields, "password");
-      expect("maxlength" in login).toBe(false);
-      const change = getChangePasswordForm().fields;
-      expect("maxlength" in byName(change, "currentPassword")).toBe(false);
-      expect(byName(change, "newPassword").maxlength).toBe(MAX_INPUT_LENGTH);
-      const setup = getSetupForm().fields;
-      expect(byName(setup, "adminPassword").maxlength).toBe(MAX_INPUT_LENGTH);
+    it("lets the browser submit older passwords without length limits", () => {
+      for (const input of [
+        getLoginForm().renderField("password"),
+        getChangePasswordForm().renderField("currentPassword"),
+      ]) {
+        expect(input).toContain('autocomplete="current-password"');
+        expect(input).toMatch(/\srequired\b/);
+        expect(input).not.toMatch(/\s(?:min|max)length=/);
+      }
     });
   });
 

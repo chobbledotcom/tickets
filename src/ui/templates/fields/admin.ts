@@ -7,17 +7,18 @@
 
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
-import type { Field, InputField } from "#shared/forms/field.ts";
 import {
-  MAX_INPUT_LENGTH,
-  MAX_TEXTAREA_LENGTH,
-  PASSWORD_MIN_LENGTH,
-} from "#shared/limits.ts";
+  defineFieldsForm,
+  defineForm,
+  type FormValues,
+} from "#shared/forms/definition.ts";
+import type { Field } from "#shared/forms/field.ts";
+import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import { firstOf } from "#shared/required-value.ts";
+import { newPasswordPair } from "#templates/fields/new-password.ts";
 import { blankThenPicklistOptions } from "#templates/fields/picklist-options.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 import {
@@ -173,42 +174,17 @@ const getBuiltSiteFields = (visitUrl?: string) =>
 
 export const getBuiltSiteForm = defineFieldsForm(getBuiltSiteFields);
 
-/** Password field telling the browser to offer a new password, not a saved one.
- *  The length cap applies only to a new credential chosen here. Login and
- *  current-password fields must accept any length an older site allowed. */
-const newPasswordField = <TName extends string>(
-  name: TName,
-  label: string,
-  { confirm }: { confirm?: boolean } = {},
-): InputField<TName> & { required: true } => ({
-  autocomplete: "new-password",
-  label,
-  maxlength: MAX_INPUT_LENGTH,
-  name,
-  raw: true,
-  required: true,
-  type: "password",
-  ...(!confirm && {
-    hint: t("fields.setup.password_hint"),
-    minlength: PASSWORD_MIN_LENGTH,
-  }),
-});
+const joinPassword = newPasswordPair("password");
 
-const newPasswordFields = <TName extends string, TConfirmName extends string>(
-  name: TName,
-  label: string,
-  confirmName: TConfirmName,
-  confirmLabel: string,
-) =>
-  [
-    newPasswordField(name, label),
-    newPasswordField(confirmName, confirmLabel, { confirm: true }),
-  ] as const;
+export const getJoinForm = () =>
+  defineForm({
+    // On join, a short password takes priority over an empty confirmation.
+    fields: joinPassword.fields({ validate: joinPassword.minimum }),
+    validate: joinPassword.match,
+  });
 
-/**
- * Setup form field definitions (per-request builder)
- * Note: Stripe keys are now configured via environment variables
- */
+const setupPassword = newPasswordPair("adminPassword");
+
 const getSetupFields = () =>
   [
     {
@@ -224,20 +200,20 @@ const getSetupFields = () =>
       type: "text",
       validate: validateUsername,
     },
-    ...newPasswordFields(
-      "adminPassword",
-      t("fields.setup.password"),
-      "adminPasswordConfirm",
-      t("fields.setup.confirm_password"),
-    ),
+    ...setupPassword.fields(),
   ] as const satisfies readonly Field[];
 
-export const getSetupForm = defineFieldsForm(getSetupFields);
+export const getSetupForm = () =>
+  defineForm({
+    fields: getSetupFields(),
+    validate: (values, acceptedAgreement: boolean) =>
+      acceptedAgreement
+        ? setupPassword.validate(values)
+        : t("error.agreement_required"),
+  });
 
-/**
- * Change password form field definitions (per-request builder)
- */
-/* jscpd:ignore-start -- declarative password form fields matching getSetupFields */
+const changePassword = newPasswordPair("newPassword");
+
 const getChangePasswordFields = () =>
   [
     {
@@ -248,16 +224,14 @@ const getChangePasswordFields = () =>
       required: true,
       type: "password",
     },
-    ...newPasswordFields(
-      "newPassword",
-      t("fields.change_password.new"),
-      "newPasswordConfirm",
-      t("fields.change_password.confirm"),
-    ),
+    ...changePassword.fields(),
   ] as const satisfies readonly Field[];
-/* jscpd:ignore-end */
 
-export const getChangePasswordForm = defineFieldsForm(getChangePasswordFields);
+export const getChangePasswordForm = () =>
+  defineForm({
+    fields: getChangePasswordFields(),
+    validate: changePassword.validate,
+  });
 
 /** A required payment-provider credential field: never autofilled, always
  * carries a hint, and (when given) a placeholder. `type` is "password" for

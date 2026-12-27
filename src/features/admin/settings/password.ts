@@ -8,55 +8,20 @@ import { getUserById, verifyUserPassword } from "#db/users.ts";
 import { t } from "#i18n";
 import { settingsPageRoute } from "#routes/admin/settings/helpers.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
-import type { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ok } from "#shared/response.ts";
 import { getChangePasswordForm } from "#templates/fields/admin.ts";
-
-/**
- * Validate change password form data
- */
-type ChangePasswordValidation =
-  | { valid: true; currentPassword: string; newPassword: string }
-  | { valid: false; error: string };
-
-const validateChangePasswordForm = (
-  form: FormParams,
-): ChangePasswordValidation => {
-  const validation = getChangePasswordForm().validate(form);
-  if (!validation.valid) {
-    return validation;
-  }
-
-  const { currentPassword, newPassword, newPasswordConfirm } =
-    validation.values;
-
-  if (newPassword.length < 8) {
-    return {
-      error: t("error.new_password_min"),
-      valid: false,
-    };
-  }
-  if (newPassword !== newPasswordConfirm) {
-    return { error: t("error.new_passwords_mismatch"), valid: false };
-  }
-
-  return {
-    currentPassword,
-    newPassword,
-    valid: true,
-  };
-};
 
 /**
  * Handle POST /admin/settings - change password (owner only)
  */
 export const handleAdminSettingsPost = settingsPageRoute("account")(
   async (form, errorPage, session) => {
-    const validation = validateChangePasswordForm(form);
+    const validation = getChangePasswordForm().validate(form);
     if (!validation.valid) {
       return errorPage(validation.error, "settings-password");
     }
+    const { currentPassword, newPassword } = validation.values;
 
     // Load current user (guaranteed to exist since session was just validated)
     const user = requireValue(
@@ -64,10 +29,7 @@ export const handleAdminSettingsPost = settingsPageRoute("account")(
       `User ${session.userId} does not exist`,
     );
 
-    const passwordHash = await verifyUserPassword(
-      user,
-      validation.currentPassword,
-    );
+    const passwordHash = await verifyUserPassword(user, currentPassword);
     if (!passwordHash) {
       return errorPage(
         t("error.current_password_incorrect"),
@@ -76,9 +38,9 @@ export const handleAdminSettingsPost = settingsPageRoute("account")(
     }
 
     const success = await settings.updateUserPassword(session.userId, {
-      newPassword: validation.newPassword,
+      newPassword,
       oldKekVersion: user.kekVersion,
-      oldPassword: validation.currentPassword,
+      oldPassword: currentPassword,
       oldPasswordHash: passwordHash,
       oldWrappedDataKey: requireValue(
         user.wrappedDataKey,

@@ -25,32 +25,6 @@ import { mockAdminLoginRequest } from "#test-utils/mocks.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
-  describe("the join form", () => {
-    // The expected labels, hints, and bounds are written out here so a
-    // changed form definition fails this test instead of moving along.
-    it("serves both password boxes with their labels, hints, and bounds", async () => {
-      const { joinForm } = await import("#routes/join.ts");
-      const html = joinForm.render();
-      expectIncludesAll(html, [
-        "Password",
-        "Confirm password",
-        "Minimum 8 characters",
-      ]);
-      const password = inputNamed(html, "password");
-      expectIncludesAll(password, [
-        'minlength="8"',
-        'autocomplete="new-password"',
-        "required",
-      ]);
-      const confirm = inputNamed(html, "passwordConfirm");
-      expectIncludesAll(confirm, [
-        'minlength="8"',
-        'autocomplete="new-password"',
-        "required",
-      ]);
-    });
-  });
-
   describe("login flow", () => {
     it("login with username and password", async () => {
       const response = await handleRequest(
@@ -109,7 +83,20 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
       expect(joinResponse.status).toBe(200);
       const joinHtml = await joinResponse.text();
-      expectIncludesAll(joinHtml, ["joiner", "password"]);
+      expectIncludesAll(joinHtml, [
+        "joiner",
+        "Password",
+        "Confirm password",
+        "Minimum 8 characters",
+      ]);
+      for (const name of ["password", "passwordConfirm"]) {
+        expectIncludesAll(inputNamed(joinHtml, name), [
+          'minlength="8"',
+          'maxlength="250"',
+          'autocomplete="new-password"',
+          "required",
+        ]);
+      }
     });
 
     it("GET /join/complete shows confirmation page", async () => {
@@ -199,19 +186,28 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       )(joinPostResponse);
     });
 
-    it("POST /join/:code rejects short passwords", async () => {
+    it("checks password length before a blank confirmation and allows a retry", async () => {
       const { inviteCode } = await createTestInvite("joiner4");
+      for (const passwordConfirm of ["1234567", ""]) {
+        const refused = await submitJoinForm(inviteCode, {
+          password: "1234567",
+          passwordConfirm,
+        });
+        await expectFlashRedirect(
+          `/join/${inviteCode}`,
+          "Password must be at least 8 characters",
+          false,
+        )(refused);
+      }
 
-      const joinPostResponse = await submitJoinForm(inviteCode, {
-        password: "short",
-        passwordConfirm: "short",
+      const retry = await submitJoinForm(inviteCode, {
+        password: "12345678",
+        passwordConfirm: "12345678",
       });
-
-      await expectFlashRedirect(
-        `/join/${inviteCode}`,
-        expect.stringContaining("8 characters"),
-        false,
-      )(joinPostResponse);
+      expectRedirectWithFlash(
+        "/join/complete",
+        "Password set successfully",
+      )(retry);
     });
   });
 

@@ -123,9 +123,29 @@ describeWithEnv("server (setup form)", { db: true }, () => {
         "Admin password",
       ],
       [
-        "POST /setup/ with short password shows error",
-        { adminPassword: "short", adminPasswordConfirm: "short" },
-        "at least 8 characters",
+        "POST /setup/ rejects a short password even if both entries match",
+        { adminPassword: "1234567", adminPasswordConfirm: "1234567" },
+        "Password must be at least 8 characters",
+      ],
+      [
+        "POST /setup/ checks the minimum before a mismatch",
+        { adminPassword: "1234567" },
+        "Password must be at least 8 characters",
+      ],
+      [
+        "POST /setup/ checks consent before the minimum and a mismatch",
+        { acceptAgreement: "", adminPassword: "1234567" },
+        "must accept the Data controller agreement",
+      ],
+      [
+        "POST /setup/ checks a missing confirmation before consent",
+        { acceptAgreement: "", adminPasswordConfirm: "" },
+        "Confirm admin password * is required",
+      ],
+      [
+        "POST /setup/ checks a mismatch before the country",
+        { adminPasswordConfirm: "x", country: "XX" },
+        "Passwords do not match",
       ],
       [
         "POST /setup/ with invalid country shows error",
