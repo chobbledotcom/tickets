@@ -12,6 +12,14 @@
 
 import * as v from "valibot";
 import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
+import {
+  CreateExternalLinkBodySchema,
+  EXTERNAL_SOURCE_CUSTOM_ROUTES,
+  ExternalSourceLinkRowSchema,
+  ExternalSourceRowSchema,
+  UpdateExternalLinkBodySchema,
+} from "#features/external-sources/api-schema.ts";
+import { EXTERNAL_SOURCE_FIELDS } from "#features/external-sources/fields.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
 import {
@@ -26,13 +34,6 @@ import {
   UpdateAttendeeBodySchema,
 } from "#shared/admin-api-attendees.ts";
 import type { DeleteBodySchema } from "#shared/admin-api-delete.ts";
-import {
-  CreateExternalLinkBodySchema,
-  EXTERNAL_SOURCE_CUSTOM_ROUTES,
-  ExternalSourceLinkRowSchema,
-  ExternalSourceRowSchema,
-  UpdateExternalLinkBodySchema,
-} from "#shared/admin-api-external-sources.ts";
 import {
   CreateImageBodySchema,
   ImageRowSchema,
@@ -58,7 +59,6 @@ import {
   CategoryRowSchema,
   categoryApi,
 } from "#shared/records/category-body.ts";
-import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
 import { groupApi } from "#shared/records/group-body.ts";
 import {
   CreateListingBodySchema,

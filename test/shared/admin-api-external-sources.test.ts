@@ -8,7 +8,7 @@ import {
   CreateExternalLinkBodySchema,
   externalLinkReference,
   UpdateExternalLinkBodySchema,
-} from "#shared/admin-api-external-sources.ts";
+} from "#features/external-sources/api-schema.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 
 describe("CreateExternalLinkBodySchema and UpdateExternalLinkBodySchema", () => {

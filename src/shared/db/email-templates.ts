@@ -1,11 +1,11 @@
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { openForAdmin } from "#db/external-sources/sealing.ts";
 import { projectPageRows } from "#db/fill-together.ts";
 import { readOneRow } from "#db/read.ts";
 import { desc, equal, valued, when } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
+import { openForAdmin } from "#features/external-sources/sealing.ts";
 
 /** Keep the text sealed until the compose page accepts the recipient.
  * A direct column pick opens it as soon as the batch returns. */

@@ -1,5 +1,5 @@
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
-import { externalSourceRecord } from "#shared/records/external-sources.ts";
+import { externalSourceRecord } from "#features/external-sources/record.ts";
 import { writtenRow } from "#test-utils/record-commands.ts";
 import { withTestSession } from "#test-utils/session.ts";
 

@@ -12,15 +12,15 @@ import {
   repointAttendeeDependents,
 } from "#db/attendees/delete.ts";
 import { executeBatch } from "#db/client.ts";
+import { deleteListing } from "#db/listings/delete.ts";
 import {
   createExternalSourceLink,
   listExternalSourceLinks,
-} from "#db/external-sources/queries.ts";
+} from "#features/external-sources/queries.ts";
 import type {
   ExternalLinkKind,
   ExternalSourceLink,
-} from "#db/external-sources/types.ts";
-import { deleteListing } from "#db/listings/delete.ts";
+} from "#features/external-sources/types.ts";
 import { deleteGroup } from "#shared/records/groups.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

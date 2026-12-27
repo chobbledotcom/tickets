@@ -1,13 +1,13 @@
+import type {
+  AdminApiExternalSource,
+  AdminApiExternalSourceLink,
+} from "#features/external-sources/api-schema.ts";
 import {
   type AdminApiTransport,
   adminApiCustomRoute,
   adminApiList,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
-import type {
-  AdminApiExternalSource,
-  AdminApiExternalSourceLink,
-} from "#shared/admin-api-external-sources.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { ItemLinkOption } from "#shared/item-links/target.ts";
 

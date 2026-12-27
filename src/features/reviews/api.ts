@@ -2,15 +2,15 @@
  *  form. This module translates the wire body's item links into the record's
  *  input and hydrates the links on every answer. */
 
-import { holderOfExternalIdOrNull } from "#db/external-sources/new-record-link.ts";
-import { externalIdHeldRefusal } from "#db/external-sources/queries.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { type AuthSession, withAuth } from "#features/auth.ts";
+import { externalLinkReference } from "#features/external-sources/api-schema.ts";
+import { holderOfExternalIdOrNull } from "#features/external-sources/new-record-link.ts";
+import { externalIdHeldRefusal } from "#features/external-sources/queries.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn } from "#features/router.ts";
-import { externalLinkReference } from "#shared/admin-api-external-sources.ts";
 import {
   itemTargetOf,
   type WireItem,

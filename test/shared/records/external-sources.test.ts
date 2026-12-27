@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { externalSourceRecord } from "#shared/records/external-sources.ts";
+import { externalSourceRecord } from "#features/external-sources/record.ts";
 import {
   expectCreateThenDelete,
   expectWrittenAndLogged,

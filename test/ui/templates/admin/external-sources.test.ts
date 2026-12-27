@@ -1,13 +1,13 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { it } from "@std/testing/bdd";
-import type {
-  ExternalSource,
-  ExternalSourceLink,
-} from "#db/external-sources/types.ts";
 import {
   adminExternalSourcesPage,
   type ExternalSourceEntry,
-} from "#templates/admin/settings/external-sources.tsx";
+} from "#features/external-sources/templates.tsx";
+import type {
+  ExternalSource,
+  ExternalSourceLink,
+} from "#features/external-sources/types.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { featureSetting, useSetting } from "#test-utils/settings.ts";

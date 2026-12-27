@@ -3,15 +3,6 @@
  * surface. The owner's page only reads the directory. The JSON API writes it.
  */
 
-import {
-  deleteExternalSource,
-  getAllExternalSources,
-} from "#db/external-sources/queries.ts";
-import {
-  type ExternalSource,
-  type ExternalSourceInput,
-  ExternalUrlPatternSchema,
-} from "#db/external-sources/types.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -21,6 +12,12 @@ import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { validatorFor } from "#shared/validation/parse.ts";
+import { deleteExternalSource, getAllExternalSources } from "./queries.ts";
+import {
+  type ExternalSource,
+  type ExternalSourceInput,
+  ExternalUrlPatternSchema,
+} from "./types.ts";
 
 /** The one source rule: the URL pattern fits its box and holds only the
  *  placeholders the source fills. The field table declares the same cap. The
