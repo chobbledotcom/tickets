@@ -5,6 +5,8 @@
  * page opens through `renderAdminPageSpec`.
  */
 
+import type { GuideSectionId } from "#features/guide/anchors.ts";
+import { guideFooter } from "#features/guide/footer.tsx";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import {
@@ -23,8 +25,6 @@ import type {
 } from "#shared/tables/column.ts";
 import { AgentHeader } from "#templates/admin/agent-header.tsx";
 import { BookingPickerTemplate } from "#templates/admin/booking-picker.tsx";
-import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
-import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
 import { MarkdownPreviewTemplate } from "#templates/admin/markdown-preview.tsx";
 import { MediaEmbedPickerTemplate } from "#templates/admin/media-embed-picker.tsx";

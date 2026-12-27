@@ -9,14 +9,11 @@
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import {
-  type GuideSectionId,
-  sectionHeading,
-} from "#templates/admin/guide/anchors.ts";
 import { sectionsRenderer } from "#templates/components/aggregate-sections.tsx";
 import { LabelledBlock } from "#templates/components/labelled-block.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import type { TitledBlock } from "#templates/components/titled-block.ts";
+import { type GuideSectionId, sectionHeading } from "./anchors.ts";
 
 /** Host-level configuration info passed from the route */
 export type GuideHostConfig = {

@@ -21,13 +21,13 @@ import {
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
-import { sectionHeading } from "#templates/admin/guide/anchors.ts";
+import { sectionHeading } from "./anchors.ts";
 import {
   custom,
   faqWith,
   type GuideHostConfig,
   type GuideSection,
-} from "#templates/admin/guide/components.tsx";
+} from "./components.tsx";
 
 const destinationLink = (
   id: AdminDestinationId,

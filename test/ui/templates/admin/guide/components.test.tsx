@@ -1,14 +1,14 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { t } from "#i18n";
-import { sectionHeading } from "#templates/admin/guide/anchors.ts";
+import { sectionHeading } from "#features/guide/anchors.ts";
 import {
   custom,
   Q,
   renderGuideSections,
   Section,
-} from "#templates/admin/guide/components.tsx";
+} from "#features/guide/components.tsx";
+import { t } from "#i18n";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("admin guide components", () => {

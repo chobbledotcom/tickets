@@ -201,7 +201,8 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   guide: {
-    load: async () => (await import("#features/admin/guide.ts")).adminHandlers,
+    load: async () =>
+      (await import("#features/guide/admin-routes.ts")).adminHandlers,
     messageGroupsFor: guideMessageGroups,
   },
   holidays: area(

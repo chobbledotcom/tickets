@@ -6,17 +6,17 @@
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { sectionHeading } from "#templates/admin/guide/anchors.ts";
-import {
-  custom,
-  type GuideHostConfig,
-  type GuideSection,
-} from "#templates/admin/guide/components.tsx";
 import {
   ANSWERS_LOOP_EXAMPLE,
   LOOP_EXAMPLE,
   TEMPLATE_VARIABLES,
 } from "#templates/components/email-template-reference.tsx";
+import { sectionHeading } from "./anchors.ts";
+import {
+  custom,
+  type GuideHostConfig,
+  type GuideSection,
+} from "./components.tsx";
 
 export const emailSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
   {

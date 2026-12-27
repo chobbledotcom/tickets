@@ -8,9 +8,9 @@
 
 import { join } from "@std/path";
 import type { TypedRouteHandler } from "#features/router.ts";
-import { guideVideoFor } from "#shared/guide-video.ts";
-import { currentGuideVideos } from "#shared/guide-videos.ts";
 import { readFileOrNull } from "#shared/read-file.ts";
+import { guideVideoFor } from "./video.ts";
+import { currentGuideVideos } from "./videos.ts";
 
 /** Where the recorder writes one guide's MP4, relative to the working tree. */
 const GUIDE_VIDEO_DIR = "reports/guides";

@@ -9,27 +9,24 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { accountsSections } from "#templates/admin/guide/accounts.tsx";
+import type { AdminSession } from "#types";
+import { accountsSections } from "./accounts.tsx";
 import {
   type GuideHostConfig,
   type GuideSection,
   renderGuideSections,
-} from "#templates/admin/guide/components.tsx";
-import { domainsSections } from "#templates/admin/guide/domains.tsx";
-import { emailSections } from "#templates/admin/guide/email.tsx";
-import { externalSourcesSection } from "#templates/admin/guide/external-sources.tsx";
-import { gettingStartedSections } from "#templates/admin/guide/getting-started.tsx";
-import { importExportSections } from "#templates/admin/guide/import-export.tsx";
-import { integrationsSections } from "#templates/admin/guide/integrations.tsx";
-import {
-  listingsSections,
-  textFormattingSection,
-} from "#templates/admin/guide/listings.tsx";
-import { operationsSections } from "#templates/admin/guide/operations.tsx";
-import { paymentsSections } from "#templates/admin/guide/payments.tsx";
-import { taxSection } from "#templates/admin/guide/tax.tsx";
-import { ticketsSections } from "#templates/admin/guide/tickets.tsx";
-import type { AdminSession } from "#types";
+} from "./components.tsx";
+import { domainsSections } from "./domains.tsx";
+import { emailSections } from "./email.tsx";
+import { externalSourcesSection } from "./external-sources.tsx";
+import { gettingStartedSections } from "./getting-started.tsx";
+import { importExportSections } from "./import-export.tsx";
+import { integrationsSections } from "./integrations.tsx";
+import { listingsSections, textFormattingSection } from "./listings.tsx";
+import { operationsSections } from "./operations.tsx";
+import { paymentsSections } from "./payments.tsx";
+import { taxSection } from "./tax.tsx";
+import { ticketsSections } from "./tickets.tsx";
 
 /** The whole guide as one ordered list of sections. */
 export const guideSections = (

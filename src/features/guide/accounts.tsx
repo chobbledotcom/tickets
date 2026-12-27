@@ -12,14 +12,14 @@ import {
   SESSION_MAX_AGE_S,
 } from "#shared/limits.ts";
 import { WEBHOOK_EXAMPLE_JSON } from "#shared/webhook-example.ts";
-import { sectionHeading } from "#templates/admin/guide/anchors.ts";
+import { sectionHeading } from "./anchors.ts";
 import {
   custom,
   faqSection,
   faqWith,
   type GuideSection,
   PricedJsonExample,
-} from "#templates/admin/guide/components.tsx";
+} from "./components.tsx";
 
 /** Lockout and session lengths shown in the security answers. */
 const lockoutLength = durationWords(LOGIN_LOCKOUT_MS / 1000);

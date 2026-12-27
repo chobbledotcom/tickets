@@ -3,6 +3,7 @@
  * Admin API keys page template
  */
 
+import { ExampleCode } from "#features/guide/components.tsx";
 import { joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
@@ -18,7 +19,6 @@ import {
   resourceDeletePage,
 } from "#templates/admin/delete-page.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
-import { ExampleCode } from "#templates/admin/guide/components.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { sectionsRenderer } from "#templates/components/aggregate-sections.tsx";
 import type { ChildProps } from "#templates/components/child-props.ts";

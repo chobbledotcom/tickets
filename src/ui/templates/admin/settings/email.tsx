@@ -3,6 +3,7 @@
  */
 
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
+import { guideHref } from "#features/guide/footer.tsx";
 import { t } from "#i18n";
 import {
   EMAIL_PROVIDER_LABELS,
@@ -10,7 +11,6 @@ import {
 } from "#shared/email/providers.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
-import { guideHref } from "#templates/admin/guide-footer.tsx";
 import type { AdvancedSettingsSection } from "#templates/admin/settings/advanced-state.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";

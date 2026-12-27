@@ -6,11 +6,8 @@
 import { formatCurrency } from "#shared/currency.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_ATTACHMENT_SIZE } from "#shared/limits.ts";
-import { sectionHeading } from "#templates/admin/guide/anchors.ts";
-import {
-  faqWith,
-  type GuideSection,
-} from "#templates/admin/guide/components.tsx";
+import { sectionHeading } from "./anchors.ts";
+import { faqWith, type GuideSection } from "./components.tsx";
 
 /** The markdown text-formatting help section. Exported so the standalone
  * `/admin/formatting` help page renders the same content as the guide's Text

@@ -9,8 +9,8 @@
  * assertions on the finished bundle text.
  */
 
+import type { GuideVideoAssets } from "#features/guide/video.ts";
 import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
-import type { GuideVideoAssets } from "#shared/guide-video.ts";
 import type { PublishedStaticAssets } from "./static-cdn.ts";
 
 /** Asset definition: [filename, exportName, contentType, pathConstant,

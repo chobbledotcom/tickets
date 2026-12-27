@@ -78,7 +78,7 @@ describe("i18n coverage", () => {
           "setup.agreement.password_warning",
         ],
       ],
-      ["src/ui/templates/admin/guide.tsx", ["guide.search_hint"]],
+      ["src/features/guide/templates.tsx", ["guide.search_hint"]],
     ]);
     for (const [file, requiredKeys] of REQUIRED_TEMPLATE_KEYS) {
       const referencedKeys = new Set(

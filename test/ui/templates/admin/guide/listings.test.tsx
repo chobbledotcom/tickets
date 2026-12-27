@@ -1,9 +1,9 @@
 import { assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
+import { renderGuideSections } from "#features/guide/components.tsx";
+import { listingsSections } from "#features/guide/listings.tsx";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_ATTACHMENT_SIZE } from "#shared/limits.ts";
-import { renderGuideSections } from "#templates/admin/guide/components.tsx";
-import { listingsSections } from "#templates/admin/guide/listings.tsx";
 
 describe("listings guide schema", () => {
   it("states the attachment size limit the site actually uses", () => {

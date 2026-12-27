@@ -5,7 +5,7 @@ import {
   guideVideoOrigins,
   parseGuideVideoAssetsJson,
   resolveGuideVideos,
-} from "#shared/guide-video.ts";
+} from "#features/guide/video.ts";
 
 const VIDEOS = {
   "create-a-listing": {
