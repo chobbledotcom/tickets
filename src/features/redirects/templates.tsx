@@ -4,10 +4,7 @@
  * A redirect has no page of its own to edit.
  */
 
-import type { Redirect } from "#db/redirects.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
-import { redirectRecord } from "#shared/records/redirects.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
@@ -15,7 +12,10 @@ import {
   deleteLinkColumn,
   guidedFormPages,
 } from "#templates/admin/resource-pages.tsx";
-import { getRedirectForm } from "#templates/fields/redirect.ts";
+import type { Redirect } from "./db.ts";
+import { REDIRECT_FIELDS } from "./fields.ts";
+import { getRedirectForm } from "./form.ts";
+import { redirectRecord } from "./record.ts";
 
 const redirectColumns = (): TableColumn<Redirect>[] => [
   ...fieldTableColumns(REDIRECT_FIELDS),

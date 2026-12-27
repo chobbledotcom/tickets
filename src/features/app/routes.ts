@@ -5,6 +5,7 @@
 
 import { BOOKING_STOCK_CONFLICT } from "#db/transaction-error.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
+import { missingPageRedirectOrNull } from "#features/redirects/missing-page.ts";
 import {
   notFoundResponse,
   plainResponse,
@@ -18,7 +19,6 @@ import {
   invalidReadOnlyCutoffOrNull,
   siteMode,
 } from "#shared/read-only-mode.ts";
-import { missingPageRedirectOrNull } from "./missing-page-redirect.ts";
 import type { PrefixRoute } from "./prefix-fold.ts";
 import { prefixRoutes } from "./prefixes.ts";
 import { readOnlyBlock } from "./read-only.ts";

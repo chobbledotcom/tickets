@@ -12,6 +12,7 @@
 
 import * as v from "valibot";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
+import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
 import {
   CreateAttendeeBodySchema,
   UpdateAttendeeBodySchema,
@@ -66,7 +67,6 @@ import {
   LISTING_FIELDS,
   LISTING_WRITE_KEYS,
 } from "#shared/records/listing-fields.ts";
-import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import {
   type ApiBody,

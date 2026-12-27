@@ -25,11 +25,11 @@ import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { requestCachedRows } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
-import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
-import { redirectKeyOfTarget } from "#shared/redirect-paths.ts";
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { REDIRECT_FIELDS } from "./fields.ts";
+import { redirectKeyOfTarget } from "./paths.ts";
 
 export type Redirect = DecodedRowOf<"redirects">;
 

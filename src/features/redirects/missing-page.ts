@@ -3,12 +3,9 @@
  * gets a permanent redirect when an operator saved one for the page.
  */
 
-import { redirectCount, redirectTargetOrNull } from "#db/redirects.ts";
 import { permanentRedirectResponse } from "#features/response.ts";
-import {
-  redirectKeyOfRequest,
-  redirectsServe,
-} from "#shared/redirect-paths.ts";
+import { redirectCount, redirectTargetOrNull } from "./db.ts";
+import { redirectKeyOfRequest, redirectsServe } from "./paths.ts";
 
 /** The permanent redirect for a missing page, or null when the page has none.
  *  Only a request that reads a page can follow a redirect. The lookup is
