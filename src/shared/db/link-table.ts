@@ -34,6 +34,7 @@ import { groupToMap, requiredMapValue } from "#fp";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
 import { groupToMapForKeys, mapMapValues } from "#shared/fp-records.ts";
 import { requestBatchCache } from "#shared/request-cache.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** A link write run on a caller's open write transaction. */
 type TxIdsWrite = (
@@ -43,6 +44,8 @@ type TxIdsWrite = (
 ) => Promise<void>;
 
 export type LinkTableSide = LinkReader & {
+  /** Remember link answers already read by another batched query. */
+  primeLinks: (idsByKey: ReadonlyMap<number, readonly number[]>) => void;
   /** The statement that copies all links from one key to another. A duplicate
    * runs it with its own writes, so the new record keeps its links
    * atomically. */
@@ -112,6 +115,7 @@ const linkReader = <Entry>(
     return {
       getIdsByKeys: cache.getMany,
       needsPrimary: cache.needsPrimary,
+      prime: cache.prime,
       withLinks: (ids, load) =>
         cache.fillWith(ids, async (missing) => {
           const rows = pageRows(missing.length > 0 ? statement(missing) : null);
@@ -123,9 +127,11 @@ const linkReader = <Entry>(
 
   // A transaction bypasses the shared cache and reads only the requested side.
   const reader = shared ?? ownReader();
+  const prime = reader.prime;
   return {
     getIdsByKeys: (ids, tx) => (tx ? fetch(ids, tx) : reader.getIdsByKeys(ids)),
     needsPrimary: reader.needsPrimary,
+    ...(prime ? { prime } : {}),
     withLinks: reader.withLinks,
   };
 };
@@ -200,6 +206,7 @@ type LinkReader<Entry = number[]> = {
     ids: readonly number[],
     load: (reads: FillableRead[]) => Promise<Result>,
   ) => Promise<Result>;
+  prime?: (entries: ReadonlyMap<number, Entry>) => void;
 };
 
 /** A build over a link table, its key column, and its value column. */
@@ -257,6 +264,7 @@ export const linkTableSide: OverLinkTable<
     ];
   };
 
+  const primer = reader.prime;
   const linkSide: LinkTableSide = {
     ...reader,
     copyLinksStatement: (sourceKeyId, newKeyId) =>
@@ -280,6 +288,12 @@ export const linkTableSide: OverLinkTable<
         (rows) => rows.map((row) => row.value_id),
         reader.needsPrimary,
       ),
+    primeLinks: (idsByKey) => {
+      requireValue(
+        primer,
+        "This link table side cannot be primed",
+      )(new Map([...idsByKey].map(([id, ids]) => [id, [...ids]] as const)));
+    },
     removeAll: async (keyId) => {
       await execute(clearStatement([keyId]));
     },
@@ -306,6 +320,7 @@ export type SelfLinkTableSides = {
   /** Keyed by the `valueColumn` record: the `keyColumn` ids pointing at it. */
   pointedAtBy: LinkTableSide;
   readBoth: ReadIdsByKeys<BothDirections>;
+  primeBoth: (entries: ReadonlyMap<number, BothDirections>) => void;
 };
 
 /**
@@ -361,6 +376,12 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
     pointsAt: linkTableSide(handle, keyColumn, valueColumn, {
       reader: directionReader("pointsAt"),
     }),
+    primeBoth: (entries) => {
+      requireValue(
+        links.prime,
+        "This self link table cannot be primed",
+      )(entries);
+    },
     readBoth: links.getIdsByKeys,
   };
 };

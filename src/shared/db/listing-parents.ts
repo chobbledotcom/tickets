@@ -15,7 +15,10 @@ import {
   projectPageRows,
   readPart,
 } from "#db/fill-together.ts";
-import { listingGroups } from "#db/groups/table.ts";
+import {
+  groupListingIdsForGroupsQuery,
+  listingGroups,
+} from "#db/groups/table.ts";
 import { type LinkTableSide, selfLinkTableSides } from "#db/link-table.ts";
 import { guardEdgeWriteTx } from "#db/listing-edge-write.ts";
 import { requireCurrentRelationshipRules } from "#db/listing-relationship-validation.ts";
@@ -23,6 +26,8 @@ import {
   listingReadsNeedPrimary,
   requireListingsWithCountsByIds,
 } from "#db/listings/records.ts";
+import { inQuery, or } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
@@ -40,6 +45,7 @@ import { idSet } from "#shared/fp-records.ts";
 import {
   type EdgeListing,
   edgeFieldError,
+  type ParentChildEdge,
 } from "#shared/listing-parents-rules.ts";
 import {
   type PackageChildEdgeBlock,
@@ -112,6 +118,45 @@ export const listingIdsWithLinks = (
   new Set(
     [...links].flatMap(([id, linkedIds]) => (linkedIds.length > 0 ? [id] : [])),
   );
+
+/** Parent/child edges touching the members of the selected groups. */
+export const listingLinksForGroupPart = (groupIds: readonly number[]) =>
+  projectPageRows(
+    from(tables.listing_parents)
+      .where((link) => {
+        const members = groupListingIdsForGroupsQuery(groupIds);
+        return or(
+          inQuery(link.parentListingId, members),
+          inQuery(link.childListingId, members),
+        );
+      })
+      .orderBy((link) => [link.parentListingId, link.childListingId])
+      .select((link) => ({
+        childId: link.childListingId,
+        parentId: link.parentListingId,
+      })),
+    identity<ParentChildEdge[]>,
+  );
+
+/** Prime both link directions for the given listings from rows already read. */
+export const primeListingLinks = (
+  ids: readonly number[],
+  rows: readonly ParentChildEdge[],
+): void => {
+  const children = Map.groupBy(rows, (row) => row.parentId);
+  const parents = Map.groupBy(rows, (row) => row.childId);
+  listingEdges.primeBoth(
+    new Map(
+      ids.map((id) => [
+        id,
+        {
+          pointedAtBy: (parents.get(id) ?? []).map((row) => row.parentId),
+          pointsAt: (children.get(id) ?? []).map((row) => row.childId),
+        },
+      ]),
+    ),
+  );
+};
 
 const nonStandaloneChildren = (ids: readonly number[] | "all") =>
   typedSql<RowsStatement<{ id: number }>>(

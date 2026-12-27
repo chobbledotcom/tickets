@@ -135,6 +135,8 @@ interface RequestBatchCache<T> extends CacheReadPolicy {
   /** The value for every id asked for. Only the ids this request has not
    * looked up yet reach `fetchMany`. */
   getMany: (ids: readonly number[]) => Promise<Map<number, T>>;
+  /** Remember answers already read by a shared query. */
+  prime: (entries: ReadonlyMap<number, T>) => void;
 }
 
 /**
@@ -222,5 +224,13 @@ export const requestBatchCache = <T>(
 
     invalidate: slot.invalidate,
     needsPrimary: slot.primaryRefill.needsPrimary,
+    prime: (entries) => {
+      const values = remembered();
+      if (!values) return;
+      for (const [id, entry] of entries) {
+        // single-assignment-ignore: Stores primed entry in batch cache.
+        values.set(id, Promise.resolve(entry));
+      }
+    },
   };
 };

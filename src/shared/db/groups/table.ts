@@ -3,7 +3,14 @@
  * side, listing records read the other, so the table homes apart from both. */
 
 import { linkTableSide } from "#db/link-table.ts";
-import { among, type Condition, equal } from "#db/select/expression.ts";
+import {
+  among,
+  and,
+  type Condition,
+  equal,
+  inQuery,
+  literal,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
@@ -38,8 +45,32 @@ export const groupMemberships = (
   ) => Condition[],
 ) => from(tables.group_listings, { group: {} }).where(also);
 
+const groupListingIdsWhere = (
+  condition: (member: Node<"group_listings">) => Condition,
+  alias = "groupListing",
+) =>
+  from(tables.group_listings)
+    .as(alias)
+    .where(condition)
+    .values((member) => member.listingId);
+
 /** The listing ids in one group, as the same-batch subquery attendee reads use. */
 export const groupListingIdsQuery = (groupId: number) =>
-  from(tables.group_listings)
-    .where((member) => equal(member.groupId, groupId))
-    .values((member) => member.listingId);
+  groupListingIdsWhere((member) => equal(member.groupId, groupId));
+
+/** The listing ids in any selected group, as a same-batch subquery. */
+export const groupListingIdsForGroupsQuery = (groupIds: readonly number[]) =>
+  groupListingIdsWhere((member) => among(member.groupId, groupIds));
+
+/** Active listing ids in any selected group, as a same-batch subquery. */
+export const activeGroupListingIdsQuery = (groupIds: readonly number[]) => {
+  const active = from(tables.listings)
+    .as("groupMemberListing")
+    .where({ active: literal(1) })
+    .values((listing) => listing.id);
+  return groupListingIdsWhere(
+    (member) =>
+      and(among(member.groupId, groupIds), inQuery(member.listingId, active)),
+    "groupMemberLink",
+  );
+};
