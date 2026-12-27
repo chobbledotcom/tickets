@@ -3,12 +3,12 @@
  *  read the same decision without loading the database. */
 
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
-import type { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { isRating } from "#shared/validation/rating.ts";
 import { isWebAddress } from "#shared/validation/web-address.ts";
+import type { REVIEW_FIELDS } from "./fields.ts";
 
 /** One review as a write carries it. The table module computes the URL
  *  index. */

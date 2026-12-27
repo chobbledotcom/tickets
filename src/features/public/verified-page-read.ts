@@ -1,6 +1,7 @@
 import { getDb } from "#db/client.ts";
 import type { ImageUrls } from "#db/image-urls.ts";
 import type { StatementClient } from "#db/statement-client.ts";
+import type { Review } from "#features/reviews/types.ts";
 import { sumOf, ttlCache } from "#fp";
 import { registerCacheReset } from "#shared/cache-registry.ts";
 import { nowMs } from "#shared/now.ts";
@@ -12,7 +13,6 @@ import {
   openingRevisionOrNull,
   writeRequestField,
 } from "#shared/request-context.ts";
-import type { Review } from "#shared/reviews/types.ts";
 import type { NavLevel } from "#shared/site-pages/types.ts";
 import { navFlags, type PublicNavProps } from "#templates/public/shared.tsx";
 import type { Image, NewsPostCard } from "#types";

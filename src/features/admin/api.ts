@@ -22,7 +22,6 @@ import { externalSourceApiRoutes } from "#features/admin/api-external-sources.ts
 import { groupApiRoutes } from "#features/admin/api-groups.ts";
 import { imageApiRoutes } from "#features/admin/api-images.ts";
 import { questionApiRoutes } from "#features/admin/api-questions.ts";
-import { reviewApiRoutes } from "#features/admin/api-reviews.ts";
 import { servicingApiRoutes } from "#features/admin/api-servicing.ts";
 import { settingsApiRoutes } from "#features/admin/api-settings.ts";
 import { sitePageApiRoutes } from "#features/admin/api-site-pages.ts";
@@ -32,6 +31,7 @@ import { withAuth } from "#features/auth.ts";
 import { holidayApiRoutes } from "#features/holidays/api.ts";
 import { redirectApiRoutes } from "#features/redirects/api.ts";
 import { jsonResponse } from "#features/response.ts";
+import { reviewApiRoutes } from "#features/reviews/api.ts";
 import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
 import { attendeeStatusApiRoutes } from "#features/statuses/api.ts";
 import { mapById, requiredMapValue } from "#fp";

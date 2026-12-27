@@ -5,15 +5,15 @@
  *  site with no saved reviews answers 404 too. The nav link and the sitemap
  *  entry appear only while the page has something to show. */
 
-import { reviewCards } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { publicIndex } from "#features/public/public-index.ts";
 import { notFoundResponse } from "#features/response.ts";
 import { createRouter, defineRoutes } from "#features/router.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { getIframeMode } from "#shared/request-context.ts";
-import { reviewsPage } from "#templates/public/reviews.tsx";
-import { publicIndex } from "./public-index.ts";
+import { reviewCards } from "./db.ts";
+import { reviewsPage } from "./public-templates.tsx";
 
 const reviewIndex = publicIndex("reviews", reviewCards, reviewsPage);
 

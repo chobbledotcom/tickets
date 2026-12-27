@@ -4,8 +4,6 @@
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
-import { reviewRecord } from "#shared/records/reviews.ts";
-import type { Review } from "#shared/reviews/types.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
@@ -26,8 +24,10 @@ import {
 } from "#templates/components/item-link-checkboxes.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import { getReviewForm } from "#templates/fields/reviews.ts";
 import type { AdminSession } from "#types";
+import { getReviewForm } from "./form.ts";
+import { reviewRecord } from "./record.ts";
+import type { Review } from "./types.ts";
 
 const reviewColumns = (): TableColumn<Review>[] => [
   writableNameColumn(

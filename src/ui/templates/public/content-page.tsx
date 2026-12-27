@@ -6,11 +6,11 @@
  * so each template file is just one `seoContentPage(...)` call.
  */
 
+import { reviewsSection } from "#features/reviews/public-body.tsx";
+import { reviewLabels } from "#features/reviews/public-labels.ts";
+import type { Review } from "#features/reviews/types.ts";
 import { t } from "#i18n";
-import type { Review } from "#shared/reviews/types.ts";
 import type { Image } from "#types";
-import { reviewLabels } from "./review-labels.ts";
-import { reviewsSection } from "./reviews-body.tsx";
 import { type PublicNavProps, publicSeoPage } from "./shared.tsx";
 
 /** What the SEO shell reads off a content row. */

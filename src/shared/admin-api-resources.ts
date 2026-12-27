@@ -13,6 +13,12 @@
 import * as v from "valibot";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
+import {
+  CreateReviewBodySchema,
+  ReviewListSchema,
+  ReviewRowSchema,
+  UpdateReviewBodySchema,
+} from "#features/reviews/api-schema.ts";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
 import {
   CreateAttendeeBodySchema,
@@ -41,12 +47,6 @@ import {
   QuestionRowSchema,
   questionApi,
 } from "#shared/admin-api-questions.ts";
-import {
-  CreateReviewBodySchema,
-  ReviewListSchema,
-  ReviewRowSchema,
-  UpdateReviewBodySchema,
-} from "#shared/admin-api-reviews.ts";
 import { servicingApiResources } from "#shared/admin-api-servicing.ts";
 import { settingsApiResource } from "#shared/admin-api-settings.ts";
 import { sitePagesApiResource } from "#shared/admin-api-site-pages.ts";

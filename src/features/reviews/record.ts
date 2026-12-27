@@ -1,26 +1,22 @@
 /** The review record: the row the admin pages and the public page read, and
  *  the one write rule both admin doors share. */
 
+import { t } from "#i18n";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
+import type { RecordShapeOf } from "#shared/rest/record.ts";
+import { indexedResultWrites } from "#shared/rest/record-command.ts";
+import { errorResult } from "#shared/result.ts";
 import {
   deleteReview,
   getAllReviews,
   getReviewById,
   type ReviewWriteError,
   reviewWrites,
-} from "#db/reviews.ts";
-import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
-import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
-import { indexedResultWrites } from "#shared/rest/record-command.ts";
-import { errorResult } from "#shared/result.ts";
-import {
-  type ReviewInput,
-  type ReviewRuleError,
-  reviewRule,
-} from "#shared/reviews/rule.ts";
-import type { Review } from "#shared/reviews/types.ts";
+} from "./db.ts";
+import { REVIEW_FIELDS } from "./fields.ts";
+import { type ReviewInput, type ReviewRuleError, reviewRule } from "./rule.ts";
+import type { Review } from "./types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const REVIEW_ERROR_KEYS: Record<ReviewRuleError, string> = {
