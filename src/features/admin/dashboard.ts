@@ -32,17 +32,11 @@ import {
 import { withGroupMembers } from "#routes/admin/group-filter.ts";
 import { generateListingsCsv } from "#routes/admin/listings-csv.ts";
 import { returnPathFromQuery } from "#routes/admin/login-return.ts";
-import {
-  contentPage,
-  formPost,
-  pageGuardFor,
-  withSession,
-} from "#routes/auth.ts";
+import { contentPage, formPost, withSession } from "#routes/auth.ts";
 import { flashForPage } from "#routes/flash-for-page.ts";
 import { htmlResponse, redirect, redirectResponse } from "#routes/response.ts";
-import { authPageAt, formPolicyAt } from "#routes/route-gates.ts";
+import { authPageAt, formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
 import { adminLandingPath } from "#shared/admin-pages.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
 import {
   attributeFilterGroupsFor,
   filterByAttributes,
@@ -220,7 +214,7 @@ const handleAdminListingsGet: TypedRouteHandler<"GET /admin/listings"> =
 const handleListingsCsvExport: TypedRouteHandler<"GET /admin/listings/csv"> = (
   request,
 ) =>
-  pageGuardFor(adminDestinationAt("/admin/listings/csv"))(request, async () => {
+  pageGuardRun("/admin/listings/csv", request, async () => {
     const {
       attributeContext: { activeAttributeFilters, attributesByListing },
       groupId,

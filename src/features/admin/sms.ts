@@ -17,10 +17,9 @@ import { countRows } from "#db/client.ts";
 import { hashPhone, recordContacts } from "#db/contact-preferences.ts";
 import { recordSmsMessage } from "#db/sms-messages.ts";
 import { t } from "#i18n";
-import { type AuthSession, pageGuardFor, withAuth } from "#routes/auth.ts";
+import { type AuthSession, withAuth } from "#routes/auth.ts";
 import { htmlResponse, redirect } from "#routes/response.ts";
-import { formPolicyAt } from "#routes/route-gates.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
@@ -94,7 +93,7 @@ const historyFor = async (attendeeId: number): Promise<SmsHistoryItem[]> =>
 
 /** GET /admin/sms */
 const handleSmsGet = (request: Request): Promise<Response> =>
-  pageGuardFor(adminDestinationAt("/admin/sms"))(request, async (session) => {
+  pageGuardRun("/admin/sms", request, async (session) => {
     const target = parseParams(request, SmsTargetSchema);
     const flash = getFlash();
     const queueCount = await countRows("sms_messages");
