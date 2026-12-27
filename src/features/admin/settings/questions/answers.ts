@@ -12,7 +12,6 @@ import {
   answerAggregates,
   answerEditPart,
   getAnswerAggregateRecalculationOrNull,
-  setAnswerModifier,
 } from "#db/questions/aggregates.ts";
 import { deleteAnswer } from "#db/questions/delete.ts";
 import { answersOrder } from "#db/questions/tables.ts";
@@ -89,15 +88,12 @@ const answerCrud = orderedTextChildRoutes({
       return errorRedirect(editPath, aggregates.error);
     }
     const saved = await answerWrites.update(question, answer, {
+      ...aggregates.input,
       active: form.get("active") === "on",
+      modifierId,
       text,
     });
-    if (!saved) return notFoundResponse();
-    await setAnswerModifier(answer.id, modifierId);
-    if (aggregates.input) {
-      await answerAggregates.update(answer.id, aggregates.input);
-    }
-    return;
+    return saved ? undefined : notFoundResponse();
   },
   order: answersOrder,
   parent: questionRecord,

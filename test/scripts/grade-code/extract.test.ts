@@ -218,7 +218,7 @@ describe("extractCode", () => {
     const facts = factsOf(
       [
         "await answersTable.update(answer.id, { text });",
-        "await setAnswerModifier(answer.id, modifierId);",
+        "await setModifierAnswers(modifierId, [answer.id]);",
         "await answerAggregates.update(answer.id, input);",
         "await logActivity(`Answer updated`);",
         "await answersTable.insert(input);",

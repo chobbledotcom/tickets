@@ -6,7 +6,6 @@ import {
   answerEditPart,
   answerSelectionTotalsPart,
   getAnswerAggregateRecalculationOrNull,
-  setAnswerModifier,
 } from "#db/questions/aggregates.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -115,32 +114,11 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
     });
   });
 
-  describe("the modifier an answer triggers", () => {
-    it("is null until one is set", async () => {
-      const { small } = await questionWithADriftedTotal();
-      expect(await readTestPart(answerEditPart(small.id))).toEqual({
-        modifierId: null,
-        timesSelected: { current: 42, recalculated: 1 },
-      });
-    });
-
-    it("is read back after it is set, and cleared by null", async () => {
-      const { small } = await questionWithADriftedTotal();
-      await setAnswerModifier(small.id, 3);
-      expect((await readTestPart(answerEditPart(small.id))).modifierId).toBe(3);
-      await setAnswerModifier(small.id, null);
-      expect(
-        (await readTestPart(answerEditPart(small.id))).modifierId,
-      ).toBeNull();
-    });
-
-    it("is set for the named answer alone", async () => {
-      const { small, large } = await questionWithADriftedTotal();
-      await setAnswerModifier(small.id, 3);
-      expect(await readTestPart(answerEditPart(large.id))).toEqual({
-        modifierId: null,
-        timesSelected: { current: 0, recalculated: 0 },
-      });
+  it("reads both totals for an answer without a modifier", async () => {
+    const { small } = await questionWithADriftedTotal();
+    expect(await readTestPart(answerEditPart(small.id))).toEqual({
+      modifierId: null,
+      timesSelected: { current: 42, recalculated: 1 },
     });
   });
 });

@@ -24,6 +24,7 @@ import {
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
 
 describeWithEnv("blackbox > admin question answers", { db: true }, () => {
   it("runs HTML answer add, edit, modifier linking, drift recalculate, and delete", async () => {
@@ -198,7 +199,11 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
       [{ modifierId: String(autoModId), text: "Large" }, "Invalid modifier"],
       [{ modifierId: "", text: "" }, "Answer text is required"],
       [
-        { modifierId: "", text: "Aborted", timesSelected: "-3" },
+        {
+          modifierId: String(surchargeId),
+          text: "Aborted",
+          timesSelected: "-3",
+        },
         "Times selected must be 0 or greater",
       ],
     ] as const) {
@@ -209,16 +214,25 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
     expect(boxText(afterRefusals, "text")).toBe("Large");
     expect(afterRefusals).toContain('<option selected value="">');
     expect(boxText(afterRefusals, "timesSelected")).toBe("0");
+    expect(afterRefusals).toContain('<input checked name="active"');
+    expect(await activityLog(app)).not.toContain(
+      `updated in question ${question.id}`,
+    );
 
-    // Link modifier, deactivate, rename, and set timesSelected = 15.
-    const linked = await app.postRaw(editUrl, {
-      csrfToken,
-      modifierId: String(surchargeId),
-      text: "Extra large",
-      timesSelected: "15",
-    });
-    expect(redirectOf(linked)).toContain(`${detailUrl}?`);
-    expect((await followed(app, linked)).html).toContain("Answer updated");
+    // Save all four fields in one statement.
+    {
+      const queries: string[] = [];
+      using _trace = { [Symbol.dispose]: recordQueries(queries) };
+      const linked = await app.postRaw(editUrl, {
+        csrfToken,
+        modifierId: String(surchargeId),
+        text: "Extra large",
+        timesSelected: "15",
+      });
+      expect(queries.join(" ").match(/\bUPDATE answers\b/g)).toHaveLength(1);
+      expect(redirectOf(linked)).toContain(`${detailUrl}?`);
+      expect((await followed(app, linked)).html).toContain("Answer updated");
+    }
     const afterLink = await checkAdminPage(app)(
       editUrl,
       3,
@@ -233,6 +247,26 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
     expect((await app.get(detailUrl)).html).toContain(
       '<td class="col-quantity">15</td>',
     );
+
+    const smallUrl = `${detailUrl}/answers/${small.id}/edit`;
+    const sibling = (await app.get(smallUrl)).html;
+    expectIncludesAll(sibling, [
+      'value="Small"',
+      '<option selected value="">',
+      '<input checked name="active"',
+    ]);
+    expect(boxText(sibling, "timesSelected")).toBe("0");
+
+    const renamed = await api.put(
+      `${API_QUESTIONS}/${question.id}/answers/${large.id}`,
+      { text: "XL" },
+    );
+    expect(renamed.status).toBe(200);
+    const afterRename = (await app.get(editUrl)).html;
+    expect(boxText(afterRename, "text")).toBe("XL");
+    expect(afterRename).toContain(`<option selected value="${surchargeId}">`);
+    expect(afterRename).not.toContain('<input checked name="active"');
+    expect(boxText(afterRename, "timesSelected")).toBe("15");
 
     // Omitting timesSelected keeps stored 15; clearing modifierId unlinks; active: "on" re-activates.
     const cleared = await app.postRaw(editUrl, {
