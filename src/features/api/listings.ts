@@ -1,7 +1,6 @@
 import { zip } from "@std/collections/zip";
 import { childActive, childOpen, fixedParentDays } from "#booking/model.ts";
 import { checkLinesCapacity } from "#db/attendees/capacity/checks.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
 import { apiResponse } from "#features/api/cors.ts";
 import {
   type ListingChoices,
@@ -13,6 +12,7 @@ import {
   toPublicListing,
 } from "#features/api/public-listing.ts";
 import { isRegistrationClosed } from "#features/format.ts";
+import { getActiveHolidays } from "#features/holidays/db.ts";
 import { keepDatesSomeChildCanServe } from "#features/public/booking-dates.ts";
 import { loadPackageCatalog } from "#features/public/catalog.ts";
 import { publicGroupListItem } from "#features/public/group-members.ts";

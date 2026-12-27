@@ -7,7 +7,6 @@
  * dashboard renders it outside the resource list shell.
  */
 
-import type { Holiday } from "#db/holidays.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
@@ -15,7 +14,6 @@ import type { FormParams } from "#shared/form-data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
@@ -28,8 +26,10 @@ import {
   renderListPartTable,
   renderTable,
 } from "#templates/components/table.tsx";
-import { getHolidayForm } from "#templates/fields/admin.ts";
 import type { AdminSession } from "#types";
+import type { Holiday } from "./db.ts";
+import { HOLIDAY_FIELDS } from "./fields.ts";
+import { getHolidayForm } from "./form.ts";
 
 /** Columns for the holidays table, in the order the holiday fields
  *  declare. */

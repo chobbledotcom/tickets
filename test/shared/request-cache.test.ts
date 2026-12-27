@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { holidays } from "#db/holidays.ts";
 import { mustReadFromPrimary } from "#db/primary-reads.ts";
 import { records } from "#db/record-table.ts";
+import { holidays } from "#features/holidays/db.ts";
 import { getAllCacheStats, registerCache } from "#shared/cache-registry.ts";
 import { requestCache } from "#shared/request-cache.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";

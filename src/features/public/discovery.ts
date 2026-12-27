@@ -23,16 +23,16 @@ import {
 import { knownPart, type PagePart, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
-  activeHolidaysPart,
-  getActiveHolidays,
-  type Holiday,
-} from "#db/holidays.ts";
-import {
   listingIdsWithLinks,
   loadParentAndChildLinks,
   nonStandaloneChildIdsPart,
 } from "#db/listing-parents.ts";
 import { isRegistrationClosed } from "#features/format.ts";
+import {
+  activeHolidaysPart,
+  getActiveHolidays,
+  type Holiday,
+} from "#features/holidays/db.ts";
 import { identity, mapById, mapNotNullish, requiredMapValue } from "#fp";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { childIdsMatching } from "#shared/child-parents.ts";

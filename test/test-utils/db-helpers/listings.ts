@@ -245,7 +245,7 @@ export const bookableStartDates = async (
   listingId: number,
 ): Promise<string[]> => {
   const { getBookableStartDates } = await import("#shared/dates.ts");
-  const { getActiveHolidays } = await import("#db/holidays.ts");
+  const { getActiveHolidays } = await import("#features/holidays/db.ts");
   return getBookableStartDates(
     (await getListingWithCount(listingId))!,
     await getActiveHolidays(),

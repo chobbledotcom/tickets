@@ -17,9 +17,9 @@ import {
   updateForMembersWithChildren,
 } from "#booking/model.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { getActiveHolidays, type Holiday } from "#db/holidays.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
 import { isRegistrationClosed } from "#features/format.ts";
+import { getActiveHolidays, type Holiday } from "#features/holidays/db.ts";
 import { requiredMapValue } from "#fp";
 import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
 import { tightestGroupLimit } from "#shared/group-capacity.ts";

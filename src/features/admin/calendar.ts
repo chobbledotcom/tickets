@@ -18,7 +18,6 @@ import {
   readPart,
 } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
 import {
   attendeesByListingIdsPart,
   dailyAttendeeDatesPart,
@@ -49,6 +48,7 @@ import {
   toCalendarAttendees,
 } from "#features/admin/calendar-csv.ts";
 import type { AuthSession } from "#features/auth.ts";
+import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import { htmlResponse, redirect } from "#features/response.ts";
 import { pageGuardRun } from "#features/route-gates.ts";
 import { getSearchParam } from "#features/url.ts";

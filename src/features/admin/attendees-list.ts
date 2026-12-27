@@ -14,7 +14,6 @@ import {
 import { ATTENDEE_FIELDS } from "#db/attendees/select.ts";
 import { readPage } from "#db/fill-together.ts";
 import { groupListingIdsQuery } from "#db/groups/table.ts";
-import { activeHolidaysPart } from "#db/holidays.ts";
 import type { AttendeeBrowserListing } from "#db/listings/catalog.ts";
 import { loadCatalogPair } from "#db/name-registry.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -26,6 +25,7 @@ import {
 } from "#features/admin/calendar-csv.ts";
 import { withPageData } from "#features/admin/page-route.ts";
 import type { AuthSession } from "#features/auth.ts";
+import { activeHolidaysPart } from "#features/holidays/db.ts";
 import { htmlResponse } from "#features/response.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { fieldById } from "#fp";

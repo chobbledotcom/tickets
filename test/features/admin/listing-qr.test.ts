@@ -41,7 +41,7 @@ describe("EMPTY_QR_VALUES", () => {
 const setupParentWithMondayChild = async () => {
   const { listingChildren } = await import("#db/listing-parents.ts");
   const { getBookableStartDates } = await import("#shared/dates.ts");
-  const { getActiveHolidays } = await import("#db/holidays.ts");
+  const { getActiveHolidays } = await import("#features/holidays/db.ts");
   const { getListingWithCount } = await import("#db/listings/records.ts");
   const parent = await createDailyTestListing({ unitPrice: 500 });
   const child = await createDailyTestListing({

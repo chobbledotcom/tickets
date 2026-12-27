@@ -2,7 +2,7 @@
 import type { TicketListing } from "#booking/model.ts";
 import { listingNodeKey } from "#booking/tree.ts";
 import type { ListingAttributesById } from "#db/attributes.ts";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { map, pipe } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";

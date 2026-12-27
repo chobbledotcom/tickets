@@ -1,9 +1,9 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getActiveHolidays } from "#db/holidays.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { getActiveHolidays } from "#features/holidays/db.ts";
 import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
 import { weekdayOf } from "#test-utils/booking-model-fixtures.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

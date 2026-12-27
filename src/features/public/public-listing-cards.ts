@@ -11,10 +11,10 @@ import {
   listingAttributes,
 } from "#db/attributes.ts";
 import { combinePageParts } from "#db/fill-together.ts";
-import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
 import { activeListingIdsQuery } from "#db/listing-ids.ts";
 import type { IdFilter } from "#db/select/expression.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import { identity, partition } from "#fp";
 import {
   groupSortKey,

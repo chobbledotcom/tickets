@@ -9,7 +9,7 @@
  */
 
 import { minWith } from "@std/collections/min-with";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { mapNotNullish } from "#fp";
 import { compareOptionalDates } from "#shared/attendee-list-controls.ts";
 import { getNextBookableDate } from "#shared/dates.ts";

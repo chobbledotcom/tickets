@@ -7,9 +7,9 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { filter } from "#fp";
-import type { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
 import { todayInTz } from "#shared/timezone.ts";
+import type { HOLIDAY_FIELDS } from "./fields.ts";
 
 export type Holiday = DecodedRowOf<"holidays">;
 

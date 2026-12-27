@@ -16,7 +16,7 @@ import {
   type OptionDemandQuestion,
 } from "#booking/option-demand.ts";
 import { packageMemberIds } from "#booking/page-packages.ts";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
 import type { Outcome } from "#shared/result.ts";

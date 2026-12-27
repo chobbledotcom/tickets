@@ -13,12 +13,12 @@ import {
   listingsByGroupPart,
   packageMemberPricingPart,
 } from "#db/groups.ts";
-import { activeHolidaysPart } from "#db/holidays.ts";
 import {
   listingLinksForGroupPart,
   primeListingLinks,
   readWithListingLinks,
 } from "#db/listing-parents.ts";
+import { activeHolidaysPart } from "#features/holidays/db.ts";
 import { notFoundResponse } from "#features/response.ts";
 import { compact, requiredMapValue, uniqueBy } from "#fp";
 import { sortListings } from "#shared/sort-listings.ts";
