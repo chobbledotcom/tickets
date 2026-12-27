@@ -17,10 +17,7 @@ import {
   purgeableOrphanCountPart,
   purgeOrphanedAttendees,
 } from "#db/orphan-attendees.ts";
-import {
-  type ProviderRefundOwnerChoice,
-  resolveProviderRefundCase,
-} from "#db/provider-refund-case-resolution.ts";
+import { resolveProviderRefundCase } from "#db/provider-refund-case-resolution.ts";
 import {
   loadProviderRefundCase,
   type ProviderRefundCase,
@@ -54,6 +51,7 @@ import {
   getPrivacyEraseForm,
   PRIVACY_ERASE_FORM_ID,
 } from "#shared/forms/privacy-erase.ts";
+import { ownNameOf } from "#shared/fp-records.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import {
@@ -136,8 +134,7 @@ const handleRefundCaseGet: RefundCaseRoute = (request, { id }) =>
         );
   });
 
-const isOwnerChoice = (value: string): value is ProviderRefundOwnerChoice =>
-  Object.hasOwn(REFUND_OWNER_CHOICES, value);
+const isOwnerChoice = ownNameOf(REFUND_OWNER_CHOICES);
 
 type ExistingProviderRefundResult = Exclude<
   ProviderRefundResult,

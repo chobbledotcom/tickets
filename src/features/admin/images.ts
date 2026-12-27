@@ -27,9 +27,11 @@ import {
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { getSearchParam } from "#routes/url.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { itemLinkKindRefusal } from "#shared/images/library.ts";
 import { imageOptionsOf } from "#shared/images/picker.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { readItemLinkChoices } from "#shared/item-links/options.ts";
+import { ItemLinkTypeSchema } from "#shared/item-links/target.ts";
 import { imageRecord } from "#shared/records/images.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
@@ -120,6 +122,11 @@ const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
 
 const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
   imageHandlers.post(async (image, form, session) => {
+    const features = settingsRead.features;
+    const preserveHiddenKinds = ItemLinkTypeSchema.options.filter(
+      (kind) =>
+        itemLinkKindRefusal(session.adminLevel, features, kind) !== null,
+    );
     const verdict = await imageRecord.update(
       image.id,
       {
@@ -128,7 +135,7 @@ const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
         filenameThumb: image.filenameThumb,
         items: parseItemLinkTargets(form, "imageItems"),
         name: form.getString("name"),
-        preserveHiddenWarehouseLinks: !settingsRead.features.warehouse,
+        preserveHiddenKinds,
         skipMissingItems: true,
       },
       undefined,

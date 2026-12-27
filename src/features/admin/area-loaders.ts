@@ -210,7 +210,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   ),
   images: area(
     () => import("#routes/admin/images.ts"),
-    ["entity-pages", "images", "validation"],
+    ["entity-pages", "features", "images", "validation"],
   ),
   invoices: area(
     () => import("#routes/admin/invoices.ts"),

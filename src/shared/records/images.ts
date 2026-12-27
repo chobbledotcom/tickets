@@ -30,11 +30,13 @@ import { tables } from "#db/select/tables.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ownNameOf } from "#shared/fp-records.ts";
 import {
   byNameThenUpload,
   IMAGE_ACCESS_KEYS,
   imageAccessBlock,
-  itemLinkKindRefusal,
+  isLinkFeature,
+  itemLinkTargetsRefusal,
 } from "#shared/images/library.ts";
 import {
   FULL_IMAGE_TARGET,
@@ -42,7 +44,7 @@ import {
 } from "#shared/images/targets.ts";
 import {
   type ItemLinkTarget,
-  isWarehouseItemLinkType,
+  type ItemLinkType,
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
@@ -60,6 +62,7 @@ import {
   removeRowOrRefuse,
   resultWrites,
 } from "#shared/rest/record-command.ts";
+import { featureOffMessage } from "#shared/rest/resource-feature.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
@@ -188,7 +191,7 @@ export const uploadAndCreateImage = async (
  *  so the page sets `skipMissingItems`. The API refuses such a link. */
 export type ImageWriteInput = ImageInput & {
   items?: ItemLinkTarget[] | null;
-  preserveHiddenWarehouseLinks?: boolean;
+  preserveHiddenKinds?: readonly ItemLinkType[];
   skipMissingItems?: true;
 };
 
@@ -210,17 +213,21 @@ const IMAGE_REFUSALS = {
   "images.storage_off": 400,
   "images.warehouse_gated": 403,
   "images.warehouse_target_gated": 403,
+  site: 403,
+  warehouse: 403,
 } as const;
 
 type ImageRefusal = keyof typeof IMAGE_REFUSALS;
 
-const imageRefusalStatus = (error: string): number | undefined =>
-  Object.hasOwn(IMAGE_REFUSALS, error)
-    ? IMAGE_REFUSALS[error as ImageRefusal]
-    : undefined;
+const isImageRefusal = ownNameOf(IMAGE_REFUSALS);
 
-const imageRefusalMessage = (error: string): string =>
-  imageRefusalStatus(error) === undefined ? error : t(error);
+const imageRefusalStatus = (error: string): number | undefined =>
+  isImageRefusal(error) ? IMAGE_REFUSALS[error] : undefined;
+
+const imageRefusalMessage = (error: string): string => {
+  if (isLinkFeature(error)) return featureOffMessage(error);
+  return isImageRefusal(error) ? t(error) : error;
+};
 
 type AuthorisedImageWork<Value, Failure extends string> = (
   image: Image,
@@ -250,18 +257,6 @@ const withAuthorisedImageOn = async <Value, Failure extends string>(
   return run(image);
 };
 
-const targetRefusalKey = (
-  adminLevel: RecordActor["session"]["adminLevel"] | undefined,
-  items: readonly ItemLinkTarget[] | null | undefined,
-): ImageRefusal | null => {
-  if (adminLevel === undefined) return null;
-  for (const item of items ?? []) {
-    const refusal = itemLinkKindRefusal(adminLevel, item.kind);
-    if (refusal !== null) return refusal;
-  }
-  return null;
-};
-
 const imageChangeRefusal = (
   image: Image,
   input: ImageWriteInput,
@@ -269,7 +264,21 @@ const imageChangeRefusal = (
 ): ImageRefusal | null =>
   image.deletePending
     ? "images.delete.pending"
-    : targetRefusalKey(actor?.session.adminLevel, input.items);
+    : itemLinkTargetsRefusal(actor?.session.adminLevel, input.items);
+
+/** Read hidden links inside the same transaction that replaces the visible links. */
+const itemsWithHiddenLinks = async (
+  tx: TxScope,
+  id: number,
+  items: readonly ItemLinkTarget[],
+  hidden: readonly ItemLinkType[] | undefined,
+): Promise<readonly ItemLinkTarget[]> => {
+  if (!hidden?.length) return items;
+  const preserved = (await getImageUsesForImageOn(tx, id))
+    .filter((use) => hidden.includes(use.itemType))
+    .map((use) => itemLinkTargets.of(use.itemType)(use.itemId));
+  return preserved.length ? [...items, ...preserved] : items;
+};
 
 /** The row write and its links commit together. A link that names no stored
  *  record refuses the whole write, so the image keeps its links. With
@@ -296,12 +305,13 @@ const updateInTransaction = (
       tx,
     );
     if (input.items) {
-      const preserved = input.preserveHiddenWarehouseLinks
-        ? (await getImageUsesForImageOn(tx, id))
-            .filter((use) => isWarehouseItemLinkType(use.itemType))
-            .map((use) => itemLinkTargets.of(use.itemType)(use.itemId))
-        : [];
-      await setItemsForImage(id, [...input.items, ...preserved], tx);
+      const items = await itemsWithHiddenLinks(
+        tx,
+        id,
+        input.items,
+        input.preserveHiddenKinds,
+      );
+      await setItemsForImage(id, items, tx);
     }
     return okResult(row);
   });

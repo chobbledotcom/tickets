@@ -13,6 +13,7 @@ import { groupChoicesPart } from "#db/groups.ts";
 import { activeHolidaysPart } from "#db/holidays.ts";
 import { listingLinkPart } from "#db/listings/catalog.ts";
 import { newsLinkRows } from "#db/news-posts.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { pageLinkRows } from "#db/site-pages.ts";
 import { stockItemLinkRows } from "#db/stock/items.ts";
 import { stockLocationLinkPart } from "#db/stock/locations.ts";
@@ -93,8 +94,9 @@ export const itemLinkOptionsPart = (
   adminLevel: AdminLevel,
   kinds: readonly ItemLinkType[] = ItemLinkTypeSchema.options,
 ): PagePart<ItemLinkOption[]> => {
+  const features = settingsRead.features;
   const parts = mapNotNullish((kind: ItemLinkType) =>
-    itemLinkKindRefusal(adminLevel, kind) === null
+    itemLinkKindRefusal(adminLevel, features, kind) === null
       ? ([kind, optionParts[kind]()] as const)
       : null,
   )(kinds);
