@@ -1,5 +1,5 @@
 // effects: pure
-import type { ServicingCostRecord } from "#db/attendees/service-cost-legs.ts";
+
 import { settingsRead } from "#db/settings/read.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { map } from "#fp";
@@ -18,6 +18,7 @@ import {
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
 import { isOwnerRole } from "#types";
+import type { ServicingCostRecord } from "./cost-legs.ts";
 import {
   costAmountAriaLabel,
   SERVICING_COSTS_ID,

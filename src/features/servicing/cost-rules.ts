@@ -8,11 +8,11 @@ import {
 import { KIND } from "#accounting/kinds.ts";
 import type { RefPart } from "#accounting/refs.ts";
 import { signedLegParts } from "#accounting/signed-leg.ts";
-import { serviceCostDecision } from "#db/attendees/service-cost-machine-spec.ts";
 import { sumOf } from "#fp";
 import type { AccountRef, TransferInput } from "#shared/ledger/types.ts";
 import { namedError } from "#shared/named-error.ts";
 import { itemAt } from "#shared/required-value.ts";
+import { serviceCostDecision } from "./cost-machine-spec.ts";
 
 export type RecordServiceCostInput = {
   readonly servicingId: number;

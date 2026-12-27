@@ -1,35 +1,7 @@
 import { mapValues } from "@std/collections/map-values";
 import type * as v from "valibot";
-import {
-  getServicingCosts,
-  type ServicingCostRecord,
-} from "#db/attendees/service-cost-legs.ts";
-import {
-  createServicingEvent,
-  editServiceCost,
-  getAllServicingEvents,
-  getServicingEvent,
-  reverseServiceCost,
-  type ServicingEvent,
-  updateServicingEvent,
-} from "#db/attendees/servicing.ts";
-import { ServicingNotFoundError } from "#db/attendees/servicing-errors.ts";
-import {
-  SERVICING_NOT_FOUND,
-  servicingStateRevision,
-} from "#db/attendees/servicing-rules.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { serviceWriteFailure } from "#features/admin/api-servicing-failure.ts";
-import {
-  costEditFeedback,
-  holdQuantity,
-  serviceTimings,
-} from "#features/admin/servicing/draft.ts";
-import {
-  parseApiServiceInput,
-  recordEventCost,
-} from "#features/admin/servicing/input.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { withAuth } from "#features/auth.ts";
 import { jsonResponse } from "#features/response.ts";
@@ -49,6 +21,21 @@ import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
 import type { Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { serviceWriteFailure } from "./admin-api-failure.ts";
+import { getServicingCosts, type ServicingCostRecord } from "./cost-legs.ts";
+import {
+  createServicingEvent,
+  editServiceCost,
+  getAllServicingEvents,
+  getServicingEvent,
+  reverseServiceCost,
+  type ServicingEvent,
+  updateServicingEvent,
+} from "./db.ts";
+import { costEditFeedback, holdQuantity, serviceTimings } from "./draft.ts";
+import { ServicingNotFoundError } from "./errors.ts";
+import { parseApiServiceInput, recordEventCost } from "./input.ts";
+import { SERVICING_NOT_FOUND, servicingStateRevision } from "./rules.ts";
 
 const events = ADMIN_API_RESOURCES["service-events"];
 const costs = ADMIN_API_RESOURCES["service-costs"];

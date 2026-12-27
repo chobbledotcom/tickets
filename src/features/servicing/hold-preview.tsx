@@ -1,6 +1,7 @@
 // effects: pure
 import { t } from "#i18n";
 import type { SharedDates } from "#shared/booking-timing.ts";
+import { invalidServiceDays } from "./draft.ts";
 import {
   formatHoldPreview,
   type HoldPreviewCopy,
@@ -9,8 +10,7 @@ import {
   MIXED_DAYS_ATTR,
   MIXED_START_ATTR,
   SERVICE_DATE_ERRORS,
-} from "#shared/servicing-hold-preview.ts";
-import { invalidServiceDays } from "./draft.ts";
+} from "./hold-preview-state.ts";
 
 const holdPreviewCopy = (): HoldPreviewCopy => ({
   daily: t("servicing.preview.daily"),

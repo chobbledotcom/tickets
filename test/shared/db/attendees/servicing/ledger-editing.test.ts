@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { costAccount } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
-import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
+import { getServicingCosts } from "#features/servicing/cost-legs.ts";
 import { sortedNumbers } from "#fp";
 import { formatCurrency } from "#shared/currency.ts";
 import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";

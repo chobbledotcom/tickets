@@ -1,12 +1,12 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { ServicingEventSummary } from "#db/attendees/servicing.ts";
+import type { ServicingEventSummary } from "#features/servicing/db.ts";
 import {
   ServicingEventEditLink,
   servicingEventDateLabel,
   upcomingServicingSection,
-} from "#templates/admin/servicing-events.tsx";
+} from "#features/servicing/events-template.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const event = (over: Partial<ServicingEventSummary> = {}) =>

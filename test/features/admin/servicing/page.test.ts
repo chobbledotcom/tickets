@@ -1,16 +1,16 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { listingsForServicingEdit } from "#features/admin/servicing/draft.ts";
+import { listingsForServicingEdit } from "#features/servicing/draft.ts";
+import { servicingEventDateLabel } from "#features/servicing/events-template.tsx";
 import {
   renderServicingList,
   renderServicingPage,
-} from "#features/admin/servicing/page.tsx";
+} from "#features/servicing/page.tsx";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
-import { servicingEventDateLabel } from "#templates/admin/servicing-events.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

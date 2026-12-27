@@ -1,16 +1,11 @@
 // effects: pure
-import {
-  CostReplayMismatchError,
-  isServiceCostRefusal,
-} from "#db/attendees/service-cost-rules.ts";
-import {
-  ServicingInputError,
-  ServicingNotFoundError,
-} from "#db/attendees/servicing-errors.ts";
-import { StaleServicingEditError } from "#db/attendees/servicing-rules.ts";
-import { costRefusalMessage } from "#features/admin/servicing/draft.ts";
+
 import { t } from "#i18n";
 import type { Missing, Refused } from "#shared/rest/record-contract.ts";
+import { CostReplayMismatchError, isServiceCostRefusal } from "./cost-rules.ts";
+import { costRefusalMessage } from "./draft.ts";
+import { ServicingInputError, ServicingNotFoundError } from "./errors.ts";
+import { StaleServicingEditError } from "./rules.ts";
 
 /** Only a known refusal can expose its message to the caller. */
 export const serviceWriteFailure = (error: unknown): Missing | Refused => {

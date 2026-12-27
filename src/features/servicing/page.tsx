@@ -1,12 +1,5 @@
 import { BUSINESS_COST } from "#accounting/accounts.ts";
 import { quantityFieldName } from "#booking/tree.ts";
-import type { ServicingCostRecord } from "#db/attendees/service-cost-legs.ts";
-import type {
-  ServicingBookingSummary,
-  ServicingEvent,
-  ServicingEventSummary,
-} from "#db/attendees/servicing.ts";
-import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { fieldById, map, requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -17,20 +10,11 @@ import { countsPerDate } from "#shared/capacity-rules.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
-import {
-  HOLD_DAILY_ATTR,
-  HOLD_LISTING_ATTR,
-  HOLD_RANGE_ATTR,
-} from "#shared/servicing-hold-preview.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import {
   AdminPage,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
-import {
-  ServicingEventEditLink,
-  servicingEventDateLabel,
-} from "#templates/admin/servicing-events.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import {
@@ -41,7 +25,13 @@ import { PriceInput } from "#templates/components/price-input.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { ListingWithCount } from "#types";
+import type { ServicingCostRecord } from "./cost-legs.ts";
 import { ServicingCosts } from "./cost-table.tsx";
+import type {
+  ServicingBookingSummary,
+  ServicingEvent,
+  ServicingEventSummary,
+} from "./db.ts";
 import {
   costFields,
   draftKeepsDates,
@@ -62,8 +52,18 @@ import {
   type ServicingPrefill,
   serviceTimings,
 } from "./draft.ts";
+import {
+  ServicingEventEditLink,
+  servicingEventDateLabel,
+} from "./events-template.tsx";
 import { servicingDetailsForm } from "./form-model.ts";
 import { HoldPreview } from "./hold-preview.tsx";
+import {
+  HOLD_DAILY_ATTR,
+  HOLD_LISTING_ATTR,
+  HOLD_RANGE_ATTR,
+} from "./hold-preview-state.ts";
+import { servicingStateRevision } from "./rules.ts";
 
 const savedHoldRange = (
   listingId: number,

@@ -8,7 +8,7 @@ import {
   type ServiceCostPlan,
   serviceCostBalance,
   serviceCostReplayReceipt,
-} from "#db/attendees/service-cost-rules.ts";
+} from "#features/servicing/cost-rules.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
 
 /* jscpd:ignore-start -- static data, not code */

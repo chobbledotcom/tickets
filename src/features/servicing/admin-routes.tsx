@@ -1,57 +1,9 @@
 /** Admin servicing-event route shell. */
 
-import {
-  getServicingCosts,
-  type ServicingCostRecord,
-  servicingCostsPart,
-} from "#db/attendees/service-cost-legs.ts";
-import {
-  type CostEditResult,
-  isServiceCostRefusal,
-} from "#db/attendees/service-cost-rules.ts";
-import {
-  createServicingEvent,
-  deleteServicingEvent,
-  duplicateServicingEvent,
-  editServiceCost,
-  getAllServicingEvents,
-  getServicingEvent,
-  reverseServiceCost,
-  type ServicingEvent,
-  servicingEventPart,
-  updateServicingEvent,
-} from "#db/attendees/servicing.ts";
-import {
-  ServicingInputError,
-  ServicingNotFoundError,
-} from "#db/attendees/servicing-errors.ts";
-import { StaleServicingEditError } from "#db/attendees/servicing-rules.ts";
 import { readPage } from "#db/fill-together.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import {
-  costEditFeedback,
-  costRefusalMessage,
-  draftFormKind,
-  formatCostConfirmation,
-  listingsForServicingEdit,
-  SERVICING_FIELDS,
-  SERVICING_FORM_KINDS,
-  SERVICING_REFUSED_STATUS,
-  SERVICING_REVISION_FIELD,
-  type ServicingPrefill,
-  servicingCostRowId,
-} from "#features/admin/servicing/draft.ts";
-import { parseCostTarget } from "#features/admin/servicing/form-model.ts";
-import {
-  parseServiceInput,
-  recordEventCost,
-} from "#features/admin/servicing/input.ts";
-import {
-  renderServicingList,
-  renderServicingPage,
-} from "#features/admin/servicing/page.tsx";
 import { type AuthSession, withAuth } from "#features/auth.ts";
 import { applyFlash } from "#features/csrf.ts";
 import {
@@ -81,6 +33,42 @@ import {
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parsePositiveMinorUnits } from "#shared/validation/money.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
+import {
+  getServicingCosts,
+  type ServicingCostRecord,
+  servicingCostsPart,
+} from "./cost-legs.ts";
+import { type CostEditResult, isServiceCostRefusal } from "./cost-rules.ts";
+import {
+  createServicingEvent,
+  deleteServicingEvent,
+  duplicateServicingEvent,
+  editServiceCost,
+  getAllServicingEvents,
+  getServicingEvent,
+  reverseServiceCost,
+  type ServicingEvent,
+  servicingEventPart,
+  updateServicingEvent,
+} from "./db.ts";
+import {
+  costEditFeedback,
+  costRefusalMessage,
+  draftFormKind,
+  formatCostConfirmation,
+  listingsForServicingEdit,
+  SERVICING_FIELDS,
+  SERVICING_FORM_KINDS,
+  SERVICING_REFUSED_STATUS,
+  SERVICING_REVISION_FIELD,
+  type ServicingPrefill,
+  servicingCostRowId,
+} from "./draft.ts";
+import { ServicingInputError, ServicingNotFoundError } from "./errors.ts";
+import { parseCostTarget } from "./form-model.ts";
+import { parseServiceInput, recordEventCost } from "./input.ts";
+import { renderServicingList, renderServicingPage } from "./page.tsx";
+import { StaleServicingEditError } from "./rules.ts";
 
 const createPrefillFromRequest = (request: Request): ServicingPrefill => {
   const params = new URL(request.url).searchParams;

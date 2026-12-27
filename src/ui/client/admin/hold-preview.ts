@@ -1,8 +1,7 @@
 // effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
-import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
-import { requireValue } from "#shared/required-value.ts";
+
 import {
   formatHoldPreview,
   HOLD_DAILY_ATTR,
@@ -15,7 +14,9 @@ import {
   holdPreviewDataAttr,
   MIXED_DAYS_ATTR,
   MIXED_START_ATTR,
-} from "#shared/servicing-hold-preview.ts";
+} from "#features/servicing/hold-preview-state.ts";
+import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   forEachMatch,
   onFormEdit,

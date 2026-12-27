@@ -44,9 +44,9 @@ src/ui/templates/admin/attendee-detail.tsx::bookingColumns.parent~1ekfd23  ?? �
 src/ui/templates/admin/attendee-form/listing-editor.tsx::listingNameCell.quantity~0qpkr8t  0 → 1 audited:0pxn7e8 # with no booking, checkedIn is 0, and BookingStatusBadges reads quantity only when checkedIn is above 0
 src/ui/templates/admin/attendee-form/listing-editor.tsx::pathLabel.name~0i58gz8  ?? → || audited:0pxn7e8 # parentNamesById holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the falsy fallback cannot occur
 
-# servicing pages (features/admin/servicing) — fallbacks whose left side can
+# servicing pages (features/servicing) — fallbacks whose left side can
 # never be falsy-but-non-null.
-src/features/admin/servicing/cost-table.tsx::costListingDisplay.name~0u6nohx  ?? → || audited:133r581 # Both the business label and saved listing names are non-empty. Only a deleted listing has no name.
+src/features/servicing/cost-table.tsx::costListingDisplay.name~0u6nohx  ?? → || audited:1roxegv # Both the business label and saved listing names are non-empty. Only a deleted listing has no name.
 
 # bulk-email compose draft fallbacks: the draft body and marketing flag are a
 # string and a boolean, so `??` and `||` pick the same fallback on every input.

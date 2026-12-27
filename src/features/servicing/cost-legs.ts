@@ -7,10 +7,6 @@ import { isServiceCostAccountType } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
-import {
-  ADJ_MEMO_PREFIX,
-  serviceCostBalance,
-} from "#db/attendees/service-cost-rules.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
 import { combinePageParts, pageRows, readPart } from "#db/fill-together.ts";
 import {
@@ -22,6 +18,7 @@ import {
 } from "#db/sql.ts";
 import { requiredMapValue } from "#fp";
 import type { AccountRef } from "#shared/ledger/types.ts";
+import { ADJ_MEMO_PREFIX, serviceCostBalance } from "./cost-rules.ts";
 
 /** One service cost in the cost list of `/admin/servicing/:id`. The id is the
  *  id of the original cost leg, which the edit route takes. The amount is
