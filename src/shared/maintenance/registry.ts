@@ -1,5 +1,9 @@
 import { ACTIVITY_LOG_BACKFILL_COMPLETE } from "#db/activity-log-backfill.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import {
+  SUBSCRIPTION_CHECK_BATCH,
+  SUBSCRIPTION_CHECK_INTERVAL_MS,
+} from "#features/subscriptions/limits.ts";
 import { withMessageGroups } from "#i18n";
 import { PAYMENT_CALLBACK_MESSAGE_GROUPS } from "#locales/groups.ts";
 import {
@@ -21,10 +25,6 @@ import {
   SQUARE_LINK_EXPIRY_BATCH,
   SQUARE_LINK_EXPIRY_INTERVAL_MS,
 } from "#shared/square/limits.ts";
-import {
-  SUBSCRIPTION_CHECK_BATCH,
-  SUBSCRIPTION_CHECK_INTERVAL_MS,
-} from "#shared/subscriptions/limits.ts";
 
 const FAILURE_RETRY_MS = 5 * 60 * 1000;
 
@@ -181,7 +181,7 @@ export const MAINTENANCE_TASKS = defineMaintenanceTasks([
       name: "subscription_status_check",
       run: async (context) => {
         const { runSubscriptionCheck } = await import(
-          "#shared/subscriptions/status-check.ts"
+          "#features/subscriptions/status-check.ts"
         );
         await runSubscriptionCheck(context);
       },

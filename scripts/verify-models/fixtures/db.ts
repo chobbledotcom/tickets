@@ -7,6 +7,11 @@ import { executeBatch, setDb } from "#db/client.ts";
 import { rebuildWipedSchema } from "#db/migrations.ts";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import type {
+  SubscriptionPlan,
+  SubscriptionStart,
+} from "#features/subscriptions/plan.ts";
+import { subscriptionPlanColumns } from "#features/subscriptions/stored-plan-columns.ts";
 import { lazyRef } from "#fp";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
@@ -16,11 +21,6 @@ import type {
   StripePaidInvoice,
   StripeSubscription,
 } from "#shared/stripe/schemas.ts";
-import type {
-  SubscriptionPlan,
-  SubscriptionStart,
-} from "#shared/subscriptions/plan.ts";
-import { subscriptionPlanColumns } from "#shared/subscriptions/stored-plan-columns.ts";
 import { createTestDbClient } from "#test-utils/db-client.ts";
 import { maybeReclaimLeakedFds } from "#test-utils/reclaim-fds.ts";
 

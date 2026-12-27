@@ -33,10 +33,10 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
+import { subscriptionPlanColumns } from "#features/subscriptions/stored-plan-columns.ts";
 import { byId, chunk, keepAndTake, map, requiredMapValue, unique } from "#fp";
 import { capacityDateFor } from "#shared/capacity-rules.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { subscriptionPlanColumns } from "#shared/subscriptions/stored-plan-columns.ts";
 import { dateToStartEnd } from "./range.ts";
 import type { ListingCapacityRow } from "./types.ts";
 

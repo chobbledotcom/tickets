@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
 import { it } from "@std/testing/bdd";
+import { SubscriptionStatusSchema } from "#features/subscriptions/plan.ts";
 import { once } from "#fp";
 import { projectRoot } from "#scripts/project-root.ts";
 import {
@@ -17,7 +18,6 @@ import {
 import { bindSubscriptionLifecycle } from "#scripts/verify-models/models/subscription-lifecycle/language.ts";
 import { subscriptionRules } from "#scripts/verify-models/models/subscription-lifecycle/rules.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { SubscriptionStatusSchema } from "#shared/subscriptions/plan.ts";
 import { predicate } from "#test/scripts/verify-models/support/symbolic-reader.ts";
 import { expectedMove } from "./expectations.ts";
 

@@ -24,7 +24,7 @@ import {
   SUBSCRIPTION_NODE_OF,
   type SubscriptionStatus,
   SubscriptionStatusSchema,
-} from "#shared/subscriptions/plan.ts";
+} from "./plan.ts";
 
 /** The words that a blank column cannot hold on a subscribed row: the booking
  * path writes the plan, the id and the status together. */

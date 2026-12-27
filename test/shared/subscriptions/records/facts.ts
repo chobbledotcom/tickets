@@ -1,4 +1,4 @@
-import type { SubscriptionStatus } from "#shared/subscriptions/plan.ts";
+import type { SubscriptionStatus } from "#features/subscriptions/plan.ts";
 
 /** Independent business classification, exhaustive over the provider's union. */
 export const liveStatus = {

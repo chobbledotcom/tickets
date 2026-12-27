@@ -15,14 +15,6 @@ import { formatCurrency } from "#shared/currency.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
-import {
-  RECURRING_CHARGE_KEYS,
-  SUBSCRIPTION_STATUS_LABEL_KEYS,
-} from "#shared/subscriptions/labels.ts";
-import type {
-  RecurringInterval,
-  SubscriptionStatus,
-} from "#shared/subscriptions/plan.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -32,6 +24,11 @@ import {
   labelColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
+import {
+  RECURRING_CHARGE_KEYS,
+  SUBSCRIPTION_STATUS_LABEL_KEYS,
+} from "./labels.ts";
+import type { RecurringInterval, SubscriptionStatus } from "./plan.ts";
 
 /** One subscriber, with the names already decrypted. */
 export type SubscriberRow = {

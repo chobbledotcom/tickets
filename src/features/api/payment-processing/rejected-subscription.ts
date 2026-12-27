@@ -35,6 +35,8 @@ import {
   storeClaimedPlaceholder,
 } from "#features/api/payment-processing/store-refund.ts";
 import { requirePublicStatusId } from "#features/statuses/db.ts";
+import { withSubscriptionPlan } from "#features/subscriptions/booking-plan.ts";
+import { endFailedCheckoutSubscription } from "#features/subscriptions/cancellation.ts";
 import {
   type PlaceholderRefund,
   placeholderRefund,
@@ -46,8 +48,6 @@ import {
 import type { MalformedRejection } from "#payment/validated-session.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";
-import { endFailedCheckoutSubscription } from "#shared/subscriptions/cancellation.ts";
 
 type RefundTarget = HeldRefundTarget & {
   reference: TaggedPaymentReference;

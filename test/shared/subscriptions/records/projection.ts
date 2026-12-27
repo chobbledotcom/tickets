@@ -7,14 +7,14 @@ import { sql } from "#db/sql.ts";
 import {
   getSubscribedRowOrNull,
   subscribedRowsPart,
-} from "#db/subscriptions.ts";
-import { mapSequential } from "#fp";
-import { seedBooking } from "#scripts/verify-models/fixtures/db.ts";
-import { requireValue } from "#shared/required-value.ts";
+} from "#features/subscriptions/db.ts";
 import {
   RecurringIntervalSchema,
   SubscriptionStatusSchema,
-} from "#shared/subscriptions/plan.ts";
+} from "#features/subscriptions/plan.ts";
+import { mapSequential } from "#fp";
+import { seedBooking } from "#scripts/verify-models/fixtures/db.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 const projectionSeeds = () => {
   const rows = SubscriptionStatusSchema.options.flatMap((status, index) =>

@@ -28,6 +28,7 @@ import {
   paidBookingTail,
 } from "#features/api/payment-processing/tail.ts";
 import type { PaymentResult } from "#features/api/webhook-types.ts";
+import { withSubscriptionPlan } from "#features/subscriptions/booking-plan.ts";
 import { requiredMapValue } from "#fp";
 import { paymentReferenceOf } from "#payment/validated-session.ts";
 import { refusedOrderItem } from "#shared/attendee-failures.ts";
@@ -44,7 +45,6 @@ import type {
   ModifierSpec,
   ValidatedPaymentSession,
 } from "#shared/payments.ts";
-import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";
 import type { ListingWithCount } from "#types";
 
 /** The listing id + package path every booking row we build from a signed

@@ -5,14 +5,14 @@ import { tables } from "#db/select/tables.ts";
 import { settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
+import { withSubscriptionPlan } from "#features/subscriptions/booking-plan.ts";
+import type { SubscriptionStart } from "#features/subscriptions/plan.ts";
 import { mapSequential } from "#fp";
 import {
   seedBooking,
   withModelDb,
 } from "#scripts/verify-models/fixtures/db.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";
-import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
 import {
   type CheckoutCase,
   checkoutCases,

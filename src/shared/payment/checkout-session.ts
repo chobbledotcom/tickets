@@ -2,6 +2,7 @@
  * Map each provider's create result through the same checkout guard.
  */
 
+import { subscriptionCheckoutError } from "#features/subscriptions/checkout-rules.ts";
 import { checkoutFailure } from "#payment/checkout-failure.ts";
 import type { PricedOrder } from "#shared/checkout-pricing.ts";
 import {
@@ -12,7 +13,6 @@ import type {
   CheckoutIntent,
   CheckoutSessionResult,
 } from "#shared/payments.ts";
-import { subscriptionCheckoutError } from "#shared/subscriptions/checkout-rules.ts";
 import type { PaymentProviderType } from "#types";
 
 /** The signed metadata every provider carries. The tax policy is frozen at

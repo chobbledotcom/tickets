@@ -20,6 +20,7 @@ import { getListingWithCountBySlug } from "#db/listings/records.ts";
 import { isRegistrationClosed } from "#features/format.ts";
 import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import { publicPageResponse } from "#features/response.ts";
+import { subscriptionOrderError } from "#features/subscriptions/checkout-rules.ts";
 import { getSearchParam } from "#features/url.ts";
 import { t } from "#i18n";
 import { capacityDateFor, countsPerDate } from "#shared/capacity-rules.ts";
@@ -33,7 +34,6 @@ import {
 } from "#shared/payments.ts";
 import { listingSupportsDirectCheckout } from "#shared/qr.ts";
 import { type QrBookPayload, verifyQrBookToken } from "#shared/qr-token.ts";
-import { subscriptionOrderError } from "#shared/subscriptions/checkout-rules.ts";
 import {
   qrBookCheckoutErrorPage,
   qrBookErrorPage,

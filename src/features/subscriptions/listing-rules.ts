@@ -5,7 +5,7 @@ import * as v from "valibot";
 import { t } from "#i18n";
 import { saleProviderOrNull } from "#shared/config.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
-import { RecurringIntervalSchema } from "#shared/subscriptions/plan.ts";
+import { RecurringIntervalSchema } from "./plan.ts";
 
 /** A recurring price needs a frequency, and a frequency needs a price. The
  * buyer pays the ticket price on the first day, so that price must be above

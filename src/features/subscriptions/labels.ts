@@ -1,10 +1,7 @@
 // effects: pure
 /** The words the Subscriptions page uses for each status and each period. */
 
-import type {
-  RecurringInterval,
-  SubscriptionStatus,
-} from "#shared/subscriptions/plan.ts";
+import type { RecurringInterval, SubscriptionStatus } from "./plan.ts";
 
 /* jscpd:ignore-start -- a list of strings, not code */
 /** The copy key that names each Stripe status to a person. */

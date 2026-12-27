@@ -1,6 +1,7 @@
 // effects: pure
 /** Static form-box tables and derived box types for `record-fields.ts`. */
 
+import type { RecurringIntervalChoice } from "#features/subscriptions/plan.ts";
 import { t } from "#i18n";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import type {
@@ -9,7 +10,6 @@ import type {
   TextareaField,
 } from "#shared/forms/field.ts";
 import type { FormField, FormFieldKind } from "#shared/rest/field-specs.ts";
-import type { RecurringIntervalChoice } from "#shared/subscriptions/plan.ts";
 import { MAX_RATING } from "#shared/validation/rating.ts";
 import {
   validateDate,

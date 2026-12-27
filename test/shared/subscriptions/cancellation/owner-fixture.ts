@@ -2,7 +2,16 @@
 import { stub } from "@std/testing/mock";
 import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { type SubscribedRow, statusWrite } from "#db/subscriptions.ts";
+import {
+  cancelOwnerSubscription,
+  type OwnerCancel,
+} from "#features/subscriptions/cancellation.ts";
+import { type SubscribedRow, statusWrite } from "#features/subscriptions/db.ts";
+import {
+  SUBSCRIPTION_NODE_OF,
+  type SubscriptionStatus,
+  SubscriptionStatusSchema,
+} from "#features/subscriptions/plan.ts";
 import { mapSequential } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import {
@@ -15,15 +24,6 @@ import {
 } from "#scripts/verify-models/fixtures/db.ts";
 import { stateCell } from "#shared/fp-cells.ts";
 import { stripeApi } from "#shared/stripe.ts";
-import {
-  cancelOwnerSubscription,
-  type OwnerCancel,
-} from "#shared/subscriptions/cancellation.ts";
-import {
-  SUBSCRIPTION_NODE_OF,
-  type SubscriptionStatus,
-  SubscriptionStatusSchema,
-} from "#shared/subscriptions/plan.ts";
 import type { IdentityChange } from "#test/shared/subscriptions/renewals/cases.ts";
 import {
   cancellationRefusalCases,

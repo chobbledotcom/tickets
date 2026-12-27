@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
+import { firstRecurringChargeAt } from "#features/subscriptions/plan.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import type {
   StripeInvoicePayments,
@@ -9,7 +10,6 @@ import type {
 } from "#shared/stripe/schemas.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
-import { firstRecurringChargeAt } from "#shared/subscriptions/plan.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { asSession } from "#test-utils/payment-session.ts";

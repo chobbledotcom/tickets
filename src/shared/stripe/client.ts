@@ -1,9 +1,9 @@
 import type * as v from "valibot";
+import type { RecurringInterval } from "#features/subscriptions/plan.ts";
 import type {
   STRIPE_CHECKOUT_EVENTS,
   SubscriptionWebhookEvent,
 } from "#shared/stripe/webhook-events.ts";
-import type { RecurringInterval } from "#shared/subscriptions/plan.ts";
 import type { StripeFormValue } from "./form.ts";
 import {
   createStripeRequest,

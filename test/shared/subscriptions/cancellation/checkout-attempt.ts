@@ -14,6 +14,10 @@ import {
 } from "#features/api/payment-processing/placeholder-resume.ts";
 import { settleRejectedSubscription } from "#features/api/payment-processing/rejected-subscription.ts";
 import type { PaymentFailureResult } from "#features/api/webhook-types.ts";
+import type {
+  SubscriptionStart,
+  SubscriptionStatus,
+} from "#features/subscriptions/plan.ts";
 import { placeholderRefund } from "#payment/placeholder-refund.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { MalformedRejection } from "#payment/validated-session.ts";
@@ -31,10 +35,6 @@ import {
 } from "#scripts/verify-models/fixtures/db.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type {
-  SubscriptionStart,
-  SubscriptionStatus,
-} from "#shared/subscriptions/plan.ts";
 import { readStoredBookings } from "#test/shared/subscriptions/checkout/storage.ts";
 import { REJECTED_REQUEST_REFUSAL } from "#test/shared/subscriptions/renewals/observations.ts";
 import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";

@@ -1,10 +1,10 @@
 // effects: pure
 import * as v from "valibot";
-import { ResourceIdSchema } from "#payment/resource-id.ts";
 import {
   RecurringIntervalSchema,
   SubscriptionStatusSchema,
-} from "#shared/subscriptions/plan.ts";
+} from "#features/subscriptions/plan.ts";
+import { ResourceIdSchema } from "#payment/resource-id.ts";
 import {
   NonEmptyTextSchema,
   OptionalNullableStringSchema,

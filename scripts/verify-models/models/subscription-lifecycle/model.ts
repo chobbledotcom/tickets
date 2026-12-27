@@ -1,4 +1,6 @@
 /** Subscription lifecycle evidence. No provider call or database runs at import. */
+
+import { SubscriptionStatusSchema } from "#features/subscriptions/plan.ts";
 import { once } from "#fp";
 import {
   corruptOneFact,
@@ -9,7 +11,6 @@ import {
 } from "#scripts/verify-models/compiler/data.ts";
 import { readModel } from "#scripts/verify-models/compiler/language.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { SubscriptionStatusSchema } from "#shared/subscriptions/plan.ts";
 import {
   type LifecycleFacts,
   lifecycleCases,

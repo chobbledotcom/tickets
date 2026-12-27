@@ -55,7 +55,7 @@ export const subscriptionLifecycle: GuideStory = {
     {
       code: [
         {
-          path: "src/shared/subscriptions/plan.ts",
+          path: "src/features/subscriptions/plan.ts",
           symbol: "planOfStart",
         },
         {
@@ -91,7 +91,7 @@ export const subscriptionLifecycle: GuideStory = {
       code: [
         {
           detail: "declaration",
-          path: "src/shared/subscriptions/plan.ts",
+          path: "src/features/subscriptions/plan.ts",
           symbol: "SUBSCRIPTION_NODE_OF",
         },
         { detail: "declaration", path: RULES, symbol: "providerStep" },
@@ -109,7 +109,7 @@ export const subscriptionLifecycle: GuideStory = {
     {
       code: [
         {
-          path: "src/shared/subscriptions/record.ts",
+          path: "src/features/subscriptions/record.ts",
           symbol: "recordStripeReport",
         },
         {
@@ -133,11 +133,11 @@ export const subscriptionLifecycle: GuideStory = {
     {
       code: [
         {
-          path: "src/shared/subscriptions/status-check.ts",
+          path: "src/features/subscriptions/status-check.ts",
           symbol: "runSubscriptionCheck",
         },
         {
-          path: "src/shared/subscriptions/record.ts",
+          path: "src/features/subscriptions/record.ts",
           symbol: "recordObserved",
         },
         { detail: "declaration", path: RULES, symbol: "commandLaw" },
@@ -162,7 +162,7 @@ export const subscriptionLifecycle: GuideStory = {
     {
       code: [
         {
-          path: "src/shared/subscriptions/cancellation.ts",
+          path: "src/features/subscriptions/cancellation.ts",
           symbol: "cancelOwnerSubscription",
         },
         {
@@ -191,15 +191,15 @@ export const subscriptionLifecycle: GuideStory = {
     {
       code: [
         {
-          path: "src/shared/db/subscriptions.ts",
+          path: "src/features/subscriptions/db.ts",
           symbol: "statusWrite",
         },
         {
-          path: "src/shared/db/subscriptions.ts",
+          path: "src/features/subscriptions/db.ts",
           symbol: "renewalBookingGuard",
         },
         {
-          path: "src/shared/db/subscriptions.ts",
+          path: "src/features/subscriptions/db.ts",
           symbol: "getCheckedRows",
         },
       ],

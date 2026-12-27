@@ -7,10 +7,15 @@ import { execute, queryBatch } from "#db/client.ts";
 import { notNullGuardFailure } from "#db/query.ts";
 import { settings } from "#db/settings.ts";
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
+import type { OwnerCancel } from "#features/subscriptions/cancellation.ts";
 import {
   getSubscribedRowOrNull,
   type SubscribedRow,
-} from "#db/subscriptions.ts";
+} from "#features/subscriptions/db.ts";
+import {
+  type ReportOutcome,
+  recordObserved,
+} from "#features/subscriptions/record.ts";
 import { mapSequential } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import {
@@ -22,11 +27,6 @@ import type { Transfer } from "#shared/ledger/types.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { StripePaidInvoice } from "#shared/stripe/schemas.ts";
 import { stripeApi } from "#shared/stripe.ts";
-import type { OwnerCancel } from "#shared/subscriptions/cancellation.ts";
-import {
-  type ReportOutcome,
-  recordObserved,
-} from "#shared/subscriptions/record.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import type { IdentityChange, RenewalCase, RenewalPass } from "./cases.ts";
 

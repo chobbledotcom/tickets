@@ -7,7 +7,7 @@ import { deleteAttendee } from "#db/attendees/delete.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
 import { sql } from "#db/sql.ts";
-import { getSubscribedRowOrNull } from "#db/subscriptions.ts";
+import { getSubscribedRowOrNull } from "#features/subscriptions/db.ts";
 import { listingDeleteError } from "#shared/listings-actions.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
