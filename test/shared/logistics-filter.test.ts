@@ -6,7 +6,7 @@ import {
   agentFilterParam,
   assignmentMatchesAgentFilter,
   parseAgentFilter,
-} from "#shared/logistics-filter.ts";
+} from "#features/logistics/filter.ts";
 import type { LogisticsAgent } from "#types";
 
 const agents: LogisticsAgent[] = [

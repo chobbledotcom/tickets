@@ -22,27 +22,27 @@ import { combinePageParts, knownPart } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import {
-  type AttendeeLogisticsTabData,
-  attendeeLogisticsPart,
-  type LogisticsFormErrors,
-  type LogisticsFormValues,
-  parseLogisticsPlan,
-  withSubmittedPlan,
-} from "#features/admin/attendee-logistics.ts";
+  type CustomerRecord,
+  readWithBanner,
+} from "#features/admin/attendee-overview-data.ts";
 import {
   type LoadedAttendee,
   storedFormLines,
 } from "#features/admin/attendee-page-data.ts";
+import { customerReservationsPart } from "#features/admin/attendee-reservation-data.ts";
 import { requiredMapValue } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
 import { idSet } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
-  type CustomerRecord,
-  readWithBanner,
-} from "./attendee-overview-data.ts";
-import { customerReservationsPart } from "./attendee-reservation-data.ts";
+  type AttendeeLogisticsTabData,
+  attendeeLogisticsPart,
+  type LogisticsFormErrors,
+  type LogisticsFormValues,
+  parseLogisticsPlan,
+  withSubmittedPlan,
+} from "./attendee-logistics.ts";
 
 /** The attendee's real dated booking windows (quantity > 0 only). */
 export const bookedIntervals = (entity: {

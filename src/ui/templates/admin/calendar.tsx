@@ -4,6 +4,11 @@
  */
 
 import type { PairBookings } from "#booking/ticket-moves.ts";
+import {
+  type AgentFilter,
+  agentFilterOptions,
+  agentFilterParam,
+} from "#features/logistics/filter.ts";
 import { map, pipe } from "#fp";
 import { t } from "#i18n";
 import {
@@ -13,11 +18,6 @@ import {
 } from "#shared/attendee-table-rows.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { filterHref, type ParamWriter } from "#shared/filter-href.ts";
-import {
-  type AgentFilter,
-  agentFilterOptions,
-  agentFilterParam,
-} from "#shared/logistics-filter.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   AvailabilityChecker,

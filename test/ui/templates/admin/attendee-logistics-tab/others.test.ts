@@ -9,18 +9,18 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import {
-  logisticsAssignmentsPart,
-  setLogisticsAssignments,
-} from "#db/logistics.ts";
-import {
   endTimeField,
   startAgentField,
   startTimeField,
-} from "#features/admin/attendee-logistics.ts";
+} from "#features/logistics/attendee-logistics.ts";
 import {
   bookedIntervals,
   overlapsAnyInterval,
-} from "#features/admin/attendee-logistics-tab.ts";
+} from "#features/logistics/attendee-tab.ts";
+import {
+  logisticsAssignmentsPart,
+  setLogisticsAssignments,
+} from "#features/logistics/db.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { DEMO_ADDRESSES } from "#shared/demo/samples.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

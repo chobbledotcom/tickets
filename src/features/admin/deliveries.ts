@@ -15,11 +15,6 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { attendeesByIdsPart } from "#db/attendees/queries.ts";
 import { readPage } from "#db/fill-together.ts";
-import {
-  type AgentRunLeg,
-  readUserRunSheet,
-  setLegDone,
-} from "#db/logistics-run-sheet.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
@@ -32,6 +27,11 @@ import {
   deliveryPage,
   withAuth,
 } from "#features/auth.ts";
+import {
+  type AgentRunLeg,
+  readUserRunSheet,
+  setLegDone,
+} from "#features/logistics/run-sheet-db.ts";
 import { adminRedirect } from "#features/response.ts";
 import { byId, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";

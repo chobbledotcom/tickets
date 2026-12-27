@@ -3,18 +3,18 @@ import { beforeEach, describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb, queryAll } from "#db/client.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
+import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
 import {
   type LogisticsAssignment,
   setLogisticsAssignments,
-} from "#db/logistics.ts";
+} from "#features/logistics/db.ts";
 import {
   type DeliveryLegKind,
   getAgentRunSheetBookings,
   readUserRunSheet,
   setLegDone,
-} from "#db/logistics-run-sheet.ts";
-import { records } from "#db/record-table.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/logistics/run-sheet-db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createListingWithAttendeeAndLogistics } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";

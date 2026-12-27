@@ -7,10 +7,6 @@ import { decryptAttendees } from "#db/attendees/pii.ts";
 import { imageUrlsFor } from "#db/image-urls.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
-import {
-  filterByMatchingAssignments,
-  getLogisticsAssignmentsForAttendees,
-} from "#db/logistics.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { withAuth } from "#features/auth.ts";
@@ -24,6 +20,10 @@ import {
 } from "#features/feeds/syndication.ts";
 import { isRegistrationClosed } from "#features/format.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
+import {
+  filterByMatchingAssignments,
+  getLogisticsAssignmentsForAttendees,
+} from "#features/logistics/db.ts";
 import { getNewsPostSummaries } from "#features/news/db.ts";
 import { loadCatalogFromScope } from "#features/public/group-liveness.ts";
 import {

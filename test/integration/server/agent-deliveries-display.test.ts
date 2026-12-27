@@ -8,8 +8,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { it } from "@std/testing/bdd";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
-import { setLogisticsAssignments } from "#db/logistics.ts";
 import { settings } from "#db/settings.ts";
+import { setLogisticsAssignments } from "#features/logistics/db.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

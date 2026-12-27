@@ -5,6 +5,7 @@
  * builder because every label/hint flows through the i18n layer.
  */
 
+import { LOGISTICS_AGENT_FIELDS } from "#features/logistics/agent-fields.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import {
@@ -15,7 +16,6 @@ import {
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
-import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { newPasswordPair } from "#templates/fields/new-password.ts";
 import { blankThenPicklistOptions } from "#templates/fields/picklist-options.ts";

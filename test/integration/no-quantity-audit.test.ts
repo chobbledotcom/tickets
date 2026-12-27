@@ -16,8 +16,11 @@ import {
 } from "#db/attendees/pii.ts";
 import { hasActiveBookingLine } from "#db/attendees/queries.ts";
 import { getDb } from "#db/client.ts";
-import { readUserRunSheet, setLegDone } from "#db/logistics-run-sheet.ts";
 import { sql } from "#db/sql.ts";
+import {
+  readUserRunSheet,
+  setLegDone,
+} from "#features/logistics/run-sheet-db.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   type AggregateRows,

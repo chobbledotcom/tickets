@@ -1,10 +1,10 @@
 import type { TicketPair } from "#booking/ticket-moves.ts";
 import { getDb } from "#db/client.ts";
+import { sql } from "#db/sql.ts";
 import {
   type LogisticsAssignment,
   setLogisticsAssignments,
-} from "#db/logistics.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/logistics/db.ts";
 import { addDays } from "#shared/dates.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 

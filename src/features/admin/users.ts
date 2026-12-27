@@ -15,7 +15,6 @@ import type { WrappedKey } from "#crypto/sealed.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { readPart } from "#db/fill-together.ts";
-import { logisticsAgents, logisticsAgentsPart } from "#db/logistics-agents.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import {
@@ -39,6 +38,10 @@ import {
 } from "#features/admin/entity-pages.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { entityFormById } from "#features/entity.ts";
+import {
+  logisticsAgents,
+  logisticsAgentsPart,
+} from "#features/logistics/agents-db.ts";
 import { adminRedirect, htmlResponse, redirect } from "#features/response.ts";
 import { formPolicyAt } from "#features/route-gates.ts";
 import { getSearchParam } from "#features/url.ts";

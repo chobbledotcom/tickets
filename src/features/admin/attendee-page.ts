@@ -19,10 +19,6 @@ import {
   loadAttendeeLedger,
 } from "#features/admin/attendee-ledger-panel.ts";
 import {
-  loadAttendeeLogistics,
-  type SubmittedLogistics,
-} from "#features/admin/attendee-logistics-tab.ts";
-import {
   attendeeBannerPart,
   type CustomerRecord,
   loadAttendeeOverview,
@@ -59,6 +55,11 @@ import {
   canCreateInvoice,
   invoiceCreatePath,
 } from "#features/invoices/attendee-link.ts";
+import {
+  loadAttendeeLogistics,
+  type SubmittedLogistics,
+} from "#features/logistics/attendee-tab.ts";
+import { AttendeeLogisticsPanel } from "#features/logistics/attendee-tab-template.tsx";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
@@ -68,7 +69,6 @@ import { withReturnUrl } from "#shared/return-url-field.tsx";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { AttendeeFormPanel } from "#templates/admin/attendee-form.tsx";
 import { AttendeeLedgerPanel } from "#templates/admin/attendee-ledger-panel.tsx";
-import { AttendeeLogisticsPanel } from "#templates/admin/attendee-logistics-tab.tsx";
 import { AttendeeOverviewRecordSheet } from "#templates/admin/attendee-overview.tsx";
 import { attendeeSummaryRows } from "#templates/admin/attendee-page.tsx";
 import type { PaymentRefreshControl } from "#templates/admin/attendees.tsx";

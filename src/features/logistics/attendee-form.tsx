@@ -1,3 +1,4 @@
+import { t } from "#i18n";
 import {
   type AttendeeLogisticsData,
   endAgentField,
@@ -5,8 +6,7 @@ import {
   SPLIT_AGENTS_FIELD,
   startAgentField,
   startTimeField,
-} from "#features/admin/attendee-logistics.ts";
-import { t } from "#i18n";
+} from "./attendee-logistics.ts";
 
 type LogisticsAssignmentProps = {
   agents: AttendeeLogisticsData["agents"];

@@ -7,16 +7,6 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
-import { setLogisticsAssignments } from "#db/logistics.ts";
-import {
-  ATTENDEE_LOGISTICS_FORM_ID,
-  buildAttendeeLogisticsData,
-  LAT_FIELD,
-  LNG_FIELD,
-  type LogisticsFormErrors,
-  type LogisticsFormValues,
-  parseLogisticsPlan,
-} from "#features/admin/attendee-logistics.ts";
 import { attendeePage, logisticsPanel } from "#features/admin/attendee-page.ts";
 import {
   type LoadedAttendee,
@@ -36,6 +26,16 @@ import type { FormParams } from "#shared/form-data.ts";
 import { idSet } from "#shared/fp-records.ts";
 import { parseCoordinatePair } from "#shared/validation/coordinates.ts";
 import { validateAddress } from "#templates/fields/validators.ts";
+import {
+  ATTENDEE_LOGISTICS_FORM_ID,
+  buildAttendeeLogisticsData,
+  LAT_FIELD,
+  LNG_FIELD,
+  type LogisticsFormErrors,
+  type LogisticsFormValues,
+  parseLogisticsPlan,
+} from "./attendee-logistics.ts";
+import { setLogisticsAssignments } from "./db.ts";
 
 /** Re-render the submitted form in place at 400 (validation failure). The
  * start/end selectors show the SUBMITTED choices, not the saved ones, so

@@ -2,14 +2,14 @@ import { expect } from "@std/expect";
 import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
-  bookingAssignmentKey,
-  type LogisticsAssignment,
-} from "#db/logistics.ts";
-import {
   type CalendarAttendee,
   type CalendarLogisticsCsv,
   generateCalendarCsv,
 } from "#features/admin/calendar-csv.ts";
+import {
+  bookingAssignmentKey,
+  type LogisticsAssignment,
+} from "#features/logistics/db.ts";
 import {
   resetEffectiveDomain,
   setEffectiveDomainForTest,

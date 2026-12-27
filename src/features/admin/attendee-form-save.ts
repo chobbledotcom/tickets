@@ -3,10 +3,6 @@ import type { RemovedLineAnswers } from "#db/attendees/atomic-update.ts";
 import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { hasPaidLine } from "#db/attendees/queries.ts";
 import { hasAssignedBuiltSite } from "#db/built-sites/claims.ts";
-import {
-  type LogisticsAssignment,
-  setLogisticsAssignments,
-} from "#db/logistics.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { saveAttendeeCreate } from "#features/admin/attendee-create-save.ts";
 import { saveAttendeeEdit } from "#features/admin/attendee-edit-save.ts";
@@ -19,6 +15,10 @@ import {
 import { attendeePage } from "#features/admin/attendee-page.ts";
 import { attendeeTaxSavedMessage } from "#features/admin/attendee-tax.ts";
 import { anyNoQuantityLineMatches } from "#features/admin/attendees-route-helpers.ts";
+import {
+  type LogisticsAssignment,
+  setLogisticsAssignments,
+} from "#features/logistics/db.ts";
 import { redirect } from "#features/response.ts";
 import { t } from "#i18n";
 import { NO_RECEIPTS } from "#shared/checkout-complete.ts";

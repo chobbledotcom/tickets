@@ -16,22 +16,19 @@ import { htmlResponse } from "#features/response.ts";
 import { authPageAt, featureRoutes } from "#features/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
-import { logisticsAgentRecord } from "#shared/records/logistics-agents.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
 import { LOGISTICS_RUN_SHEET_PATH } from "#shared/settings/pages.ts";
+import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
+import { LOGISTICS_AGENT_FIELDS } from "./agent-fields.ts";
+import { loadAgentUserOptions, logisticsAgentPage } from "./agent-page.tsx";
+import { logisticsAgentRecord } from "./agent-record.ts";
 import {
   adminLogisticsAgentsPage,
   adminLogisticsRunSheetPage,
   logisticsAgentDeletePage,
-} from "#templates/admin/settings/logistics.tsx";
-import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
-import {
-  loadAgentUserOptions,
-  logisticsAgentPage,
-} from "./logistics-agent-page.tsx";
+} from "./templates.tsx";
 
 const LOGISTICS_PATH = "/admin/logistics";
 

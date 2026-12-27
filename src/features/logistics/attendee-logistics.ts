@@ -14,11 +14,6 @@ import {
   type PagePart,
   readPart,
 } from "#db/fill-together.ts";
-import {
-  type LogisticsAssignment,
-  logisticsAssignmentsPart,
-} from "#db/logistics.ts";
-import { logisticsAgentsPart } from "#db/logistics-agents.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
   type AttendeeFormLine,
@@ -33,6 +28,8 @@ import { boxNameOfKind } from "#shared/forms/prefixed-name.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { Attendee, LogisticsAgent } from "#types";
+import { logisticsAgentsPart } from "./agents-db.ts";
+import { type LogisticsAssignment, logisticsAssignmentsPart } from "./db.ts";
 
 /** Checkbox field: when "1", each logistics listing carries its own agents. */
 export const SPLIT_AGENTS_FIELD = "splitLogisticsAgents";

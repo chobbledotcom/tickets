@@ -31,6 +31,7 @@ import type { AttributeScope } from "#features/attributes/target.ts";
 import type { ExternalLinkKind } from "#features/external-sources/types.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import type { InvoiceStatus } from "#features/invoices/status.ts";
+import { LOGISTICS_AGENT_FIELDS } from "#features/logistics/agent-fields.ts";
 import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
 import { REVIEW_FIELDS } from "#features/reviews/fields.ts";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
@@ -49,7 +50,6 @@ import type {
 import { CATEGORY_FIELDS } from "#shared/records/category-fields.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
-import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import {
   STOCK_ITEM_FIELDS,

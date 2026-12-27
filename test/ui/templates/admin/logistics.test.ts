@@ -1,13 +1,13 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, beforeEach, describe, it } from "@std/testing/bdd";
-import { signCsrfToken } from "#shared/csrf.ts";
 import {
   type AgentUserOption,
   LogisticsAgentEditPanel,
   LogisticsAgentsPanel,
   logisticsAgentDeletePage,
-} from "#templates/admin/settings/logistics.tsx";
+} from "#features/logistics/templates.tsx";
+import { signCsrfToken } from "#shared/csrf.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

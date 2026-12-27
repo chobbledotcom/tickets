@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
-import { logisticsAssignmentsPart } from "#db/logistics.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import type { AttendeeFormLine } from "#features/admin/attendee-form-model.ts";
@@ -13,7 +12,8 @@ import {
   SPLIT_AGENTS_FIELD,
   startAgentField,
   startTimeField,
-} from "#features/admin/attendee-logistics.ts";
+} from "#features/logistics/attendee-logistics.ts";
+import { logisticsAssignmentsPart } from "#features/logistics/db.ts";
 import { handleRequest } from "#routes";
 import { FormParams } from "#shared/form-data.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";

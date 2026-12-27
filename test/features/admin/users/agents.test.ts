@@ -1,10 +1,10 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { logisticsAgents } from "#db/logistics-agents.ts";
 import { records } from "#db/record-table.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { deleteUser, getUserByUsername } from "#db/users.ts";
+import { logisticsAgents } from "#features/logistics/agents-db.ts";
 import {
   expectHtml,
   expectIncludesAll,
