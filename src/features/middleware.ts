@@ -3,6 +3,8 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
+import { guideVideoOrigins } from "#features/guide/video.ts";
+import { currentGuideVideos } from "#features/guide/videos.ts";
 import { BUNNY_FONTS_ORIGIN } from "#features/public/bunny-fonts.ts";
 import { encodeBody } from "#features/response.ts";
 import { compact } from "#fp";
@@ -15,8 +17,6 @@ import {
   isSecureMode,
 } from "#shared/config.ts";
 import { buildFrameAncestors } from "#shared/embed-hosts.ts";
-import { guideVideoOrigins } from "#shared/guide-video.ts";
-import { currentGuideVideos } from "#shared/guide-videos.ts";
 import { paymentProviderUsesSandbox } from "#shared/payment-provider-status.ts";
 import { providerCheckoutFormOrigins } from "#shared/payment-providers.ts";
 import { getEmbedFrameOrigins } from "#shared/request-context.ts";

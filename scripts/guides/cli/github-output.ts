@@ -2,8 +2,8 @@
  * empty object means no guide links render, which is what a build without CDN
  * secrets must do: the MP4s could not be served from the edge script. */
 
+import type { GuideVideoAssets } from "#features/guide/video.ts";
 import { appendGithubOutput } from "#scripts/github-actions.ts";
-import type { GuideVideoAssets } from "#shared/guide-video.ts";
 
 export const writeGuideVideosOutput = (videos: GuideVideoAssets): void => {
   appendGithubOutput("guide_videos", JSON.stringify(videos));

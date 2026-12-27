@@ -10,11 +10,8 @@ import { authPageAt } from "#features/route-gates.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
 import { hostEmail } from "#shared/email.ts";
-import {
-  adminFormattingHelpPage,
-  adminGuidePage,
-} from "#templates/admin/guide.tsx";
 import { navCtx } from "#templates/admin/nav.tsx";
+import { adminFormattingHelpPage, adminGuidePage } from "./templates.tsx";
 
 /**
  * Handle GET /admin/guide

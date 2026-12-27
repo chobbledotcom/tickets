@@ -10,12 +10,9 @@ import {
   adminPattern,
 } from "#shared/admin-surface.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
-import {
-  type GuideSectionId,
-  sectionHeading,
-} from "#templates/admin/guide/anchors.ts";
 import { GuideLink } from "#templates/components/actions.tsx";
 import type { AdminLevel } from "#types";
+import { type GuideSectionId, sectionHeading } from "./anchors.ts";
 
 /** The address of one guide section. */
 export const guideHref = (id: GuideSectionId): string =>

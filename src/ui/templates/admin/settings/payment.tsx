@@ -5,6 +5,7 @@
  */
 
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
+import { guideHref } from "#features/guide/footer.tsx";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -17,7 +18,6 @@ import {
 } from "#shared/payment-providers.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { validateSquareLocationId } from "#shared/square-validation.ts";
-import { guideHref } from "#templates/admin/guide-footer.tsx";
 import type {
   SettingsPageState,
   ShownPaymentProvider,

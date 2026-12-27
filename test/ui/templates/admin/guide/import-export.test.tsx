@@ -1,11 +1,11 @@
 import { it } from "@std/testing/bdd";
+import { renderGuideSections } from "#features/guide/components.tsx";
+import { importExportSections } from "#features/guide/import-export.tsx";
 import {
   CATALOG_BUNDLE_EXAMPLE_JSON,
   CATALOG_GROUP_EXAMPLE_JSON,
   CATALOG_LISTING_EXAMPLE_JSON,
 } from "#shared/catalog-transfer-example.ts";
-import { renderGuideSections } from "#templates/admin/guide/components.tsx";
-import { importExportSections } from "#templates/admin/guide/import-export.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 it("the catalog examples are labelled and code-fenced", () => {

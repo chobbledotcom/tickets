@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
 import {
   type GuideSection,
   renderGuideSections,
-} from "#templates/admin/guide/components.tsx";
-import { paymentsSections } from "#templates/admin/guide/payments.tsx";
+} from "#features/guide/components.tsx";
+import { paymentsSections } from "#features/guide/payments.tsx";
+import { t } from "#i18n";
+import { formatCurrency } from "#shared/currency.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { MAX_DURATION_DAYS } from "#types";
 

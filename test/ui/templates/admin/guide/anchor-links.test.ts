@@ -4,8 +4,8 @@ import {
   type GuideEntry,
   type GuideSection,
   renderGuideSections,
-} from "#templates/admin/guide/components.tsx";
-import { guideSections } from "#templates/admin/guide.tsx";
+} from "#features/guide/components.tsx";
+import { guideSections } from "#features/guide/templates.tsx";
 import { walkSourceFiles } from "#test-utils/walk-src.ts";
 
 /**

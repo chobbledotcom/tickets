@@ -10,9 +10,9 @@
  * location and the tests supply a fake.
  */
 
+import type { GuideVideoAssets } from "#features/guide/video.ts";
 import { compact } from "#fp";
 import { type CdnPublicLocation, publicUrlFor } from "#scripts/static-cdn.ts";
-import type { GuideVideoAssets } from "#shared/guide-video.ts";
 import { readCdnPointer } from "./cdn-pointer.ts";
 import { parseGuideStoryboard } from "./storyboard.ts";
 import { GUIDE_SLUGS, guideStoryboard } from "./storyboards/index.ts";

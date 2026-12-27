@@ -57,6 +57,8 @@ import {
 } from "#features/admin/attendee-questions.ts";
 import { type AuthSession, withAuth } from "#features/auth.ts";
 import { applyFlash } from "#features/csrf.ts";
+import { guideVideoFor } from "#features/guide/video.ts";
+import { currentGuideVideos } from "#features/guide/videos.ts";
 import { logisticsAgents } from "#features/logistics/agents-db.ts";
 import { parseLogisticsPlan } from "#features/logistics/attendee-logistics.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
@@ -76,8 +78,6 @@ import {
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { idSet } from "#shared/fp-records.ts";
-import { guideVideoFor } from "#shared/guide-video.ts";
-import { currentGuideVideos } from "#shared/guide-videos.ts";
 import {
   selectedListingQuantities,
   selectedStartDate,

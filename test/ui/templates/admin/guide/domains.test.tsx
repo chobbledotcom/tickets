@@ -2,6 +2,11 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  type GuideHostConfig,
+  renderGuideSections,
+} from "#features/guide/components.tsx";
+import { domainsSections } from "#features/guide/domains.tsx";
+import {
   type AdminFeatureKey,
   parseEnabledFeatures,
   setFeatureEnabled,
@@ -9,11 +14,6 @@ import {
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
-import {
-  type GuideHostConfig,
-  renderGuideSections,
-} from "#templates/admin/guide/components.tsx";
-import { domainsSections } from "#templates/admin/guide/domains.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { availableSettingsHtml } from "#test-utils/guide.ts";
 import type { AdminLevel } from "#types";

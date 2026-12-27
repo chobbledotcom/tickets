@@ -6,10 +6,7 @@
  * checkout prices carry tax, so it has a section of its own.
  */
 
-import {
-  faqSection,
-  type GuideSection,
-} from "#templates/admin/guide/components.tsx";
+import { faqSection, type GuideSection } from "./components.tsx";
 
 /* jscpd:ignore-start -- a list of strings, not code */
 /** The section's FAQ entry ids, in the order it shows them. */

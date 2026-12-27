@@ -10,6 +10,7 @@
  * recorder, and the tests supply a fake.
  */
 
+import type { GuideVideoAssets } from "#features/guide/video.ts";
 import { mapSequential } from "#fp";
 import {
   type CdnObject,
@@ -17,7 +18,6 @@ import {
   publishCdnObjects,
   type StaticCdnConfig,
 } from "#scripts/static-cdn.ts";
-import type { GuideVideoAssets } from "#shared/guide-video.ts";
 import { sha256Hex } from "#shared/sha256.ts";
 import { readCdnPointer } from "./cdn-pointer.ts";
 import { currentVideoFor } from "./resolve-videos.ts";

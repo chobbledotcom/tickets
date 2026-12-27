@@ -1,8 +1,8 @@
 import { assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
+import { renderGuideSections } from "#features/guide/components.tsx";
+import { emailSections } from "#features/guide/email.tsx";
 import { t } from "#i18n";
-import { renderGuideSections } from "#templates/admin/guide/components.tsx";
-import { emailSections } from "#templates/admin/guide/email.tsx";
 import { LOOP_EXAMPLE } from "#templates/components/email-template-reference.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {

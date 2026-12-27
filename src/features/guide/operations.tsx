@@ -7,16 +7,16 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
-import { sectionHeading } from "#templates/admin/guide/anchors.ts";
+import { listingTable } from "#templates/admin/listing-table.tsx";
+import { attendeeTable } from "#templates/attendee-table/columns.tsx";
+import { renderColumnReference } from "#templates/components/table.tsx";
+import { sectionHeading } from "./anchors.ts";
 import {
   custom,
   faqSection,
   faqWith,
   type GuideSection,
-} from "#templates/admin/guide/components.tsx";
-import { listingTable } from "#templates/admin/listing-table.tsx";
-import { attendeeTable } from "#templates/attendee-table/columns.tsx";
-import { renderColumnReference } from "#templates/components/table.tsx";
+} from "./components.tsx";
 
 /** The "Default order: `<code>`" line a table-columns FAQ answer opens with. */
 const defaultOrderParagraph = (template: string): JSX.Element => (

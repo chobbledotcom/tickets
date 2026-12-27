@@ -1,6 +1,8 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { accountsSections } from "#features/guide/accounts.tsx";
+import { renderGuideSections } from "#features/guide/components.tsx";
 import { t } from "#i18n";
 import { durationWords } from "#shared/format-units.ts";
 import {
@@ -8,8 +10,6 @@ import {
   MAX_LOGIN_ATTEMPTS,
   SESSION_MAX_AGE_S,
 } from "#shared/limits.ts";
-import { accountsSections } from "#templates/admin/guide/accounts.tsx";
-import { renderGuideSections } from "#templates/admin/guide/components.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const sections = accountsSections();

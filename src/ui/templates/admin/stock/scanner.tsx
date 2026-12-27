@@ -5,6 +5,7 @@
  * always-available USB/keyboard scan input.
  */
 
+import { guideFooter } from "#features/guide/footer.tsx";
 import { t, tWithHoles } from "#i18n";
 import { guideOf, navActiveOf } from "#shared/admin-surface/faces.ts";
 import { STOCK_SCANNER_JS_PATH } from "#shared/asset-paths.ts";
@@ -17,7 +18,6 @@ import {
   STOCK_SCAN_MODES,
   STOCK_SCANNER_WORD_TABLE,
 } from "#shared/stock/scanner.ts";
-import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { AdminNav } from "#templates/admin/nav.tsx";
 import { ConfirmOverlay } from "#templates/admin/scanner.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";

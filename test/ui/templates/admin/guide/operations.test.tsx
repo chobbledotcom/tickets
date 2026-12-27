@@ -1,14 +1,14 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { t } from "#i18n";
-import { formatBytes } from "#shared/format-units.ts";
-import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import {
   type GuideSection,
   renderGuideSections,
-} from "#templates/admin/guide/components.tsx";
-import { operationsSections } from "#templates/admin/guide/operations.tsx";
+} from "#features/guide/components.tsx";
+import { operationsSections } from "#features/guide/operations.tsx";
+import { t } from "#i18n";
+import { formatBytes } from "#shared/format-units.ts";
+import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { listingTable } from "#templates/admin/listing-table.tsx";
 import { attendeeTable } from "#templates/attendee-table/columns.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

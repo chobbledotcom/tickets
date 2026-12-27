@@ -6,6 +6,7 @@
  * never types either one.
  */
 
+import type { GuideSectionId } from "#features/guide/anchors.ts";
 import type {
   AdminAreaId,
   AdminDestinationId,
@@ -19,7 +20,6 @@ import {
   adminDestinationAtOrNull,
   adminPattern,
 } from "#shared/admin-surface.ts";
-import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 
 /**
  * What the admin nav marks for a page. A plain route string means the page IS

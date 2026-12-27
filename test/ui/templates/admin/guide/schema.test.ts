@@ -1,14 +1,14 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { unique } from "#fp";
-import { GUIDE_MESSAGE_GROUPS } from "#locales/manifest.ts";
 import {
   Faq,
   type GuideEntry,
   type GuideSection,
-} from "#templates/admin/guide/components.tsx";
-import { guideSections } from "#templates/admin/guide.tsx";
+} from "#features/guide/components.tsx";
+import { guideSections } from "#features/guide/templates.tsx";
+import { unique } from "#fp";
+import { GUIDE_MESSAGE_GROUPS } from "#locales/manifest.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 const en = await allEnglishMessages([...GUIDE_MESSAGE_GROUPS, "reviews"]);

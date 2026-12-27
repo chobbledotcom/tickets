@@ -19,7 +19,7 @@ import {
   handleStockScannerJs,
   handleStyleCss,
 } from "#features/assets.ts";
-import { handleLocalGuideVideo } from "#features/local-guide-videos.ts";
+import { handleLocalGuideVideo } from "#features/guide/local-videos.ts";
 import { handleRobotsTxt } from "#features/robots-txt.ts";
 import { createRouter, defineRoutes } from "#features/router.ts";
 import { handleSitemapXml } from "#features/sitemap.ts";

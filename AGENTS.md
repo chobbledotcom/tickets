@@ -313,7 +313,7 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   [Stacked Pull Requests](#stacked-pull-requests)).
 - **Keep the admin guide up to date**: When a change adds or changes a feature
   that an operator uses, update `/admin/guide` in the same pull request. The
-  guide is data in `src/ui/templates/admin/guide/`. Add or edit the section the
+  guide is data in `src/features/guide/`. Add or edit the section the
   operator reads, and write its words in
   [Simple Language](#simple-language--how-we-talk-to-users).
 - **Keep the preview seed up to date**: When a new feature carries

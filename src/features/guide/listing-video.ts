@@ -5,8 +5,8 @@
  * other template, and Custom, uses the general guide.
  */
 
-import { type GuideVideoAssets, guideVideoFor } from "./guide-video.ts";
-import { listingTemplateOrNull } from "./listing-templates.ts";
+import { listingTemplateOrNull } from "#shared/listing-templates.ts";
+import { type GuideVideoAssets, guideVideoFor } from "./video.ts";
 
 const CREATE_LISTING_GUIDE_SLUG = "create-a-listing";
 

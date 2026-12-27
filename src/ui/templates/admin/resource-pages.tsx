@@ -9,6 +9,7 @@
  */
 
 import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
+import type { GuideSectionId } from "#features/guide/anchors.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { navEntryAtOrNull } from "#shared/admin-surface/faces.ts";
@@ -33,7 +34,6 @@ import {
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
 import { catalogStemOf } from "#templates/admin/delete-page.tsx";
-import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";

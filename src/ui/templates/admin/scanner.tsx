@@ -3,13 +3,13 @@
  * Admin QR scanner page template
  */
 
+import { guideFooter } from "#features/guide/footer.tsx";
 import { t, tWithHoles } from "#i18n";
 import { guideOf, navActiveOf } from "#shared/admin-surface/faces.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { SCANNER_JS_PATH } from "#shared/asset-paths.ts";
 import { getCurrentCsrfToken } from "#shared/request-context.ts";
 import { SCANNER_WORD_TABLE } from "#shared/scanner-words.ts";
-import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { AdminNav } from "#templates/admin/nav.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminGetForm } from "#templates/components/admin-form.tsx";

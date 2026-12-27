@@ -8,13 +8,9 @@ import { escapeHtml } from "#jsx/escape-html.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { durationWords } from "#shared/format-units.ts";
 import { CHECKOUT_WINDOW_MINUTES } from "#shared/limits.ts";
-import { sectionHeading } from "#templates/admin/guide/anchors.ts";
-import {
-  faqSection,
-  faqWith,
-  type GuideSection,
-} from "#templates/admin/guide/components.tsx";
 import { MAX_DURATION_DAYS } from "#types";
+import { sectionHeading } from "./anchors.ts";
+import { faqSection, faqWith, type GuideSection } from "./components.tsx";
 
 export const paymentsSections = (): GuideSection[] => [
   {

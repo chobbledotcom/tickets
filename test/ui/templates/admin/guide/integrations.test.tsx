@@ -2,18 +2,18 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { adminApiRoutes } from "#features/admin/api.ts";
+import {
+  ExampleCode,
+  PricedJsonExample,
+  renderGuideSections,
+} from "#features/guide/components.tsx";
+import { integrationsSections } from "#features/guide/integrations.tsx";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   API_BOOK_FREE_EXAMPLE_JSON,
   API_BOOK_PAID_EXAMPLE_JSON,
 } from "#shared/api-example.ts";
-import {
-  ExampleCode,
-  PricedJsonExample,
-  renderGuideSections,
-} from "#templates/admin/guide/components.tsx";
-import { integrationsSections } from "#templates/admin/guide/integrations.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 /** What a `<code>` body shows: JSX escapes double quotes as entities. */

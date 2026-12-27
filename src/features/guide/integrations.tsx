@@ -14,7 +14,7 @@ import {
   API_SINGLE_EXAMPLE_JSON,
 } from "#shared/api-example.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { sectionHeading } from "#templates/admin/guide/anchors.ts";
+import { sectionHeading } from "./anchors.ts";
 import {
   CodeBlock,
   custom,
@@ -23,7 +23,7 @@ import {
   faqWith,
   type GuideSection,
   PricedJsonExample,
-} from "#templates/admin/guide/components.tsx";
+} from "./components.tsx";
 
 const apiExample = (code: string, noteKey: string): JSX.Element => (
   <>

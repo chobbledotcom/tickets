@@ -3,10 +3,7 @@
  * Admin guide — GettingStarted sections.
  */
 
-import {
-  faqSection,
-  type GuideSection,
-} from "#templates/admin/guide/components.tsx";
+import { faqSection, type GuideSection } from "./components.tsx";
 
 export const gettingStartedSections = (): GuideSection[] => [
   {

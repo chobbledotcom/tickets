@@ -3,8 +3,8 @@
  * Admin Notification Email Template form for the Email templates page.
  */
 
+import { guideHref } from "#features/guide/footer.tsx";
 import { t } from "#i18n";
-import { guideHref } from "#templates/admin/guide-footer.tsx";
 import type { AdvancedSettingsSection } from "#templates/admin/settings/advanced-state.ts";
 import { emailTemplateFields } from "#templates/components/email-template-fields.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";

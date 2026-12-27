@@ -6,12 +6,12 @@
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { sectionHeading } from "#templates/admin/guide/anchors.ts";
+import { sectionHeading } from "./anchors.ts";
 import {
   custom,
   type GuideHostConfig,
   type GuideSection,
-} from "#templates/admin/guide/components.tsx";
+} from "./components.tsx";
 
 type WalletKind = "apple" | "google";
 

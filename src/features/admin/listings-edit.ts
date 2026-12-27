@@ -28,6 +28,8 @@ import {
 } from "#features/auth.ts";
 import { getAdminCategories } from "#features/categories/db.ts";
 import { entityPageById } from "#features/entity.ts";
+import { listingGuideVideoUrl } from "#features/guide/listing-video.ts";
+import { currentGuideVideos } from "#features/guide/videos.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { unique } from "#fp";
@@ -35,9 +37,7 @@ import { t } from "#i18n";
 import { adminLandingPath, entityReturnPath } from "#shared/admin-pages.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { currentGuideVideos } from "#shared/guide-videos.ts";
 import { type ChosenImage, imageChoicesOf } from "#shared/images/picker.ts";
-import { listingGuideVideoUrl } from "#shared/listing-guide-video.ts";
 import { listingImagesEnabled } from "#shared/listing-image-field.ts";
 import { unmetRequirementOrNull } from "#shared/listing-template-access.ts";
 import {
