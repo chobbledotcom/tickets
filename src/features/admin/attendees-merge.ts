@@ -17,13 +17,12 @@ import {
   type MergeSourceLookup,
   mergeSourcePart,
 } from "#routes/admin/attendees-merge-preview.ts";
-import { formGuard, formPolicyFor } from "#routes/auth.ts";
 import {
   type AttendeeRouteParams,
   createEntityHandler,
 } from "#routes/entity.ts";
 import { errorRedirect, redirect } from "#routes/response.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { formGuardAt } from "#routes/route-gates.ts";
 import { contactInfoFrom } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
@@ -327,11 +326,7 @@ const parseMergeDecisionForm = (
 
 const mergeHandler = createEntityHandler<AttendeeRouteParams, Attendee>(
   ({ attendeeId }) => loadMergeTarget(attendeeId),
-)(
-  formGuard(
-    formPolicyFor(adminDestinationAt("/admin/attendees/:attendeeId/merge")),
-  ),
-);
+)(formGuardAt("/admin/attendees/:attendeeId/merge"));
 
 /** Handle POST /admin/attendees/:attendeeId/merge — validate + apply decisions */
 export const handleMergePost: ParamsRoute<AttendeeRouteParams> = mergeHandler(

@@ -2,9 +2,8 @@
  * Entity loading patterns for route handlers
  */
 
-import { type AuthSession, formPolicyFor, type Guard } from "#routes/auth.ts";
-import { pageGuardAt } from "#routes/route-gates.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import type { AuthSession, Guard } from "#routes/auth.ts";
+import { formPolicyAt, pageGuardAt } from "#routes/route-gates.ts";
 import { createAuthedHandler } from "#shared/app-forms.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
@@ -116,6 +115,6 @@ export const entityFormById = (
   handler: IdFormHandler,
 ): IdRouteHandler =>
   createAuthedHandler<{ id: number }>({
-    auth: formPolicyFor(adminDestinationAt(pattern)),
+    auth: formPolicyAt(pattern),
     handle: ({ form, params, session }) => handler(params.id, session, form),
   });

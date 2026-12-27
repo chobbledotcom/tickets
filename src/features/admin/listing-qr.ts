@@ -26,7 +26,6 @@ import { activeHolidaysPart } from "#db/holidays.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { withEntityLoader } from "#routes/admin/entity-handlers.ts";
-import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
 import { keepParentDailyDatesChildrenCanServe } from "#routes/public/booking-dates.ts";
 import { standalonePageServes } from "#routes/public/page-listings.ts";
 import {
@@ -34,7 +33,7 @@ import {
   jsonResponse,
   notFoundResponse,
 } from "#routes/response.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
 import {
   createAuthedFormRoute,
   type FormValidator,
@@ -313,7 +312,7 @@ const handlePost = createAuthedFormRoute<
   { id: number },
   QrContext
 >({
-  auth: formPolicyFor(adminDestinationAt("/admin/listing/:id/qr")),
+  auth: formPolicyAt("/admin/listing/:id/qr"),
   form: ({ bookableDates, listing }) =>
     createQrFormValidator(listing, bookableDates),
   loadContext: ({ id }) => loadQrContext(id),
@@ -334,7 +333,7 @@ const handleJsonGet: TypedRouteHandler<"GET /admin/listing/:id/qr.json"> = (
   request,
   { id },
 ) =>
-  pageGuardFor(adminDestinationAt("/admin/listing/:id/qr.json"))(request, () =>
+  pageGuardRun("/admin/listing/:id/qr.json", request, () =>
     withListing(id)((listing) =>
       unlessChild(listing, async () => {
         const form = new FormParams(new URL(request.url).searchParams);

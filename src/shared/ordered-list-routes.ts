@@ -10,9 +10,8 @@
 import type { OrderedCollection } from "#db/ordered-collection.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { formPolicyFor } from "#routes/auth.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { formPolicyAt } from "#routes/route-gates.ts";
 import { authedHandlerWithStep } from "#shared/app-forms.ts";
 import type {
   IdRow,
@@ -136,7 +135,7 @@ export const orderedListRoutes = <RowPath extends string, Row, Key>(
   spec: MovedList<RowPath, Row, Key>,
   store: MoveStore<RowPath, Row, Key>,
 ): OrderedListRoutes<RowPath> => {
-  const auth = formPolicyFor(adminDestinationAt(`${spec.rowPath}/move-before`));
+  const auth = formPolicyAt(`${spec.rowPath}/move-before`);
   const withOrder =
     "withOrder" in store ? store.withOrder : moveStoredRows(spec, store);
   const move = (place: MovePlace): ParamsRoute<RowParams<RowPath>> =>
