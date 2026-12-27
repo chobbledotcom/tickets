@@ -6,7 +6,6 @@ import { rosterBookings } from "#booking/ticket-moves.ts";
 import { listingActivityPart } from "#db/activity-log.ts";
 import { listingGroupPart } from "#db/attendees/capacity/groups.ts";
 import { hasListingRecipientEmail } from "#db/attendees/pii.ts";
-import { categoryListingLinks } from "#db/categories.ts";
 import {
   combinePageParts,
   type FillableRead,
@@ -39,6 +38,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { loadAttendeeListDetails } from "#features/admin/attendee-warnings.ts";
 import type { SlotLoader } from "#features/admin/entity-pages.ts";
 import type { AuthSession } from "#features/auth.ts";
+import { categoryListingLinks } from "#features/categories/db.ts";
 import {
   type ListingPublicPageState,
   listingPublicPageState,

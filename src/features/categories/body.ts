@@ -4,7 +4,6 @@
  *  parent id, linked listing ids, and update slug sit beside that list. */
 
 import * as v from "valibot";
-import { CATEGORY_FIELDS } from "#shared/records/category-fields.ts";
 import {
   type ApiBody,
   apiBodyPair,
@@ -15,6 +14,7 @@ import {
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
+import { CATEGORY_FIELDS } from "./fields.ts";
 
 const categoryBodies = apiBodyPair(
   {

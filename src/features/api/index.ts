@@ -8,10 +8,6 @@
  */
 
 import { handleBook } from "#features/api/booking.ts";
-import {
-  handleGetCategory,
-  handleListCategories,
-} from "#features/api/categories.ts";
 import { handleOptions } from "#features/api/cors.ts";
 import {
   handleCheckAvailability,
@@ -19,6 +15,10 @@ import {
   handleListListings,
 } from "#features/api/listings.ts";
 import { handleBookPackage, handleGetPackage } from "#features/api/packages.ts";
+import {
+  handleGetCategory,
+  handleListCategories,
+} from "#features/categories/public-api.ts";
 import { createRouter, defineRoutes } from "#features/router.ts";
 
 /** The handlers each public API path serves. */

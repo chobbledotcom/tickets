@@ -4,7 +4,6 @@
  */
 
 import type { InValue } from "@libsql/client";
-import { categoryGroupLinks } from "#db/categories.ts";
 import { executeBatch } from "#db/client.ts";
 import {
   type PackageFlags,
@@ -26,6 +25,7 @@ import { noteDeleteStatement } from "#db/notes/queries.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
+import { categoryGroupLinks } from "#features/categories/db.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { GROUP_FIELDS, type GroupInput } from "#shared/records/group-fields.ts";

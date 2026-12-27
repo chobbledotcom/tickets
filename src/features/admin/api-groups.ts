@@ -3,11 +3,11 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { categoryGroupLinks } from "#db/categories.ts";
 import {
   generateUniqueGroupSlug,
   loadPackageMemberPricingByGroupIds,
 } from "#db/groups.ts";
+import { categoryGroupLinks } from "#features/categories/db.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { packageGroups } from "#shared/package-membership.ts";
 import type {

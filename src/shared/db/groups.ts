@@ -4,10 +4,6 @@
 
 import * as v from "valibot";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import {
-  type CategoryScope,
-  visibleCategoryGroups,
-} from "#db/category-catalog.ts";
 import { execute, executeBatch, type TxScope } from "#db/client.ts";
 import {
   combinePageParts,
@@ -76,6 +72,10 @@ import {
 } from "#db/sql.ts";
 import { sluggedRowCache } from "#db/table-cache.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
+import {
+  type CategoryScope,
+  visibleCategoryGroups,
+} from "#features/categories/catalog-db.ts";
 import {
   byId,
   fieldById,

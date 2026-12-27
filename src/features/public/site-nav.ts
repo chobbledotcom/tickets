@@ -9,7 +9,6 @@
  * item keeps its link. Page targets are always live.
  */
 
-import { getAllCategories } from "#db/categories.ts";
 import { cachedPart, knownPart, type PagePart } from "#db/fill-together.ts";
 import { getGroupsInOrder } from "#db/groups.ts";
 import { rootCategories, rootPages } from "#db/nav-roots.ts";
@@ -17,15 +16,16 @@ import { publicPageCache } from "#db/public-page-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { allPageItemsRead } from "#db/site-page-items.ts";
 import { sitePagesNavRead } from "#db/site-pages.ts";
-import { hasNewsPosts, newsExistenceRead } from "#features/news/db.ts";
-import { hasReviews, reviewsExistenceRead } from "#features/reviews/db.ts";
-import { filter, map, pipe, unique } from "#fp";
+import { getAllCategories } from "#features/categories/db.ts";
 import {
   categoryAncestorIds,
   categoryChildren,
   categoryTree,
   compareCategories,
-} from "#shared/category-tree.ts";
+} from "#features/categories/tree.ts";
+import { hasNewsPosts, newsExistenceRead } from "#features/news/db.ts";
+import { hasReviews, reviewsExistenceRead } from "#features/reviews/db.ts";
+import { filter, map, pipe, unique } from "#fp";
 import { isStandaloneBookable } from "#shared/listing-visibility.ts";
 import {
   effectivePublicListingsMode,

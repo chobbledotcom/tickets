@@ -4,27 +4,18 @@
  * the category record. The field reads come from CATEGORY_FIELDS.
  */
 
-import {
-  getCategoryLinksByCategories,
-  isCategorySlugTaken,
-} from "#db/categories.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { snakeCaseKeys } from "#shared/column-names.ts";
-import { categoryRecord } from "#shared/records/categories.ts";
-import type {
-  CreateCategoryBody,
-  UpdateCategoryBody,
-} from "#shared/records/category-body.ts";
-import {
-  CATEGORY_FIELDS,
-  type CategoryInput,
-} from "#shared/records/category-fields.ts";
 import { sluggedBodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { Category } from "#types";
+import type { CreateCategoryBody, UpdateCategoryBody } from "./body.ts";
+import { getCategoryLinksByCategories, isCategorySlugTaken } from "./db.ts";
+import { CATEGORY_FIELDS, type CategoryInput } from "./fields.ts";
+import { categoryRecord } from "./record.ts";
 
 const hydrateCategoryLinks = async (rows: readonly Category[]) => {
   const links = await runWithPrimaryReads(() =>

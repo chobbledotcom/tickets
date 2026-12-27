@@ -47,15 +47,15 @@ import { byHashedKey, sluggedRowCache } from "#db/table-cache.ts";
 import { missingIdsInTableTx, refuseTheWriteOn } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
 import { mapById } from "#fp";
+import type { ChangeOrder, MoveOutcome } from "#shared/reorder.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
+import type { Category } from "#types";
+import type { CategoryInput } from "./fields.ts";
 import {
   categoryParentError,
   compareCategories,
   inCategoryOrder,
-} from "#shared/category-tree.ts";
-import type { CategoryInput } from "#shared/records/category-fields.ts";
-import type { ChangeOrder, MoveOutcome } from "#shared/reorder.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { Category } from "#types";
+} from "./tree.ts";
 
 /** Every category, keyed by id and by slug index. */
 const categories = sluggedRowCache(tables.categories, () =>

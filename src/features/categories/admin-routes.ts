@@ -5,14 +5,6 @@
  */
 
 import * as v from "valibot";
-import {
-  adminCategoryRowsPart,
-  categoryGroupLinks,
-  categoryHasChildren,
-  categoryListingLinks,
-  isCategorySlugTaken,
-  withCategoryOrder,
-} from "#db/categories.ts";
 import { choicePart } from "#db/choice-part.ts";
 import { pageRows, readPage, readPart } from "#db/fill-together.ts";
 import { groupChoicesPart } from "#db/groups.ts";
@@ -44,21 +36,10 @@ import {
 } from "#features/admin/route-tables.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
-import {
-  categoryChildren,
-  categoryDescendantIds,
-  categoryTree,
-  inCategoryOrder,
-} from "#shared/category-tree.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { categoryRecord } from "#shared/records/categories.ts";
-import {
-  CATEGORY_FIELDS,
-  type CategoryInput,
-} from "#shared/records/category-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
@@ -75,18 +56,34 @@ import {
   singleParam,
 } from "#shared/validation/params.ts";
 import { blankOr } from "#shared/validation/string.ts";
+import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
+import { LinkList } from "#templates/components/item-list.tsx";
+import { MarkdownProse } from "#templates/public/shared.tsx";
+import type { Category } from "#types";
 import {
   CategoryEditPanel,
   type CategoryParentOption,
   categoryDeletePage,
   categoryListPage,
   categoryNewPage,
-} from "#templates/admin/categories.tsx";
-import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
-import { LinkList } from "#templates/components/item-list.tsx";
-import { categoryForms } from "#templates/fields/category.ts";
-import { MarkdownProse } from "#templates/public/shared.tsx";
-import type { Category } from "#types";
+} from "./admin-templates.tsx";
+import {
+  adminCategoryRowsPart,
+  categoryGroupLinks,
+  categoryHasChildren,
+  categoryListingLinks,
+  isCategorySlugTaken,
+  withCategoryOrder,
+} from "./db.ts";
+import { CATEGORY_FIELDS, type CategoryInput } from "./fields.ts";
+import { categoryForms } from "./form.ts";
+import { categoryRecord } from "./record.ts";
+import {
+  categoryChildren,
+  categoryDescendantIds,
+  categoryTree,
+  inCategoryOrder,
+} from "./tree.ts";
 
 /** The legal parents for a category: every category except itself and its
  *  descendants, in tree order. */

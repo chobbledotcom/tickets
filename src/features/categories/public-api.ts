@@ -3,7 +3,6 @@
  * reading one category with its child categories and bookable listings.
  */
 
-import { getAllCategories, getCategoryBySlug } from "#db/categories.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { apiError, apiResponse } from "#features/api/cors.ts";
 import { withSlugLoaded } from "#features/api/helpers.ts";
@@ -11,11 +10,12 @@ import {
   type PublicListing,
   toPublicDiscoveryListings,
 } from "#features/api/public-listing.ts";
-import { publicCategoryReads } from "#features/public/category.ts";
 import { publicGroupListItem } from "#features/public/group-members.ts";
 import { mapById, requiredMapValue } from "#fp";
-import { categoryChildren, categoryTree } from "#shared/category-tree.ts";
 import type { Category } from "#types";
+import { getAllCategories, getCategoryBySlug } from "./db.ts";
+import { publicCategoryReads } from "./public-routes.ts";
+import { categoryChildren, categoryTree } from "./tree.ts";
 
 const CATEGORY_NOT_FOUND = "Category not found";
 const CATEGORIES_NOT_FOUND = "Categories not found";
