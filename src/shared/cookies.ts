@@ -32,22 +32,23 @@ const FLASH_COOKIE_PREFIX = "flash_";
 /** Build the cookie name for a keyed flash message */
 const flashCookieName = (id: string): string => `${FLASH_COOKIE_PREFIX}${id}`;
 
-/** Visual level of a flash message: a positive result, a failure, or a
- * neutral acknowledgement. */
-export type FlashLevel = "success" | "error" | "info";
+/** Visual level of a flash message: a positive result, a warning, a failure,
+ * or a neutral acknowledgement. */
+export type FlashLevel = "success" | "warning" | "error" | "info";
 
 /** Single-char cookie tag for each flash level. */
 const FLASH_TYPE_CHAR: Record<FlashLevel, string> = {
   error: "e",
   info: "i",
   success: "s",
+  warning: "w",
 };
 
 const FlashCookieSchema = v.object({
   f: v.optional(v.string()),
   m: v.string(),
   r: v.optional(v.string()),
-  t: v.picklist(["e", "i", "s"]),
+  t: v.picklist(["e", "i", "s", "w"]),
 });
 
 /** Build a flash cookie containing a success, error, or info message, keyed by
@@ -90,5 +91,6 @@ export const parseFlashValue = (value: string): Flash => {
     info: obj.t === "i" ? obj.m : undefined,
     result: obj.r,
     success: obj.t === "s" ? obj.m : undefined,
+    warning: obj.t === "w" ? obj.m : undefined,
   };
 };

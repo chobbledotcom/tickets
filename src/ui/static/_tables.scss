@@ -99,6 +99,13 @@ $column-kinds: (
   }
 }
 
+@each $align in (left, center, right) {
+  th.col-align-#{$align},
+  td.col-align-#{$align} {
+    text-align: $align;
+  }
+}
+
 td.col-checkin .link-button {
   color: var(--color-link);
 }

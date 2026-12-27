@@ -2,6 +2,7 @@
 import type { BookingStock } from "#db/stock/booking-stock.ts";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import { getFlash, getFlashFormId } from "#shared/flash-context.ts";
 import { requestFlash } from "#shared/forms/flash.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
@@ -145,13 +146,22 @@ const reserveControls = (choice: Choice) => (
 
 const noticeFor = (formId: string) => {
   if (getFlashFormId() !== formId) return;
+  const flash = getFlash();
+  const id = Number(flash.result);
   return {
     content: (
       <div class="packing-notice" id={formId} tabindex="-1">
         {requestFlash()}
+        {flash.warning && id > 0 && (
+          <p class="small">
+            <a href={adminPath("stockItem", { id })}>
+              {t("stock.loss.open_item")}
+            </a>
+          </p>
+        )}
       </div>
     ),
-    id: Number(getFlash().result),
+    id,
   };
 };
 

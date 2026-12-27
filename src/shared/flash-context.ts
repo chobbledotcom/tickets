@@ -5,6 +5,7 @@
  * Consumed by templates via getFlash() — no manual reading needed in handlers.
  */
 
+import type { FlashFields } from "#shared/flash-fields.ts";
 import {
   currentRequestStore,
   patchRequestSlot,
@@ -13,10 +14,7 @@ import {
 } from "#shared/request-context.ts";
 
 /** Flash message shape — fields are only present when a message exists */
-export type Flash = {
-  success?: string | undefined;
-  error?: string | undefined;
-  info?: string | undefined;
+export type Flash = FlashFields & {
   result?: string | undefined;
   /**
    * Redemption token for the in-memory form re-fill stash. Carried in the
@@ -63,6 +61,7 @@ export const setFlashContext = (flash: Flash): void => {
     info: flash.info,
     result: flash.result,
     success: flash.success,
+    warning: flash.warning,
   });
   if (!updated) {
     throw new Error("setFlashContext ran outside a request scope");
@@ -77,6 +76,7 @@ export const getFlash = (): Flash => {
     info: store?.info,
     result: store?.result,
     success: store?.success,
+    warning: store?.warning,
   };
 };
 
@@ -86,6 +86,7 @@ export const hasFlash = (): boolean => {
   return (
     store?.success !== undefined ||
     store?.error !== undefined ||
-    store?.info !== undefined
+    store?.info !== undefined ||
+    store?.warning !== undefined
   );
 };

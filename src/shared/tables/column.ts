@@ -16,6 +16,8 @@ import type { ColumnKind } from "#templates/components/table-columns.ts";
 
 type TableHeader = Child | (() => Child);
 
+export type ColumnAlign = "left" | "center" | "right";
+
 /** Per-cell `<td>` attributes (such as `data-*` hooks or class overrides). The
  *  renderer merges the `class` key with column-level classes into one class
  *  string. */
@@ -24,6 +26,10 @@ export type TableAttrs = Record<string, string | number | boolean | undefined>;
 export type TableColumn<TRow, TContext = undefined> = {
   /** The <th> content, or a function that reads translated copy at render time. */
   readonly header: TableHeader;
+  /** Optional hover tooltip on `<th>`, either text or translated at render time. */
+  readonly headerTitle?: string | (() => string);
+  /** Text alignment applied to both `<th>` and every `<td>`. */
+  readonly align?: ColumnAlign;
   readonly cell: (
     row: TRow,
     ctx: TContext,

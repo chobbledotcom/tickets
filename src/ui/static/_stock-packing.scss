@@ -31,6 +31,10 @@
   .packing-notice {
     scroll-margin-block-start: 10rem;
     outline: none;
+
+    p {
+      margin: 0.35rem 0 0;
+    }
   }
 
   .packing-sku, .packing-status, .packing-extra, .stock-pool {
@@ -114,9 +118,17 @@
       flex-basis: 100%;
     }
 
+    .packing-claim > form:has(.link-button) {
+      flex-basis: 100%;
+    }
+
     td form.inline {
       width: auto;
       gap: 0.35rem;
+
+      &:has(select) {
+        align-items: flex-end;
+      }
 
       label {
         font-size: 0.8rem;
@@ -155,6 +167,19 @@
   .stock-work :is(.packing-list, [data-stock-availability]) td:last-child:not(.col-quantity) {
     min-width: 15rem;
     width: 36%;
+  }
+
+  .stock-work :is(.packing-list, [data-stock-availability]) td form.inline:has(select) {
+    flex-wrap: nowrap;
+
+    label:has(select) {
+      flex: 1 1 8rem;
+      min-width: 7rem;
+    }
+
+    button {
+      flex-shrink: 0;
+    }
   }
 }
 

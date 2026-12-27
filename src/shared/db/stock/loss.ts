@@ -5,6 +5,7 @@ import * as v from "valibot";
 import { hmacHashSync } from "#crypto/hashing.ts";
 import { constantTimeEqual } from "#crypto/utils.ts";
 import { logActivities } from "#db/activity-log.ts";
+import { attendeeNames } from "#db/attendees/queries.ts";
 import { withTransaction } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import {
@@ -13,6 +14,7 @@ import {
   notEqual,
   type SelectedIds,
 } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { liveHoldRows } from "#db/stock/hold-reads.ts";
@@ -22,11 +24,15 @@ import {
   bookingClaims,
   reservationFields,
 } from "#db/stock/reservation-command.ts";
-import { reservedUnits } from "#db/stock/reservations.ts";
+import { ownerBookingFields } from "#db/stock/reservation-orders.ts";
+import { allocationOwners, reservedUnits } from "#db/stock/reservations.ts";
 import { update } from "#db/write.ts";
+import { byId, requiredMapValue, uniqueBy } from "#fp";
+import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { nowIso } from "#shared/now.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { nameActivity } from "#shared/rest/record.ts";
+import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { statusChangeOf } from "#shared/stock/items.ts";
 import {
   analyzeLossImpact,
@@ -69,6 +75,18 @@ const activeQuery = (stockItemId: SelectedIds, excludeId: number) =>
     .where((row) => [idAmong(row.stockItemId, stockItemId)])
     .where(excludeSelf(excludeId))
     .pick("id", "firstDay", "lastDay", "quantity", "status");
+
+const shownOrdersQuery = (ids: readonly number[]) =>
+  from(tables.stock_allocations, allocationOwners)
+    .where({ id: ids })
+    .select((r) => ({
+      ...ownerBookingFields(r),
+      attendeeId: r.listingAttendee.attendeeId,
+      id: r.id,
+    }));
+
+const shownHoldsQuery = (ids: readonly number[]) =>
+  from(tables.stock_holds).where({ id: ids }).pick("id", "heldFor");
 
 const holdRowsFor = (stockItemId: SelectedIds, today: DateString) =>
   liveHoldRows(today, stockItemId).pick(
@@ -179,17 +197,114 @@ const loadPreview = async (
   };
 };
 
+type LoadedPreview = NonNullable<Awaited<ReturnType<typeof loadPreview>>>;
+
+const withLossPreview =
+  <T>(project: (loaded: LoadedPreview) => T | Promise<T>) =>
+  async (attendeeId: number, bookingId: number, reservationId: number) => {
+    const loaded = await loadPreview(attendeeId, bookingId, reservationId);
+    return loaded ? project(loaded) : ("refused" as const);
+  };
+
 /** Read a PII-free loss impact preview for the admin JSON API. */
-export const reviewLoss = async (
+export const reviewLoss = withLossPreview(({ signed, target }) =>
+  toPreview(target, signed),
+);
+
+export type LossOrderView = BookingPeriod & {
+  readonly attendeeId: number;
+  readonly attendeeName: string;
+  readonly listingName: string;
+  readonly quantity: number;
+  readonly status: LossAllocationRow["status"];
+};
+
+export type LossHoldView = {
+  readonly firstDay: DateString;
+  readonly heldFor: string;
+  readonly lastDay: DateString;
+  readonly quantity: number;
+};
+
+export type LossPagePreview = Omit<
+  Exclude<Awaited<ReturnType<typeof reviewLoss>>, "refused">,
+  "affectedHolds" | "affectedOrders" | "pastOrders" | "undatedOrders"
+> & {
+  readonly affectedHolds: readonly LossHoldView[];
+  readonly affectedOrders: readonly LossOrderView[];
+  readonly booking: BookingPeriod & { readonly listingName: string };
+  readonly bookingId: number;
+  readonly itemName: string;
+  readonly pastOrders: readonly LossOrderView[];
+  readonly trackingMode: TrackingMode;
+  readonly undatedOrders: readonly LossOrderView[];
+};
+
+/** Read the confirmation page preview, fetching and decrypting displayed rows. */
+export const reviewLossForPage = (
   attendeeId: number,
   bookingId: number,
   reservationId: number,
-) => {
-  const loaded = await loadPreview(attendeeId, bookingId, reservationId);
-  return loaded
-    ? toPreview(loaded.target, loaded.signed)
-    : ("refused" as const);
-};
+): Promise<LossPagePreview | "refused"> =>
+  withLossPreview(async ({ signed, target }) => {
+    const { impact } = signed;
+    const shownIds = [
+      ...impact.affectedOrders,
+      ...impact.undatedOrders,
+      ...impact.pastOrders,
+    ].map((r) => r.id);
+    const holdIds = impact.affectedHolds.map((h) => h.id);
+    const [shownRows, holdRows] = await readBatchPrimary([
+      shownOrdersQuery([target.id, ...shownIds]),
+      shownHoldsQuery(holdIds),
+    ]);
+    const shownById = byId(shownRows);
+    const targetBooking = requiredMapValue(shownById, target.id);
+    const otherRows = shownIds.map((id) => requiredMapValue(shownById, id));
+    const contacts = uniqueBy((r: (typeof otherRows)[number]) => r.attendeeId)(
+      otherRows,
+    ).map((r) => ({ id: r.attendeeId, piiBlob: r.piiBlob }));
+    const names = contacts.length
+      ? await attendeeNames(contacts, await requireRequestPrivateKey())
+      : new Map<number, string>();
+    const holdsById = byId(holdRows);
+    const hydrate = (rows: readonly LossAllocationRow[]): LossOrderView[] =>
+      rows.map(({ id, quantity, status }) => {
+        const { attendeeId, date, endAt, listingName, startAt } =
+          requiredMapValue(shownById, id);
+        return {
+          attendeeId,
+          attendeeName: requiredMapValue(names, attendeeId),
+          date,
+          endAt,
+          listingName,
+          quantity,
+          startAt,
+          status,
+        };
+      });
+    return {
+      ...toPreview(target, signed),
+      affectedHolds: impact.affectedHolds.map((h) => ({
+        firstDay: h.firstDay,
+        heldFor: requiredMapValue(holdsById, h.id).heldFor,
+        lastDay: h.lastDay,
+        quantity: h.quantity,
+      })),
+      affectedOrders: hydrate(impact.affectedOrders),
+      booking: {
+        date: targetBooking.date,
+        endAt: targetBooking.endAt,
+        listingName: targetBooking.listingName,
+        startAt: targetBooking.startAt,
+      },
+      bookingId,
+      itemName: target.itemName,
+      pastOrders: hydrate(impact.pastOrders),
+      trackingMode: target.trackingMode,
+      undatedOrders: hydrate(impact.undatedOrders),
+    };
+  })(attendeeId, bookingId, reservationId);
 
 const writeLostStock = (
   tx: Parameters<Parameters<typeof withTransaction>[0]>[0],
