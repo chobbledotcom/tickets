@@ -1,7 +1,7 @@
 import type { TicketListing } from "#booking/model.ts";
-import type { Holiday } from "#db/holidays.ts";
 import { apiError } from "#features/api/cors.ts";
 import { LISTING_NOT_FOUND, withActiveListing } from "#features/api/helpers.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { loadDiscovery } from "#features/public/discovery.ts";
 import { ticketListingWithCapacity } from "#features/public/ticket-listings.ts";
 import type { ListingWithCount } from "#types";

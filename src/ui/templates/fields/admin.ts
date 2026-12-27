@@ -1,7 +1,7 @@
 // effects: pure
 /**
  * Admin/operator form fields — login, setup, password change, payment-provider
- * keys, invite user, holidays, and built-site management. Each is a per-request
+ * keys, invite user, and built-site management. Each is a per-request
  * builder because every label/hint flows through the i18n layer.
  */
 
@@ -15,7 +15,6 @@ import {
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
-import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { newPasswordPair } from "#templates/fields/new-password.ts";
@@ -46,8 +45,6 @@ const getLoginFields = () =>
   ] as const satisfies readonly Field[];
 
 export const getLoginForm = defineFieldsForm(getLoginFields);
-
-export const getHolidayForm = fieldsForm(HOLIDAY_FIELDS);
 
 export const getLogisticsAgentForm = fieldsForm(LOGISTICS_AGENT_FIELDS);
 

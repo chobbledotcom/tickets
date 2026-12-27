@@ -46,7 +46,7 @@ mechanisms to copy:
   Pass the record to `recordApi`. The record supplies the body schemas and
   handler keys. The validator supplies the type of the data for the write.
   Both doors call the same generated write and read the actor from the same
-  declaration. The callers to copy are `src/shared/records/holidays.ts` and
+  declaration. The callers to copy are `src/features/holidays/record.ts` and
   `src/shared/records/statuses.ts`.
 - **Schema-driven forms.** `defineForm` + a `Field[]`
   (`src/shared/forms/definition.ts`): one field list drives the HTML rendering,

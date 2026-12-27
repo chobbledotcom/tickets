@@ -1,4 +1,4 @@
-import type { Holiday, HolidayInput } from "#db/holidays.ts";
+import type { Holiday, HolidayInput } from "#features/holidays/db.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { doAuthenticatedFormRequest, lastRecordOf } from "./request.ts";
 
@@ -36,7 +36,7 @@ export const createTestHoliday = (
       startDate: input.startDate,
     },
     lastRecordOf(async () => {
-      const { holidays } = await import("#db/holidays.ts");
+      const { holidays } = await import("#features/holidays/db.ts");
       return holidays.getAll();
     }),
     "create holiday",

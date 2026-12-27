@@ -14,7 +14,6 @@ import {
 } from "#booking/package-cap.ts";
 import { packageBundleTotal } from "#booking/price-tree.ts";
 import { type BookingTree, fixedQuantitiesByListingId } from "#booking/tree.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
 import { apiError, apiResponse } from "#features/api/cors.ts";
 import {
   finishFoldedBooking,
@@ -35,6 +34,7 @@ import {
   type PackageBookingBody,
   PackageBookingBodySchema,
 } from "#features/api/request-schemas.ts";
+import { getActiveHolidays } from "#features/holidays/db.ts";
 import { resolveDayCount } from "#features/public/booking-dates.ts";
 import { loadBookablePackageBySlug } from "#features/public/groups.ts";
 import {

@@ -11,6 +11,7 @@
  */
 
 import * as v from "valibot";
+import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import {
   CreateAttendeeBodySchema,
   UpdateAttendeeBodySchema,
@@ -57,7 +58,6 @@ import {
 } from "#shared/records/category-body.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
 import { groupApi } from "#shared/records/group-body.ts";
-import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import {
   CreateListingBodySchema,
   UpdateListingBodySchema,

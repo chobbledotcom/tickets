@@ -3,8 +3,8 @@
  */
 
 import { groupListings } from "#db/groups/table.ts";
-import { getActiveHolidays, type Holiday } from "#db/holidays.ts";
 import { getAllListings } from "#db/listings/records.ts";
+import { getActiveHolidays, type Holiday } from "#features/holidays/db.ts";
 import {
   listingSortKey,
   type OrderedListing,

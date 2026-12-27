@@ -13,16 +13,13 @@ import {
   HOLIDAY_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
 import { getFlash } from "#shared/flash-context.ts";
-import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
-import { holidayRecord } from "#shared/records/holidays.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import {
-  holidayDeletePage,
-  holidayPages,
-} from "#templates/admin/settings/holidays.tsx";
-import { getHolidayForm } from "#templates/fields/admin.ts";
-import { holidayPage } from "./holiday-page.ts";
+import { holidayPage } from "./admin-page.ts";
+import { HOLIDAY_FIELDS } from "./fields.ts";
+import { getHolidayForm } from "./form.ts";
+import { holidayRecord } from "./record.ts";
+import { holidayDeletePage, holidayPages } from "./templates.tsx";
 
 /* jscpd:ignore-start -- declarative record-page route config */
 const pages = recordPages(holidayRecord, {

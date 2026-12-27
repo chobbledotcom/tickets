@@ -4,7 +4,6 @@
  */
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { activeHolidaysPart } from "#db/holidays.ts";
 import { imageUrlsFor } from "#db/image-urls.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
@@ -25,6 +24,7 @@ import {
   formatVEvent,
 } from "#features/feeds/syndication.ts";
 import { isRegistrationClosed } from "#features/format.ts";
+import { activeHolidaysPart } from "#features/holidays/db.ts";
 import { loadCatalogFromScope } from "#features/public/group-liveness.ts";
 import {
   icsResponse,

@@ -6,8 +6,8 @@
  *  isolate. */
 
 import { buildTicketListing, childActive, childOpen } from "#booking/model.ts";
-import type { Holiday } from "#db/holidays.ts";
 import { isRegistrationClosed } from "#features/format.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { requiredMapValue } from "#fp";
 import {
   type ChildCapacityPart,

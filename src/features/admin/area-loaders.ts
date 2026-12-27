@@ -205,7 +205,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     messageGroupsFor: guideMessageGroups,
   },
   holidays: area(
-    () => import("#features/admin/settings/holidays.ts"),
+    () => import("#features/holidays/admin-routes.ts"),
     ["entity-pages", "holidays", "validation"],
   ),
   images: area(

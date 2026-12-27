@@ -1,12 +1,12 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { getHolidayForm } from "#features/holidays/form.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import {
   getBuiltSiteForm,
   getChangePasswordForm,
-  getHolidayForm,
   getInviteUserForm,
   getLoginForm,
   getSetupForm,

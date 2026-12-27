@@ -22,10 +22,10 @@ import {
   readPage,
   readPart,
 } from "#db/fill-together.ts";
-import { activeHolidaysPart } from "#db/holidays.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
+import { activeHolidaysPart } from "#features/holidays/db.ts";
 import { keepParentDailyDatesChildrenCanServe } from "#features/public/booking-dates.ts";
 import { standalonePageServes } from "#features/public/page-listings.ts";
 import {

@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { getHolidayForm } from "#features/holidays/form.ts";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import {
   getBuiltSiteForm,
   getChangePasswordForm,
-  getHolidayForm,
   getInviteUserForm,
   getLoginForm,
   getSetupForm,

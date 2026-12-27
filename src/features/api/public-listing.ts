@@ -3,7 +3,7 @@ import {
   childActive,
   type TicketListing,
 } from "#booking/model.ts";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { selectableCards } from "#features/public/discovery.ts";
 import { keepAndTake } from "#fp";
 import { getAvailableDates } from "#shared/dates.ts";

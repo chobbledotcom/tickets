@@ -4,9 +4,9 @@ import { stub } from "@std/testing/mock";
 import { EMPTY_CHILD_CHOICES } from "#booking/child-choices.ts";
 import { buildTicketListing } from "#booking/model.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
-import { holidays } from "#db/holidays.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { holidays } from "#features/holidays/db.ts";
 import {
   parentRequiresChild,
   withActiveListings,

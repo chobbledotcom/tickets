@@ -4,8 +4,8 @@
  * `/feeds/listings.rss`, `/feeds/news.rss`, and `/caldav/events.ics`.
  */
 
-import type { Holiday } from "#db/holidays.ts";
 import type { CoreListingFields } from "#features/api/public-listing.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { compact, mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import { inDateAndNameOrder } from "#shared/attendee-list-controls.ts";

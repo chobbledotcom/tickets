@@ -17,7 +17,6 @@ import {
 } from "#db/attributes.ts";
 import { knownPart, readPage } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
-import { activeHolidaysPart } from "#db/holidays.ts";
 import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -32,6 +31,7 @@ import { generateListingsCsv } from "#features/admin/listings-csv.ts";
 import { returnPathFromQuery } from "#features/admin/login-return.ts";
 import { contentPage, formPost, withSession } from "#features/auth.ts";
 import { flashForPage } from "#features/flash-for-page.ts";
+import { activeHolidaysPart } from "#features/holidays/db.ts";
 import {
   htmlResponse,
   redirect,
