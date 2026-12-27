@@ -40,8 +40,8 @@ import {
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
 import { errorResult, type Result } from "#shared/result.ts";
-import type { ReviewInput } from "#shared/reviews/rule.ts";
-import type { Review } from "#shared/reviews/types.ts";
+import type { ReviewInput } from "./rule.ts";
+import type { Review } from "./types.ts";
 
 export type ReviewWriteError =
   | "externalIdTaken"

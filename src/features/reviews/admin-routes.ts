@@ -1,7 +1,6 @@
 /** Admin reviews routes: list, add, edit, and delete one review. The shared
  *  record pages own the writes. This module binds them to the Site routes. */
 
-import { reviewTargetsPart } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { entityPageById } from "#features/entity.ts";
@@ -14,19 +13,20 @@ import {
   isReviewItemLinkType,
   ReviewItemLinkTypeSchema,
 } from "#shared/item-links/target.ts";
-import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
-import { reviewRecord } from "#shared/records/reviews.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
+import type { AdminSession } from "#types";
 import {
   adminReviewEditPage,
   adminReviewNewPage,
   getReviewPages,
   reviewDeletePage,
   reviewListIntro,
-} from "#templates/admin/reviews.tsx";
-import { getReviewForm } from "#templates/fields/reviews.ts";
-import type { AdminSession } from "#types";
+} from "./admin-templates.tsx";
+import { reviewTargetsPart } from "./db.ts";
+import { REVIEW_FIELDS } from "./fields.ts";
+import { getReviewForm } from "./form.ts";
+import { reviewRecord } from "./record.ts";
 
 /** The linked records a review form offers, and the ones it already holds. */
 const linkContent = (session: AdminSession, reviewId?: number) =>

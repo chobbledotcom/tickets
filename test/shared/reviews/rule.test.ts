@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { reviewRule } from "#shared/reviews/rule.ts";
+import { reviewRule } from "#features/reviews/rule.ts";
 
 const input = (overrides: Record<string, unknown> = {}) => ({
   date: "2026-11-24",

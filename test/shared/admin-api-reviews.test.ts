@@ -3,8 +3,8 @@ import { describe, it } from "@std/testing/bdd";
 import {
   createReviewInput,
   updateReviewInput,
-} from "#shared/admin-api-reviews.ts";
-import type { Review } from "#shared/reviews/types.ts";
+} from "#features/reviews/api-schema.ts";
+import type { Review } from "#features/reviews/types.ts";
 
 const listing = { id: 2, kind: "listing" as const };
 const existing: Review = {

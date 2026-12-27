@@ -2,10 +2,13 @@
 /** The public reviews page: the shared public shell around the reviews body. */
 
 import { t } from "#i18n";
-import type { Review } from "#shared/reviews/types.ts";
-import { reviewLabels } from "./review-labels.ts";
-import { reviewsBody } from "./reviews-body.tsx";
-import { type PublicNavProps, publicIntroPage } from "./shared.tsx";
+import {
+  type PublicNavProps,
+  publicIntroPage,
+} from "#templates/public/shared.tsx";
+import { reviewsBody } from "./public-body.tsx";
+import { reviewLabels } from "./public-labels.ts";
+import type { Review } from "./types.ts";
 
 export const reviewsPage = (
   reviews: readonly Review[],

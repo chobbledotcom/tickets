@@ -8,16 +8,16 @@ import {
   ReviewItemRefsRow,
 } from "#shared/admin-api-item-links.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
-import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import { apiBodyPair, sameViews } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
-import type { ReviewInput } from "#shared/reviews/rule.ts";
-import type { Review } from "#shared/reviews/types.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import {
   NullableStringSchema,
   stringFields,
 } from "#shared/validation/string.ts";
+import { REVIEW_FIELDS } from "./fields.ts";
+import type { ReviewInput } from "./rule.ts";
+import type { Review } from "./types.ts";
 
 /** One review as the admin API answers with it: the decrypted row, its links,
  *  and the server-owned id. */

@@ -7,7 +7,7 @@ import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { firstOf } from "#shared/required-value.ts";
-import type { Review } from "#shared/reviews/types.ts";
+import type { Review } from "./types.ts";
 
 /** The words a review card needs, supplied by the page shell. */
 export type ReviewsLabels = {

@@ -156,7 +156,7 @@ export const PREFIXES_M_Z = {
   [PUBLIC_PAGES.reviews.prefix]: {
     ...publicSiteGetRoute(
       routeFromModule(
-        () => import("#features/public/reviews.ts"),
+        () => import("#features/reviews/public-routes.ts"),
         "routeReviews",
       ),
     ),

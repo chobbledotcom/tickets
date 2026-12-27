@@ -352,7 +352,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["entity-pages", "images", "site-pages", "validation"],
   ),
   siteReviews: area(
-    () => import("#features/admin/site-reviews.ts"),
+    () => import("#features/reviews/admin-routes.ts"),
     ["reviews", "site", "validation"],
   ),
   sms: area(

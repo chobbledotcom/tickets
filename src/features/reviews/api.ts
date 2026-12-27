@@ -5,7 +5,6 @@
 import { holderOfExternalIdOrNull } from "#db/external-sources/new-record-link.ts";
 import { externalIdHeldRefusal } from "#db/external-sources/queries.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
-import { getItemTargetsForReviews, getReviewById } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { type AuthSession, withAuth } from "#features/auth.ts";
@@ -18,14 +17,7 @@ import {
   wireItemTargets,
 } from "#shared/admin-api-item-links.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import {
-  type CreateReviewBody,
-  createReviewInput,
-  reviewListExtras,
-  updateReviewInput,
-} from "#shared/admin-api-reviews.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
-import { reviewRecord } from "#shared/records/reviews.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { answerParsed, parseApiBody } from "#shared/rest/crud-parsers.ts";
@@ -38,9 +30,17 @@ import {
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { featureOffMessage } from "#shared/rest/resource-feature.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { ReviewInput } from "#shared/reviews/rule.ts";
-import type { Review } from "#shared/reviews/types.ts";
 import type { AdminSession } from "#types";
+import {
+  type CreateReviewBody,
+  createReviewInput,
+  reviewListExtras,
+  updateReviewInput,
+} from "./api-schema.ts";
+import { getItemTargetsForReviews, getReviewById } from "./db.ts";
+import { reviewRecord } from "./record.ts";
+import type { ReviewInput } from "./rule.ts";
+import type { Review } from "./types.ts";
 
 const STRIP_KEYS = ["url_index"] as const;
 

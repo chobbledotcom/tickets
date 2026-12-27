@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { ItemLinksAnswerSchema } from "#shared/admin-api-item-links.ts";
 import {
   ReviewListSchema,
   ReviewRowSchema,
-} from "#shared/admin-api-reviews.ts";
+} from "#features/reviews/api-schema.ts";
+import { ItemLinksAnswerSchema } from "#shared/admin-api-item-links.ts";
 import { type Api, expectJson } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";

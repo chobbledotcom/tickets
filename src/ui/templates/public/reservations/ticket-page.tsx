@@ -17,6 +17,8 @@ import {
 } from "#booking/page-packages.ts";
 import { shownListingIds } from "#booking/tree.ts";
 import { siteAllowsAction } from "#features/app/action-availability.ts";
+import { reviewsSection } from "#features/reviews/public-body.tsx";
+import { reviewLabels } from "#features/reviews/public-labels.ts";
 import { once } from "#fp";
 import { t } from "#i18n";
 import { daysAgo } from "#shared/dates.ts";
@@ -26,8 +28,6 @@ import { ctxStandInNames } from "#shared/package-privacy.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { Layout } from "#templates/layout.tsx";
-import { reviewLabels } from "#templates/public/review-labels.ts";
-import { reviewsSection } from "#templates/public/reviews-body.tsx";
 import { PublicNav } from "#templates/public/shared.tsx";
 import type { ItemImageColumns, ListingWithCount } from "#types";
 import {

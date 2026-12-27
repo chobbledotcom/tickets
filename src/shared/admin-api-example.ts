@@ -9,12 +9,12 @@
 import * as v from "valibot";
 import { toAdminListing } from "#features/admin/api.ts";
 import type { AdminApiAttendee } from "#features/admin/api-attendees.ts";
+import { reviewListExtras } from "#features/reviews/api-schema.ts";
 import {
   ADMIN_API_RESOURCES,
   AttendeeRowSchema,
   ListingRowSchema,
 } from "#shared/admin-api-resources.ts";
-import { reviewListExtras } from "#shared/admin-api-reviews.ts";
 import { API_EXAMPLE_LISTING } from "#shared/api-example.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";

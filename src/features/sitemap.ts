@@ -14,7 +14,6 @@ import { categoryLinksPart } from "#db/categories.ts";
 import { cachedPart, combinePageParts, knownPart } from "#db/fill-together.ts";
 import { sitemapListingsPart } from "#db/listings/catalog.ts";
 import { isMissingSettingsTableError } from "#db/migrations/errors.ts";
-import { hasReviews, reviewsExistenceRead } from "#db/reviews.ts";
 import { settings } from "#db/settings.ts";
 import { publicPageSlugsPart } from "#db/site-pages.ts";
 import { newsPostSlugsPart } from "#features/news/db.ts";
@@ -24,6 +23,7 @@ import {
   PUBLIC_DOMAIN_SETTINGS_KEYS,
 } from "#features/public-origin.ts";
 import { encodeBody } from "#features/response.ts";
+import { hasReviews, reviewsExistenceRead } from "#features/reviews/db.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { SLUG_PARAM_SERVES } from "#shared/route-pattern.ts";

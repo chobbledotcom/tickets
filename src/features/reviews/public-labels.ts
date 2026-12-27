@@ -4,7 +4,7 @@
 
 import { t } from "#i18n";
 import { formatMonthYearShortLabel } from "#shared/date-labels.ts";
-import type { ReviewsLabels } from "./reviews-body.tsx";
+import type { ReviewsLabels } from "./public-body.tsx";
 
 export const reviewLabels = (): ReviewsLabels => ({
   date: formatMonthYearShortLabel,
