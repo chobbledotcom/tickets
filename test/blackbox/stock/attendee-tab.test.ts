@@ -188,9 +188,9 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     expect(Array.from(list.querySelectorAll("th"), pageText)).toEqual([
       "Stock item",
       "Location",
-      "Quantity needed",
+      "Needed",
       "Reserved",
-      "Checked out",
+      "Out",
       "Still needed",
       "Free",
       "Actions",
@@ -204,6 +204,10 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     ]);
     const held = packingRows(booking).find((row) => row.sku === cables.sku);
     expect(held).toMatchObject({ actions: "", free: "0", status: "Reserved" });
+    expectIncludesAll(list.innerHTML, [
+      'title="Quantity needed"',
+      'title="Checked out"',
+    ]);
     expect(list.innerHTML).toContain(`href="${LIST}/${cables.id}`);
     expectAbsentAll(html, [
       spare.name,

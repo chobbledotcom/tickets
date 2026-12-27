@@ -148,9 +148,9 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
     expect(Array.from(start.querySelectorAll("th"), pageText)).toEqual([
       "Stock item",
       "Location",
-      "Quantity needed",
+      "Needed",
       "Reserved",
-      "Checked out",
+      "Out",
       "Still needed",
       "Free",
       "Actions",
@@ -261,7 +261,7 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
     expect(pageText(saved.panel)).toContain("Some stock is checked out.");
     expect(packingRows(saved.panel)).toMatchObject([
       {
-        actions: "Return 3 to B1 × 2 Check out Cancel reservation",
+        actions: "Return 3 to B1 Mark lost × 2 Check out Cancel reservation",
         needed: "5",
         out: "3",
         reserved: "2",

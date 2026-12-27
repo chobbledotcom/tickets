@@ -223,6 +223,8 @@
   "stock.booking.details": "{date} · Booked: {count}",
   "stock.booking.no_date": "No date",
   "stock.booking.quantity": "Quantity needed",
+  "stock.booking.needed_short": "Needed",
+  "stock.booking.out_short": "Out",
   "stock.booking.none": "No stock needed.",
   "stock.booking.broken": "Cannot show the stock needed for this booking. Check the kit links and quantities.",
   "stock.booking.check": "Check availability",
