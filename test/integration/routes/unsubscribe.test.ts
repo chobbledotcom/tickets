@@ -8,6 +8,7 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import {
   expectRedirectWithFlash,
   followRedirectWithFlash,
+  parseFlashCookie,
 } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -28,18 +29,25 @@ const postUnsubscribe = async (
   );
 };
 
+// A refusal must not attach a saved copy of the email link to the flash.
+const expectUnsubscribeRefusal =
+  (location: string, error: string) => (response: Response) => {
+    expectRedirectWithFlash(location, error, false)(response);
+    expect(parseFlashCookie(response)).toEqual({ error });
+  };
+
 // Sits beside `@story:attendees.asking-to-be-left-alone`, which owns the
 // customer's GET renders and POST actions; these own the website-title render,
 // I18N_REPLACEMENTS rebrand, and crafted POST guards.
 describeWithEnv("routes (unsubscribe)", { db: true }, () => {
   it("offers no actions and records no opt-out for a broken link", async () => {
     const hash = await hashEmail("truncated@example.com");
-    const expectInvalidLink = expectRedirectWithFlash(
+    const expectInvalidLink = expectUnsubscribeRefusal(
       "/unsubscribe",
       t("unsubscribe.invalid_link_flash"),
-      false,
     );
     for (const email of [
+      "",
       hash.slice(0, -1),
       ` ${hash}`,
       `-${hash.slice(1)}`,
@@ -52,9 +60,12 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
         t("unsubscribe.invalid_link"),
       );
       expect(html).not.toContain('action="/unsubscribe"');
-      expectInvalidLink(
-        await postUnsubscribe({ action: "unsubscribe", email }),
-      );
+      const refusal = await postUnsubscribe({
+        action: "unsubscribe",
+        email,
+        returnUrl: "/",
+      });
+      expectInvalidLink(refusal);
       expect(await isHashUnsubscribed(email)).toBe(false);
     }
     expect(await isHashUnsubscribed(hash)).toBe(false);
@@ -88,13 +99,22 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
 
     it("refuses an unknown, empty or repeated action without changing preferences", async () => {
       const email = await hashEmail("reader@example.com");
-      const expectRefused = expectRedirectWithFlash(
+      const expectRefused = expectUnsubscribeRefusal(
         `/unsubscribe?email=${encodeURIComponent(email)}`,
         t("unsubscribe.invalid_action_flash"),
-        false,
       );
-      for (const action of ["other", "", ["unsubscribe", "forget"]]) {
-        expectRefused(await postUnsubscribe({ action, email }));
+      for (const action of [
+        "other",
+        "",
+        " forget ",
+        ["unsubscribe", "forget"],
+      ]) {
+        const refusal = await postUnsubscribe({
+          action,
+          email,
+          returnUrl: "/",
+        });
+        expectRefused(refusal);
         expect(await isHashUnsubscribed(email)).toBe(false);
       }
     });
@@ -123,7 +143,13 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
         { action: "unsubscribe", email: hash },
         "bad-token",
       );
-      expect(response.status).toBe(403);
+      const html = await expectHtmlResponse(
+        response,
+        403,
+        t("error.csrf_invalid"),
+      );
+      expect(html).not.toContain(hash);
+      expect(response.headers.getSetCookie().join("")).not.toContain("flash_");
       expect(await isHashUnsubscribed(hash)).toBe(false);
     });
   });
