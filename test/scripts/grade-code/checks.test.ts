@@ -218,7 +218,7 @@ describe("select_star", () => {
 
   it("passes a documented full-row backup read", () => {
     const facts = extractCode(
-      "src/shared/db/backup-snapshot.ts",
+      "src/features/backups/snapshot.ts",
       "const q = `SELECT rowid AS r, * FROM t WHERE rowid > ? ORDER BY rowid LIMIT ?`;\n",
     );
     const verdict = runMechanical(facts, ctxOf()).select_star;

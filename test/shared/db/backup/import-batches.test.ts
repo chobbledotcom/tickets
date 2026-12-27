@@ -3,17 +3,17 @@ import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { getDb, queryAll, queryOne } from "#db/client.ts";
+import { verifyCurrentAppSchema } from "#db/migrations/schema-sync.ts";
+import { CONTENT_REVISION_KEY } from "#db/revision-sql.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
 import {
   createBackupZip,
   inspectBackupZip,
   PostResetError,
   restoreFromSql,
   restoreFromZip,
-} from "#db/backup.ts";
-import { getDb, queryAll, queryOne } from "#db/client.ts";
-import { verifyCurrentAppSchema } from "#db/migrations/schema-sync.ts";
-import { CONTENT_REVISION_KEY } from "#db/revision-sql.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+} from "#features/backups/db.ts";
 import { unzipSync, zipSync } from "#shared/zip.ts";
 import { loggedInWithFeatures } from "#test/blackbox/seed.ts";
 import {

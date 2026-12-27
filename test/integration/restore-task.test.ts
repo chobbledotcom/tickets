@@ -1,8 +1,8 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { inspectBackupZip, PostResetError } from "#db/backup.ts";
 import { SCHEMA_HASH } from "#db/migrations.ts";
+import { inspectBackupZip, PostResetError } from "#features/backups/db.ts";
 import {
   RESTORE_CONFIRMATION,
   RESTORE_USAGE,

@@ -14,7 +14,7 @@ import { templateHoles } from "#test-utils/template-holes.ts";
 const SQL_TAG_PATH = "shared/db/sql.ts";
 
 /** The modules that can name the restore boundary. */
-const DUMP_TEXT_PATHS = new Set([SQL_TAG_PATH, "shared/db/backup.ts"]);
+const DUMP_TEXT_PATHS = new Set([SQL_TAG_PATH, "features/backups/db.ts"]);
 
 /** Text that starts as a statement SQLite runs. */
 const STATEMENT_START =

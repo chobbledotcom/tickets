@@ -1,4 +1,5 @@
 import { decodeKeyBytes } from "#crypto/encryption.ts";
+import { SCHEMA_HASH } from "#db/migrations.ts";
 import {
   type BackupInspection,
   type BackupManifest,
@@ -6,8 +7,7 @@ import {
   type RestoreProgress,
   type RestoreProgressHandler,
   type RestoreStage,
-} from "#db/backup.ts";
-import { SCHEMA_HASH } from "#db/migrations.ts";
+} from "#features/backups/db.ts";
 import { sum } from "#fp";
 import type { ScriptIo } from "#scripts/script-runner.ts";
 import { errorMessage } from "#shared/error-message.ts";

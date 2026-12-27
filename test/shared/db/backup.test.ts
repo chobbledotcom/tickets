@@ -2,17 +2,6 @@ import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import {
-  type BackupManifest,
-  backupBudget,
-  createBackupZip,
-  inspectBackupZip,
-  PostResetError,
-  restoreFromSql,
-  restoreFromZip,
-  splitStatements,
-} from "#db/backup.ts";
-import { exportTable, snapshotReader } from "#db/backup-snapshot.ts";
 import { getDb, queryAll, withReadSnapshot } from "#db/client.ts";
 import { SCHEMA } from "#db/migrations/schema/index.ts";
 import { TRIGGERS } from "#db/migrations/schema/triggers.ts";
@@ -23,6 +12,17 @@ import {
   SCHEMA_TABLE_NAMES,
 } from "#db/migrations.ts";
 import { sql } from "#db/sql.ts";
+import {
+  type BackupManifest,
+  backupBudget,
+  createBackupZip,
+  inspectBackupZip,
+  PostResetError,
+  restoreFromSql,
+  restoreFromZip,
+  splitStatements,
+} from "#features/backups/db.ts";
+import { exportTable, snapshotReader } from "#features/backups/snapshot.ts";
 import {
   runWithSubrequestBudget,
   withSubrequestAllowance,

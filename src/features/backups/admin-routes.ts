@@ -1,19 +1,6 @@
 /** Admin backup routes. Restores run out of band through `deno task restore`. */
 
 import { getEncryptionKeyString } from "#crypto/encryption.ts";
-import {
-  BackupStorageError,
-  backupBudget,
-  createAndUploadBackup,
-} from "#db/backup.ts";
-import {
-  backupDir,
-  backupTimestamp,
-  isBackupLeaf,
-  isBackupPath,
-  isRemoteDatabase,
-  parseBackupTime,
-} from "#db/backup-storage.ts";
 import { createActionHandler } from "#features/admin/actions.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import {
@@ -39,10 +26,23 @@ import {
   type StorageFileMeta,
 } from "#shared/storage.ts";
 import {
+  BackupStorageError,
+  backupBudget,
+  createAndUploadBackup,
+} from "./db.ts";
+import {
+  backupDir,
+  backupTimestamp,
+  isBackupLeaf,
+  isBackupPath,
+  isRemoteDatabase,
+  parseBackupTime,
+} from "./storage.ts";
+import {
   adminBackupPage,
   type BackupEntry,
   type BackupPageState,
-} from "#templates/admin/settings/backups.tsx";
+} from "./templates.tsx";
 
 const parseBackupEntry = (file: StorageFileMeta): BackupEntry => {
   const takenAt = new Date(

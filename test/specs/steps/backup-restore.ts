@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { restoreFromZip } from "#db/backup.ts";
+import { restoreFromZip } from "#features/backups/db.ts";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import {
   adminBrowser,

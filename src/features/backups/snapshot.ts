@@ -1,5 +1,4 @@
 import type { Row } from "@libsql/client";
-import { SEQUENCE_TABLES } from "#db/backup-sequences.ts";
 import {
   queryBatch,
   resultRows,
@@ -13,6 +12,7 @@ import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
 import { chunk, collectPages, mapSequential, sumOf } from "#fp";
 import { readLimit } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { SEQUENCE_TABLES } from "./sequences.ts";
 
 /** A single table's backup: table name, the SQL to repopulate it, and row count */
 type TableBackup = {

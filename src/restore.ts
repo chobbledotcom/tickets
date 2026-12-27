@@ -1,4 +1,4 @@
-import { inspectBackupZip, restoreFromZip } from "#db/backup.ts";
+import { inspectBackupZip, restoreFromZip } from "#features/backups/db.ts";
 import { type RestoreCliDeps, runRestoreCli } from "#scripts/restore-lib.ts";
 import type { ScriptIo } from "#scripts/script-runner.ts";
 import { readRecordedScriptCommit } from "#shared/update.ts";

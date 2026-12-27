@@ -123,7 +123,7 @@ type MechanicalCheck = Omit<CheckEntry, "engine"> & {
 /** Files the repository documents as reading whole rows on purpose: the
  * backup and restore family, and the whole-row reads of the record table. */
 const FULL_ROW_READ_FILE =
-  /(^|\/)db\/(?:backup|restore|record-table)[^/]*\.ts$/;
+  /(^|\/)(?:features\/backups\/|db\/(?:restore|record-table))[^/]*\.ts$/;
 
 const MECHANICAL_CHECKS: MechanicalCheck[] = [
   {
