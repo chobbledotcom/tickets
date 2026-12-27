@@ -14,17 +14,17 @@ import {
   withTransaction,
 } from "#db/client.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
-import {
-  allModifiersInStockCondition,
-  type ModifierUsage,
-  usageInsert,
-} from "#db/modifier-usage.ts";
 import { batchFinalizeStatements } from "#db/payment-finalize.ts";
 import { notNullGuardFailure } from "#db/query.ts";
 import { type Expr, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlJoin, sqlList } from "#db/sql.ts";
 import { update } from "#db/write.ts";
+import {
+  allModifiersInStockCondition,
+  type ModifierUsage,
+  usageInsert,
+} from "#features/modifiers/usage-db.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import { namedError } from "#shared/named-error.ts";

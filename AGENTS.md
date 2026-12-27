@@ -332,7 +332,7 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   `validateWholeNumber`. A page opens
   through `renderAdminPageSpec` at its own call site, not through a local
   wrapper. `src/features/admin/built-site-form.ts`,
-  `src/features/admin/images.ts` and `src/ui/templates/fields/modifier.ts` are
+  `src/features/admin/images.ts` and `src/features/modifiers/form.ts` are
   the shapes to copy.
 - **Adopt a new pattern everywhere it fits**: When you write a helper or a
   pattern that improves on the current way, apply it to every other site it

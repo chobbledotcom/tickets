@@ -10,7 +10,6 @@ import {
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import type { BatchTail } from "#db/attendees/create-batch.ts";
-import type { ModifierUsage } from "#db/modifier-usage.ts";
 import type { ListingAnswerMaps } from "#db/question-types.ts";
 import { bookedAnswersTail } from "#db/questions/attendee-answers/at-booking.ts";
 import {
@@ -18,6 +17,7 @@ import {
   prepareAttendeeAnswerSave,
   withLineAnswers,
 } from "#db/questions/attendee-answers/save.ts";
+import type { ModifierUsage } from "#features/modifiers/usage-db.ts";
 import { requirePublicStatusId } from "#features/statuses/db.ts";
 import { requiredMapValue } from "#fp";
 import { refusedOrderItem } from "#shared/attendee-failures.ts";

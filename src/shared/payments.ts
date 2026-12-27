@@ -2,6 +2,7 @@
 
 import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
+import type { CalcKind, ModifierTrigger } from "#features/modifiers/price.ts";
 import type {
   RecurringInterval,
   RecurringListingColumns,
@@ -16,7 +17,6 @@ import type { SessionRejection } from "#payment/validated-session.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import { logDebug } from "#shared/logger.ts";
-import type { CalcKind, ModifierTrigger } from "#shared/price-modifier.ts";
 import {
   type PurchaseContext,
   type PurchaseUnit,

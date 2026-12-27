@@ -18,12 +18,13 @@ import {
   getListingsWithCountsByIds,
   requireListingsWithCountsByIds,
 } from "#db/listings/records.ts";
+import { resolveWouldBeAddOns } from "#features/modifiers/add-on-reachability.ts";
 import {
   childOnlyAddOnNameWithScopes,
   type ListingGroupMembership,
   optionalAddOnsWithScopes,
   toListingGroupMembership,
-} from "#db/modifier-resolve.ts";
+} from "#features/modifiers/resolve-db.ts";
 import { redirect } from "#features/response.ts";
 import { formGuardAt } from "#features/route-gates.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
@@ -36,7 +37,6 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
-import { resolveWouldBeAddOns } from "#shared/add-on-reachability.ts";
 import {
   childEdgeIneligibility,
   childSelectionError,

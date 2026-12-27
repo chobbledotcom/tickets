@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { getModifierForm } from "#features/modifiers/form.ts";
 import { withMessageGroups } from "#i18n";
 import type { Field } from "#shared/forms/field.ts";
-import { getModifierForm } from "#templates/fields/modifier.ts";
 
 const fieldWith = (name: string): Field => {
   const field = getModifierForm().fields.find(

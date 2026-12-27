@@ -5,10 +5,10 @@ import type {
   SnapshotModifierRow,
   SnapshotRows,
 } from "#features/api/payment-processing/snapshot/types.ts";
+import { signedModifierValue } from "#features/modifiers/price.ts";
 import { byId, groupToMap } from "#fp";
 import type { ModifierRef } from "#shared/booking-intent.ts";
 import type { ModifierSpec } from "#shared/payments.ts";
-import { signedModifierValue } from "#shared/price-modifier.ts";
 import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";
 import { classifyBookingLedger } from "#shared/session-ledger.ts";
 import type { GroupListing } from "#types";

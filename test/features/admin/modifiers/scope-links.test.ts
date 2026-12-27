@@ -7,7 +7,7 @@ import {
   modifierAnswerIdsPart,
   modifierGroups,
   modifierListings,
-} from "#db/modifiers.ts";
+} from "#features/modifiers/db.ts";
 import { matchKey } from "#shared/keys.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";

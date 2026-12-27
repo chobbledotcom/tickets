@@ -9,12 +9,12 @@ import {
   getListingWithCount,
   invalidateListingsCache,
 } from "#db/listings/records.ts";
-import { modifierUsedQuantities } from "#db/modifier-usage.ts";
-import { getAllModifiers } from "#db/modifiers.ts";
 import { createSystemNote, getNoteRows } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
 import { reserveSession } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
+import { getAllModifiers } from "#features/modifiers/db.ts";
+import { modifierUsedQuantities } from "#features/modifiers/usage-db.ts";
 import { emptyBookingLine } from "#test-utils/attendees/helpers.ts";
 import { insertCheckoutStage } from "#test-utils/checkout-stages.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";

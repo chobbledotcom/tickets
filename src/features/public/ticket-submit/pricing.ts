@@ -11,7 +11,7 @@ import {
   oversubscribedAnswerTiers,
   type ResolveOptions,
   resolveModifiers,
-} from "#db/modifier-resolve.ts";
+} from "#features/modifiers/resolve-db.ts";
 import type { AnswerInfo } from "#features/public/ticket-form.ts";
 import type { TicketCtx } from "#features/public/types.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";

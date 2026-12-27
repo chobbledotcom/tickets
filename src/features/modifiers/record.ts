@@ -7,6 +7,18 @@
 
 import { ENABLED_FEATURES_ROW } from "#db/admin-feature-sql.ts";
 import type { TxScope } from "#db/client.ts";
+import { queryOneOn } from "#db/on-tx.ts";
+import { records } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
+import { refuseTheWriteOn } from "#db/transaction-error.ts";
+import { t } from "#i18n";
+import { parseEnabledFeatures } from "#shared/admin-features.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
+import type { RecordShapeOf } from "#shared/rest/record.ts";
+import { ruleFromValidator } from "#shared/rest/record-command.ts";
+import type { Modifier } from "#types";
+import { childAddOnSaveError } from "./child-add-on-reachability.ts";
 import {
   getAllModifiers,
   getModifier,
@@ -14,20 +26,8 @@ import {
   type ModifierRow,
   modifierGroups,
   modifierListings,
-} from "#db/modifiers.ts";
-import { queryOneOn } from "#db/on-tx.ts";
-import { records } from "#db/record-table.ts";
-import { tables } from "#db/select/tables.ts";
-import { refuseTheWriteOn } from "#db/transaction-error.ts";
-import { childAddOnSaveError } from "#features/admin/modifier-add-on-reachability.ts";
-import { t } from "#i18n";
-import { parseEnabledFeatures } from "#shared/admin-features.ts";
-import { modifierTriggerNeedsQuestions } from "#shared/price-modifier.ts";
-import { requireValue } from "#shared/required-value.ts";
-import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
-import { ruleFromValidator } from "#shared/rest/record-command.ts";
-import type { Modifier } from "#types";
+} from "./db.ts";
+import { modifierTriggerNeedsQuestions } from "./price.ts";
 
 /** Error when an active opt-in add-on can be reachable only through a
  * suppressed child. The stored links decide reachability. Neither an edit nor

@@ -42,14 +42,14 @@ import {
 import { update } from "#db/write.ts";
 import { map } from "#fp";
 import { groupToMapForKeys } from "#shared/fp-records.ts";
+import { requireValue } from "#shared/required-value.ts";
+import type { Modifier } from "#types";
 import type {
   CalcKind,
   ModifierDirection,
   ModifierScope,
   ModifierTrigger,
-} from "#shared/price-modifier.ts";
-import { requireValue } from "#shared/required-value.ts";
-import type { Modifier } from "#types";
+} from "./price.ts";
 
 /** The stored modifier row. `totalRevenue` is not a column: every loader
  * projects it from the transfers ledger ({@link modifierRevenueSubquery}). */

@@ -11,8 +11,8 @@ import { removeListingsFromGroup } from "#db/groups/membership/package-writes.ts
 import { setGroupPackageMembers, setListingGroups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
+import { groupLeavingOrphanedAddOnError } from "#features/modifiers/add-on-reachability.ts";
 import { t } from "#i18n";
-import { groupLeavingOrphanedAddOnError } from "#shared/add-on-reachability.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { groupOverrideRows } from "#test-utils/db-helpers/group-prices.ts";
 import {

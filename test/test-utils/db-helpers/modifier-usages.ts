@@ -1,4 +1,4 @@
-import type { ModifierInput, ModifierRow } from "#db/modifiers.ts";
+import type { ModifierInput, ModifierRow } from "#features/modifiers/db.ts";
 import { insertModifier, insertModifierUsage } from "#test-utils/modifiers.ts";
 
 /** The usage pair the aggregate tests recount: 5 total uses over 2 rows. */

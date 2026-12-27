@@ -1,10 +1,6 @@
-import type { ModifierRow } from "#db/modifiers.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
-import { modifierTriggerNeedsQuestions } from "#shared/price-modifier.ts";
-import { MODIFIER_FIELDS } from "#shared/records/modifier-fields.ts";
-import { modifierRecord } from "#shared/records/modifiers.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
@@ -28,12 +24,16 @@ import {
   AnswerLinksForm,
   type ScopeLinks,
   ScopeLinksForm,
-} from "./links.tsx";
+} from "./admin-links.tsx";
 import {
   modifierAggregateToFieldValues,
   modifierToFieldValues,
   ruleSummary,
-} from "./values.ts";
+} from "./admin-values.ts";
+import type { ModifierRow } from "./db.ts";
+import { MODIFIER_FIELDS } from "./fields.ts";
+import { modifierTriggerNeedsQuestions } from "./price.ts";
+import { modifierRecord } from "./record.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const MODIFIER_SECTIONS = {

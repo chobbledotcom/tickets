@@ -4,12 +4,15 @@
  * resolve a one-item cart where each listed listing picked answers.
  */
 
+import { records } from "#db/record-table.ts";
+import {
+  type ModifierInput,
+  setModifierAnswers,
+} from "#features/modifiers/db.ts";
 import {
   answerModifierQuantities,
   resolveModifiers,
-} from "#db/modifier-resolve.ts";
-import { type ModifierInput, setModifierAnswers } from "#db/modifiers.ts";
-import { records } from "#db/record-table.ts";
+} from "#features/modifiers/resolve-db.ts";
 import type { ModifierSpec } from "#shared/payments.ts";
 import { checkoutItem } from "#test-utils/checkout-items.ts";
 import { insertModifier, patchModifier } from "#test-utils/modifiers.ts";

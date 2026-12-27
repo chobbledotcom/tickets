@@ -11,7 +11,6 @@ import { childChoicesFromForm } from "#booking/child-choices.ts";
 import { buildOrderLines } from "#booking/order-lines.ts";
 import { isMemberNodeOf, shownListingIds } from "#booking/tree.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
-import { answerModifierQuantities } from "#db/modifier-resolve.ts";
 import {
   type AnswerLine,
   asksEachLine,
@@ -23,6 +22,7 @@ import {
   parseLineTextAnswers,
 } from "#db/questions/line-answers.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
+import { answerModifierQuantities } from "#features/modifiers/resolve-db.ts";
 import { resolveDayCount } from "#features/public/booking-dates.ts";
 import {
   type AnswerInfo,

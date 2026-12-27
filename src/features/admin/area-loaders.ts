@@ -265,7 +265,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   markdownPreview: area(() => import("#features/admin/markdown-preview.ts")),
   migrate: area(() => import("#features/admin/migrate.ts"), ["migrate"]),
   modifiers: area(
-    () => import("#features/admin/modifiers.ts"),
+    () => import("#features/modifiers/admin-routes.ts"),
     [
       "date-picker",
       "entity-pages",

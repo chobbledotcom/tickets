@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { sql } from "#db/sql.ts";
 import {
   allModifiersInStockCondition,
   anyModifierSoldOut,
   modifierUsedQuantities,
-} from "#db/modifier-usage.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/modifiers/usage-db.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";

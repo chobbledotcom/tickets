@@ -5,13 +5,13 @@
 import { bookingError } from "#booking/form.ts";
 import type { TicketListing } from "#booking/model.ts";
 import { quantityFieldName } from "#booking/tree.ts";
-import type { AddOnOption } from "#db/modifier-resolve.ts";
 import type {
   LineTextAnswer,
   ListingAnswerMaps,
   TextAnswer,
 } from "#db/question-types.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
+import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
 import { errorRedirect, htmlResponse } from "#features/response.ts";
 import { filter, groupToMap, map } from "#fp";
 import { t } from "#i18n";

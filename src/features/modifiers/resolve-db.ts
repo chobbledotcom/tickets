@@ -8,14 +8,6 @@ import type { TxScope } from "#db/client.ts";
 import { getVisits, hashEmail, hashPhone } from "#db/contact-preferences.ts";
 import { combinePageParts, readPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { modifierUsedQuantities } from "#db/modifier-usage.ts";
-import {
-  bookingModifierRows,
-  getActiveModifiers,
-  getModifierGroupListingIdsByModifierId,
-  modifierIdsByAnswerId,
-  modifierListings,
-} from "#db/modifiers.ts";
 import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { addToTotal, byId, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
@@ -27,11 +19,16 @@ import {
   scopeReachesPage,
 } from "#shared/listing-parents-rules.ts";
 import type { CheckoutItem, ModifierSpec } from "#shared/payments.ts";
-import {
-  type ModifierTrigger,
-  signedModifierValue,
-} from "#shared/price-modifier.ts";
 import type { Modifier } from "#types";
+import {
+  bookingModifierRows,
+  getActiveModifiers,
+  getModifierGroupListingIdsByModifierId,
+  modifierIdsByAnswerId,
+  modifierListings,
+} from "./db.ts";
+import { type ModifierTrigger, signedModifierValue } from "./price.ts";
+import { modifierUsedQuantities } from "./usage-db.ts";
 
 /** Resolve listing ids covered by each group-scoped modifier. */
 type GroupScopeResolver = (

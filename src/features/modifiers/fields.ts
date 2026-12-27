@@ -3,12 +3,6 @@
  *  and the form values cannot drift from the record's write input. */
 
 import { t } from "#i18n";
-import {
-  CalcKindSchema,
-  ModifierDirectionSchema,
-  ModifierScopeSchema,
-  ModifierTriggerSchema,
-} from "#shared/price-modifier.ts";
 import type { FormField } from "#shared/rest/field-specs.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
@@ -17,6 +11,12 @@ import {
   picklistOptions,
 } from "#templates/fields/picklist-options.ts";
 import { validateWholeNumber } from "#templates/fields/validators.ts";
+import {
+  CalcKindSchema,
+  ModifierDirectionSchema,
+  ModifierScopeSchema,
+  ModifierTriggerSchema,
+} from "./price.ts";
 
 const DECIMAL_VALUE_PATTERN = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
 

@@ -31,10 +31,10 @@ import {
 import { annotateOrderParents } from "#db/attendees/order-parents.ts";
 import { encryptAttendeeFields } from "#db/attendees/pii.ts";
 import { orderActivityStatements } from "#db/contact-tokens.ts";
-import { anyModifierSoldOut } from "#db/modifier-usage.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
+import { anyModifierSoldOut } from "#features/modifiers/usage-db.ts";
 import {
   PENDING_NOTIFICATION,
   type PendingNotificationFlag,

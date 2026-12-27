@@ -11,6 +11,38 @@ import {
 import { groupChoicesPart } from "#db/groups.ts";
 import { listingOptionsPart } from "#db/listings/catalog.ts";
 import {
+  createRecalculateHandlers,
+  createRecalculatePageRenderer,
+  parseEditableAggregateForm,
+  recalculateRoute,
+} from "#features/admin/aggregate-recalculation.ts";
+import { withEntityLoader } from "#features/admin/entity-handlers.ts";
+import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
+import { accountLedgerPart } from "#features/admin/ledger/statements.ts";
+import { makeMoneyAdjustHandler } from "#features/admin/money-adjust.ts";
+import { recordEditPage } from "#features/admin/record-edit-page.ts";
+import {
+  defineAdminRoutes,
+  recordRoutes,
+} from "#features/admin/route-tables.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { t } from "#i18n";
+import { toMinorUnits } from "#shared/currency.ts";
+import type { FormParams } from "#shared/form-data.ts";
+import { matchKey } from "#shared/keys.ts";
+import { recordPages } from "#shared/rest/record-pages.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { exceedsCurrencyPrecision } from "#shared/validation/money.ts";
+import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
+import { getModifierAggregateFields } from "#templates/fields/aggregate.ts";
+import type { AdminSession, Modifier } from "#types";
+import type { ScopeLinks } from "./admin-links.tsx";
+import {
+  adminModifierDeletePage,
+  ModifierEditPanel,
+  modifierPages,
+} from "./admin-templates.tsx";
+import {
   adjustModifierRevenue,
   getModifier,
   getModifierAggregateRecalculation,
@@ -22,52 +54,17 @@ import {
   modifierAnswerOptionsPart,
   modifierGroups,
   modifierListings,
-} from "#db/modifiers.ts";
-import {
-  createRecalculateHandlers,
-  createRecalculatePageRenderer,
-  parseEditableAggregateForm,
-  recalculateRoute,
-} from "#features/admin/aggregate-recalculation.ts";
-import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
-import { accountLedgerPart } from "#features/admin/ledger/statements.ts";
-import {
-  defineAdminRoutes,
-  recordRoutes,
-} from "#features/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
-import { t } from "#i18n";
-import { toMinorUnits } from "#shared/currency.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import { matchKey } from "#shared/keys.ts";
+} from "./db.ts";
+import { getModifierForm, type ModifierFormValues } from "./form.ts";
+import { handleAnswerLinks, handleScopeLinks } from "./links.ts";
 import {
   type CalcKind,
   type ModifierDirection,
   type ModifierScope,
   type ModifierTrigger,
   validateCalcValue,
-} from "#shared/price-modifier.ts";
-import { modifierRecord } from "#shared/records/modifiers.ts";
-import { recordPages } from "#shared/rest/record-pages.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { exceedsCurrencyPrecision } from "#shared/validation/money.ts";
-import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
-import type { ScopeLinks } from "#templates/admin/modifiers/links.tsx";
-import {
-  adminModifierDeletePage,
-  ModifierEditPanel,
-  modifierPages,
-} from "#templates/admin/modifiers/pages.tsx";
-import { getModifierAggregateFields } from "#templates/fields/aggregate.ts";
-import {
-  getModifierForm,
-  type ModifierFormValues,
-} from "#templates/fields/modifier.ts";
-import type { AdminSession, Modifier } from "#types";
-import { withEntityLoader } from "./entity-handlers.ts";
-import { handleAnswerLinks, handleScopeLinks } from "./modifier-links.ts";
-import { makeMoneyAdjustHandler } from "./money-adjust.ts";
-import { recordEditPage } from "./record-edit-page.ts";
+} from "./price.ts";
+import { modifierRecord } from "./record.ts";
 
 /** The choice a select box holds. The form fills it, so it is present. */
 const choice = <Value extends string>(value: string | null): Value =>

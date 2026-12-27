@@ -32,9 +32,9 @@ import {
   TransactionValidationError,
 } from "#db/transaction.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
+import { groupLeavingOrphanedAddOnError } from "#features/modifiers/add-on-reachability.ts";
 import { byId, compact, fieldById, firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { groupLeavingOrphanedAddOnError } from "#shared/add-on-reachability.ts";
 import type { PackageMemberInput } from "#shared/records/group-fields.ts";
 
 /** Rechecks every member after a group becomes a package or hides its members.

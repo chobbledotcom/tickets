@@ -2,6 +2,8 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
+import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
 import {
   adjustModifierRevenue,
   getActiveModifiers,
@@ -10,9 +12,7 @@ import {
   getModifierAggregateRecalculation,
   MODIFIER_AGGREGATE_FIELDS,
   modifierAggregates,
-} from "#db/modifiers.ts";
-import { records } from "#db/record-table.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/modifiers/db.ts";
 import {
   type AggregateRows,
   describeAggregateTriggerCases,

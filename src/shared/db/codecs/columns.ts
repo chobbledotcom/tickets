@@ -33,6 +33,12 @@ import type { ExternalLinkKind } from "#features/external-sources/types.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import type { InvoiceStatus } from "#features/invoices/status.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#features/logistics/agent-fields.ts";
+import type {
+  CalcKind,
+  ModifierDirection,
+  ModifierScope,
+  ModifierTrigger,
+} from "#features/modifiers/price.ts";
 import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
 import { REVIEW_FIELDS } from "#features/reviews/fields.ts";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
@@ -42,12 +48,6 @@ import type {
 } from "#features/subscriptions/plan.ts";
 import { decryptImageFilename } from "#shared/images/broken.ts";
 import type { ItemLinkType } from "#shared/item-links/target.ts";
-import type {
-  CalcKind,
-  ModifierDirection,
-  ModifierScope,
-  ModifierTrigger,
-} from "#shared/price-modifier.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";

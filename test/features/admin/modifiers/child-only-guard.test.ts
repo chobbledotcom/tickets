@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
-import { modifierGroups, modifierListings } from "#db/modifiers.ts";
 import { records } from "#db/record-table.ts";
+import { modifierGroups, modifierListings } from "#features/modifiers/db.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";

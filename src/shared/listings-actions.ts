@@ -32,16 +32,16 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import {
+  deactivationOrphanedAddOnError,
+  listingSaveOrphanedAddOnTx,
+} from "#features/modifiers/add-on-reachability.ts";
+import {
   liveListingProbeStatement,
   liveListingRefusal,
 } from "#features/subscriptions/db.ts";
 import { recurringPlanError } from "#features/subscriptions/listing-rules.ts";
 import { firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import {
-  deactivationOrphanedAddOnError,
-  listingSaveOrphanedAddOnTx,
-} from "#shared/add-on-reachability.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import {
   dayPriceFieldsFromInput,

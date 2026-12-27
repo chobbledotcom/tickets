@@ -29,7 +29,7 @@ mechanisms to copy:
     v.is(ContactFieldSchema, s);
   ```
 
-  See `src/shared/types.ts` (six of these) and `src/shared/price-modifier.ts` (a
+  See `src/shared/types.ts` (six of these) and `src/features/modifiers/price.ts` (a
   whole family). For structured values, compose `v.object` schemas into a
   discriminated union with `v.variant("kind", […])` and a single `v.is` guard —
   `src/shared/bulk-email-targets/types.ts` is the reference.

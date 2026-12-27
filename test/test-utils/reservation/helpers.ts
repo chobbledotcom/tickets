@@ -5,9 +5,9 @@ import { attendeesApi } from "#db/attendees/api.ts";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { bookingRow, pricePaidFromLedger } from "#db/attendees/select.ts";
 import { getDb } from "#db/client.ts";
-import type { ModifierInput } from "#db/modifiers.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import type { ModifierInput } from "#features/modifiers/db.ts";
 import {
   attendeeStatuses,
   requirePublicDefaultStatus,

@@ -8,7 +8,6 @@ import { pageRows, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
 import { imageColumns } from "#db/images.ts";
-import { bookingFieldsPart } from "#db/modifier-resolve.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { listingAttributes } from "#features/attributes/db.ts";
 import {
@@ -16,6 +15,7 @@ import {
   getActiveHolidays,
   type Holiday,
 } from "#features/holidays/db.ts";
+import { bookingFieldsPart } from "#features/modifiers/resolve-db.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { allChildListings } from "./child-listings.ts";
 import { childCapacityInfo } from "./discovery/combined-capacity.ts";

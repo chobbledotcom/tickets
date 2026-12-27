@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
 import { getDb } from "#db/client.ts";
+import { newRecordOf, records } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
+import { sql, sqlCommas, sqlName } from "#db/sql.ts";
 import {
   getAllModifiers,
   type ModifierInput,
   setModifierAnswers,
-} from "#db/modifiers.ts";
-import { newRecordOf, records } from "#db/record-table.ts";
-import { tables } from "#db/select/tables.ts";
-import { sql, sqlCommas, sqlName } from "#db/sql.ts";
+} from "#features/modifiers/db.ts";
 
 /** Insert a modifier through the production table, defaulting to a £5 charge. */
 export const insertModifier = (overrides: Partial<ModifierInput> = {}) =>

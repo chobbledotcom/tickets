@@ -2,9 +2,9 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { TicketListing } from "#booking/model.ts";
-import type { AddOnOption } from "#db/modifier-resolve.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { groupListingAnswerSets } from "#db/questions/attendee-answers/save.ts";
+import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
 import {
   type AnswerInfo,
   listingAnswerMaps,
