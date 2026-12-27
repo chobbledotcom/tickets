@@ -3,18 +3,18 @@
  * reading one category with its child categories and bookable listings.
  */
 
+import { hmacHash } from "#crypto/hashing.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { apiError, apiResponse } from "#features/api/cors.ts";
-import { withSlugLoaded } from "#features/api/helpers.ts";
 import {
   type PublicListing,
   toPublicDiscoveryListings,
 } from "#features/api/public-listing.ts";
+import { loadCatalogFromScope } from "#features/public/group-liveness.ts";
 import { publicGroupListItem } from "#features/public/group-members.ts";
 import { mapById, requiredMapValue } from "#fp";
 import type { Category } from "#types";
-import { getAllCategories, getCategoryBySlug } from "./db.ts";
-import { publicCategoryReads } from "./public-routes.ts";
+import { allCategoriesPart, getAllCategories } from "./db.ts";
 import { categoryChildren, categoryTree } from "./tree.ts";
 
 const CATEGORY_NOT_FOUND = "Category not found";
@@ -65,43 +65,45 @@ const parentSlugOf = (
     ? null
     : requiredMapValue(slugById, parentCategoryId);
 
-const loadPublicCategoryOr404 = async (
-  slug: string,
-): Promise<Category | Response> => {
-  if (!settingsRead.features.categories) {
-    return apiError(CATEGORY_NOT_FOUND, 404);
-  }
-  const category = await getCategoryBySlug(slug);
-  return category === null ? apiError(CATEGORY_NOT_FOUND, 404) : category;
-};
-
-const withPublicCategory = withSlugLoaded<Category>(loadPublicCategoryOr404);
+const withCategories =
+  <Args extends readonly unknown[]>(
+    missing: string,
+    run: (...args: Args) => Promise<Response>,
+  ) =>
+  (...args: Args): Promise<Response> =>
+    settingsRead.features.categories
+      ? run(...args)
+      : Promise.resolve(apiError(missing, 404));
 
 /** GET /api/categories — list all categories in tree order. */
-export const handleListCategories = async (): Promise<Response> => {
-  if (!settingsRead.features.categories) {
-    return apiError(CATEGORIES_NOT_FOUND, 404);
-  }
-  const all = await getAllCategories();
-  const slugById = slugsById(all);
-  const categories: PublicCategorySummary[] = categoryTree(all).map(
-    ({ category, depth }) => ({
-      ...categoryBase(category),
-      depth,
-      parentSlug: parentSlugOf(slugById, category.parentCategoryId),
-    }),
-  );
-  return apiResponse({ categories });
-};
+export const handleListCategories = withCategories(
+  CATEGORIES_NOT_FOUND,
+  async () => {
+    const all = await getAllCategories();
+    const slugById = slugsById(all);
+    const categories: PublicCategorySummary[] = categoryTree(all).map(
+      ({ category, depth }) => ({
+        ...categoryBase(category),
+        depth,
+        parentSlug: parentSlugOf(slugById, category.parentCategoryId),
+      }),
+    );
+    return apiResponse({ categories });
+  },
+);
 
 /** GET /api/categories/:slug — single category detail with child categories
  *  and public listings in stored order. */
-export const handleGetCategory = withPublicCategory(
-  async (_request, category) => {
-    const [allCategories, catalog] = await Promise.all([
-      getAllCategories(),
-      publicCategoryReads(category.id),
-    ]);
+export const handleGetCategory = withCategories(
+  CATEGORY_NOT_FOUND,
+  async (_request: Request, { slug }: { slug: string }) => {
+    const slugIndex = await hmacHash(slug);
+    const catalog = await loadCatalogFromScope(
+      { category: { slugIndex } },
+      allCategoriesPart,
+    );
+    if (catalog === null) return apiError(CATEGORY_NOT_FOUND, 404);
+    const { category, details: allCategories } = catalog;
     const listings = toPublicDiscoveryListings(catalog);
     const detail: PublicCategoryDetail = {
       ...categoryBase(category),

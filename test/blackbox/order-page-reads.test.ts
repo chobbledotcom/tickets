@@ -70,7 +70,7 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
       using visits = countVisits();
       await visits.check("/listings", 3, 3, names);
       await visits.check("/order", 3, 3, names);
-      await visits.check(`/category/${category.slug}`, 4, 4, names);
+      await visits.check(`/category/${category.slug}`, 3, 3, names);
     };
     await checkCards(["Morning show"]);
     await addCard("Afternoon show");

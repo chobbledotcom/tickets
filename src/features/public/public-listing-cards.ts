@@ -5,9 +5,9 @@
  */
 
 import type { GroupCapacityInfo } from "#booking/package-cap.ts";
+import type { BlindIndex } from "#crypto/sealed.ts";
 import type { CapacitySnapshot } from "#db/attendees/capacity/snapshot.ts";
 import { combinePageParts } from "#db/fill-together.ts";
-import { activeListingIdsQuery } from "#db/listing-ids.ts";
 import type { IdFilter } from "#db/select/expression.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
@@ -30,7 +30,7 @@ import {
   type DailyDateFilter,
 } from "#templates/public/listing-cards.tsx";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
-import type { GroupWithMembers, ListingWithCount } from "#types";
+import type { Category, GroupWithMembers, ListingWithCount } from "#types";
 import type { PackageCapacity } from "./child-listings.ts";
 import {
   applyParentSoldOut,
@@ -38,11 +38,10 @@ import {
 } from "./discovery.ts";
 import {
   addCatalogPageImageUrls,
-  loadCatalog,
   loadCatalogFromScope,
   loadGroupCardImages,
 } from "./group-liveness.ts";
-import { type CatalogRows, soldOutPackageIds } from "./group-members.ts";
+import { soldOutPackageIds } from "./group-members.ts";
 import { loadDailyDateAvailability } from "./listing-date-availability.ts";
 import { publicMenu } from "./site-nav.ts";
 
@@ -104,7 +103,7 @@ const requestedDateOf = (request: Request) =>
   parseIsoDateParam(new URL(request.url).searchParams.get(CATALOG_DATE_FIELD));
 
 const catalogDetails = (
-  activeCategoryId: number | undefined,
+  activeCategorySlug: string | undefined,
   listingIds: IdFilter,
 ) =>
   combinePageParts(
@@ -113,7 +112,7 @@ const catalogDetails = (
       holidays: activeHolidaysPart(),
       nav: publicMenu(
         null,
-        activeCategoryId === undefined ? {} : { activeCategoryId },
+        activeCategorySlug === undefined ? {} : { activeCategorySlug },
       ),
     },
     identity,
@@ -125,7 +124,7 @@ const finishCatalogPageCards = async (
   rows: readonly ListingWithCount[],
   catalog: CatalogPageResult,
   intro: string | null,
-  activeCategoryId?: number,
+  inCategoryOrder: boolean,
 ) => {
   const {
     capacity,
@@ -159,28 +158,27 @@ const finishCatalogPageCards = async (
   const packages = sortGroups(packageGroups, holidays).map(
     ({ group }) => group,
   );
-  const entries: CatalogCardItem[] =
-    activeCategoryId === undefined
-      ? sortWithCatalogKeys<CatalogCardItem>([
-          ...regularGroups.map(({ group, members }) => ({
-            item: { group, kind: "group" as const },
-            key: groupSortKey(group, members, holidays),
-          })),
-          ...listings.map((listing) => ({
-            item: { kind: "listing" as const, listing },
-            key: listingSortKey(listing.listing, holidays),
-          })),
-        ])
-      : [
-          ...sortGroups(regularGroups, holidays).map(({ group }) => ({
-            group,
-            kind: "group" as const,
-          })),
-          ...listings.map((listing) => ({
-            kind: "listing" as const,
-            listing,
-          })),
-        ];
+  const entries: CatalogCardItem[] = !inCategoryOrder
+    ? sortWithCatalogKeys<CatalogCardItem>([
+        ...regularGroups.map(({ group, members }) => ({
+          item: { group, kind: "group" as const },
+          key: groupSortKey(group, members, holidays),
+        })),
+        ...listings.map((listing) => ({
+          item: { kind: "listing" as const, listing },
+          key: listingSortKey(listing.listing, holidays),
+        })),
+      ])
+    : [
+        ...sortGroups(regularGroups, holidays).map(({ group }) => ({
+          group,
+          kind: "group" as const,
+        })),
+        ...listings.map((listing) => ({
+          kind: "listing" as const,
+          listing,
+        })),
+      ];
   return {
     attributesByListing,
     childStateOf: childCardState(nonStandaloneChildIds, addOnChildIds),
@@ -200,53 +198,62 @@ const finishCatalogPageCards = async (
   };
 };
 
-/** The listings page and category pages show the same capacity, dates and images. */
-export const loadCatalogPageCards = async (
-  request: Request,
-  catalog: CatalogRows | Promise<CatalogRows>,
-  intro: string | null,
-  activeCategoryId?: number,
-) => {
-  const contents = await catalog;
-  const rows = contents.listings;
-  const requestedDate = requestedDateOf(request);
-  const details = catalogDetails(
-    activeCategoryId,
-    rows.map((row) => row.id),
-  );
-  const result = await loadCatalog(
-    contents,
-    details,
-    "displayed",
-    requestedDate,
-  );
-  return finishCatalogPageCards(
-    request,
-    requestedDate,
-    rows,
-    result,
-    intro,
-    activeCategoryId,
-  );
-};
+type CardsScope =
+  | "all"
+  | {
+      readonly category: {
+        readonly slug: string;
+        readonly slugIndex: BlindIndex;
+      };
+    };
 
-/** The public listings page reads rows, links, and details in one batch. */
-export const loadListingsPageCards = async (
+type LoadedCards = Awaited<ReturnType<typeof finishCatalogPageCards>>;
+
+/** Both /listings and /category/:slug read rows, links, and details in one batch. */
+export async function loadCatalogPageCards(
   request: Request,
+  scope: "all",
   intro: string | null,
-) => {
+): Promise<LoadedCards>;
+export async function loadCatalogPageCards(
+  request: Request,
+  scope: Exclude<CardsScope, "all">,
+): Promise<(LoadedCards & { readonly category: Category }) | null>;
+export async function loadCatalogPageCards(
+  request: Request,
+  scope: CardsScope,
+  intro: string | null = null,
+) {
   const requestedDate = requestedDateOf(request);
-  const result = await loadCatalogFromScope(
-    "all",
-    catalogDetails(undefined, activeListingIdsQuery()),
-    "displayed",
-    requestedDate,
-  );
-  return finishCatalogPageCards(
+  const category = typeof scope === "string" ? null : scope.category;
+  const details = (ids: IdFilter) => catalogDetails(category?.slug, ids);
+  const result =
+    category === null
+      ? {
+          ...(await loadCatalogFromScope(
+            "all",
+            details,
+            "displayed",
+            requestedDate,
+          )),
+          category: null,
+        }
+      : await loadCatalogFromScope(
+          { category: { slugIndex: category.slugIndex } },
+          details,
+          "displayed",
+          requestedDate,
+        );
+  if (result === null) return null;
+  const cards = await finishCatalogPageCards(
     request,
     requestedDate,
     result.listings,
     result,
-    intro,
+    result.category !== null ? result.category.description : intro,
+    result.category !== null,
   );
-};
+  return result.category !== null
+    ? { ...cards, category: result.category }
+    : cards;
+}

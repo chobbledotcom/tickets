@@ -1,5 +1,6 @@
 /** Loads public group members and decides which group booking links work. */
 
+import type { BlindIndex } from "#crypto/sealed.ts";
 import {
   datelessGroupRemainingForGroupMembersPart,
   datelessGroupRemainingForListingsPart,
@@ -7,10 +8,10 @@ import {
   type StockCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
 import { knownPart, type PagePart, readPage } from "#db/fill-together.ts";
-
 import { activeGroupListingIdsQuery, listingGroups } from "#db/groups/table.ts";
 import {
   activeGroupMembersPart,
+  categoryGroupListingsPart,
   getListingsByGroupIds,
   groupPackagePricesPart,
   groups,
@@ -30,12 +31,21 @@ import {
   allListingsPart,
   getListingsWithCountsByIds,
 } from "#db/listings/records.ts";
-import { equal } from "#db/select/expression.ts";
+import { equal, type IdFilter } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { byId, compact, mapNotNullish } from "#fp";
+import {
+  categoryGroupsPart,
+  categoryListingIdsQuery,
+  categoryListingsPart,
+  categoryPackageGroupIds,
+} from "#features/categories/catalog-db.ts";
+import { categoryBySlugIndexPart } from "#features/categories/db.ts";
+import { byId, compact, mapNotNullish, unique } from "#fp";
+import { isPublicListing } from "#shared/listing-visibility.ts";
 import type {
+  Category,
   Group,
   GroupListing,
   GroupWithMembers,
@@ -306,50 +316,147 @@ export const loadCatalog = async <T>(
   return finishCatalog(rows, selection, data, stockFor, date);
 };
 
-/** Public catalog pages read their rows, links, details, and capacity together. */
-export const loadCatalogFromScope = async <T>(
-  scope: PublicScope,
+export type CategoryCatalogScope = {
+  readonly category: { readonly slugIndex: BlindIndex };
+};
+
+export type CatalogScope = PublicScope | CategoryCatalogScope;
+
+type ScopedCatalogOptions = {
+  selectListings?: (listings: ListingWithCount[]) => ListingWithCount[];
+};
+
+type ScopedCatalogRun<T> = {
+  readonly date: string | null;
+  readonly details: (ids: IdFilter) => PagePart<T>;
+  readonly options: ScopedCatalogOptions;
+  readonly stockFor: "displayed" | "order";
+};
+
+const catalogBatchParts = <T>(
+  ids: IdFilter,
+  packageGroups: IdFilter,
   details: PagePart<T>,
-  stockFor: "displayed" | "order" = "displayed",
-  date: string | null = null,
-  options: {
-    selectListings?: (listings: ListingWithCount[]) => ListingWithCount[];
-  } = {},
+) => ({
+  blocked: nonStandaloneChildIdsPart(ids),
+  details,
+  links: listingEdges.bothPart(ids),
+  memberships: listingGroups.idsByKeyPart(ids),
+  pricesByGroup: groupPackagePricesPart(packageGroups),
+  stockRows: linkedGroupCapacityRowsPart(ids),
+});
+
+const finishScopedCatalog = async <T>(
+  rows: CatalogRows,
+  batch: CatalogRead<T> & {
+    readonly links: Parameters<typeof listingEdges.primeBothForKeys>[1];
+    readonly memberships: Parameters<typeof listingGroups.primeForKeys>[1];
+  },
+  primeIds: readonly number[],
+  run: ScopedCatalogRun<T>,
 ) => {
-  const activeIds = activeListingIdsQuery();
-  const batch = await readPage({
-    blocked: nonStandaloneChildIdsPart(activeIds),
-    details,
-    groups: groups.allPart(),
-    links: listingEdges.bothPart(activeIds),
-    listings: allListingsPart(),
-    memberships: listingGroups.idsByKeyPart(activeIds),
-    pricesByGroup: groupPackagePricesPart(visibleGroupQuery("packages")),
-    stockRows: linkedGroupCapacityRowsPart(activeIds),
-  });
-  const activeListings = batch.listings.filter((listing) => listing.active);
-  const activeListingIds = activeListings.map((listing) => listing.id);
-  listingGroups.primeForKeys(activeListingIds, batch.memberships);
-  listingEdges.primeBothForKeys(activeListingIds, batch.links);
-  const rows = catalogRows(batch.listings, visibleGroups(scope, batch.groups));
+  primeListingLinks(primeIds, batch.memberships, batch.links);
   const selection = catalogSelection(rows);
-  const selectedRows = options.selectListings
-    ? { ...rows, listings: options.selectListings(rows.listings) }
+  const selectedRows = run.options.selectListings
+    ? { ...rows, listings: run.options.selectListings(rows.listings) }
     : rows;
   const result = await finishCatalog(
     selectedRows,
     selection,
-    {
-      blocked: batch.blocked,
-      details: batch.details,
-      pricesByGroup: batch.pricesByGroup,
-      stockRows: batch.stockRows,
-    },
-    stockFor,
-    date,
+    batch,
+    run.stockFor,
+    run.date,
   );
   return { ...result, listings: selectedRows.listings };
 };
+
+const loadCategoryCatalog = async <T>(
+  scope: CategoryCatalogScope,
+  run: ScopedCatalogRun<T>,
+) => {
+  const ids = categoryListingIdsQuery(scope.category);
+  const batch = await readPage({
+    ...catalogBatchParts(
+      ids,
+      categoryPackageGroupIds(scope.category),
+      run.details(ids),
+    ),
+    category: categoryBySlugIndexPart(scope.category.slugIndex),
+    groups: categoryGroupsPart(scope.category),
+    listings: categoryListingsPart(scope.category),
+    members: categoryGroupListingsPart(scope.category),
+  });
+  if (batch.category === null) return null;
+  const active = indexGroupMembers(groupIds(batch.groups), batch.members);
+  const groupsWithMembers = withMembers(batch.groups, active);
+  const membersById = byId([...active.values()].flat());
+  const listings = mapNotNullish(
+    (listing: ListingWithCount) => membersById.get(listing.id) ?? listing,
+  )(batch.listings).filter(isPublicListing);
+  const loadedIds = unique([
+    ...batch.members.map(({ member }) => member.id),
+    ...batch.listings.map((listing) => listing.id),
+  ]);
+  const result = await finishScopedCatalog(
+    { groups: groupsWithMembers, listings },
+    batch,
+    loadedIds,
+    run,
+  );
+  return { ...result, category: batch.category };
+};
+
+type ScopedCatalogResult<T> = Awaited<
+  ReturnType<typeof finishScopedCatalog<T>>
+>;
+
+type ScopedLoadArgs<T> = [
+  details: (ids: IdFilter) => PagePart<T>,
+  stockFor?: "displayed" | "order",
+  date?: string | null,
+  options?: ScopedCatalogOptions,
+];
+
+/** Public catalog pages read their rows, links, details, and capacity together. */
+export async function loadCatalogFromScope<T>(
+  scope: PublicScope,
+  ...args: ScopedLoadArgs<T>
+): Promise<ScopedCatalogResult<T>>;
+export async function loadCatalogFromScope<T>(
+  scope: CategoryCatalogScope,
+  ...args: ScopedLoadArgs<T>
+): Promise<(ScopedCatalogResult<T> & { readonly category: Category }) | null>;
+export async function loadCatalogFromScope<T>(
+  scope: CatalogScope,
+  details: (ids: IdFilter) => PagePart<T>,
+  stockFor: "displayed" | "order" = "displayed",
+  date: string | null = null,
+  options: ScopedCatalogOptions = {},
+) {
+  const run: ScopedCatalogRun<T> = { date, details, options, stockFor };
+  if (typeof scope !== "string") {
+    return loadCategoryCatalog(scope, run);
+  }
+  const activeIds = activeListingIdsQuery();
+  const batch = await readPage({
+    ...catalogBatchParts(
+      activeIds,
+      visibleGroupQuery("packages"),
+      details(activeIds),
+    ),
+    groups: groups.allPart(),
+    listings: allListingsPart(),
+  });
+  const activeListingIds = batch.listings
+    .filter((listing) => listing.active)
+    .map((listing) => listing.id);
+  return finishScopedCatalog(
+    catalogRows(batch.listings, visibleGroups(scope, batch.groups)),
+    batch,
+    activeListingIds,
+    run,
+  );
+}
 
 /** An explicit link can point at a hidden group. Keep the caller's order. */
 export const bookableGroups = async (candidates: readonly Group[]) => {
