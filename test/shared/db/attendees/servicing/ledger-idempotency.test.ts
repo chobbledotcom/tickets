@@ -5,15 +5,15 @@ import { FakeTime } from "@std/testing/time";
 import { BUSINESS_COST } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { eventGroup, legReference } from "#accounting/refs.ts";
-import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
+import { sql } from "#db/sql.ts";
+import { getServicingCosts } from "#features/servicing/cost-legs.ts";
 import {
   COST_REPLAY_MISMATCH,
   CostReplayMismatchError,
   type RecordServiceCostInput,
   ServiceCostInputError,
   type ServiceCostReceipt,
-} from "#db/attendees/service-cost-rules.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/servicing/cost-rules.ts";
 import { makeCounter } from "#shared/counter.ts";
 import {
   expectFlashSuccess,

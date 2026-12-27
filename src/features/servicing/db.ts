@@ -15,36 +15,6 @@ import {
   type AttendeeRowFor,
   attendeeBatchStatement,
 } from "#db/attendees/select.ts";
-import {
-  assertPositiveCostAmount,
-  type CostEditResult,
-  planServiceCost,
-  type RecordServiceCostInput,
-  type ServiceCostReceipt,
-} from "#db/attendees/service-cost-rules.ts";
-import {
-  postServiceCostAdjustment,
-  postServiceCostRecord,
-} from "#db/attendees/service-cost-store.ts";
-import {
-  ServicingInputError,
-  ServicingNotFoundError,
-} from "#db/attendees/servicing-errors.ts";
-import {
-  assertServicingInput,
-  bookingFromRow,
-  buildDuplicateServicingInput,
-  desiredLines,
-  formatServicingCapacityError,
-  holdsSignatureFromRows,
-  normalizedCreateInput,
-  resolvedServiceDate,
-  SERVICING_NOT_FOUND,
-  StaleServicingEditError,
-  servicingPii,
-  servicingRevisionGuardSql,
-  servicingStateRevision,
-} from "#db/attendees/servicing-rules.ts";
 import { projectPageRows, projectPart, readPart } from "#db/fill-together.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
@@ -60,6 +30,33 @@ import { update } from "#db/write.ts";
 import { sumOf } from "#fp";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { ListingType } from "#types";
+import {
+  assertPositiveCostAmount,
+  type CostEditResult,
+  planServiceCost,
+  type RecordServiceCostInput,
+  type ServiceCostReceipt,
+} from "./cost-rules.ts";
+import {
+  postServiceCostAdjustment,
+  postServiceCostRecord,
+} from "./cost-store.ts";
+import { ServicingInputError, ServicingNotFoundError } from "./errors.ts";
+import {
+  assertServicingInput,
+  bookingFromRow,
+  buildDuplicateServicingInput,
+  desiredLines,
+  formatServicingCapacityError,
+  holdsSignatureFromRows,
+  normalizedCreateInput,
+  resolvedServiceDate,
+  SERVICING_NOT_FOUND,
+  StaleServicingEditError,
+  servicingPii,
+  servicingRevisionGuardSql,
+  servicingStateRevision,
+} from "./rules.ts";
 
 /** Answer chosen for a service event custom question (questionId is derived). */
 export type ServicingQuestionAnswer = {

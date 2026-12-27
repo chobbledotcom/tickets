@@ -2,8 +2,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { parentAndChildFitGroup } from "#booking/model.ts";
-import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { sql } from "#db/sql.ts";
+import { servicingStateRevision } from "#features/servicing/rules.ts";
 import { withModelDb } from "#scripts/verify-models/fixtures/db.ts";
 import { sharedGroupCapacity } from "#shared/group-capacity.ts";
 import { requireValue } from "#shared/required-value.ts";

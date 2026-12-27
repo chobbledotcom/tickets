@@ -1,15 +1,15 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
-import type { ServicingEvent } from "#db/attendees/servicing.ts";
+import { getDb } from "#db/client.ts";
+import { sql } from "#db/sql.ts";
+import type { ServicingEvent } from "#features/servicing/db.ts";
 import {
   bookingFromRow,
   desiredLines,
   StaleServicingEditError,
   servicingStateRevision,
-} from "#db/attendees/servicing-rules.ts";
-import { getDb } from "#db/client.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/servicing/rules.ts";
 import { makeCounter } from "#shared/counter.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { serviceCostDecision } from "#db/attendees/service-cost-machine-spec.ts";
-import { planServiceCostAdjustment } from "#db/attendees/service-cost-rules.ts";
+import { serviceCostDecision } from "#features/servicing/cost-machine-spec.ts";
+import { planServiceCostAdjustment } from "#features/servicing/cost-rules.ts";
 
 /** Each pair gives the answer to a fresh form and to an old form. */
 const edits = [

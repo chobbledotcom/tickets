@@ -2,20 +2,6 @@
 
 import { BUSINESS_COST } from "#accounting/accounts.ts";
 import type { ListingBooking } from "#db/attendee-types.ts";
-import type {
-  ServicingEvent,
-  ServicingEventInput,
-} from "#db/attendees/servicing.ts";
-import { ServicingInputError } from "#db/attendees/servicing-errors.ts";
-import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
-import {
-  invalidServiceDays,
-  SERVICING_FIELDS,
-  SERVICING_REVISION_FIELD,
-  serviceTimings,
-  singleQuantity,
-  submittedQuantities,
-} from "#features/admin/servicing/draft.ts";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import {
@@ -30,14 +16,25 @@ import type { Field } from "#shared/forms/field.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
-  SERVICE_DATE_ERRORS,
-  serviceDateProblem,
-} from "#shared/servicing-hold-preview.ts";
-import {
   parseNonNegativeInt,
   parsePositiveInt,
 } from "#shared/validation/number.ts";
 import type { ListingType } from "#types";
+import type { ServicingEvent, ServicingEventInput } from "./db.ts";
+import {
+  invalidServiceDays,
+  SERVICING_FIELDS,
+  SERVICING_REVISION_FIELD,
+  serviceTimings,
+  singleQuantity,
+  submittedQuantities,
+} from "./draft.ts";
+import { ServicingInputError } from "./errors.ts";
+import {
+  SERVICE_DATE_ERRORS,
+  serviceDateProblem,
+} from "./hold-preview-state.ts";
+import { servicingStateRevision } from "./rules.ts";
 
 export const servicingDetailsForm = defineFieldsForm(
   () =>

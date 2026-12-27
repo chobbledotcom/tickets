@@ -15,7 +15,7 @@
  * Production API surface these helpers delegate to (`createServicingEvent`,
  * `deleteServicingEvent`, `updateServicingEvent`, `duplicateServicingEvent`,
  * `getServicingEvent`, `recordServiceCost`, `editServiceCost`, and
- * `costAccount`) — defined by `src/shared/db/attendees/servicing.ts` and
+ * `costAccount`) — defined by `src/features/servicing/db.ts` and
  * `src/shared/accounting/*`; see each test file's header for the contract.
  */
 
@@ -40,18 +40,18 @@ import type { Attendee, Listing, ListingWithCount } from "#types";
 
 // ─── Production API re-exports (see contract above) ────────────────────────
 
-import * as servicingDb from "#db/attendees/servicing.ts";
-import { buildDuplicateServicingInput } from "#db/attendees/servicing-rules.ts";
 import { sql, sqlName } from "#db/sql.ts";
+import * as servicingDb from "#features/servicing/db.ts";
+import { buildDuplicateServicingInput } from "#features/servicing/rules.ts";
 
 export type {
   ServicingEvent,
   ServicingEventInput,
-} from "#db/attendees/servicing.ts";
+} from "#features/servicing/db.ts";
 export {
   editServiceCost,
   recordServiceCost,
-} from "#db/attendees/servicing.ts";
+} from "#features/servicing/db.ts";
 export { buildDuplicateServicingInput };
 
 export const createServicingEvent = (

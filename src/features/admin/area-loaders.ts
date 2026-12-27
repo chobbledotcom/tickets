@@ -310,7 +310,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["schema-atlas", "settings"],
   ),
   servicing: area(
-    () => import("#features/admin/servicing.tsx"),
+    () => import("#features/servicing/admin-routes.tsx"),
     ["listings-table", "logistics", "servicing", "validation"],
   ),
   sessions: area(() => import("#features/admin/sessions.ts"), ["users"]),

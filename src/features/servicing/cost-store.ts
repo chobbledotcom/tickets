@@ -8,7 +8,20 @@ import { postTransfersTx } from "#accounting/store.ts";
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
-import { loadCostAmounts } from "#db/attendees/service-cost-legs.ts";
+import {
+  insertedRowId,
+  resultRows,
+  type TxScope,
+  withTransaction,
+} from "#db/client.ts";
+import { valued } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
+import { sql } from "#db/sql.ts";
+import { insertInto } from "#db/write.ts";
+import type { TransferInput } from "#shared/ledger/types.ts";
+import { nowIso } from "#shared/now.ts";
+import { loadCostAmounts } from "./cost-legs.ts";
 import {
   COST_REPLAY_MISMATCH,
   type CostEditResult,
@@ -24,22 +37,9 @@ import {
   type StoredCostReplay,
   serviceCostAccount,
   serviceCostReplayReceipt,
-} from "#db/attendees/service-cost-rules.ts";
-import { ServicingNotFoundError } from "#db/attendees/servicing-errors.ts";
-import { SERVICING_NOT_FOUND } from "#db/attendees/servicing-rules.ts";
-import {
-  insertedRowId,
-  resultRows,
-  type TxScope,
-  withTransaction,
-} from "#db/client.ts";
-import { valued } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
-import { insertInto } from "#db/write.ts";
-import type { TransferInput } from "#shared/ledger/types.ts";
-import { nowIso } from "#shared/now.ts";
+} from "./cost-rules.ts";
+import { ServicingNotFoundError } from "./errors.ts";
+import { SERVICING_NOT_FOUND } from "./rules.ts";
 
 /** A released hold and a deleted job need different replies. */
 const assertCostTargetTx = async (

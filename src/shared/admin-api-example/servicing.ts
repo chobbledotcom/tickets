@@ -1,5 +1,5 @@
 import type * as v from "valibot";
-import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
+import { servicingStateRevision } from "#features/servicing/rules.ts";
 import {
   ADMIN_API_RESOURCES,
   adminApiIdParam,

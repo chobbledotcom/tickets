@@ -4,7 +4,7 @@ import {
   parseCostTarget,
   parseServicingForm,
   servicingDetailsForm,
-} from "#features/admin/servicing/form-model.ts";
+} from "#features/servicing/form-model.ts";
 import { FormParams } from "#shared/form-data.ts";
 
 describe("service event form", () => {

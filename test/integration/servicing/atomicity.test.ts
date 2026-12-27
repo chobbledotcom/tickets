@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { getDb, queryOne } from "#db/client.ts";
 import { getAttendeeTextAnswers } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
+import { servicingStateRevision } from "#features/servicing/rules.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

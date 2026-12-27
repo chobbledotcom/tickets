@@ -10,10 +10,10 @@ import {
 import { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
 import { bookingGuardIndex } from "#db/attendees/create-batch.ts";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
-import { desiredLines } from "#db/attendees/servicing-rules.ts";
 import { executeBatch, getDb, queryAll } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
+import { desiredLines } from "#features/servicing/rules.ts";
 import { mapSequential } from "#fp";
 import {
   MODEL_TIME,

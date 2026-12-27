@@ -15,8 +15,7 @@ import {
   planServiceCost,
   planServiceCostAdjustment,
   ServiceCostInputError,
-} from "#db/attendees/service-cost-rules.ts";
-import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
+} from "#features/servicing/cost-rules.ts";
 import {
   costAmountAriaLabel,
   costEditFeedback,
@@ -28,16 +27,17 @@ import {
   formatCurrentHoldsSummary,
   restoreServicingDraft,
   servicingCostRowId,
-} from "#features/admin/servicing/draft.ts";
-import { parseBookingDays } from "#shared/booking-timing.ts";
-import { FormParams } from "#shared/form-data.ts";
+} from "#features/servicing/draft.ts";
 import {
   formatHoldPreview,
   HOLD_PREVIEW_ATTR,
   type HoldPreviewCopy,
   holdPreviewDataset,
   serviceDateProblem,
-} from "#shared/servicing-hold-preview.ts";
+} from "#features/servicing/hold-preview-state.ts";
+import { servicingStateRevision } from "#features/servicing/rules.ts";
+import { parseBookingDays } from "#shared/booking-timing.ts";
+import { FormParams } from "#shared/form-data.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 describe("servicing draft restoration and account schema", () => {

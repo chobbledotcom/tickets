@@ -1,8 +1,3 @@
-import type { RecordServiceCostInput } from "#db/attendees/service-cost-rules.ts";
-import {
-  recordServiceCost,
-  type ServicingEvent,
-} from "#db/attendees/servicing.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { fieldById } from "#fp";
 import { normalizeDatetime } from "#shared/dates.ts";
@@ -14,6 +9,8 @@ import {
 import { DEMO_SERVICING_NAMES } from "#shared/demo/samples.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { nowIso } from "#shared/now.ts";
+import type { RecordServiceCostInput } from "./cost-rules.ts";
+import { recordServiceCost, type ServicingEvent } from "./db.ts";
 import { parseServicingForm, validateServicingDraft } from "./form-model.ts";
 
 const listingTypesById = async () =>

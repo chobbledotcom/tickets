@@ -10,8 +10,8 @@ import {
   type RemovedLineAnswers,
   removedLineAnswersFor,
 } from "#db/attendees/atomic-update.ts";
-import { desiredLinesFromExisting } from "#db/attendees/servicing-rules.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
+import { desiredLinesFromExisting } from "#features/servicing/rules.ts";
 import {
   type AttendeeLineInput,
   UpdateAttendeeBodySchema,

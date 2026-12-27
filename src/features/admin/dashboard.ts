@@ -9,7 +9,6 @@ import { globalActivityReads, logActivity } from "#db/activity-log.ts";
 import { pendingNotificationsPart } from "#db/attendees/notification-flags.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { newestAttendeesPart } from "#db/attendees/queries.ts";
-import { upcomingServicingPart } from "#db/attendees/servicing.ts";
 import { getActiveListingStats } from "#db/attendees/stats.ts";
 import { knownPart, readPage } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
@@ -47,6 +46,7 @@ import {
   formPolicyAt,
   pageGuardRun,
 } from "#features/route-gates.ts";
+import { upcomingServicingPart } from "#features/servicing/db.ts";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import { adminLandingPath } from "#shared/admin-pages.ts";

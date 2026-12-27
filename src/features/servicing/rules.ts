@@ -18,11 +18,6 @@ import {
 } from "#db/attendees/booking-slot.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
-import type {
-  ServicingEvent,
-  ServicingEventInput,
-} from "#db/attendees/servicing.ts";
-import { ServicingInputError } from "#db/attendees/servicing-errors.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { requiredMapValue } from "#fp";
 import { attendeeFailureFormatter } from "#shared/attendee-failures.ts";
@@ -32,6 +27,8 @@ import { requireValue } from "#shared/required-value.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { clampDurationDays, type ListingType } from "#types";
+import type { ServicingEvent, ServicingEventInput } from "./db.ts";
+import { ServicingInputError } from "./errors.ts";
 
 const NAME_REQUIRED = "name is required";
 const INVALID_BOOKINGS = "servicing event must hold at least one capacity slot";

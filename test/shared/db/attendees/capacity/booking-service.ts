@@ -4,26 +4,26 @@ import { generateKeyPair } from "#crypto/hybrid.ts";
 import { generateDataKey, wrapKeyWithToken } from "#crypto/keys.ts";
 import { applyAttendeeAtomicEdit } from "#db/attendees/atomic-update.ts";
 import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
-import {
-  deleteServicingEvent,
-  getServicingEvent,
-  type ServicingEvent,
-  updateServicingEvent,
-} from "#db/attendees/servicing.ts";
-import {
-  ServicingInputError,
-  ServicingNotFoundError,
-} from "#db/attendees/servicing-errors.ts";
-import {
-  StaleServicingEditError,
-  servicingPii,
-  servicingStateRevision,
-} from "#db/attendees/servicing-rules.ts";
 import { execute, executeBatch, getDb, queryOne, setDb } from "#db/client.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { writesRows } from "#db/sql-text.ts";
 import type { StatementClient } from "#db/statement-client.ts";
+import {
+  deleteServicingEvent,
+  getServicingEvent,
+  type ServicingEvent,
+  updateServicingEvent,
+} from "#features/servicing/db.ts";
+import {
+  ServicingInputError,
+  ServicingNotFoundError,
+} from "#features/servicing/errors.ts";
+import {
+  StaleServicingEditError,
+  servicingPii,
+  servicingStateRevision,
+} from "#features/servicing/rules.ts";
 import { once } from "#fp";
 import {
   installPublicKey,

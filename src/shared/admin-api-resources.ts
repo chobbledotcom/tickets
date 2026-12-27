@@ -29,6 +29,7 @@ import {
   ReviewRowSchema,
   UpdateReviewBodySchema,
 } from "#features/reviews/api-schema.ts";
+import { servicingApiResources } from "#features/servicing/body.ts";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
 import {
   CreateAttendeeBodySchema,
@@ -50,7 +51,6 @@ import {
   QuestionRowSchema,
   questionApi,
 } from "#shared/admin-api-questions.ts";
-import { servicingApiResources } from "#shared/admin-api-servicing.ts";
 import { settingsApiResource } from "#shared/admin-api-settings.ts";
 import { sitePagesApiResource } from "#shared/admin-api-site-pages.ts";
 import { stockApiResources } from "#shared/admin-api-stock.ts";
