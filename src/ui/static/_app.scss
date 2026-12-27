@@ -82,6 +82,10 @@ output.success {
   }
 }
 
+.error[role="alert"]:focus {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .error[role="alert"] {
     animation: error-alert-in 0.9s ease-out;

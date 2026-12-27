@@ -74,7 +74,7 @@
     outline-offset var(--motion-fast) var(--motion-ease);
 }
 
-:where(a, button, summary, input, select, textarea, [tabindex]):where(
+:where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):where(
     :focus-visible
   ) {
   @include focus-ring;
@@ -221,6 +221,7 @@
   /* Notices settle into place; invalid controls give a short shake. */
   :where(
       .success[role="alert"],
+      .warning[role="alert"],
       .info[role="alert"],
       [role="status"]:not(:empty)
     ) {
@@ -232,11 +233,10 @@
   }
 
   /* Keyboard focus rings tighten onto the focused control. */
-  :where(a, button, summary, input, select, textarea, [tabindex]):where(
+  :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):where(
       :focus-visible
     ):where(
       :not(
-          .error[role="alert"],
           [aria-invalid="true"],
           :user-invalid,
           [data-theme="dark"] button[type="submit"],
