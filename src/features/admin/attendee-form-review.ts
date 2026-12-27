@@ -20,6 +20,7 @@ import {
   type AttendeeFormLine,
   desiredLineFor,
   isRetainedLine,
+  type LineFault,
   type ParsedAttendeeForm,
 } from "#routes/admin/attendee-form-model.ts";
 import {
@@ -295,10 +296,10 @@ const matchSubmittedLine = (
 const withSubmittedQty = (
   freshLine: AttendeeFormLine,
   sub: AttendeeFormLine,
-  error: string | null,
+  fault: LineFault | null,
 ): AttendeeFormLine => ({
   ...freshLine,
-  error,
+  fault,
   noQuantity: sub.noQuantity,
   quantity: sub.quantity,
 });
@@ -346,10 +347,12 @@ const mergeConflictLine = (
     !reviewed || !isRetainedLine(sub) || sub.quantity !== reviewed.quantity;
   if (!proposedQty && !(changedDates && reviewed.startAt !== null))
     return freshLine;
-  const error = conflictMessage(freshLine, sub);
+  const message = conflictMessage(freshLine, sub);
+  const fault: LineFault | null =
+    message === null ? null : { code: "conflict", message };
   return proposedQty
-    ? withSubmittedQty(freshLine, sub, error)
-    : { ...freshLine, error };
+    ? withSubmittedQty(freshLine, sub, fault)
+    : { ...freshLine, fault };
 };
 
 /** Rebuild the Edit form after a concurrent change. Refreshes live hidden

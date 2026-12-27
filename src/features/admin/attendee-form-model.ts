@@ -50,6 +50,12 @@ export const ATTENDEE_FORM_ID = "attendee-form";
 // Domain types
 // ---------------------------------------------------------------------------
 
+export type LineFault =
+  | { readonly code: "price_invalid" }
+  | { readonly code: "price_without_quantity" }
+  | { readonly code: "qty_max"; readonly max: number }
+  | { readonly code: "conflict"; readonly message: string };
+
 /** One row of the listing editor, and its quantity. The row is one booking
  * PATH of a listing: its own standalone row, one package's row, or an
  * existing folded-child row. */
@@ -83,8 +89,7 @@ export type AttendeeFormLine = {
   key: string;
   /** Absent on a fresh form or a direct post. Null means an incomplete review. */
   reviewed?: BookingSnapshot | null | undefined;
-  /** Line-level validation error (set by validateParsedForm). */
-  error: string | null;
+  fault: LineFault | null;
 };
 
 /** A form line whose listing resolved (booked or no-quantity sentinel). */
