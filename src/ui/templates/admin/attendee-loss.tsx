@@ -46,11 +46,11 @@ const OrderRow = ({ order }: { readonly order: LossOrderView }) => (
     <a href={adminPath("attendeeStock", { attendeeId: order.attendeeId })}>
       {order.attendeeName}
     </a>
-    {` — ${order.listingName} ×${order.quantity} (`}
+    {`: ${order.listingName} ×${order.quantity} (`}
     <BookingDateRange fallback={t("stock.booking.no_date")} period={order} />
     {")"}
     {order.status === "checked_out"
-      ? ` — ${t("stock.item_status.checked_out")}`
+      ? ` · ${t("stock.item_status.checked_out")}`
       : ""}
   </li>
 );
@@ -139,7 +139,7 @@ export const lossReview = (
             {preview.affectedHolds.map((h) => (
               <li>
                 <a href={holdsHref}>{h.heldFor}</a>
-                {` — ×${h.quantity} (`}
+                {`: ×${h.quantity} (`}
                 <DateRange firstDay={h.firstDay} lastDay={h.lastDay} />
                 {")"}
               </li>

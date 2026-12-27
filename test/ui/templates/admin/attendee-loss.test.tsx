@@ -59,6 +59,28 @@ describe("lossReview", () => {
               quantity: 1,
             },
           ],
+          affectedOrders: [
+            {
+              attendeeId: 2,
+              attendeeName: "Eve Active",
+              date: "",
+              endAt: "2027-01-02T00:00:00.000Z",
+              listingName: "Cable Hire",
+              quantity: 1,
+              startAt: "2026-12-27T00:00:00.000Z",
+              status: "checked_out",
+            },
+            {
+              attendeeId: 3,
+              attendeeName: "Carol Future",
+              date: "",
+              endAt: "2027-01-01T00:00:00.000Z",
+              listingName: "Cable Hire",
+              quantity: 2,
+              startAt: "2026-12-30T00:00:00.000Z",
+              status: "reserved",
+            },
+          ],
           affectedRanges: [
             {
               afterShortage: 1,
@@ -112,9 +134,16 @@ describe("lossReview", () => {
     expect(html).toContain("2 needed, 1 left (short by 1)");
     expect(html).toContain("3 needed, 1 left (short by 2, up from 1)");
     expect(html).toContain(
-      '<a href="/admin/stock/items/7#holds">Private choir</a>',
+      '<a href="/admin/stock/items/7#holds">Private choir</a>: ×1 (',
     );
     expect(html).toContain("16-20 Dec 26");
+    expect(html).toContain(
+      '<a href="/admin/attendees/3/stock">Carol Future</a>: Cable Hire ×2 (<span title="Wednesday 30th of December 2026 to Thursday 31st of December 2026">30-31 Dec 26</span>)',
+    );
+    expect(html).toContain(
+      '<a href="/admin/attendees/2/stock">Eve Active</a>: Cable Hire ×1 (<span title="Sunday 27th of December 2026 to Friday 1st of January 2027">27 Dec 26 - 1 Jan 27</span>) · Checked out',
+    );
+    expect(html).not.toContain(" — ");
     expect(html).toContain("#alert-triangle");
     expect(html).not.toContain("Hold #");
     expect(html).not.toContain("Booking #");
