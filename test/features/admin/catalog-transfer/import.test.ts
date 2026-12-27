@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { getListingsByGroupId } from "#db/groups.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
-import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
+import { importCatalog } from "#features/catalog-transfer/import.ts";
 import { t } from "#i18n";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

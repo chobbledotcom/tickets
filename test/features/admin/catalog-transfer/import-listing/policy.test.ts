@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getAllListings } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
-import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
+import { importCatalog } from "#features/catalog-transfer/import.ts";
 import { t } from "#i18n";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";

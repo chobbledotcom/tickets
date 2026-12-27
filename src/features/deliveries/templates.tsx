@@ -7,7 +7,7 @@
  * It lists drop-offs and collections for the user's assigned logistics agents,
  * with addresses, map links, phone numbers, and logistics times. Each leg can
  * be toggled done. Heading and body come from the owner's Liquid templates in
- * `deliveries/run-sheet.tsx`.
+ * `run-sheet.tsx`.
  */
 
 import { t } from "#i18n";
@@ -17,9 +17,9 @@ import {
   flashProps,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
-import type { RunSheetDay } from "#templates/admin/deliveries/run-sheet.tsx";
 import { DatePicker, type DatePickerDate } from "#templates/date-picker.tsx";
 import type { AdminSession } from "#types";
+import type { RunSheetDay } from "./run-sheet.tsx";
 
 /** The date-picker context shown to staff so they can open any delivery date.
  * `selected` is the currently opened date (null = today's default view). */

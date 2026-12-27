@@ -3,7 +3,7 @@
  * against the real transfer schema. The import/export JSON is one shared format,
  * so parsing each documented example with CatalogTransferSchema proves the guide
  * shows a shape the importer would actually accept. If the format changes, this
- * test fails and forces src/shared/catalog-transfer-example.ts (and the guide) to
+ * test fails and forces src/features/catalog-transfer/example.ts (and the guide) to
  * be updated — a single source of truth, not a hand-maintained second copy.
  */
 
@@ -11,7 +11,6 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { CatalogTransferSchema } from "#shared/catalog-transfer/schema.ts";
 import {
   CATALOG_BUNDLE_EXAMPLE,
   CATALOG_BUNDLE_EXAMPLE_JSON,
@@ -19,7 +18,8 @@ import {
   CATALOG_GROUP_EXAMPLE_JSON,
   CATALOG_LISTING_EXAMPLE,
   CATALOG_LISTING_EXAMPLE_JSON,
-} from "#shared/catalog-transfer-example.ts";
+} from "#features/catalog-transfer/example.ts";
+import { CatalogTransferSchema } from "#features/catalog-transfer/schema.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("catalog transfer example", () => {

@@ -3,18 +3,18 @@
  * Admin guide — Import & Export (catalog transfer) section.
  *
  * The JSON examples are the schema-derived constants from
- * `#shared/catalog-transfer-example.ts`. They match the shape the real
+ * `#features/catalog-transfer/example.ts`. They match the shape the real
  * exporter produces and the real importer accepts, so the guide never drifts
  * from the format. Import and export share one format, so one pair of examples
  * documents both directions.
  */
 
-import { t } from "#i18n";
 import {
   CATALOG_BUNDLE_EXAMPLE_JSON,
   CATALOG_GROUP_EXAMPLE_JSON,
   CATALOG_LISTING_EXAMPLE_JSON,
-} from "#shared/catalog-transfer-example.ts";
+} from "#features/catalog-transfer/example.ts";
+import { t } from "#i18n";
 import { sectionHeading } from "./anchors.ts";
 import { custom, ExampleCode, type GuideSection } from "./components.tsx";
 

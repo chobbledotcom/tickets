@@ -1,7 +1,7 @@
 # Known-equivalent mutants — see README.txt in this directory.
 
-src/features/admin/catalog-transfer/bundle.ts::idAt~0f3p3n9  Inserted id missing → "" audited:1pyhghi # Each plan adds one INSERT. A successful batch returns one result per statement in order. insertedRowId returns a positive id or throws before idAt. Each slice has its plan's length, and each index comes from that plan's map.
-src/features/admin/catalog-transfer/bundle.ts::writeBundle.slugAt~0o6narl  Bundle slug missing → "" audited:1pyhghi # freshSlugs returns a dense array of listingCount + groupCount entries or throws. Listing indices cover the first listingCount entries. Group indices start at listingCount and end before the array length. Neither lookup can miss.
+src/features/catalog-transfer/bundle.ts::idAt~0f3p3n9  Inserted id missing → "" audited:1ihddh3 # Each plan adds one INSERT. A successful batch returns one result per statement in order. insertedRowId returns a positive id or throws before idAt. Each slice has its plan's length, and each index comes from that plan's map.
+src/features/catalog-transfer/bundle.ts::writeBundle.slugAt~0o6narl  Bundle slug missing → "" audited:1ihddh3 # freshSlugs returns a dense array of listingCount + groupCount entries or throws. Listing indices cover the first listingCount entries. Group indices start at listingCount and end before the array length. Neither lookup can miss.
 
 src/features/admin/entity-pages.ts::defineEntityPage.renderPage~0r9wwy4  ?? → || audited:1xr80xw # titleNav is undefined or a Promise from its declared type; every Promise is truthy, and both operators send undefined to null
 src/features/auth.ts::recordPageGuardFor~01c7xvj  ?? → || audited:0szx1ok # audience is undefined or a readonly AdminLevel array; every array is truthy, and both operators send undefined to the route audience
@@ -41,7 +41,7 @@ src/features/public/ticket-form.ts::ticketFormErrorResponse.url~0i79mbu  ?? → 
 # always false (m[0] is the whole match), each `? 0 :` fallback feeds a `> bound`
 # guard it can never trip, and the month/day range checks are redundant with the
 # UTC round-trip.
-src/shared/catalog-transfer/schema.ts::ListingDataSchema~0mwju9v  ?? → || audited:084b5xi # durationDays is validated to be at least 1, so `?? 1` and `|| 1` pick the same value
+src/features/catalog-transfer/schema.ts::ListingDataSchema~0mwju9v  ?? → || audited:1omynok # durationDays is validated to be at least 1, so `?? 1` and `|| 1` pick the same value
 
 # middleware.ts: buildCspHeader provider fallback.
 src/features/middleware.ts::buildCspHeader.provider~130hma6 ??→|| audited:00jsdaf # payment.provider is PaymentProviderType|null; every non-null member is a non-empty provider word, so ?? and || agree

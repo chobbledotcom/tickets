@@ -1,10 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { RunSheetDay } from "#templates/admin/deliveries/run-sheet.tsx";
+import type { RunSheetDay } from "#features/deliveries/run-sheet.tsx";
 import {
   agentDeliveriesPage,
   type DeliveriesDateNav,
-} from "#templates/admin/deliveries.tsx";
+} from "#features/deliveries/templates.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
