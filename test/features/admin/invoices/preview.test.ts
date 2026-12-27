@@ -7,9 +7,9 @@ import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import { INVOICE_BODY_TEMPLATE } from "#features/invoices/defaults.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { INVOICE_BODY_TEMPLATE } from "#templates/invoice/defaults.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
 import {
   createOwing,

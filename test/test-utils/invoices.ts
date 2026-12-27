@@ -1,6 +1,9 @@
 import { deleteAttendee } from "#db/attendees/delete.ts";
-import { createInvoiceOrNull, invoiceCustomerPart } from "#db/invoices.ts";
 import { records } from "#db/record-table.ts";
+import {
+  createInvoiceOrNull,
+  invoiceCustomerPart,
+} from "#features/invoices/db.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";

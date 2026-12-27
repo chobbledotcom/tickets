@@ -8,16 +8,6 @@ import {
 } from "#db/attendees/balance.ts";
 import { attendeeNames, openStoredContact } from "#db/attendees/queries.ts";
 import { readPart } from "#db/fill-together.ts";
-import {
-  cancelInvoice,
-  createInvoiceOrNull,
-  getAdminInvoiceOrNull,
-  getInvoices,
-  type InvoiceRow,
-  type InvoiceSnapshot,
-  invoiceCustomerPart,
-  nextInvoiceNumber,
-} from "#db/invoices.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
@@ -43,14 +33,6 @@ import { adminPath } from "#shared/admin-surface.ts";
 import { getActiveEmailConfig } from "#shared/email.ts";
 import { sendEmailOk } from "#shared/email-ok.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import {
-  buildInvoiceBodyData,
-  type InvoiceBodyData,
-  renderInvoiceBody,
-  renderInvoiceText,
-} from "#shared/invoices/body.ts";
-import { openInvoiceBody } from "#shared/invoices/seal.ts";
-import { invoiceShareUrl } from "#shared/invoices/share.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { nowIso } from "#shared/now.ts";
@@ -65,9 +47,27 @@ import {
   adminInvoicePage,
   adminInvoicePreviewPage,
   adminInvoicesPage,
-} from "#templates/admin/invoices.tsx";
-import { getInvoiceForm } from "#templates/fields/invoice.ts";
-import { INVOICE_BODY_TEMPLATE } from "#templates/invoice/defaults.ts";
+} from "./admin-templates.tsx";
+import {
+  buildInvoiceBodyData,
+  type InvoiceBodyData,
+  renderInvoiceBody,
+  renderInvoiceText,
+} from "./body.ts";
+import {
+  cancelInvoice,
+  createInvoiceOrNull,
+  getAdminInvoiceOrNull,
+  getInvoices,
+  type InvoiceRow,
+  type InvoiceSnapshot,
+  invoiceCustomerPart,
+  nextInvoiceNumber,
+} from "./db.ts";
+import { INVOICE_BODY_TEMPLATE } from "./defaults.ts";
+import { getInvoiceForm } from "./form.ts";
+import { openInvoiceBody } from "./seal.ts";
+import { invoiceShareUrl } from "./share.ts";
 
 /** Send one invoice email, returning false when no provider is configured or
  *  the provider refused it. The invoice itself is already stored. */

@@ -1,12 +1,12 @@
 // effects: pure
 /** The public invoice page a share link opens. */
 
-import type { InvoiceRow } from "#db/invoices.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { INVOICE_STATUS_LABEL_KEYS } from "#shared/invoices/status.ts";
 import { PayBalanceForm } from "#templates/public/balance.tsx";
 import { prosePage } from "#templates/public/prose-page.tsx";
+import type { InvoiceRow } from "./db.ts";
+import { INVOICE_STATUS_LABEL_KEYS } from "./status.ts";
 
 /** Render the frozen invoice body, its live status, and a pay form while the
  *  invoice is new and the attendee still owes money. The body holds the page's

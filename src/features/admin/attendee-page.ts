@@ -55,6 +55,10 @@ import {
 import { panelTab } from "#features/admin/entity-write-tab.ts";
 import { refundReferenceProblemMessage } from "#features/admin/refunds/readiness-problem.ts";
 import type { AuthSession } from "#features/auth.ts";
+import {
+  canCreateInvoice,
+  invoiceCreatePath,
+} from "#features/invoices/attendee-link.ts";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
@@ -69,10 +73,6 @@ import { AttendeeOverviewRecordSheet } from "#templates/admin/attendee-overview.
 import { attendeeSummaryRows } from "#templates/admin/attendee-page.tsx";
 import type { PaymentRefreshControl } from "#templates/admin/attendees.tsx";
 import { isOwnerRole } from "#types";
-import {
-  canCreateInvoice,
-  invoiceCreatePath,
-} from "./attendee-invoice-link.ts";
 import { attendeeNoteFeature } from "./attendee-notes.ts";
 
 type ActionCustomer = CustomerMoneyRecord & {

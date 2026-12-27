@@ -208,7 +208,7 @@ export const PREFIXES_A_L = {
   // shared pay button, and reads the site currency for the amount it charges.
   invoice: {
     handler: routeFromModule(
-      () => import("#features/public/invoice.ts"),
+      () => import("#features/invoices/public-routes.ts"),
       "routeInvoice",
     ),
     messageGroups: publicMessageGroups("invoices", "payment"),

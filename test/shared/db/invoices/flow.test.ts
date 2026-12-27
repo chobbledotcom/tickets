@@ -2,14 +2,14 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { attendeeOwedSubquery } from "#accounting/projection-sql.ts";
 import { execute } from "#db/client.ts";
+import { records } from "#db/record-table.ts";
 import {
   cancelInvoice,
   createInvoiceOrNull,
   type InvoiceRow,
   markOpenInvoicesPaidStatement,
-} from "#db/invoices.ts";
-import { records } from "#db/record-table.ts";
-import { INVOICE_STATUSES } from "#shared/invoices/status.ts";
+} from "#features/invoices/db.ts";
+import { INVOICE_STATUSES } from "#features/invoices/status.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { invoiceInput, storeInvoice } from "#test-utils/invoices.ts";

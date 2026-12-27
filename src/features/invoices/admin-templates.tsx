@@ -1,17 +1,12 @@
 // effects: pure
 /** Admin invoice pages: the list, the create form, and one invoice. */
 
-import type { InvoiceRow, InvoiceSummary } from "#db/invoices.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { datetimeDayLabel } from "#shared/date-labels.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import {
-  INVOICE_STATUS_LABEL_KEYS,
-  type InvoiceStatus,
-} from "#shared/invoices/status.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -27,7 +22,9 @@ import {
   labelColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
-import { getInvoiceForm } from "#templates/fields/invoice.ts";
+import type { InvoiceRow, InvoiceSummary } from "./db.ts";
+import { getInvoiceForm } from "./form.ts";
+import { INVOICE_STATUS_LABEL_KEYS, type InvoiceStatus } from "./status.ts";
 
 type InvoiceListRow = {
   attendeeName: string;

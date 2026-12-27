@@ -6,7 +6,7 @@ import { datetimeDayLabel } from "#shared/date-labels.ts";
 import type { LineItem } from "#shared/line-item.ts";
 import { plainLiquidEngine } from "#shared/liquid-engine.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
-import { INVOICE_BODY_TEMPLATE } from "#templates/invoice/defaults.ts";
+import { INVOICE_BODY_TEMPLATE } from "./defaults.ts";
 
 /**
  * @unread-fields dynamic-read: renderInvoiceText reads invoice body fields by
