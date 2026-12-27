@@ -9,13 +9,13 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getDb, queryAll } from "#db/client.ts";
 import { appendImageToItem, getImagesForItem } from "#db/images.ts";
+import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
 import {
   deleteNewsPostWithImages,
   hasNewsPosts,
   newsLinkRows,
-} from "#db/news-posts.ts";
-import { records } from "#db/record-table.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/news/db.ts";
 import { BROKEN_IMAGE_FILENAME } from "#shared/images/broken.ts";
 import { insertBrokenImage, makeImage } from "#test-utils/admin-images.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";

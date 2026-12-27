@@ -7,23 +7,23 @@
 
 import { records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { NEWS_FIELDS } from "#shared/records/content-fields.ts";
-import { newsRecord } from "#shared/records/news.ts";
-import { formInput } from "#shared/rest/field-reads.ts";
-import { recordPages } from "#shared/rest/record-pages.ts";
-import {
-  adminNewsDeletePage,
-  getNewsListPage,
-  newsNewPage,
-} from "#templates/admin/news.tsx";
 import {
   contentPagePaths,
   contentRecordRoutes,
   contentSlugInput,
-} from "./content-save.ts";
-import { getNewsPostEditForm, getNewsPostForm } from "./news-form.ts";
-import { newsPage } from "./news-page.ts";
+} from "#features/admin/content-save.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { NEWS_FIELDS } from "#shared/records/content-fields.ts";
+import { formInput } from "#shared/rest/field-reads.ts";
+import { recordPages } from "#shared/rest/record-pages.ts";
+import { newsPage } from "./admin-page.ts";
+import {
+  adminNewsDeletePage,
+  getNewsListPage,
+  newsNewPage,
+} from "./admin-templates.tsx";
+import { getNewsPostEditForm, getNewsPostForm } from "./form.ts";
+import { newsRecord } from "./record.ts";
 
 const pages = recordPages(newsRecord, {
   ...contentPagePaths(newsRecord),

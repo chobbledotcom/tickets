@@ -11,12 +11,12 @@ import {
 } from "#db/fill-together.ts";
 import { groupChoicesPart } from "#db/groups.ts";
 import { listingLinkPart } from "#db/listings/catalog.ts";
-import { newsLinkRows } from "#db/news-posts.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { pageLinkRows } from "#db/site-pages.ts";
 import { stockItemLinkRows } from "#db/stock/items.ts";
 import { stockLocationLinkPart } from "#db/stock/locations.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
+import { newsLinkRows } from "#features/news/db.ts";
 import { mapNotNullish } from "#fp";
 import { itemLinkKindRefusal } from "#shared/images/library.ts";
 import { sortListings } from "#shared/sort-listings.ts";

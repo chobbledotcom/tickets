@@ -1,17 +1,12 @@
 /**
  * Admin templates for Site → News: newest-first list, create form, Edit-tab
  * panel, and delete confirmation. The edit page is the shared tabbed entity
- * page (Edit / Images / Actions) built in `#features/admin/news-page.ts`. This
+ * page (Edit / Images / Actions) built in `#features/news/admin-page.ts`. This
  * file only supplies the Edit tab's form.
  */
 
-import {
-  getNewsPostEditForm,
-  getNewsPostForm,
-} from "#features/admin/news-form.ts";
 import { t } from "#i18n";
 import { formatDatetimeShort } from "#shared/dates.ts";
-import { newsRecord } from "#shared/records/news.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { rowDeleteLink } from "#templates/admin/delete-link.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
@@ -23,6 +18,8 @@ import { sitePageTextForm } from "#templates/admin/site.tsx";
 import { contentEntityEditPanel } from "#templates/admin/site-content.tsx";
 import { WritableLink } from "#templates/admin/writable-only.tsx";
 import type { NewsPost, NewsPostSummary } from "#types";
+import { getNewsPostEditForm, getNewsPostForm } from "./form.ts";
+import { newsRecord } from "./record.ts";
 
 const LIST = "/admin/site/news";
 const DeleteLink = rowDeleteLink(LIST);

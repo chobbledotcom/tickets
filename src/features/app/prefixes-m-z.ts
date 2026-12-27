@@ -46,7 +46,10 @@ export const PREFIXES_M_Z = {
   // published-date display reads the country for its timezone.
   [PUBLIC_PAGES.news.prefix]: {
     ...publicSiteGetRoute(
-      routeFromModule(() => import("#features/public/news.ts"), "routeNews"),
+      routeFromModule(
+        () => import("#features/news/public-routes.ts"),
+        "routeNews",
+      ),
     ),
     messageGroups: publicMessageGroups("news", "public-site"),
     settings: [

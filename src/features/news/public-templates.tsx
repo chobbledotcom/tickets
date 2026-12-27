@@ -6,14 +6,14 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatDateLongLabel } from "#shared/date-labels.ts";
 import { renderPageMarkdown } from "#shared/markdown.ts";
 import { CARD_GRID_CLASS, cardInner } from "#templates/components/card.tsx";
-import type { NewsPost, NewsPostCard } from "#types";
-import { seoContentPage } from "./content-page.tsx";
+import { seoContentPage } from "#templates/public/content-page.tsx";
 import {
   PublicImageGallery,
   type PublicNavProps,
   publicIntroPage,
   renderListingImage,
-} from "./shared.tsx";
+} from "#templates/public/shared.tsx";
+import type { NewsPost, NewsPostCard } from "#types";
 
 /** One post on the /news list: the shared Card wrapped in a link. */
 const newsCard = (post: NewsPostCard): string =>

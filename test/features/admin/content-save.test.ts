@@ -4,7 +4,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { contentPagePaths, saveContent } from "#features/admin/content-save.ts";
-import { newsRecord } from "#shared/records/news.ts";
+import { newsRecord } from "#features/news/record.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
@@ -54,7 +54,7 @@ describeWithEnv("content save", { db: true, storage: "cdn" }, () => {
 
   it("binds the record routes and the image writes", async () => {
     await expectAreaRoutes(
-      () => import("#features/admin/news.ts"),
+      () => import("#features/news/admin-routes.ts"),
       [
         "GET /admin/site/news",
         "GET /admin/site/news/:id",
