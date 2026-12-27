@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { CategoryRowSchema } from "#shared/records/category-body.ts";
+import { CategoryRowSchema } from "#features/categories/body.ts";
 import { type Api, expectJson } from "#test/blackbox/api.ts";
 import { addTicket } from "#test/blackbox/categories/support.ts";
 import { inProcess } from "#test/blackbox/driver.ts";

@@ -7,11 +7,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { CategoryRowSchema } from "#features/categories/body.ts";
 import { compact, partition } from "#fp";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
 import { StockItemRowSchema } from "#shared/admin-api-stock.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
-import { CategoryRowSchema } from "#shared/records/category-body.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { fieldOfKey } from "#shared/rest/field-specs.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";

@@ -3,12 +3,6 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { categoryBySlugIndexPart } from "#db/categories.ts";
-import {
-  type CategoryScope,
-  categoryGroupsPart,
-  categoryListingsPart,
-} from "#db/category-catalog.ts";
 import {
   combinePageParts,
   knownPart,
@@ -17,17 +11,23 @@ import {
 } from "#db/fill-together.ts";
 import { categoryGroupListingsPart, indexGroupMembers } from "#db/groups.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { loadCatalog } from "#features/public/group-liveness.ts";
+import { withMembers } from "#features/public/group-members.ts";
+import { loadCatalogPageCards } from "#features/public/public-listing-cards.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
 import { defineRoutes, type TypedRouteHandler } from "#features/router.ts";
 import { byId, mapNotNullish } from "#fp";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
-import { categoryPage } from "#templates/public/category-page.tsx";
 import type { ListingWithCount } from "#types";
-import { loadCatalog } from "./group-liveness.ts";
-import { withMembers } from "./group-members.ts";
-import { loadCatalogPageCards } from "./public-listing-cards.ts";
+import {
+  type CategoryScope,
+  categoryGroupsPart,
+  categoryListingsPart,
+} from "./catalog-db.ts";
+import { categoryBySlugIndexPart } from "./db.ts";
+import { categoryPage } from "./public-templates.tsx";
 
 const categoryCandidatesPart = (scope: CategoryScope) =>
   combinePageParts(

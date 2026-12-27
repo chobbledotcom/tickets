@@ -4,7 +4,6 @@ import { listingMoneyTotalsForIdQueryPart } from "#accounting/listing-money-tota
 import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { categoryGroupLinks } from "#db/categories.ts";
 import {
   combinePageParts,
   knownPart,
@@ -27,6 +26,7 @@ import { groupListingsPart } from "#db/groups.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type PageCtx, panelWithBanner } from "#features/admin/entity-pages.ts";
+import { categoryGroupLinks } from "#features/categories/db.ts";
 import { packageShareable } from "#features/public/group-liveness.ts";
 import { buyerSeesMember } from "#features/public/group-members.ts";
 import { getEffectiveDomain } from "#shared/config.ts";

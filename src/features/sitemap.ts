@@ -10,12 +10,12 @@
  *  request's settings load, so the handler reads its own keys, exactly like
  *  /robots.txt. */
 
-import { categoryLinksPart } from "#db/categories.ts";
 import { cachedPart, combinePageParts, knownPart } from "#db/fill-together.ts";
 import { sitemapListingsPart } from "#db/listings/catalog.ts";
 import { isMissingSettingsTableError } from "#db/migrations/errors.ts";
 import { settings } from "#db/settings.ts";
 import { publicPageSlugsPart } from "#db/site-pages.ts";
+import { categoryLinksPart } from "#features/categories/db.ts";
 import { newsPostSlugsPart } from "#features/news/db.ts";
 import { loadGroupDirectory } from "#features/public/group-liveness.ts";
 import {

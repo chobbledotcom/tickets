@@ -4,6 +4,7 @@
  * updates the description, parent, and listing links. It preserves sibling order.
  */
 
+import type { AdminApiCategory } from "#features/categories/body.ts";
 import {
   identity,
   mapBy,
@@ -23,7 +24,6 @@ import {
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import type { AdminApiCategory } from "#shared/records/category-body.ts";
 
 type EnsuredCategory = {
   id: number;

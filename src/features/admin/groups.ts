@@ -6,7 +6,6 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { getAdminCategories } from "#db/categories.ts";
 import { generateUniqueGroupSlug, getGroupById } from "#db/groups.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
@@ -19,6 +18,7 @@ import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
+import { getAdminCategories } from "#features/categories/db.ts";
 import { t } from "#i18n";
 import {
   applyDemoOverrides,

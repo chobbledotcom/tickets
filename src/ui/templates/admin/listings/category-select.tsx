@@ -1,8 +1,8 @@
 // effects: pure
 /** The category checkboxes on the listing form. */
 
+import { categoryLabel, categoryTree } from "#features/categories/tree.ts";
 import { t } from "#i18n";
-import { categoryLabel, categoryTree } from "#shared/category-tree.ts";
 import {
   CheckboxFieldset,
   IdCheckboxLabel,

@@ -4,16 +4,16 @@
  */
 
 import * as v from "valibot";
-import type {
-  PublicCategoryDetail,
-  PublicCategorySummary,
-} from "#features/api/categories.ts";
 import type { PublicListing } from "#features/api/public-listing.ts";
 import {
   LISTING_BOOKING_FIELDS,
   PACKAGE_BOOKING_FIELDS,
   PackageChildrenSchema,
 } from "#features/api/request-schemas.ts";
+import type {
+  PublicCategoryDetail,
+  PublicCategorySummary,
+} from "#features/categories/public-api.ts";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import {
   API_AVAILABILITY_EXAMPLE_JSON,

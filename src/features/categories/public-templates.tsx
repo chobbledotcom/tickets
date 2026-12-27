@@ -2,10 +2,16 @@
 /** One public category page: its description above its listing cards. */
 
 import type { ListingAttributesById } from "#features/attributes/db.ts";
+import {
+  type CatalogCardItem,
+  homepagePage,
+} from "#templates/public/homepage.tsx";
+import type {
+  ChildCardState,
+  DailyDateFilter,
+} from "#templates/public/listing-cards.tsx";
+import type { PublicNavProps } from "#templates/public/shared.tsx";
 import type { Category, Group, ItemImageColumns } from "#types";
-import { type CatalogCardItem, homepagePage } from "./homepage.tsx";
-import type { ChildCardState, DailyDateFilter } from "./listing-cards.tsx";
-import type { PublicNavProps } from "./shared.tsx";
 
 export const categoryPage = ({
   attributesByListing,

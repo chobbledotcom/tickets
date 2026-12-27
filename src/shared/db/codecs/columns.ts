@@ -28,6 +28,7 @@ import {
 import type { DeclaredRow, TableName } from "#db/select/tables.ts";
 import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
 import type { AttributeScope } from "#features/attributes/target.ts";
+import { CATEGORY_FIELDS } from "#features/categories/fields.ts";
 import type { ExternalLinkKind } from "#features/external-sources/types.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import type { InvoiceStatus } from "#features/invoices/status.ts";
@@ -47,7 +48,6 @@ import type {
   ModifierScope,
   ModifierTrigger,
 } from "#shared/price-modifier.ts";
-import { CATEGORY_FIELDS } from "#shared/records/category-fields.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";

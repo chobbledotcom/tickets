@@ -109,7 +109,7 @@ export const PREFIXES_A_L = {
   [PUBLIC_PAGES.category.prefix]: {
     ...publicSiteGetRoute(
       routerFromModule(
-        () => import("#features/public/category.ts"),
+        () => import("#features/categories/public-routes.ts"),
         ({ categoryRoutes }) => categoryRoutes,
       ),
     ),

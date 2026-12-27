@@ -6,11 +6,6 @@ import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import {
-  type CategoryTreeRow,
-  categoriesByParent,
-  categoryLabel,
-} from "#shared/category-tree.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -33,8 +28,13 @@ import {
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import { categoryForms } from "#templates/fields/category.ts";
 import type { AdminSession, Category, LinkableItem, NamedRecord } from "#types";
+import { categoryForms } from "./form.ts";
+import {
+  type CategoryTreeRow,
+  categoriesByParent,
+  categoryLabel,
+} from "./tree.ts";
 
 /** One parent option the page offers, already filtered to legal parents. */
 export type CategoryParentOption = Pick<Category, "id" | "name"> & {

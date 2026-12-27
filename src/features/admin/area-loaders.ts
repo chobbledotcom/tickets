@@ -146,7 +146,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["catalog-transfer", "groups", "listings-table", "validation"],
   ),
   categories: area(
-    () => import("#features/admin/categories.ts"),
+    () => import("#features/categories/admin-routes.ts"),
     ["categories", "entity-pages", "listings-table", "validation"],
   ),
   contactHistory: area(

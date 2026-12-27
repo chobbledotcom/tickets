@@ -3,17 +3,17 @@
  *  Named records derive their delete confirmation from `example.name`. */
 
 import type {
+  AdminApiCategory,
+  CreateCategoryBody,
+  UpdateCategoryBody,
+} from "#features/categories/body.ts";
+import type {
   ADMIN_API_RESOURCES,
   AdminApiAttendeeStatus,
   AdminApiCreateAttendeeStatusBody,
   AdminApiHoliday,
 } from "#shared/admin-api-resources.ts";
 import type { SnakeCased } from "#shared/column-names.ts";
-import type {
-  AdminApiCategory,
-  CreateCategoryBody,
-  UpdateCategoryBody,
-} from "#shared/records/category-body.ts";
 import type {
   CreateGroupBody,
   UpdateGroupBody,

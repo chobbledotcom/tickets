@@ -12,6 +12,7 @@
 
 import * as v from "valibot";
 import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
+import { CategoryRowSchema, categoryApi } from "#features/categories/body.ts";
 import {
   CreateExternalLinkBodySchema,
   EXTERNAL_SOURCE_CUSTOM_ROUTES,
@@ -55,10 +56,6 @@ import { sitePagesApiResource } from "#shared/admin-api-site-pages.ts";
 import { stockApiResources } from "#shared/admin-api-stock.ts";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
-import {
-  CategoryRowSchema,
-  categoryApi,
-} from "#shared/records/category-body.ts";
 import { groupApi } from "#shared/records/group-body.ts";
 import {
   CreateListingBodySchema,

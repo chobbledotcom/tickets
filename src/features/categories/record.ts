@@ -3,19 +3,9 @@
  * and its admin surface.
  */
 
-import {
-  type CategoryFailure,
-  categoryWrites,
-  deleteCategory,
-  getAdminCategories,
-} from "#db/categories.ts";
 import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import {
-  CATEGORY_FIELDS,
-  type CategoryInput,
-} from "#shared/records/category-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
@@ -25,6 +15,13 @@ import {
 } from "#shared/rest/record-command.ts";
 import { validateSlug } from "#shared/slug.ts";
 import type { Category } from "#types";
+import {
+  type CategoryFailure,
+  categoryWrites,
+  deleteCategory,
+  getAdminCategories,
+} from "./db.ts";
+import { CATEGORY_FIELDS, type CategoryInput } from "./fields.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const CATEGORY_ERROR_KEYS: Record<CategoryFailure, string> = {
