@@ -21,7 +21,10 @@
  *   deno task backup --out dump.zip  # write a local .zip instead
  */
 
-import { createAndUploadBackup, createBackupZip } from "#db/backup.ts";
+import {
+  createAndUploadBackup,
+  createBackupZip,
+} from "#features/backups/db.ts";
 
 const outIndex = Deno.args.indexOf("--out");
 

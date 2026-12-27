@@ -100,7 +100,9 @@ describeWithEnv(
       const { id } = await createServicingHold({ listing: { name: "L" } });
       // Take a backup, drop the kind column from the live DB (simulating a
       // pre-migration restore source), restore, and re-apply the migration.
-      const { createBackupZip, restoreFromZip } = await import("#db/backup.ts");
+      const { createBackupZip, restoreFromZip } = await import(
+        "#features/backups/db.ts"
+      );
       const zip = await createBackupZip();
       // The restore path itself runs the migration markers; the kind column
       // must survive (either the schema has it, or the migration re-adds it).

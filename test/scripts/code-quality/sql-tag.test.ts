@@ -211,7 +211,7 @@ describe("ways around the tag", () => {
   it("lets backup restore name the dump boundary", () => {
     expect(
       findSqlTagViolations(
-        "shared/db/backup.ts",
+        "features/backups/db.ts",
         "const s = sqlFromDump(text);",
       ),
     ).toEqual([]);

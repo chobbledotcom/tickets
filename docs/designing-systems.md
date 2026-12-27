@@ -369,7 +369,7 @@ reads, batches vs interactive transactions). Beyond those, copy these shapes:
 - **One-round-trip patterns.** `UPDATE … RETURNING` in
   `src/shared/db/record-table.ts`, `queryBatch`/`executeBatchWithResults` in
   `src/shared/db/client.ts`, and keyset pagination for unbounded reads
-  (`src/shared/db/backup.ts` with `BACKUP_PAGE_SIZE`).
+  (`src/features/backups/db.ts` with `BACKUP_PAGE_SIZE`).
 
 ## Decrypt only what you need
 

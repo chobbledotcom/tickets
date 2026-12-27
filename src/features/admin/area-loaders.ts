@@ -111,7 +111,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["login", "users", "validation"],
   ),
   backup: area(
-    () => import("#features/admin/settings/backups.ts"),
+    () => import("#features/backups/admin-routes.ts"),
     ["backup", "validation"],
   ),
   bookingOptions: area(() => import("#features/admin/booking-options.ts")),

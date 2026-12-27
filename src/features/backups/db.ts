@@ -12,23 +12,6 @@
 
 import { zip } from "@std/collections/zip";
 import * as v from "valibot";
-import {
-  BackupSequencesSchema,
-  hasValidManifestSequences,
-  restoreSequences,
-} from "#db/backup-sequences.ts";
-import {
-  BACKUP_TABLE_NAMES,
-  backupDumpDatabaseCalls,
-  countSchemaTableRows,
-  createBackup,
-  type DatabaseBackup,
-} from "#db/backup-snapshot.ts";
-import {
-  backupKey,
-  backupTimestamp,
-  pruneOldBackups,
-} from "#db/backup-storage.ts";
 import { execute, executeBatch } from "#db/client.ts";
 import {
   LEGACY_LISTING_ATTRIBUTE_LINKS,
@@ -68,6 +51,19 @@ import { getSubrequestRemaining } from "#shared/subrequest-budget.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import { unzipSync, zipSync } from "#shared/zip.ts";
+import {
+  BackupSequencesSchema,
+  hasValidManifestSequences,
+  restoreSequences,
+} from "./sequences.ts";
+import {
+  BACKUP_TABLE_NAMES,
+  backupDumpDatabaseCalls,
+  countSchemaTableRows,
+  createBackup,
+  type DatabaseBackup,
+} from "./snapshot.ts";
+import { backupKey, backupTimestamp, pruneOldBackups } from "./storage.ts";
 
 /** Thrown by restoreFromSql when a step fails after resetDatabase() runs.
  *  Callers distinguish this post-reset failure (DB wiped) from a pre-reset

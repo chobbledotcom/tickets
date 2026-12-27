@@ -7,16 +7,16 @@ import {
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { getDb, setDb, withReadSnapshot } from "#db/client.ts";
+import { initDb, SCHEMA_TABLE_NAMES } from "#db/migrations.ts";
+import { sql } from "#db/sql.ts";
 import {
   backupDumpDatabaseCalls,
   countSchemaTableRows,
   createBackup,
   exportTable,
   snapshotReader,
-} from "#db/backup-snapshot.ts";
-import { getDb, setDb, withReadSnapshot } from "#db/client.ts";
-import { initDb, SCHEMA_TABLE_NAMES } from "#db/migrations.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/backups/snapshot.ts";
 import { getEnv } from "#shared/env.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

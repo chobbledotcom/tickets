@@ -11,7 +11,7 @@ import {
   isRemoteDatabase,
   parseBackupTime,
   pruneOldBackups,
-} from "#db/backup-storage.ts";
+} from "#features/backups/storage.ts";
 import { listFiles, uploadRaw } from "#shared/storage.ts";
 import { setDeleteOverride } from "#shared/test-overrides.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
