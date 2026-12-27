@@ -8,8 +8,8 @@ import { describe, it } from "@std/testing/bdd";
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { fieldCodecs } from "#db/codecs/fields.ts";
+import { STATUS_FIELDS } from "#features/statuses/fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const listing = fieldCodecs("listings", LISTING_FIELDS);

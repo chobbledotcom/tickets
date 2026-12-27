@@ -3,15 +3,15 @@
  *  status, external source, and answers against live records. */
 
 import type * as v from "valibot";
-import {
-  attendeeStatuses,
-  publicDefaultStatusOf,
-} from "#db/attendee-statuses.ts";
 import type { ListingBooking } from "#db/attendee-types.ts";
 import { hasDuplicateBookingSlot } from "#db/attendees/booking-slot.ts";
 import { annotateOrderParents } from "#db/attendees/order-parents.ts";
 import { getListingsById } from "#db/listings/records.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
+import {
+  attendeeStatuses,
+  publicDefaultStatusOf,
+} from "#features/statuses/db.ts";
 import {
   type AttendeeLineInput,
   CreateAttendeeBodySchema,

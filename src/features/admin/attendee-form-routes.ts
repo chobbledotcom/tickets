@@ -7,7 +7,6 @@
  * the next GET.
  */
 
-import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import {
   existingByKeyMap,
   existingListingIds,
@@ -63,6 +62,7 @@ import { applyFlash } from "#features/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
 import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
+import { attendeeStatuses } from "#features/statuses/db.ts";
 import { getSearchParam } from "#features/url.ts";
 import { fieldById, identity, mapById } from "#fp";
 import { t } from "#i18n";

@@ -29,10 +29,10 @@ import { deleteFrom, update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
-import type { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import type { STATUS_FIELDS } from "./fields.ts";
 
 /** Name of the status seeded on first run so there is always at least one. */
 export const DEFAULT_ATTENDEE_STATUS_NAME = "Confirmed";

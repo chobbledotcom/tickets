@@ -2,7 +2,6 @@
  * Previous bookings for the attendee Overview and Contact History panels.
  */
 
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import {
   type AttendeeBookingRows,
   getAttendeeBookingRowsByTokens,
@@ -13,6 +12,7 @@ import {
   type AttendeeContactHashes,
   presentContactHashes,
 } from "#features/admin/contact-records.ts";
+import type { AttendeeStatus } from "#features/statuses/db.ts";
 import { mapNotNullish, unique } from "#fp";
 import type { PreviousBooking } from "#templates/admin/attendee-page.tsx";
 

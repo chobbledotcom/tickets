@@ -1,15 +1,15 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
-import { t } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
+import type { AttendeeStatus } from "#features/statuses/db.ts";
 import {
   AttendeeStatusEditPanel,
   retireStatusDeletePage,
   type StatusRetire,
   statusPages,
-} from "#templates/admin/settings/statuses.tsx";
+} from "#features/statuses/templates.tsx";
+import { t } from "#i18n";
+import { FormParams } from "#shared/form-data.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

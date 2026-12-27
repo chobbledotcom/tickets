@@ -8,8 +8,8 @@
  * stays the single source of truth.
  */
 
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import type { OrderSummary } from "#db/attendees/balance.ts";
+import type { AttendeeStatus } from "#features/statuses/db.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";

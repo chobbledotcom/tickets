@@ -11,7 +11,6 @@
  * against.
  */
 
-import { requirePublicStatusId } from "#db/attendee-statuses.ts";
 import {
   prepareSessionFailure,
   releaseReservation,
@@ -38,6 +37,7 @@ import {
   storeClaimedPlaceholder,
 } from "#features/api/payment-processing/store-refund.ts";
 import { paymentErrorResponse } from "#features/payment-response.ts";
+import { requirePublicStatusId } from "#features/statuses/db.ts";
 import { t } from "#i18n";
 import { placeholderRefund } from "#payment/placeholder-refund.ts";
 import { taggedPaymentReference } from "#payment/provider-reference.ts";

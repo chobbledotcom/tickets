@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { stub } from "@std/testing/mock";
-import { requirePublicStatusId } from "#db/attendee-statuses.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { reserveSession } from "#db/processed-payments.ts";
 import {
@@ -8,6 +7,7 @@ import {
   specForFailure,
   storeRefundedBooking,
 } from "#features/api/payment-processing/store-refund.ts";
+import { requirePublicStatusId } from "#features/statuses/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { bookingIntent, trustedPayment } from "./index/helpers.ts";
 

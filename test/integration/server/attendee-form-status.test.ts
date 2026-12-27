@@ -2,7 +2,6 @@ import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
-import { requirePaidDefaultStatus } from "#db/attendee-statuses.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import {
@@ -11,6 +10,7 @@ import {
   saveContactRecord,
 } from "#db/contact-preferences.ts";
 import { records } from "#db/record-table.ts";
+import { requirePaidDefaultStatus } from "#features/statuses/db.ts";
 import { expectOmitsAll } from "#test-utils/assertions/omissions.ts";
 import {
   expectHtmlResponse,

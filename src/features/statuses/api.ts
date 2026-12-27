@@ -4,12 +4,12 @@
  * declares the owner-only audience.
  */
 
-import type { AttendeeStatusWriteInput } from "#db/attendee-statuses.ts";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
-import { statusRecord } from "#shared/records/statuses.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import type { AttendeeStatusWriteInput } from "./db.ts";
+import { STATUS_FIELDS } from "./fields.ts";
+import { statusRecord } from "./record.ts";
 
 /** The refusal for an amount on a write whose status is not a reservation.
  *  The form stores an amount only beside the reservation flag. A body that

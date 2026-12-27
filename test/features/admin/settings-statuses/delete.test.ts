@@ -9,13 +9,13 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { execute } from "#db/client.ts";
+import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import {
   attendeeStatuses,
   attendeeStatusWrites,
-} from "#db/attendee-statuses.ts";
-import { execute } from "#db/client.ts";
-import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
-import { statusRecord } from "#shared/records/statuses.ts";
+} from "#features/statuses/db.ts";
+import { statusRecord } from "#features/statuses/record.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

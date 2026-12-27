@@ -7,7 +7,6 @@ import {
   bookingActivityStatements,
   sealBookedActivities,
 } from "#db/activity-log.ts";
-import { requirePublicStatusId } from "#db/attendee-statuses.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import type { BatchTail } from "#db/attendees/create-batch.ts";
@@ -19,6 +18,7 @@ import {
   prepareAttendeeAnswerSave,
   withLineAnswers,
 } from "#db/questions/attendee-answers/save.ts";
+import { requirePublicStatusId } from "#features/statuses/db.ts";
 import { requiredMapValue } from "#fp";
 import { refusedOrderItem } from "#shared/attendee-failures.ts";
 import {
