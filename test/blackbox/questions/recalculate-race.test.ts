@@ -14,7 +14,8 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
 import { wrapDbClient } from "#test-utils/record-queries.ts";
 
-const removeBeforeRecount = async <T>(
+const removeBeforeStatement = async <T>(
+  sql: string,
   remove: () => Promise<void>,
   request: () => Promise<T>,
 ): Promise<T> => {
@@ -22,9 +23,7 @@ const removeBeforeRecount = async <T>(
   const restore = wrapDbClient({
     batch: () => {},
     execute: (statement) => {
-      if (!statement.sql.includes("FROM attendee_answers AS attendee_answer")) {
-        return null;
-      }
+      if (!statement.sql.includes(sql)) return null;
       restore();
       return (async () => {
         await remove();
@@ -39,11 +38,16 @@ const removeBeforeRecount = async <T>(
   }
 };
 
-describeWithEnv("blackbox > answer recalculation races", { db: true }, () => {
-  for (const [action, form] of [
-    ["opens the recount", null],
-    ["submits without a choice", {}],
-    ["submits the reset", { recalculateFields: "timesSelected" }],
+describeWithEnv("blackbox > answer edit races", { db: true }, () => {
+  for (const [action, page, form] of [
+    ["opens the recount", "recalculate", null],
+    ["submits without a choice", "recalculate", {}],
+    [
+      "submits the reset",
+      "recalculate",
+      { recalculateFields: "timesSelected" },
+    ],
+    ["saves an edit", "edit", { text: "XL", timesSelected: "7" }],
   ] as const) {
     it(`answers 404 if the answer disappears as the owner ${action}`, async () => {
       const { api, app } = await openShop();
@@ -56,9 +60,12 @@ describeWithEnv("blackbox > answer recalculation races", { db: true }, () => {
         "Answer was not added",
       )[0];
       const answerPath = `${question.id}/answers/${answer.id}`;
-      const url = `${ADMIN_QUESTIONS}/${answerPath}/recalculate`;
+      const url = `${ADMIN_QUESTIONS}/${answerPath}/${page}`;
       const csrfToken = await formToken(app);
-      const response = await removeBeforeRecount(
+      const response = await removeBeforeStatement(
+        page === "edit"
+          ? "UPDATE answers"
+          : "FROM attendee_answers AS attendee_answer",
         () =>
           expectApiDeleteOk(api, `${API_QUESTIONS}/${answerPath}`, answer.text),
         () =>
@@ -72,6 +79,7 @@ describeWithEnv("blackbox > answer recalculation races", { db: true }, () => {
         `Answer 'Large' deleted from question ${question.id}`,
       );
       expect(log).not.toContain("selection total recalculated");
+      expect(log).not.toContain(`updated in question ${question.id}`);
     });
   }
 });
