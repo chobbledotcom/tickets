@@ -1,12 +1,7 @@
-import {
-  type AuthPolicy,
-  type AuthSession,
-  formPolicyFor,
-  withAuth,
-} from "#routes/auth.ts";
+import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import { applyFlash, requireCsrfFormWithMessage } from "#routes/csrf.ts";
 import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { formPolicyAt } from "#routes/route-gates.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import type { Flash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -83,7 +78,7 @@ export const formHandlerAt =
     handle: AuthedHandleStep<Record<string, never>, void>,
   ): ParamsRoute<Record<string, never>> =>
     createAuthedHandler({
-      auth: formPolicyFor(adminDestinationAt(pattern)),
+      auth: formPolicyAt(pattern),
       handle,
     });
 

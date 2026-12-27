@@ -38,11 +38,12 @@ import {
   summarySection,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
-import { type AuthSession, formPolicyFor } from "#routes/auth.ts";
+import type { AuthSession } from "#routes/auth.ts";
 import { entityFormById } from "#routes/entity.ts";
 import { adminRedirect, htmlResponse, redirect } from "#routes/response.ts";
+import { formPolicyAt } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
-import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getFlash } from "#shared/flash-context.ts";
@@ -242,7 +243,7 @@ const userPage: EntityPage<DisplayUser> = defineEntityPage({
 
 /** Handle POST /admin/users - create invited user */
 const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
-  auth: formPolicyFor(adminDestinationAt("/admin/users")),
+  auth: formPolicyAt("/admin/users"),
   form: {
     validate: (form) =>
       getInviteUserForm(settingsRead.features.logistics).validate(form),

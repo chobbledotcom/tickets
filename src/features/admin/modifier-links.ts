@@ -4,10 +4,9 @@ import {
   modifierListings,
   setModifierAnswers,
 } from "#db/modifiers.ts";
-import { formPolicyFor } from "#routes/auth.ts";
 import { adminRedirect } from "#routes/response.ts";
+import { formPolicyAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { createAuthedHandler } from "#shared/app-forms.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Modifier } from "#types";
@@ -30,10 +29,9 @@ const saveModifierLinks = (
   save: (modifier: Modifier, form: FormParams) => Promise<unknown>,
   message: string,
   guard?: (modifier: Modifier, form: FormParams) => Promise<string | null>,
-): Promise<Response> => {
-  const route = adminDestinationAt(pattern);
-  return createAuthedHandler<{ id: number }, Modifier>({
-    auth: formPolicyFor(route),
+): Promise<Response> =>
+  createAuthedHandler<{ id: number }, Modifier>({
+    auth: formPolicyAt(pattern),
     handle: async ({ context: modifier, form }) => {
       const error = guard ? await guard(modifier, form) : null;
       if (error) return adminRedirect("modifierEdit", { id }, error, false);
@@ -42,7 +40,6 @@ const saveModifierLinks = (
     },
     loadContext: ({ id: modifierId }) => getModifier(modifierId),
   })(request, { id });
-};
 
 /** Write a scoped modifier's listing/group links from the submitted form. */
 const writeScopeLinks = (

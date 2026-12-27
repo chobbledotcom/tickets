@@ -24,11 +24,10 @@ import {
   destinationRoutes,
   entityTabRoutes,
 } from "#routes/admin/route-tables.ts";
-import { formPolicyFor } from "#routes/auth.ts";
 import { redirect } from "#routes/response.ts";
-import { featureRoutes } from "#routes/route-gates.ts";
+import { featureRoutes, formPolicyAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { createdBookingEntries } from "#shared/booking-lines.ts";
 import {
@@ -173,9 +172,7 @@ const handleAddAttendee: TypedRouteHandler<"POST /admin/listing/:listingId/atten
     { listingId: number },
     ListingWithCount
   >({
-    auth: formPolicyFor(
-      adminDestinationAt("/admin/listing/:listingId/attendee"),
-    ),
+    auth: formPolicyAt("/admin/listing/:listingId/attendee"),
     form: (listing) => ({
       validate: (form) =>
         validateForm<AddAttendeeFormValues>(
