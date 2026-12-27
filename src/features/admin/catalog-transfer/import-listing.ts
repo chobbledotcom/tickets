@@ -1,6 +1,7 @@
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import { compact } from "#fp";
+import { t } from "#i18n";
 import type {
   GroupData,
   ListingData,
@@ -74,9 +75,10 @@ export const membershipSpec = (
   return supplied.length === 0
     ? okResult({ dayPrices: {}, packagePrice: null, quantity: 1 })
     : errorResult(
-        `Only a package group can hold ${supplied.join(", ")}. Remove ${
-          supplied.length === 1 ? "it" : "them"
-        } or make the group a package.`,
+        t("catalog_transfer.overrides_need_package", {
+          count: supplied.length,
+          fields: supplied.join(", "),
+        }),
       );
 };
 
@@ -91,7 +93,10 @@ export const memberDayPriceError = (
   const offered = new Set(availableDayCounts(member));
   for (const key of Object.keys(dayPrices)) {
     if (!offered.has(Number(key))) {
-      return `"${memberName}" does not offer a ${key}-day booking, so it can't carry a package day-price override for it.`;
+      return t("catalog_transfer.day_price_unavailable", {
+        days: key,
+        name: memberName,
+      });
     }
   }
   return null;
