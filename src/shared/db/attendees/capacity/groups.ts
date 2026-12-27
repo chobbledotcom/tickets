@@ -177,6 +177,7 @@ export const getGroupRemainingByGroupId: RemainingLookup<number> = (
 ) => readPart(groupRemainingPart(groupIds, date));
 
 export {
+  datelessGroupRemainingForGroupMembersPart,
   datelessGroupRemainingForListingsPart,
   groupPerDayForListingsPart,
 } from "./listing-groups.ts";

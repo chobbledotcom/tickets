@@ -225,7 +225,13 @@ export const listingsByGroupPart = (
 ) =>
   projectPageRows(
     groupIds.length ? groupListingRows(groupIds, activeOnly) : null,
-    async (rows) => indexGroupMembers(groupIds, await openGroupMembers(rows)),
+    async (rows) => {
+      const opened = await openGroupMembers(rows);
+      listingGroups.primeLinks(
+        new Map(opened.map(({ groupIds, member }) => [member.id, groupIds])),
+      );
+      return indexGroupMembers(groupIds, opened);
+    },
     groupMembersNeedPrimary,
   );
 

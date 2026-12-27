@@ -25,6 +25,23 @@ describe("requestBatchCache", () => {
     });
   });
 
+  it("serves primed entries without looking them up", async () => {
+    const { asked, cache } = countingLookup();
+    await withRequestContext(async () => {
+      cache.prime(
+        new Map([
+          [1, 15],
+          [2, 25],
+        ]),
+      );
+      expect([...(await cache.getMany([2, 1]))]).toEqual([
+        [2, 25],
+        [1, 15],
+      ]);
+      expect(asked).toEqual([]);
+    });
+  });
+
   it("looks up each id once per request", async () => {
     const { asked, cache } = countingLookup();
     await withRequestContext(async () => {
@@ -104,8 +121,9 @@ describe("requestBatchCache", () => {
     expect(asked).toEqual([[1], [1]]);
   });
 
-  it("does not retain a page read outside a request", async () => {
+  it("does not retain a primed or page read outside a request", async () => {
     const { asked, cache } = countingLookup();
+    cache.prime(new Map([[1, 15]]));
     const result = await cache.fillWith([1], (ids) =>
       Promise.resolve({ entries: new Map([[1, 99]]), result: ids }),
     );

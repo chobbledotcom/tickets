@@ -52,6 +52,14 @@ describeWithEnv("db link-table", { db: true }, () => {
     expect(await byUser.getIds(99)).toEqual([]);
   });
 
+  it("primeLinks answers linked ids without a query", async () => {
+    const calls = await callsInOneRequest(0, async () => {
+      byUser.primeLinks(new Map([[1, [9, 7]]]));
+      expect(await byUser.getIds(1)).toEqual([9, 7]);
+    });
+    expect(calls).toBe(0);
+  });
+
   it("getIdsByKeys buckets links and seeds unlinked keys", async () => {
     await byUser.setIds(1, [5, 3]);
     await byUser.setIds(2, [4]);
@@ -206,6 +214,26 @@ describeWithEnv("db link-table", { db: true }, () => {
       );
       expect(await edges.pointedAtBy.getIdsByKeys([9])).toEqual(
         new Map([[9, []]]),
+      );
+    });
+
+    it("primeBoth seeds both directions without a read", async () => {
+      const calls = await callsInOneRequest(0, async () => {
+        edges.primeBoth(
+          new Map([
+            [1, { pointedAtBy: [], pointsAt: [3] }],
+            [3, { pointedAtBy: [1], pointsAt: [] }],
+          ]),
+        );
+        expect(await edges.pointsAt.getIds(1)).toEqual([3]);
+        expect(await edges.pointedAtBy.getIds(3)).toEqual([1]);
+      });
+      expect(calls).toBe(0);
+    });
+
+    it("a single direction side cannot be primed", () => {
+      expect(() => edges.pointsAt.primeLinks(new Map())).toThrow(
+        "This link table side cannot be primed",
       );
     });
 
