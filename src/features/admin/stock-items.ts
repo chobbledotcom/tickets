@@ -40,6 +40,7 @@ import {
   pageGuardAt,
 } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
+import { maxLengthMessage } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
@@ -127,10 +128,7 @@ const placeHold = holdAction(formGuardAt("stockItemHold"))(
       return reject(
         "hold_invalid",
         parsed.issues[0].type === "max_length"
-          ? t("fields.validation.max_length", {
-              label: t("stock.hold.held_for"),
-              max: MAX_INPUT_LENGTH,
-            })
+          ? maxLengthMessage(t("stock.hold.held_for"), MAX_INPUT_LENGTH)
           : undefined,
       );
     }

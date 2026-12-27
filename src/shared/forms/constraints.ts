@@ -4,6 +4,7 @@ import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { effectiveMaxLength, type Field } from "#shared/forms/field.ts";
 import { readSubmittedText } from "#shared/forms/submitted-value.ts";
+import { maxLengthError } from "#shared/forms/text-cap.ts";
 
 /** The range refusal for a parsed number, from the field's declared min/max.
  *  The browser applies the same attributes. The server answers with the
@@ -55,10 +56,12 @@ export const formFieldError = (
     if ((field.type === "password" || field.secret) && isMaskSentinel(value)) {
       continue;
     }
-    const max = effectiveMaxLength(field);
-    if (max !== undefined && value.length > max) {
-      return t("fields.validation.max_length", { label: field.label, max });
-    }
+    const lengthError = maxLengthError(
+      field.label,
+      effectiveMaxLength(field),
+      value,
+    );
+    if (lengthError !== null) return lengthError;
     const numeric = numberError(field, value);
     if (numeric !== null) return numeric;
   }
