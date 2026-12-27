@@ -9,13 +9,13 @@ import {
   getUserByInviteCode,
   isInviteValid,
 } from "#db/users.ts";
-import { t } from "#i18n";
 import {
   errorRedirect,
   publicPageResponse,
   redirect,
-} from "#routes/response.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
+} from "#features/response.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
+import { t } from "#i18n";
 import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { getJoinForm } from "#templates/fields/admin.ts";

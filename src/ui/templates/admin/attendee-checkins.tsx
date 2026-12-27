@@ -4,9 +4,9 @@
  * by translating it to the existing check-in route's delta.
  */
 
+import type { AttendeeBooking } from "#features/admin/attendee-form-dates.ts";
 import { compact, sumOf, unique } from "#fp";
 import { t } from "#i18n";
-import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import {
   bookingDateLabelOrNull,
   CheckinTriggerButton,

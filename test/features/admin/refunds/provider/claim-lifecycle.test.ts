@@ -4,9 +4,9 @@ import { deleteAttendee } from "#db/attendees/delete.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { getRefundPaymentReferencesForAttendee } from "#db/payment-references.ts";
 import { providerRefundCasesPart } from "#db/provider-refund-cases.ts";
+import type { RefundCandidate } from "#features/admin/refunds/candidates.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
-import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
 import {
   recordProviderRefunds,
   requestProviderRefund,

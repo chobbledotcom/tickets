@@ -3,7 +3,7 @@
  *  keys for themselves instead of trusting the snapshot. */
 
 import { settings } from "#db/settings.ts";
-import { encodeBody } from "#routes/response.ts";
+import { encodeBody } from "#features/response.ts";
 import { effectiveDomainFromSettings } from "#shared/config.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 

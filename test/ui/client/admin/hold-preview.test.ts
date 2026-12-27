@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
-import { HoldPreview } from "#routes/admin/servicing/hold-preview.tsx";
+import { HoldPreview } from "#features/admin/servicing/hold-preview.tsx";
 import { resolveBookingTimings } from "#shared/booking-timing.ts";
 import { initHoldPreview } from "#src/ui/client/admin/hold-preview.ts";
 import { createDomInstaller, requireElement } from "#test-utils/happy-dom.ts";

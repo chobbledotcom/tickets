@@ -5,7 +5,6 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
 import {
   type ErrorPageFn,
   formTask,
@@ -13,7 +12,8 @@ import {
   settingsPageResultOk,
   settingsPageRoute,
   withSettingsFields,
-} from "#routes/admin/settings/helpers.ts";
+} from "#features/admin/settings/helpers.ts";
+import { t } from "#i18n";
 import {
   checkSubdomainAvailable,
   registerBunnySubdomain,

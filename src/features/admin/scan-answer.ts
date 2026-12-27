@@ -17,13 +17,13 @@ import type { BrowsingAttendee } from "#db/attendees/queries.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { getRosterAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { scanOperationGuard } from "#db/processed-scan-operations.ts";
-import { requiredMapValue, sumOf, unique } from "#fp";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { jsonResponse } from "#routes/response.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { jsonResponse } from "#features/response.ts";
 import {
   resolveEntries,
   type TokenEntry,
-} from "#routes/tickets/token-utils.ts";
+} from "#features/tickets/token-utils.ts";
+import { requiredMapValue, sumOf, unique } from "#fp";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {

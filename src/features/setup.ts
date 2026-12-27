@@ -4,14 +4,14 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { SetupAlreadyCompleteError, settings } from "#db/settings.ts";
-import { t } from "#i18n";
-import { applyFlash, parseFormWithCsrf } from "#routes/csrf.ts";
+import { applyFlash, parseFormWithCsrf } from "#features/csrf.ts";
 import {
   errorRedirect,
   htmlResponse,
   redirectResponse,
-} from "#routes/response.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
+} from "#features/response.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
+import { t } from "#i18n";
 import { DEFAULT_COUNTRY, isValidCountry } from "#shared/countries.ts";
 import { signCsrfToken, verifySignedCsrfToken } from "#shared/csrf.ts";
 import type { FormParams } from "#shared/form-data.ts";

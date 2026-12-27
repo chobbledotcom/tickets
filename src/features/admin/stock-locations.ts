@@ -7,9 +7,9 @@ import {
   type StockLocation,
   stockLocationCapacityPart,
 } from "#db/stock/locations.ts";
-import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { featureRoutes } from "#routes/route-gates.ts";
+import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { featureRoutes } from "#features/route-gates.ts";
 import {
   stockLocationRecord,
   stockLocationStatus,

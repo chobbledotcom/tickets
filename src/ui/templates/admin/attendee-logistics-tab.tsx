@@ -8,14 +8,14 @@
  * JavaScript the form still edits and saves everything.
  */
 
-import { t } from "#i18n";
 import {
   ATTENDEE_LOGISTICS_FORM_ID,
   type AttendeeLogisticsTabData,
   LAT_FIELD,
   LNG_FIELD,
   type OtherAttendeeLine,
-} from "#routes/admin/attendee-logistics.ts";
+} from "#features/admin/attendee-logistics.ts";
+import { t } from "#i18n";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { LogisticsSection } from "#templates/admin/attendee-form/logistics.tsx";

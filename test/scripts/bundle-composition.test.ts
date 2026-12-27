@@ -84,7 +84,7 @@ describe("bundle composition model", () => {
     expect(categoryForSource("inline-jsquash-wasm:bytes.ts")).toBe(
       "Inlined WASM",
     );
-    expect(categoryForSource("inline-assets:#routes/assets.ts")).toBe(
+    expect(categoryForSource("inline-assets:#features/assets.ts")).toBe(
       "Inlined browser/static module",
     );
     expect(categoryForSource("../src/shared/db/client.ts")).toBe(

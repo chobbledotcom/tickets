@@ -2,8 +2,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { setImagesForItem } from "#db/images.ts";
 import { settings } from "#db/settings.ts";
-import { bookingPageFields, renderCtx } from "#routes/public/render-context.ts";
-import type { TicketCtx } from "#routes/public/types.ts";
+import {
+  bookingPageFields,
+  renderCtx,
+} from "#features/public/render-context.ts";
+import type { TicketCtx } from "#features/public/types.ts";
 import { currentRequestStore } from "#shared/request-context.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";

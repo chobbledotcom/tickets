@@ -6,8 +6,8 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { adminApiRoutes } from "#routes/admin/api.ts";
-import { apiRoutes } from "#routes/api/index.ts";
+import { adminApiRoutes } from "#features/admin/api.ts";
+import { apiRoutes } from "#features/api/index.ts";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
 import {
   PublicCategoryDetailSchema,

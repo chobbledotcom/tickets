@@ -1,8 +1,8 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { adminApiRoutes } from "#features/admin/api.ts";
 import { t } from "#i18n";
-import { adminApiRoutes } from "#routes/admin/api.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   API_BOOK_FREE_EXAMPLE_JSON,

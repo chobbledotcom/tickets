@@ -9,7 +9,7 @@ import * as v from "valibot";
 import type {
   CreateSitePageBody,
   UpdateSitePageBody,
-} from "#routes/admin/api-site-pages-input.ts";
+} from "#features/admin/api-site-pages-input.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   type AdminApiSitePage,

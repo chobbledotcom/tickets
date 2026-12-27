@@ -7,7 +7,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { handleCartBySlugs } from "#routes/public/cart.ts";
+import { handleCartBySlugs } from "#features/public/cart.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

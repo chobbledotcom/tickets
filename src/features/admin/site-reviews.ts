@@ -3,9 +3,9 @@
 
 import { reviewTargetsPart } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { entityPageById } from "#routes/entity.ts";
-import { htmlResponse } from "#routes/response.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { entityPageById } from "#features/entity.ts";
+import { htmlResponse } from "#features/response.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";

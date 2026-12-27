@@ -1,5 +1,5 @@
 import { afterEach, beforeEach } from "@std/testing/bdd";
-import { orderWidgetBody } from "#routes/assets.ts";
+import { orderWidgetBody } from "#features/assets.ts";
 import {
   buildCatalog,
   type CatalogPackage,

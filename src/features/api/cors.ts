@@ -1,4 +1,4 @@
-import { jsonResponse, withHeaders } from "#routes/response.ts";
+import { jsonResponse, withHeaders } from "#features/response.ts";
 
 const CORS_HEADERS: Record<string, string> = {
   "access-control-allow-headers": "content-type",

@@ -4,7 +4,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { rosterListSetup } from "#routes/admin/listings-view.ts";
+import { rosterListSetup } from "#features/admin/listings-view.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import {
   AddAttendeeSection,

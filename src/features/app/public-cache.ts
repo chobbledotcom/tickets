@@ -2,7 +2,7 @@ import { readPublicPageRevisionOrNull } from "#db/public-page-revision.ts";
 import {
   canCheckPublicMaintenance,
   claimOrganicMaintenanceWake,
-} from "#routes/app/rules.ts";
+} from "#features/app/rules.ts";
 import {
   PRIVATE_NO_STORE,
   PUBLIC_PAGE_HEADERS,

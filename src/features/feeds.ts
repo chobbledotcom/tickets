@@ -15,9 +15,7 @@ import {
 import { getNewsPostSummaries } from "#db/news-posts.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { identity, mapById } from "#fp";
-import { t } from "#i18n";
-import { withAuth } from "#routes/auth.ts";
+import { withAuth } from "#features/auth.ts";
 import {
   buildFeedItems,
   buildIcs,
@@ -25,15 +23,17 @@ import {
   buildNewsRss,
   buildRss,
   formatVEvent,
-} from "#routes/feeds/syndication.ts";
-import { isRegistrationClosed } from "#routes/format.ts";
-import { loadCatalogFromScope } from "#routes/public/group-liveness.ts";
+} from "#features/feeds/syndication.ts";
+import { isRegistrationClosed } from "#features/format.ts";
+import { loadCatalogFromScope } from "#features/public/group-liveness.ts";
 import {
   icsResponse,
   notFoundResponse,
   rssResponse,
-} from "#routes/response.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
+} from "#features/response.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
+import { identity, mapById } from "#fp";
+import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
   absoluteImageUrls,

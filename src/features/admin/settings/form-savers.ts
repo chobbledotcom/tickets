@@ -9,22 +9,22 @@ import { generatedUpdaters } from "#db/settings/accessors.ts";
 import { updateBusinessEmail } from "#db/settings/business-email.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
-import { addressLookupSaver } from "#routes/admin/settings/address-lookup.ts";
-import { emailTemplateSaver } from "#routes/admin/settings/email-templates.ts";
+import { addressLookupSaver } from "#features/admin/settings/address-lookup.ts";
+import { emailTemplateSaver } from "#features/admin/settings/email-templates.ts";
 import {
   definitionHandler,
   type SettingsFormSaver,
   type SettingsFormValues,
-} from "#routes/admin/settings/form-handler.ts";
-import { paymentProviderSaver } from "#routes/admin/settings/general.ts";
-import { logisticsRunSheetSaver } from "#routes/admin/settings/logistics-run-sheet.ts";
-import { smsGatewaySaver } from "#routes/admin/settings/sms.ts";
-import { saveTaxSettings } from "#routes/admin/settings/tax.ts";
+} from "#features/admin/settings/form-handler.ts";
+import { paymentProviderSaver } from "#features/admin/settings/general.ts";
+import { logisticsRunSheetSaver } from "#features/admin/settings/logistics-run-sheet.ts";
+import { smsGatewaySaver } from "#features/admin/settings/sms.ts";
+import { saveTaxSettings } from "#features/admin/settings/tax.ts";
 import {
   appleWalletSaver,
   googleWalletSaver,
-} from "#routes/admin/settings/wallets.ts";
+} from "#features/admin/settings/wallets.ts";
+import { t } from "#i18n";
 import {
   FOOTER_DEMO_FIELDS,
   TERMS_DEMO_FIELDS,

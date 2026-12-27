@@ -21,9 +21,9 @@ import {
   isTokenRateLimited,
   recordTokenFailure,
 } from "#db/token-attempts.ts";
+import { notFoundResponse, publicPageResponse } from "#features/response.ts";
+import type { PathMethodRoute } from "#features/types.ts";
 import { byId, compact, unique } from "#fp";
-import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
-import type { PathMethodRoute } from "#routes/types.ts";
 import type { WalletPassData } from "#shared/apple-wallet.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";

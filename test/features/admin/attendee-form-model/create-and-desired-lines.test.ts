@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
+import { resolveSharedDates } from "#features/admin/attendee-form-dates.ts";
 import {
   desiredLineFor,
   isRetainedLine,
   type ParsedAttendeeForm,
   toCreateInput,
-} from "#routes/admin/attendee-form-model.ts";
+} from "#features/admin/attendee-form-model.ts";
 
 const toDesiredLines = (
   parsed: ParsedAttendeeForm,
@@ -17,7 +17,7 @@ const toDesiredLines = (
     .filter(isRetainedLine)
     .map((entry) => desiredLineFor(entry, parsed, preserveStoredDates));
 
-import { validateParsedForm } from "#routes/admin/attendee-form-validation.ts";
+import { validateParsedForm } from "#features/admin/attendee-form-validation.ts";
 import {
   line,
   parsedBase,

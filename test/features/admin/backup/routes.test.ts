@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
+import { ADMIN_AREA_LOADERS } from "#features/admin/area-loaders.ts";
 import {
   getSubrequestUsage,
   runWithSubrequestBudget,

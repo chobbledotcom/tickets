@@ -6,7 +6,6 @@
  */
 
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";
-import { t } from "#i18n";
 import {
   type AttendeeFormLine,
   isBookedLine,
@@ -14,7 +13,8 @@ import {
   isPaymentLockedLine,
   type LineFault,
   type ParsedAttendeeForm,
-} from "#routes/admin/attendee-form-model.ts";
+} from "#features/admin/attendee-form-model.ts";
+import { t } from "#i18n";
 import { quantityOverCap } from "#shared/booking-inputs.ts";
 import { BOOKING_DAY_LIMITS } from "#shared/booking-timing.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";

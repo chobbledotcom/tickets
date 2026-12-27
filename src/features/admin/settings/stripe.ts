@@ -4,12 +4,12 @@
  */
 
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
 import {
   connectionTest,
   stripeConnectionAnswer,
-} from "#routes/admin/settings/connection-lines.ts";
-import { defineProviderCredentialsRoute } from "#routes/admin/settings/provider-credentials.ts";
+} from "#features/admin/settings/connection-lines.ts";
+import { defineProviderCredentialsRoute } from "#features/admin/settings/provider-credentials.ts";
+import { t } from "#i18n";
 import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
 import { detectStripeKeyMode, stripeApi } from "#shared/stripe.ts";
 

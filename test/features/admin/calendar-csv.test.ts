@@ -9,7 +9,7 @@ import {
   type CalendarAttendee,
   type CalendarLogisticsCsv,
   generateCalendarCsv,
-} from "#routes/admin/calendar-csv.ts";
+} from "#features/admin/calendar-csv.ts";
 import {
   resetEffectiveDomain,
   setEffectiveDomainForTest,

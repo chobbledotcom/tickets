@@ -2,8 +2,6 @@
  * Confirmation and verification utilities for admin actions
  */
 
-import { asString } from "#fp";
-import { t } from "#i18n";
 import {
   type AuthSession,
   formGuard,
@@ -11,14 +9,16 @@ import {
   type Guard,
   pageGuardFor,
   type SessionGuard,
-} from "#routes/auth.ts";
-import { idRouteFor } from "#routes/entity.ts";
+} from "#features/auth.ts";
+import { idRouteFor } from "#features/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#routes/response.ts";
+} from "#features/response.ts";
+import { asString } from "#fp";
+import { t } from "#i18n";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import {
   type AuthedBase,

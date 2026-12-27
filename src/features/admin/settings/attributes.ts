@@ -13,14 +13,14 @@ import {
 } from "#db/attributes.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { createListingChoicePost } from "#routes/admin/listing-choice-post.ts";
+import { createListingChoicePost } from "#features/admin/listing-choice-post.ts";
 import {
   orderedTextChildRoutes,
   orderedTextChildWrites,
-} from "#routes/admin/ordered-child-routes.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { entityPageById, orNotFound } from "#routes/entity.ts";
-import { htmlResponse } from "#routes/response.ts";
+} from "#features/admin/ordered-child-routes.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { entityPageById, orNotFound } from "#features/entity.ts";
+import { htmlResponse } from "#features/response.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";

@@ -10,19 +10,19 @@ import type { TxScope } from "#db/client.ts";
 import { syncAttendeeContactTokens } from "#db/contact-tokens.ts";
 import { readPage, readPart } from "#db/fill-together.ts";
 import { orRefusal } from "#db/payment-admit-move.ts";
-import { filter, map, mapNotNullish, pipe } from "#fp";
-import { t } from "#i18n";
 import {
   buildMergeDiffFor,
   type MergeSourceLookup,
   mergeSourcePart,
-} from "#routes/admin/attendees-merge-preview.ts";
+} from "#features/admin/attendees-merge-preview.ts";
 import {
   type AttendeeRouteParams,
   createEntityHandler,
-} from "#routes/entity.ts";
-import { errorRedirect, redirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
+} from "#features/entity.ts";
+import { errorRedirect, redirect } from "#features/response.ts";
+import { formGuardAt } from "#features/route-gates.ts";
+import { filter, map, mapNotNullish, pipe } from "#fp";
+import { t } from "#i18n";
 import { contactInfoFrom } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";

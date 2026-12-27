@@ -1,6 +1,10 @@
-import { withAuth } from "#routes/auth.ts";
-import { htmlResponse, notFoundResponse, redirect } from "#routes/response.ts";
-import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
+import { withAuth } from "#features/auth.ts";
+import {
+  htmlResponse,
+  notFoundResponse,
+  redirect,
+} from "#features/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";

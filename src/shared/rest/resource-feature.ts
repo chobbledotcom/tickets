@@ -5,9 +5,9 @@
 
 import { mapEntries } from "@std/collections/map-entries";
 import { settingsRead } from "#db/settings/read.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import { t } from "#i18n";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
 import type {
   AdminApiCustomRoute,
   AdminApiResource,

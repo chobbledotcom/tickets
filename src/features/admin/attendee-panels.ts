@@ -2,16 +2,16 @@
 
 import { attendeeActivityPart } from "#db/activity-log.ts";
 import { bookingStockPart } from "#db/stock/booking-stock.ts";
-import type { CustomerMoneyRecord } from "#routes/admin/attendee-ledger-panel.ts";
+import type { CustomerMoneyRecord } from "#features/admin/attendee-ledger-panel.ts";
 import {
   loadAttendeeBannerData,
   readWithBanner,
-} from "#routes/admin/attendee-overview-data.ts";
+} from "#features/admin/attendee-overview-data.ts";
 import {
   type PageCtx,
   type PanelBody,
   panelWithBanner,
-} from "#routes/admin/entity-pages.ts";
+} from "#features/admin/entity-pages.ts";
 import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
 import { attendeeBanner } from "#templates/admin/attendee-page.tsx";
 import { AttendeeStockPanel } from "#templates/admin/attendee-stock.tsx";

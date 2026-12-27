@@ -2,13 +2,13 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { sumOf } from "#fp";
 import {
   type ModifierLine,
   splitModifiersAcrossCards,
   splitTaxAcrossCards,
-} from "#routes/tickets/modifier-shares.ts";
-import type { TokenEntry } from "#routes/tickets/token-utils.ts";
+} from "#features/tickets/modifier-shares.ts";
+import type { TokenEntry } from "#features/tickets/token-utils.ts";
+import { sumOf } from "#fp";
 import { testTokenEntry } from "#test-utils/factories.ts";
 
 /** One booking card in the given order: the ticket count it holds and the

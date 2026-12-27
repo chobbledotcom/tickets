@@ -7,7 +7,7 @@
  */
 
 import { records } from "#db/record-table.ts";
-import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
+import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
 import { newsRecord } from "#shared/records/news.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
 import { deleteLabelKeyOf } from "#templates/admin/delete-page.tsx";

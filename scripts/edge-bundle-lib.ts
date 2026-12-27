@@ -141,7 +141,7 @@ const inlineAssetsPlugin = (
     // Replace the assets module with inlined content
     inlineGeneratedModule(
       build,
-      /(features\/assets\.ts$|#routes\/assets\.ts$)/,
+      /(features\/assets\.ts$|#features\/assets\.ts$)/,
       "inline-assets",
       () => buildAssetsModule(ASSET_DEFS, staticAssets, assets.published),
     );

@@ -12,9 +12,9 @@
  */
 
 import { setN1GuardNotifyOnly } from "#db/query-log.ts";
+import { temporaryErrorResponse } from "#features/response.ts";
 import { once } from "#fp";
 import { handleRequest } from "#routes";
-import { temporaryErrorResponse } from "#routes/response.ts";
 import { validateBootChecks } from "#shared/boot-checks.ts";
 import {
   hasCredentials,
@@ -103,7 +103,7 @@ const serveHandler = async (
   try {
     await initialize();
     if (scheduledAccess.kind === "authorized") {
-      const { handleScheduledRequest } = await import("#routes/scheduled.ts");
+      const { handleScheduledRequest } = await import("#features/scheduled.ts");
       return await handleScheduledRequest(request);
     }
     return await handleRequest(request, clientIp);

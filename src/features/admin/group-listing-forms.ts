@@ -9,18 +9,18 @@ import {
 } from "#db/groups/membership/package-writes.ts";
 import { getGroupById, packageMembersError } from "#db/groups.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
-import { compact, mapNotNullish, unique } from "#fp";
-import { t } from "#i18n";
-import { createVerifiedFormRoute } from "#routes/admin/confirmation.ts";
-import { contentRecordPage } from "#routes/admin/content-record.ts";
-import { groupFormPost } from "#routes/admin/group-form-post.ts";
-import { CONTENT_FORM } from "#routes/auth.ts";
+import { createVerifiedFormRoute } from "#features/admin/confirmation.ts";
+import { contentRecordPage } from "#features/admin/content-record.ts";
+import { groupFormPost } from "#features/admin/group-form-post.ts";
+import { CONTENT_FORM } from "#features/auth.ts";
 import {
   errorRedirect,
   htmlResponse,
   redirect,
   redirectResponse,
-} from "#routes/response.ts";
+} from "#features/response.ts";
+import { compact, mapNotNullish, unique } from "#fp";
+import { t } from "#i18n";
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { xCount } from "#shared/count-text.ts";

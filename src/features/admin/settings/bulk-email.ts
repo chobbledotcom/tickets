@@ -1,4 +1,4 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 
 /**
  * Bulk email routes. Owner-only.
@@ -22,22 +22,22 @@ import { composeTemplatesPart } from "#db/email-templates.ts";
 import { readPage } from "#db/fill-together.ts";
 import { imageUrlsFor, mergePageImageUrls } from "#db/image-urls.ts";
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
 import {
   COMPOSE_PATH,
   validatedEmailPost,
-} from "#routes/admin/settings/bulk-email-form.ts";
+} from "#features/admin/settings/bulk-email-form.ts";
 import {
   handleTemplateSavePost,
   templateDeleteRoutes,
-} from "#routes/admin/settings/bulk-email-templates.ts";
+} from "#features/admin/settings/bulk-email-templates.ts";
 import {
   errorRedirect,
   htmlResponse,
   notFoundResponse,
   redirectResponse,
-} from "#routes/response.ts";
-import { authResponsePageRoute, gatedPostAt } from "#routes/route-gates.ts";
+} from "#features/response.ts";
+import { authResponsePageRoute, gatedPostAt } from "#features/route-gates.ts";
+import { t } from "#i18n";
 import {
   buildBulkPayload,
   buildMailtoLink,

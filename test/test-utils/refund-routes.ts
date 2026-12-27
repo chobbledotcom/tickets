@@ -1,5 +1,6 @@
 import { type Spy, spy, stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
+import type { RowClaim } from "#features/admin/refunds/claim.ts";
 import type {
   RefundAttemptResult,
   RefundRequest,
@@ -8,7 +9,6 @@ import type { ChargeMoney } from "#payment/resources.ts";
 import type { PaymentReviewReason } from "#payment/review.ts";
 import type { PaymentReviewChange } from "#payment/row-transitions.ts";
 import { handleRequest } from "#routes";
-import type { RowClaim } from "#routes/admin/refunds/claim.ts";
 import { paymentsApi } from "#shared/payments.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { mockProviderType, withMocks } from "#test-utils/mocks.ts";

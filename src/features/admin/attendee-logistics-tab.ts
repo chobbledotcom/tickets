@@ -21,7 +21,6 @@ import type { DayRange } from "#db/capacity.ts";
 import { combinePageParts, knownPart } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { requiredMapValue } from "#fp";
 import {
   type AttendeeLogisticsTabData,
   attendeeLogisticsPart,
@@ -29,11 +28,12 @@ import {
   type LogisticsFormValues,
   parseLogisticsPlan,
   withSubmittedPlan,
-} from "#routes/admin/attendee-logistics.ts";
+} from "#features/admin/attendee-logistics.ts";
 import {
   type LoadedAttendee,
   storedFormLines,
-} from "#routes/admin/attendee-page-data.ts";
+} from "#features/admin/attendee-page-data.ts";
+import { requiredMapValue } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
 import { idSet } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";

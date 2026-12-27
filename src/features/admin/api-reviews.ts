@@ -7,10 +7,10 @@ import { externalIdHeldRefusal } from "#db/external-sources/queries.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { getItemTargetsForReviews, getReviewById } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { type AuthSession, withAuth } from "#routes/auth.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { type AuthSession, withAuth } from "#features/auth.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import { externalLinkReference } from "#shared/admin-api-external-sources.ts";
 import {
   itemTargetOf,

@@ -14,22 +14,22 @@ import {
   getUserByUsername,
   verifyUserPassword,
 } from "#db/users.ts";
-import { t } from "#i18n";
-import { loginResponse } from "#routes/admin/dashboard.ts";
+import { loginResponse } from "#features/admin/dashboard.ts";
 import {
   adminLoginPageHref,
   adminReturnPath,
-} from "#routes/admin/login-return.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+} from "#features/admin/login-return.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import {
   ANY_USER_FORM,
   anyUserPage,
   withAuth,
   withOptionalSession,
-} from "#routes/auth.ts";
-import { parseFormData } from "#routes/csrf.ts";
-import { redirect } from "#routes/response.ts";
-import { parseCookies } from "#routes/url.ts";
+} from "#features/auth.ts";
+import { parseFormData } from "#features/csrf.ts";
+import { redirect } from "#features/response.ts";
+import { parseCookies } from "#features/url.ts";
+import { t } from "#i18n";
 import { adminLandingPath } from "#shared/admin-pages.ts";
 import {
   buildSessionCookie,

@@ -6,7 +6,7 @@ import { childQuantityFieldName } from "#booking/tree.ts";
 import { getGroupById } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { records } from "#db/record-table.ts";
-import { prepareOrder } from "#routes/public/ticket-submit/prepare.ts";
+import { prepareOrder } from "#features/public/ticket-submit/prepare.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,

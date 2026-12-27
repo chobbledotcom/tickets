@@ -4,9 +4,9 @@
  * form to them.
  */
 
+import { formDataToParams } from "#features/csrf.ts";
+import { notFoundResponse, redirect } from "#features/response.ts";
 import { t } from "#i18n";
-import { formDataToParams } from "#routes/csrf.ts";
-import { notFoundResponse, redirect } from "#routes/response.ts";
 import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";

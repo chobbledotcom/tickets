@@ -1,5 +1,5 @@
-import { attendeePage } from "#routes/admin/attendee-page.ts";
-import type { AuthSession } from "#routes/auth.ts";
+import { attendeePage } from "#features/admin/attendee-page.ts";
+import type { AuthSession } from "#features/auth.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withTestSession } from "#test-utils/session.ts";

@@ -1,15 +1,15 @@
 /**
  * Admin templates for Site → News: newest-first list, create form, Edit-tab
  * panel, and delete confirmation. The edit page is the shared tabbed entity
- * page (Edit / Images / Actions) built in `#routes/admin/news-page.ts`. This
+ * page (Edit / Images / Actions) built in `#features/admin/news-page.ts`. This
  * file only supplies the Edit tab's form.
  */
 
-import { t } from "#i18n";
 import {
   getNewsPostEditForm,
   getNewsPostForm,
-} from "#routes/admin/news-form.ts";
+} from "#features/admin/news-form.ts";
+import { t } from "#i18n";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { newsRecord } from "#shared/records/news.ts";
 import type { TableColumn } from "#shared/tables/column.ts";

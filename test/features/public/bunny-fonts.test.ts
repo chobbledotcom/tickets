@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   BUNNY_FONTS_ORIGIN,
   cssUsesBunnyFonts,
-} from "#routes/public/bunny-fonts.ts";
+} from "#features/public/bunny-fonts.ts";
 
 const MATCHES: [string, string][] = [
   ["an @import url()", "@import url(https://fonts.bunny.net/css?family=aleo);"],

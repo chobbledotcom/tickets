@@ -5,15 +5,15 @@
 
 import { getAllCategories, getCategoryBySlug } from "#db/categories.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { mapById, requiredMapValue } from "#fp";
-import { apiError, apiResponse } from "#routes/api/cors.ts";
-import { withSlugLoaded } from "#routes/api/helpers.ts";
+import { apiError, apiResponse } from "#features/api/cors.ts";
+import { withSlugLoaded } from "#features/api/helpers.ts";
 import {
   type PublicListing,
   toPublicDiscoveryListings,
-} from "#routes/api/public-listing.ts";
-import { publicCategoryReads } from "#routes/public/category.ts";
-import { publicGroupListItem } from "#routes/public/group-members.ts";
+} from "#features/api/public-listing.ts";
+import { publicCategoryReads } from "#features/public/category.ts";
+import { publicGroupListItem } from "#features/public/group-members.ts";
+import { mapById, requiredMapValue } from "#fp";
 import { categoryChildren, categoryTree } from "#shared/category-tree.ts";
 import type { Category } from "#types";
 

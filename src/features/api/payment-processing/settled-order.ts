@@ -13,9 +13,9 @@ import {
   rewriteCheckoutBundle,
 } from "#db/checkout-bundles.ts";
 import { dropStagedCheckoutAnswers } from "#db/checkout-pending-answers.ts";
+import { readsAsBooking } from "#features/api/payment-processing/metadata.ts";
+import type { ValidatedSession } from "#features/api/webhook-types.ts";
 import type { SessionRejection } from "#payment/validated-session.ts";
-import { readsAsBooking } from "#routes/api/payment-processing/metadata.ts";
-import type { ValidatedSession } from "#routes/api/webhook-types.ts";
 import { buildMetadata } from "#shared/payment-helpers.ts";
 import { parsePriceProof, withPriceProof } from "#shared/payment-signature.ts";
 import { requireValue } from "#shared/required-value.ts";

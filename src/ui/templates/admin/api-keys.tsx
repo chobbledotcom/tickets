@@ -3,10 +3,10 @@
  * Admin API keys page template
  */
 
+import { apiKeyForm } from "#features/admin/api-keys-form.ts";
 import { joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { apiKeyForm } from "#routes/admin/api-keys-form.ts";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
 import { datetimeDayLabel } from "#shared/date-labels.ts";
 import { Flash } from "#shared/forms/flash.tsx";

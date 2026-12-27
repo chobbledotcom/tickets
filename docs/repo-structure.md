@@ -63,7 +63,7 @@ stays separate from the lazy public handlers.
 
 ## Import conventions
 
-- `#routes/*` resolves to `src/features/*`.
+- `#features/*` resolves to `src/features/*`.
 - `#shared/*` resolves to `src/shared/*`.
 - `#templates/*` resolves to `src/ui/templates/*`.
 - `#static/*` resolves to `src/ui/static/*`.

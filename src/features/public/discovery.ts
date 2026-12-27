@@ -32,8 +32,8 @@ import {
   loadParentAndChildLinks,
   nonStandaloneChildIdsPart,
 } from "#db/listing-parents.ts";
+import { isRegistrationClosed } from "#features/format.ts";
 import { identity, mapById, mapNotNullish, requiredMapValue } from "#fp";
-import { isRegistrationClosed } from "#routes/format.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { childIdsMatching } from "#shared/child-parents.ts";
 import { clampDurationDays, type ListingWithCount } from "#types";

@@ -7,8 +7,8 @@
  * with its declaration.
  */
 
-import type { RouteTable } from "#routes/admin/route-tables.ts";
-import { notFoundResponse } from "#routes/response.ts";
+import type { RouteTable } from "#features/admin/route-tables.ts";
+import { notFoundResponse } from "#features/response.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { Flash } from "#shared/flash-context.ts";

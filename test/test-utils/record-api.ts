@@ -5,7 +5,7 @@
  */
 
 import * as v from "valibot";
-import type { RouteHandlerFn } from "#routes/router.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,

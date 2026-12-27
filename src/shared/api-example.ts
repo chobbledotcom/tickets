@@ -10,7 +10,7 @@ import type { BlindIndex } from "#crypto/sealed.ts";
 import {
   type PublicListing,
   toPublicListing,
-} from "#routes/api/public-listing.ts";
+} from "#features/api/public-listing.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import { EXAMPLE_LISTING } from "#shared/webhook-example.ts";
 import type { ListingWithCount } from "#types";

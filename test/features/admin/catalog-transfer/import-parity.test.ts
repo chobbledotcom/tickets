@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
-import type { ImportedBundle } from "#routes/admin/catalog-transfer/bundle-plan.ts";
-import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
-import type { ImportedEntity } from "#routes/admin/catalog-transfer/import-listing.ts";
+import type { ImportedBundle } from "#features/admin/catalog-transfer/bundle-plan.ts";
+import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
+import type { ImportedEntity } from "#features/admin/catalog-transfer/import-listing.ts";
 import type { Result } from "#shared/result.ts";
 import {
   requireEntityImport,

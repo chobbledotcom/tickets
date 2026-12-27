@@ -12,8 +12,8 @@ import {
   delaySumupRecoveryCheck,
   getDueSumupCheckouts,
 } from "#db/sumup-recovery.ts";
+import { settlePaymentCallback } from "#features/api/payment-callback.ts";
 import type { RecoveryEventId } from "#payment/sumup-recovery-machine-spec.ts";
-import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { SUMUP_RECOVERY_BATCH } from "#shared/limits.ts";
 import { ErrorCode, logDebug, tryOrLogError } from "#shared/logger.ts";

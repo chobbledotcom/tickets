@@ -1,7 +1,7 @@
 // effects: pure
 
+import { siteAllowsAction } from "#features/app/action-availability.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { siteAllowsAction } from "#routes/app/action-availability.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type {
   ReorderColumnOptions,

@@ -14,8 +14,8 @@ import {
   reserveSession,
   rowHolding,
 } from "#db/processed-payments.ts";
-import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
-import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
+import { settlePaymentCallback } from "#features/api/payment-callback.ts";
+import { findHeldAnchor } from "#features/api/payment-processing/placeholder-resume.ts";
 import {
   CHECKOUT_SESSION,
   type CheckoutProbe,

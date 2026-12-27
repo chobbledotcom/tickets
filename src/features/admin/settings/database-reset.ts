@@ -6,9 +6,13 @@
 import { getAllImages } from "#db/images.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { resetDatabase } from "#db/migrations.ts";
+import {
+  errorRedirect,
+  notFoundResponse,
+  redirect,
+} from "#features/response.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
 import { t } from "#i18n";
-import { errorRedirect, notFoundResponse, redirect } from "#routes/response.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
 import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";

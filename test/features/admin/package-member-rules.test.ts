@@ -4,11 +4,11 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { t } from "#i18n";
 import {
   parsePackageMembers,
   validatePackageMemberForm,
-} from "#routes/admin/package-member-rules.ts";
+} from "#features/admin/package-member-rules.ts";
+import { t } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
 
 const formOf = (entries: [string, string][]): FormParams =>

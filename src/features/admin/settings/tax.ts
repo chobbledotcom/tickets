@@ -1,7 +1,7 @@
 import { parseTaxPolicy } from "#db/settings/tax.ts";
 import { settings } from "#db/settings.ts";
+import type { SettingsFormValues } from "#features/admin/settings/form-handler.ts";
 import { t } from "#i18n";
-import type { SettingsFormValues } from "#routes/admin/settings/form-handler.ts";
 import {
   type SETTINGS_FORMS,
   TAX_RATE_INPUT_PATTERN,

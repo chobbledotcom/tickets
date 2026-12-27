@@ -1,8 +1,8 @@
 /** Shared fixture for the paid-item suites: one listing's single-place booking
  *  validated at the webhook with its refund stubbed. */
 
-import type { ValidatedItem } from "#routes/api/payment-processing/package-pricing.ts";
-import type { PaymentFailureResult } from "#routes/api/webhook-types.ts";
+import type { ValidatedItem } from "#features/api/payment-processing/package-pricing.ts";
+import type { PaymentFailureResult } from "#features/api/webhook-types.ts";
 import {
   bookingIntent,
   paymentSession,

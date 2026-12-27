@@ -1,11 +1,11 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { listingsForServicingEdit } from "#routes/admin/servicing/draft.ts";
+import { listingsForServicingEdit } from "#features/admin/servicing/draft.ts";
 import {
   renderServicingList,
   renderServicingPage,
-} from "#routes/admin/servicing/page.tsx";
+} from "#features/admin/servicing/page.tsx";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { FormParams } from "#shared/form-data.ts";

@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import type { CallbackOutcome } from "#features/api/payment-callback.ts";
 import {
   RECOVERY_EVENTS,
   recoveryMoveTo,
 } from "#payment/sumup-recovery-machine-spec.ts";
-import type { CallbackOutcome } from "#routes/api/payment-callback.ts";
 import {
   type SumupCheckoutReading,
   sumupRecoveryOutcome,

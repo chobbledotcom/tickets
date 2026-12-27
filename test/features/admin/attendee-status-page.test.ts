@@ -63,7 +63,7 @@ describeWithEnv("the attendee status page", { db: true }, () => {
     // the operator does not lose what they typed.
     const status = await seedStatus();
     const { attendeeStatusPage } = await import(
-      "#routes/admin/settings/status-page.ts"
+      "#features/admin/settings/status-page.ts"
     );
 
     const response = await attendeeStatusPage.renderEditError(

@@ -18,12 +18,12 @@ import { newsPostSlugsPart } from "#db/news-posts.ts";
 import { hasReviews, reviewsExistenceRead } from "#db/reviews.ts";
 import { settings } from "#db/settings.ts";
 import { publicPageSlugsPart } from "#db/site-pages.ts";
-import { loadGroupDirectory } from "#routes/public/group-liveness.ts";
+import { loadGroupDirectory } from "#features/public/group-liveness.ts";
 import {
   loadPublicDomain,
   PUBLIC_DOMAIN_SETTINGS_KEYS,
-} from "#routes/public-origin.ts";
-import { encodeBody } from "#routes/response.ts";
+} from "#features/public-origin.ts";
+import { encodeBody } from "#features/response.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { SLUG_PARAM_SERVES } from "#shared/route-pattern.ts";

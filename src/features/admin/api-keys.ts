@@ -1,20 +1,20 @@
 import { settingsRead } from "#db/settings/read.ts";
-import { createActionHandler } from "#routes/admin/actions.ts";
+import { createActionHandler } from "#features/admin/actions.ts";
 import {
   defineEntityPage,
   deleteActionTab,
   type EntityPage,
   overviewTab,
   summarySection,
-} from "#routes/admin/entity-pages.ts";
+} from "#features/admin/entity-pages.ts";
 import {
   defineAdminRoutes,
   entityTabRoutes,
-} from "#routes/admin/route-tables.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { htmlResponse } from "#routes/response.ts";
-import { pageGuardRun } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+} from "#features/admin/route-tables.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { htmlResponse } from "#features/response.ts";
+import { pageGuardRun } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import { apiDocs } from "#shared/admin-api-example.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";

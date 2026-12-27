@@ -17,11 +17,11 @@ import type {
   StoredBooking,
 } from "#db/attendees/booking-review.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { bookingDurationDays } from "#routes/admin/attendee-form-dates.ts";
+import { bookingDurationDays } from "#features/admin/attendee-form-dates.ts";
 import {
   type PackagePricesByListingId,
   parseLines,
-} from "#routes/admin/attendee-form-lines.ts";
+} from "#features/admin/attendee-form-lines.ts";
 import { parseBookingDays } from "#shared/booking-timing.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";

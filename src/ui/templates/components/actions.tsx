@@ -8,9 +8,9 @@
  * `<use>`, so nothing is bundled into the JS payload.
  */
 
+import { siteAllowsAction } from "#features/app/action-availability.ts";
 import { t } from "#i18n";
 import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
-import { siteAllowsAction } from "#routes/app/action-availability.ts";
 import { ICONS_PATH } from "#shared/asset-paths.ts";
 import type { ListingTemplateIcon } from "#shared/listing-templates.ts";
 

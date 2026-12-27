@@ -23,17 +23,20 @@ import {
   modifierGroups,
   modifierListings,
 } from "#db/modifiers.ts";
-import { t } from "#i18n";
 import {
   createRecalculateHandlers,
   createRecalculatePageRenderer,
   parseEditableAggregateForm,
   recalculateRoute,
-} from "#routes/admin/aggregate-recalculation.ts";
-import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
-import { accountLedgerPart } from "#routes/admin/ledger/statements.ts";
-import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+} from "#features/admin/aggregate-recalculation.ts";
+import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
+import { accountLedgerPart } from "#features/admin/ledger/statements.ts";
+import {
+  defineAdminRoutes,
+  recordRoutes,
+} from "#features/admin/route-tables.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { t } from "#i18n";
 import { toMinorUnits } from "#shared/currency.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { matchKey } from "#shared/keys.ts";

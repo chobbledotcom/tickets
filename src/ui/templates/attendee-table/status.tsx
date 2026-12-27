@@ -2,9 +2,9 @@
 import { remainingTickets } from "#booking/remaining-tickets.ts";
 import type { PairBooking } from "#booking/ticket-moves.ts";
 import { isServicing } from "#db/attendees/kind.ts";
+import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { siteAllowsAdminPost } from "#routes/app/action-availability.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";

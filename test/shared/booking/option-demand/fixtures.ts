@@ -11,7 +11,7 @@ import {
 } from "#booking/model.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { loadChildrenByParentId } from "#routes/public/child-listings.ts";
+import { loadChildrenByParentId } from "#features/public/child-listings.ts";
 import { addDays } from "#shared/dates.ts";
 import { orderDate } from "#test/features/public/order/helpers.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";

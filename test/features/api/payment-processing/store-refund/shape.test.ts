@@ -2,12 +2,12 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { ValidatedItem } from "#routes/api/payment-processing/package-pricing.ts";
+import type { ValidatedItem } from "#features/api/payment-processing/package-pricing.ts";
 import {
   datelessGhostBookings,
   placeholderBookings,
   specForFailure,
-} from "#routes/api/payment-processing/store-refund.ts";
+} from "#features/api/payment-processing/store-refund.ts";
 import type { BookingIntent, BookingItem } from "#shared/booking-intent.ts";
 import { bookingIntent } from "#test/features/api/payment-processing/index/helpers.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";

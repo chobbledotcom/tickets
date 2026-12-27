@@ -8,8 +8,8 @@
  * income, the figure the card shows as its price.
  */
 
+import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { requiredMapValue, sum } from "#fp";
-import type { TokenEntry } from "#routes/tickets/token-utils.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
 import { requireValue } from "#shared/required-value.ts";
 

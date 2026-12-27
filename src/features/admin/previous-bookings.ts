@@ -9,11 +9,11 @@ import {
 } from "#db/attendees/tokens.ts";
 import type { ContactPreferenceRow } from "#db/contact-preferences.ts";
 import { type BookingToken, decodeBookingTokens } from "#db/contact-tokens.ts";
-import { mapNotNullish, unique } from "#fp";
 import {
   type AttendeeContactHashes,
   presentContactHashes,
-} from "#routes/admin/contact-records.ts";
+} from "#features/admin/contact-records.ts";
+import { mapNotNullish, unique } from "#fp";
 import type { PreviousBooking } from "#templates/admin/attendee-page.tsx";
 
 /** Build one Previous bookings row from already-loaded booking rows. */

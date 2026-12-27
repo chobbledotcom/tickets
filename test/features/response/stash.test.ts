@@ -1,7 +1,7 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
-import { adminRedirect, infoRedirect, redirect } from "#routes/response.ts";
+import { adminRedirect, infoRedirect, redirect } from "#features/response.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { takeForm } from "#shared/form-stash.ts";
 import {

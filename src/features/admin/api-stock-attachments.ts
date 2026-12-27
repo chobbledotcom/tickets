@@ -10,11 +10,11 @@ import {
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { tables } from "#db/select/tables.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import { t } from "#i18n";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { StockImageRowSchema } from "#shared/admin-api-stock.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";

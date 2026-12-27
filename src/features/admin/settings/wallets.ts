@@ -4,10 +4,10 @@
 
 import { isValidRsaPrivateKey } from "#crypto/rsa-private-key.ts";
 import { settings } from "#db/settings.ts";
+import type { SettingsFormSaver } from "#features/admin/settings/form-handler.ts";
+import { saveSecret } from "#features/admin/settings/helpers.ts";
 import { firstProblem } from "#fp";
 import { t } from "#i18n";
-import type { SettingsFormSaver } from "#routes/admin/settings/form-handler.ts";
-import { saveSecret } from "#routes/admin/settings/helpers.ts";
 import {
   isValidAppleCertificate,
   isValidCertificate,

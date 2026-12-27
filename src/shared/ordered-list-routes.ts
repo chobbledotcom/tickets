@@ -8,10 +8,10 @@
  */
 
 import type { OrderedCollection } from "#db/ordered-collection.ts";
+import { notFoundResponse, redirect } from "#features/response.ts";
+import { formPolicyAt } from "#features/route-gates.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { notFoundResponse, redirect } from "#routes/response.ts";
-import { formPolicyAt } from "#routes/route-gates.ts";
 import { authedHandlerWithStep } from "#shared/app-forms.ts";
 import type {
   IdRow,

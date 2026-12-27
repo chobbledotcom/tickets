@@ -10,7 +10,7 @@ import { sealCheckoutBundle } from "#db/checkout-bundles.ts";
 import {
   extractIntent,
   readSessionOrder,
-} from "#routes/api/payment-processing/metadata.ts";
+} from "#features/api/payment-processing/metadata.ts";
 import type { BookingItem } from "#shared/booking-intent.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

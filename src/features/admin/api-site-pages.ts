@@ -14,11 +14,11 @@ import { tables } from "#db/select/tables.ts";
 import { settings } from "#db/settings.ts";
 import { allPageItemsRead, getAllPageItems } from "#db/site-page-items.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import { mapById } from "#fp";
 import { t } from "#i18n";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   FIXED_PAGE_REFUSALS,

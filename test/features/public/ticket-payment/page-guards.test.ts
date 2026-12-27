@@ -8,14 +8,14 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
-import { map } from "#fp";
-import { keepParentDailyDatesChildrenCanServe } from "#routes/public/booking-dates.ts";
+import { keepParentDailyDatesChildrenCanServe } from "#features/public/booking-dates.ts";
 import {
   dropChildListings,
   lacksStandalonePublicPage,
   listingPublicPageState,
   withActiveListings,
-} from "#routes/public/page-listings.ts";
+} from "#features/public/page-listings.ts";
+import { map } from "#fp";
 import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { DateString } from "#shared/validation/date-string.ts";

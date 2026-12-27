@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
-import * as itemsValidator from "#routes/api/payment-processing/items.ts";
-import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
-import type { PaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/types.ts";
+import * as itemsValidator from "#features/api/payment-processing/items.ts";
+import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
+import type { PaidOrderSnapshot } from "#features/api/payment-processing/snapshot/types.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import {
   bookingIntent,

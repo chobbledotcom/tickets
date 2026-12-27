@@ -3,7 +3,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { loadAttendeeForEdit } from "#routes/admin/attendee-page-data.ts";
+import { loadAttendeeForEdit } from "#features/admin/attendee-page-data.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import {
   MANAGER,

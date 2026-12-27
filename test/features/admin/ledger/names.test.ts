@@ -1,7 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
-import { hasLedgerName, ledgerNamesPart } from "#routes/admin/ledger/names.ts";
+import {
+  hasLedgerName,
+  ledgerNamesPart,
+} from "#features/admin/ledger/names.ts";
 
 it("cost accounts use their listing name", () => {
   const names = {

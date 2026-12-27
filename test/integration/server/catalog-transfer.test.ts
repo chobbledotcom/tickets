@@ -10,12 +10,12 @@ import { getGroupDayPrices } from "#db/listing-prices.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { t } from "#i18n";
 import {
   exportGroup,
   exportListing,
-} from "#routes/admin/catalog-transfer/export.ts";
-import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
+} from "#features/admin/catalog-transfer/export.ts";
+import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
+import { t } from "#i18n";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   requireEntityImport,

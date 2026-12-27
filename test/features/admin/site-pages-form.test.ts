@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   getSitePageEditForm,
   getSitePageForm,
-} from "#routes/admin/site-pages-form.ts";
+} from "#features/admin/site-pages-form.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 await allEnglishMessages();

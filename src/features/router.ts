@@ -3,8 +3,8 @@
  * Declarative router with pattern matching and typed route params
  */
 
+import type { PathMethodRoute } from "#features/types.ts";
 import { groupToMap } from "#fp";
-import type { PathMethodRoute } from "#routes/types.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import {

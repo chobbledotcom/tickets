@@ -5,17 +5,17 @@ import {
 } from "#db/admin-features.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { warehouseBlockingOrders } from "#db/stock/reservation-orders.ts";
-import { t } from "#i18n";
-import { withAuth } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
+import { withAuth } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
 import {
   errorRedirect,
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#routes/response.ts";
-import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+} from "#features/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { t } from "#i18n";
 import {
   type AdminFeatureDefinition,
   enabledFeaturesWithUsage,

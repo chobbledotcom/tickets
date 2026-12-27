@@ -3,11 +3,11 @@
  * page carrying the item manager), and the delete confirmation.
  */
 
-import { t } from "#i18n";
 import {
   getSitePageEditForm,
   getSitePageForm,
-} from "#routes/admin/site-pages-form.ts";
+} from "#features/admin/site-pages-form.ts";
+import { t } from "#i18n";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";

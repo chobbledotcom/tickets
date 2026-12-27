@@ -6,8 +6,11 @@ import {
   heldAttendeeCount,
   statusDeleteProspects,
 } from "#db/attendee-statuses.ts";
-import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { htmlResponse } from "#routes/response.ts";
+import {
+  defineAdminRoutes,
+  recordRoutes,
+} from "#features/admin/route-tables.ts";
+import { htmlResponse } from "#features/response.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";

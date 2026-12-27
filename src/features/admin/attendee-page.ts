@@ -13,38 +13,37 @@ import {
 } from "#db/payment-admit-move.ts";
 import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { PaymentWorkStatus } from "#payment/admit-move.ts";
-import { bookingsFromExisting } from "#routes/admin/attendee-form-dates.ts";
+import { bookingsFromExisting } from "#features/admin/attendee-form-dates.ts";
 import {
   type CustomerMoneyRecord,
   loadAttendeeLedger,
-} from "#routes/admin/attendee-ledger-panel.ts";
+} from "#features/admin/attendee-ledger-panel.ts";
 import {
   loadAttendeeLogistics,
   type SubmittedLogistics,
-} from "#routes/admin/attendee-logistics-tab.ts";
+} from "#features/admin/attendee-logistics-tab.ts";
 import {
   attendeeBannerPart,
   type CustomerRecord,
   loadAttendeeOverview,
   loadAttendeeRecord,
-} from "#routes/admin/attendee-overview-data.ts";
+} from "#features/admin/attendee-overview-data.ts";
 import {
   buildEditFormFromAttendee,
   buildTemplateDataWithExtra,
   getRenderListings,
-} from "#routes/admin/attendee-page-data.ts";
+} from "#features/admin/attendee-page-data.ts";
 import {
   activityPanel,
   customerBanner,
   customerPanel,
   stockPanel,
-} from "#routes/admin/attendee-panels.ts";
-import { mergePanelPart } from "#routes/admin/attendees-merge-preview.ts";
+} from "#features/admin/attendee-panels.ts";
+import { mergePanelPart } from "#features/admin/attendees-merge-preview.ts";
 import {
   attendeeActions,
   paymentRecoveryAction,
-} from "#routes/admin/attendees-route-helpers.ts";
+} from "#features/admin/attendees-route-helpers.ts";
 import {
   type ActionDef,
   actionSection,
@@ -52,10 +51,11 @@ import {
   type EntityPage,
   overviewTab,
   type PageCtx,
-} from "#routes/admin/entity-pages.ts";
-import { panelTab } from "#routes/admin/entity-write-tab.ts";
-import { refundReferenceProblemMessage } from "#routes/admin/refunds/readiness-problem.ts";
-import type { AuthSession } from "#routes/auth.ts";
+} from "#features/admin/entity-pages.ts";
+import { panelTab } from "#features/admin/entity-write-tab.ts";
+import { refundReferenceProblemMessage } from "#features/admin/refunds/readiness-problem.ts";
+import type { AuthSession } from "#features/auth.ts";
+import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";

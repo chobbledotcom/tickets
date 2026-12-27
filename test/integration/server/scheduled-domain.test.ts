@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { handleScheduledRequest } from "#routes/scheduled.ts";
+import { handleScheduledRequest } from "#features/scheduled.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetchEachTest } from "#test-utils/fetch-stub.ts";
 import {

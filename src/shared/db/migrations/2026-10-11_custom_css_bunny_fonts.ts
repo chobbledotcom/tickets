@@ -8,7 +8,7 @@ import {
 } from "#db/client.ts";
 import { settingUpsert } from "#db/settings/raw-writes.ts";
 import { sql } from "#db/sql.ts";
-import { cssUsesBunnyFonts } from "#routes/public/bunny-fonts.ts";
+import { cssUsesBunnyFonts } from "#features/public/bunny-fonts.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { bareSchemaMigration } from "./define.ts";
 

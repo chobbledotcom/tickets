@@ -16,8 +16,8 @@ import {
 } from "#db/attendees/capacity/snapshot.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { loadParentAndChildLinks } from "#db/listing-parents.ts";
+import { isRegistrationClosed } from "#features/format.ts";
 import { requiredMapValue } from "#fp";
-import { isRegistrationClosed } from "#routes/format.ts";
 import { minimumUnservable } from "#shared/capacity-fit.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
 import { clampDurationDays, type ListingWithCount } from "#types";

@@ -2,9 +2,9 @@
 /** Admin invoice pages: the list, the create form, and one invoice. */
 
 import type { InvoiceRow, InvoiceSummary } from "#db/invoices.ts";
+import type { AuthSession } from "#features/auth.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import type { AuthSession } from "#routes/auth.ts";
 import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { datetimeDayLabel } from "#shared/date-labels.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";

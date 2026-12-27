@@ -3,9 +3,9 @@
 
 import { ATTENDEE } from "#accounting/accounts.ts";
 import type { PaymentSummary } from "#accounting/attendee-payments.ts";
+import type { AuthSession } from "#features/auth.ts";
 import { t } from "#i18n";
 import { isCancellable } from "#payment/subscription-machine-spec.ts";
-import type { AuthSession } from "#routes/auth.ts";
 import {
   adminDestinationAllowed,
   adminPath,

@@ -14,17 +14,17 @@ import {
   isRemoteDatabase,
   parseBackupTime,
 } from "#db/backup-storage.ts";
-import { t } from "#i18n";
-import { createActionHandler } from "#routes/admin/actions.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { createActionHandler } from "#features/admin/actions.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import {
   downloadResponse,
   errorRedirect,
   htmlResponse,
   redirect,
-} from "#routes/response.ts";
-import { authPageAt, pageGuardRun } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+} from "#features/response.ts";
+import { authPageAt, pageGuardRun } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { formatDatetimeLabel } from "#shared/dates.ts";
 import { formatBytes } from "#shared/format-units.ts";

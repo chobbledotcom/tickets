@@ -4,10 +4,10 @@ import {
   handleLedgerEntryDeletePost,
   handleLedgerEntryEditGet,
   handleLedgerEntryEditPost,
-} from "#routes/admin/ledger/entries.ts";
-import { handleLedgerGet } from "#routes/admin/ledger/page.ts";
-import { handleAccountStatementGet } from "#routes/admin/ledger/statements.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+} from "#features/admin/ledger/entries.ts";
+import { handleLedgerGet } from "#features/admin/ledger/page.ts";
+import { handleAccountStatementGet } from "#features/admin/ledger/statements.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/ledger": handleLedgerGet,

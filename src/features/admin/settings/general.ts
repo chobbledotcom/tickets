@@ -6,17 +6,20 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
 import {
   deleteStorageAndResetDatabase,
   getResetDatabaseForm,
-} from "#routes/admin/settings/database-reset.ts";
+} from "#features/admin/settings/database-reset.ts";
 import type {
   SettingsFormSaver,
   SettingsFormValues,
-} from "#routes/admin/settings/form-handler.ts";
-import { formTask, settingsPageRoute } from "#routes/admin/settings/helpers.ts";
-import { redirect } from "#routes/response.ts";
+} from "#features/admin/settings/form-handler.ts";
+import {
+  formTask,
+  settingsPageRoute,
+} from "#features/admin/settings/helpers.ts";
+import { redirect } from "#features/response.ts";
+import { t } from "#i18n";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import {

@@ -17,24 +17,24 @@ import {
   recordsOf,
 } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
-import { t } from "#i18n";
 import {
   createVerifiedFormRoute,
   verifiedDelete,
-} from "#routes/admin/confirmation.ts";
+} from "#features/admin/confirmation.ts";
 import {
   createEntityHandler,
   type IdRouteHandler,
   orNotFound,
   throughParent,
-} from "#routes/entity.ts";
+} from "#features/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#routes/response.ts";
-import { formPolicyAt, pageGuardAt } from "#routes/route-gates.ts";
+} from "#features/response.ts";
+import { formPolicyAt, pageGuardAt } from "#features/route-gates.ts";
+import { t } from "#i18n";
 import {
   createAuthedFormRoute,
   type FormValidator,

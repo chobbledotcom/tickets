@@ -3,9 +3,9 @@
  * each with an html and a json variant.
  */
 
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { htmlResponse, redirectResponse } from "#features/response.ts";
 import { t } from "#i18n";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { htmlResponse, redirectResponse } from "#routes/response.ts";
 
 /** The HTML 403 body: a role refusal says the account cannot open the page.
  *  An owner-only refusal says only the owner account can. The audience fact

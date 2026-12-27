@@ -1,7 +1,7 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
+import { ADMIN_AREA_LOADERS } from "#features/admin/area-loaders.ts";
 
 /* jscpd:ignore-start -- a list of strings, not code */
 const BUILT_SITE_ROUTES = [

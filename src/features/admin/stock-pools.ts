@@ -1,14 +1,14 @@
 /** Only the owner can delete an unused pool. */
 
 import { poolInUse, stockPoolOverviewData } from "#db/stock/pools.ts";
-import { t } from "#i18n";
-import { recordPanelPage } from "#routes/admin/record-edit-page.ts";
+import { recordPanelPage } from "#features/admin/record-edit-page.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
   recordRoutes,
-} from "#routes/admin/route-tables.ts";
-import { featureRoutes } from "#routes/route-gates.ts";
+} from "#features/admin/route-tables.ts";
+import { featureRoutes } from "#features/route-gates.ts";
+import { t } from "#i18n";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { stockPoolRecord } from "#shared/records/stock-pools.ts";
 import { formInput } from "#shared/rest/field-reads.ts";

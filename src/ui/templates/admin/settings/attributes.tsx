@@ -2,12 +2,12 @@
 
 import type { AttributeTargetKind } from "#db/attributes/target.ts";
 import type { AttributeOption, AttributeWithOptions } from "#db/attributes.ts";
-import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
 import type {
   AttributeUsageGroup,
   AttributeUseRow,
-} from "#routes/admin/settings/attribute-page-data.ts";
+} from "#features/admin/settings/attribute-page-data.ts";
+import { t } from "#i18n";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";

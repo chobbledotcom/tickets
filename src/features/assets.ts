@@ -3,8 +3,8 @@
  */
 
 import { dirname, fromFileUrl, join } from "@std/path";
+import { encodeBody } from "#features/response.ts";
 import { once } from "#fp";
-import { encodeBody } from "#routes/response.ts";
 import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
 import { CSS, JS, SVG } from "#shared/content-types.ts";
 

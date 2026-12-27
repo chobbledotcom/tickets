@@ -9,12 +9,12 @@
 import { bookedPathGroupIds, lineGroupIds } from "#booking/signed-metadata.ts";
 import { getGroupsInOrder } from "#db/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { extractIntent } from "#features/api/payment-processing/metadata.ts";
+import { paymentErrorResponse } from "#features/payment-response.ts";
+import { bookableGroups } from "#features/public/group-liveness.ts";
+import { lacksStandalonePublicPage } from "#features/public/page-listings.ts";
+import { publicPageResponse } from "#features/response.ts";
 import { t } from "#i18n";
-import { extractIntent } from "#routes/api/payment-processing/metadata.ts";
-import { paymentErrorResponse } from "#routes/payment-response.ts";
-import { bookableGroups } from "#routes/public/group-liveness.ts";
-import { lacksStandalonePublicPage } from "#routes/public/page-listings.ts";
-import { publicPageResponse } from "#routes/response.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { hasNamedBookingPath } from "#shared/package-privacy.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";

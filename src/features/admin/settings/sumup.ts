@@ -4,12 +4,12 @@
  */
 
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
 import {
   connectionTest,
   sumupConnectionAnswer,
-} from "#routes/admin/settings/connection-lines.ts";
-import { defineProviderCredentialsRoute } from "#routes/admin/settings/provider-credentials.ts";
+} from "#features/admin/settings/connection-lines.ts";
+import { defineProviderCredentialsRoute } from "#features/admin/settings/provider-credentials.ts";
+import { t } from "#i18n";
 import { providerCurrencyBlock } from "#shared/payment-providers.ts";
 import { sumupApi } from "#shared/sumup.ts";
 

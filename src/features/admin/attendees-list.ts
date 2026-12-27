@@ -18,17 +18,17 @@ import { activeHolidaysPart } from "#db/holidays.ts";
 import type { AttendeeBrowserListing } from "#db/listings/catalog.ts";
 import { loadCatalogPair } from "#db/name-registry.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { fieldById } from "#fp";
-import { csvResponse } from "#routes/admin/actions.ts";
-import { loadAttendeeListDetails } from "#routes/admin/attendee-warnings.ts";
+import { csvResponse } from "#features/admin/actions.ts";
+import { loadAttendeeListDetails } from "#features/admin/attendee-warnings.ts";
 import {
   generateCalendarCsv,
   toCalendarAttendees,
-} from "#routes/admin/calendar-csv.ts";
-import { withPageData } from "#routes/admin/page-route.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { htmlResponse } from "#routes/response.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+} from "#features/admin/calendar-csv.ts";
+import { withPageData } from "#features/admin/page-route.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { htmlResponse } from "#features/response.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { fieldById } from "#fp";
 import { adminPattern } from "#shared/admin-surface.ts";
 import {
   type AttendeeListSetup,

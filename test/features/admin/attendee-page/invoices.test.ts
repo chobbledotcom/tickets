@@ -4,7 +4,7 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { type SettingsData, settings } from "#db/settings.ts";
-import { canCreateInvoice } from "#routes/admin/attendee-invoice-link.ts";
+import { canCreateInvoice } from "#features/admin/attendee-invoice-link.ts";
 import {
   parseEnabledFeatures,
   serializeEnabledFeatures,

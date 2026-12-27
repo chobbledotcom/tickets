@@ -1,8 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { t } from "#i18n";
-import { requireAdminApiOr } from "#routes/admin/api-mount.ts";
+import { requireAdminApiOr } from "#features/admin/api-mount.ts";
 import {
   ADMIN_API,
   type AuthPolicy,
@@ -14,7 +13,8 @@ import {
   requireSiteOr,
   withAuth,
   withSession,
-} from "#routes/auth.ts";
+} from "#features/auth.ts";
+import { t } from "#i18n";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

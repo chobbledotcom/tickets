@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { decideScan } from "#routes/admin/scan-decision.ts";
+import { decideScan } from "#features/admin/scan-decision.ts";
 import { testTokenEntry } from "#test-utils/factories.ts";
 
 const scope = new Set([1, 2]);

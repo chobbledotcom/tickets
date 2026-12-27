@@ -1,10 +1,10 @@
-import { fieldById, keepAndTake, requiredMapValue } from "#fp";
 import {
   defineAdminRoutes,
   entityTabHandler,
   entityTabRoutes,
-} from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
+} from "#features/admin/route-tables.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { fieldById, keepAndTake, requiredMapValue } from "#fp";
 
 /**
  * Admin user management routes - owner only
@@ -29,7 +29,6 @@ import {
   isInviteExpired,
   isUsernameTaken,
 } from "#db/users.ts";
-import { t } from "#i18n";
 import {
   defineEntityPage,
   deleteActionTab,
@@ -37,12 +36,13 @@ import {
   overviewTab,
   summarySection,
   type TabDef,
-} from "#routes/admin/entity-pages.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { entityFormById } from "#routes/entity.ts";
-import { adminRedirect, htmlResponse, redirect } from "#routes/response.ts";
-import { formPolicyAt } from "#routes/route-gates.ts";
-import { getSearchParam } from "#routes/url.ts";
+} from "#features/admin/entity-pages.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { entityFormById } from "#features/entity.ts";
+import { adminRedirect, htmlResponse, redirect } from "#features/response.ts";
+import { formPolicyAt } from "#features/route-gates.ts";
+import { getSearchParam } from "#features/url.ts";
+import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getEffectiveDomain } from "#shared/config.ts";

@@ -1,10 +1,10 @@
 import { getQuestionBookings } from "#db/questions/attendee-answers/bookings.ts";
 import { getQuestionWithAnswers } from "#db/questions/queries.ts";
+import { answerWrites } from "#features/admin/settings/questions/answers.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import { t } from "#i18n";
-import { answerWrites } from "#routes/admin/settings/questions/answers.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { questionRecord } from "#shared/records/questions.ts";

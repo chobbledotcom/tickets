@@ -24,8 +24,8 @@
 
 import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
+import { ADMIN_AREA_LOADERS } from "#features/admin/area-loaders.ts";
 import { requiredMapValue } from "#fp";
-import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 import type { AdminDestinationDef } from "#shared/admin-surface/definitions.ts";
 import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
 import { signCsrfToken } from "#shared/csrf.ts";

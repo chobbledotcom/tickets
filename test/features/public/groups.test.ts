@@ -13,7 +13,7 @@ import {
   handleGroupTicket,
   loadBookablePackageBySlug,
   loadCartPackagesBySlugs,
-} from "#routes/public/groups.ts";
+} from "#features/public/groups.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {

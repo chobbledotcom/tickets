@@ -3,8 +3,8 @@ import {
   getGroupRemainingByListingId,
   remainingByListingFromGroups,
 } from "#db/attendees/capacity/groups.ts";
+import { isRegistrationClosed } from "#features/format.ts";
 import { uniqueBy } from "#fp";
-import { isRegistrationClosed } from "#routes/format.ts";
 import type { ListingWithCount } from "#types";
 
 export const distinctListings = uniqueBy(

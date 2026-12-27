@@ -15,8 +15,8 @@ import {
   type RenderPageOpts,
   type TabDef,
   visibleTab,
-} from "#routes/admin/entity-pages.ts";
-import type { AuthSession } from "#routes/auth.ts";
+} from "#features/admin/entity-pages.ts";
+import type { AuthSession } from "#features/auth.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { siteMode } from "#shared/read-only-mode.ts";

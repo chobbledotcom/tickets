@@ -4,15 +4,15 @@
  */
 
 import { BOOKING_STOCK_CONFLICT } from "#db/transaction-error.ts";
-import { t, withMessageGroups } from "#i18n";
-import { apiErrorResponse } from "#routes/api/cors.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
 import {
   notFoundResponse,
   plainResponse,
   redirectResponse,
-} from "#routes/response.ts";
-import { getPrefix } from "#routes/settings-bundles.ts";
-import type { PathMethodRoute } from "#routes/types.ts";
+} from "#features/response.ts";
+import { getPrefix } from "#features/settings-bundles.ts";
+import type { PathMethodRoute } from "#features/types.ts";
+import { t, withMessageGroups } from "#i18n";
 import { withLazyLogger } from "#shared/lazy-logger.ts";
 import {
   invalidReadOnlyCutoffOrNull,

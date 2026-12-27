@@ -8,13 +8,13 @@
 
 import type { ListingOption } from "#db/listings/catalog.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   answerTextForm,
   getQuestionTextForm,
-} from "#routes/admin/settings/questions/forms.ts";
-import { siteAllowsAdminPost } from "#routes/app/action-availability.ts";
+} from "#features/admin/settings/questions/forms.ts";
+import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
+import { t } from "#i18n";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { errorFlash } from "#templates/admin/admin-page.tsx";

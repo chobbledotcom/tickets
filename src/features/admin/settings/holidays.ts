@@ -3,8 +3,11 @@
  * holiday record declaration.
  */
 
-import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { htmlResponse } from "#routes/response.ts";
+import {
+  defineAdminRoutes,
+  recordRoutes,
+} from "#features/admin/route-tables.ts";
+import { htmlResponse } from "#features/response.ts";
 import {
   applyDemoOverrides,
   HOLIDAY_DEMO_FIELDS,

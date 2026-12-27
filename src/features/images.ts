@@ -7,8 +7,8 @@
  */
 
 import { decryptBytes } from "#crypto/encryption.ts";
-import { notFoundResponse } from "#routes/response.ts";
-import type { createRouter } from "#routes/router.ts";
+import { notFoundResponse } from "#features/response.ts";
+import type { createRouter } from "#features/router.ts";
 import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import {

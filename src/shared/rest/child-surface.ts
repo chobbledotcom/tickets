@@ -1,11 +1,11 @@
 /** Admin API writes for nested child surfaces under a record. */
 import type * as v from "valibot";
+import { verifyIdentifierOrJsonError } from "#features/admin/confirmation.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
 import { t } from "#i18n";
-import { verifyIdentifierOrJsonError } from "#routes/admin/confirmation.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import {
   type AdminApiChild,
   type AdminApiResource,

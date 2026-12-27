@@ -2,13 +2,13 @@
 
 import type { ActivityLogEntry } from "#db/activity-log.ts";
 import type { BookedAnswer } from "#db/question-types.ts";
+import type { AttendeeBooking } from "#features/admin/attendee-form-dates.ts";
+import type { LineAnswerRow } from "#features/admin/attendee-line-answers.ts";
+import type { CustomerReservation } from "#features/admin/attendee-reservation-data.ts";
+import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
-import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
-import type { CustomerReservation } from "#routes/admin/attendee-reservation-data.ts";
-import { siteAllowsAdminPost } from "#routes/app/action-availability.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import { AttendeeCheckins } from "#templates/admin/attendee-checkins.tsx";

@@ -1,12 +1,12 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { SessionRejection } from "#payment/validated-session.ts";
-import { handleRequest } from "#routes";
 import {
   classifySession,
   classifySessionIntent,
-} from "#routes/api/payment-processing/classify.ts";
+} from "#features/api/payment-processing/classify.ts";
+import type { SessionRejection } from "#payment/validated-session.ts";
+import { handleRequest } from "#routes";
 import type {
   SessionMetadata,
   ValidatedPaymentSession,

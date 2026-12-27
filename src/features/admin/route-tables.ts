@@ -7,14 +7,14 @@
  * restates just that key, for example a custom `:id/edit` POST.
  */
 
-import type { EntityPage } from "#routes/admin/entity-pages.ts";
-import type { IdRouteHandler } from "#routes/entity.ts";
+import type { EntityPage } from "#features/admin/entity-pages.ts";
+import type { IdRouteHandler } from "#features/entity.ts";
 import {
   defineRoutes,
   type RouteHandlerFn,
   type RouteTableFactory,
   type TypedRouteHandler,
-} from "#routes/router.ts";
+} from "#features/router.ts";
 import {
   ADMIN_SURFACE,
   type AdminDestinationId,

@@ -4,11 +4,11 @@ import { afterEach, describe, it } from "@std/testing/bdd";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { settings } from "#db/settings.ts";
 import { addPageItem } from "#db/site-page-items.ts";
-import { handleRequest } from "#routes";
 import {
   getFromEmailIfConfigured,
   handleTicketQrGet,
-} from "#routes/public/ticket-routes.ts";
+} from "#features/public/ticket-routes.ts";
+import { handleRequest } from "#routes";
 import { hostEmail } from "#shared/email.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { submitMultiTicketForm, submitTicketForm } from "#test-utils/csrf.ts";

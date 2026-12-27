@@ -11,15 +11,15 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
 import {
   type AuthPolicy,
   type AuthSession,
   gatedPost,
   OWNER_FORM,
   withAuth,
-} from "#routes/auth.ts";
-import { errorRedirect, jsonResponse, redirect } from "#routes/response.ts";
+} from "#features/auth.ts";
+import { errorRedirect, jsonResponse, redirect } from "#features/response.ts";
+import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";

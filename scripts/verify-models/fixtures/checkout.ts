@@ -8,10 +8,10 @@ import { execute, queryAll } from "#db/client.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
 import { sql } from "#db/sql.ts";
+import { findHeldAnchor } from "#features/api/payment-processing/placeholder-resume.ts";
 import { once, sumOf } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { taggedPaymentReference } from "#payment/provider-reference.ts";
-import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
 import {
   installPublicKey,
   MODEL_TIME,

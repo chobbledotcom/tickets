@@ -29,16 +29,16 @@ import {
 import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
 import { freshSlugs } from "#db/slug-registry.ts";
+import { createVerifiedFormRoute } from "#features/admin/confirmation.ts";
+import { groupFormPost } from "#features/admin/group-form-post.ts";
+import { groupConfirmBase } from "#features/admin/group-listing-forms.ts";
+import { withGroup } from "#features/admin/groups.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { formPolicyFor, pageGuardFor } from "#features/auth.ts";
+import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import { identity, isNotNullish, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { createVerifiedFormRoute } from "#routes/admin/confirmation.ts";
-import { groupFormPost } from "#routes/admin/group-form-post.ts";
-import { groupConfirmBase } from "#routes/admin/group-listing-forms.ts";
-import { withGroup } from "#routes/admin/groups.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
-import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
 import { deactivationOrphanedAddOnError } from "#shared/add-on-reachability.ts";
 import { adminDestination, adminPath } from "#shared/admin-surface.ts";
 import {

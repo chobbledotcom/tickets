@@ -4,11 +4,11 @@
  */
 
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
 import {
   settingsHandler,
   settingsPageRoute,
-} from "#routes/admin/settings/helpers.ts";
+} from "#features/admin/settings/helpers.ts";
+import { t } from "#i18n";
 import { isEmailProvider } from "#shared/email/providers.ts";
 import { getEmailConfig, sendTestEmail } from "#shared/email.ts";
 import { processSecretField } from "#shared/forms/secret.ts";

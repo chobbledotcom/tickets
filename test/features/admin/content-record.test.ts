@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { contentRecordPage } from "#routes/admin/content-record.ts";
+import { contentRecordPage } from "#features/admin/content-record.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getTestSession } from "#test-utils/session.ts";
 

@@ -6,8 +6,8 @@
  * changes nothing.
  */
 
+import type { AssignCard } from "#features/admin/listings-switch.ts";
 import { t } from "#i18n";
-import type { AssignCard } from "#routes/admin/listings-switch.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 
 /** The date box the save reads the move's day from. The card renders it and

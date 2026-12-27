@@ -4,13 +4,13 @@
 
 import { readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { t } from "#i18n";
 import {
   errorRedirect,
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#routes/response.ts";
+} from "#features/response.ts";
+import { t } from "#i18n";
 import { createFormRoute } from "#shared/app-forms.ts";
 import { BOTPOISON_FIELD, verifyBotpoisonSolution } from "#shared/botpoison.ts";
 import { getBotpoisonPublicKey, isBotpoisonEnabled } from "#shared/config.ts";

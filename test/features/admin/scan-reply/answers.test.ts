@@ -9,14 +9,14 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { claimScanOperation } from "#db/processed-scan-operations.ts";
-import type { ScanDecision } from "#routes/admin/scan-decision.ts";
+import type { ScanDecision } from "#features/admin/scan-decision.ts";
 import {
   admissionAnswer,
   listingNamesOf,
   overAdmissionNoteText,
   wrongListingResponse,
-} from "#routes/admin/scan-reply.ts";
-import type { TokenEntry } from "#routes/tickets/token-utils.ts";
+} from "#features/admin/scan-reply.ts";
+import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testTokenEntry } from "#test-utils/factories.ts";
 

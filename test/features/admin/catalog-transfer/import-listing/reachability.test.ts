@@ -7,7 +7,7 @@ import { listingParents } from "#db/listing-parents.ts";
 import { requireListingWithCount } from "#db/listings/records.ts";
 import { getAllModifiers, modifierListings } from "#db/modifiers.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
-import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
+import { importCatalog } from "#features/admin/catalog-transfer/import.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { requireEntityImport } from "#test-utils/catalog-import.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

@@ -7,7 +7,7 @@ import {
   edgeListingOfRow,
   packageMemberRefusals,
   sameMembership,
-} from "#routes/admin/catalog-transfer/bundle-plan.ts";
+} from "#features/admin/catalog-transfer/bundle-plan.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 

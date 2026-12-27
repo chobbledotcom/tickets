@@ -5,7 +5,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { bodyToCreateInput } from "#routes/admin/api-listing-body.ts";
+import { bodyToCreateInput } from "#features/admin/api-listing-body.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("Admin API - listing declared bounds", { db: true }, () => {

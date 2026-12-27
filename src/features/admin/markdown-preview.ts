@@ -9,9 +9,9 @@
  */
 
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { CONTENT_FORM, withAuth } from "#routes/auth.ts";
-import { htmlResponse } from "#routes/response.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { CONTENT_FORM, withAuth } from "#features/auth.ts";
+import { htmlResponse } from "#features/response.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { renderPageMarkdown } from "#shared/markdown.ts";
 

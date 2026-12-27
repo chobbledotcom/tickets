@@ -9,10 +9,10 @@
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import type { ContactRecord } from "#db/contact-preferences.ts";
 import type { InvoiceSummary } from "#db/invoices.ts";
+import type { AttendeePageWarnings } from "#features/admin/attendee-warnings.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import type { AttendeePageWarnings } from "#routes/admin/attendee-warnings.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { formatRecordDate } from "#shared/date-labels.ts";

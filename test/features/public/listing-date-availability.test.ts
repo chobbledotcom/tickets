@@ -12,8 +12,8 @@ import {
   listingChildren,
   setListingChildrenWithPackageCheckTx,
 } from "#db/listing-parents.ts";
+import { loadDailyDateAvailability } from "#features/public/listing-date-availability.ts";
 import { handleRequest } from "#routes";
-import { loadDailyDateAvailability } from "#routes/public/listing-date-availability.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";

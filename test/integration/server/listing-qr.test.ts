@@ -5,8 +5,8 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { handleTicketQrGet } from "#features/public/ticket-routes.ts";
 import { handleRequest } from "#routes";
-import { handleTicketQrGet } from "#routes/public/ticket-routes.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";

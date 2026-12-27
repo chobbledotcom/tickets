@@ -8,11 +8,11 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { updateListing } from "#db/listings/records.ts";
+import { redirect } from "#features/response.ts";
+import { formGuardAt } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { redirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
 import {

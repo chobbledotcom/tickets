@@ -1,4 +1,4 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 
 /**
  * Admin SMS page, reached at `/admin/sms?listing=:id&attendee=:id`.
@@ -16,10 +16,10 @@ import { setAttendeePhoneIndexIfEmpty } from "#db/attendee-phone-index.ts";
 import { countRows } from "#db/client.ts";
 import { hashPhone, recordContacts } from "#db/contact-preferences.ts";
 import { recordSmsMessage } from "#db/sms-messages.ts";
+import { type AuthSession, withAuth } from "#features/auth.ts";
+import { htmlResponse, redirect } from "#features/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
 import { t } from "#i18n";
-import { type AuthSession, withAuth } from "#routes/auth.ts";
-import { htmlResponse, redirect } from "#routes/response.ts";
-import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";

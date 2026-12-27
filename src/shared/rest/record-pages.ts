@@ -7,23 +7,31 @@
  * roles are written once, in `admin-surface/areas.ts`.
  */
 
-import { t } from "#i18n";
 import {
   confirmedDeleteRoutes,
   createConfirmedHandlers,
   type FormGuard,
-} from "#routes/admin/confirmation.ts";
-import type { EditErrorRenderer } from "#routes/admin/entity-write-tab.ts";
+} from "#features/admin/confirmation.ts";
+import type { EditErrorRenderer } from "#features/admin/entity-write-tab.ts";
 import {
   declaredPathOrNull,
   type PagePaths,
   pageRoutes,
   type RouteTable,
-} from "#routes/admin/route-tables.ts";
-import { type AuthSession, authPage, type SessionGuard } from "#routes/auth.ts";
-import type { IdRouteHandler } from "#routes/entity.ts";
-import { errorRedirect, notFoundResponse, redirect } from "#routes/response.ts";
-import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
+} from "#features/admin/route-tables.ts";
+import {
+  type AuthSession,
+  authPage,
+  type SessionGuard,
+} from "#features/auth.ts";
+import type { IdRouteHandler } from "#features/entity.ts";
+import {
+  errorRedirect,
+  notFoundResponse,
+  redirect,
+} from "#features/response.ts";
+import { formGuardAt, pageGuardAt } from "#features/route-gates.ts";
+import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestination, afterSavePath } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";

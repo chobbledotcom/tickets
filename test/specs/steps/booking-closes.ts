@@ -7,8 +7,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { quantityFieldName } from "#booking/tree.ts";
+import { REGISTRATION_CLOSED_SUBMIT_MESSAGE } from "#features/public/types.ts";
 import { t } from "#i18n";
-import { REGISTRATION_CLOSED_SUBMIT_MESSAGE } from "#routes/public/types.ts";
 import { closesOn } from "#test/specs/support/booking-closes.ts";
 import { openAsNewcomer } from "#test/specs/support/browser.ts";
 import { expectFlashBanner } from "#test/specs/support/flash.ts";

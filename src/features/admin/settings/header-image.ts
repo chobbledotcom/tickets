@@ -5,10 +5,10 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
+import { settingsPageRoute } from "#features/admin/settings/helpers.ts";
+import { OWNER_MULTIPART, withAuth } from "#features/auth.ts";
+import { errorRedirect } from "#features/response.ts";
 import { t } from "#i18n";
-import { settingsPageRoute } from "#routes/admin/settings/helpers.ts";
-import { OWNER_MULTIPART, withAuth } from "#routes/auth.ts";
-import { errorRedirect } from "#routes/response.ts";
 import { FULL_IMAGE_TARGET } from "#shared/images/targets.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { fail, ok } from "#shared/response.ts";

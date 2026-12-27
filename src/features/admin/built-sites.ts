@@ -5,10 +5,13 @@ import {
   isUpdateTier,
   providerOrBunny,
 } from "#db/built-sites/types.ts";
+import {
+  defineAdminRoutes,
+  recordRoutes,
+} from "#features/admin/route-tables.ts";
+import { notFoundResponse } from "#features/response.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import { t } from "#i18n";
-import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
-import { notFoundResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
 import {
   inBuiltSitesOrder,
   readBuiltSitesSort,

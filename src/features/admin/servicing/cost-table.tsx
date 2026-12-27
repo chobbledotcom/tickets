@@ -1,9 +1,9 @@
 // effects: pure
 import type { ServicingCostRecord } from "#db/attendees/service-cost-legs.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import type { AuthSession } from "#features/auth.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
-import type { AuthSession } from "#routes/auth.ts";
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { serviceCostLedgerHref } from "#shared/ledger-links.ts";

@@ -6,12 +6,10 @@ import { logActivity } from "#db/activity-log.ts";
 import { projectPart, readPart } from "#db/fill-together.ts";
 import { chooseItemImages } from "#db/image-selection.ts";
 import { imageChoicesPart, moveItemImage } from "#db/images.ts";
-import { byId, requiredMapValue } from "#fp";
-import { t } from "#i18n";
 import {
   declaredPathOrNull,
   servedRoutes,
-} from "#routes/admin/route-tables.ts";
+} from "#features/admin/route-tables.ts";
 import {
   type AuthPolicy,
   type AuthSession,
@@ -19,10 +17,12 @@ import {
   CONTENT_MULTIPART,
   formGuard,
   withAuth,
-} from "#routes/auth.ts";
-import { createEntityHandler, withEntity } from "#routes/entity.ts";
-import { notFoundResponse, redirect } from "#routes/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
+} from "#features/auth.ts";
+import { createEntityHandler, withEntity } from "#features/entity.ts";
+import { notFoundResponse, redirect } from "#features/response.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+import { byId, requiredMapValue } from "#fp";
+import { t } from "#i18n";
 import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { bindFirst } from "#shared/fp-bind.ts";

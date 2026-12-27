@@ -5,7 +5,7 @@ import { sql } from "#db/sql.ts";
 import {
   type ImportedMembership,
   membershipStatements,
-} from "#routes/admin/catalog-transfer/membership.ts";
+} from "#features/admin/catalog-transfer/membership.ts";
 import { placed } from "#test-utils/sql-text.ts";
 
 const membership = (

@@ -17,10 +17,10 @@ import {
 } from "#db/processed-sms-inbound.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { pruneSmsMessagesBefore, recordSmsStatus } from "#db/sms-messages.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { jsonResponse } from "#features/response.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
 import { asString } from "#fp";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { jsonResponse } from "#routes/response.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
 import { isoBefore } from "#shared/now.ts";
 import { readJson } from "#shared/read-json.ts";
 import {

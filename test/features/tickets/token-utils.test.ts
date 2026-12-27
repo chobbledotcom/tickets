@@ -20,7 +20,7 @@ import {
   type TokenEntry,
   withTokenLookupRateLimit,
   withTokenRateLimit,
-} from "#routes/tickets/token-utils.ts";
+} from "#features/tickets/token-utils.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { flushPendingWork } from "#shared/pending-work.ts";
 import { requireValue } from "#shared/required-value.ts";

@@ -9,7 +9,7 @@ const importing = (extra: string): string =>
 
 /** One source that imports TokenEntry, plus whatever the test adds. */
 const importingToken = (extra: string): string =>
-  `import { TokenEntry } from "#routes/tickets/token-utils.ts";\n${extra}`;
+  `import { TokenEntry } from "#features/tickets/token-utils.ts";\n${extra}`;
 
 const expectFindings = (
   file: string,
@@ -81,7 +81,7 @@ const SINGLE_ISSUE_CASES: readonly [
   [
     "flags a re-export that renames the foreign name",
     "seventeen.ts",
-    'export { TokenEntry as CheckinEntry } from "#routes/tickets/token-utils.ts";\n',
+    'export { TokenEntry as CheckinEntry } from "#features/tickets/token-utils.ts";\n',
     {
       alias: "CheckinEntry",
       fix: "let callers import TokenEntry from its own module, and drop the second name",
@@ -261,7 +261,7 @@ const CLEAN_CASES: readonly [name: string, file: string, source: string][] = [
   [
     "lets an unrenamed re-export publish its name",
     "token.ts",
-    'export { TokenEntry } from "#routes/tickets/token-utils.ts";\n',
+    'export { TokenEntry } from "#features/tickets/token-utils.ts";\n',
   ],
   [
     "lets a wrapper that adds something stand",
@@ -332,7 +332,7 @@ describe("check-aliases rules", () => {
   it("flags an export of a name the import itself renamed", () => {
     const issues = findIssues(
       "token.ts",
-      'import { TokenEntry as CheckinEntry } from "#routes/tickets/token-utils.ts";\n' +
+      'import { TokenEntry as CheckinEntry } from "#features/tickets/token-utils.ts";\n' +
         "export { CheckinEntry };\n",
     );
     expect(

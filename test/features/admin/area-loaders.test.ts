@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { ADMIN_AREA_LOADERS } from "#features/admin/area-loaders.ts";
 import { GUIDE_MESSAGE_GROUPS } from "#locales/manifest.ts";
-import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 
 describe("admin area message groups", () => {
   it("loads table copy for the complete guide", () => {

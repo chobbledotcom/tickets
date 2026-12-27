@@ -9,7 +9,7 @@ import { it } from "@std/testing/bdd";
 import {
   type ChildDateCapacityCtx,
   childDateCapacity,
-} from "#routes/public/discovery/child-date-capacity.ts";
+} from "#features/public/discovery/child-date-capacity.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { today } from "#test-utils/booking-model-fixtures.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

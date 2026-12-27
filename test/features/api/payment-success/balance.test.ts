@@ -5,7 +5,7 @@ import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { settings } from "#db/settings.ts";
-import { handlePaymentSuccess } from "#routes/api/payment-success.ts";
+import { handlePaymentSuccess } from "#features/api/payment-success.ts";
 import { apiBookPackage } from "#test/features/api/packages/helpers.ts";
 import {
   createMixedConcealedAttendee,

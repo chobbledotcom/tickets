@@ -22,11 +22,11 @@ import {
   manualLedgerEntryOptionsFor,
 } from "#accounting/manual-entries.ts";
 import { isServicing } from "#db/attendees/kind.ts";
-import { t } from "#i18n";
 import {
   siteAllowsAction,
   siteAllowsAdminPost,
-} from "#routes/app/action-availability.ts";
+} from "#features/app/action-availability.ts";
+import { t } from "#i18n";
 import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
 import {
   type AttendeeLinkRefs,

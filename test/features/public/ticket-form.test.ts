@@ -15,7 +15,7 @@ import {
   resolvePageDate,
   ticketFormErrorResponse,
   ticketResponse,
-} from "#routes/public/ticket-form.ts";
+} from "#features/public/ticket-form.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

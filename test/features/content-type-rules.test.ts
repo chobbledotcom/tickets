@@ -5,7 +5,7 @@ import {
   isValidContentType,
   lowerContentType,
   shouldBufferRequestBody,
-} from "#routes/content-type-rules.ts";
+} from "#features/content-type-rules.ts";
 
 const requestWithType = (method: string, contentType?: string): Request =>
   new Request("http://localhost/test", {

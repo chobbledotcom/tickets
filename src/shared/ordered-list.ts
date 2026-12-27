@@ -10,7 +10,7 @@
  * a list declares only its paths. Another list names its own key.
  */
 
-import type { RouteParamsFor } from "#routes/router.ts";
+import type { RouteParamsFor } from "#features/router.ts";
 import type { MovePlace } from "#shared/reorder.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { fillRoutePattern, routeParamNames } from "#shared/route-pattern.ts";

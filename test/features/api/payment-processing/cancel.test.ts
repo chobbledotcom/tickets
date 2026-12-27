@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
-import { cancelPageResponse } from "#routes/api/payment-processing/cancel.ts";
+import { cancelPageResponse } from "#features/api/payment-processing/cancel.ts";
 import type {
   SessionMetadata,
   ValidatedPaymentSession,

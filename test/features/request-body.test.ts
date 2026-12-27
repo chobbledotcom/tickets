@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { bufferRequestBody } from "#routes/request-body.ts";
+import { bufferRequestBody } from "#features/request-body.ts";
 
 describe("bufferRequestBody", () => {
   it("reads a POST body up front into an independent in-memory request", async () => {

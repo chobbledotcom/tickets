@@ -16,9 +16,9 @@ import {
   type PagePackage,
 } from "#booking/page-packages.ts";
 import { shownListingIds } from "#booking/tree.ts";
+import { siteAllowsAction } from "#features/app/action-availability.ts";
 import { once } from "#fp";
 import { t } from "#i18n";
-import { siteAllowsAction } from "#routes/app/action-availability.ts";
 import { daysAgo } from "#shared/dates.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { Flash } from "#shared/forms/flash.tsx";

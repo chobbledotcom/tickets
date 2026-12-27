@@ -15,11 +15,11 @@ import {
   existingByKeyMap,
   loadExistingLines,
 } from "#db/attendees/atomic-update.ts";
-import { loadCurrentCustomerOrNull } from "#routes/admin/attendees-route-helpers.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { ADMIN_API } from "#routes/auth.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
+import { loadCurrentCustomerOrNull } from "#features/admin/attendees-route-helpers.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { ADMIN_API } from "#features/auth.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import { nowIso } from "#shared/now.ts";
 import { newReceiptLegs } from "#shared/receipt-replay.ts";
 import { requireValue } from "#shared/required-value.ts";
