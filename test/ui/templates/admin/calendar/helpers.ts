@@ -1,4 +1,4 @@
-import type { AgentFilter } from "#shared/logistics-filter.ts";
+import type { AgentFilter } from "#features/logistics/filter.ts";
 import type { AvailabilityRow } from "#templates/admin/availability-checker.tsx";
 import {
   adminCalendarPage,

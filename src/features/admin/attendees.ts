@@ -22,6 +22,7 @@ import {
   destinationRoutes,
   entityTabRoutes,
 } from "#features/admin/route-tables.ts";
+import { handleAttendeeLogisticsPost } from "#features/logistics/attendee-routes.ts";
 import { redirect } from "#features/response.ts";
 import { featureRoutes, formPolicyAt } from "#features/route-gates.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
@@ -72,7 +73,6 @@ import {
   handleAttendeeNewPost,
 } from "./attendee-form-routes.ts";
 import { hiddenAnswerHandlers } from "./attendee-hidden-answers.ts";
-import { handleAttendeeLogisticsPost } from "./attendee-logistics-routes.ts";
 import { attendeePage } from "./attendee-page.ts";
 import { paymentReviewHandlers } from "./attendee-payment-review.ts";
 import { handleReservation } from "./attendee-reservations.ts";

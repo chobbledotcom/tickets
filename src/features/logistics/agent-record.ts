@@ -3,18 +3,15 @@
  * list is the settings page at /admin/logistics.
  */
 
-import { clearLogisticsAgentReferences } from "#db/logistics.ts";
-import {
-  type LogisticsAgentInput,
-  logisticsAgents,
-} from "#db/logistics-agents.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { agentUsers } from "#db/user-agents.ts";
-import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import type { LogisticsAgent } from "#types";
+import { LOGISTICS_AGENT_FIELDS } from "./agent-fields.ts";
+import { type LogisticsAgentInput, logisticsAgents } from "./agents-db.ts";
+import { clearLogisticsAgentReferences } from "./db.ts";
 
 export const logisticsAgentRecord = defineNamedRowRecord<
   RecordShapeOf<LogisticsAgent, LogisticsAgentInput>

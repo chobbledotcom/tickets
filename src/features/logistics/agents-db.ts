@@ -9,8 +9,8 @@
 
 import { tables } from "#db/select/tables.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
-import type { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
+import type { LOGISTICS_AGENT_FIELDS } from "./agent-fields.ts";
 
 /** Logistics agent input fields for create/update (camelCase). */
 export type LogisticsAgentInput = FieldsInput<typeof LOGISTICS_AGENT_FIELDS>;

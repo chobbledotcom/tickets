@@ -6,14 +6,14 @@
 
 import { isServicing } from "#db/attendees/kind.ts";
 import {
-  bookingAssignmentKey,
-  type LogisticsAssignment,
-} from "#db/logistics.ts";
-import {
   csvDateRange,
   listingInfoColumns,
   standardAttendeeColumns,
 } from "#features/admin/attendees-csv.ts";
+import {
+  bookingAssignmentKey,
+  type LogisticsAssignment,
+} from "#features/logistics/db.ts";
 import { identity, isNullish, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";

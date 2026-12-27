@@ -18,11 +18,6 @@ import {
   readPage,
 } from "#db/fill-together.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
-import {
-  type AssignmentRow,
-  bookingAssignmentKey,
-  mapBookingRows,
-} from "#db/logistics.ts";
 import { columnFrom } from "#db/query.ts";
 import { among, equal, greaterThan, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -40,6 +35,11 @@ import { userAgents } from "#db/user-agents.ts";
 import { update } from "#db/write.ts";
 import { compact, flatMap, uniqueBy } from "#fp";
 import { mapGroupedRows } from "#shared/fp-records.ts";
+import {
+  type AssignmentRow,
+  bookingAssignmentKey,
+  mapBookingRows,
+} from "./db.ts";
 
 /** Which leg of a delivery a run-sheet entry represents. */
 export type DeliveryLegKind = "start" | "end";

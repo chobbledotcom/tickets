@@ -4,7 +4,7 @@ import type { SelectedQuestionAnswers } from "#db/question-types.ts";
 import type { EditLineAnswerField } from "#features/admin/attendee-form-answers.ts";
 import type { ParsedAttendeeForm } from "#features/admin/attendee-form-model.ts";
 import type { BalanceNotice } from "#features/admin/attendee-form-validation.ts";
-import type { AttendeeLogisticsData } from "#features/admin/attendee-logistics.ts";
+import type { AttendeeLogisticsData } from "#features/logistics/attendee-logistics.ts";
 import type { AttendeeStatus } from "#features/statuses/db.ts";
 import type { TaxSavePreview } from "#shared/tax/save.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";

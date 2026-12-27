@@ -15,12 +15,9 @@ import {
 } from "#db/users.ts";
 import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
 import { recordEditPage } from "#features/admin/record-edit-page.ts";
-import { logisticsAgentRecord } from "#shared/records/logistics-agents.ts";
-import {
-  type AgentUserOption,
-  LogisticsAgentEditPanel,
-} from "#templates/admin/settings/logistics.tsx";
 import { isDeliveryRole, type LogisticsAgent } from "#types";
+import { logisticsAgentRecord } from "./agent-record.ts";
+import { type AgentUserOption, LogisticsAgentEditPanel } from "./templates.tsx";
 
 /** Users that can drive a logistics agent, decrypted as assignable options. */
 const driverOptions = async (

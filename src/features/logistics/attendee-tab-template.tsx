@@ -8,17 +8,9 @@
  * JavaScript the form still edits and saves everything.
  */
 
-import {
-  ATTENDEE_LOGISTICS_FORM_ID,
-  type AttendeeLogisticsTabData,
-  LAT_FIELD,
-  LNG_FIELD,
-  type OtherAttendeeLine,
-} from "#features/admin/attendee-logistics.ts";
 import { t } from "#i18n";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { LogisticsSection } from "#templates/admin/attendee-form/logistics.tsx";
 import { TitledSection } from "#templates/admin/entity-pages.tsx";
 import { CustomerReservations } from "#templates/admin/stock/customer-reservations.tsx";
 import { SaveActions } from "#templates/components/actions.tsx";
@@ -28,6 +20,14 @@ import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";
 import { linkCell } from "#templates/components/link-cell.tsx";
 import { renderTable } from "#templates/components/table.tsx";
+import { LogisticsSection } from "./attendee-form.tsx";
+import {
+  ATTENDEE_LOGISTICS_FORM_ID,
+  type AttendeeLogisticsTabData,
+  LAT_FIELD,
+  LNG_FIELD,
+  type OtherAttendeeLine,
+} from "./attendee-logistics.ts";
 
 /** Props for the parts of the tab that render from the whole tab payload. */
 type LogisticsTabProps = { data: AttendeeLogisticsTabData };

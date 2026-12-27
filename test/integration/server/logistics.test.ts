@@ -2,12 +2,12 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
-import { logisticsAssignmentsPart } from "#db/logistics.ts";
-import { logisticsAgents } from "#db/logistics-agents.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { agentUsers } from "#db/user-agents.ts";
 import { getAllUsers } from "#db/users.ts";
+import { logisticsAgents } from "#features/logistics/agents-db.ts";
+import { logisticsAssignmentsPart } from "#features/logistics/db.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,

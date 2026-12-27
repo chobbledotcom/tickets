@@ -15,7 +15,6 @@ import {
 } from "#db/attendees/atomic-update.ts";
 import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { getAllListings } from "#db/listings/records.ts";
-import { logisticsAgents } from "#db/logistics-agents.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
@@ -40,7 +39,6 @@ import {
   type SaveOutcome,
 } from "#features/admin/attendee-form-save.ts";
 import { validateParsedForm } from "#features/admin/attendee-form-validation.ts";
-import { parseLogisticsPlan } from "#features/admin/attendee-logistics.ts";
 import { attendeePage } from "#features/admin/attendee-page.ts";
 import {
   buildCreateForm,
@@ -59,6 +57,8 @@ import {
 } from "#features/admin/attendee-questions.ts";
 import { type AuthSession, withAuth } from "#features/auth.ts";
 import { applyFlash } from "#features/csrf.ts";
+import { logisticsAgents } from "#features/logistics/agents-db.ts";
+import { parseLogisticsPlan } from "#features/logistics/attendee-logistics.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
 import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
 import type { TypedRouteHandler } from "#features/router.ts";

@@ -13,6 +13,7 @@ import {
   resolveStatusId,
   STATUS_FIELD,
 } from "#features/admin/attendee-form-model.ts";
+import { LogisticsSection } from "#features/logistics/attendee-form.tsx";
 import { compact, range } from "#fp";
 import { t } from "#i18n";
 import { formatDateLabel } from "#shared/date-labels.ts";
@@ -28,7 +29,6 @@ import { parseDateString } from "#shared/validation/date-string.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { EditLineAnswers } from "#templates/admin/attendee-form/line-answers.tsx";
 import { ListingEditor } from "#templates/admin/attendee-form/listing-editor.tsx";
-import { LogisticsSection } from "#templates/admin/attendee-form/logistics.tsx";
 import { TaxSaveFields } from "#templates/admin/attendee-form/tax.tsx";
 import type {
   AttendeeFormProps,

@@ -130,7 +130,7 @@ src/shared/band-name-generator.ts::fixArticles~1rw9fca  A $1 → "A $1 mutated" 
 
 # logistics-filter.ts's parseAgentFilter fallback is unobservable through
 # parsePositiveIntId's strict decimal-digit schema.
-src/shared/logistics-filter.ts::parseAgentFilter.n~03f157n   → "mutated" audited:18gjwl6 # parsePositiveIntId's schema rejects any non-digit string identically; the "" fallback and any mutated string both parse to null
+src/features/logistics/filter.ts::parseAgentFilter.n~03f157n   → "mutated" audited:08va02m # parsePositiveIntId's schema rejects any non-digit string identically; the "" fallback and any mutated string both parse to null
 
 # crypto/utils.ts — the out-of-range code readers. constantTimeCodesEqual seeds
 # its XOR fold with lengthA ^ lengthB and walks the longer sequence, so a reader

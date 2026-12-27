@@ -9,7 +9,6 @@
 
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { pageRows } from "#db/fill-together.ts";
-import type { AssignmentRow } from "#db/logistics.ts";
 import type { ValuesStatement } from "#db/select/expression.ts";
 import {
   type RowsStatement,
@@ -18,6 +17,7 @@ import {
   sqlLiteral,
   typedSql,
 } from "#db/sql.ts";
+import type { AssignmentRow } from "#features/logistics/db.ts";
 
 /** One overlapping booking line: the logistics leg columns plus when and
  * how many. */

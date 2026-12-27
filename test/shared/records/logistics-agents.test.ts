@@ -4,7 +4,7 @@ import { execute, queryAll } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { agentUsers, userAgents } from "#db/user-agents.ts";
-import { logisticsAgentRecord } from "#shared/records/logistics-agents.ts";
+import { logisticsAgentRecord } from "#features/logistics/agent-record.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

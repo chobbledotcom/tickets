@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { AttendeeLogisticsData } from "#features/admin/attendee-logistics.ts";
-import { LogisticsSection } from "#templates/admin/attendee-form/logistics.tsx";
+import { LogisticsSection } from "#features/logistics/attendee-form.tsx";
+import type { AttendeeLogisticsData } from "#features/logistics/attendee-logistics.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 

@@ -1,20 +1,20 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getDb, queryAll } from "#db/client.ts";
+import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
+import { logisticsAgents } from "#features/logistics/agents-db.ts";
 import {
   bookingAssignmentKey,
   clearLogisticsAgentReferences,
   getLogisticsAssignmentsForAttendees,
   logisticsAssignmentsPart,
   setLogisticsAssignments,
-} from "#db/logistics.ts";
-import { logisticsAgents } from "#db/logistics-agents.ts";
+} from "#features/logistics/db.ts";
 import {
   getAgentRunSheetBookings,
   runSheetBookingKey,
-} from "#db/logistics-run-sheet.ts";
-import { records } from "#db/record-table.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/logistics/run-sheet-db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

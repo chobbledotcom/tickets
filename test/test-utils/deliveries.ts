@@ -8,12 +8,12 @@
 
 import { expect } from "@std/expect";
 import { getDb } from "#db/client.ts";
-import { setLogisticsAssignments } from "#db/logistics.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { getUserByUsername } from "#db/users.ts";
+import { setLogisticsAssignments } from "#features/logistics/db.ts";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { addDays } from "#shared/dates.ts";

@@ -19,7 +19,6 @@ import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { flashNotice } from "#shared/forms/flash.tsx";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import {
   LOGISTICS_RUN_SHEET_PATH,
   type LogisticsTab,
@@ -29,10 +28,6 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import { catalogParagraph } from "#templates/admin/resource-pages.tsx";
-import {
-  type LogisticsRunSheetState,
-  LogisticsRunSheetTemplateForm,
-} from "#templates/admin/settings/logistics-run-sheet.tsx";
 import {
   SettingsTabStrip,
   settingsPage,
@@ -48,6 +43,11 @@ import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { renderListPartTable } from "#templates/components/table.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
 import type { AdminLevel, AdminSession, LogisticsAgent, Theme } from "#types";
+import { LOGISTICS_AGENT_FIELDS } from "./agent-fields.ts";
+import {
+  type LogisticsRunSheetState,
+  LogisticsRunSheetTemplateForm,
+} from "./run-sheet-template.tsx";
 
 /** The agents article around the list. */
 const agentsArticle = (section: Child): JSX.Element => (
