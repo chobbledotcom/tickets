@@ -6,8 +6,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
+import { SMS_PASSPHRASE_MIN_LENGTH } from "#features/sms/e2e.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 import {
   expectFlash,
   expectRedirectWithFlash,

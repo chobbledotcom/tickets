@@ -2,17 +2,17 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
-import { setAttendeePhoneIndexIfEmpty } from "#db/attendee-phone-index.ts";
 import { execute } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
+import { sql } from "#db/sql.ts";
+import { setAttendeePhoneIndexIfEmpty } from "#features/sms/attendee-phone-index.ts";
 import {
   getSmsMessageByProviderId,
   recordSmsMessage,
-} from "#db/sms-messages.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/sms/db.ts";
+import { encryptField } from "#features/sms/e2e.ts";
+import { computePhoneIndex } from "#features/sms/phone-index.ts";
 import { handleRequest } from "#routes";
-import { encryptField } from "#shared/sms/e2e.ts";
-import { computePhoneIndex } from "#shared/sms/phone-index.ts";
 import {
   getAllActivityLog,
   getAttendeeActivityLog,

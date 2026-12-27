@@ -17,12 +17,12 @@ import { type BodyFault, defineApiClient } from "#shared/api-client.ts";
 import { type FetchResult, fetchText } from "#shared/fetch.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";
 import { fetchTextFollowingSafeRedirects } from "#shared/safe-fetch.ts";
-import { DEFAULT_PBKDF2_ITERATIONS, encryptField } from "#shared/sms/e2e.ts";
 import {
   isSafeServerFetchUrl,
   validateSafeServerFetchUrl,
 } from "#shared/url-safety.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
+import { DEFAULT_PBKDF2_ITERATIONS, encryptField } from "./e2e.ts";
 
 /** Default base URL of the free public cloud relay. */
 export const DEFAULT_SMS_BASE_URL = "https://api.sms-gate.app";

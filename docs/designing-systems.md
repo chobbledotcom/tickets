@@ -209,7 +209,7 @@ and formatting uses `Intl`. Valibot patterns to copy:
   `createIntSchema(minimum)` validates digits _before_ `v.transform(Number)`
   (closing the `parseInt("5abc")` hole). `PositiveIntSchema` and friends are its
   specializations.
-- **Boundary validation** — `src/features/api/sms-webhook.ts`: `v.safeParse` an
+- **Boundary validation** — `src/features/sms/webhook.ts`: `v.safeParse` an
   envelope `v.object` immediately after `JSON.parse`, 400 on failure. Validate
   at the boundary, and pass typed values inward.
 - **Deliberate non-use is fine when the platform is better** —

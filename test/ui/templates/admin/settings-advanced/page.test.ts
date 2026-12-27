@@ -1,11 +1,11 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
+import { SMS_PASSPHRASE_MIN_LENGTH } from "#features/sms/e2e.ts";
 import type {
   SettingsEmailTab,
   SettingsPageKey,
 } from "#shared/settings/pages.ts";
-import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 import type { AdvancedSettingsPageState } from "#templates/admin/settings/advanced-state.ts";
 import { LogisticsRunSheetTemplateForm } from "#templates/admin/settings/logistics-run-sheet.tsx";
 import { adminSettingsPage } from "#templates/admin/settings/pages.tsx";

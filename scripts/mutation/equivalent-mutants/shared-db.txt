@@ -1,7 +1,7 @@
 # Known-equivalent mutants — see README.txt in this directory.
 
 # Attendee phone blind-index (attendee-phone-index.ts).
-src/shared/db/attendee-phone-index.ts::findAttendeeIdByPhoneIndex~0yjm3h8  ?? → || audited:0j3knz5 # row?.id is undefined or an AUTOINCREMENT id (≥1, never 0), so ?? and || agree
+src/features/sms/attendee-phone-index.ts::findAttendeeIdByPhoneIndex~0yjm3h8  ?? → || audited:12i7ebc # row?.id is undefined or an AUTOINCREMENT id (≥1, never 0), so ?? and || agree
 
 # Attendee group-capacity lookups: duration normalization clamps both a default
 # of 0 and 1 to one day.

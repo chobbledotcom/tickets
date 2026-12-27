@@ -542,7 +542,7 @@ error.
 - **A missing expected field from structured external data is a hard no to
   default away.** Validate external data at the boundary with a valibot schema,
   or check and throw the way `parseMessageId` does in
-  `src/shared/sms/gateway.ts`.
+  `src/features/sms/gateway.ts`.
 - **Do not use `??` / `||` / `?.` to make a missing value someone else's
   problem.** These operators are for genuinely optional values only. An
   unchecked `!` or `as` cast claims a shape that nothing checked. Parse, do not

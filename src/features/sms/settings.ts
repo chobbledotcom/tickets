@@ -13,8 +13,8 @@ import type {
 } from "#features/admin/settings/form-handler.ts";
 import { saveSecret } from "#features/admin/settings/helpers.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
-import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";
+import { SMS_PASSPHRASE_MIN_LENGTH } from "./e2e.ts";
 
 export const smsGatewaySaver: SettingsFormSaver<
   SettingsFormValues<typeof SETTINGS_FORMS.smsGateway>

@@ -17,9 +17,9 @@ import { it } from "@std/testing/bdd";
 import { countRows, getDb } from "#db/client.ts";
 import { hashPhone } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
-import { getSmsMessageByProviderId } from "#db/sms-messages.ts";
 import { sql } from "#db/sql.ts";
-import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
+import { getSmsMessageByProviderId } from "#features/sms/db.ts";
+import { SMS_MESSAGE_MAX_LENGTH } from "#features/sms/message-limit.ts";
 import { inProcess, type Target } from "#test/blackbox/driver.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import {

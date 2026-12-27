@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
+import { sql } from "#db/sql.ts";
 import {
   claimProcessedSmsInbound,
   pruneProcessedSmsInboundBefore,
-} from "#db/processed-sms-inbound.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/sms/processed-inbound.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const claim = (id: string) =>

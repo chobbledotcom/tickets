@@ -10,13 +10,7 @@
  */
 
 import * as v from "valibot";
-import { findAttendeeIdByPhoneIndex } from "#db/attendee-phone-index.ts";
-import {
-  claimProcessedSmsInbound,
-  pruneProcessedSmsInboundBefore,
-} from "#db/processed-sms-inbound.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { pruneSmsMessagesBefore, recordSmsStatus } from "#db/sms-messages.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { jsonResponse } from "#features/response.ts";
 import { createRouter, defineRoutes } from "#features/router.ts";
@@ -29,9 +23,15 @@ import {
   type SignatureParts,
   type SignedWebhookScheme,
 } from "#shared/signed-webhook.ts";
-import { decryptField } from "#shared/sms/e2e.ts";
-import { computePhoneIndex } from "#shared/sms/phone-index.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
+import { findAttendeeIdByPhoneIndex } from "./attendee-phone-index.ts";
+import { pruneSmsMessagesBefore, recordSmsStatus } from "./db.ts";
+import { decryptField } from "./e2e.ts";
+import { computePhoneIndex } from "./phone-index.ts";
+import {
+  claimProcessedSmsInbound,
+  pruneProcessedSmsInboundBefore,
+} from "./processed-inbound.ts";
 
 /** How long to keep id→attendee rows as a backstop for missed webhooks. */
 const RETENTION_MS = 30 * DAY_MS;
