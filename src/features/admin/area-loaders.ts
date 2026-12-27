@@ -58,7 +58,7 @@ const guideMessageGroups = messageGroupsBySegment({
 /* jscpd:ignore-start -- static admin area loader registry, not code */
 export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   apiKeys: area(
-    () => import("#features/admin/api-keys.ts"),
+    () => import("#features/api-keys/admin-routes.ts"),
     [...ADMIN_API_MESSAGE_GROUPS, "users"],
   ),
   attendeeNotes: area(

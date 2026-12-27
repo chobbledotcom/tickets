@@ -3,14 +3,12 @@
  * Admin API keys page template
  */
 
-import { apiKeyForm } from "#features/admin/api-keys-form.ts";
 import { joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
 import { datetimeDayLabel } from "#shared/date-labels.ts";
 import { Flash } from "#shared/forms/flash.tsx";
-import type { ApiKeyDisplay } from "#shared/records/api-keys.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -32,6 +30,8 @@ import {
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
+import { apiKeyForm } from "./form.ts";
+import type { ApiKeyDisplay } from "./record.ts";
 
 /** Render a last-used date, or "never" when the key has not been used. */
 const lastUsedCell = (apiKey: ApiKeyDisplay): string =>

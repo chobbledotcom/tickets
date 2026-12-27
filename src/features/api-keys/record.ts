@@ -6,12 +6,6 @@
 
 import { unwrapSessionDataKey } from "#crypto/keys.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
-import {
-  createApiKey,
-  deleteApiKey,
-  findApiKeyForUser,
-  getApiKeysForUser,
-} from "#db/api-keys.ts";
 import { t } from "#i18n";
 import {
   fieldsTooLongErrorOrNull,
@@ -27,6 +21,12 @@ import {
 import { ruledCommand } from "#shared/rest/record-command.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { requiredTrimmedText } from "#shared/validation/string.ts";
+import {
+  createApiKey,
+  deleteApiKey,
+  findApiKeyForUser,
+  getApiKeysForUser,
+} from "./db.ts";
 
 /** One API key as the page lists it. The secret is present only on a create
  * answer, where the page shows it once. */

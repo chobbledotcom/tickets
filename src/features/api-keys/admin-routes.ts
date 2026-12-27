@@ -18,15 +18,15 @@ import type { TypedRouteHandler } from "#features/router.ts";
 import { apiDocs } from "#shared/admin-api-example.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
-import { type ApiKeyDisplay, apiKeyRecord } from "#shared/records/api-keys.ts";
 import { writeAccessFor } from "#shared/records/write-access.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
+import { type ApiKeyDisplay, apiKeyRecord } from "./record.ts";
 import {
   adminApiDocsPage,
   adminApiKeyDeletePage,
   adminApiKeysPage,
   apiKeySummaryRows,
-} from "#templates/admin/api-keys.tsx";
+} from "./templates.tsx";
 
 /**
  * Handle POST /admin/api-keys (create new API key)

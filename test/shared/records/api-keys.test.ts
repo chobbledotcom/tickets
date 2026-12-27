@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, test } from "@std/testing/bdd";
-import { findApiKeyForUser, getApiKeysForUser } from "#db/api-keys.ts";
-import { apiKeyRecord } from "#shared/records/api-keys.ts";
+import { findApiKeyForUser, getApiKeysForUser } from "#features/api-keys/db.ts";
+import { apiKeyRecord } from "#features/api-keys/record.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { deleteConfirmLabel } from "#test-utils/record-labels.ts";

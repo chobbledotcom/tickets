@@ -1,7 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { getApiKeysForUser, touchApiKeyLastUsed } from "#db/api-keys.ts";
+import {
+  getApiKeysForUser,
+  touchApiKeyLastUsed,
+} from "#features/api-keys/db.ts";
 import { handleRequest } from "#routes";
 import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";

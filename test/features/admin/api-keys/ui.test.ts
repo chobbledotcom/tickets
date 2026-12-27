@@ -3,7 +3,10 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
-import { getApiKeysForUser, touchApiKeyLastUsed } from "#db/api-keys.ts";
+import {
+  getApiKeysForUser,
+  touchApiKeyLastUsed,
+} from "#features/api-keys/db.ts";
 import { handleRequest } from "#routes";
 import { buildSessionCookie } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
@@ -58,7 +61,7 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
     it("serves the name box with its label, hint, bound, and required flag", async () => {
       // The expected attributes are written out here so a changed form
       // definition fails this test instead of moving the expectation along.
-      const { apiKeyForm } = await import("#features/admin/api-keys-form.ts");
+      const { apiKeyForm } = await import("#features/api-keys/form.ts");
       const html = apiKeyForm.render();
       assertStringIncludes(html, "Name");
       const input = inputNamed(html, "name");

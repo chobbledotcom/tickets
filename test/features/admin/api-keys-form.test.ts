@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { apiKeyForm } from "#features/admin/api-keys-form.ts";
+import { apiKeyForm } from "#features/api-keys/form.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { inputNamed } from "#test-utils/assertions.ts";
