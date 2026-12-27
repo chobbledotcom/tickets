@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { reachablePageIds } from "#db/modifier-resolve.ts";
+import { reachablePageIds } from "#features/modifiers/resolve-db.ts";
 
 /**
  * The pure rule behind which listings still serve a booking page that can

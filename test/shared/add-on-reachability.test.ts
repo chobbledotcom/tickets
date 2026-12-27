@@ -3,11 +3,11 @@ import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
-import { t } from "#i18n";
 import {
   deactivationOrphanedAddOnError,
   listingSaveOrphanedAddOnTx,
-} from "#shared/add-on-reachability.ts";
+} from "#features/modifiers/add-on-reachability.ts";
+import { t } from "#i18n";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { storedInputFor } from "#test/shared/listings-actions/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

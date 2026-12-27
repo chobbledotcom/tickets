@@ -38,11 +38,11 @@ import {
   categoryGroupLinks,
   categoryListingLinks,
 } from "#features/categories/db.ts";
+import { deactivationOrphanedAddOnError } from "#features/modifiers/add-on-reachability.ts";
 import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { identity, isNotNullish, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { deactivationOrphanedAddOnError } from "#shared/add-on-reachability.ts";
 import { adminDestination, adminPath } from "#shared/admin-surface.ts";
 import {
   applyNameReplacement,

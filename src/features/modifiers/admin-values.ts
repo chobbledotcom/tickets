@@ -8,8 +8,8 @@ import { t } from "#i18n";
 import { toMajorUnits } from "#shared/currency.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
-import { getModifierForm } from "#templates/fields/modifier.ts";
 import type { Modifier } from "#types";
+import { getModifierForm } from "./form.ts";
 
 /** Human-readable summary of a modifier's rule, for example "Discount · 10%". */
 export const ruleSummary = (m: Modifier): string => {

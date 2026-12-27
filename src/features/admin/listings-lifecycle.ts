@@ -13,12 +13,12 @@ import {
   type RouteTable,
 } from "#features/admin/route-tables.ts";
 import { idRouteFor } from "#features/entity.ts";
+import { deactivationOrphanedAddOnError } from "#features/modifiers/add-on-reachability.ts";
 import { errorRedirect, redirect } from "#features/response.ts";
 import { formGuardAt } from "#features/route-gates.ts";
 import type { RouteHandlerFn, TypedRouteHandler } from "#features/router.ts";
 import { getSearchParam } from "#features/url.ts";
 import { t } from "#i18n";
-import { deactivationOrphanedAddOnError } from "#shared/add-on-reachability.ts";
 import {
   listingDeleteError,
   toggleListingActive,

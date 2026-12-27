@@ -88,7 +88,7 @@ describe("denoCliDeps", () => {
     const deps = denoCliDeps();
     deps.readSecret = unreachable;
     deps.grade.fetchText = unreachable;
-    const file = "src/shared/price-modifier.ts";
+    const file = "src/features/modifiers/price.ts";
     const { io, out } = ioWith([file, "--no-jev", "--json"]);
     expect(await runGradeCodeCli(io, deps)).toBe(0);
     expect(JSON.parse(out.join("\n"))).toEqual([
@@ -96,7 +96,7 @@ describe("denoCliDeps", () => {
         error: null,
         file,
         jev: null,
-        kind: "shared",
+        kind: "feature",
       }),
     ]);
   });

@@ -4,7 +4,7 @@ import {
   modifierAggregateToFieldValues,
   modifierToFieldValues,
   ruleSummary,
-} from "#templates/admin/modifiers/values.ts";
+} from "#features/modifiers/admin-values.ts";
 import { testModifier } from "#test-utils/factories.ts";
 
 describe("ruleSummary", () => {

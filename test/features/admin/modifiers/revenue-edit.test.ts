@@ -5,7 +5,7 @@ import {
   getAllModifiers,
   getModifier,
   modifierAggregates,
-} from "#db/modifiers.ts";
+} from "#features/modifiers/db.ts";
 import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";

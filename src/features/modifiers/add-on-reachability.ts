@@ -16,6 +16,14 @@ import {
   readWithListingLinks,
 } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
+import { records } from "#db/record-table.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
+import { once, requiredMapValue } from "#fp";
+import { t } from "#i18n";
+import type { ListingInput } from "#shared/records/listing-fields.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { bookingModifierRows, modifierGroups } from "./db.ts";
 import {
   childOnlyAddOnNameWithScopes,
   childUnreachableAddOnError,
@@ -26,15 +34,7 @@ import {
   optionalAddOnsWithScopes,
   reachablePageIds,
   toListingGroupMembership,
-} from "#db/modifier-resolve.ts";
-import { bookingModifierRows, modifierGroups } from "#db/modifiers.ts";
-import { records } from "#db/record-table.ts";
-import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
-import { once, requiredMapValue } from "#fp";
-import { t } from "#i18n";
-import type { ListingInput } from "#shared/records/listing-fields.ts";
-import { requireValue } from "#shared/required-value.ts";
+} from "./resolve-db.ts";
 
 /** The user-facing refusal a reachability guard returns, or null when the
  * change it judged is safe. */

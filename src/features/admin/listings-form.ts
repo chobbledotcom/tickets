@@ -27,9 +27,9 @@ import { records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { listingAttributeOptions } from "#features/attributes/db.ts";
 import { formDataToParams } from "#features/csrf.ts";
+import { listingSaveOrphanedAddOnTx } from "#features/modifiers/add-on-reachability.ts";
 import { range } from "#fp";
 import { t } from "#i18n";
-import { listingSaveOrphanedAddOnTx } from "#shared/add-on-reachability.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import {
   applyDemoOverrides,

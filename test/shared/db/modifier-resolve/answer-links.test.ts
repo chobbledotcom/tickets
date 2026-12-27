@@ -1,10 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  modifierAnswerIdsPart,
+  setModifierAnswers,
+} from "#features/modifiers/db.ts";
+import {
   answerModifierQuantities,
   oversubscribedAnswerTiers,
-} from "#db/modifier-resolve.ts";
-import { modifierAnswerIdsPart, setModifierAnswers } from "#db/modifiers.ts";
+} from "#features/modifiers/resolve-db.ts";
 import { checkoutItem } from "#test-utils/checkout-items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

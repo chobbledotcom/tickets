@@ -6,14 +6,14 @@
 import { listingGroups } from "#db/groups/table.ts";
 import { getNonStandaloneChildIds } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
+import type { ModifierScope, ModifierTrigger } from "./price.ts";
 import {
   childUnreachableAddOnError,
   type ListingGroupMembership,
   listingIdsInGroups,
   reachablePageIds,
   toListingGroupMembership,
-} from "#db/modifier-resolve.ts";
-import type { ModifierScope, ModifierTrigger } from "#shared/price-modifier.ts";
+} from "./resolve-db.ts";
 
 const resolveAddOnScope = (
   scope: ModifierScope | undefined,

@@ -1,10 +1,10 @@
 import { assert, assertMatch, assertStringIncludes } from "@std/assert";
 import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
-import { formatCurrency } from "#shared/currency.ts";
 import {
   adminModifierDeletePage,
   modifierPages,
-} from "#templates/admin/modifiers/pages.tsx";
+} from "#features/modifiers/admin-templates.tsx";
+import { formatCurrency } from "#shared/currency.ts";
 import {
   resetFeaturePageTest,
   setupFeaturePageTest,

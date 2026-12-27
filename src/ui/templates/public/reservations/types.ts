@@ -4,10 +4,10 @@
 import type { CartDateItem } from "#booking/cart-conflicts.ts";
 import type { ChildDatesByDayCount, TicketListing } from "#booking/model.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
-import type { AddOnOption } from "#db/modifier-resolve.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import type { ListingAttributesById } from "#features/attributes/db.ts";
+import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
 import type { Review } from "#features/reviews/types.ts";
 import type { GroupIdsByListingId } from "#shared/group-capacity.ts";
 import type { PublicNavProps } from "#templates/public/shared.tsx";

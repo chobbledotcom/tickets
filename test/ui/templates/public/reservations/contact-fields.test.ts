@@ -9,7 +9,7 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { buildTicketListing } from "#booking/model.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
-import type { AddOnOption } from "#db/modifier-resolve.ts";
+import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
 import { fieldsApi } from "#templates/fields/ticket.ts";
 import {
   buildContactFields,

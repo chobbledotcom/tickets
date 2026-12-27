@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
-import type { ModifierInput } from "#db/modifiers.ts";
-import { modifierRecord } from "#shared/records/modifiers.ts";
+import type { ModifierInput } from "#features/modifiers/db.ts";
+import { modifierRecord } from "#features/modifiers/record.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {

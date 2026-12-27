@@ -7,7 +7,7 @@ import {
   SCOPE_LINK_KINDS,
   type ScopeLinks,
   ScopeLinksForm,
-} from "#templates/admin/modifiers/links.tsx";
+} from "#features/modifiers/admin-links.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testModifier } from "#test-utils/factories.ts";

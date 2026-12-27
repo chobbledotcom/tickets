@@ -20,9 +20,9 @@ import type { BookingTree } from "#booking/tree.ts";
 import type { LineBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import type { PackagePrices } from "#db/groups/statements.ts";
-import { getBookingFields } from "#db/modifier-resolve.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { getActiveHolidays } from "#features/holidays/db.ts";
+import { getBookingFields } from "#features/modifiers/resolve-db.ts";
 import { checkoutResponse } from "#features/payment-response.ts";
 import { getBaseUrl } from "#features/url.ts";
 import {

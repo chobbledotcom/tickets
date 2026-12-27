@@ -8,9 +8,9 @@
 
 import type { AggregateRecalculation } from "#db/common-schema.ts";
 import type { ListingAggregateField } from "#db/listings/aggregates.ts";
-import type { ModifierAggregateField } from "#db/modifiers.ts";
 import type { Answer, QuestionWithAnswers } from "#db/question-types.ts";
 import type { AnswerAggregateField } from "#db/questions/aggregates.ts";
+import type { ModifierAggregateField } from "#features/modifiers/db.ts";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
