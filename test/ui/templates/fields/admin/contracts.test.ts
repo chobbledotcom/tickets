@@ -119,13 +119,14 @@ describe("fields contracts", () => {
       });
     }
 
-    it("accepts older credentials without length limits", () => {
-      const login = byName(getLoginForm().fields, "password");
-      const current = byName(getChangePasswordForm().fields, "currentPassword");
-      for (const field of [login, current]) {
-        expect(field.required).toBe(true);
-        expect(field.minlength).toBeUndefined();
-        expect(field.maxlength).toBeUndefined();
+    it("lets the browser submit older passwords without length limits", () => {
+      for (const input of [
+        getLoginForm().renderField("password"),
+        getChangePasswordForm().renderField("currentPassword"),
+      ]) {
+        expect(input).toContain('autocomplete="current-password"');
+        expect(input).toMatch(/\srequired\b/);
+        expect(input).not.toMatch(/\s(?:min|max)length=/);
       }
     });
   });
