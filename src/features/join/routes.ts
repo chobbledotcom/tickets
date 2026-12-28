@@ -19,8 +19,8 @@ import { t } from "#i18n";
 import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { getJoinForm } from "#templates/fields/admin.ts";
-import { joinCompletePage, joinErrorPage, joinPage } from "#templates/join.tsx";
 import type { User } from "#types";
+import { joinCompletePage, joinErrorPage, joinPage } from "./templates.tsx";
 
 /** The page an invite that names nobody usable answers with. */
 const invalidInviteResponse = (): Promise<Response> =>

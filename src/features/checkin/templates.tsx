@@ -21,8 +21,8 @@ import type { TableLayout } from "#shared/tables/layout.ts";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Layout } from "#templates/layout.tsx";
-import { messagePublicPage } from "./public/prose-page.tsx";
-import { SubmitWithHidden } from "./public/unsubscribe.tsx";
+import { messagePublicPage } from "#templates/public/prose-page.tsx";
+import { SubmitWithHidden } from "#templates/public/unsubscribe.tsx";
 
 /**
  * Admin check-in page - shows attendee details with check-in/check-out button

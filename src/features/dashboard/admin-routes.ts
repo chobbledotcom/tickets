@@ -22,7 +22,8 @@ import {
   listingsAndPrivateKey,
 } from "#features/admin/actions.ts";
 import { generateListingsCsv } from "#features/admin/listings-csv.ts";
-import { returnPathFromQuery } from "#features/admin/login-return.ts";
+import { returnPathFromQuery } from "#features/admin-auth/login-return.ts";
+import { adminLoginPage } from "#features/admin-auth/login-templates.tsx";
 import {
   type ListingAttributesById,
   listingAttributes,
@@ -61,7 +62,6 @@ import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { adminGlobalActivityLogPage } from "#templates/admin/activity-log.tsx";
 import type { ListingAttributeFilterView } from "#templates/admin/listing-attribute-filters.ts";
-import { adminLoginPage } from "#templates/admin/login.tsx";
 import type { AdminSession, ListingWithCount } from "#types";
 import { adminDashboardPage, adminListingsPage } from "./templates.tsx";
 

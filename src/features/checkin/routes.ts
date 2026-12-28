@@ -40,8 +40,8 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import { addDays } from "#shared/dates.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
-import { checkinAdminPage, checkinPublicPage } from "#templates/checkin.tsx";
 import { type Attendee, isDoorRole, isStaffRole } from "#types";
+import { checkinAdminPage, checkinPublicPage } from "./templates.tsx";
 
 const checkinPath = (tokens: string[]): string =>
   `/checkin/${tokens.join("+")}`;

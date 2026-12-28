@@ -119,7 +119,7 @@ export const PREFIXES_A_L = {
   // Check-in (owner-authenticated admin view).
   checkin: {
     handler: routeFromModule(
-      () => import("#features/checkin.ts"),
+      () => import("#features/checkin/routes.ts"),
       "routeCheckin",
     ),
     messageGroups: [
@@ -218,7 +218,10 @@ export const PREFIXES_A_L = {
     settings: [CONFIG_KEYS.COUNTRY],
   },
   join: {
-    handler: routeFromModule(() => import("#features/join.ts"), "routeJoin"),
+    handler: routeFromModule(
+      () => import("#features/join/routes.ts"),
+      "routeJoin",
+    ),
     messageGroups: JOIN_MESSAGE_GROUPS,
     settings: [],
   },

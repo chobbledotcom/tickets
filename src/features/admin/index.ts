@@ -116,7 +116,7 @@ export const routeAdmin: PathMethodRoute = async (request, path, method) => {
     // dashboard landing.
     const { redirectResponse } = await import("#features/response.ts");
     const { adminLoginPageHref, returnPathFromRequest } = await import(
-      "#features/admin/login-return.ts"
+      "#features/admin-auth/login-return.ts"
     );
     return redirectResponse(adminLoginPageHref(returnPathFromRequest(request)));
   }
