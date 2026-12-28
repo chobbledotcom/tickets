@@ -202,7 +202,7 @@ export const attendeeLogisticsPart = (
   if (!delivered.length) return knownPart(undefined);
   return combinePageParts(
     {
-      agents: logisticsAgentsPart,
+      agents: logisticsAgentsPart(),
       existing: attendee
         ? logisticsAssignmentsPart(attendee.id)
         : knownPart(new Map<number, LogisticsAssignment>()),

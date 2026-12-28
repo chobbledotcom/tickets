@@ -397,7 +397,7 @@ export const buildTemplateDataWithExtra = async <Extra>({
       extra,
       logistics: attendeeLogisticsPart(parsed.lines, attendee),
       order: stored ? storedFormPart(stored, parsed, opts) : knownPart(null),
-      statuses: attendeeStatusesPart,
+      statuses: attendeeStatusesPart(),
       warnings: bookingWarningsPart(parsed, attendee?.id),
     }),
     parentNames(parsed.lines),

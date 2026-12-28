@@ -6,43 +6,35 @@ import {
   linkedGroupCapacityRowsPart,
   type StockCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
-import {
-  combinePageParts,
-  knownPart,
-  type PagePart,
-  readPage,
-} from "#db/fill-together.ts";
+import { knownPart, type PagePart, readPage } from "#db/fill-together.ts";
 
 import { activeGroupListingIdsQuery, listingGroups } from "#db/groups/table.ts";
 import {
   activeGroupMembersPart,
-  allGroupRowsPart,
   getListingsByGroupIds,
   groupPackagePricesPart,
+  groups,
   indexGroupMembers,
-  primeGroupsCache,
 } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getGroupCardImages } from "#db/images.ts";
 import { activeListingIdsQuery } from "#db/listing-ids.ts";
 import {
+  listingEdges,
   listingIdsWithLinks,
-  listingLinksForListingsPart,
   listingParents,
   nonStandaloneChildIdsPart,
   primeListingLinks,
-  readWithListingLinks,
 } from "#db/listing-parents.ts";
 import {
   allListingsPart,
   getListingsWithCountsByIds,
-  primeListingsCache,
 } from "#db/listings/records.ts";
 import { equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { byId, compact, mapNotNullish, requiredMapValue } from "#fp";
+import { byId, compact, mapNotNullish } from "#fp";
 import type {
   Group,
   GroupListing,
@@ -193,17 +185,12 @@ const directory = async <T>(
   prices?: PricesByGroup,
 ) => {
   const { ids, members, packageIds, packages } = directoryListingSet(entries);
-  const data = await readWithListingLinks({
-    groupKeys: packageIds,
-    ids,
-    part: combinePageParts(
-      {
-        details,
-        prices: prices ? knownPart(prices) : packagePrices(groupsOf(packages)),
-        remaining: datelessGroupRemainingForListingsPart(packageIds),
-      },
-      (values) => values,
-    ),
+  const data = await readPage({
+    details,
+    edges: listingEdges.bothPart(ids),
+    groupMemberships: listingGroups.idsByKeyPart(packageIds),
+    prices: prices ? knownPart(prices) : packagePrices(groupsOf(packages)),
+    remaining: datelessGroupRemainingForListingsPart(packageIds),
   });
   return settleDirectory(entries, ids, members, data);
 };
@@ -216,26 +203,20 @@ export const loadGroupDirectory = async <T>(
   const activeMemberIds = activeGroupListingIdsQuery(visible);
   const batch = await readPage({
     details,
-    groups: allGroupRowsPart(),
-    links: listingLinksForListingsPart(activeMemberIds),
+    groups: groups.allPart(),
+    links: listingEdges.bothPart(activeMemberIds),
     members: visibleGroupMembersPart(scope),
     memberships: listingGroups.idsByKeyPart(activeMemberIds),
     prices: groupPackagePricesPart(visibleGroupQuery("packages")),
     remaining: datelessGroupRemainingForGroupMembersPart(visible),
   });
-  primeGroupsCache(batch.groups);
   const candidates = visibleGroups(scope, batch.groups);
   const entries = withMembers(
     candidates,
     indexGroupMembers(groupIds(candidates), batch.members),
   );
   const activeIds = batch.members.map(({ member }) => member.id);
-  listingGroups.primeLinks(
-    new Map(
-      activeIds.map((id) => [id, requiredMapValue(batch.memberships, id)]),
-    ),
-  );
-  primeListingLinks(activeIds, batch.links);
+  primeListingLinks(activeIds, batch.memberships, batch.links);
   const { ids, members } = directoryListingSet(entries);
   return settleDirectory(entries, ids, members, {
     details: batch.details,
@@ -314,16 +295,14 @@ export const loadCatalog = async <T>(
   date: string | null = null,
 ) => {
   const selection = catalogSelection(rows);
-  const part = combinePageParts(
-    {
-      blocked: nonStandaloneChildIdsPart(selection.ids),
-      details,
-      pricesByGroup: packagePrices(selection.packages),
-      stockRows: linkedGroupCapacityRowsPart(selection.ids),
-    },
-    (values) => values,
-  );
-  const data = await readWithListingLinks({ ids: selection.ids, part });
+  const data = await readPage({
+    blocked: nonStandaloneChildIdsPart(selection.ids),
+    details,
+    edges: listingEdges.bothPart(selection.ids),
+    memberships: listingGroups.idsByKeyPart(selection.ids),
+    pricesByGroup: packagePrices(selection.packages),
+    stockRows: linkedGroupCapacityRowsPart(selection.ids),
+  });
   return finishCatalog(rows, selection, data, stockFor, date);
 };
 
@@ -341,23 +320,17 @@ export const loadCatalogFromScope = async <T>(
   const batch = await readPage({
     blocked: nonStandaloneChildIdsPart(activeIds),
     details,
-    groups: allGroupRowsPart(),
-    links: listingLinksForListingsPart(activeIds),
+    groups: groups.allPart(),
+    links: listingEdges.bothPart(activeIds),
     listings: allListingsPart(),
     memberships: listingGroups.idsByKeyPart(activeIds),
     pricesByGroup: groupPackagePricesPart(visibleGroupQuery("packages")),
     stockRows: linkedGroupCapacityRowsPart(activeIds),
   });
-  primeGroupsCache(batch.groups);
-  primeListingsCache(batch.listings);
   const activeListings = batch.listings.filter((listing) => listing.active);
   const activeListingIds = activeListings.map((listing) => listing.id);
-  listingGroups.primeLinks(
-    new Map(
-      activeListingIds.map((id) => [id, batch.memberships.get(id) ?? []]),
-    ),
-  );
-  primeListingLinks(activeListingIds, batch.links);
+  listingGroups.primeForKeys(activeListingIds, batch.memberships);
+  listingEdges.primeBothForKeys(activeListingIds, batch.links);
   const rows = catalogRows(batch.listings, visibleGroups(scope, batch.groups));
   const selection = catalogSelection(rows);
   const selectedRows = options.selectListings

@@ -27,7 +27,7 @@ const cacheOver = (name: string, dependsOn: readonly string[] = []) =>
   tableCache(
     tableNamed(name),
     createKeyedCache<CachedRow>({
-      fetchAll: () => Promise.resolve(ROWS),
+      allPart: () => ({ reads: [], rows: () => Promise.resolve(ROWS) }),
       idOf: (row) => row.id,
       keyOf: (row) => row.key,
       ttlMs: 60_000,

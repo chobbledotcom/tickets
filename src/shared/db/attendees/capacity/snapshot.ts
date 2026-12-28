@@ -70,7 +70,7 @@ export const judgedByDay = (
 
 /** A total must come from the same request as the group memberships. */
 type KnownGroups = {
-  groupIdsByListingId: CapacitySnapshot["membership"];
+  groupIdsByListingId?: CapacitySnapshot["membership"];
   groupRemainingByGroupId?: CapacitySnapshot["datelessGroupRemaining"];
 };
 
@@ -120,7 +120,9 @@ export const groupLimits = (
     days.length ? listings.map((listing) => listing.id) : [],
     days,
   ),
-  membership: knownPart(known.groupIdsByListingId),
+  membership: known.groupIdsByListingId
+    ? knownPart(known.groupIdsByListingId)
+    : listingGroups.idsByKeyPart(listings.map((listing) => listing.id)),
 });
 
 export const loadCapacitySnapshot = async (

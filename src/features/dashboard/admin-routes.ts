@@ -34,7 +34,7 @@ import {
 } from "#features/attributes/filter.ts";
 import { contentPage, formPost, withSession } from "#features/auth.ts";
 import { flashForPage } from "#features/flash-for-page.ts";
-import { withGroupMembers } from "#features/groups/filter.ts";
+import { groupMembersPart } from "#features/groups/filter.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
 import {
   htmlResponse,
@@ -167,16 +167,13 @@ const listingIndex = async (request: Request, forPage: boolean) => {
   const all = await getAllListings();
   const attributesOn = settingsRead.features.attributes;
   const ids = forPage || attributesOn ? all.map((listing) => listing.id) : [];
-  const parts = {
+  const { attributes, holidays, names, unbookableIds } = await readPage({
     attributes: listingAttributes(attributesOn ? ids : []),
     holidays: activeHolidaysPart(),
+    members: groupMembersPart(new URL(request.url).searchParams),
     names: groupNamesPart(),
     unbookableIds: nonStandaloneChildIdsPart(forPage ? ids : []),
-  };
-  const { attributes, holidays, names, unbookableIds } = await withGroupMembers(
-    new URL(request.url).searchParams,
-    (links) => readPage(parts, links),
-  );
+  });
   const groups = groupScopeOptions(names);
   const groupId = groupIdFromRequest(request, groups);
   const listings = sortListings(all, holidays);

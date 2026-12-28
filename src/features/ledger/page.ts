@@ -24,7 +24,6 @@ import {
   type PagePart,
   projectPart,
   readPage,
-  readPart,
 } from "#db/fill-together.ts";
 import { groupListings } from "#db/groups/table.ts";
 import {
@@ -33,7 +32,7 @@ import {
 } from "#db/listings/catalog.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { pageGuardFor } from "#features/auth.ts";
-import { withGroupMembersById } from "#features/groups/filter.ts";
+import { groupMembersPartById } from "#features/groups/filter.ts";
 import { htmlResponse } from "#features/response.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { t } from "#i18n";
@@ -181,9 +180,10 @@ const ledgerScopeAndChoices = async (params: URLSearchParams) => {
   if (filter.listingId === null && filter.groupId === null) {
     return { choices, scope: filter.fallback };
   }
-  const options = await withGroupMembersById(filter.groupId, (links) =>
-    readPart(choices, links),
-  );
+  const { options } = await readPage({
+    members: groupMembersPartById(filter.groupId),
+    options: choices,
+  });
   return {
     choices: knownPart(options),
     scope: resolveLedgerScope(filter, options),

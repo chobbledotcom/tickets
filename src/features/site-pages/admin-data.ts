@@ -19,8 +19,8 @@ import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
 import type { SitePage, SitePageItemType } from "#types";
 import type { EditModel, ListModel, ResolvedItem } from "./admin-templates.tsx";
 import { eligibleChildPages } from "./core.ts";
-import { sitePagesNavRead } from "./db.ts";
-import { allPageItemsRead } from "./items-db.ts";
+import { sitePagesNavPart } from "./db.ts";
+import { allPageItemsPart } from "./items-db.ts";
 import { loadPageForest } from "./load.ts";
 import { sitePageItemTargets, targetOfPageItem } from "./target.ts";
 
@@ -35,11 +35,9 @@ export const offerableListing = (
   childIds: ReadonlySet<number>,
 ): boolean => row.active && !isQualifyingTierListing(row) && !childIds.has(id);
 
-const pageTreeReads = [sitePagesNavRead, allPageItemsRead];
-
 /** The list shows root pages in order and nested pages beside their parent. */
 export const loadPageList = async (): Promise<ListModel> => {
-  await readPage({}, pageTreeReads);
+  await readPage({ items: allPageItemsPart(), pages: sitePagesNavPart() });
   const { forest, navRows } = await loadPageForest();
   const roots = forest.rootIds.map((id) => requiredMapValue(forest.byId, id));
   const nested = navRows
@@ -61,13 +59,12 @@ export const buildEditModel = async (page: SitePage): Promise<EditModel> => {
     listings: listingNames,
     groups: groupNames,
     childIds,
-  } = await readPage(
-    {
-      ...listingAndGroupParts(listingPickerNamesPart()),
-      childIds: nonStandaloneChildIdsPart("all"),
-    },
-    pageTreeReads,
-  );
+  } = await readPage({
+    ...listingAndGroupParts(listingPickerNamesPart()),
+    childIds: nonStandaloneChildIdsPart("all"),
+    items: allPageItemsPart(),
+    pages: sitePagesNavPart(),
+  });
   const { forest, navRows, items: allItems } = await loadPageForest();
   const pageItems = allItems.filter((i) => i.pageId === page.id);
   const pageById = fieldById("name")(navRows);

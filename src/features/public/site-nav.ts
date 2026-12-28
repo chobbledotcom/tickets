@@ -9,7 +9,12 @@
  * item keeps its link. Page targets are always live.
  */
 
-import { cachedPart, knownPart, type PagePart } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  knownPart,
+  type PagePart,
+  whenPart,
+} from "#db/fill-together.ts";
 import { getGroupsInOrder } from "#db/groups.ts";
 import { rootCategories, rootPages } from "#db/nav-roots.ts";
 import { publicPageCache } from "#db/public-page-reads.ts";
@@ -21,16 +26,16 @@ import {
   categoryTree,
   compareCategories,
 } from "#features/categories/tree.ts";
-import { hasNewsPosts, newsExistenceRead } from "#features/news/db.ts";
-import { hasReviews, reviewsExistenceRead } from "#features/reviews/db.ts";
+import { hasNewsPostsPart } from "#features/news/db.ts";
+import { hasReviewsPart } from "#features/reviews/db.ts";
 import {
   buildForest,
   buildNavModel,
   navChainPageIds,
   pageNavNode,
 } from "#features/site-pages/core.ts";
-import { sitePagesNavRead } from "#features/site-pages/db.ts";
-import { allPageItemsRead } from "#features/site-pages/items-db.ts";
+import { sitePagesNavPart } from "#features/site-pages/db.ts";
+import { allPageItemsPart } from "#features/site-pages/items-db.ts";
 import { loadPageForest } from "#features/site-pages/load.ts";
 import { sitePageItemTargets } from "#features/site-pages/target.ts";
 import type {
@@ -240,22 +245,27 @@ export const publicMenu = (
   const fresh = publicPageCache() !== undefined;
   const source = categorySource(mode, activeCategoryId, fresh);
   const categories = source === "tree" ? getAllCategories() : undefined;
-  // A news or reviews page already knows that its section has content.
-  const reads = [
-    ...(section === "news" ? [] : [newsExistenceRead]),
-    ...(showReviews && section !== "reviews" ? [reviewsExistenceRead] : []),
-    ...(current === null
-      ? [rootPages.read]
-      : [sitePagesNavRead, allPageItemsRead]),
-    ...(source === "roots" ? [rootCategories.read] : []),
-  ];
-  return cachedPart(
-    reads,
-    async () => ({
+  const base = combinePageParts(
+    {
+      hasNews: whenPart(section !== "news", hasNewsPostsPart, true),
+      hasReviews: whenPart(
+        showReviews && section !== "reviews",
+        hasReviewsPart,
+        showReviews,
+      ),
+      pages:
+        current === null
+          ? rootPages.part()
+          : combinePageParts(
+              { items: allPageItemsPart(), pages: sitePagesNavPart() },
+              () => publicNavModel(current),
+            ),
+      roots: whenPart(source === "roots", rootCategories.part, undefined),
+    },
+    async ({ hasNews, hasReviews }) => ({
       ...navFlags(),
-      hasNews: section === "news" || (await hasNewsPosts()),
-      hasReviews:
-        showReviews && (section === "reviews" || (await hasReviews())),
+      hasNews,
+      hasReviews,
       listingsNav: await loadPublicListingsNav(
         mode,
         activeCategoryId,
@@ -263,6 +273,6 @@ export const publicMenu = (
       ),
       pages: await publicNavModel(current),
     }),
-    categories,
   );
+  return { ...base, alongside: categories };
 };

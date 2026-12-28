@@ -5,15 +5,15 @@
  */
 
 import { resultRows, type TxScope } from "#db/client.ts";
-import { combinePageParts } from "#db/fill-together.ts";
+import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
   firstTouchingEdgeError,
   getNonStandaloneChildIds,
+  listingEdges,
   listingIdsWithLinks,
   listingParents,
   nonStandaloneChildIdsPart,
-  readWithListingLinks,
 } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
@@ -102,17 +102,12 @@ const wouldBeBaseOutsideTx = async (
 ): Promise<WouldBeBase> => {
   const states = await getAllListings();
   const ids = states.map((listing) => listing.id);
-  const { activeModifiers, nonStandalone } = await readWithListingLinks({
-    ids,
-    part: combinePageParts(
-      {
-        activeModifiers: bookingModifierRows(),
-        nonStandalone: nonStandaloneChildIdsPart(ids),
-      },
-      (values) => values,
-    ),
+  const { activeModifiers, membership, nonStandalone } = await readPage({
+    activeModifiers: bookingModifierRows(),
+    edges: listingEdges.bothPart(ids),
+    membership: listingGroups.idsByKeyPart(ids),
+    nonStandalone: nonStandaloneChildIdsPart(ids),
   });
-  const membership = await listingGroups.getIdsByKeys(ids);
   const listings = withWouldBeGroups(states, membership, wouldBeGroups);
   return {
     addOns: once(() =>

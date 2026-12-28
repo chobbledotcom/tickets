@@ -85,17 +85,15 @@ const loadQrOptions = async <Checkout>(
       canDirectCheckout: await readPart(checkout, prime),
     };
   }
-  const { canDirectCheckout, holidays, remaining } =
-    await listingChildren.withLinks([listing.id], (links) =>
-      readPage(
-        {
-          canDirectCheckout: checkout,
-          holidays: activeHolidaysPart(),
-          remaining: childGroupRemainingPart(listing.id),
-        },
-        [...prime, ...links],
-      ),
-    );
+  const { canDirectCheckout, holidays, remaining } = await readPage(
+    {
+      canDirectCheckout: checkout,
+      children: listingChildren.idsByKeyPart([listing.id]),
+      holidays: activeHolidaysPart(),
+      remaining: childGroupRemainingPart(listing.id),
+    },
+    prime,
+  );
   const bookableDates = () =>
     keepParentDailyDatesChildrenCanServe(
       listing,

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { hasNewsPosts } from "#features/news/db.ts";
+import { hasNewsPostsPart } from "#features/news/db.ts";
 import { sitePages } from "#features/site-pages/db.ts";
 import {
   expectRedirectWithFlash,
@@ -8,6 +8,7 @@ import {
 } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 const expectInvalidCreate = async (
@@ -34,7 +35,7 @@ describeWithEnv("server (Site content forms)", { db: true }, () => {
       { name: "" },
       "Post Name is required",
     );
-    expect(await hasNewsPosts()).toBe(false);
+    expect(await readTestPart(hasNewsPostsPart())).toBe(false);
   });
 
   it("Site Page create shows its validation error above the new form", async () => {

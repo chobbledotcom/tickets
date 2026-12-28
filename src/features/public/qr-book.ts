@@ -10,11 +10,11 @@
 import { buildTicketListing, quantityBelowMin } from "#booking/model.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getGroupRemainingForListing } from "#db/attendees/capacity/groups.ts";
-import { combinePageParts, knownPart } from "#db/fill-together.ts";
+import { knownPart, readPage } from "#db/fill-together.ts";
 import {
   listingChildren,
+  listingLinkParts,
   nonStandaloneChildIdsPart,
-  readWithListingLinks,
 } from "#db/listing-parents.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
 import { isRegistrationClosed } from "#features/format.ts";
@@ -177,24 +177,19 @@ const skipToCheckout = async (
 const parentHasChildren = async (listing: ListingWithCount): Promise<boolean> =>
   (await listingChildren.getIds(listing.id)).length > 0;
 
-const loadQrBookingLinks = (listing: ListingWithCount) => {
+const loadQrBookingLinks = async (listing: ListingWithCount) => {
   const ids = [listing.id];
   const groupKeys = countsPerDate(listing.listingType) ? [] : ids;
   const holidays =
     listing.listingType === "daily"
       ? activeHolidaysPart()
       : knownPart<Holiday[]>([]);
-  return readWithListingLinks({
-    groupKeys,
-    ids,
-    part: combinePageParts(
-      {
-        blocked: nonStandaloneChildIdsPart(ids),
-        holidays,
-      },
-      ({ blocked, holidays }) => ({ blocked, holidays }),
-    ),
+  const { blocked, holidays: activeHolidays } = await readPage({
+    blocked: nonStandaloneChildIdsPart(ids),
+    holidays,
+    ...listingLinkParts(ids, groupKeys),
   });
+  return { blocked, holidays: activeHolidays };
 };
 
 /** Once the token is verified and the listing loaded, render or redirect */

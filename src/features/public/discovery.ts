@@ -104,16 +104,12 @@ const readDiscoveryLinks = <Parts extends Record<string, PagePart<unknown>>>(
   holidayPart: PagePart<Holiday[]>,
   extra: Parts,
 ) =>
-  listingGroups.withLinks(involved, (reads) =>
-    readPage(
-      {
-        holidays: holidayPart,
-        nonStandaloneChildIds: nonStandaloneChildIdsPart(ids),
-        ...extra,
-      },
-      reads,
-    ),
-  );
+  readPage({
+    holidays: holidayPart,
+    membership: listingGroups.idsByKeyPart(involved),
+    nonStandaloneChildIds: nonStandaloneChildIdsPart(ids),
+    ...extra,
+  });
 
 const readDiscoveryCapacity = async ({
   all,
@@ -139,7 +135,7 @@ const readDiscoveryCapacity = async ({
     return {
       dateSnapshot: undefined,
       holidays: measured.holidays,
-      membership: await listingGroups.getIdsByKeys(involved),
+      membership: measured.membership,
       nonStandaloneChildIds: measured.nonStandaloneChildIds,
       stockRows: measured.stockRows,
     };

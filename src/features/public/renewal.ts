@@ -8,7 +8,8 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import { datelessGroupRemainingForListingsPart } from "#db/attendees/capacity/groups.ts";
-import { readWithListingLinks } from "#db/listing-parents.ts";
+import { readPage } from "#db/fill-together.ts";
+import { listingLinkParts } from "#db/listing-parents.ts";
 import { getBuiltSiteByRenewalTokenIndex } from "#features/built-sites/db.ts";
 import { notFoundResponse, publicPageResponse } from "#features/response.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
@@ -39,9 +40,9 @@ export const handleRenewal = async (request: Request): Promise<Response> => {
   }
 
   const ids = tiers.map((tier) => tier.id);
-  const groupRemaining = await readWithListingLinks({
-    ids,
-    part: datelessGroupRemainingForListingsPart(ids),
+  const { groupRemaining } = await readPage({
+    groupRemaining: datelessGroupRemainingForListingsPart(ids),
+    ...listingLinkParts(ids),
   });
 
   const deadlineDate = site.readOnlyFrom

@@ -70,7 +70,7 @@ export const loadAttendeeRecord = async (id: number, requestedTab: string) => {
     await readPage({
       answerRows: sealedLineAnswersPart(id, scope),
       record: attendeeCorePart(id, key),
-      statuses: attendeeStatusesPart,
+      statuses: attendeeStatusesPart(),
       ...editParts,
     });
   if (!record) return null;

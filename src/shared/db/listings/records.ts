@@ -141,11 +141,19 @@ const getListingsWithCounts = (
 ): Promise<ListingWithCount[]> =>
   openedListingRows(decryptListingWithCount)({ order: "created_desc", where });
 
+const rawAllListingsPart = () =>
+  projectPageRows(
+    typedSql<RowsStatement<ListingRecordRow>>(
+      listingReader.statement({ order: "created_desc", where: {} }),
+    ),
+    (rows) => mapParallel(decryptListingWithCount)(rows),
+  );
+
 const LISTINGS_CACHE_TTL_MS = 30_000;
 const listingsCache = tableCache(
   tables.listings,
   createKeyedCache<ListingWithCount>({
-    fetchAll: () => getListingsWithCounts({}),
+    allPart: rawAllListingsPart,
     fetchByIds: (ids) => getListingsWithCounts({ ids: [...ids] }),
     // The cache keys each listing by its slug index.
     fetchByKeys: (slugIndexes) =>
@@ -239,18 +247,7 @@ export const listingReadsNeedPrimary = () => listingsCache.needsPrimary();
 export const invalidateListingsCache = (): void => listingsCache.invalidate();
 
 /** All listings for a public batch, decoded the same way as the cache load. */
-export const allListingsPart = () =>
-  projectPageRows(
-    typedSql<RowsStatement<ListingRecordRow>>(
-      listingReader.statement({ order: "created_desc", where: {} }),
-    ),
-    (rows) => mapParallel(decryptListingWithCount)(rows),
-    listingReadsNeedPrimary,
-  );
-
-/** Store a complete fresh listing read in the request cache. */
-export const primeListingsCache = (rows: ListingWithCount[]): void =>
-  listingsCache.prime(rows);
+export const allListingsPart = () => listingsCache.allPart();
 
 /** Read every listing with effective defaults and aggregate projections. */
 /* jscpd:ignore-start -- one-line entity cache facade */
