@@ -5,8 +5,9 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
-import type { FillableRead } from "#db/fill-together.ts";
+import { combinePageParts } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
+import { groups } from "#db/groups.ts";
 import { copyGroupChildSetsTx } from "#db/listing-edge-copy.ts";
 import {
   linkIdsOf,
@@ -14,11 +15,16 @@ import {
   listingEdges,
   setListingChildrenWithPackageCheckTx,
 } from "#db/listing-parents.ts";
+import { listingAggregatePart } from "#db/listings/aggregates.ts";
 import {
+  allListingsPart,
   getAllListings,
   getListingsWithCountsByIds,
-  requireListingsWithCountsByIds,
+  storedListingPart,
 } from "#db/listings/records.ts";
+import { allIdsQuery } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
+import { categoryListingLinks } from "#features/categories/db.ts";
 import { resolveWouldBeAddOns } from "#features/modifiers/add-on-reachability.ts";
 import {
   childOnlyAddOnNameWithScopes,
@@ -38,6 +44,7 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
+import { resolveListingDate } from "#shared/listing-defaults.ts";
 import {
   childEdgeIneligibility,
   childSelectionError,
@@ -56,51 +63,75 @@ import { parseIdList, pickListError } from "#shared/validation/params.ts";
 import type { ListingParentsSection } from "#templates/admin/listings/types.ts";
 import type { ListingWithCount } from "#types";
 import { listingWithCountHandler } from "./listing-entity.ts";
-import { getListingAndGroups } from "./listing-page-data.ts";
+import { listingEditFields } from "./listing-page-data.ts";
 
-/** Both directions of each link share the read for the stored form values. */
-export const loadListingEditData = async (
-  listingId: number,
-  prime: readonly FillableRead[] = [],
-) => {
-  const others = (await getAllListings()).filter(({ id }) => id !== listingId);
-  const ids = [listingId, ...others.map(({ id }) => id)];
-  const form = requireValue(
-    await getListingAndGroups(listingId, [
-      ...prime,
-      ...listingEdges.bothPart(ids).reads,
-    ]),
-    `Missing listing ${listingId}`,
-  );
-  const parents = await listingParentsSection(
-    form.listing,
-    others,
-    await linkIdsOf(ids),
-  );
-  return { ...form, parents };
-};
+const EMPTY_BOTH = { pointedAtBy: [] as number[], pointsAt: [] as number[] };
 
-const listingParentsSection = async (
-  listing: ListingWithCount,
-  others: ListingWithCount[],
-  { childIdsByParent, parentIdsByChild }: Awaited<ReturnType<typeof linkIdsOf>>,
-): Promise<ListingParentsSection> => {
-  const childIds = requiredMapValue(childIdsByParent, listing.id);
-  const offeredUnder = await requireListingsWithCountsByIds(
-    requiredMapValue(parentIdsByChild, listing.id),
+/** All Edit tab reads in one Stage 1 batch. Rows without links are absent
+ * from the subquery edge map, so default to EMPTY_BOTH. */
+export const listingEditPart = (listingId: number) => {
+  const stored = storedListingPart(listingId);
+  return combinePageParts(
+    {
+      allGroups: groups.allPart(),
+      allListings: allListingsPart(),
+      categories: categoryListingLinks.choicesPart(listingId),
+      edges: listingEdges.bothPart(allIdsQuery(tables.listings)),
+      selectedGroupIds: listingGroups.idsPart(listingId),
+      stored: {
+        ...stored,
+        reads: stored.reads.map((read) => ({
+          ...read,
+          needsPrimary: () => true,
+        })),
+      },
+      totals: listingAggregatePart(listingId),
+    },
+    ({
+      allGroups,
+      allListings,
+      categories,
+      edges,
+      selectedGroupIds,
+      stored,
+      totals,
+    }) => {
+      const listing = resolveListingDate(
+        requireValue(stored, `Missing listing ${listingId}`),
+      );
+      const listingById = byId(allListings);
+      const others = allListings.filter(({ id }) => id !== listingId);
+      const own = edges.get(listingId) ?? EMPTY_BOTH;
+      const offeredUnder = mapNotNullish((id: number) => listingById.get(id))(
+        own.pointedAtBy,
+      );
+      // A child cannot also be a parent.
+      const parentIsChild = offeredUnder.length > 0;
+      const candidates = others.map((candidate) => ({
+        ineligibleReason: childEdgeIneligibility(
+          listing,
+          candidate,
+          parentIsChild,
+          (edges.get(candidate.id)?.pointsAt.length ?? 0) > 0,
+        ),
+        listing: candidate,
+      }));
+      const parents: ListingParentsSection = {
+        candidates,
+        childIds: new Set(own.pointsAt),
+        offeredUnder,
+      };
+      return {
+        ...listingEditFields(listing, {
+          allGroups,
+          categories,
+          selectedGroupIds,
+          totals,
+        }),
+        parents,
+      };
+    },
   );
-  // A child cannot also be a parent.
-  const parentIsChild = offeredUnder.length > 0;
-  const candidates = others.map((candidate) => ({
-    ineligibleReason: childEdgeIneligibility(
-      listing,
-      candidate,
-      parentIsChild,
-      requiredMapValue(childIdsByParent, candidate.id).length > 0,
-    ),
-    listing: candidate,
-  }));
-  return { candidates, childIds: new Set(childIds), offeredUnder };
 };
 
 /** The outcome of validating a parent's submitted child ids: either a

@@ -55,9 +55,6 @@ src/shared/db/contact-tokens.ts::findTokenLine~1lcv0oh  ?? → || audited:0h09om
 # Admin segment dispatch (admin/index.ts) — one provably-equivalent survivor
 # from the routeAdmin run over the manifest + footer suites.
 
-# listing edit panel (features/admin/listing-page-management-panels.ts) — group-id fallback.
-src/features/admin/listing-page-management-panels.ts::loadListingEditPanel.selectedGroupIds~0pbud0y  ?? → || audited:0ejz6v0 # Even an empty array of submitted ids is truthy. Both operators use the stored ids only for undefined.
-
 # Strict-null cleanup source files — values where `??` and `||` agree, plus
 # assignments and SQL aliases whose mutations cannot change an observable result.
 src/shared/forms/rendering.tsx::splitDatetime.date~1f0kxzu   → "mutated" audited:1rr8php # split("T")[0] always exists, and the empty input returned before this line

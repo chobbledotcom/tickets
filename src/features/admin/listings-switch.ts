@@ -32,7 +32,7 @@ import { ASSIGN_UNDATED_FIELD } from "#templates/admin/listings/assign-day-card.
 import type { ListingFormView } from "#templates/fields/listing.ts";
 import type { ListingWithCount } from "#types";
 import { listingPage } from "./listing-page.ts";
-import { loadListingEditPanel } from "./listing-page-management-panels.ts";
+import { listingEditPanel } from "./listing-page-management-panels.ts";
 import { parseListingUpdateForm } from "./listings-form.ts";
 
 /** What the assign card shows: the warning's count, the dates offered, and
@@ -251,14 +251,11 @@ export const renderListingSwitchAssignPage = async (
   status: number,
 ): Promise<Response> =>
   listingPage.renderPage(session, stored.id, "edit", {
-    panel: (entity, ctx) =>
-      loadListingEditPanel(
-        entity,
-        ctx,
-        error,
-        form.getNumberArray("groupIds"),
-        page,
-        form.getNumberArray("categoryIds"),
-      ),
+    panel: listingEditPanel({
+      assignUndatedDay: page,
+      error,
+      selectedCategoryIds: form.getNumberArray("categoryIds"),
+      selectedGroupIds: form.getNumberArray("groupIds"),
+    }),
     status,
   });

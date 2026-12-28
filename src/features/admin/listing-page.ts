@@ -1,26 +1,26 @@
 /**
- * The tabbed /admin/listing/:id entity page (edit-pages.md, slice 2). The
- * banner holds the deactivated alert and the listing's notes, so neither
- * hides behind one tab. Sub-action POST handlers keep their own routes, so
- * this file owns only the GET surface.
+ * The tabbed /admin/listing/:id entity page. The banner holds the deactivated
+ * alert and the listing's notes, so neither hides behind one tab. Sub-action
+ * POST handlers keep their own routes, so this file owns only the GET surface.
  */
 
-import { readPart } from "#db/fill-together.ts";
+import { listingRecipientEmailPart } from "#db/attendees/pii.ts";
+import { knownPart } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
   type ActionDef,
-  customSection,
+  actionSection,
   defineEntityPage,
   type EntityPage,
-  type RenderPageOpts,
+  panelPart,
   type TabDef,
-  visibleTab,
+  type TabPart,
 } from "#features/admin/entity-pages.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
   CONTENT_ADMIN_LEVELS,
@@ -31,38 +31,32 @@ import {
 import { listingNoteFeature } from "./catalog-notes.ts";
 import { catalogTabs, staffOnly } from "./catalog-tabs.ts";
 import {
-  type ListingPanel,
-  type ListingRead,
   type LoadedListing,
-  listingHasEmailableAttendees,
-  loadListingBanner,
-  loadListingForPage,
-  loadListingOverview,
-  loadListingRoster,
+  listingBannerPart,
+  listingOverviewPanel,
+  listingPageEntityPart,
+  listingRosterPanel,
 } from "./listing-page-data.ts";
 import {
   listingActivity,
   listingAttributes,
-  listingEdit,
+  listingEditPanel,
   listingImages,
   listingQr,
   listingQuestions,
   listingStock,
 } from "./listing-page-management-panels.ts";
 
-/** Staff-only, and only when the listing also passes an extra check: for
- * example it is still active, or its public page serves. */
-const staffAnd =
-  (alsoAllowed: (entity: LoadedListing) => boolean) =>
-  (entity: LoadedListing, session: AuthSession): boolean =>
-    staffOnly(session) && alsoAllowed(entity);
+type ActionListing = LoadedListing & {
+  readonly hasEmailableAttendees: boolean;
+};
 
 /** The Actions tab entries. Each destination's declaration gives the action
  * its audience and its address. A route that narrows also hides its link.
  * The tab is open to content roles. Duplicate and Export are safe for an
  * editor, and the rest stay staff or owner-only. `visible` keeps only the
  * data-dependent gates the declaration cannot express. */
-const LISTING_ACTIONS: readonly ActionDef<LoadedListing>[] = [
+const LISTING_ACTIONS: readonly ActionDef<ActionListing>[] = [
   {
     destination: "listingDuplicate",
     icon: "plus",
@@ -115,166 +109,111 @@ const LISTING_ACTIONS: readonly ActionDef<LoadedListing>[] = [
   },
 ];
 
-const sharedPanel = (read: ListingRead) => ({
-  read,
-  sections: [
-    customSection<LoadedListing>(async ({ panel, publicPage }) =>
-      requireValue(panel, "Missing listing tab data")(publicPage),
-    ),
-  ],
-});
+const ownerFeature =
+  (feature: "questions" | "attributes") => (session: AuthSession) =>
+    isOwnerRole(session.adminLevel) && settingsRead.features[feature];
 
-/** The first check gates the batch. The second gates the link and panel. */
-const sharedTab = (
+const partTab = (
   slug: string,
   labelKey: string,
-  part: ListingPanel,
-  visible: (entity: unknown, session: AuthSession) => boolean,
+  part: TabPart<LoadedListing>,
+  visibleWhen: (session: AuthSession) => boolean,
   intent: "view" | "write-form" = "write-form",
-) => ({
+): TabDef<LoadedListing> => ({
   intent,
   labelKey,
   slug,
-  visible,
-  ...sharedPanel(async ({ listing, prime }) => {
-    const html = await readPart(part(listing), prime);
-    return { render: () => html };
-  }),
+  visibleWhen,
+  ...part,
 });
 
-const actionRead: ListingRead = async ({ listing, prime, session }) => {
-  if (!adminDestinationAllowed("emails", session.adminLevel, siteMode())) {
-    return null;
-  }
-  return {
-    hasEmailableAttendees: await listingHasEmailableAttendees(
-      listing.id,
-      prime,
-    ),
-  };
+const actionsTab: TabDef<LoadedListing> = {
+  labelKey: "entity.tab.actions",
+  slug: "actions",
+  visibleWhen: (session) => isContentRole(session.adminLevel),
+  ...panelPart<LoadedListing, boolean>(
+    async (id, { session }) => {
+      const canEmail = adminDestinationAllowed(
+        "emails",
+        session.adminLevel,
+        siteMode(),
+      );
+      if (!canEmail) return knownPart(false);
+      const pk = await requireRequestPrivateKey();
+      return listingRecipientEmailPart(id, pk);
+    },
+    (hasEmailableAttendees, entity, ctx) => [
+      actionSection(LISTING_ACTIONS, "entity.tab.actions", {
+        ctx,
+        entity: { ...entity, hasEmailableAttendees },
+        recordId: entity.listing.id,
+      }),
+    ],
+  ),
 };
 
-const ownerFeature =
-  (feature: "questions" | "attributes") =>
-  (_entity: unknown, session: AuthSession) =>
-    isOwnerRole(session.adminLevel) && settingsRead.features[feature];
-
-type SharedTab = TabDef<LoadedListing> & {
-  read: ListingRead;
-  visible?: (entity: LoadedListing | null, session: AuthSession) => boolean;
-};
-
-const tabs: (TabDef<LoadedListing> | SharedTab)[] = [
+const tabs: TabDef<LoadedListing>[] = [
   ...catalogTabs({
-    attendees: sharedPanel(loadListingRoster),
-    overview: sharedPanel(loadListingOverview),
+    attendees: listingRosterPanel,
+    overview: listingOverviewPanel,
   }),
   {
-    // The scanner is served by its own route (GET /admin/listing/:id/scanner,
-    // scanner.ts) rather than this tab framework's section loaders. The
-    // router tries literal paths before this page's /:tab wildcard. So that
-    // route always wins, and this tab renders no content of its own. Its
-    // entry here exists only to promote the link into the top-level
-    // tab strip (out of the Actions tab's action list). Same slug and same
-    // check-in gate the standalone route's link always used.
     labelKey: "listings_table.scanner",
     sections: [],
     slug: "scanner",
-    visible: staffAnd((entity) => !entity.listing.purchaseOnly),
+    visible: (entity) => !entity.listing.purchaseOnly,
+    visibleWhen: staffOnly,
   },
-  // Editors and above can edit, but not in read-only mode. In that mode the
-  // global guard redirects the edit route to /read-only. Hide the tab then
-  // rather than render a link that immediately bounces. Then an editor's
-  // bare-URL default cannot resolve onto an un-editable form.
   {
-    ...sharedPanel(listingEdit),
+    ...listingEditPanel(),
     intent: "write-form",
     labelKey: "entity.tab.edit",
     slug: "edit",
   },
-  sharedTab("images", "entity.tab.images", listingImages, () =>
+  partTab("images", "entity.tab.images", listingImages, () =>
     isStorageEnabled(),
   ),
-  sharedTab(
+  partTab(
     "attributes",
     "entity.tab.attributes",
     listingAttributes,
     ownerFeature("attributes"),
   ),
-  sharedTab(
+  partTab(
     "questions",
     "entity.tab.questions",
     listingQuestions,
     ownerFeature("questions"),
   ),
-  sharedTab(
+  partTab(
     "stock",
     "entity.tab.stock",
     listingStock,
-    (_entity, session) => staffOnly(session) && settingsRead.features.warehouse,
+    (session) => staffOnly(session) && settingsRead.features.warehouse,
   ),
   {
-    ...sharedPanel(listingQr),
+    ...listingQr,
     intent: "write-form",
     labelKey: "entity.tab.qr",
     slug: "qr",
-    // The batch supplies the public page state. Only a live page can issue a QR.
-    visible: (entity: LoadedListing | null, session: AuthSession) =>
-      staffOnly(session) &&
-      (entity === null || entity.publicPage === "available"),
+    visible: (entity) => entity.publicPage === "available",
+    visibleWhen: staffOnly,
   },
-  sharedTab(
+  partTab(
     "activity",
     "entity.tab.activity",
     listingActivity,
-    (_entity, session) => staffOnly(session),
+    staffOnly,
     "view",
   ),
-  {
-    labelKey: "entity.tab.actions",
-    read: actionRead,
-    sections: [
-      {
-        actions: LISTING_ACTIONS,
-        kind: "actions",
-        titleKey: "entity.tab.actions",
-      },
-    ],
-    slug: "actions",
-    // Open to editors too (unlike the other staff-only tabs). They can
-    // still only use Duplicate and Export, since every other action above
-    // carries its own `staffOnly` check.
-    visible: (_entity: unknown, session: AuthSession) =>
-      isContentRole(session.adminLevel),
-  },
+  actionsTab,
 ];
-
-const load = (
-  id: number,
-  session: AuthSession,
-  requested: string,
-  opts: RenderPageOpts<LoadedListing>,
-) => {
-  const visible = visibleTab(null, session);
-  const tab = tabs.find(
-    (item): item is SharedTab =>
-      "read" in item &&
-      (!requested || item.slug === requested) &&
-      visible(item),
-  );
-  return loadListingForPage(
-    id,
-    session,
-    opts.panel ? undefined : tab?.read,
-    opts.query,
-  );
-};
 
 export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
   audience: CONTENT_ADMIN_LEVELS,
-  banner: loadListingBanner,
+  bannerPart: listingBannerPart,
   destination: "listing",
-  load,
+  entityPart: listingPageEntityPart,
   proseExtra: listingNoteFeature.page.noteLinkFor(
     ({ listing }: LoadedListing) => listing,
   ),
