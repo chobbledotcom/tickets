@@ -6,10 +6,10 @@ import {
   REFUND_BUDGET_MESSAGES,
   REFUND_SETTLEMENT_SUBREQUEST_RESERVE,
   refundReadinessSubrequestCost,
-} from "#features/admin/refunds/budget.ts";
-import type { RefundCandidate } from "#features/admin/refunds/candidates.ts";
-import type { RowClaim } from "#features/admin/refunds/claim.ts";
-import { processRefundBatch } from "#features/admin/refunds/provider.ts";
+} from "#features/refunds/budget.ts";
+import type { RefundCandidate } from "#features/refunds/candidates.ts";
+import type { RowClaim } from "#features/refunds/claim.ts";
+import { processRefundBatch } from "#features/refunds/provider.ts";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
 import { requestProviderRefund } from "#shared/provider-refunds.ts";
 import {

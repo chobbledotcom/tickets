@@ -13,9 +13,6 @@ import {
   type AttendeeWithBooking,
   attendeeActions,
 } from "#features/admin/attendees-route-helpers.ts";
-import { refundWorkRemains } from "#features/admin/refunds/candidates.ts";
-import { processRefundBatch } from "#features/admin/refunds/provider.ts";
-import { refundReferenceProblemMessage } from "#features/admin/refunds/readiness-problem.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { adminRedirect } from "#features/response.ts";
 import { identity } from "#fp";
@@ -27,6 +24,9 @@ import {
   adminRefundAttendeePage,
 } from "#templates/admin/attendees.tsx";
 import type { Attendee } from "#types";
+import { refundWorkRemains } from "./candidates.ts";
+import { processRefundBatch } from "./provider.ts";
+import { refundReferenceProblemMessage } from "./readiness-problem.ts";
 import { refundError, singleRefundResultError } from "./single-result.ts";
 
 type RefundableCharges =

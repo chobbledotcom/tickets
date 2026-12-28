@@ -6,7 +6,7 @@ import {
   type ConfirmedRefund,
   confirmRefund,
   type RefundConfirmation,
-} from "#features/admin/refunds/confirmation.ts";
+} from "#features/refunds/confirmation.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import {
   bookAttendee,

@@ -9,7 +9,7 @@ import {
   refundPreparedSubrequestCost,
   refundReadinessSubrequestCost,
   subrequestCostFits,
-} from "#features/admin/refunds/budget.ts";
+} from "#features/refunds/budget.ts";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
 import type { PaymentProviderType } from "#types";
 

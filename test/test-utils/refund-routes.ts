@@ -1,6 +1,6 @@
 import { type Spy, spy, stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
-import type { RowClaim } from "#features/admin/refunds/claim.ts";
+import type { RowClaim } from "#features/refunds/claim.ts";
 import type {
   RefundAttemptResult,
   RefundRequest,

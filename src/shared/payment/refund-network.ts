@@ -9,7 +9,7 @@ import type { PaymentProviderType } from "#types";
  * attempt on the network: asking twice is how a keyless provider pays twice.
  *
  * The refund budget prices the provider calls one refund can make
- * (`src/features/admin/refunds/budget.ts`). The count stays per provider: a
+ * (`src/features/refunds/budget.ts`). The count stays per provider: a
  * provider that ever needs another attempt raises its own row, and nobody
  * else's.
  */

@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   type RefundRunBlock,
   underAttendeeClaim,
-} from "#features/admin/refunds/claim.ts";
+} from "#features/refunds/claim.ts";
 import { taggedRefundReference } from "#test-utils/payment-state.ts";
 import {
   type ClaimedRows,

@@ -49,7 +49,6 @@ import {
   type PageCtx,
 } from "#features/admin/entity-pages.ts";
 import { panelTab } from "#features/admin/entity-write-tab.ts";
-import { refundReferenceProblemMessage } from "#features/admin/refunds/readiness-problem.ts";
 import type { AuthSession } from "#features/auth.ts";
 import {
   canCreateInvoice,
@@ -60,6 +59,7 @@ import {
   type SubmittedLogistics,
 } from "#features/logistics/attendee-tab.ts";
 import { AttendeeLogisticsPanel } from "#features/logistics/attendee-tab-template.tsx";
+import { refundReferenceProblemMessage } from "#features/refunds/readiness-problem.ts";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";

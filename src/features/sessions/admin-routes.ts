@@ -10,7 +10,7 @@ import { deleteOtherSessions, getAllSessions } from "#db/sessions.ts";
 import { adminRedirect } from "#features/response.ts";
 import { authPageAt, gatedPostAt } from "#features/route-gates.ts";
 import { t } from "#i18n";
-import { adminSessionsPage } from "#templates/admin/sessions.tsx";
+import { adminSessionsPage } from "./templates.tsx";
 
 /**
  * Handle GET /admin/sessions

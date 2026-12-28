@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
-import type { RefundCandidate } from "#features/admin/refunds/candidates.ts";
-import { processRefundBatch } from "#features/admin/refunds/provider.ts";
+import type { RefundCandidate } from "#features/refunds/candidates.ts";
+import { processRefundBatch } from "#features/refunds/provider.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { markProviderRefundsReturned } from "#test-utils/payment-references.ts";

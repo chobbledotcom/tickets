@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { TokenHash } from "#crypto/sealed.ts";
-import { adminSessionsPage } from "#templates/admin/sessions.tsx";
+import { adminSessionsPage } from "#features/sessions/templates.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,
