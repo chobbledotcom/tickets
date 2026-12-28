@@ -3,7 +3,6 @@ import type {
   ProviderRefundCase,
   ProviderRefundCasePage,
 } from "#db/provider-refund-cases.ts";
-import { map } from "#fp";
 import { t } from "#i18n";
 import type { RefundOwnerChoiceName } from "#payment/refund-authority-choice.ts";
 import type { RefundOwnerChoiceReason } from "#payment/refund-authority-state.ts";
@@ -14,9 +13,9 @@ import {
 import { formatCurrency } from "#shared/currency.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { Flash } from "#shared/forms/flash.tsx";
+import { getPrivacyRefundCaseForm } from "#shared/forms/privacy.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import {
-  REFUND_CHECK,
   REFUND_OWNER_CHOICES,
   REFUND_RECORDED,
 } from "#shared/provider-refund-choices.ts";
@@ -141,25 +140,20 @@ export const ProviderRefundCaseQueue = ({
 type RefundCaseFormSchema = {
   readonly danger: boolean;
   readonly id: string;
-  readonly submit: string;
 } & (
   | {
       readonly choices: readonly (keyof typeof REFUND_OWNER_CHOICES)[];
       readonly kind: "choices";
-      readonly legend: string;
+      readonly legend?: string;
+      readonly submit: string;
     }
-  | { readonly kind: "check" }
+  | { readonly kind: "check"; readonly submit?: string }
 );
 
-const checkForm = (
-  id: string,
-  submit: string,
-  danger: boolean,
-): RefundCaseFormSchema => ({
-  danger,
+const checkForm = (id: string): RefundCaseFormSchema => ({
+  danger: false,
   id,
   kind: "check",
-  submit,
 });
 
 const ownerChoiceForm = (
@@ -173,13 +167,12 @@ const ownerChoiceForm = (
   ),
   id: "refund-recovery",
   kind: "choices",
-  legend: "privacy.refunds.choice_legend",
   submit: "privacy.refunds.submit",
 });
 
 type AutomaticCaseState = Exclude<
   ProviderRefundCase["state"],
-  "needs_owner_choice" | "needs_provider_check"
+  "needs_owner_choice"
 >;
 
 const AUTOMATIC_CASE_FORMS = {
@@ -191,37 +184,23 @@ const AUTOMATIC_CASE_FORMS = {
     legend: "privacy.refunds.recorded_legend",
     submit: "privacy.refunds.recorded_submit",
   },
-  observing: checkForm(
-    "refund-check-observing",
-    "privacy.refunds.check_again",
-    false,
-  ),
+  needs_provider_check: checkForm("refund-check-conflict"),
+  observing: checkForm("refund-check-observing"),
   // The ready button runs the engine in "send" mode, so its danger is the
   // machine's own answer. Every other check reads evidence only.
-  ready: checkForm(
-    "refund-send-ready",
-    "privacy.refunds.send_ready",
-    refundNodeSendsMoney("ready"),
-  ),
-  send_armed: checkForm(
-    "refund-check-armed",
-    "privacy.refunds.check_again",
-    false,
-  ),
+  ready: {
+    danger: refundNodeSendsMoney("ready"),
+    id: "refund-send-ready",
+    kind: "check",
+    submit: "privacy.refunds.send_ready",
+  },
+  send_armed: checkForm("refund-check-armed"),
 } as const satisfies Record<AutomaticCaseState, RefundCaseFormSchema>;
 
 const formFor = (refundCase: ProviderRefundCase): RefundCaseFormSchema =>
   refundCase.state === "needs_owner_choice"
     ? ownerChoiceForm(refundCase.choices)
-    : refundCase.state === "needs_provider_check"
-      ? checkForm("refund-check-conflict", "privacy.refunds.check_again", false)
-      : AUTOMATIC_CASE_FORMS[refundCase.state];
-
-const refundRadios = map((choice: keyof typeof REFUND_OWNER_CHOICES) => (
-  <RadioOption checked={false} name="choice" required value={choice}>
-    {t(REFUND_OWNER_CHOICES[choice].label)}
-  </RadioOption>
-));
+    : AUTOMATIC_CASE_FORMS[refundCase.state];
 
 const RefundCaseForm = ({
   refundCase,
@@ -229,6 +208,8 @@ const RefundCaseForm = ({
   refundCase: ProviderRefundCase;
 }): JSX.Element => {
   const form = formFor(refundCase);
+  const [revision, choice] = getPrivacyRefundCaseForm().fields;
+  const [check] = choice.options;
   return (
     <AdminPostForm
       action={`${CASE_PATH}/${refundCase.id}`}
@@ -236,18 +217,34 @@ const RefundCaseForm = ({
       id={form.id}
       layout={form.kind === "check" ? "inline" : "sections"}
     >
-      <input name="revision" type="hidden" value={refundCase.revision} />
+      <input
+        name={revision.name}
+        type={revision.type}
+        value={refundCase.revision}
+      />
       {form.kind === "check" ? (
-        <input name="choice" type="hidden" value={REFUND_CHECK} />
+        <input name={choice.name} type="hidden" value={check.value} />
       ) : (
         <AdminFieldset
           className="radios admin-form-section"
-          legend={t(form.legend)}
+          legend={form.legend ? t(form.legend) : choice.label}
         >
-          {refundRadios(form.choices)}
+          {form.choices.map((value) => (
+            <RadioOption
+              checked={false}
+              name={choice.name}
+              required={choice.required}
+              value={value}
+            >
+              {t(REFUND_OWNER_CHOICES[value].label)}
+            </RadioOption>
+          ))}
         </AdminFieldset>
       )}
-      <SubmitRow danger={form.danger} labelKey={form.submit} />
+      <SubmitRow
+        danger={form.danger}
+        labelKey={form.submit ?? "privacy.refunds.check_again"}
+      />
     </AdminPostForm>
   );
 };

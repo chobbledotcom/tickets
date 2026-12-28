@@ -25,7 +25,6 @@ import {
 } from "#db/provider-refund-cases.ts";
 import { settings } from "#db/settings.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { withAuth } from "#features/auth.ts";
 import { applyFlash } from "#features/csrf.ts";
 import {
   adminRedirect,
@@ -46,12 +45,15 @@ import { refundEvidenceActionAllowed } from "#payment/refund-authority-lifecycle
 import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isContactChannel } from "#shared/contact-channel.ts";
-import { getPrivacyOrphansForm, PURGE_ACTION } from "#shared/forms/privacy.ts";
+import {
+  getPrivacyOrphansForm,
+  getPrivacyRefundCaseForm,
+  PURGE_ACTION,
+} from "#shared/forms/privacy.ts";
 import {
   getPrivacyEraseForm,
   PRIVACY_ERASE_FORM_ID,
 } from "#shared/forms/privacy-erase.ts";
-import { ownNameOf } from "#shared/fp-records.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import {
@@ -65,10 +67,7 @@ import {
   requestProviderRefund,
 } from "#shared/provider-refunds.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import {
-  parseNonNegativeInt,
-  parsePositiveInt,
-} from "#shared/validation/number.ts";
+import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import { adminPrivacyPage } from "#templates/admin/settings/privacy.tsx";
 import { adminProviderRefundCasePage } from "#templates/admin/settings/provider-refund-cases.tsx";
 
@@ -133,8 +132,6 @@ const handleRefundCaseGet: RefundCaseRoute = (request, { id }) =>
           adminProviderRefundCasePage(session, refundCase, applyFlash(request)),
         );
   });
-
-const isOwnerChoice = ownNameOf(REFUND_OWNER_CHOICES);
 
 type ExistingProviderRefundResult = Exclude<
   ProviderRefundResult,
@@ -232,39 +229,29 @@ const checkProviderAgain = async (
   );
 };
 
-const handleRefundCasePost: RefundCaseRoute = (request, { id }) =>
-  withAuth(
-    request,
-    formPolicyAt(REFUND_CASE_PATTERN),
-    async (_session, form) => {
-      const choice = form.getString("choice");
-      const revision = parsePositiveInt(form.getString("revision"));
-      if (
-        revision === null ||
-        (choice !== REFUND_CHECK && !isOwnerChoice(choice))
-      ) {
-        return errorRedirect(
-          refundCasePath(id),
-          t("privacy.refunds.error_choice"),
-        );
-      }
-      if (choice === REFUND_CHECK) {
-        return await checkProviderAgain(id, revision);
-      }
-      const result = await resolveProviderRefundCase({
-        activityMessage: t(REFUND_OWNER_CHOICES[choice].log, { id }),
-        choice,
-        id,
-        privateKey: await requireRequestPrivateKey(),
-        revision,
-      });
-      if (result === "missing") return notFoundResponse();
-      if (result === "changed") {
-        return refundCaseChanged(id);
-      }
-      return adminRedirect("privacy", {}, t("privacy.refunds.resolved"), true);
-    },
-  );
+const handleRefundCasePost: RefundCaseRoute = createAuthedFormRoute({
+  auth: formPolicyAt(REFUND_CASE_PATTERN),
+  form: getPrivacyRefundCaseForm,
+  onInvalid: ({ error, params }) =>
+    errorRedirect(refundCasePath(params.id), error),
+  onValid: async ({ params: { id }, values: { choice, revision } }) => {
+    if (choice === REFUND_CHECK) {
+      return await checkProviderAgain(id, revision);
+    }
+    const result = await resolveProviderRefundCase({
+      activityMessage: t(REFUND_OWNER_CHOICES[choice].log, { id }),
+      choice,
+      id,
+      privateKey: await requireRequestPrivateKey(),
+      revision,
+    });
+    if (result === "missing") return notFoundResponse();
+    if (result === "changed") {
+      return refundCaseChanged(id);
+    }
+    return adminRedirect("privacy", {}, t("privacy.refunds.resolved"), true);
+  },
+});
 
 /** Redirect back to the privacy page with a flash message. */
 const privacyRedirect = (message: string, ok: boolean): Response =>
