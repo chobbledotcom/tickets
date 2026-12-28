@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { RowClaim } from "#features/admin/refunds/claim.ts";
+import type { RowClaim } from "#features/refunds/claim.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { pendingRefundMoney, refresh, runHarness } from "./helpers.ts";
 

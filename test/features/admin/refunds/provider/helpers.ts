@@ -1,17 +1,17 @@
 import { assert } from "@std/assert";
 import type { TaggedRefundPaymentReference } from "#db/payment-references.ts";
-import type { RefundCandidate } from "#features/admin/refunds/candidates.ts";
+import type { RefundCandidate } from "#features/refunds/candidates.ts";
 import {
   processRefundBatch,
   type RefundBatchResult,
   type RefundCounts,
   type RefundRunDependencies,
-} from "#features/admin/refunds/provider.ts";
+} from "#features/refunds/provider.ts";
 import {
   prepareRefundReadiness,
   type ReadyRefundCandidate,
   type ReadyRefundReference,
-} from "#features/admin/refunds/readiness.ts";
+} from "#features/refunds/readiness.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type {
   RefundAttemptResult,

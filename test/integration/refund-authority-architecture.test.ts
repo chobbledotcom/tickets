@@ -63,7 +63,7 @@ const refundFacingSource = (
   files.filter(
     ({ path }) =>
       path.startsWith("features/admin/attendee") ||
-      path.startsWith("features/admin/refunds/") ||
+      path.startsWith("features/refunds/") ||
       path === "features/admin/privacy.ts" ||
       path.startsWith("features/api/payment-processing/") ||
       path === "features/api/payment-success.ts" ||
@@ -112,7 +112,7 @@ describe("provider-refund architecture", () => {
 
   it("only readiness, durable authority, and adapters read charges", async () => {
     expect(pathsContaining(await sourceFiles(), /\.readCharge\s*\(/)).toEqual([
-      "features/admin/refunds/readiness.ts",
+      "features/refunds/readiness.ts",
       "shared/provider-refunds/state.ts",
       "shared/square-provider.ts",
       "shared/stripe-provider.ts",
@@ -177,32 +177,26 @@ describe("provider-refund architecture", () => {
   it("the provider-qualified loader belongs only to readiness and authority", async () => {
     expect(
       pathsContaining(await sourceFiles(), /\bloadRefundProvider\b/),
-    ).toEqual([
-      "features/admin/refunds/readiness.ts",
-      "shared/provider-refunds.ts",
-    ]);
+    ).toEqual(["features/refunds/readiness.ts", "shared/provider-refunds.ts"]);
   });
 
   it("single and listing-wide refunds share one batch command", async () => {
     expect(
       pathsContaining(await sourceFiles(), /processRefundBatch\s*\(/),
-    ).toEqual([
-      "features/admin/attendee-refunds/bulk.ts",
-      "features/admin/attendee-refunds/single.ts",
-    ]);
+    ).toEqual(["features/refunds/bulk.ts", "features/refunds/single.ts"]);
   });
 
   it("refund and refresh share one readiness command", async () => {
     const files = await sourceFiles();
     expect(pathsContaining(files, /\bprepareRefundReadiness\b/)).toEqual([
-      "features/admin/refunds/provider.ts",
-      "features/admin/refunds/readiness.ts",
-      "features/admin/refunds/refresh.ts",
+      "features/refunds/provider.ts",
+      "features/refunds/readiness.ts",
+      "features/refunds/refresh.ts",
     ]);
     expect(pathsContaining(files, /\brunRefundReadiness\b/)).toEqual([
-      "features/admin/refunds/provider.ts",
-      "features/admin/refunds/readiness-run.ts",
-      "features/admin/refunds/refresh.ts",
+      "features/refunds/provider.ts",
+      "features/refunds/readiness-run.ts",
+      "features/refunds/refresh.ts",
     ]);
   });
 

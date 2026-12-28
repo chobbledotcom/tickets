@@ -13,13 +13,6 @@ import {
 } from "#db/refund-all-candidates.ts";
 import type { ListingRouteParams } from "#features/admin/attendees-route-helpers.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
-import { getRefundCandidates } from "#features/admin/refunds/candidates.ts";
-import {
-  processRefundBatch,
-  type RefundBatchResult,
-  type RefundCounts,
-} from "#features/admin/refunds/provider.ts";
-import { refundReferenceProblemMessage } from "#features/admin/refunds/readiness-problem.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { pageGuardFor } from "#features/auth.ts";
 import { applyFlash } from "#features/csrf.ts";
@@ -33,6 +26,13 @@ import { fail, ok } from "#shared/response.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { adminRefundAllAttendeesPage } from "#templates/admin/attendees.tsx";
 import type { ListingWithCount } from "#types";
+import { getRefundCandidates } from "./candidates.ts";
+import {
+  processRefundBatch,
+  type RefundBatchResult,
+  type RefundCounts,
+} from "./provider.ts";
+import { refundReferenceProblemMessage } from "./readiness-problem.ts";
 
 const REFUND_ALL_BLOCKER_MESSAGES = {
   legacy_unindexed: t("error.payment_history_incomplete"),

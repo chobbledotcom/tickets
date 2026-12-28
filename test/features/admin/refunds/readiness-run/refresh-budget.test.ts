@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { refundReadinessSubrequestCost } from "#features/admin/refunds/budget.ts";
-import type { RowClaim } from "#features/admin/refunds/claim.ts";
-import { refreshClaimedPayment } from "#features/admin/refunds/refresh.ts";
+import { refundReadinessSubrequestCost } from "#features/refunds/budget.ts";
+import type { RowClaim } from "#features/refunds/claim.ts";
+import { refreshClaimedPayment } from "#features/refunds/refresh.ts";
 import {
   countSubrequest,
   getSubrequestRemaining,

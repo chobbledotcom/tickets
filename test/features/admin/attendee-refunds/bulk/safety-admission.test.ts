@@ -4,7 +4,7 @@ import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { execute, getDb, setDb } from "#db/client.ts";
 import { setN1GuardNotifyOnly } from "#db/query-log.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import type { RefundCandidate } from "#features/admin/refunds/candidates.ts";
+import type { RefundCandidate } from "#features/refunds/candidates.ts";
 import { claimLeaseMs } from "#payment/claim.ts";
 import { STALE_RESERVATION_MS } from "#shared/limits.ts";
 import { nowMs } from "#shared/now.ts";

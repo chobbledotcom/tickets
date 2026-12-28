@@ -1,7 +1,7 @@
 import type {
   RefundCounts,
   RefundRunDependencies,
-} from "#features/admin/refunds/provider.ts";
+} from "#features/refunds/provider.ts";
 import type { RefundLedgerResult } from "#shared/refund-ledger/result.ts";
 import { refundLedgerResult } from "#test-utils/refund-ledger.ts";
 

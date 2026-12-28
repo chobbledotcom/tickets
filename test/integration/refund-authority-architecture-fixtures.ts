@@ -144,21 +144,21 @@ export const LOWER_SEND_SOURCE_PATHS = {
     "shared/provider-refunds/send.ts",
   ],
   dispatchRefundBatch: [
-    "features/admin/refunds/dispatch.ts",
-    "features/admin/refunds/provider.ts",
+    "features/refunds/dispatch.ts",
+    "features/refunds/provider.ts",
   ],
   finishPreparedCandidate: [
-    "features/admin/refunds/attempt.ts",
-    "features/admin/refunds/dispatch.ts",
+    "features/refunds/attempt.ts",
+    "features/refunds/dispatch.ts",
   ],
   prepareReadyCandidate: [
-    "features/admin/refunds/attempt.ts",
-    "features/admin/refunds/dispatch.ts",
+    "features/refunds/attempt.ts",
+    "features/refunds/dispatch.ts",
   ],
   requestReadyRefund: [
-    "features/admin/refunds/attempt.ts",
-    "features/admin/refunds/authority.ts",
-    "features/admin/refunds/refresh.ts",
+    "features/refunds/attempt.ts",
+    "features/refunds/authority.ts",
+    "features/refunds/refresh.ts",
   ],
 } as const;
 

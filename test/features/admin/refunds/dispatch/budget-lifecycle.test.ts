@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { refundPreparedSubrequestCost } from "#features/admin/refunds/budget.ts";
-import { processRefundBatch } from "#features/admin/refunds/provider.ts";
+import { refundPreparedSubrequestCost } from "#features/refunds/budget.ts";
+import { processRefundBatch } from "#features/refunds/provider.ts";
 import {
   countSubrequest,
   getSubrequestRemaining,

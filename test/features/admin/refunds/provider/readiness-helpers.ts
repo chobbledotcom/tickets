@@ -1,11 +1,11 @@
 import type { RowSettlement } from "#db/payment-claim.ts";
 import type { RefundPaymentReference } from "#db/payment-references.ts";
-import type { RowClaim } from "#features/admin/refunds/claim.ts";
-import type { RefundRunDependencies } from "#features/admin/refunds/provider.ts";
+import type { RowClaim } from "#features/refunds/claim.ts";
+import type { RefundRunDependencies } from "#features/refunds/provider.ts";
 import type {
   ReadyRefundCandidate,
   RefundReadinessResult,
-} from "#features/admin/refunds/readiness.ts";
+} from "#features/refunds/readiness.ts";
 import type { RefundProviderCapability } from "#shared/payment-providers.ts";
 import { requestProviderRefund } from "#shared/provider-refunds.ts";
 import { completedRefund } from "#test-utils/payment-state.ts";

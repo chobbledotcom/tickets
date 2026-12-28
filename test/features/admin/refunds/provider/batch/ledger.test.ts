@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { RefundCandidate } from "#features/admin/refunds/candidates.ts";
+import type { RefundCandidate } from "#features/refunds/candidates.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import {
   completedRefund,

@@ -3,9 +3,9 @@ import {
   finishPreparedCandidate,
   prepareReadyCandidate,
   type ReferenceRefund,
-} from "#features/admin/refunds/attempt.ts";
-import type { RowClaim } from "#features/admin/refunds/claim.ts";
-import type { ReadyRefundCandidate } from "#features/admin/refunds/readiness.ts";
+} from "#features/refunds/attempt.ts";
+import type { RowClaim } from "#features/refunds/claim.ts";
+import type { ReadyRefundCandidate } from "#features/refunds/readiness.ts";
 import type { requestProviderRefund } from "#shared/provider-refunds.ts";
 
 /** Exercise one attendee through the production prepare/finish mechanism. */

@@ -74,7 +74,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   attendeeRefunds: area(
-    () => import("#features/admin/attendee-refunds.ts"),
+    () => import("#features/refunds/admin-routes.ts"),
     ["attendees", "entity-pages", "ledger", "payment", "validation"],
   ),
   attendees: area(
@@ -314,7 +314,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     () => import("#features/servicing/admin-routes.tsx"),
     ["listings-table", "logistics", "servicing", "validation"],
   ),
-  sessions: area(() => import("#features/admin/sessions.ts"), ["users"]),
+  sessions: area(() => import("#features/sessions/admin-routes.ts"), ["users"]),
   settings: area(
     () => import("#features/admin/settings.ts"),
     [

@@ -41,8 +41,8 @@ import type {
 import { attendeeBalanceNotice } from "#features/admin/attendee-form-validation.ts";
 import type { EditQuestions } from "#features/admin/attendee-questions.ts";
 import { bookingWarningsPart } from "#features/admin/booking-warnings.ts";
-import { refundWorkRemains } from "#features/admin/refunds/candidates.ts";
 import { attendeeLogisticsPart } from "#features/logistics/attendee-logistics.ts";
+import { refundWorkRemains } from "#features/refunds/candidates.ts";
 import { attendeeStatusesPart } from "#features/statuses/db.ts";
 import { byId, fieldById, filter, requiredMapValue } from "#fp";
 import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact-info.ts";
