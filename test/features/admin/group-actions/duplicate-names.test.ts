@@ -162,5 +162,45 @@ describeWithEnv(
       expectErrorFlash(response, "New group name is required");
       expect((await groups.getAll()).length).toBe(groupCountBefore);
     });
+
+    it("refuses malformed dates and over-long replacement fields", async () => {
+      const { group } = await createGroupWithListings("Validation", [
+        "Spring Workshop",
+      ]);
+      await expectDuplicateRejected(
+        group.id,
+        duplicateForm({ dateFind: "2026-02-30" }),
+        "Please enter a valid date",
+      );
+      await expectDuplicateRejected(
+        group.id,
+        duplicateForm({ dateReplace: "not-a-date" }),
+        "Please enter a valid date",
+      );
+      await expectDuplicateRejected(
+        group.id,
+        duplicateForm({ nameFind: "x".repeat(251) }),
+        "Find in listing names must be 250 characters or fewer",
+      );
+    });
+
+    it("keeps leading and trailing spaces in name replacements", async () => {
+      const { group } = await createGroupWithListings("Spaced", [
+        "Show One Here",
+      ]);
+      const { response } = await adminFormPost(
+        `/admin/groups/${group.id}/duplicate`,
+        duplicateForm({
+          nameFind: " One ",
+          nameReplace: " Two ",
+          newName: "Spaced Copy",
+        }),
+      );
+      expect(response.status).toBe(302);
+      const copied = (await getAllListings()).find(
+        (listing) => listing.name === "Show Two Here",
+      );
+      expect(copied?.name).toBe("Show Two Here");
+    });
   },
 );

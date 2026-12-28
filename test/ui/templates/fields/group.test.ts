@@ -1,12 +1,15 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { groupForms } from "#features/groups/form-fields.ts";
+import {
+  getDuplicateGroupForm,
+  groupForms,
+} from "#features/groups/form-fields.ts";
 import { FormParams } from "#shared/form-data.ts";
-import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
-await allEnglishMessages();
+const en = await allEnglishMessages();
 
 describe("group fields", () => {
   it("the create form has every field in order, with no slug", () => {
@@ -112,5 +115,84 @@ describe("group fields", () => {
       validate("a".repeat(MAX_TEXTAREA_LENGTH + 1)) ?? "",
       String(MAX_TEXTAREA_LENGTH),
     );
+  });
+
+  it("duplicate group form requires newName, keeps raw spaces, and validates dates", () => {
+    const form = getDuplicateGroupForm();
+    expect(
+      form.fields.map(({ label, name, type }) => ({ label, name, type })),
+    ).toEqual([
+      {
+        label: en["group_actions.form_new_group_name"],
+        name: "newName",
+        type: "text",
+      },
+      {
+        label: en["group_actions.form_find_in_names"],
+        name: "nameFind",
+        type: "text",
+      },
+      {
+        label: en["group_actions.form_replace_with"],
+        name: "nameReplace",
+        type: "text",
+      },
+      {
+        label: en["group_actions.form_reference_date"],
+        name: "dateFind",
+        type: "date",
+      },
+      {
+        label: en["group_actions.form_target_date"],
+        name: "dateReplace",
+        type: "date",
+      },
+    ]);
+    expect(form.validate(new FormParams({ newName: "   " }))).toEqual({
+      error: en["group_actions.new_name_required"],
+      valid: false,
+    });
+    expect(
+      form.validate(
+        new FormParams({
+          nameFind: "x".repeat(MAX_INPUT_LENGTH + 1),
+          newName: "Copied Group",
+        }),
+      ),
+    ).toEqual({
+      error: `${en["group_actions.form_find_in_names"]} must be ${MAX_INPUT_LENGTH} characters or fewer`,
+      valid: false,
+    });
+    expect(
+      form.validate(
+        new FormParams({
+          dateFind: "2026-02-30",
+          newName: "Copied Group",
+        }),
+      ),
+    ).toEqual({
+      error: en["fields.validation.date"],
+      valid: false,
+    });
+    expect(
+      form.validate(
+        new FormParams({
+          dateFind: "2026-01-01",
+          dateReplace: "2026-01-08",
+          nameFind: " Old ",
+          nameReplace: " New ",
+          newName: "Copied Group",
+        }),
+      ),
+    ).toEqual({
+      valid: true,
+      values: {
+        dateFind: "2026-01-01",
+        dateReplace: "2026-01-08",
+        nameFind: " Old ",
+        nameReplace: " New ",
+        newName: "Copied Group",
+      },
+    });
   });
 });

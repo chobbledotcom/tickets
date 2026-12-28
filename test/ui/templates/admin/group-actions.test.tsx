@@ -80,7 +80,7 @@ describe("admin group action templates", () => {
       /<input(?=[^>]*name="nameReplace")(?=[^>]*type="text")[^>]*>/,
     );
     expect(html).toMatch(
-      /<input(?=[^>]*name="dateReplace")(?=[^>]*type="date")[^>]*>/,
+      /<input(?=[^>]*max="9999-12-31")(?=[^>]*name="dateReplace")(?=[^>]*type="date")[^>]*>/,
     );
     for (const name of ["nameFind", "nameReplace", "dateFind", "dateReplace"]) {
       assertStringIncludes(html, `name="${name}"`);
@@ -96,7 +96,9 @@ describe("admin group action templates", () => {
       "<td data-preview-new-date>",
     ]);
     expect(html).toMatch(/<input(?=[^>]*name="nameFind")(?=[^>]*type="text")/);
-    expect(html).toMatch(/<input(?=[^>]*name="dateFind")(?=[^>]*type="date")/);
+    expect(html).toMatch(
+      /<input(?=[^>]*max="9999-12-31")(?=[^>]*name="dateFind")(?=[^>]*type="date")/,
+    );
     expectIncludesAll(html, [
       'id="duplicate-group-form"',
       "<span>Duplicate Group</span>",
