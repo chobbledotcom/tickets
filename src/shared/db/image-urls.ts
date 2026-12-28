@@ -162,18 +162,23 @@ export type TicketPageTexts = {
   packages: readonly { description: string }[];
 };
 
+const ticketPageTexts = (page: TicketPageTexts): ImageUrlTexts => [
+  ...page.listings.map((entry) => entry.listing.description),
+  ...page.questions.map((question) => question.text),
+  page.groupDescription,
+  page.terms,
+  page.footer,
+  ...page.packages.map((pkg) => pkg.description),
+];
+
+/** Load one ticket page's img#N table inside a shared page batch. */
+export const ticketPageImageUrlsPart = (page: TicketPageTexts) =>
+  pageImageUrls(ticketPageTexts(page));
+
 /** Write one ticket page's img#N table into the request's page-image slot.
  * The lookup is one bounded batch over the listing descriptions, the question
  * texts, the group description, the terms, the site footer, and the packages'
  * descriptions. The submit, quote, and API flows never call it. */
 export const addTicketPageImageUrls = async (
   page: TicketPageTexts,
-): Promise<void> =>
-  addPageImageUrls([
-    ...page.listings.map((entry) => entry.listing.description),
-    ...page.questions.map((question) => question.text),
-    page.groupDescription,
-    page.terms,
-    page.footer,
-    ...page.packages.map((pkg) => pkg.description),
-  ]);
+): Promise<void> => addPageImageUrls(ticketPageTexts(page));

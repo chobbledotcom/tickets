@@ -14,6 +14,7 @@ import {
   useTransaction,
 } from "#db/client.ts";
 import {
+  type PagePart,
   pageIds,
   pageRows,
   primaryPageRows,
@@ -23,7 +24,6 @@ import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { columnsNamed, pickedColumns } from "#db/picked-columns.ts";
 import { readOneRow, readRows } from "#db/read.ts";
-
 import {
   allRowsByIdQuery,
   allRowsNewestFirst,
@@ -31,7 +31,6 @@ import {
   records,
   rowValuesOf,
 } from "#db/record-table.ts";
-import { type ReadByIds, readForIds } from "#db/rows-for-ids.ts";
 import {
   among,
   and,
@@ -242,18 +241,19 @@ const openGroupImage = async (row: SealedItemImages & { id: number }) =>
   [row.id, await openItemImages(row, `group ${row.id}`)] as const;
 
 /** Read only the first picture of each group, in the operator's image order. */
-export const getGroupCardImages: ReadByIds<ItemImageColumns> = async (ids) => {
-  const rows = await readForIds(ids, () =>
-    readRows(
-      from(tables.groups)
-        .where((group) => among(group.id, ids))
-        .select((group) => ({
-          id: group.id,
-          ...itemImageValues("group", group.id),
-        })),
-    ),
+export const groupCardImagesPart = (
+  ids: readonly number[],
+): PagePart<Map<number, ItemImageColumns>> => {
+  const query = from(tables.groups)
+    .where((group) => among(group.id, ids))
+    .select((group) => ({
+      id: group.id,
+      ...itemImageValues("group", group.id),
+    }));
+  return projectPart(
+    pageRows(ids.length === 0 ? null : query),
+    async (rows) => new Map(await mapParallel(openGroupImage)(rows)),
   );
-  return new Map(await mapParallel(openGroupImage)(rows));
 };
 
 /** The columns of one link between an image and a record. */

@@ -19,10 +19,14 @@ import {
 import type { BookingTree } from "#booking/tree.ts";
 import type { LineBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
+import { readPage, whenPart } from "#db/fill-together.ts";
 import type { PackagePrices } from "#db/groups/statements.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { getActiveHolidays } from "#features/holidays/db.ts";
-import { getBookingFields } from "#features/modifiers/resolve-db.ts";
+import {
+  activeHolidaysPart,
+  getActiveHolidays,
+} from "#features/holidays/db.ts";
+import { bookingFieldsPart } from "#features/modifiers/resolve-db.ts";
 import { checkoutResponse } from "#features/payment-response.ts";
 import { getBaseUrl } from "#features/url.ts";
 import {
@@ -334,12 +338,15 @@ const loadBookingPage = async (
       holidays: rendered.holidays,
     };
   }
-  const [cartDateItems, fields] = await Promise.all([
-    dailyDateItems(activeListings),
-    getBookingFields(listingIds, allListingIds),
-  ]);
-  const holidays = hasChildren ? await getActiveHolidays() : [];
-  return { cartDateItems, fields, holidays };
+  const { fields, holidays } = await readPage({
+    fields: bookingFieldsPart(listingIds, allListingIds),
+    holidays: whenPart(needsHolidays, activeHolidaysPart, []),
+  });
+  return {
+    cartDateItems: await dailyDateItems(activeListings, holidays),
+    fields,
+    holidays,
+  };
 };
 
 export const getTicketContext = async (

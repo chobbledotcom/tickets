@@ -7,7 +7,12 @@ import {
   linkedGroupCapacityRowsPart,
   type StockCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
-import { knownPart, type PagePart, readPage } from "#db/fill-together.ts";
+import {
+  knownPart,
+  type PagePart,
+  readPage,
+  whenPart,
+} from "#db/fill-together.ts";
 import { activeGroupListingIdsQuery, listingGroups } from "#db/groups/table.ts";
 import {
   activeGroupMembersPart,
@@ -17,8 +22,8 @@ import {
   groups,
   indexGroupMembers,
 } from "#db/groups.ts";
-import { addPageImageUrls } from "#db/image-urls.ts";
-import { getGroupCardImages } from "#db/images.ts";
+import { pageImageUrls } from "#db/image-urls.ts";
+import { groupCardImagesPart } from "#db/images.ts";
 import { activeListingIdsQuery } from "#db/listing-ids.ts";
 import {
   listingEdges,
@@ -69,21 +74,23 @@ import {
 import { distinctListings, listingBatch } from "./ticket-listings.ts";
 
 /** Batch-load first images for public group cards when card display mode is on. */
-export const loadGroupCardImages = (
+export const groupCardImagesPartFor = (
   galleryView: boolean,
   groupList: readonly Group[],
-): Promise<Map<number, ItemImageColumns> | undefined> =>
-  galleryView
-    ? getGroupCardImages(groupList.map((group) => group.id))
-    : Promise.resolve(undefined);
+): PagePart<Map<number, ItemImageColumns> | undefined> =>
+  whenPart(
+    galleryView,
+    () => groupCardImagesPart(groupList.map((group) => group.id)),
+    undefined,
+  );
 
 /** Resolve embedded image shortcodes across a catalog page's intro, items, and footer. */
-export const addCatalogPageImageUrls = (
+export const catalogPageImageUrlsPart = (
   listings: readonly { description: string }[],
   groupList: readonly Group[],
   intro: string | null,
-): Promise<void> =>
-  addPageImageUrls([
+) =>
+  pageImageUrls([
     intro,
     ...listings.map((item) => item.description),
     ...groupList.map((group) => group.description),
