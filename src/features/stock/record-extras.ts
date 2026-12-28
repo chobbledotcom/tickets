@@ -5,6 +5,11 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
+import {
+  bindNoteRoutes,
+  panelsWithNotes,
+  recordNoteFeature,
+} from "#features/admin/record-notes.ts";
 import { destinationRoutes } from "#features/admin/route-tables.ts";
 import { attributeChoicesPart } from "#features/attributes/db.ts";
 import { RecordAttributesPanel } from "#features/attributes/templates.tsx";
@@ -24,15 +29,9 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { parseIdList } from "#shared/validation/params.ts";
-import { StockLabelPanel } from "#templates/admin/stock/labels.tsx";
 import { isOwnerRole } from "#types";
-import {
-  bindNoteRoutes,
-  panelsWithNotes,
-  recordNoteFeature,
-} from "./record-notes.ts";
-
-import { STOCK_EDITS } from "./stock-edit.ts";
+import { STOCK_EDITS } from "./edit.ts";
+import { StockLabelPanel } from "./labels-templates.tsx";
 
 /** Build the Notes banner/routes, Label tab, Images tab/routes, and Attributes
  *  tab/POST for one stock record kind (`stock_item` or `stock_location`). */

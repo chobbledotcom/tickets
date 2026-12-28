@@ -345,7 +345,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["entity-pages", "settings", "statuses", "validation"],
   ),
   site: area(
-    () => import("#features/admin/site.ts"),
+    () => import("#features/site/admin-routes.ts"),
     ["images", "site", "validation"],
   ),
   sitePages: area(
@@ -361,20 +361,23 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["attendees", "sms", "validation"],
   ),
   stockItems: area(
-    () => import("#features/admin/stock-items.ts"),
+    () => import("#features/stock/items-routes.ts"),
     ["attributes", "entity-pages", "images", "notes", "stock", "validation"],
   ),
-  stockLabels: area(() => import("#features/admin/stock-labels.ts"), ["stock"]),
+  stockLabels: area(
+    () => import("#features/stock/labels-routes.ts"),
+    ["stock"],
+  ),
   stockLocations: area(
-    () => import("#features/admin/stock-locations.ts"),
+    () => import("#features/stock/locations-routes.ts"),
     ["attributes", "entity-pages", "images", "notes", "stock", "validation"],
   ),
   stockPools: area(
-    () => import("#features/admin/stock-pools.ts"),
+    () => import("#features/stock/pools-routes.ts"),
     ["entity-pages", "stock", "validation"],
   ),
   stockScanner: area(
-    () => import("#features/admin/stock-scanner.ts"),
+    () => import("#features/stock/scanner-routes.ts"),
     ["stock"],
   ),
   subscriptions: area(

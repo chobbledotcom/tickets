@@ -14,7 +14,6 @@ import {
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
 import { StockBookingSection } from "#templates/admin/attendee-detail.tsx";
-import { stockCountColumn } from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
@@ -25,6 +24,7 @@ import {
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
+import { stockCountColumn } from "./shared-templates.tsx";
 
 const changesTable = defineTable<ImpactOrder["changes"][number]>([
   labelColumn(

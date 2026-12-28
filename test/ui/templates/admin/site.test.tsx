@@ -5,7 +5,7 @@ import {
   adminSiteContactPage,
   adminSiteHomePage,
   adminSiteOrderPage,
-} from "#templates/admin/site.tsx";
+} from "#features/site/templates.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

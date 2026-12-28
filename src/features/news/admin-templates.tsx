@@ -5,6 +5,7 @@
  * file only supplies the Edit tab's form.
  */
 
+import { sitePageTextForm } from "#features/site/templates.tsx";
 import { t } from "#i18n";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -14,7 +15,6 @@ import {
   defineRecordPages,
   formFields,
 } from "#templates/admin/resource-pages.tsx";
-import { sitePageTextForm } from "#templates/admin/site.tsx";
 import { contentEntityEditPanel } from "#templates/admin/site-content.tsx";
 import { WritableLink } from "#templates/admin/writable-only.tsx";
 import type { NewsPost, NewsPostSummary } from "#types";

@@ -23,8 +23,8 @@ import {
   stockCompactScanCode,
 } from "#shared/stock/targets.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
-import { stockScannerPage } from "#templates/admin/stock/scanner.tsx";
 import { isStaffRole } from "#types";
+import { stockScannerPage } from "./scanner-templates.tsx";
 
 const handleStockScannerGet = authPageAt("stockScanner")((session, request) =>
   stockScannerPage({

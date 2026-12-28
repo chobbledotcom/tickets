@@ -1,12 +1,12 @@
 import type * as v from "valibot";
+import type {
+  stockItemApi,
+  stockLocationApi,
+} from "#features/stock/api-schema.ts";
 import {
   PREVIEW_ATTENDEES,
   type PreviewListingName,
 } from "#scripts/preview/fixtures.ts";
-import type {
-  stockItemApi,
-  stockLocationApi,
-} from "#shared/admin-api-stock.ts";
 import type {
   StockItemEvent,
   StockLocationEvent,

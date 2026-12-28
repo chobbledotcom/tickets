@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
-import { stockHoldApi } from "#shared/admin-api-stock.ts";
+import { stockHoldApi } from "#features/stock/api-schema.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import {
   HOLD_API,

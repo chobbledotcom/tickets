@@ -6,6 +6,7 @@ import type { AttendeeBooking } from "#features/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#features/admin/attendee-line-answers.ts";
 import type { CustomerReservation } from "#features/admin/attendee-reservation-data.ts";
 import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
+import { CustomerReservations } from "#features/stock/customer-reservations.tsx";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
@@ -31,7 +32,6 @@ import {
   refundedOr,
 } from "#templates/admin/attendees.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
-import { CustomerReservations } from "#templates/admin/stock/customer-reservations.tsx";
 import {
   KeyValueList,
   Panel,

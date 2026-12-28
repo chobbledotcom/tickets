@@ -2,20 +2,17 @@ import type { ItemReservation } from "#db/stock/reservation-orders.ts";
 import { t } from "#i18n";
 import { defineTable } from "#shared/tables/definition.ts";
 import { catalogParagraph } from "#templates/admin/resource-pages.tsx";
-import {
-  bookingStockPath,
-  reservationCustomerColumn,
-} from "#templates/admin/stock/booking-link.ts";
-import {
-  bookingLink,
-  reservationDatesColumn,
-} from "#templates/admin/stock/customer-reservations.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { renderStackedTable } from "#templates/components/table.tsx";
 import {
   quantityColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
+import { bookingStockPath, reservationCustomerColumn } from "./booking-link.ts";
+import {
+  bookingLink,
+  reservationDatesColumn,
+} from "./customer-reservations.tsx";
 
 const reservations = (today: string) => {
   const path = bookingStockPath(today);

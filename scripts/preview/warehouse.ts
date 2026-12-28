@@ -1,6 +1,7 @@
 /** Keep locations by path, pools by name and stock items by SKU across deploys. */
 
 import * as v from "valibot";
+import { stockHoldApi } from "#features/stock/api-schema.ts";
 import { mapSequential, requiredMapValue } from "#fp";
 import type {
   Ensured,
@@ -25,7 +26,6 @@ import {
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { stockHoldApi } from "#shared/admin-api-stock.ts";
 import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";

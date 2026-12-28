@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { HandoverSummary } from "#features/stock/handover.tsx";
 import { MAX_BLOCKER_LINKS } from "#shared/stock/handover.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
-import { HandoverSummary } from "#templates/admin/stock/handover.tsx";
 
 const d = (value: string) => parseDateStringOrThrow(value, "test date");
 

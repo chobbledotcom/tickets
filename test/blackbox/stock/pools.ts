@@ -1,4 +1,4 @@
-import { stockPoolApi } from "#shared/admin-api-stock.ts";
+import { stockPoolApi } from "#features/stock/api-schema.ts";
 import { type Api, expectJson } from "#test/blackbox/api.ts";
 import {
   addBulkItem,

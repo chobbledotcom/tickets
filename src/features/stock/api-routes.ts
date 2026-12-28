@@ -34,15 +34,6 @@ import {
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
 import { apiFaultText, readApiParams } from "#shared/param-faults.ts";
-import {
-  stockItemRecord,
-  stockItemStatus,
-} from "#shared/records/stock-items.ts";
-import {
-  stockLocationRecord,
-  stockLocationStatus,
-} from "#shared/records/stock-locations.ts";
-import { stockPoolRecord } from "#shared/records/stock-pools.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { answerParsed, parseApiBody } from "#shared/rest/crud-parsers.ts";
@@ -75,23 +66,29 @@ import {
   wireWarehouseScanResult,
 } from "#shared/stock/wire.ts";
 import { isStaffRole } from "#types";
-import { stockAttachmentApi } from "./api-stock-attachments.ts";
-import { stockHoldApiRoutes } from "./api-stock-holds.ts";
+import { stockAttachmentApi } from "./api-attachments.ts";
+import { stockHoldApiRoutes } from "./api-holds.ts";
 import {
   stockItemLinkApi,
   stockPoolLinkApi,
   stockRowBodyRoute,
-} from "./api-stock-links.ts";
+} from "./api-links.ts";
 import {
   listBookingReservations,
   reservationHandlers,
-} from "./api-stock-reservations.ts";
+} from "./api-reservations.ts";
 import {
   handleStockItemMove,
   handleWarehouseInspect,
   STOCK_PRIVATE_KEYS,
-} from "./api-stock-scanner.ts";
-import { STOCK_EDITS } from "./stock-edit.ts";
+} from "./api-scanner.ts";
+import { STOCK_EDITS } from "./edit.ts";
+import { stockItemRecord, stockItemStatus } from "./items-record.ts";
+import {
+  stockLocationRecord,
+  stockLocationStatus,
+} from "./locations-record.ts";
+import { stockPoolRecord } from "./pools-record.ts";
 
 /** The row that a status command answers. `replayed` says that an earlier
  *  command with the same replay key wrote it. */

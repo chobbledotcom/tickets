@@ -10,7 +10,6 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
-import { stockPoolRecord } from "#shared/records/stock-pools.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -20,16 +19,14 @@ import {
   guidedFormPages,
   recordLinkColumn,
 } from "#templates/admin/resource-pages.tsx";
-import {
-  poolSupplyLabels,
-  StockListingsPanel,
-} from "#templates/admin/stock/item-listings.tsx";
-import { stockItemSummaryColumns } from "#templates/admin/stock/link-section.tsx";
-import { StockRecordSheet } from "#templates/admin/stock/shared.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { renderStackedTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
+import { poolSupplyLabels, StockListingsPanel } from "./item-listings.tsx";
+import { stockItemSummaryColumns } from "./link-section.tsx";
+import { stockPoolRecord } from "./pools-record.ts";
+import { StockRecordSheet } from "./shared-templates.tsx";
 
 export const getStockPoolForm = fieldsForm(STOCK_SYSTEM.fields.pool);
 

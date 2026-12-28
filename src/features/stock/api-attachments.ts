@@ -18,7 +18,6 @@ import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn } from "#features/router.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import type { StockImageRowSchema } from "#shared/admin-api-stock.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
@@ -30,7 +29,8 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { Image } from "#types";
-import { stockRowBodyRoute } from "./api-stock-links.ts";
+import { stockRowBodyRoute } from "./api-links.ts";
+import type { StockImageRowSchema } from "./api-schema.ts";
 
 const imageAnswer = (
   image: Image,

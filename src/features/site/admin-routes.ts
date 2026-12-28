@@ -40,18 +40,18 @@ import {
 } from "#shared/public-listings-mode.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import {
-  adminSiteContactPage,
-  adminSiteHomePage,
-  adminSiteOrderPage,
-} from "#templates/admin/site.tsx";
-import { adminSiteListingsPage } from "#templates/admin/site-listings.tsx";
-import {
   SITE_LISTINGS_CHOICES,
   SITE_PAGE_FORMS,
   type SitePageName,
   type SiteTogglePageName,
   siteHomeForm,
 } from "#templates/fields/site.ts";
+import { adminSiteListingsPage } from "./listings-templates.tsx";
+import {
+  adminSiteContactPage,
+  adminSiteHomePage,
+  adminSiteOrderPage,
+} from "./templates.tsx";
 
 /** Count active, visible listings — every one appears on the order page. */
 const countOrderListings = async (): Promise<number> => {

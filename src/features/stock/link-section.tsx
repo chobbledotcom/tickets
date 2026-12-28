@@ -18,12 +18,12 @@ import {
   type TableDefinition,
 } from "#shared/tables/definition.ts";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
-import { wordColumn } from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { renderStackedTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import { wordColumn } from "./shared-templates.tsx";
 
 /** One stock item choice offered by an Attach dropdown. */
 export type StockItemChoice = Pick<StockItem, "id" | "name" | "sku">;

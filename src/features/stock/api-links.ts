@@ -26,18 +26,7 @@ import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
 import { t } from "#i18n";
-import { stockItemApi, stockPoolApi } from "#shared/admin-api-stock.ts";
 import { camelCaseKeys, snakeCaseKeys } from "#shared/column-names.ts";
-import {
-  stockItemAccessoryRefusals,
-  stockItemListingRefusals,
-  stockItemRecord,
-} from "#shared/records/stock-items.ts";
-import {
-  stockPoolListingRefusals,
-  stockPoolRecord,
-} from "#shared/records/stock-pools.ts";
-import { stockLinkVerdict } from "#shared/records/stock-refusals.ts";
 import { apiBodyRoute, parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import type { RefusalWords } from "#shared/rest/record-command.ts";
@@ -48,6 +37,14 @@ import type {
 } from "#shared/stock/catalogue-impact.ts";
 import { IMPACT_CODE, wireImpactConflict } from "#shared/stock/impact-wire.ts";
 import { wireKitSummary } from "#shared/stock/wire.ts";
+import { stockItemApi, stockPoolApi } from "./api-schema.ts";
+import {
+  stockItemAccessoryRefusals,
+  stockItemListingRefusals,
+  stockItemRecord,
+} from "./items-record.ts";
+import { stockPoolListingRefusals, stockPoolRecord } from "./pools-record.ts";
+import { stockLinkVerdict } from "./refusals.ts";
 
 type StockParent = {
   readonly exists: (id: number) => Promise<boolean>;

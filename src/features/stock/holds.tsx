@@ -20,12 +20,6 @@ import {
   type StockHold,
 } from "#shared/stock/holds.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
-import { stockLinkTable } from "#templates/admin/stock/link-section.tsx";
-import {
-  RevisionInput,
-  StockQuantity,
-  stockCountColumn,
-} from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import {
@@ -35,6 +29,12 @@ import {
 } from "#templates/components/dashboard.tsx";
 import { renderStackedTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import { stockLinkTable } from "./link-section.tsx";
+import {
+  RevisionInput,
+  StockQuantity,
+  stockCountColumn,
+} from "./shared-templates.tsx";
 
 type HoldFormProps = { item: StockItem; today: DateString };
 

@@ -8,10 +8,10 @@ import {
 import { settingsRead } from "#db/settings/read.ts";
 import type { BookingStock } from "#db/stock/booking-stock.ts";
 import { customerReservations } from "#db/stock/reservations.ts";
+import { bookingStockPath } from "#features/stock/booking-link.ts";
 import { requiredMapValue } from "#fp";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { todayInTz } from "#shared/timezone.ts";
-import { bookingStockPath } from "#templates/admin/stock/booking-link.ts";
 
 export type CustomerReservation = BookingPeriod &
   Pick<BookingStock, "bookingId" | "listingName"> &
