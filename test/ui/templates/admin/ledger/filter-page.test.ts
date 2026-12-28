@@ -1,10 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { LedgerFilterState } from "#templates/admin/ledger/filter.tsx";
+import type { LedgerFilterState } from "#features/ledger/filter.tsx";
 import {
   adminLedgerPage,
   type LedgerPageData,
-} from "#templates/admin/ledger.tsx";
+} from "#features/ledger/templates.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

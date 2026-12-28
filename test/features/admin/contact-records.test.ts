@@ -11,7 +11,7 @@ import {
   contactHashesForAttendee,
   decodeContactRecordsFromRows,
   presentContactHashes,
-} from "#features/admin/contact-records.ts";
+} from "#features/contact-history/records.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testAttendee } from "#test-utils/factories.ts";

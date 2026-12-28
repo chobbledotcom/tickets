@@ -2,10 +2,6 @@ import {
   ENTRY_REVISION_FIELD,
   entryRevision,
 } from "#accounting/manual-entries.ts";
-import {
-  TAX_ORDER_FIELD,
-  TAX_REVISION_FIELD,
-} from "#features/admin/ledger/taxed-charges.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { formatCurrency } from "#shared/currency.ts";
@@ -15,22 +11,23 @@ import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import type { TaxedOrder } from "#shared/tax/charges.ts";
 import { taxRatePercent } from "#shared/tax/types.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import {
-  defineLedgerEntryAddForm,
-  type LedgerEntryAddOption,
-  ledgerEntryForm,
-} from "#templates/admin/ledger/entry-form.ts";
-import { humanDescription } from "#templates/admin/ledger/formatting.tsx";
-import {
-  accountCellFor,
-  accountLabelText,
-  type LedgerNames,
-} from "#templates/admin/ledger.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ConfirmForm } from "#templates/components/admin-save-forms.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import type { AdminSession } from "#types";
+import {
+  defineLedgerEntryAddForm,
+  type LedgerEntryAddOption,
+  ledgerEntryForm,
+} from "./entry-form.ts";
+import { humanDescription } from "./formatting.tsx";
+import { TAX_ORDER_FIELD, TAX_REVISION_FIELD } from "./taxed-charges.ts";
+import {
+  accountCellFor,
+  accountLabelText,
+  type LedgerNames,
+} from "./templates.tsx";
 
 type LedgerEntryFormValues = {
   amount: string;

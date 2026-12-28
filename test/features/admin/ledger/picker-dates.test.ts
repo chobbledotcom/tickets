@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { pickerDatesFromBounds } from "#features/admin/ledger/picker-dates.ts";
+import { pickerDatesFromBounds } from "#features/ledger/picker-dates.ts";
 import { testDate } from "#test-utils/dates.ts";
 
 const ms = (iso: string): number => new Date(iso).getTime();

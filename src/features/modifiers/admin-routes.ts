@@ -18,13 +18,13 @@ import {
 } from "#features/admin/aggregate-recalculation.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
 import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
-import { accountLedgerPart } from "#features/admin/ledger/statements.ts";
 import { makeMoneyAdjustHandler } from "#features/admin/money-adjust.ts";
 import { recordEditPage } from "#features/admin/record-edit-page.ts";
 import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
+import { accountLedgerPart } from "#features/ledger/statements.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { t } from "#i18n";
 import { toMinorUnits } from "#shared/currency.ts";

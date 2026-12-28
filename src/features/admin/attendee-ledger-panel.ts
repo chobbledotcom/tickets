@@ -14,8 +14,8 @@ import {
 } from "#db/attendees/balance.ts";
 import { readPage } from "#db/fill-together.ts";
 import type { PageCtx } from "#features/admin/entity-pages.ts";
-import { accountLedgerPart } from "#features/admin/ledger/statements.ts";
 import { invoiceCreatePath } from "#features/invoices/attendee-link.ts";
+import { accountLedgerPart } from "#features/ledger/statements.ts";
 import { signBalanceToken } from "#shared/balance-link.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
 import { computeReservationDeposit } from "#shared/reservation-amount.ts";

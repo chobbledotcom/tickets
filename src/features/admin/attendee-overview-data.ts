@@ -21,6 +21,11 @@ import {
 } from "#db/questions/attendee-answers/at-booking.ts";
 import { namedLineAnswersPart } from "#db/questions/attendee-answers/names.ts";
 import { assignedSiteListingsPart } from "#features/built-sites/claims.ts";
+import {
+  contactHashesForAttendee,
+  decodeContactRecordsFromRows,
+  presentContactHashes,
+} from "#features/contact-history/records.ts";
 import { attendeeStatusesPart } from "#features/statuses/db.ts";
 import { partition } from "#fp";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
@@ -43,11 +48,6 @@ import {
   bookedPlanListingIds,
   buildAttendeePageWarnings,
 } from "./attendee-warnings.ts";
-import {
-  contactHashesForAttendee,
-  decodeContactRecordsFromRows,
-  presentContactHashes,
-} from "./contact-records.ts";
 import { loadPreviousBookingsFromRows } from "./previous-bookings.ts";
 
 type EditPaths = PackagePath[];

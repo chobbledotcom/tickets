@@ -1,11 +1,11 @@
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import type { AttendeeLinkRefs } from "#shared/attendee-links.ts";
-import { minorUnits, type Transfer } from "#shared/ledger/types.ts";
 import {
   adminLedgerPage,
   type LedgerNames,
   type LedgerPageData,
-} from "#templates/admin/ledger.tsx";
+} from "#features/ledger/templates.tsx";
+import type { AttendeeLinkRefs } from "#shared/attendee-links.ts";
+import { minorUnits, type Transfer } from "#shared/ledger/types.ts";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { makeTransfer } from "#test-utils/transfer-factory.ts";
 

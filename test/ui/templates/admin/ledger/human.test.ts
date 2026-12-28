@@ -2,8 +2,8 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
+import { ledgerEntryMemo } from "#features/ledger/formatting.tsx";
 import { account } from "#shared/ledger/account.ts";
-import { ledgerEntryMemo } from "#templates/admin/ledger/formatting.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {

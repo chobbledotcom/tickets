@@ -1,14 +1,14 @@
 import { settingsRead } from "#db/settings/read.ts";
+import {
+  type AccountLedgerData,
+  EmbeddedAccountStatementSection,
+} from "#features/ledger/statement.tsx";
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
-import {
-  type AccountLedgerData,
-  EmbeddedAccountStatementSection,
-} from "#templates/admin/ledger/statement.tsx";
 import { MoneyAdjustSection } from "#templates/admin/money-adjust-section.tsx";
 import {
   catalogParagraph,

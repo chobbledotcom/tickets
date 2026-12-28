@@ -33,8 +33,6 @@ import {
 } from "#db/listings/catalog.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { withGroupMembersById } from "#features/admin/group-filter.ts";
-import { ledgerNamesForQueriesPart } from "#features/admin/ledger/names.ts";
-import { pickerDatesFromBounds } from "#features/admin/ledger/picker-dates.ts";
 import { pageGuardFor } from "#features/auth.ts";
 import { htmlResponse } from "#features/response.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
@@ -58,11 +56,10 @@ import {
 } from "#shared/validation/date-string.ts";
 import { paramOr, readSearchParams } from "#shared/validation/params.ts";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
-import {
-  type LedgerFilterState,
-  LedgerViewModeSchema,
-} from "#templates/admin/ledger/filter.tsx";
-import { adminLedgerPage } from "#templates/admin/ledger.tsx";
+import { type LedgerFilterState, LedgerViewModeSchema } from "./filter.tsx";
+import { ledgerNamesForQueriesPart } from "./names.ts";
+import { pickerDatesFromBounds } from "./picker-dates.ts";
+import { adminLedgerPage } from "./templates.tsx";
 
 const LEDGER_DISPLAY_LIMIT = 500;
 

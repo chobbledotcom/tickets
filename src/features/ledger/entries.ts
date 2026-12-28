@@ -14,22 +14,6 @@ import {
 import { logActivity, logClaimedActivity } from "#db/activity-log.ts";
 import { knownPart, readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import {
-  hasLedgerName,
-  ledgerNamesPart,
-} from "#features/admin/ledger/names.ts";
-import {
-  pageHtml,
-  pageTypeRefHtml,
-} from "#features/admin/ledger/route-helpers.ts";
-import { accountFromRoute } from "#features/admin/ledger/statements.ts";
-import {
-  addTaxedCharge,
-  saveTaxedCharge,
-  TAX_ORDER_FIELD,
-  TAX_REVISION_FIELD,
-  taxedChargeRefusalMessage,
-} from "#features/admin/ledger/taxed-charges.ts";
 import { applyFlash } from "#features/csrf.ts";
 import type { IdParam } from "#features/entity.ts";
 import {
@@ -64,12 +48,22 @@ import {
   defineLedgerEntryAddForm,
   type LedgerEntryAddOption,
   ledgerEntryForm,
-} from "#templates/admin/ledger/entry-form.ts";
+} from "./entry-form.ts";
 import {
   adminLedgerEntryEditPage,
   adminLedgerEntryNewPage,
-} from "#templates/admin/ledger/entry-pages.tsx";
-import type { LedgerNames } from "#templates/admin/ledger.tsx";
+} from "./entry-pages.tsx";
+import { hasLedgerName, ledgerNamesPart } from "./names.ts";
+import { pageHtml, pageTypeRefHtml } from "./route-helpers.ts";
+import { accountFromRoute } from "./statements.ts";
+import {
+  addTaxedCharge,
+  saveTaxedCharge,
+  TAX_ORDER_FIELD,
+  TAX_REVISION_FIELD,
+  taxedChargeRefusalMessage,
+} from "./taxed-charges.ts";
+import type { LedgerNames } from "./templates.tsx";
 
 const returnUrlFromRequest = (request: Request, fallback: string): string =>
   localDestinationOr(

@@ -150,7 +150,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["categories", "entity-pages", "listings-table", "validation"],
   ),
   contactHistory: area(
-    () => import("#features/admin/contact-history.ts"),
+    () => import("#features/contact-history/admin-routes.ts"),
     ["attendees", "detail-rows", "entity-pages", "privacy"],
   ),
   dashboard: area(
@@ -218,7 +218,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["invoices", "validation"],
   ),
   ledger: area(
-    () => import("#features/admin/ledger.ts"),
+    () => import("#features/ledger/admin-routes.ts"),
     [
       "attendees",
       "date-picker",

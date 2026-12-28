@@ -5,13 +5,16 @@ import type { StatementLine } from "#shared/ledger/project.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
 import { ledgerEntryAddHref } from "#shared/ledger-links.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
+import { PageBlock } from "#templates/components/page-structure.tsx";
+import type { AdminSession } from "#types";
 import {
   type AccountCell,
   humanDescription,
   ledgerEntryMemo,
   shownFigure,
   statementBalanceKey,
-} from "#templates/admin/ledger/formatting.tsx";
+} from "./formatting.tsx";
 import {
   accountCellFor,
   accountLabelText,
@@ -21,10 +24,7 @@ import {
   LedgerColumnsTable,
   type LedgerNames,
   timeColumn,
-} from "#templates/admin/ledger.tsx";
-import { ActionButton } from "#templates/components/actions.tsx";
-import { PageBlock } from "#templates/components/page-structure.tsx";
-import type { AdminSession } from "#types";
+} from "./templates.tsx";
 
 const counterparty = (line: StatementLine, account: AccountRef): AccountRef =>
   sameAccount(line.transfer.destination, account)

@@ -24,7 +24,7 @@ import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   type ContactHistoryFormProps,
   contactHistoryPage,
-} from "#templates/admin/contact-history.tsx";
+} from "./templates.tsx";
 
 /** Read one editable counter as a non-negative integer (blank/garbage → 0). */
 const nonNegativeInt = (form: FormParams, field: string): number =>
