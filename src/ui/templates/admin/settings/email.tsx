@@ -36,7 +36,7 @@ export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
       submitLabel={t("settings.advanced.save_email_settings")}
       title={t("settings.advanced.email_notifications")}
     >
-      <label>
+      <label data-sender-error={t("fields.validation.email")}>
         {t("settings.advanced.email_provider")}
         <SelectField
           name="emailProvider"
@@ -57,11 +57,14 @@ export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
         type="password"
         value={s.emailApiKeyConfigured ? MASK_SENTINEL : undefined}
       />
+      {/* A format check in the browser can block a disconnect. */}
       <TextField
+        autocomplete="email"
+        inputmode="email"
         label={t("settings.advanced.from_address")}
         {...settingsFormFieldAttributes("email", "emailFromAddress")}
         placeholder={s.businessEmail || "tickets@yourdomain.com"}
-        type="email"
+        type="text"
         value={s.emailFromAddress}
       />
     </SettingsSection>

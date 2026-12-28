@@ -9,12 +9,12 @@ import {
   settingsPageRoute,
 } from "#features/admin/settings/helpers.ts";
 import { t } from "#i18n";
-import { isEmailProvider } from "#shared/email/providers.ts";
+import { acceptsSender, isEmailProvider } from "#shared/email/providers.ts";
 import { getEmailConfig, sendTestEmail } from "#shared/email.ts";
 import { processSecretField } from "#shared/forms/secret.ts";
 import { ok } from "#shared/response.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
-import { isValidEmail, parseEmail } from "#shared/validation/email.ts";
+import { parseEmail } from "#shared/validation/email.ts";
 
 const EMAILS_PATH = settingsPagePath("emails");
 
@@ -46,7 +46,7 @@ export const handleEmailPost = settingsHandler<EmailFormData>({
   save: async ({ provider, fromAddress, ...change }) => {
     if (provider !== "") {
       if (!isEmailProvider(provider)) return t("error.invalid_email_provider");
-      if (fromAddress && !isValidEmail(fromAddress)) {
+      if (!acceptsSender(provider, fromAddress)) {
         return t("error.from_address_format");
       }
     }
