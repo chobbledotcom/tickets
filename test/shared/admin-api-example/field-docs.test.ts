@@ -11,6 +11,7 @@ import {
   QUESTION_ANSWER_LEVELS,
   QUESTION_DISPLAY_TYPES,
 } from "#db/question-types.ts";
+import { QUESTION_FIELDS } from "#features/questions/fields.ts";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
 import {
   type FieldDocRow,
@@ -21,7 +22,6 @@ import { columnName } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
-import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { MAX_DURATION_DAYS } from "#types";
 import { ADMIN_API_ENDPOINTS, documented } from "./helpers.ts";
 

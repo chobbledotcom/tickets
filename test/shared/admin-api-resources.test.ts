@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { QuestionRowSchema } from "#features/questions/api-schema.ts";
 import {
   CreateSitePageBodySchema,
   SitePageRowSchema,
   UpdateSitePageBodySchema,
 } from "#features/site-pages/body.ts";
-import { QuestionRowSchema } from "#shared/admin-api-questions.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,

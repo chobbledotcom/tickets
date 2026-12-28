@@ -8,10 +8,6 @@
 
 import type { ListingOption } from "#db/listings/catalog.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import {
-  answerTextForm,
-  getQuestionTextForm,
-} from "#features/admin/settings/questions/forms.ts";
 import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -27,6 +23,7 @@ import {
 } from "#templates/components/linked-items.tsx";
 import { orderedChildSection } from "#templates/components/reorder-list.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
+import { answerTextForm, getQuestionTextForm } from "./forms.ts";
 
 /** Which listings a question applies to: the assign-to-listings form (or, in
  * read-only mode, the plain text of the assigned names). */

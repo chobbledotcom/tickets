@@ -7,9 +7,9 @@ import {
   QuestionAnswerLevelSchema,
   QuestionDisplayTypeSchema,
 } from "#db/question-types.ts";
-import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { type ApiBody, apiBodyPair } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
+import { QUESTION_FIELDS } from "./fields.ts";
 
 /** Shared identity fields for option and answer choice rows. */
 export const IdTextFields = {
