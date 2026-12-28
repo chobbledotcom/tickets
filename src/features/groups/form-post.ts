@@ -13,6 +13,8 @@ import type { FormParams } from "#shared/form-data.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import type { Group } from "#types";
 
+export const loadGroupContext = ({ id }: { id: number }) => getGroupById(id);
+
 export const groupFormPost = (
   pattern: string,
   handler: ResponseHandler<[group: Group, form: FormParams]>,
@@ -20,5 +22,5 @@ export const groupFormPost = (
   createAuthedHandler<{ id: number }, Group>({
     auth: formPolicyAt(pattern),
     handle: ({ context, form }) => handler(context, form),
-    loadContext: ({ id }) => getGroupById(id),
+    loadContext: loadGroupContext,
   });

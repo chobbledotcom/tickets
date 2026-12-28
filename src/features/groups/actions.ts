@@ -1,4 +1,3 @@
-import * as v from "valibot";
 import { logActivity } from "#db/activity-log.ts";
 import {
   executeBatch,
@@ -42,6 +41,7 @@ import type { TypedRouteHandler } from "#features/router.ts";
 import { identity, isNotNullish, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { adminDestination, adminPath } from "#shared/admin-surface.ts";
+import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import {
   applyNameReplacement,
   computeDayOffset,
@@ -59,8 +59,6 @@ import {
   NAME_FIELD,
 } from "#shared/rest/field-caps.ts";
 import { sortListings } from "#shared/sort-listings.ts";
-import { parseParams, singleParam } from "#shared/validation/params.ts";
-import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 import type { AdminSession, Group, ListingWithCount } from "#types";
 import {
   adminDeactivateGroupPage,
@@ -68,7 +66,8 @@ import {
   adminReactivateGroupPage,
 } from "./action-templates.tsx";
 import { withGroup } from "./admin-routes.ts";
-import { groupFormPost } from "./form-post.ts";
+import { getDuplicateGroupForm } from "./form-fields.ts";
+import { loadGroupContext } from "./form-post.ts";
 import { groupConfirmBase } from "./listing-forms.ts";
 
 /** A GET handler for a group action page. The group id is its only param. */
@@ -205,28 +204,17 @@ const firstDuplicateNameError = async (
   return null;
 };
 
-const duplicateGroupFormSchema = () =>
-  v.object({
-    dateFind: singleParam(v.string()),
-    dateReplace: singleParam(v.string()),
-    nameFind: singleParam(v.string()),
-    nameReplace: singleParam(v.string()),
-    newName: singleParam(
-      NonEmptyTextSchema,
-      t("group_actions.new_name_required"),
-    ),
-  });
-
-const handleDuplicateGroupPost = groupFormPost(
-  "/admin/groups/:id/duplicate",
-  async (group, form) => {
+const handleDuplicateGroupPost = createAuthedFormRoute({
+  auth: formPolicyFor(adminDestination("groupDuplicate")),
+  form: getDuplicateGroupForm,
+  loadContext: loadGroupContext,
+  onInvalid: ({ context: group, error }) =>
+    errorRedirect(adminPath("groupDuplicate", { id: group.id }), error),
+  onValid: async ({
+    context: group,
+    values: { dateFind, dateReplace, nameFind, nameReplace, newName },
+  }) => {
     const formUrl = adminPath("groupDuplicate", { id: group.id });
-    const parsed = parseParams(form, duplicateGroupFormSchema());
-    if (!parsed.ok) {
-      return errorRedirect(formUrl, parsed.error);
-    }
-    const { dateFind, dateReplace, nameFind, nameReplace, newName } =
-      parsed.value;
     const dayOffset = computeDayOffset(dateFind, dateReplace);
 
     const listings = await getListingsByGroupId(group.id);
@@ -399,7 +387,7 @@ const handleDuplicateGroupPost = groupFormPost(
     }
     return redirect(`/admin/groups/${newGroupId}`, success, true);
   },
-);
+});
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/groups/:id/deactivate": handleDeactivateGroupGet,

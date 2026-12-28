@@ -75,7 +75,21 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       );
       expectFlash(
         overLongGroup.response,
-        "Name must be 250 characters or fewer",
+        "New group name must be 250 characters or fewer",
+        false,
+      );
+
+      const overLongReplace = await adminFormPost(
+        `/admin/groups/${group.id}/duplicate`,
+        {
+          nameFind: "Lengthy",
+          nameReplace: "L".repeat(251),
+          newName: "Short Copy",
+        },
+      );
+      expectFlash(
+        overLongReplace.response,
+        "Replace with must be 250 characters or fewer",
         false,
       );
 
@@ -83,7 +97,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
         `/admin/groups/${group.id}/duplicate`,
         {
           nameFind: "Lengthy",
-          nameReplace: "L".repeat(251),
+          nameReplace: "L".repeat(250),
           newName: "Short Copy",
         },
       );
