@@ -50,6 +50,9 @@ const STEPS = [
   // no import spelling a module longer than its own alias allows (see
   // "Imports name a module one way" in AGENTS.md).
   { cmd: ["task", "check:imports"], name: "check:imports" },
+  // Keep collocated feature folders under src/features/ on standard entry
+  // filenames (api-routes.ts, admin-routes.ts, db.ts, templates.tsx).
+  { cmd: ["task", "check:feature-layout"], name: "check:feature-layout" },
   {
     cmd: ["task", "check:type-complexity"],
     name: "check:type-complexity",

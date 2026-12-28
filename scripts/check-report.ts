@@ -93,3 +93,23 @@ export const reportCheck = ({
   logError(`\n${found.length} ${noun} issue(s) found. See ${guide}.`);
   return 1;
 };
+
+/** Static metadata for a check whose findings come from one input argument. */
+export interface PathCheckSpec<Input> {
+  collect: (input: Input) => Promise<string[]>;
+  guide: string;
+  noun: string;
+  success: (input: Input) => string;
+}
+
+/** Build a `(input, output) => Promise<number>` check runner. */
+export const createPathCheck =
+  <Input>({ collect, guide, noun, success }: PathCheckSpec<Input>) =>
+  async (input: Input, output: CheckOutput): Promise<number> =>
+    reportCheck({
+      ...output,
+      found: await collect(input),
+      guide,
+      noun,
+      success: success(input),
+    });

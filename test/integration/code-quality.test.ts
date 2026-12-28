@@ -279,43 +279,4 @@ describe("code quality", () => {
       expect(violations).toEqual([]);
     });
   });
-
-  describe("feature folder filenames", () => {
-    const SHARED_BUCKETS = new Set(["admin", "api", "app", "public"]);
-    const RETIRED_NAMES = new Map([
-      ["admin-api.ts", "api-routes.ts"],
-      ["admin-routes.tsx", "admin-routes.ts"],
-      ["api.ts", "api-routes.ts"],
-      ["queries.ts", "db.ts"],
-      ["records.ts", "db.ts"],
-    ]);
-
-    const filenameIssue = (path: string, paths: Set<string>): string | null => {
-      const match = /^features\/([^/]+)\/([^/]+)$/.exec(path);
-      const feature = match?.[1];
-      const file = match?.[2];
-      if (!feature || !file || SHARED_BUCKETS.has(feature)) return null;
-      const preferred = RETIRED_NAMES.get(file);
-      if (preferred) return `${path} (rename to ${preferred})`;
-      if (
-        file === "admin-templates.tsx" &&
-        !paths.has(`features/${feature}/public-templates.tsx`)
-      ) {
-        return `${path} (rename to templates.tsx)`;
-      }
-      return null;
-    };
-
-    it("uses standard entry filenames under src/features/<feature>/", async () => {
-      const { srcFiles, srcTsxFiles } = await ensureLoaded();
-      const paths = new Set([...srcFiles, ...srcTsxFiles].map(getRelativePath));
-      const violations = [...paths]
-        .flatMap((path) => {
-          const issue = filenameIssue(path, paths);
-          return issue ? [issue] : [];
-        })
-        .toSorted();
-      expect(violations).toEqual([]);
-    });
-  });
 });

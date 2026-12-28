@@ -104,6 +104,9 @@ jobs:
       - name: Check module import names
         run: deno task check:imports
 
+      - name: Check feature folder filenames
+        run: deno task check:feature-layout
+
       - name: Check for expensive types and local SDK declarations
         run: deno task check:type-complexity
 
