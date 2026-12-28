@@ -6,7 +6,12 @@
 
 import * as v from "valibot";
 import { choicePart } from "#db/choice-part.ts";
-import { combinePageParts, pageRows, readPart } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  pageRows,
+  projectPart,
+  readPart,
+} from "#db/fill-together.ts";
 import { groupChoicesPart } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { listingOptionsPart } from "#db/listings/catalog.ts";
@@ -70,7 +75,7 @@ import {
 import {
   adminCategoryRowsPart,
   categoryGroupLinks,
-  categoryHasChildren,
+  categoryHasChildrenPart,
   categoryListingLinks,
   isCategorySlugTaken,
   withCategoryOrder,
@@ -380,11 +385,11 @@ const loadCategoryList = async () => {
 };
 
 const pages = recordPages(categoryRecord, {
-  deleteGuard: async (category) =>
-    (await categoryHasChildren(category.id))
-      ? t("error.category_has_children")
-      : null,
   deleteGuardInTx: true,
+  deleteGuardPart: (id) =>
+    projectPart(categoryHasChildrenPart(id), (has) =>
+      has ? t("error.category_has_children") : null,
+    ),
   editForm: categoryForms.edit(),
   form: categoryForms.create(),
   renderDelete: categoryDeletePage,

@@ -4,9 +4,13 @@
  */
 
 import type { TxScope } from "#db/client.ts";
-import { type PagePart, projectPageRows, readPart } from "#db/fill-together.ts";
+import {
+  type PagePart,
+  pageExists,
+  projectPageRows,
+  readPart,
+} from "#db/fill-together.ts";
 import { groupsAmong } from "#db/groups/table.ts";
-import { readExists } from "#db/read.ts";
 import { existsOn } from "#db/record-table.ts";
 import { equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -23,8 +27,8 @@ const soldPackageLines = (groupId: number) =>
     .where((line) => greaterThan(line.quantity, 0));
 
 /** Whether any sold booking still holds this group's package id. */
-export const hasPackageBookings = (groupId: number): Promise<boolean> =>
-  readExists(soldPackageLines(groupId));
+export const hasPackageBookingsPart = (groupId: number): PagePart<boolean> =>
+  pageExists(soldPackageLines(groupId).probe());
 
 /** The same check on the open write transaction of the group. A checkout can
  *  commit after the first check. This second check then rolls the change

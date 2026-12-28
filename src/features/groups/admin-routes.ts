@@ -43,7 +43,7 @@ import {
 } from "./listing-forms.ts";
 import { groupPage } from "./page.ts";
 import { adminGroupNewPage, groupPages } from "./page-templates.tsx";
-import { groupRecord, soldHiddenPackageError } from "./record.ts";
+import { groupRecord, soldHiddenPackageErrorPart } from "./record.ts";
 
 const sharedGroupFields = formInput(GROUP_FIELDS);
 
@@ -100,7 +100,7 @@ const extractGroupEditInput = async (
 };
 
 const pages = recordPages(groupRecord, {
-  deleteGuard: (group) => soldHiddenPackageError(group.id),
+  deleteGuardPart: soldHiddenPackageErrorPart,
   editForm: groupForms.edit(),
   form: groupForms.create(),
   preprocessForm: (form) => applyDemoOverrides(form, GROUP_DEMO_FIELDS),

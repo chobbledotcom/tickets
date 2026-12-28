@@ -3,6 +3,11 @@
  */
 
 import {
+  knownPart,
+  type PagePart,
+  readWhenPresent,
+} from "#db/fill-together.ts";
+import {
   type AuthSession,
   formGuard,
   formPolicyFor,
@@ -136,13 +141,16 @@ export type AuthOption<TSession> = {
 
 /** Configuration for creating confirmed-action GET/POST handler pair */
 export type ConfirmedHandlerConfig<T, TSession = AuthSession> = {
+  /** Stage 1 entity part batched with `guardPart`. */
+  entityPart: (
+    id: number,
+    session: TSession,
+  ) => PagePart<T | null> | Promise<PagePart<T | null>>;
   /** Optional explicit guard pair. Without one, both guards derive from the
    * route's declaration at `path`. */
   auth?: AuthOption<TSession>;
   /** Route path pattern, for example "/admin/users/:id/delete" */
   path: string;
-  /** Load the entity by ID (return null if not found) */
-  load: (id: number, session: TSession) => Promise<T | null>;
   render: (
     model: T,
     session: TSession,
@@ -189,6 +197,12 @@ export type ConfirmedHandlerConfig<T, TSession = AuthSession> = {
     id: number,
     session: TSession,
   ) => Promise<string | null>;
+  /** Optional id-keyed guard part batched with `entityPart`. Skipped on GET
+   * when a flash error exists and on POST when `guardInTx` is set. */
+  guardPart?: (
+    id: number,
+    session: TSession,
+  ) => PagePart<string | null> | Promise<PagePart<string | null>>;
   /** True when the handler's `onConfirm` re-runs this guard inside the write
    *  transaction and maps a refusal to its own redirect. */
   guardInTx?: boolean;
@@ -236,32 +250,65 @@ export const createConfirmedHandlers = <T, TSession = AuthSession>(
   const guardError = (model: T, id: number, session: TSession) =>
     config.guardError ? config.guardError(model, id, session) : null;
 
+  const guardPartFor = (
+    id: number,
+    session: TSession,
+    needGuard: boolean,
+  ): PagePart<string | null> | Promise<PagePart<string | null>> =>
+    needGuard && config.guardPart
+      ? config.guardPart(id, session)
+      : knownPart(null);
+
+  const loadModelWithGuard = async (
+    id: number,
+    session: TSession,
+    needGuard: boolean,
+  ): Promise<{ model: T; partGuard: string | null } | null> => {
+    const [primary, guard] = await Promise.all([
+      config.entityPart(id, session),
+      guardPartFor(id, session, needGuard),
+    ]);
+    const loaded = await readWhenPresent(primary, { guard });
+    return loaded === null
+      ? null
+      : { model: loaded.primary, partGuard: loaded.guard };
+  };
+
   const withModel = async (
     id: number,
     session: TSession,
-    proceed: (model: T) => Promise<Response>,
+    needGuard: boolean,
+    proceed: (model: T, partGuard: string | null) => Promise<Response>,
   ): Promise<Response> => {
     const rejection = config.preValidate
       ? await config.preValidate(id, session)
       : null;
     if (rejection) return rejection;
-    const model = await config.load(id, session);
-    return model === null ? notFound(id, session) : proceed(model);
+    const loaded = await loadModelWithGuard(id, session, needGuard);
+    return loaded === null
+      ? notFound(id, session)
+      : proceed(loaded.model, loaded.partGuard);
   };
 
   const get = (request: Request, id: number): Promise<Response> =>
-    requireSession(request, (session) =>
-      withModel(id, session, async (result) => {
-        // A guard error is rendered into the confirmation page (200), never a
-        // redirect — so the GET cannot loop back to itself. A flash error
-        // from a prior POST block takes precedence when present.
-        const flash = getFlash();
-        const error = flash.error ?? (await guardError(result, id, session));
-        return htmlResponse(
-          await config.render(result, session, error ?? undefined),
-        );
-      }),
-    );
+    requireSession(request, (session) => {
+      const flash = getFlash();
+      return withModel(
+        id,
+        session,
+        flash.error === undefined,
+        async (result, partGuard) => {
+          // A guard error is rendered into the confirmation page (200), never a
+          // redirect — so the GET cannot loop back to itself. A flash error
+          // from a prior POST block takes precedence when present.
+          const error =
+            flash.error ?? (await guardError(result, id, session)) ?? partGuard;
+          return htmlResponse(
+            await config.render(result, session, error ?? undefined),
+          );
+        },
+      );
+    });
 
   /** The POST-time pre-check for handlers whose refusal lives in the
    *  framework: an error redirect when the guard refuses, or null. A handler
@@ -271,16 +318,17 @@ export const createConfirmedHandlers = <T, TSession = AuthSession>(
     result: T,
     id: number,
     session: TSession,
+    partGuard: string | null,
   ): Promise<Response | null> => {
     if (config.guardInTx) return null;
-    const guard = await guardError(result, id, session);
+    const guard = (await guardError(result, id, session)) ?? partGuard;
     return guard === null ? null : errorRedirect(confirmPath(id), guard);
   };
 
   const post = (request: Request, id: number): Promise<Response> =>
     withForm(request, (session, form) =>
-      withModel(id, session, async (result) => {
-        const refusal = await preGuardRedirect(result, id, session);
+      withModel(id, session, !config.guardInTx, async (result, partGuard) => {
+        const refusal = await preGuardRedirect(result, id, session, partGuard);
         if (refusal) return refusal;
 
         const expected = await config.identifier(result);

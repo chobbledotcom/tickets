@@ -75,16 +75,16 @@ export const listingEditFields = (
   listing: ListingWithCount,
   data: {
     allGroups: Group[];
-    categories: { options: Category[]; selected: number[] };
+    categories: { options: Category[]; selected: number[] } | null;
     selectedGroupIds: number[];
     totals: Parameters<typeof compareListingAggregates>[1];
   },
 ) => ({
   aggregateRecalculation: compareListingAggregates(listing, data.totals),
-  categories: data.categories.options,
+  categories: data.categories?.options,
   groups: data.allGroups,
   listing,
-  selectedCategoryIds: data.categories.selected,
+  selectedCategoryIds: data.categories?.selected,
   selectedGroupIds: data.selectedGroupIds,
 });
 
@@ -93,17 +93,17 @@ export const getListingAndGroups = async (
   listingId: number,
 ): Promise<{
   aggregateRecalculation: ListingAggregateRecalculation;
-  categories: Category[];
+  categories: Category[] | undefined;
   groups: Group[];
   listing: ListingWithCount;
-  selectedCategoryIds: number[];
+  selectedCategoryIds: number[] | undefined;
   selectedGroupIds: number[];
 } | null> => {
   const { allGroups, categories, selectedGroupIds, stored, totals } =
     await runWithPrimaryReads(() =>
       readPage({
         allGroups: groups.allPart(),
-        categories: categoryListingLinks.choicesPart(listingId),
+        categories: categoryListingLinks.choicesWhenEnabledPart(listingId),
         selectedGroupIds: listingGroups.idsPart(listingId),
         stored: storedListingPart(listingId),
         totals: listingAggregatePart(listingId),

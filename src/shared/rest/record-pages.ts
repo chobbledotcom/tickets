@@ -7,6 +7,7 @@
  * roles are written once, in `admin-surface/areas.ts`.
  */
 
+import type { PagePart } from "#db/fill-together.ts";
 import {
   confirmedDeleteRoutes,
   createConfirmedHandlers,
@@ -38,13 +39,13 @@ import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import type {
   AdminRecord,
   DeleteVerdict,
   FullRowOf,
   InputOf,
-  LoadCommand,
   RecordShape,
   RecordSurface,
   StateOf,
@@ -141,8 +142,8 @@ export type RecordPagesConfig<
     identifier?: (row: FullRowOf<Shape>) => string;
     /** The page an update lands on, when it differs from the create landing. */
     updateSavePath?: (id: number) => string;
-    /** A pre-render delete guard, shown on the confirmation page. */
-    deleteGuard?: (row: FullRowOf<Shape>, id: number) => Promise<string | null>;
+    /** An id-keyed delete guard part batched with `record.onePart`. */
+    deleteGuardPart?: (id: number) => PagePart<string | null>;
     /** Skip the pre-POST guard run when the delete command re-checks inside its
      *  own write transaction. */
     deleteGuardInTx?: true;
@@ -272,17 +273,11 @@ const resolvePagePaths = (
 const confirmLabelOf = (key: string | undefined): string | (() => string) =>
   key === undefined ? "" : () => t(key);
 
-/** Bind a record read to the session the page route hands it. */
-export const loadWithSession =
-  <FullRow>(load: LoadCommand<FullRow>) =>
-  (id: number, session: AuthSession): Promise<FullRow | null> =>
-    load(id, { session });
-
 /** The delete-page options `deleteHandlersFor` reads from a page config. */
 type DeletePageConfig<Shape extends RecordShape, DeleteInput> = Pick<
   RecordPagesConfig<Shape, never, never, DeleteInput>,
-  | "deleteGuard"
   | "deleteGuardInTx"
+  | "deleteGuardPart"
   | "deleteInput"
   | "deleteOnNotFound"
   | "deletePreValidate"
@@ -299,18 +294,23 @@ const deleteHandlersFor = <Shape extends RecordShape, DeleteInput>(
   auth: RecordGates,
   paths: Pick<ResolvedPaths, "deletePath" | "listPath">,
   singular: string,
-) =>
-  createConfirmedHandlers<FullRowOf<Shape>, AuthSession>({
+) => {
+  const onePart = requireValue(record.onePart, `${record.list} lacks onePart`);
+  const { deleteBlock } = record;
+  return createConfirmedHandlers<FullRowOf<Shape>, AuthSession>({
     auth: { requireSession: auth.delete, withForm: auth.deleteForm },
-    guardError: async (row: FullRowOf<Shape>, id: number) =>
-      record.deleteBlock?.(row) ??
-      (await config.deleteGuard?.(row, id)) ??
-      null,
+    ...(deleteBlock !== undefined
+      ? {
+          guardError: (row: FullRowOf<Shape>) =>
+            Promise.resolve(deleteBlock(row)),
+        }
+      : {}),
+    ...(config.deleteGuardPart ? { guardPart: config.deleteGuardPart } : {}),
     ...(config.deleteGuardInTx ? { guardInTx: true } : {}),
+    entityPart: (id: number, session: AuthSession) => onePart(id, { session }),
     identifier: (row: FullRowOf<Shape>) =>
       config.identifier ? config.identifier(row) : record.nameOf(row),
     identifierLabel: confirmLabelOf(record.nameLabel),
-    load: loadWithSession(record.load),
     onConfirm: async (_row, id, session, form) => {
       const verdict = await record.remove(
         id,
@@ -338,6 +338,7 @@ const deleteHandlersFor = <Shape extends RecordShape, DeleteInput>(
     successMessage: config.deleteSuccessMessage ?? `${singular} deleted`,
     successRedirect: config.deleteSuccessPath ?? paths.listPath,
   });
+};
 
 /** Build the standard HTML routes for one record, keyed by the paths its
  * surface declares. A route is served when its page exists and the config

@@ -101,7 +101,7 @@ const groupHydration: RecordHydration<
   part: (ids) =>
     combinePageParts(
       {
-        categoriesOf: categoryGroupLinks.categoriesByItemPart(ids),
+        categoriesOf: categoryGroupLinks.categoriesByItemWhenEnabledPart(ids),
         dayPricesByGroup: groupDayPricesByGroupIdPart(ids),
         rowsByGroup: groupPackagePricesPart(ids),
       },

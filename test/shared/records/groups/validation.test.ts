@@ -4,7 +4,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
-  soldHiddenPackageError,
+  soldHiddenPackageErrorPart,
   validateGroupWithPackage,
 } from "#features/groups/record.ts";
 import { t } from "#i18n";
@@ -18,6 +18,7 @@ import {
   createHiddenPackageGroup,
   createTestGroup,
 } from "#test-utils/db-helpers/groups.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 describeWithEnv("admin group validation", { db: true }, () => {
   it("rejects a name another group already uses", async () => {
@@ -68,25 +69,25 @@ describeWithEnv("admin group validation", { db: true }, () => {
   it("a visible package with no bookings can be un-packaged", async () => {
     const group = await createTestGroup({ isPackage: true, name: "Visible" });
 
-    expect(await soldHiddenPackageError(group.id)).toBeNull();
+    expect(await readTestPart(soldHiddenPackageErrorPart(group.id))).toBeNull();
   });
 
   it("a hidden package with no bookings can be un-packaged", async () => {
     const group = await createHiddenPackageGroup("Hidden unsold");
 
-    expect(await soldHiddenPackageError(group.id)).toBeNull();
+    expect(await readTestPart(soldHiddenPackageErrorPart(group.id))).toBeNull();
   });
 
   it("a plain group is never blocked by the hidden-package check", async () => {
     const group = await createTestGroup({ name: "Plain" });
 
-    expect(await soldHiddenPackageError(group.id)).toBeNull();
+    expect(await readTestPart(soldHiddenPackageErrorPart(group.id))).toBeNull();
   });
 
   it("a hidden package with sold tickets cannot be un-packaged", async () => {
     const group = await soldPackage("Hidden sold", true);
 
-    expect(await soldHiddenPackageError(group.id)).toBe(
+    expect(await readTestPart(soldHiddenPackageErrorPart(group.id))).toBe(
       t("error.sold_hidden_package"),
     );
   });
@@ -94,7 +95,7 @@ describeWithEnv("admin group validation", { db: true }, () => {
   it("a visible package with sold tickets can be un-packaged", async () => {
     const group = await soldPackage("Visible sold", false);
 
-    expect(await soldHiddenPackageError(group.id)).toBeNull();
+    expect(await readTestPart(soldHiddenPackageErrorPart(group.id))).toBeNull();
   });
 
   it("a sold hidden package cannot be un-packaged by an edit", async () => {

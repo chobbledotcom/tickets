@@ -12,7 +12,7 @@ import type { IdFilter } from "#db/select/expression.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
   type ListingAttributesById,
-  listingAttributes,
+  selectedAttributesPart,
 } from "#features/attributes/db.ts";
 import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import { identity, partition } from "#fp";
@@ -108,7 +108,7 @@ const catalogDetails = (
 ) =>
   combinePageParts(
     {
-      attributesByListing: listingAttributes(listingIds),
+      attributesByListing: selectedAttributesPart("listing", listingIds),
       holidays: activeHolidaysPart(),
       nav: publicMenu(
         null,

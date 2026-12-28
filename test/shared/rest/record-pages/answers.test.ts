@@ -197,7 +197,7 @@ describeWithEnv("the record page answers", { db: true }, () => {
 
   it("deletePreValidate and deleteOnNotFound answer before and after loading", async () => {
     const pages = pagesForRecord(
-      { load: () => Promise.resolve(null) },
+      { onePart: () => ({ reads: [], rows: () => null }) },
       {
         deleteOnNotFound: () => new Response("custom missing", { status: 404 }),
         deletePreValidate: (id) =>

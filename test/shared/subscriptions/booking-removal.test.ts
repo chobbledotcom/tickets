@@ -8,7 +8,7 @@ import { execute, queryOne } from "#db/client.ts";
 import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
 import { sql } from "#db/sql.ts";
 import { getSubscribedRowOrNull } from "#features/subscriptions/db.ts";
-import { listingDeleteError } from "#shared/listings-actions.ts";
+import { listingDeleteErrorPart } from "#shared/listings-actions.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   mergePair,
@@ -24,6 +24,7 @@ import {
   subscribe,
 } from "#test-utils/db-helpers/subscriptions.ts";
 import { rejectedError } from "#test-utils/errors.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { adminFormPost, adminGet, apiRequest } from "#test-utils/session.ts";
 
 const LIVE_REFUSAL =
@@ -66,12 +67,16 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
 
   it("refuses to delete a listing with a live subscription", async () => {
     const ada = await subscribe("Ada", MONTHLY);
-    expect(await listingDeleteError(ada.listingId)).toBe(LIVE_REFUSAL);
+    expect(await readTestPart(listingDeleteErrorPart(ada.listingId))).toBe(
+      LIVE_REFUSAL,
+    );
   });
 
   it("lets a listing go whose subscriptions ended", async () => {
     const ada = await subscribe("Ada", ENDED);
-    expect(await listingDeleteError(ada.listingId)).toBeNull();
+    expect(
+      await readTestPart(listingDeleteErrorPart(ada.listingId)),
+    ).toBeNull();
   });
 
   it("keeps a failed checkout's subscription available for cancellation", async () => {

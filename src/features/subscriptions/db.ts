@@ -5,7 +5,7 @@ import { queryOnePrimary } from "#db/client.ts";
 import { projectPageRows } from "#db/fill-together.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
 import {
-  type ListingCheck,
+  type ListingDeleteRule,
   refusalWhileRows,
 } from "#db/listings/delete-check.ts";
 import { readRows } from "#db/read.ts";
@@ -210,12 +210,12 @@ export const liveBookingOfAttendees = (
 
 /** The probe for a booking of the listing with a subscription that still
  * charges. */
-export const liveListingProbeStatement = (listingId: number): SqlStatement =>
+const liveListingProbeStatement = (listingId: number): SqlStatement =>
   liveBookings().where({ listingId }).probe();
 
 /** The refusal while a booking of the listing has a subscription that still
  * charges. */
-export const liveListingRefusal: ListingCheck = refusalWhileRows(
+export const liveListingRefusal: ListingDeleteRule = refusalWhileRows(
   liveListingProbeStatement,
   () => t("error.subscription_live"),
 );

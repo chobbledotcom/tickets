@@ -300,13 +300,6 @@ const attributesByTarget = (
     groupAttributeRows,
   );
 
-/** The attribute selections for the listings on a page. */
-export const listingAttributes = (ids: IdFilter) =>
-  projectPageRows(
-    hasIdsToRead(ids) ? selectedOptionRows("listing", ids) : null,
-    attributesByTarget,
-  );
-
 /** Selected attributes grouped by record id, as a page part for shared
  * batches. */
 export const selectedAttributesPart = (

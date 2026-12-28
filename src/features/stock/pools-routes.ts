@@ -1,6 +1,7 @@
 /** Only the owner can delete an unused pool. */
 
-import { poolInUse, stockPoolOverviewPart } from "#db/stock/pools.ts";
+import { projectPart } from "#db/fill-together.ts";
+import { poolInUsePart, stockPoolOverviewPart } from "#db/stock/pools.ts";
 import { panelPart } from "#features/admin/entity-pages.ts";
 import { recordPanelPage } from "#features/admin/record-edit-page.ts";
 import {
@@ -33,17 +34,19 @@ const stockPoolPage = recordPanelPage(stockPoolRecord, StockPoolEditPanel, {
 });
 
 const pages = recordPages(stockPoolRecord, {
+  deleteGuardPart: (id) =>
+    projectPart(poolInUsePart(id), (inUse) =>
+      inUse ? t("stock.pool.error.pool_in_use") : null,
+    ),
   deleteInput: (form) => form.getRaw("confirmIdentifier"),
   form: getStockPoolForm(),
-  renderDelete: async (pool, session, error) => {
-    const blocked = await poolInUse(pool.id);
-    return stockPoolDeletePage(
+  renderDelete: (pool, session, error) =>
+    stockPoolDeletePage(
       pool,
       session,
-      blocked ? t("stock.pool.error.pool_in_use") : error,
-      blocked,
-    );
-  },
+      error,
+      error === t("stock.pool.error.pool_in_use"),
+    ),
   renderEditError: stockPoolPage.renderEditError,
   ...pageRenders(getStockPoolPages),
   toInput: formInput(STOCK_SYSTEM.fields.pool),

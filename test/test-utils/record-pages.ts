@@ -46,7 +46,7 @@ export const recordWith = (
   defineNamedRowRecord<Shape>()({
     activityName: "Widget",
     getAll: () => Promise.resolve([WIDGET]),
-    load: () => Promise.resolve(WIDGET),
+    onePart: () => ({ reads: [], rows: () => WIDGET }),
     surface: "holidays",
     ...spec,
     write: {

@@ -5,7 +5,7 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
  */
 
 import { linePair, pairBookingsOf } from "#booking/ticket-moves.ts";
-import { logActivity } from "#db/activity-log.ts";
+import { activityStatement } from "#db/activity-log.ts";
 import { getListingRemainingForRange } from "#db/attendees/capacity/remaining.ts";
 import { capacitySnapshotPart } from "#db/attendees/capacity/snapshot.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
@@ -15,7 +15,7 @@ import {
   knownPart,
   type PagePart,
   readPage,
-  readPart,
+  readPageWithStatement,
 } from "#db/fill-together.ts";
 import {
   attendeesByListingIdsPart,
@@ -415,8 +415,11 @@ const handleAdminCalendarExport = (request: Request) =>
       }
 
       const context = await loadCalendarContext();
-      const day = await readPart(
-        calendarDayPart(request, dateFilter, context, "csv"),
+      const { day } = await readPageWithStatement(
+        { day: calendarDayPart(request, dateFilter, context, "csv") },
+        await activityStatement({
+          message: `Calendar CSV exported for date ${dateFilter}`,
+        }),
       );
       const csv = generateCalendarCsv(
         day.attendees,
@@ -424,7 +427,6 @@ const handleAdminCalendarExport = (request: Request) =>
         settingsRead.timezone,
       );
       const filename = `calendar_${dateFilter}_attendees.csv`;
-      await logActivity(`Calendar CSV exported for date ${dateFilter}`);
       return csvResponse(csv, filename);
     },
   );

@@ -138,9 +138,9 @@ describeWithEnv("the record delete pages", { db: true }, () => {
   it("a delete guard refuses the delete before it runs", async () => {
     const guarded: number[] = [];
     const pages = pagesFor({
-      deleteGuard: (_row, id) => {
+      deleteGuardPart: (id) => {
         guarded.push(id);
-        return Promise.resolve("Still booked");
+        return { reads: [], rows: () => "Still booked" };
       },
     });
 
