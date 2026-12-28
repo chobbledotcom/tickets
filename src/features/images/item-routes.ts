@@ -6,16 +6,13 @@ import { logActivity } from "#db/activity-log.ts";
 import { projectPart } from "#db/fill-together.ts";
 import { chooseItemImages } from "#db/image-selection.ts";
 import { imageChoicesPart, moveItemImage } from "#db/images.ts";
-import {
-  declaredPathOrNull,
-  servedRoutes,
-} from "#features/admin/route-tables.ts";
+import { servedRoutes } from "#features/admin/route-tables.ts";
 import {
   type AuthPolicy,
   type AuthSession,
-  CONTENT_FORM,
-  CONTENT_MULTIPART,
   formGuard,
+  formPolicyFor,
+  multipartPolicyFor,
   withAuth,
 } from "#features/auth.ts";
 import { createEntityHandler, withEntity } from "#features/entity.ts";
@@ -24,6 +21,10 @@ import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
 import { byId, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";
+import {
+  adminDestinationAt,
+  adminDestinationAtOrNull,
+} from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import {
@@ -50,21 +51,15 @@ export type ImagePanelRecord<T> = {
   nameOf: (item: T) => string;
 };
 
-type ImagePanelConfig<T> = {
-  /** Who can edit this entity's images. Defaults to the content gates.
-   * Entities under the Site tab pass the site gates, so managers stay
-   * excluded there. */
-  auth?: { form: AuthPolicy<"form">; multipart: AuthPolicy<"multipart"> };
-} & ImagePanelRecord<T>;
-
-/** The pages one image panel lands on: its Images tab, and the Edit tab
- *  that says storage is off. */
-type ImagePanelPaths = {
+/** The pages and route policies one image panel uses. */
+type ImagePanelWiring = {
   disabledPath: (id: number) => string;
+  formPolicy: AuthPolicy<"form">;
+  multipartPolicy: AuthPolicy<"multipart"> | null;
   path: (id: number) => string;
 };
 
-type ItemImageConfig<T> = ImagePanelConfig<T> & ImagePanelPaths;
+type ItemImageConfig<T> = ImagePanelRecord<T> & ImagePanelWiring;
 
 const imagesInOrder = (options: Image[], selected: number[]): Image[] => {
   if (selected.length === 0) return [];
@@ -108,7 +103,7 @@ const withStorageBackedItem =
  *  upload one. */
 type ItemImageHandlers = {
   set: RouteHandlerFn;
-  upload: RouteHandlerFn;
+  upload: RouteHandlerFn | null;
 };
 
 /** How one kind of record reads and stores the order of its images. */
@@ -201,19 +196,20 @@ const createItemImageHandlers = <T>(
       );
     },
   );
-  const set = itemHandler(formGuard(config.auth?.form ?? CONTENT_FORM))(
+  const set = itemHandler(formGuard(config.formPolicy))(
     async (item, session, form, _request, { id }) =>
       setItem({ form, session }, item, id),
   );
-  const upload: RouteHandlerFn = (request, { id }) =>
-    withAuth(
-      request,
-      config.auth?.multipart ?? CONTENT_MULTIPART,
-      async (_session, formData) =>
-        withEntity((item: T) => uploadItem(formData, item, id))(() =>
-          config.load(Number(id)),
-        ),
-    );
+  const { multipartPolicy } = config;
+  const upload: RouteHandlerFn | null =
+    multipartPolicy === null
+      ? null
+      : (request, { id }) =>
+          withAuth(request, multipartPolicy, async (_session, formData) =>
+            withEntity((item: T) => uploadItem(formData, item, id))(() =>
+              config.load(Number(id)),
+            ),
+          );
   return { set, upload };
 };
 
@@ -231,22 +227,29 @@ const filledPath = (pattern: string, id: number): string =>
 /**
  * The image routes of one kind of record: save the chosen images, upload
  * one, and move one. The paths sit under the record path of its ordered
- * images. A write the surface does not declare is not served.
+ * images. Each write takes its roles from the admin surface. A write the
+ * surface does not declare is not served.
  */
-export const imagePanelRoutes = <T>(config: ImagePanelConfig<T>) => {
+export const imagePanelRoutes = <T>(config: ImagePanelRecord<T>) => {
   const recordPath = imageRecordPath(config.itemType);
   const setPath = `${recordPath}/${IMAGE_TAILS.Images}`;
+  const uploadRoute = adminDestinationAtOrNull(
+    `${recordPath}/${IMAGE_TAILS.ImagesUpload}`,
+  );
   const handlers = createItemImageHandlers({
     ...config,
     disabledPath: bindFirst(filledPath)(`${recordPath}/edit`),
+    formPolicy: formPolicyFor(adminDestinationAt(setPath)),
+    multipartPolicy:
+      uploadRoute === null ? null : multipartPolicyFor(uploadRoute),
     path: bindFirst(filledPath)(setPath),
   });
   return {
     ...servedRoutes([
-      ["POST", declaredPathOrNull(setPath), handlers.set],
+      ["POST", setPath, handlers.set],
       [
         "POST",
-        declaredPathOrNull(`${recordPath}/${IMAGE_TAILS.ImagesUpload}`),
+        uploadRoute === null ? null : uploadRoute.pattern,
         handlers.upload,
       ],
     ]),
