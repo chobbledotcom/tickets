@@ -6,18 +6,14 @@
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { renderField } from "#shared/forms/rendering.tsx";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
-import { AdminSaveForm } from "#templates/components/admin-form.tsx";
-import { renderedFieldsSaveForm } from "#templates/components/admin-save-forms.tsx";
-import { ErrorNote } from "#templates/components/error.tsx";
 import {
-  SITE_PAGE_FORMS,
-  type SitePageName,
-  type SiteTogglePageName,
-  siteHomeForm,
-} from "#templates/fields/site.ts";
+  sitePageTextForm,
+  sitePageToggle,
+  siteTextForm,
+} from "#templates/admin/site-page-forms.tsx";
+import { ErrorNote } from "#templates/components/error.tsx";
+import { siteHomeForm } from "#templates/fields/site.ts";
 import type { AdminSession } from "#types";
 
 export const siteDataPage = <A, B>(
@@ -44,49 +40,6 @@ export const siteDataPage = <A, B>(
     error?: string,
     success?: string,
   ): string => page(session, [a, b], error, success);
-};
-
-const siteTextForm = (legend: string) =>
-  renderedFieldsSaveForm(t("common.save"), legend);
-
-/** One Site editor page's Markdown text box form, filled with the saved text.
- *  A disabled page or a read-only site draws the box disabled, with no save
- *  button. */
-export const sitePageTextForm = (
-  name: SitePageName,
-  value: string,
-  disabled = false,
-): JSX.Element => {
-  const { action, box, field, form } = SITE_PAGE_FORMS[name].text;
-  if (disabled || isReadOnly()) {
-    return <Raw html={renderField({ ...box, disabled: true }, value)} />;
-  }
-  return siteTextForm(box.label)(action, form.render({ [field]: value }));
-};
-
-/** One Site editor page's public-page switch. `intro` sits above the box. */
-export const sitePageToggle = (
-  name: SiteTogglePageName,
-  enabled: boolean,
-  intro?: Child,
-): Child => {
-  if (isReadOnly()) return null;
-  const { action, field, labelKey } = SITE_PAGE_FORMS[name].toggle;
-  return (
-    <AdminSaveForm
-      action={action}
-      legend={t(labelKey)}
-      submitLabel={t("common.save")}
-    >
-      {intro}
-      <Raw
-        html={renderField(
-          { label: t(labelKey), name: field, type: "checkbox" },
-          enabled ? "true" : undefined,
-        )}
-      />
-    </AdminSaveForm>
-  );
 };
 
 /**

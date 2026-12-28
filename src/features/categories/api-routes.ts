@@ -11,12 +11,12 @@ import { sluggedBodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { Category } from "#types";
-import type { CreateCategoryBody, UpdateCategoryBody } from "./body.ts";
+import type { CreateCategoryBody, UpdateCategoryBody } from "./api-schema.ts";
 import { categoryLinksByCategoriesPart, isCategorySlugTaken } from "./db.ts";
 import { CATEGORY_FIELDS, type CategoryInput } from "./fields.ts";
 import { categoryRecord } from "./record.ts";
 
-export const categoryApiRoutes = recordApi(categoryRecord, {
+export const apiHandlers = recordApi(categoryRecord, {
   hydrate: {
     extras: (rows, { groupsOf, listingsOf }) =>
       mapById((row: Category) =>

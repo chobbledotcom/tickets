@@ -13,7 +13,7 @@ import {
 import { CliError } from "#cli/errors.ts";
 import { readStdin, type StdinLike, writeErr, writeOut } from "#cli/io.ts";
 import { runApi } from "#cli/run.ts";
-import { adminApiRoutes } from "#features/admin/api.ts";
+import { ADMIN_API_LOADERS } from "#features/admin/api.ts";
 import { jsonResponse } from "#features/response.ts";
 import {
   ADMIN_API_RESOURCES,
@@ -21,6 +21,7 @@ import {
   type AdminApiServes,
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
+import { routeKeysOfLoaders } from "#test/shared/admin-api-example/helpers.ts";
 import {
   recordingTransport,
   runDeps,
@@ -348,14 +349,15 @@ describe("CLI list listings", () => {
   });
 });
 describe("CLI table-vs-server", () => {
-  it("exposes exactly the routes the admin API serves", () => {
+  it("exposes exactly the routes the admin API serves", async () => {
     // Every route key the server registers must be one the table can name:
     // the resource paths, the child paths under them, and the custom routes.
     // Neither side can silently drift.
     const entries: readonly [string, AdminApiResource][] =
       Object.entries(ADMIN_API_RESOURCES);
     const declared = entries.flatMap(([, entry]) => resourceRoutes(entry));
-    expect(declared.sort()).toEqual(Object.keys(adminApiRoutes).sort());
+    const served = await routeKeysOfLoaders(ADMIN_API_LOADERS);
+    expect(declared.sort()).toEqual(served.sort());
   });
 });
 

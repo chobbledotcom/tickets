@@ -14,11 +14,10 @@ import {
   API_SINGLE_EXAMPLE_JSON,
 } from "#shared/api-example.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
+import { CodeBlock, ExampleCode } from "#templates/components/code-block.tsx";
 import { sectionHeading } from "./anchors.ts";
 import {
-  CodeBlock,
   custom,
-  ExampleCode,
   faqSection,
   faqWith,
   type GuideSection,

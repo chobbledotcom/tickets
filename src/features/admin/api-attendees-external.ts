@@ -5,11 +5,11 @@
 
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
 import { records } from "#db/record-table.ts";
-import { holderOfExternalIdOrNull } from "#features/external-sources/new-record-link.ts";
 import {
   externalIdHeldRefusal,
   type LinkRefusal,
-} from "#features/external-sources/queries.ts";
+} from "#features/external-sources/db.ts";
+import { holderOfExternalIdOrNull } from "#features/external-sources/new-record-link.ts";
 import type { ExternalSource } from "#features/external-sources/types.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";

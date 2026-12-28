@@ -394,6 +394,7 @@ const handleServicingCostReversePost: TypedRouteHandler<"POST /admin/servicing/:
     "servicing.success.cost_reversed",
   );
 
+/* jscpd:ignore-start -- static route registry, not code */
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/servicing": handleServicingListGet,
   "GET /admin/servicing/:id": handleServicingGet,
@@ -406,3 +407,4 @@ export const adminHandlers = defineAdminRoutes({
   "POST /admin/servicing/:id/duplicate": handleServicingDuplicatePost,
   "POST /admin/servicing/new": handleServicingNewPost,
 });
+/* jscpd:ignore-end */

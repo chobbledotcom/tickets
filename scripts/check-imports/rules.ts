@@ -155,20 +155,45 @@ const findSplitImports = (imports: ImportLine[]): ImportIssue[] => {
   );
 };
 
+const SHARED_FEATURE_BUCKETS = new Set(["admin", "api", "app", "public"]);
+
+const FEATURE_FILE_PATTERN = /(?:^|\/)src\/features\/([^/]+)\/[^/]+$/;
+
+const featureDirOf = (file: string): string | null => {
+  const match = FEATURE_FILE_PATTERN.exec(file);
+  const feature = match?.[1];
+  return feature && !SHARED_FEATURE_BUCKETS.has(feature) ? feature : null;
+};
+
+const sameFeatureSpelling = (
+  featureDir: string,
+  resolvedPath: string,
+): string | null => {
+  const prefix = `./src/features/${featureDir}/`;
+  if (!resolvedPath.startsWith(prefix)) return null;
+  const tail = resolvedPath.slice(prefix.length);
+  return tail.includes("/") ? null : `./${tail}`;
+};
+
 const findLongSpellings = (
+  file: string,
   aliases: Alias[],
   imports: ImportLine[],
-): ImportIssue[] =>
-  mapNotNullish((entry: ImportLine): ImportIssue | null => {
+): ImportIssue[] => {
+  const featureDir = featureDirOf(file);
+  return mapNotNullish((entry: ImportLine): ImportIssue | null => {
     const path = resolveSpecifier(aliases, entry.specifier);
     if (path === null) return null;
-    const best = bestSpelling(aliases, path);
+    const best =
+      (featureDir ? sameFeatureSpelling(featureDir, path) : null) ??
+      bestSpelling(aliases, path);
     if (best === null || best === entry.specifier) return null;
     return {
       line: entry.line,
       message: `imports "${entry.specifier}" — write "${best}" instead`,
     };
   })(imports);
+};
 
 export const findImportIssues = (
   file: string,
@@ -178,7 +203,7 @@ export const findImportIssues = (
   const imports = topLevelImports(file, content);
   return [
     ...findSplitImports(imports),
-    ...findLongSpellings(aliases, imports),
+    ...findLongSpellings(file, aliases, imports),
   ].toSorted(byLine);
 };
 

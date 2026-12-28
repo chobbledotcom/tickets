@@ -6,7 +6,7 @@ import {
   CreateSitePageBodySchema,
   SitePageRowSchema,
   UpdateSitePageBodySchema,
-} from "#features/site-pages/body.ts";
+} from "#features/site-pages/api-schema.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,

@@ -71,7 +71,7 @@ const toUpdateInput: WriteMapper<
     name: (body.name ?? existing.name).trim(),
   });
 
-export const imageApiRoutes = recordApi(imageRecord, {
+export const apiHandlers = recordApi(imageRecord, {
   hydrate: {
     extras: (rows, usesByImage) =>
       mapById((row: Image) => imageExtras(row, usesByImage.get(row.id) ?? []))(

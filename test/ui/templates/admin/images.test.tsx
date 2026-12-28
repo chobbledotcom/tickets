@@ -9,7 +9,7 @@ import {
   type ImageEditContent,
   ItemImagesPanel,
   imageEditBody,
-} from "#features/images/admin-templates.tsx";
+} from "#features/images/templates.tsx";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import {

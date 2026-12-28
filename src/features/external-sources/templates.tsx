@@ -12,7 +12,7 @@ import { defineTable } from "#shared/tables/definition.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { ExternalLinkMatch } from "./queries.ts";
+import type { ExternalLinkMatch } from "./db.ts";
 /* jscpd:ignore-start */
 import type { ExternalSource, ExternalSourceLink } from "./types.ts";
 import { externalLinkUrl } from "./url.ts";

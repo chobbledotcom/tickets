@@ -35,7 +35,7 @@ import {
   type FixedPage,
   type FixedPageMethod,
   fixedPageRouteTable,
-} from "./body.ts";
+} from "./api-schema.ts";
 import { pageParentMapFromEdges } from "./core.ts";
 import { allPageItemsPart } from "./items-db.ts";
 import { sitePageRecord } from "./record.ts";
@@ -150,7 +150,7 @@ const hydrateParents = (
   }))(rows);
 };
 
-export const sitePageApiRoutes = recordApi(
+export const apiHandlers = recordApi(
   {
     ...sitePageRecord,
     allPart: allPagesPart,

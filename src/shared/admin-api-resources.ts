@@ -12,7 +12,10 @@
 
 import * as v from "valibot";
 import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
-import { CategoryRowSchema, categoryApi } from "#features/categories/body.ts";
+import {
+  CategoryRowSchema,
+  categoryApi,
+} from "#features/categories/api-schema.ts";
 import {
   CreateExternalLinkBodySchema,
   EXTERNAL_SOURCE_CUSTOM_ROUTES,
@@ -21,7 +24,7 @@ import {
   UpdateExternalLinkBodySchema,
 } from "#features/external-sources/api-schema.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#features/external-sources/fields.ts";
-import { groupApi } from "#features/groups/body.ts";
+import { groupApi } from "#features/groups/api-schema.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import {
   CreateImageBodySchema,
@@ -41,8 +44,8 @@ import {
   ReviewRowSchema,
   UpdateReviewBodySchema,
 } from "#features/reviews/api-schema.ts";
-import { servicingApiResources } from "#features/servicing/body.ts";
-import { sitePagesApiResource } from "#features/site-pages/body.ts";
+import { servicingApiResources } from "#features/servicing/api-schema.ts";
+import { sitePagesApiResource } from "#features/site-pages/api-schema.ts";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
 import { stockApiResources } from "#features/stock/api-schema.ts";
 import {

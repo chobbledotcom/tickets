@@ -410,7 +410,7 @@ const warehouseSettingsApiRoutes = customResourceRoutes(
   warehouseHandlers,
 );
 
-export const warehouseApiRoutes = {
+export const apiHandlers = {
   ...stockHoldApiRoutes,
   ...stockItemApiRoutes,
   ...stockLocationApiRoutes,

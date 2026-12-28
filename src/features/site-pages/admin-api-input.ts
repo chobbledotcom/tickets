@@ -26,7 +26,7 @@ import {
   FixedPageBodySchema,
   ListingsPageBodySchema,
   UpdateSitePageBodySchema,
-} from "./body.ts";
+} from "./api-schema.ts";
 import { wouldCreateCycle } from "./core.ts";
 import type { SitePageWriteInput } from "./db.ts";
 import {

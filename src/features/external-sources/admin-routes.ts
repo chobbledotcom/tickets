@@ -8,7 +8,7 @@
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { authPageAt, featureRoutes } from "#features/route-gates.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import { externalSourceDirectory } from "./queries.ts";
+import { externalSourceDirectory } from "./db.ts";
 import { adminExternalSourcesPage } from "./templates.tsx";
 
 const LIST_PATH = adminPattern("externalSources");

@@ -38,13 +38,10 @@ import {
   formFields,
 } from "#templates/admin/resource-pages.tsx";
 import { questionPage, renderQuestionEditError } from "./admin-page.tsx";
-import {
-  adminQuestionDeletePage,
-  adminQuestionsPage,
-} from "./admin-templates.tsx";
 import { answerRoutes } from "./answers.ts";
 import { getQuestionTextForm } from "./forms.ts";
 import { questionRecord } from "./record.ts";
+import { adminQuestionDeletePage, adminQuestionsPage } from "./templates.tsx";
 
 const pages = recordPages(questionRecord, {
   form: getQuestionTextForm(),

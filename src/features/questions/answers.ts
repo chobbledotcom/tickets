@@ -37,12 +37,9 @@ import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import { getAnswerAggregateFields } from "#templates/fields/aggregate.ts";
-import {
-  adminAnswerDeletePage,
-  adminAnswerEditPage,
-} from "./admin-templates.tsx";
 import { answerTextForm } from "./forms.ts";
 import { questionRecord } from "./record.ts";
+import { adminAnswerDeletePage, adminAnswerEditPage } from "./templates.tsx";
 
 /** Add, update/rename, and delete one answer with activity logs. Shared by
  *  the HTML routes and the JSON API routes. */

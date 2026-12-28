@@ -3,7 +3,6 @@
  * Admin API keys page template
  */
 
-import { ExampleCode } from "#features/guide/components.tsx";
 import { joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
@@ -22,6 +21,7 @@ import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { sectionsRenderer } from "#templates/components/aggregate-sections.tsx";
 import type { ChildProps } from "#templates/components/child-props.ts";
+import { ExampleCode } from "#templates/components/code-block.tsx";
 import { linkCell } from "#templates/components/link-cell.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { renderTable } from "#templates/components/table.tsx";

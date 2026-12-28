@@ -8,8 +8,8 @@ import { settingsRead } from "#db/settings/read.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { type AuthSession, withAuth } from "#features/auth.ts";
 import { externalLinkReference } from "#features/external-sources/api-schema.ts";
+import { externalIdHeldRefusal } from "#features/external-sources/db.ts";
 import { holderOfExternalIdOrNull } from "#features/external-sources/new-record-link.ts";
-import { externalIdHeldRefusal } from "#features/external-sources/queries.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn } from "#features/router.ts";
 import { mapById } from "#fp";
@@ -175,7 +175,7 @@ const standardReviewRoutes = recordApi(reviewRecord, {
     ),
 });
 
-export const reviewApiRoutes: Record<string, RouteHandlerFn> = {
+export const apiHandlers: Record<string, RouteHandlerFn> = {
   ...standardReviewRoutes,
   "POST /api/admin/reviews": handleCreateReview,
 };

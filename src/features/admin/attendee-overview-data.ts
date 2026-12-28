@@ -20,7 +20,7 @@ import {
   contactHashesForAttendee,
   decodeContactRecordsFromRows,
   presentContactHashes,
-} from "#features/contact-history/records.ts";
+} from "#features/contact-history/db.ts";
 import { canCreateInvoice } from "#features/invoices/attendee-link.ts";
 import { attendeeStatusesPart } from "#features/statuses/db.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";

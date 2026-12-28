@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { createExternalSourceLink } from "#features/external-sources/queries.ts";
+import { createExternalSourceLink } from "#features/external-sources/db.ts";
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestExternalSource } from "#test-utils/db-helpers/external-sources.ts";

@@ -27,10 +27,10 @@ import { t } from "#i18n";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { readJson } from "#shared/read-json.ts";
 import { slugify } from "#shared/slug.ts";
-import { adminCatalogImportPage } from "./admin-templates.tsx";
 import { CatalogExportError, exportGroup, exportListing } from "./export.ts";
 import { importCatalog } from "./import.ts";
 import type { GroupTransfer, ListingTransfer } from "./schema.ts";
+import { adminCatalogImportPage } from "./templates.tsx";
 
 const IMPORT_PATH = "/admin/catalog/import";
 

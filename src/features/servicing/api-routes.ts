@@ -206,7 +206,7 @@ const serviceRoutes = (
 const eventPath = `/api/admin/${events.path}`;
 const costPath = `/api/admin/${costs.path}`;
 
-export const servicingApiRoutes = {
+export const apiHandlers = {
   ...serviceRoutes(events, {
     [`GET ${eventPath}`]: listEvents,
     [`GET ${eventPath}/:eventId`]: (request, { eventId }) =>

@@ -15,11 +15,11 @@ import { attributeChoicesPart } from "#features/attributes/db.ts";
 import { RecordAttributesPanel } from "#features/attributes/templates.tsx";
 import { STAFF_FORM, STAFF_MULTIPART } from "#features/auth.ts";
 import { createIdEntityHandler, type EntityLoader } from "#features/entity.ts";
-import { ItemImagesPanel } from "#features/images/admin-templates.tsx";
 import {
   imagePanelRoutes,
   itemImagesPart,
 } from "#features/images/item-routes.ts";
+import { ItemImagesPanel } from "#features/images/templates.tsx";
 import { redirect } from "#features/response.ts";
 import { featureRoutes, formGuardAt } from "#features/route-gates.ts";
 import { t } from "#i18n";

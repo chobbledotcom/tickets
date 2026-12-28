@@ -8,10 +8,10 @@
  * income, the figure the card shows as its price.
  */
 
-import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { requiredMapValue, sum } from "#fp";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
 import { requireValue } from "#shared/required-value.ts";
+import type { TokenEntry } from "./token-utils.ts";
 
 /** One modifier's name and its signed change to a price. */
 export type ModifierLine = { amount: number; name: string };

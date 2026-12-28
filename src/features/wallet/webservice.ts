@@ -10,13 +10,13 @@
 import { settingsRead } from "#db/settings/read.ts";
 import { createRouter, defineRoutes } from "#features/router.ts";
 import { withTokenRateLimit } from "#features/tickets/token-utils.ts";
-import { buildPkpassForToken } from "#features/wallet/index.ts";
 import {
   type SigningCredentials,
   trimAuthToken,
 } from "#shared/apple-wallet.ts";
 import { logDebug } from "#shared/logger.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import { buildPkpassForToken } from "./index.ts";
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
 

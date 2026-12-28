@@ -20,11 +20,6 @@ import {
 import { addMissingSiteSecrets } from "#shared/site-secrets.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { getBuiltSiteForm } from "#templates/fields/admin.ts";
-import {
-  adminBuiltSiteDeletePage,
-  adminBuiltSitesPage,
-  builtSitePages,
-} from "./admin-templates.tsx";
 import { databaseKeyRoutes } from "./database-key.ts";
 import { builtSiteFormPost } from "./form.ts";
 import { inBuiltSitesOrder, readBuiltSitesSort } from "./list.ts";
@@ -39,6 +34,11 @@ import {
 } from "./renewal-actions.ts";
 import { handleSaveSiteSupportMessage } from "./support-message.ts";
 import { answerTab, refuseTab } from "./tab.ts";
+import {
+  adminBuiltSiteDeletePage,
+  adminBuiltSitesPage,
+  builtSitePages,
+} from "./templates.tsx";
 import {
   type BuiltSiteFormInput,
   isUpdateTier,

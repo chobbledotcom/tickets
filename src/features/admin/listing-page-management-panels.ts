@@ -11,7 +11,7 @@ import { panelPart, type TabPart } from "#features/admin/entity-pages.ts";
 import { attributeChoicesPart } from "#features/attributes/db.ts";
 import { ListingAttributesPanel } from "#features/attributes/templates.tsx";
 import { keepParentDailyDatesChildrenCanServe } from "#features/public/booking-dates.ts";
-import { ListingQuestionsPanel } from "#features/questions/admin-templates.tsx";
+import { ListingQuestionsPanel } from "#features/questions/templates.tsx";
 import { ListingStockPanel } from "#features/stock/item-listings.tsx";
 import { getBookableStartDates } from "#shared/dates.ts";
 import { imageChoicesOf } from "#shared/images/picker.ts";

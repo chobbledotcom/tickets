@@ -85,4 +85,53 @@ describe("findImportIssues", () => {
       findImportIssues("sample.ts", source, ALIASES).map((issue) => issue.line),
     ).toEqual([1, 3]);
   });
+
+  describe("same-feature relative imports", () => {
+    const FEATURE_ALIASES = [
+      ...ALIASES,
+      { name: "#features/", target: "./src/features/" },
+    ];
+    const featureMessages = (file: string, source: string) =>
+      findImportIssues(file, source, FEATURE_ALIASES).map(
+        (issue) => issue.message,
+      );
+
+    it("flags a #features import targeting a sibling in the same feature", () => {
+      expect(
+        featureMessages(
+          "src/features/tickets/index.ts",
+          'import { a } from "#features/tickets/token-utils.ts";\n',
+        ),
+      ).toEqual([
+        'imports "#features/tickets/token-utils.ts" — write "./token-utils.ts" instead',
+      ]);
+    });
+
+    it("allows cross-feature, shared-bucket, top-level, and nested imports", () => {
+      for (const [file, source] of [
+        [
+          "src/features/tickets/index.ts",
+          'import { a } from "#features/wallet/index.ts";\n',
+        ],
+        [
+          "src/features/admin/a.ts",
+          'import { b } from "#features/admin/b.ts";\n',
+        ],
+        [
+          "src/features/a.ts",
+          'import { b } from "#features/tickets/index.ts";\n',
+        ],
+        [
+          "src/features/admin/sub/a.ts",
+          'import { b } from "#features/admin/sub/b.ts";\n',
+        ],
+        [
+          "src/features/tickets/index.ts",
+          'import { b } from "#features/tickets/sub/b.ts";\n',
+        ],
+      ] as const) {
+        expect(featureMessages(file, source)).toEqual([]);
+      }
+    });
+  });
 });

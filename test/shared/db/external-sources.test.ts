@@ -18,7 +18,7 @@ import {
   getAllExternalSources,
   getExternalSourceLinkOrNull,
   updateExternalSourceLink,
-} from "#features/external-sources/queries.ts";
+} from "#features/external-sources/db.ts";
 import type { ExternalSourceLink } from "#features/external-sources/types.ts";
 import { externalLinkUrl } from "#features/external-sources/url.ts";
 import { requireSuccess } from "#shared/result.ts";
