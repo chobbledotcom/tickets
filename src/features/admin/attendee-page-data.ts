@@ -20,12 +20,13 @@ import {
   combinePageParts,
   knownPart,
   type PagePart,
-  readPage,
   readPart,
+  whenPart,
 } from "#db/fill-together.ts";
 import { packagePathsPart } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import {
+  allListingsPart,
   getAllListings,
   requireListingsWithCountsByIds,
 } from "#db/listings/records.ts";
@@ -319,13 +320,17 @@ interface BuildTemplateDataOpts {
 type StoredForm = { attendee: Attendee; assigned: EditQuestions["assigned"] };
 
 /** An inactive parent can be absent from the form but present in the catalogue. */
-const parentNames = async (lines: AttendeeFormLine[]) => {
+const parentNamesPart = (lines: AttendeeFormLine[]) => {
   const ids = new Set(
     lines.map((line) => line.parentListingId).filter((id) => id > 0),
   );
-  if (!ids.size) return new Map<number, string>();
-  const listings = await getAllListings();
-  return fieldById("name")(listings.filter((listing) => ids.has(listing.id)));
+  return combinePageParts(
+    { listings: whenPart(ids.size > 0, allListingsPart, []) },
+    ({ listings }) =>
+      ids.size
+        ? fieldById("name")(listings.filter((listing) => ids.has(listing.id)))
+        : new Map<number, string>(),
+  );
 };
 
 const templateOptions = (opts: BuildTemplateDataOpts) => ({
@@ -374,37 +379,28 @@ const storedFormPart = (
   );
 };
 
-export const buildTemplateDataWithExtra = async <Extra>({
+export const buildTemplateDataPart = ({
   paths,
   parsed,
   stored,
-  opts,
-  extra,
+  opts = {},
 }: {
   paths: PackagePath[];
   parsed: ParsedAttendeeForm;
   stored: StoredForm | null;
-  opts: BuildTemplateDataOpts;
-  extra: PagePart<Extra>;
-}): Promise<{ data: AttendeeFormTemplateData; extra: Extra }> => {
+  opts?: BuildTemplateDataOpts;
+}): PagePart<AttendeeFormTemplateData> => {
   const attendee = stored?.attendee ?? null;
   const options = templateOptions(opts);
-  const [
-    { extra: extraValue, logistics, order, statuses, warnings },
-    parentNamesById,
-  ] = await Promise.all([
-    readPage({
-      extra,
+  const part = combinePageParts(
+    {
       logistics: attendeeLogisticsPart(parsed.lines, attendee),
       order: stored ? storedFormPart(stored, parsed, opts) : knownPart(null),
+      parentNamesById: parentNamesPart(parsed.lines),
       statuses: attendeeStatusesPart(),
       warnings: bookingWarningsPart(parsed, attendee?.id),
-    }),
-    parentNames(parsed.lines),
-    addPageImageUrls(options.questions.map((question) => question.text)),
-  ]);
-  return {
-    data: {
+    },
+    ({ logistics, order, parentNamesById, statuses, warnings }) => ({
       ...options,
       attendee,
       balanceNotice: order
@@ -416,9 +412,6 @@ export const buildTemplateDataWithExtra = async <Extra>({
           )
         : null,
       currency: settingsRead.currency,
-      // The shared date range only affects daily listings. The form's rendered
-      // lines cover every active listing plus any inactive one this attendee
-      // already books. A daily line here is exactly when the dates matter.
       hasDailyListings: parsed.lines.some(
         (l) => l.listing?.listingType === "daily",
       ),
@@ -426,7 +419,7 @@ export const buildTemplateDataWithExtra = async <Extra>({
       lineAnswerFields: order?.lineAnswerFields ?? [],
       lineWarnings: warnings.byListing,
       logistics,
-      mode: stored ? "edit" : "create",
+      mode: (stored ? "edit" : "create") as "edit" | "create",
       packageNamesById: new Map(
         paths.map((path) => [path.groupId, path.packageName]),
       ),
@@ -436,23 +429,20 @@ export const buildTemplateDataWithExtra = async <Extra>({
       taxPolicy: settingsRead.tax,
       ...(order ? { taxPreview: order.taxPreview } : {}),
       topWarnings: warnings.top,
-    },
-    extra: extraValue,
+    }),
+  );
+  return {
+    ...part,
+    alongside: addPageImageUrls(
+      options.questions.map((question) => question.text),
+    ),
   };
 };
 
-export const buildTemplateData = async (
+export const buildTemplateData = (
   paths: PackagePath[],
   parsed: ParsedAttendeeForm,
   stored: StoredForm | null,
   opts: BuildTemplateDataOpts = {},
 ): Promise<AttendeeFormTemplateData> =>
-  (
-    await buildTemplateDataWithExtra({
-      extra: knownPart(undefined),
-      opts,
-      parsed,
-      paths,
-      stored,
-    })
-  ).data;
+  readPart(buildTemplateDataPart({ opts, parsed, paths, stored }));

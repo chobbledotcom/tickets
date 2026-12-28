@@ -2,7 +2,8 @@
  * Batched PagePart runner for tabbed admin entity pages.
  *
  * Stage 1 batches the entity read with id-keyed banner, title nav, and active
- * tab parts via `readWhenPresent`. A tab that fails `visibleWhen(session)` or
+ * tab parts via `readWhenPresent`. Stage 2 runs one `readPage` for parts that
+ * depend on the loaded entity. A tab that fails `visibleWhen(session)` or
  * read-only gating skips all SQL.
  */
 
@@ -10,10 +11,10 @@ import {
   knownPart,
   type PagePart,
   projectPart,
+  readPage,
   readWhenPresent,
 } from "#db/fill-together.ts";
 import type {
-  BannerPanel,
   EntityId,
   EntityPageDef,
   PageCtx,
@@ -39,24 +40,47 @@ export type TabGates<E> = {
   visibleWhen?: (session: AuthSession) => boolean;
 };
 
-export type PartFactory<Id extends EntityId, Value> = (
-  id: Id,
+type PartLoader<Key, Value> = (
+  key: Key,
   ctx: PageCtx,
 ) => PagePart<Value> | Promise<PagePart<Value>>;
+
+export type PartFactory<Id extends EntityId, Value> = PartLoader<Id, Value>;
+
+export type PostPartFactory<E, Value> = PartLoader<E, Value>;
 
 export type TabRenderer<E> = (
   entity: E,
   ctx: PageCtx,
 ) => PanelBody | Promise<PanelBody>;
 
+type Stage1Tab<E> =
+  | {
+      readonly kind: "after";
+      readonly load: PostPartFactory<E, TabRenderer<E>>;
+    }
+  | { readonly kind: "ready"; readonly render: TabRenderer<E> };
+
 export type TabPart<E, Id extends EntityId = number> = {
-  readonly part: PartFactory<Id, TabRenderer<E>>;
+  readonly stage1: PartFactory<Id, Stage1Tab<E>>;
+  readonly stage2?: undefined;
 };
+
+export type PostTabPart<E> = {
+  readonly stage1?: undefined;
+  readonly stage2: PostPartFactory<E, TabRenderer<E>>;
+};
+
+export type PanelTabPart<E, Id extends EntityId = number> =
+  | TabPart<E, Id>
+  | PostTabPart<E>;
 
 export type EntityBannerPart<E, Id extends EntityId = number> = PartFactory<
   Id,
   (entity: E) => JSX.Element | null
 >;
+
+export type PostBannerPart<E> = PostPartFactory<E, JSX.Element | null>;
 
 export type EntityTitleNavPart<E, Id extends EntityId = number> = PartFactory<
   Id,
@@ -65,26 +89,71 @@ export type EntityTitleNavPart<E, Id extends EntityId = number> = PartFactory<
 
 export type TabSource<E, Id extends EntityId = number> =
   | { readonly sections: readonly Section<E>[] }
-  | TabPart<E, Id>
-  | BannerPanel<E>;
+  | PanelTabPart<E, Id>;
 
 export const toSections = (body: PanelBody): LoadedSection[] =>
   Array.isArray(body) ? body : [{ html: body, kind: "custom" }];
 
+type PanelRender<E, Data> = (
+  data: Data,
+  entity: E,
+  ctx: PageCtx,
+) => PanelBody | Promise<PanelBody>;
+
+const projectRenderer = <E, Data>(
+  loaded: PagePart<Data>,
+  render: PanelRender<E, Data>,
+): PagePart<TabRenderer<E>> =>
+  projectPart(
+    loaded,
+    (data) => (entity, renderCtx) => render(data, entity, renderCtx),
+  );
+
+const stage1Tab = <E, Input, Id extends EntityId>(
+  part: PartFactory<Id, Input>,
+  toTab: (value: Input) => Stage1Tab<E>,
+): TabPart<E, Id> => ({
+  stage1: async (id, ctx) => projectPart(await part(id, ctx), toTab),
+});
+
 export const panelPart = <E, Data, Id extends EntityId = number>(
   part: PartFactory<Id, Data>,
-  render: (
-    data: Data,
+  render: PanelRender<E, Data>,
+): TabPart<E, Id> =>
+  stage1Tab(part, (data) => ({
+    kind: "ready",
+    render: (entity, renderCtx) => render(data, entity, renderCtx),
+  }));
+
+export const postPanelPart = <E, Data>(
+  afterPart: PostPartFactory<E, Data>,
+  render: PanelRender<E, Data>,
+): PostTabPart<E> => ({
+  stage2: async (entity, ctx) =>
+    projectRenderer(await afterPart(entity, ctx), render),
+});
+
+export const twoStagePanelPart = <
+  E,
+  Stage1,
+  Data,
+  Id extends EntityId = number,
+>(spec: {
+  render: PanelRender<E, Data>;
+  stage1: PartFactory<Id, Stage1>;
+  stage2: (
     entity: E,
     ctx: PageCtx,
-  ) => PanelBody | Promise<PanelBody>,
-): TabPart<E, Id> => ({
-  part: async (id, ctx) =>
-    projectPart(
-      await part(id, ctx),
-      (data) => (entity, renderCtx) => render(data, entity, renderCtx),
-    ),
-});
+    first: Stage1,
+  ) => PagePart<Data> | Promise<PagePart<Data>>;
+}): TabPart<E, Id> =>
+  stage1Tab(spec.stage1, (first) => ({
+    kind: "after",
+    load: postPanelPart(
+      (entity: E, renderCtx: PageCtx) => spec.stage2(entity, renderCtx, first),
+      spec.render,
+    ).stage2,
+  }));
 
 const makeCtx = <E, Id extends EntityId>(
   base: string,
@@ -142,22 +211,6 @@ type EntityLoadArgs<E, Id extends EntityId> = {
   readonly req: PageLoadRequest<E, Id>;
 };
 
-const resolveTabSections = <E, Id extends EntityId>(
-  source: TabSource<E, Id>,
-  loadedTab: TabRenderer<E> | null,
-  view: { ctx: PageCtx; entity: E; recordId: EntityId },
-  helpers: Helpers<E, Id>,
-): Promise<LoadedSection[]> =>
-  "sections" in source
-    ? Promise.all(
-        source.sections.map((section) => helpers.loadSection(section, view)),
-      )
-    : renderTabSections(
-        requireValue(loadedTab, "Missing tab renderer"),
-        view.entity,
-        view.ctx,
-      );
-
 const optionalPart = <Id extends EntityId, Value>(
   factory: PartFactory<Id, Value> | undefined,
   id: Id,
@@ -209,14 +262,57 @@ const renderTabSections = async <E>(
   ctx: PageCtx,
 ): Promise<LoadedSection[]> => toSections(await render(entity, ctx));
 
-const loadBatchedEntityPage = async <E, Id extends EntityId>(
-  args: EntityLoadArgs<E, Id> & {
-    readonly def: EntityPageDef<E, Id> & {
-      entityPart: PartFactory<Id, E | null>;
-    };
-  },
+const readStage1 = async <E, Id extends EntityId>(
+  args: EntityLoadArgs<E, Id>,
+  source: TabSource<E, Id>,
+  ctx: PageCtx,
+) => {
+  const { def, req } = args;
+  const [primary, banner, tab, titleNav] = await Promise.all([
+    def.entityPart(req.id, ctx),
+    optionalPart(def.bannerPart, req.id, ctx),
+    "stage1" in source && source.stage1
+      ? source.stage1(req.id, ctx)
+      : knownPart(null),
+    optionalPart(def.titleNavPart, req.id, ctx),
+  ]);
+  return readWhenPresent(primary, { banner, tab, titleNav });
+};
+
+const readStage2 = async <E>(
+  postBanner: PostBannerPart<E> | undefined,
+  afterFactory: PostPartFactory<E, TabRenderer<E>> | undefined,
+  entity: E,
+  ctx: PageCtx,
+) => {
+  if (postBanner === undefined && afterFactory === undefined) {
+    return { banner: null, tab: null };
+  }
+  const [bannerPart, tabPart] = await Promise.all([
+    postBanner ? postBanner(entity, ctx) : knownPart(null),
+    afterFactory ? afterFactory(entity, ctx) : knownPart(null),
+  ]);
+  return readPage({ banner: bannerPart, tab: tabPart });
+};
+
+const resolveBanner = <E, Id extends EntityId>(
+  def: EntityPageDef<E, Id>,
+  loaded: { readonly banner: ((entity: E) => JSX.Element | null) | null },
+  stage2: { readonly banner: JSX.Element | null },
+  entity: E,
+): JSX.Element | null =>
+  def.postBannerPart !== undefined
+    ? stage2.banner
+    : loaded.banner
+      ? loaded.banner(entity)
+      : null;
+
+export const loadEntityPage = async <E, Id extends EntityId>(
+  def: EntityPageDef<E, Id>,
+  req: PageLoadRequest<E, Id>,
+  helpers: Helpers<E, Id>,
 ): Promise<LoadedEntityView<E> | null> => {
-  const { def, helpers, req } = args;
+  const args: EntityLoadArgs<E, Id> = { def, helpers, req };
   const base = helpers.basePath(req.id);
   const preVisible = helpers.visibleBeforeEntity(req.session);
   const preTab = def.tabs.find(
@@ -226,69 +322,40 @@ const loadBatchedEntityPage = async <E, Id extends EntityId>(
   if (preTab === undefined) return null;
   const ctx = makeCtx(base, preTab.slug, req);
   const source = activeSourceOf(req, preTab, helpers);
-  const [primary, banner, tabPart, titleNav] = await Promise.all([
-    def.entityPart(req.id, ctx),
-    optionalPart(def.bannerPart, req.id, ctx),
-    "part" in source ? source.part(req.id, ctx) : knownPart(null),
-    optionalPart(def.titleNavPart, req.id, ctx),
-  ]);
-  const loaded = await readWhenPresent(primary, {
-    banner,
-    tab: tabPart,
-    titleNav,
-  });
+  const loaded = await readStage1(args, source, ctx);
   if (loaded === null) return null;
-  const tab = resolveVisibleTabs(args, loaded.primary, base);
-  if (!tab) return null;
   const entity = loaded.primary;
-  return finishView(args, entity, ctx, tab.links, {
-    banner: loaded.banner ? loaded.banner(entity) : null,
-    sections: resolveTabSections(
-      source,
-      loaded.tab,
-      { ctx, entity, recordId: req.id },
-      helpers,
-    ),
-    titleNav: loaded.titleNav ? loaded.titleNav(entity, ctx) : null,
-  });
-};
-
-export const loadEntityPage = async <E, Id extends EntityId>(
-  def: EntityPageDef<E, Id>,
-  req: PageLoadRequest<E, Id>,
-  helpers: Helpers<E, Id>,
-): Promise<LoadedEntityView<E> | null> => {
-  if (def.entityPart !== undefined) {
-    return loadBatchedEntityPage({ def, helpers, req });
-  }
-  const args: EntityLoadArgs<E, Id> = { def, helpers, req };
-  const base = helpers.basePath(req.id);
-  const entity = await def.load(
-    req.id,
-    req.session,
-    req.requestedTab,
-    req.opts,
-  );
-  if (!entity) return null;
   const tab = resolveVisibleTabs(args, entity, base);
   if (!tab) return null;
-  const ctx = makeCtx(base, tab.active.slug, req);
-  const content = activeSourceOf(req, tab.active, helpers);
-  const panel =
-    "loadPanel" in content
-      ? await content.loadPanel(entity, ctx)
-      : {
-          banner: helpers.resolveSlot(def.banner, entity, ctx),
-          sections: resolveTabSections(
-            content,
-            null,
-            { ctx, entity, recordId: req.id },
-            helpers,
-          ),
-        };
+  const afterFactory =
+    loaded.tab?.kind === "after"
+      ? loaded.tab.load
+      : "stage2" in source
+        ? source.stage2
+        : undefined;
+  const stage2 = await readStage2(
+    def.postBannerPart,
+    afterFactory,
+    entity,
+    ctx,
+  );
+  const view = { ctx, entity, recordId: req.id };
+  const readyRenderer =
+    stage2.tab ??
+    (loaded.tab?.kind === "ready" ? loaded.tab.render : undefined);
+  const sections =
+    "sections" in source
+      ? Promise.all(
+          source.sections.map((section) => helpers.loadSection(section, view)),
+        )
+      : renderTabSections(
+          requireValue(readyRenderer, "Missing tab renderer"),
+          entity,
+          ctx,
+        );
   return finishView(args, entity, ctx, tab.links, {
-    banner: panel.banner,
-    sections: panel.sections,
-    titleNav: null,
+    banner: resolveBanner(def, loaded, stage2, entity),
+    sections,
+    titleNav: loaded.titleNav ? loaded.titleNav(entity, ctx) : null,
   });
 };

@@ -21,10 +21,7 @@ import type { DayRange } from "#db/capacity.ts";
 import { combinePageParts, knownPart } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  type CustomerRecord,
-  readWithBanner,
-} from "#features/admin/attendee-overview-data.ts";
+import type { CustomerRecord } from "#features/admin/attendee-overview-data.ts";
 import {
   type LoadedAttendee,
   storedFormLines,
@@ -168,16 +165,15 @@ export type SubmittedLogistics = {
   values: LogisticsFormValues;
 };
 
-export const loadAttendeeLogistics = async (
+export const logisticsTabPartFor = (
   entity: CustomerRecord,
   submitted?: SubmittedLogistics,
 ) => {
   const { address, lat, lng } = entity.attendee;
-  const details = await logisticsTabPart(
+  return logisticsTabPart(
     entity,
     submitted?.values ?? { address, lat, lng },
     submitted?.errors ?? { addressError: null, locationError: null },
     submitted?.form,
   );
-  return readWithBanner(entity, details);
 };

@@ -36,12 +36,15 @@ const editPage = defineEditEntityPage<Widget>({
         html: `<p>${widget.name}|${rejected?.form.get("name") ?? "clean"}</p>`,
       }),
     ),
+  entityPart: (id) => ({
+    reads: [],
+    rows: () => (id === 404 ? null : WIDGET),
+  }),
   extraTabs: [
     panelTab<Widget>("notes", "entity.tab.activity", () =>
       Promise.resolve(Raw({ html: "<p>Notes</p>" })),
     ),
   ],
-  load: (id) => Promise.resolve(id === 404 ? null : WIDGET),
   navRoute: "holidays",
 });
 
@@ -155,5 +158,33 @@ describeWithEnv("an edit entity page", { db: true }, () => {
     const session = await getTestAuthSession();
 
     expect((await editPage.renderPage(session, 404, "")).status).toBe(404);
+  });
+
+  it("preserves returnUrl and error on a rejected edit at status 400", async () => {
+    const session = await getTestAuthSession();
+    const rooted = defineEditEntityPage<Widget>({
+      deleteDestination: "holidayDelete",
+      deleteLabelKey: "common.delete",
+      destination: "holiday",
+      edit: (entity, ctx, rejected) =>
+        Promise.resolve(
+          Raw({
+            html: `<p>${entity.name}|${ctx.returnUrl}|${rejected?.form.get("name")}|${rejected?.error}</p>`,
+          }),
+        ),
+      editSlug: "",
+      entityPart: () => ({ reads: [], rows: () => WIDGET }),
+    });
+    const response = await rooted.renderEditError(
+      7,
+      session,
+      new FormParams({ name: "Submitted" }),
+      "Invalid",
+    );
+    expect(response.status).toBe(400);
+    assertStringIncludes(
+      await response.text(),
+      "<p>Widget|/admin/holidays/7|Submitted|Invalid</p>",
+    );
   });
 });

@@ -142,7 +142,7 @@
   "test/features/admin/database-reset.test.ts": 3,
   "test/features/admin/debug/env-sections.test.ts": 1,
   "test/features/admin/debug/server.test.ts": 1,
-  "test/features/admin/entity-pages.test.ts": 2,
+  "test/features/admin/entity-pages.test.ts": 1,
   "test/features/admin/entity-write-tab.test.ts": 1,
   "test/features/admin/external-sources-page.test.ts": 1,
   "test/features/admin/group-actions/deactivate.test.ts": 1,

@@ -137,20 +137,13 @@ export const defineEditEntityPage = <
     deleteVisible,
     edit,
     editSlug = "edit",
-    entityPart: _entityPart,
     extraTabs: configuredExtraTabs,
-    load: _load,
     overview,
     ...page
   } = config;
   const extraTabs: readonly TabDef<Entity>[] = configuredExtraTabs ?? [];
-  const source =
-    config.entityPart !== undefined
-      ? { entityPart: config.entityPart }
-      : { load: config.load };
   const entityPage = defineEntityPage({
     ...page,
-    ...source,
     tabs: [
       ...(overview ? [overviewTab(overview)] : []),
       writeFormTab(

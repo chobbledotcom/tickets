@@ -33,7 +33,6 @@ type RecordEditPageConfig<Shape extends NamedShape> = Omit<
   | "deleteVisible"
   | "destination"
   | "entityPart"
-  | "load"
 > & { deleteLabelKey?: string };
 
 export const recordEditPage = <Shape extends NamedShape>(

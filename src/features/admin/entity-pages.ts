@@ -39,20 +39,26 @@ import {
   type EntityBannerPart,
   type EntityTitleNavPart,
   loadEntityPage,
+  type PanelTabPart,
   type PartFactory,
+  type PostBannerPart,
   type TabGates,
-  type TabPart,
   type TabSource,
-  toSections,
 } from "./entity-page-load.ts";
 
 export {
   type EntityBannerPart,
   type EntityTitleNavPart,
+  type PanelTabPart,
+  type PostBannerPart,
+  type PostPartFactory,
+  type PostTabPart,
   panelPart,
+  postPanelPart,
   type TabGates,
   type TabPart,
   type TabRenderer,
+  twoStagePanelPart,
 } from "./entity-page-load.ts";
 
 /** Entity row key: numeric ids for ordinary tables, strings for blind-index
@@ -131,40 +137,6 @@ export type Section<E> =
 /** A tab can supply one custom panel or several standard sections. */
 export type PanelBody = JSX.Element | null | LoadedSection[];
 
-/** A tab that reads its banner and body together. Removed once every page
- * uses `entityPart` + `bannerPart`. */
-export type PanelLoader<E> = (
-  entity: E,
-  ctx: PageCtx,
-) => Promise<{ banner: JSX.Element | null; sections: LoadedSection[] }>;
-
-/** Share one authorised read between the two views. */
-export const panelWithBanner =
-  <E, Data>({
-    load,
-    banner,
-    render,
-  }: {
-    load: (entity: E, ctx: PageCtx) => Promise<Data>;
-    banner: (
-      entity: E,
-      ctx: PageCtx,
-      data: Data,
-    ) => JSX.Element | null | Promise<JSX.Element | null>;
-    render: (entity: E, ctx: PageCtx, data: Data) => PanelBody;
-  }): PanelLoader<E> =>
-  async (entity, ctx) => {
-    const data = await load(entity, ctx);
-    const heading = await banner(entity, ctx, data);
-    const body = render(entity, ctx, data);
-    return {
-      banner: heading,
-      sections: toSections(body),
-    };
-  };
-
-export type BannerPanel<E> = { loadPanel: PanelLoader<E> };
-
 /** A hidden tab has no link and returns 404 before its loader runs. */
 export type TabDef<E, Id extends EntityId = number> = AdminGatedItem<E> & {
   slug: string;
@@ -173,48 +145,28 @@ export type TabDef<E, Id extends EntityId = number> = AdminGatedItem<E> & {
 export const OVERVIEW_TAB = { labelKey: "entity.tab.overview", slug: "" };
 
 export const overviewTab = <E, Id extends EntityId = number>(
-  content: readonly Section<E>[] | TabPart<E, Id> | PanelLoader<E>,
+  content: readonly Section<E>[] | PanelTabPart<E, Id>,
 ): TabDef<E, Id> =>
   Array.isArray(content)
     ? { ...OVERVIEW_TAB, sections: content }
-    : typeof content === "function"
-      ? { ...OVERVIEW_TAB, loadPanel: content }
-      : { ...OVERVIEW_TAB, ...(content as TabPart<E, Id>) };
+    : { ...OVERVIEW_TAB, ...(content as PanelTabPart<E, Id>) };
 
 /** One summary section: the entity's own rows in the table view. */
 export const summarySection = <E>(
   rows: (entity: E, ctx: PageCtx) => Promise<SummaryRow[]>,
 ): Section<E> => ({ kind: "summary", rows });
 
-type EntitySource<E, Id extends EntityId> =
-  | {
-      entityPart: PartFactory<Id, E | null>;
-      load?: undefined;
-    }
-  | {
-      entityPart?: undefined;
-      /** Only a visible tab can share the record read. A replacement panel owns
-       * its data after a refused save. */
-      load: (
-        id: Id,
-        session: AuthSession,
-        requestedTab: string,
-        opts: RenderPageOpts<E, Id>,
-      ) => Promise<E | null>;
-    };
-
 /** One entity's whole page, as data. */
-export type EntityPageDef<E, Id extends EntityId = number> = EntitySource<
-  E,
-  Id
-> & {
+export type EntityPageDef<E, Id extends EntityId = number> = {
+  /** Stage 1 entity part batched with banner, title nav, and active tab. */
+  entityPart: PartFactory<Id, E | null>;
   /** The roles this page's tabs serve when the folded floor beneath the record path
    * is wider than the tabs — see `recordPageGuardFor` (the scanner doors are routes). */
   audience?: readonly AdminLevel[];
-  /** Always-visible region above the tab strip (alerts, notes, status). */
-  banner?: SlotLoader<E>;
   /** Stage 1 id-keyed banner part batched with the entity read. */
   bannerPart?: EntityBannerPart<E, Id>;
+  /** Stage 2 banner part batched with post-entity tab parts. */
+  postBannerPart?: PostBannerPart<E>;
   /** The route this page serves. Its declaration gives the page both its URLs
    * and its GET auth floor — the weakest role that can see any tab. Neither
    * is written here a second time. */
@@ -304,8 +256,7 @@ const loadSection = async <E>(
 /** A single panel can keep the page banner or supply a batched part. */
 export type PanelContent<E, Id extends EntityId = number> =
   | SlotLoader<E>
-  | TabPart<E, Id>
-  | BannerPanel<E>;
+  | PanelTabPart<E, Id>;
 
 export const panelSections = <E, Id extends EntityId = number>(
   panel: PanelContent<E, Id>,
