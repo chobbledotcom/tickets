@@ -1,12 +1,12 @@
 import {
+  allStockItemsPart,
   deleteStockItem,
-  getAllStockItems,
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";
 import {
+  allStockLocationsPart,
   deleteStockLocation,
-  getAllStockLocations,
   stockLocationWrites,
   transitionStockLocation,
 } from "#db/stock/locations.ts";
@@ -19,6 +19,7 @@ import {
   type StockLocationStatus,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   addItem,
   addLocation,
@@ -109,8 +110,8 @@ const CASES: readonly Case[] = [
 /** What the database holds for one location. Zero denotes no revision. */
 const stored = async (id: number) => {
   const [rows, items] = await Promise.all([
-    getAllStockLocations(),
-    getAllStockItems(),
+    readTestPart(allStockLocationsPart()),
+    readTestPart(allStockItemsPart()),
   ]);
   const row = rows.find((location) => location.id === id);
   return {

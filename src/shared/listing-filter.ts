@@ -10,10 +10,7 @@ import * as v from "valibot";
 import { t } from "#i18n";
 import type { FilterBarOption } from "#shared/filter-bar.ts";
 import { guardFor } from "#shared/validation/guard.ts";
-import {
-  PositiveIntSchema,
-  parsePositiveInt,
-} from "#shared/validation/number.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { paramOr, readSearchParams } from "#shared/validation/params.ts";
 import type { ListingType, NamedRecord } from "#types";
 
@@ -93,20 +90,6 @@ export const typeFilterOptions = (
     href: hrefFor(f),
     label: listingFilterLabel(f),
   }));
-};
-
-/**
- * The chosen id, only when it names one of the offered options. An unknown,
- * deleted, or malformed value falls back to "no choice", the same fallback
- * every other filter control uses.
- */
-export const readChosenId = (
-  options: readonly { id: number }[],
-  raw: string | null,
-): number | null => {
-  const id = raw === null ? null : parsePositiveInt(raw);
-  if (id === null) return null;
-  return options.some((option) => option.id === id) ? id : null;
 };
 
 const GroupFilterQuerySchema = v.object({

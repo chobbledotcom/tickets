@@ -4,9 +4,9 @@ import { deleteAttendee } from "#db/attendees/delete.ts";
 import { execute, queryOne, withTransaction } from "#db/client.ts";
 import {
   assertRowsFreeToMove,
-  loadPaymentMoveSnapshot,
   orRefusal,
   PaymentRowsBusyError,
+  paymentMovePart,
 } from "#db/payment-admit-move.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -30,6 +30,7 @@ import {
 } from "#test-utils/payment-claim.ts";
 import { bookedWithPayment } from "#test-utils/processed-payments.ts";
 import { addProviderRefundTestCase } from "#test-utils/provider-refund-cases.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 const CLAIM_REFUSAL =
   "A refund for this person is still in progress. Finish or re-run the refund, then try again.";
@@ -108,7 +109,7 @@ const paymentStillThere = async (sessionId: string): Promise<boolean> =>
   )) !== null;
 
 const snapshotFor = (attendeeId: number) =>
-  loadPaymentMoveSnapshot([attendeeId]);
+  readTestPart(paymentMovePart([attendeeId]));
 
 describeWithEnv(
   "db > deleting an attendee whose payment is busy",

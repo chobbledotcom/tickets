@@ -15,7 +15,6 @@ import {
   primaryPart,
   projectPageRows,
   projectPart,
-  readPart,
 } from "#db/fill-together.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
@@ -127,10 +126,6 @@ export const allStockLocationsPart = () => {
     },
   );
 };
-
-/** Every location in tree order with live subtree capacity, for the list page. */
-export const getAllStockLocations = (): Promise<StockLocationWithCapacity[]> =>
-  readPart(allStockLocationsPart());
 
 /** Live subtree capacity on the location Overview. */
 export const stockLocationCapacityPart = (id: number) =>

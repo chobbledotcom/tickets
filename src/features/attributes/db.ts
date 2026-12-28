@@ -167,10 +167,6 @@ const attributeJoinedSql = (id?: number, kind?: AttributeTargetKind) =>
 export const allAttributesWithOptionsPart = () =>
   projectPageRows(attributeJoinedSql(), groupAttributeRows);
 
-export const getAllAttributesWithOptions = (): Promise<
-  AttributeWithOptions[]
-> => readPart(allAttributesWithOptionsPart());
-
 const attributeFromRows = (
   rows: JoinedAttributeRow[],
 ): AttributeWithOptions | null => groupAttributeRows(rows)[0] ?? null;

@@ -8,7 +8,6 @@ import {
   type PagePart,
   pageRows,
   projectPageRows,
-  projectPart,
   readPart,
 } from "#db/fill-together.ts";
 import { groupMemberships, listingGroups } from "#db/groups/table.ts";
@@ -331,20 +330,7 @@ export const stockFromCapacityRows = (
   };
 };
 
-export const sharedGroupCapacitiesPart = async (
-  listings: ListingForGroupLookup[],
-  options?: StockCapacityOptions,
-) => {
-  const rowsPart = sharedGroupCapacitiesRowsPart(listings, options);
-  const membership = await getListingGroupMembership(listings);
-  return projectPart(rowsPart, (rows) =>
-    stockFromCapacityRows(rows, listings, membership, options),
-  );
-};
-
-export const getSharedGroupCapacities = async (
-  ...args: Parameters<typeof sharedGroupCapacitiesPart>
-) => readPart(await sharedGroupCapacitiesPart(...args));
+export type SharedGroupCapacities = ReturnType<typeof stockFromCapacityRows>;
 
 /** Remaining group capacity for one listing, or undefined when no cap applies
  * or the listing does not exist. */

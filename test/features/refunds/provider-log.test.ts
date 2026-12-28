@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
+import { paymentMovePart } from "#db/payment-admit-move.ts";
 import { providerRefundCasesPart } from "#db/provider-refund-cases.ts";
 import {
   createPaidListing,
@@ -91,7 +91,7 @@ describeWithEnv("server (admin refund provider logging)", { db: true }, () => {
       );
 
       expect(
-        (await loadPaymentMoveSnapshot([ctx.attendee.id])).work.status,
+        (await readTestPart(paymentMovePart([ctx.attendee.id]))).work.status,
       ).toBe("needs_provider_recovery");
     });
   });

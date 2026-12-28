@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
-import { readPart } from "#db/fill-together.ts";
 import {
   createKeyedCache,
   type KeyedCache,
@@ -9,6 +8,7 @@ import {
 import { mustReadFromPrimary } from "#db/primary-reads.ts";
 import { runWithPublicPageReads } from "#db/public-page-reads.ts";
 import { sql } from "#db/sql.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** A minimal cached row: a numeric id and a secondary string key. */
 type Row = { id: number; key: string };
@@ -336,7 +336,7 @@ describe("db > keyed-cache", () => {
       const first = cache.getAll();
       const part = cache.allPart();
       expect(part.reads).toEqual([]);
-      const second = readPart(part);
+      const second = readTestPart(part);
       deferred.resolve([row(1)]);
       expect((await first).map((r) => r.id)).toEqual([1]);
       expect((await second).map((r) => r.id)).toEqual([1]);
@@ -387,10 +387,10 @@ describe("db > keyed-cache", () => {
 
   it("onePart checks cache hits, scans allPart without config.onePart, and primes with config.onePart", async () => {
     const small = buildLite([row(1), row(2)]);
-    expect(await readPart(small.cache.onePart(2))).toEqual(row(2));
+    expect(await readTestPart(small.cache.onePart(2))).toEqual(row(2));
     expect(small.calls.all).toBe(1);
     expect(small.cache.onePart(2).reads).toEqual([]);
-    expect(await readPart(small.cache.onePart(99))).toBeNull();
+    expect(await readTestPart(small.cache.onePart(99))).toBeNull();
 
     const { base } = makeFetchers([row(1)]);
     const cache = createKeyedCache<Row>({
@@ -421,9 +421,9 @@ describe("db > keyed-cache", () => {
       ttlMs: 1000,
     });
     expect(cache.allPart().reads[0]?.needsPrimary?.()).toBe(true);
-    expect(await readPart(cache.onePart(1))).toEqual(row(1));
+    expect(await readTestPart(cache.onePart(1))).toEqual(row(1));
     expect(cache.onePart(1).reads).toEqual([]);
-    expect(await readPart(cache.onePart(99))).toBeNull();
+    expect(await readTestPart(cache.onePart(99))).toBeNull();
     cache.invalidate("write");
     expect(cache.onePart(1).reads[0]?.needsPrimary?.()).toBe(true);
   });

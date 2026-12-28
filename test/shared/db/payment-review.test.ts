@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute, withTransaction } from "#db/client.ts";
-import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
+import { paymentMovePart } from "#db/payment-admit-move.ts";
 import {
   type PaymentRowRecord,
   readAttendeeRowStates,
@@ -39,7 +39,7 @@ const stateRows = (attendeeId: number): Promise<PaymentRowRecord[]> =>
   withTransaction((tx) => readAttendeeRowStates(tx, [attendeeId]));
 
 const moveWorkStatus = async (attendeeId: number) =>
-  (await loadPaymentMoveSnapshot([attendeeId])).work.status;
+  (await readTestPart(paymentMovePart([attendeeId]))).work.status;
 
 const stateBySession = async (
   attendeeId: number,

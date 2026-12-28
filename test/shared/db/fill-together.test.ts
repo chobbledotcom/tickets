@@ -210,21 +210,13 @@ describeWithEnv("db > fill-together", { db: true }, () => {
 
   it("primaryPart marks reads primary and withAlongside merges inner alongside promises", async () => {
     const events: string[] = [];
-    const inner = cachedPart(
-      [],
-      () => "ok",
-      Promise.resolve().then(() => {
-        // single-assignment-ignore: records test call order
-        events.push("inner");
-      }),
-    );
-    const wrapped = withAlongside(
-      inner,
-      Promise.resolve().then(() => {
-        // single-assignment-ignore: records test call order
-        events.push("outer");
-      }),
-    );
+    const record = async (name: string) => {
+      await Promise.resolve();
+      // single-assignment-ignore: records test call order
+      events.push(name);
+    };
+    const inner = cachedPart([], () => "ok", record("inner"));
+    const wrapped = withAlongside(inner, record("outer"));
     const combined = combinePageParts({ wrapped });
     expect(await readPart(combined)).toEqual({ wrapped: "ok" });
     expect(events).toEqual(["inner", "outer"]);

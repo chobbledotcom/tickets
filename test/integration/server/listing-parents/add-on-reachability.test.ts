@@ -6,7 +6,7 @@ import { listingGroups } from "#db/groups/table.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
-import { getAllModifiers, modifierListings } from "#features/modifiers/db.ts";
+import { modifierListings } from "#features/modifiers/db.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -22,6 +22,7 @@ import {
   postListingEdit,
 } from "#test-utils/listing-parents/helpers.ts";
 import {
+  getAllModifiers,
   insertModifier,
   linkModifierGroup,
   optInAddOnForListings,

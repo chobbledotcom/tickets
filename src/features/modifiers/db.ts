@@ -137,10 +137,6 @@ export const allModifiersPart = () =>
     map(withRevenue),
   );
 
-/** Get all modifiers, decrypted, ordered by id. */
-export const getAllModifiers = (): Promise<Modifier[]> =>
-  queryModifiersWhere([]);
-
 /** Get the active modifiers, decrypted, ordered by id. An optional transaction
  * reads the same rows through it, so a reachability guard inside a write
  * transaction sees that transaction's own earlier writes. */

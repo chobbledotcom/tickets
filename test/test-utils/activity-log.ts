@@ -50,7 +50,8 @@ export const getListingActivityLog = withSession(
 );
 
 export const getAttendeeActivityLog = withSession(
-  activityLogDb.getAttendeeActivityLog,
+  (attendeeId: number, limit?: number) =>
+    readTestPart(activityLogDb.attendeeActivityPart(attendeeId, limit)),
 );
 
 /** True when the activity log holds an entry whose message equals `message`. */

@@ -14,7 +14,7 @@ import {
   parentAndChildFitGroup,
   type TicketListing,
 } from "#booking/model.ts";
-import type { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
+import type { SharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { isRegistrationClosed } from "#features/format.ts";
 import type { Holiday } from "#features/holidays/db.ts";
@@ -43,7 +43,7 @@ export type ChildCapacityInfo = {
 
 /** Membership covers both parents and children. */
 export const childCapacityInfo = (
-  childCaps: Awaited<ReturnType<typeof getSharedGroupCapacities>>,
+  childCaps: SharedGroupCapacities,
   membership: ReadonlyMap<number, number[]>,
 ): ChildCapacityInfo => ({
   childOwnRemaining: childCaps.ownRemaining,

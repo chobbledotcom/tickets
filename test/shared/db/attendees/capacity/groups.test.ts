@@ -4,9 +4,10 @@ import {
   getDatelessGroupRemaining,
   getGroupRemainingByGroupId,
   getGroupRemainingByListingId,
-  getSharedGroupCapacities,
   groupPerDayForListingsPart,
   remainingByListingOverGroups,
+  sharedGroupCapacitiesRowsPart,
+  stockFromCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { addDays } from "#shared/dates.ts";
@@ -20,6 +21,19 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+
+const getSharedGroupCapacities = async (
+  listings: Parameters<typeof sharedGroupCapacitiesRowsPart>[0],
+  options?: Parameters<typeof sharedGroupCapacitiesRowsPart>[1],
+) => {
+  const membership = await listingGroups.getIdsByKeys(
+    listings.map((listing) => listing.id),
+  );
+  const rows = await readTestPart(
+    sharedGroupCapacitiesRowsPart(listings, options),
+  );
+  return stockFromCapacityRows(rows, listings, membership, options);
+};
 
 describeWithEnv(
   "db > attendees > getDatelessGroupRemaining",
