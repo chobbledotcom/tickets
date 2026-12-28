@@ -35,6 +35,7 @@ type InspectItemResponse = {
 };
 
 type InspectLocationResponse = {
+  allowed_events: string[];
   expected_items: Array<{ id: number; sku: string }>;
   kind: "stock_location";
 };
@@ -138,6 +139,7 @@ describeWithEnv(
       const scannerLoc = JSON.parse(
         scannerLocRes.html,
       ) as InspectLocationResponse;
+      expect(scannerLoc.allowed_events).toEqual([]);
       expect(scannerLoc.expected_items.map((row) => row.sku)).toEqual([
         "SPK-01",
       ]);
@@ -335,9 +337,16 @@ describeWithEnv(
       const inspectedLoc = (
         await room.api.get(`${INSPECT_API}?kind=stock_location&id=${bin.id}`)
       ).body as {
+        allowed_events: string[];
         expected_items: Array<{ sku: string }>;
         location: { attribute_option_ids: number[] };
       };
+      expect(inspectedLoc.allowed_events).toEqual([
+        "mark_full",
+        "quarantine",
+        "start_maintenance",
+        "retire",
+      ]);
       expect(inspectedLoc.expected_items.map((row) => row.sku)).toEqual([
         "A-CABLE",
         "Z-SPK",
