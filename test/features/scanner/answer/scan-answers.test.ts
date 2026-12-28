@@ -77,6 +77,14 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
     expectScanAnswer(answer, 400, { error: "Missing token" });
   });
 
+  it("rejects invalid manual attendee ids as Missing token", async () => {
+    const { group } = await groupDoor();
+    for (const attendee_id of [0, -1, 1.5]) {
+      const answer = await scanAtDoor(group.id, { attendee_id });
+      expectScanAnswer(answer, 400, { error: "Missing token" });
+    }
+  });
+
   it("a manual pick admits by attendee id, with no ticket token in the request", async () => {
     const { answer, attendee } = await bookedScanAnswer(
       "Picked Person",

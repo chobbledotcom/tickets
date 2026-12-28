@@ -47,36 +47,51 @@ import { groupRecord, soldHiddenPackageErrorPart } from "./record.ts";
 
 const sharedGroupFields = formInput(GROUP_FIELDS);
 
-const categoryIdsFromForm = (
-  form: FormParams,
-): { categoryIds?: readonly number[] } =>
-  settingsRead.features.categories
-    ? { categoryIds: form.getNumberArray("categoryIds") }
-    : {};
+type GroupExtraForm = {
+  readonly categoryIds?: readonly number[];
+  readonly packageMembers: ReturnType<typeof parsePackageMembers>;
+};
 
-const validateGroupForm = (form: FormParams): string | null => {
+const parseGroupExtraForm = (form: FormParams) => {
   const packageError = validatePackageMemberForm(form);
-  if (packageError !== null) return packageError;
+  if (packageError !== null) {
+    return { error: packageError, ok: false as const };
+  }
   const parsed = parseIdList(
     form,
     "categoryIds",
     pickListError("terms.categories"),
   );
-  if (!parsed.ok) return parsed.error;
-  return !settingsRead.features.categories &&
+  if (!parsed.ok) return parsed;
+  if (
+    !settingsRead.features.categories &&
     form.getAll("categoryIds").length > 0
-    ? t("fields.validation.unshown_field")
-    : null;
+  ) {
+    return { error: t("fields.validation.unshown_field"), ok: false as const };
+  }
+  return {
+    ok: true as const,
+    value: {
+      ...(settingsRead.features.categories
+        ? { categoryIds: parsed.value }
+        : {}),
+      packageMembers: parsePackageMembers(form),
+    } satisfies GroupExtraForm,
+  };
 };
+
+const optionalCategoryIds = (extra: GroupExtraForm) =>
+  extra.categoryIds !== undefined ? { categoryIds: extra.categoryIds } : {};
 
 const extractGroupCreateInput = async (
   values: FormValues<typeof groupForms.create>,
-  form: FormParams,
+  _form: FormParams,
+  extra: GroupExtraForm,
 ): Promise<GroupInput> => {
   const { slug, slugIndex } = await generateUniqueGroupSlug();
   return {
     ...sharedGroupFields(values),
-    ...categoryIdsFromForm(form),
+    ...optionalCategoryIds(extra),
     slug,
     slugIndex,
   };
@@ -86,14 +101,15 @@ const extractGroupCreateInput = async (
  * the raw form. The record's package write runs on it. */
 const extractGroupEditInput = async (
   values: FormValues<typeof groupForms.edit>,
-  form: FormParams,
+  _form: FormParams,
+  extra: GroupExtraForm,
 ): Promise<GroupInput> => {
   const slug = normalizeSlug(values.slug);
   const fields = sharedGroupFields(values);
   return {
     ...fields,
-    ...categoryIdsFromForm(form),
-    packageMembers: fields.isPackage ? parsePackageMembers(form) : [],
+    ...optionalCategoryIds(extra),
+    packageMembers: fields.isPackage ? extra.packageMembers : [],
     slug,
     slugIndex: await hmacHash(slug),
   };
@@ -103,6 +119,7 @@ const pages = recordPages(groupRecord, {
   deleteGuardPart: soldHiddenPackageErrorPart,
   editForm: groupForms.edit(),
   form: groupForms.create(),
+  parseExtraForm: parseGroupExtraForm,
   preprocessForm: (form) => applyDemoOverrides(form, GROUP_DEMO_FIELDS),
   renderDelete: adminGroupDeletePage,
   renderList: groupPages.listPage,
@@ -114,7 +131,6 @@ const pages = recordPages(groupRecord, {
     ),
   toEditInput: extractGroupEditInput,
   toInput: extractGroupCreateInput,
-  validateForm: validateGroupForm,
 });
 
 export const withGroup = withEntityLoader((id: number) => getGroupById(id));

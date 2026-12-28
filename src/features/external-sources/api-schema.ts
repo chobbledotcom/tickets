@@ -164,11 +164,13 @@ const ExternalLinkWriteFields = {
 /** The body a link update carries: the kind of record, which one, and its id
  *  at the source. Leave external_id out or null when the other system has not
  *  named the record yet. */
-export const UpdateExternalLinkBodySchema = v.object(ExternalLinkWriteFields);
+export const UpdateExternalLinkBodySchema = v.strictObject(
+  ExternalLinkWriteFields,
+);
 
 /** The body a link create carries: the record, an optional external id, and
  *  the optional exclusive-target switch. */
-export const CreateExternalLinkBodySchema = v.object({
+export const CreateExternalLinkBodySchema = v.strictObject({
   exclusive_target: ExclusiveExternalTargetSchema,
   ...ExternalLinkWriteFields,
 });

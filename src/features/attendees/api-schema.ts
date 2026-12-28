@@ -32,7 +32,7 @@ const TOKEN_ERROR = "ticketToken must be non-empty text";
 
 /** One booking line in a create or update body. Keys stay alphabetical so
  *  generated API docs list them in stable order. */
-export const AttendeeLineSchema = v.object(
+export const AttendeeLineSchema = v.strictObject(
   {
     date: v.optional(v.nullable(v.string(LINE_ERROR))),
     durationDays: v.optional(
@@ -54,7 +54,7 @@ const QUESTION_ID_ERROR = "{at}.questionId must be a positive whole number";
 
 /** One answer item in a create or update body. Domain checks in
  *  `api-attendee-answers.ts` validate display-type compatibility and booked slots. */
-export const AttendeeAnswerItemSchema = v.object(
+export const AttendeeAnswerItemSchema = v.strictObject(
   {
     answerId: v.optional(v.unknown()),
     freeText: v.optional(v.unknown()),
@@ -72,7 +72,11 @@ const optionalContactText = (field: string) =>
 const NameSchema = requiredTextSchema("name is required");
 
 const StatusSchema = v.optional(
-  v.pipe(v.string("status must be text"), v.nonEmpty("status must be text")),
+  v.pipe(
+    v.string("status must be text"),
+    v.trim(),
+    v.nonEmpty("status must be text"),
+  ),
 );
 
 const CreatedSchema = v.optional(
@@ -86,6 +90,7 @@ const CreatedSchema = v.optional(
 const TicketTokenSchema = v.optional(
   v.pipe(
     v.string(TOKEN_ERROR),
+    v.trim(),
     v.nonEmpty(TOKEN_ERROR),
     v.maxLength(
       MAX_INPUT_LENGTH,
@@ -116,7 +121,7 @@ const createOnlyForbidden = (key: string) =>
   v.optional(v.never(`${key} cannot be changed`));
 
 const RAW_CREATE_ATTENDEE_SCHEMA = v.pipe(
-  v.object({
+  v.strictObject({
     ...SharedContactEntries,
     adjustments: v.optional(
       v.array(AdjustmentItemSchema, "adjustments must be an array"),
@@ -142,7 +147,7 @@ const RAW_CREATE_ATTENDEE_SCHEMA = v.pipe(
   ),
 );
 
-const RAW_UPDATE_ATTENDEE_SCHEMA = v.object({
+const RAW_UPDATE_ATTENDEE_SCHEMA = v.strictObject({
   ...SharedContactEntries,
   adjustments: v.optional(
     v.array(UpdateAdjustmentItemSchema, "adjustments must be an array"),

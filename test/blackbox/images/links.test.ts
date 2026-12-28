@@ -168,4 +168,19 @@ describeWithEnv("image link access", { db: true, storage: "local" }, () => {
       name: "Banner",
     });
   });
+
+  it("refuses malformed item link targets on edit without changing links", async () => {
+    const { api, app, edit, group, image } = await imageShop();
+    await api.put(image, { items: [group] });
+    for (const badTarget of ["listing:1:2", "bogus:1"]) {
+      const refused = await app.submit(edit, {
+        imageItems: badTarget,
+        name: "Banner",
+      });
+      await followTo(app, refused, edit, "Invalid item link target", "error");
+    }
+    expect(
+      expectJson(await api.get(image), 200, ImageAnswer).image.items,
+    ).toEqual([group]);
+  });
 });

@@ -22,14 +22,14 @@ const eventFields = {
   date,
   name: v.pipe(RequiredTextSchema, v.maxLength(MAX_INPUT_LENGTH)),
 };
-const createEvent = v.object({
+const createEvent = v.strictObject({
   ...eventFields,
   days,
-  holds: v.array(v.object(held)),
+  holds: v.array(v.strictObject(held)),
 });
-const updateEvent = v.object({
+const updateEvent = v.strictObject({
   ...createEvent.entries,
-  holds: v.array(v.object({ ...held, quantity: nonNegative })),
+  holds: v.array(v.strictObject({ ...held, quantity: nonNegative })),
   revision: NonEmptyTextSchema,
 });
 const summary = v.object({
@@ -38,7 +38,10 @@ const summary = v.object({
   id: positive,
 });
 
-const costFields = { listing_id: v.nullable(positive), memo: v.string() };
+const costFields = {
+  listing_id: v.nullable(positive),
+  memo: v.pipe(v.string(), v.maxLength(MAX_INPUT_LENGTH)),
+};
 const cost = v.object({
   ...costFields,
   amount: nonNegative,
@@ -56,7 +59,7 @@ const event = v.object({
 
 export const servicingApiResources = {
   "service-costs": {
-    createBodySchema: v.object({
+    createBodySchema: v.strictObject({
       ...costFields,
       amount: positive,
       event_id: positive,
@@ -70,7 +73,7 @@ export const servicingApiResources = {
       cost,
       kind: v.picklist(["recorded", "replayed", "saved"]),
     }),
-    updateBodySchema: v.object({
+    updateBodySchema: v.strictObject({
       amount: nonNegative,
       event_id: positive,
       revision: positive,

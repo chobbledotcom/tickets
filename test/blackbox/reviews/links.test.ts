@@ -333,4 +333,20 @@ describeWithEnv("linked reviews", { db: true }, () => {
       );
       expect((await app.get("/reviews")).html).not.toContain("Deleted alone");
     }));
+
+  it("refuses a malformed item link target when creating a review", () =>
+    withReviews(async (app) => {
+      const refused = await followed(
+        app,
+        await app.submit(
+          "/admin/site/reviews/new",
+          {
+            ...fields("Bad link", reviewUrl("bad-link")),
+            reviewItems: "listing:0",
+          },
+          "/admin/site/reviews",
+        ),
+      );
+      expect(refused.html).toContain("Invalid item link target");
+    }));
 });

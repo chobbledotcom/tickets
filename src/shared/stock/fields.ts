@@ -4,6 +4,7 @@
  *  list. A weight is in grams, a length in millimetres, and a volume in
  *  cubic centimetres, all as whole numbers. */
 
+import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type {
   FieldsInput,
   FormField,
@@ -75,6 +76,7 @@ export const STOCK_LOCATION_FIELDS = [
     key: "parentPath",
     kind: "text",
     label: "stock.location.parent",
+    maxLength: MAX_INPUT_LENGTH,
     required: false,
     section: DETAILS,
   },
@@ -82,6 +84,7 @@ export const STOCK_LOCATION_FIELDS = [
     key: "notes",
     kind: "privateText",
     label: "stock.location.notes",
+    maxLength: MAX_TEXTAREA_LENGTH,
     required: false,
     section: DETAILS,
   },
@@ -159,6 +162,7 @@ export const STOCK_ITEM_FIELDS = [
     kind: "privateText",
     label: "stock.item.description",
     markdown: true,
+    maxLength: MAX_TEXTAREA_LENGTH,
     required: false,
     section: ITEM_DETAILS,
   },

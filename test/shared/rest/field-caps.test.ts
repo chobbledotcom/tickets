@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   fieldCapOrNull,
@@ -64,5 +65,25 @@ describe("the field caps", () => {
         name: "Fits",
       }),
     ).toThrow("The field name has a length cap but no label");
+  });
+
+  it("every admin API text and privateText field declares an explicit maxLength", () => {
+    const uncapped = Object.entries(ADMIN_API_RESOURCES).flatMap(
+      ([resource, entry]) =>
+        "fields" in entry
+          ? entry.fields.flatMap((field) => {
+              const spec = field as {
+                key: string;
+                kind: string;
+                maxLength?: number;
+              };
+              return (spec.kind === "text" || spec.kind === "privateText") &&
+                spec.maxLength === undefined
+                ? [`${resource}.${spec.key}`]
+                : [];
+            })
+          : [],
+    );
+    expect(uncapped).toEqual([]);
   });
 });

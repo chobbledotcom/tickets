@@ -189,7 +189,7 @@ export const AttendeeRowSchema = v.looseObject({
 /** One choice option's write body, on the attribute-option and answer
  *  surfaces alike. The server parses the same shape for the option's create
  *  and its update. */
-export const OptionBodySchema = v.object({
+export const OptionBodySchema = v.strictObject({
   text: requiredTextSchema("text is required"),
 });
 

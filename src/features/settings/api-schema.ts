@@ -25,7 +25,7 @@ const AppearanceSettingsResponseSchema = v.object({
   appearance: AppearanceSettingsSchema,
 });
 
-const UpdateAppearanceSettingsBodySchema = v.object({
+const UpdateAppearanceSettingsBodySchema = v.strictObject({
   custom_css: v.optional(v.string("custom_css must be a string")),
   site_footer: v.optional(v.string("site_footer must be a string")),
   theme: v.optional(ThemeSchema),

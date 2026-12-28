@@ -25,7 +25,7 @@ export type Input = { name: string };
 export type Shape = RecordShapeOf<Row, Input>;
 export type Values = { name: string };
 export type WriteSet = NonNullable<RecordSpec<Shape>["write"]>;
-export type PagesConfig = RecordPagesConfig<Shape, Values, Values, string>;
+export type PagesConfig = RecordPagesConfig<Shape, Values>;
 type PageSpec = Partial<Omit<RecordSpec<Shape>, "api" | "table">>;
 
 export const form = (name: string): FormSchema<Values> => ({

@@ -6,15 +6,14 @@
 
 import { getEnv } from "#shared/env.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 
 /**
  * Parse a string as a positive integer, falling back to the given default
  * if the input is empty, non-numeric, or non-positive.
  */
-export const positiveIntOrDefault = (raw: string, fallback: number): number => {
-  const n = Number.parseInt(raw, 10);
-  return Number.isFinite(n) && n > 0 ? n : fallback;
-};
+export const positiveIntOrDefault = (raw: string, fallback: number): number =>
+  parsePositiveInt(raw) ?? fallback;
 
 /**
  * Read a limit from an env var with a fallback default.

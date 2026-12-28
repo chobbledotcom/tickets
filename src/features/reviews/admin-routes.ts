@@ -40,6 +40,7 @@ const reviewInput = formInput(REVIEW_FIELDS);
 
 const pages = recordPages(reviewRecord, {
   form: getReviewForm(),
+  parseExtraForm: (form) => parseItemLinkTargets(form, "reviewItems"),
   renderDelete: reviewDeletePage,
   renderList: (rows, session, success) =>
     getReviewPages(
@@ -50,11 +51,9 @@ const pages = recordPages(reviewRecord, {
     ).listPage(rows, session, success),
   renderNew: async (session, error) =>
     adminReviewNewPage(session, await linkContent(session), error),
-  toInput: (values, form) => ({
+  toInput: (values, _form, targets) => ({
     ...reviewInput(values),
-    items: parseItemLinkTargets(form, "reviewItems").filter((target) =>
-      isReviewItemLinkType(target.kind),
-    ),
+    items: targets.filter((target) => isReviewItemLinkType(target.kind)),
   }),
 });
 

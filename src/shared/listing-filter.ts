@@ -10,7 +10,10 @@ import * as v from "valibot";
 import { t } from "#i18n";
 import type { FilterBarOption } from "#shared/filter-bar.ts";
 import { guardFor } from "#shared/validation/guard.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
+import {
+  PositiveIntSchema,
+  parsePositiveInt,
+} from "#shared/validation/number.ts";
 import { paramOr, readSearchParams } from "#shared/validation/params.ts";
 import type { ListingType, NamedRecord } from "#types";
 
@@ -106,13 +109,19 @@ export const readChosenId = (
   return options.some((option) => option.id === id) ? id : null;
 };
 
+const GroupFilterQuerySchema = v.object({
+  group: paramOr(PositiveIntSchema, null),
+});
+
 /** Parse the ?group= filter from a request URL the way the pages read ?type=.
  * Shared by the listings index and its CSV export. */
 export const groupIdFromRequest = (
   request: Request,
   groups: readonly NamedRecord[],
-): number | null =>
-  readChosenId(groups, new URL(request.url).searchParams.get("group"));
+): number | null => {
+  const id = readSearchParams(request, GroupFilterQuerySchema).group;
+  return id !== null && groups.some((group) => group.id === id) ? id : null;
+};
 
 /** The options of the group filter bar: "All groups" plus each stored group. */
 export const groupFilterOptions = (

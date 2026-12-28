@@ -26,6 +26,8 @@ import { fieldById } from "#fp";
 import { t } from "#i18n";
 import { setFlashContext } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { maxLengthError } from "#shared/forms/text-cap.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   selectedListingQuantities,
   selectedStartDate,
@@ -182,11 +184,18 @@ const handleCostPost = async (
   if (target === null) {
     return refusedEdit(event, session, t("servicing.error.invalid_cost"));
   }
+  const memo = form.getString(SERVICING_FIELDS.memo);
+  const memoError = maxLengthError(
+    t("servicing.column.note"),
+    MAX_INPUT_LENGTH,
+    memo,
+  );
+  if (memoError !== null) return refusedEdit(event, session, memoError);
   const listingId = target.kind === "listing" ? target.listingId : null;
   const receipt = await recordEventCost(event, {
     amount,
     listingId,
-    memo: form.getString(SERVICING_FIELDS.memo),
+    memo,
     reference: form.has(SERVICING_FIELDS.costIdempotencyKey)
       ? form.getString(SERVICING_FIELDS.costIdempotencyKey)
       : undefined,

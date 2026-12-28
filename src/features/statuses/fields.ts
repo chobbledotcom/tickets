@@ -3,6 +3,7 @@
  *  API bodies, and the JSON body read. The status form derives from the same
  *  list. */
 
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount-hint.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 
@@ -44,6 +45,7 @@ export const STATUS_FIELDS = [
     key: "reservationAmount",
     kind: "text",
     label: "statuses.form_reservation_amount_label",
+    maxLength: MAX_INPUT_LENGTH,
   },
 ] as const satisfies FieldSpecs;
 /* jscpd:ignore-end */

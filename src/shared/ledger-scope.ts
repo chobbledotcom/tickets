@@ -1,7 +1,9 @@
 // effects: pure
+import * as v from "valibot";
 import { BUSINESS_COST } from "#accounting/accounts.ts";
 import { sortByName } from "#shared/name-order.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { paramOr, readSearchParams } from "#shared/validation/params.ts";
 import type { NamedRecord } from "#types";
 
 /** The one selected ledger scope. At most one filter is active. */
@@ -22,14 +24,17 @@ export const BUSINESS_COST_LEDGER_SCOPE: LedgerScope = {
   kind: BUSINESS_COST,
 };
 
+const LedgerIdSchema = v.object({
+  group: paramOr(PositiveIntSchema, null),
+  listing: paramOr(PositiveIntSchema, null),
+  scope: paramOr(v.literal(BUSINESS_COST), null),
+});
+
 /** A valid id can select rows, but only a known option sets the scope. */
 export const ledgerFilterId = (
   params: URLSearchParams,
   key: "listing" | "group",
-): number | null => {
-  const raw = params.get(key);
-  return raw === null ? null : parsePositiveInt(raw);
-};
+): number | null => readSearchParams(params, LedgerIdSchema)[key];
 
 const optionFromParam = (
   id: number | null,
@@ -37,14 +42,17 @@ const optionFromParam = (
 ): NamedRecord | undefined =>
   id === null ? undefined : options.find((option) => option.id === id);
 
-export const readLedgerFilter = (params: URLSearchParams) => ({
-  fallback:
-    params.get("scope") === BUSINESS_COST
-      ? BUSINESS_COST_LEDGER_SCOPE
-      : ALL_LEDGER_SCOPE,
-  groupId: ledgerFilterId(params, "group"),
-  listingId: ledgerFilterId(params, "listing"),
-});
+export const readLedgerFilter = (params: URLSearchParams) => {
+  const parsed = readSearchParams(params, LedgerIdSchema);
+  return {
+    fallback:
+      parsed.scope === BUSINESS_COST
+        ? BUSINESS_COST_LEDGER_SCOPE
+        : ALL_LEDGER_SCOPE,
+    groupId: parsed.group,
+    listingId: parsed.listing,
+  };
+};
 
 /** Resolve valid URL params to one scope. A valid listing wins, then a valid
  * group, then `scope=business_cost`, otherwise everything. */
