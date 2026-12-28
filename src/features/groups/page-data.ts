@@ -7,9 +7,7 @@ import { decryptAttendees } from "#db/attendees/pii.ts";
 import {
   combinePageParts,
   knownPart,
-  type PagePart,
   primaryPageRows,
-  readPage,
 } from "#db/fill-together.ts";
 import {
   type GroupPricing,
@@ -19,15 +17,11 @@ import {
   groupOverviewParts,
   groupPriceParts,
   groupPricingFrom,
-  groupPricingReadParts,
   groupRosterParts,
 } from "#db/groups/candidates.ts";
 import { groupListingsPart } from "#db/groups.ts";
-import type { SystemNote } from "#db/notes/types.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { groupNoteFeature } from "#features/admin/catalog-notes.ts";
-import { type PageCtx, panelWithBanner } from "#features/admin/entity-pages.ts";
-import { panelsWithNotes } from "#features/admin/record-notes.ts";
+import { panelPart } from "#features/admin/entity-pages.ts";
 import { categoryGroupLinks } from "#features/categories/db.ts";
 import { ItemImagesPanel } from "#features/images/admin-templates.tsx";
 import { itemImagesPart } from "#features/images/item-routes.ts";
@@ -58,62 +52,38 @@ const overviewFlags = async (
   return { hasPaidListing: pricing.hasPaidListing, shareable };
 };
 
-const readGroupTab = <Parts extends Record<string, PagePart<unknown>>>(
-  group: Group,
-  key: CryptoKey,
-  parts: Parts,
-) =>
-  readPage({
-    ...parts,
-    ...groupPricingReadParts(group),
-    notes: groupNoteFeature.page.notesPartFor(group, key),
-  });
-
-const groupPanel = <Details>({
-  load,
-  render,
-}: {
-  load: (
-    group: Group,
-    ctx: PageCtx,
-  ) => Promise<{ notes: SystemNote[]; details: Details }>;
-  render: (
-    data: Details & { group: Group; allowedDomain: string },
-  ) => JSX.Element;
-}) =>
-  panelWithBanner({
-    banner: (group, ctx, { notes }) =>
-      groupNoteFeature.page.banner(group, ctx, notes),
-    load,
-    render: (group, _ctx, { details }) =>
-      render({ ...details, allowedDomain: getEffectiveDomain(), group }),
-  });
-
-const groupOverviewData = async (group: Group, ctx: PageCtx) => {
-  const key = await requireRequestPrivateKey();
-  const includeChoices = !isReadOnly();
-  const overview = await readGroupTab(group, key, {
-    ...groupOverviewParts(group.id, includeChoices),
-    attendeeAnswerMap: groupChoiceAnswersPart(group.id),
-    money: listingMoneyTotalsForIdQueryPart(
-      emptyRange,
-      groupListingAccountIds(group.id),
-    ),
-  });
-  const pricing = groupPricingFrom(
-    group,
-    overview.listings,
-    overview.dayPrices,
-    overview.rows,
+const overviewPart = (id: number, includeChoices: boolean) =>
+  combinePageParts(
+    {
+      ...groupOverviewParts(id, includeChoices),
+      ...groupPriceParts(id),
+      attendeeAnswerMap: groupChoiceAnswersPart(id),
+      money: listingMoneyTotalsForIdQueryPart(
+        emptyRange,
+        groupListingAccountIds(id),
+      ),
+    },
+    (overview) => ({ ...overview, includeChoices }),
   );
-  return {
-    details: {
+
+export const groupOverviewPanel = panelPart(
+  (id: number) => overviewPart(id, !isReadOnly()),
+  async (overview, group: Group, ctx) => {
+    const pricing = groupPricingFrom(
+      group,
+      overview.listings,
+      overview.dayPrices,
+      overview.rows,
+    );
+    return GroupOverviewPanel({
       ...(await overviewFlags(group, overview.listings, pricing)),
       ...(isOwnerRole(ctx.session.adminLevel)
         ? { ledgerHref: `/admin/ledger?group=${group.id}` }
         : {}),
+      allowedDomain: getEffectiveDomain(),
       attendees: overview.attendees,
-      listings: includeChoices
+      group,
+      listings: overview.includeChoices
         ? sortListings(overview.listings, overview.holidays)
         : overview.listings,
       money: overview.money,
@@ -121,73 +91,67 @@ const groupOverviewData = async (group: Group, ctx: PageCtx) => {
         attendeeAnswerMap: overview.attendeeAnswerMap,
         questions: overview.questions,
       },
-      ungroupedListings: includeChoices
+      ungroupedListings: overview.includeChoices
         ? sortListings(overview.candidates, overview.holidays)
         : overview.candidates,
+    });
+  },
+);
+
+const rosterPart = (id: number, key: CryptoKey) =>
+  combinePageParts(
+    {
+      ...groupRosterParts(id),
+      ...groupAnswerDataParts(id, key),
+      ...groupPriceParts(id),
     },
-    notes: overview.notes,
-  };
-};
-
-export const loadGroupOverview = groupPanel({
-  load: groupOverviewData,
-  render: GroupOverviewPanel,
-});
-
-const groupRosterData = async (group: Group) => {
-  const key = await requireRequestPrivateKey();
-  const roster = await readGroupTab(group, key, {
-    ...groupRosterParts(group.id),
-    ...groupAnswerDataParts(group.id, key),
-  });
-  const pricing = groupPricingFrom(
-    group,
-    roster.raw.length ? roster.listings : [],
-    roster.dayPrices,
-    roster.rows,
+    (roster) => ({ ...roster, key }),
   );
-  const questionData = roster.questions.length
-    ? {
-        attendeeAnswerMap: roster.attendeeAnswerMap,
-        changedAttendeeIds: roster.changedAttendeeIds,
-        lineAnswerMap: roster.lineAnswerMap,
-        questions: roster.questions,
-        textAnswerMap: roster.textAnswerMap,
-      }
-    : undefined;
-  return {
-    details: {
+
+export const groupRosterPanel = panelPart(
+  async (id: number) => rosterPart(id, await requireRequestPrivateKey()),
+  async (roster, group: Group) => {
+    const pricing = groupPricingFrom(
+      group,
+      roster.raw.length ? roster.listings : [],
+      roster.dayPrices,
+      roster.rows,
+    );
+    const questionData = roster.questions.length
+      ? {
+          attendeeAnswerMap: roster.attendeeAnswerMap,
+          changedAttendeeIds: roster.changedAttendeeIds,
+          lineAnswerMap: roster.lineAnswerMap,
+          questions: roster.questions,
+          textAnswerMap: roster.textAnswerMap,
+        }
+      : undefined;
+    return GroupAttendeesPanel({
+      allowedDomain: getEffectiveDomain(),
       attendees: await decryptAttendees(
         roster.raw,
-        key,
+        roster.key,
         pricing.hasPaidListing,
       ),
+      group,
       listings: roster.listings,
       // The display hides refunds on free listings. Check-in still excludes them.
       pairBookings: rosterBookings(roster.raw),
       phonePrefix: settingsRead.phonePrefix,
       ...(questionData !== undefined ? { questionData } : {}),
-    },
-    notes: roster.notes,
-  };
-};
-
-export const loadGroupRoster = groupPanel({
-  load: groupRosterData,
-  render: GroupAttendeesPanel,
-});
-
-export const withGroupNotes = panelsWithNotes(groupNoteFeature.page);
+    });
+  },
+);
 
 /** The prices keep the whole edit form on the primary. */
-const groupEditPart = (group: Group) =>
+const groupEditPart = (id: number) =>
   combinePageParts(
     {
-      ...groupPriceParts(group.id, primaryPageRows),
+      ...groupPriceParts(id, primaryPageRows),
       categories: settingsRead.features.categories
-        ? categoryGroupLinks.choicesPart(group.id)
+        ? categoryGroupLinks.choicesPart(id)
         : knownPart(null),
-      listings: groupListingsPart(group.id),
+      listings: groupListingsPart(id),
     },
     ({ categories, dayPrices, listings, rows }) => {
       // A null price leaves the box blank. Zero means free in this package.
@@ -203,7 +167,6 @@ const groupEditPart = (group: Group) =>
       );
       return {
         categories: categories?.options,
-        group,
         listings,
         members,
         selectedCategoryIds: categories?.selected,
@@ -211,9 +174,11 @@ const groupEditPart = (group: Group) =>
     },
   );
 
-export const groupEditPanel = withGroupNotes(groupEditPart, GroupEditPanel);
+export const groupEditPanel = panelPart(groupEditPart, (data, group: Group) =>
+  GroupEditPanel({ ...data, group }),
+);
 
-export const groupImagesPanel = withGroupNotes(
-  (group) => itemImagesPart("group", group.id, `/admin/groups/${group.id}`),
+export const groupImagesPanel = panelPart(
+  (id: number) => itemImagesPart("group", id, `/admin/groups/${id}`),
   ItemImagesPanel,
 );

@@ -1,6 +1,7 @@
 /** The answers and shared declaration of the stock records. */
 
 import type { TxScope } from "#db/client.ts";
+import type { PagePart } from "#db/fill-together.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
@@ -79,7 +80,7 @@ export const stockRecordSpec = <
 >(
   kind: Kind,
   getAll: () => Promise<ListRow[]>,
-  load: (id: number) => Promise<Row | null>,
+  onePart: (id: number) => PagePart<Row | null>,
   words: RefusalWords<Failure> & {
     readonly message: (error: "not_retired") => string;
   },
@@ -106,8 +107,8 @@ export const stockRecordSpec = <
         : words.message("not_retired"),
     fields: STOCK_SYSTEM.fields[kind],
     getAll,
-    load,
     nameLabel: meta.nameLabel,
+    onePart,
     surface,
     write: sharedResultWrites<Failure>(words)(writes, destroy),
   };

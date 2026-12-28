@@ -1,9 +1,10 @@
 /** The admin pages and the JSON API share the same stock item commands. */
 
+import { recordsOf } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
 import {
   deleteStockItem,
   getAllStockItems,
-  getStockItem,
   type StockItem,
   type StockItemInput,
   stockItemWrites,
@@ -82,7 +83,7 @@ export const stockItemRecord = defineNamedRowRecord<
   stockRecordSpec(
     "item",
     getAllStockItems,
-    getStockItem,
+    recordsOf(tables.stock_items).onePart,
     stockItemRefusals,
     stockItemWrites,
     deleteStockItem,

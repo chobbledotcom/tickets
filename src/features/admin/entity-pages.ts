@@ -23,7 +23,6 @@ import {
 import {
   type DangerTagged,
   type FlankingNav,
-  resolveTabsOrNull,
   splitActions,
   tabPath,
 } from "#shared/entity-pages/core.ts";
@@ -37,6 +36,25 @@ import {
 } from "#templates/admin/entity-pages.tsx";
 import type { IconName } from "#templates/components/actions.tsx";
 import type { AdminLevel } from "#types";
+import {
+  type EntityBannerPart,
+  type EntityTitleNavPart,
+  loadEntityPage,
+  type PartFactory,
+  type TabGates,
+  type TabPart,
+  type TabSource,
+  toSections,
+} from "./entity-page-load.ts";
+
+export {
+  type EntityBannerPart,
+  type EntityTitleNavPart,
+  panelPart,
+  type TabGates,
+  type TabPart,
+  type TabRenderer,
+} from "./entity-page-load.ts";
 
 /** Entity row key: numeric ids for ordinary tables, strings for blind-index
  * keyed pages like /admin/history/:hmac. */
@@ -68,11 +86,11 @@ export type SlotLoader<E> = (
 ) => Promise<JSX.Element | null>;
 
 /** Fields shared by any admin item that shows a label and can be hidden by
- * role: its `intent`, its `labelKey`, and its server-side `visible` guard. */
-export interface AdminGatedItem<E> {
+ * role: `intent`, `labelKey`, session-only `visibleWhen` (runs before SQL),
+ * and data-dependent `visible`. */
+export interface AdminGatedItem<E> extends TabGates<E> {
   intent?: AdminRouteIntent;
   labelKey: string;
-  visible?: (entity: E, session: AuthSession) => boolean;
 }
 
 /** An operator action. Its destination's declaration gives the action its
@@ -114,7 +132,8 @@ export type Section<E> =
 /** A tab can supply one custom panel or several standard sections. */
 export type PanelBody = JSX.Element | null | LoadedSection[];
 
-/** A tab that reads its banner and body together. */
+/** A tab that reads its banner and body together. Removed once every page
+ * uses `entityPart` + `bannerPart`. */
 export type PanelLoader<E> = (
   entity: E,
   ctx: PageCtx,
@@ -141,55 +160,68 @@ export const panelWithBanner =
     const body = render(entity, ctx, data);
     return {
       banner: heading,
-      sections: Array.isArray(body) ? body : [{ html: body, kind: "custom" }],
+      sections: toSections(body),
     };
   };
 
 export type BannerPanel<E> = { loadPanel: PanelLoader<E> };
 
 /** A hidden tab has no link and returns 404 before its loader runs. */
-export type TabDef<E> = AdminGatedItem<E> & { slug: string } & (
-    | { sections: readonly Section<E>[] }
-    | BannerPanel<E>
-  );
+export type TabDef<E, Id extends EntityId = number> = AdminGatedItem<E> & {
+  slug: string;
+} & TabSource<E, Id>;
 
 export const OVERVIEW_TAB = { labelKey: "entity.tab.overview", slug: "" };
 
-export const overviewTab = <E>(
-  content: readonly Section<E>[] | PanelLoader<E>,
-): TabDef<E> => ({
-  ...OVERVIEW_TAB,
-  ...(typeof content === "function"
-    ? { loadPanel: content }
-    : { sections: content }),
-});
+export const overviewTab = <E, Id extends EntityId = number>(
+  content: readonly Section<E>[] | TabPart<E, Id> | PanelLoader<E>,
+): TabDef<E, Id> =>
+  Array.isArray(content)
+    ? { ...OVERVIEW_TAB, sections: content }
+    : typeof content === "function"
+      ? { ...OVERVIEW_TAB, loadPanel: content }
+      : { ...OVERVIEW_TAB, ...(content as TabPart<E, Id>) };
 
 /** One summary section: the entity's own rows in the table view. */
 export const summarySection = <E>(
   rows: (entity: E, ctx: PageCtx) => Promise<SummaryRow[]>,
 ): Section<E> => ({ kind: "summary", rows });
 
+type EntitySource<E, Id extends EntityId> =
+  | {
+      entityPart: PartFactory<Id, E | null>;
+      load?: undefined;
+    }
+  | {
+      entityPart?: undefined;
+      /** Only a visible tab can share the record read. A replacement panel owns
+       * its data after a refused save. */
+      load: (
+        id: Id,
+        session: AuthSession,
+        requestedTab: string,
+        opts: RenderPageOpts<E, Id>,
+      ) => Promise<E | null>;
+    };
+
 /** One entity's whole page, as data. */
-export interface EntityPageDef<E, Id extends EntityId = number> {
+export type EntityPageDef<E, Id extends EntityId = number> = EntitySource<
+  E,
+  Id
+> & {
   /** The roles this page's tabs serve when the folded floor beneath the record path
    * is wider than the tabs — see `recordPageGuardFor` (the scanner doors are routes). */
   audience?: readonly AdminLevel[];
   /** Always-visible region above the tab strip (alerts, notes, status). */
   banner?: SlotLoader<E>;
+  /** Stage 1 id-keyed banner part batched with the entity read. */
+  bannerPart?: EntityBannerPart<E, Id>;
   /** The route this page serves. Its declaration gives the page both its URLs
    * and its GET auth floor — the weakest role that can see any tab. Neither
    * is written here a second time. */
   destination: AdminDestinationId;
   /** The guide link under the body. */
   guide?: AdminPageSpec["guide"];
-  /** Only a visible tab can share the record read. A replacement panel owns
-   * its data after a refused save. */
-  load: (
-    id: Id,
-    session: AuthSession,
-    requestedTab: string,
-    opts: RenderPageOpts<E>,
-  ) => Promise<E | null>;
   /** The route that the nav marks. It defaults to the page's own route, which
    * puts a single-item page within its section: the top link lights, and the
    * "Add" sub-nav stays shut. A page under a route that the nav links, such
@@ -198,12 +230,14 @@ export interface EntityPageDef<E, Id extends EntityId = number> {
   /** Extra content rendered inside the prose block beside the page `<h1>`
    *  (for example, the attendee page's "Add a note" link). */
   proseExtra?: SlotLoader<E>;
-  tabs: readonly TabDef<E>[];
+  tabs: readonly TabDef<E, Id>[];
   /** Flanking controls around the `<h1>`, for example a built-site pager whose
    * arrows keep the viewer on the same tab. */
   titleNav?: (entity: E, ctx: PageCtx) => Promise<FlankingNav | null>;
+  /** Stage 1 id-keyed flanking controls batched with the entity read. */
+  titleNavPart?: EntityTitleNavPart<E, Id>;
   titleOf: (entity: E) => string;
-}
+};
 
 /** The per-record view arguments the page parts share: the entity the part
  *  renders against, the page context, and the record id the page serves. */
@@ -271,18 +305,23 @@ const loadSection = async <E>(
   }
 };
 
-/** A single panel can keep the page banner or supply its own. */
-export type PanelContent<E> = SlotLoader<E> | BannerPanel<E>;
+/** A single panel can keep the page banner or supply a batched part. */
+export type PanelContent<E, Id extends EntityId = number> =
+  | SlotLoader<E>
+  | TabPart<E, Id>
+  | BannerPanel<E>;
 
-export const panelSections = <E>(panel: PanelContent<E>) =>
+export const panelSections = <E, Id extends EntityId = number>(
+  panel: PanelContent<E, Id>,
+) =>
   typeof panel === "function" ? { sections: [customSection(panel)] } : panel;
 
 /** Options for {@link EntityPage.renderPage}: an HTTP status (400 for
  * failure re-renders). It also takes an optional replacement panel for the
  * active tab (the failing form, submitted values and errors intact). */
-export interface RenderPageOpts<E> {
+export interface RenderPageOpts<E, Id extends EntityId = number> {
   baseUrl?: string;
-  panel?: PanelContent<E>;
+  panel?: PanelContent<E, Id>;
   query?: URLSearchParams;
   status?: number;
 }
@@ -295,7 +334,7 @@ export interface EntityPage<E, Id extends EntityId = number> {
     session: AuthSession,
     id: Id,
     requestedTab: string,
-    opts?: RenderPageOpts<E>,
+    opts?: RenderPageOpts<E, Id>,
   ) => Promise<Response>;
   renderTab: (
     request: Request,
@@ -311,29 +350,19 @@ const resolveSlot = <E>(
 ): Promise<JSX.Element | null> =>
   loader ? loader(entity, ctx) : Promise.resolve(null);
 
-/** A replacement panel can supply the banner after a refused save. */
-const loadTab = async <E>(
-  active: TabDef<E>,
-  view: RecordView<E>,
-  banner: SlotLoader<E> | undefined,
-  replacement: PanelContent<E> | undefined,
-) => {
-  const { entity, ctx } = view;
-  const content = replacement ? panelSections(replacement) : active;
-  if ("loadPanel" in content) return content.loadPanel(entity, ctx);
-  const [sections, heading] = await Promise.all([
-    Promise.all(content.sections.map((section) => loadSection(section, view))),
-    resolveSlot(banner, entity, ctx),
-  ]);
-  return { banner: heading, sections };
+/** Session-only and read-only checks evaluated before collecting any SQL. */
+export const visibleBeforeEntity = <E>(session: AuthSession) => {
+  const readOnly = isReadOnly();
+  return (tab: AdminGatedItem<E>): boolean =>
+    !(readOnly && tab.intent === "write-form") &&
+    tab.visibleWhen?.(session) !== false;
 };
 
 /** A tab that can join the record read must pass the same gate as its link. */
 export const visibleTab = <E>(entity: E, session: AuthSession) => {
-  const readOnly = isReadOnly();
+  const preVisible = visibleBeforeEntity<E>(session);
   return (tab: AdminGatedItem<E>): boolean =>
-    !(readOnly && tab.intent === "write-form") &&
-    tab.visible?.(entity, session) !== false;
+    preVisible(tab) && tab.visible?.(entity, session) !== false;
 };
 
 export const defineEntityPage = <E, Id extends EntityId = number>(
@@ -348,47 +377,32 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
     session: AuthSession,
     id: Id,
     requestedTab: string,
-    opts: RenderPageOpts<E> = {},
+    opts: RenderPageOpts<E, Id> = {},
   ): Promise<Response> => {
-    const entity = await def.load(id, session, requestedTab, opts);
-    if (!entity) return notFoundResponse();
-    const base = basePath(id);
-    const tab = resolveTabsOrNull(
-      def.tabs,
-      visibleTab(entity, session),
-      requestedTab,
-      base,
+    const loaded = await loadEntityPage(
+      def,
+      { id, opts, requestedTab, session },
+      {
+        basePath,
+        loadSection,
+        panelSections,
+        resolveSlot,
+        visibleBeforeEntity,
+        visibleTab,
+      },
     );
-    if (!tab) return notFoundResponse();
-    const ctx: PageCtx = {
-      activeTabSlug: tab.active.slug,
-      baseUrl: opts.baseUrl ?? "",
-      query: opts.query ?? new URLSearchParams(),
-      returnUrl: tabPath(base, tab.active.slug),
-      session,
-      tabHref: (slug) => tabPath(base, slug),
-    };
-    const [{ sections, banner }, proseExtra, titleNav] = await Promise.all([
-      loadTab(
-        tab.active,
-        { ctx, entity, recordId: id },
-        def.banner,
-        opts.panel,
-      ),
-      resolveSlot(def.proseExtra, entity, ctx),
-      def.titleNav?.(entity, ctx) ?? null,
-    ]);
+    if (loaded === null) return notFoundResponse();
     return htmlResponse(
       entityPageView({
-        banner,
+        banner: loaded.banner,
         guide: def.guide,
-        proseExtra,
+        proseExtra: loaded.proseExtra,
         route: def.navRoute ?? def.destination,
-        sections,
+        sections: loaded.sections,
         session,
-        tabs: tab.links,
-        title: def.titleOf(entity),
-        titleNav,
+        tabs: loaded.links,
+        title: def.titleOf(loaded.entity),
+        titleNav: loaded.titleNav,
       }),
       opts.status ?? 200,
     );
@@ -419,10 +433,10 @@ export const customSection = <E>(load: SlotLoader<E>): Section<E> => ({
 
 /** The standard write-only Actions tab for an entity whose only action is a
  * type-the-name delete confirmation. */
-export const deleteActionTab = <E>(
+export const deleteActionTab = <E, Id extends EntityId = number>(
   labelKey: string,
   destination: AdminDestinationId,
-): TabDef<E> => ({
+): TabDef<E, Id> => ({
   intent: "write-form",
   labelKey: "entity.tab.actions",
   sections: [

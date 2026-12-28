@@ -1,6 +1,7 @@
 /** Only the owner can delete an unused pool. */
 
-import { poolInUse, stockPoolOverviewData } from "#db/stock/pools.ts";
+import { poolInUse, stockPoolOverviewPart } from "#db/stock/pools.ts";
+import { panelPart } from "#features/admin/entity-pages.ts";
 import { recordPanelPage } from "#features/admin/record-edit-page.ts";
 import {
   defineAdminRoutes,
@@ -25,11 +26,10 @@ import {
 } from "./pools-templates.tsx";
 
 const stockPoolPage = recordPanelPage(stockPoolRecord, StockPoolEditPanel, {
-  overview: async (pool) =>
-    StockPoolOverviewPanel(
-      pool,
-      await stockPoolOverviewData(pool.id, !isReadOnly()),
-    ),
+  overview: panelPart(
+    (id) => stockPoolOverviewPart(id, !isReadOnly()),
+    (overview, pool) => StockPoolOverviewPanel(pool, overview),
+  ),
 });
 
 const pages = recordPages(stockPoolRecord, {

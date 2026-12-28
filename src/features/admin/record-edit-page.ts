@@ -32,23 +32,30 @@ type RecordEditPageConfig<Shape extends NamedShape> = Omit<
   | "deleteLabelKey"
   | "deleteVisible"
   | "destination"
+  | "entityPart"
   | "load"
 > & { deleteLabelKey?: string };
 
 export const recordEditPage = <Shape extends NamedShape>(
   record: AdminRecord<Shape>,
   config: RecordEditPageConfig<Shape>,
-): EditEntityPage<FullRowOf<Shape>> =>
-  defineEditEntityPage({
+): EditEntityPage<FullRowOf<Shape>> => {
+  const { onePart } = record;
+  const source =
+    onePart !== undefined
+      ? { entityPart: (id: number) => onePart(id) }
+      : { load: loadWithSession(record.load) };
+  return defineEditEntityPage({
     deleteLabelKey: deleteLabelKeyOf(record),
     ...(record.deleteBlock === undefined
       ? {}
       : { deleteVisible: (row) => record.deleteBlock?.(row) === null }),
     ...config,
     ...recordPageIds(record),
-    load: loadWithSession(record.load),
+    ...source,
     navRoute: config.navRoute ?? record.list,
   });
+};
 
 /** The standard page of a record whose Edit tab is one panel. The panel
  *  reads the row and the values of a rejected save. */

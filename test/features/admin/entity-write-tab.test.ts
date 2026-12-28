@@ -86,12 +86,9 @@ describe("the tab kinds", () => {
   });
 
   it("takes a visibility rule only when one is given", () => {
-    const gated = panelTab<Widget>(
-      "notes",
-      "entity.tab.activity",
-      load,
-      () => false,
-    );
+    const gated = panelTab<Widget>("notes", "entity.tab.activity", load, {
+      visible: () => false,
+    });
 
     expect(panelTab("notes", "entity.tab.activity", load).visible).toBe(
       undefined,

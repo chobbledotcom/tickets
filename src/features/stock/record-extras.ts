@@ -4,10 +4,10 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
+import { panelPart } from "#features/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
 import {
   bindNoteRoutes,
-  panelsWithNotes,
   recordNoteFeature,
 } from "#features/admin/record-notes.ts";
 import { destinationRoutes } from "#features/admin/route-tables.ts";
@@ -65,23 +65,21 @@ export const stockRecordExtras = <
     ),
   );
 
-  const withNotes = panelsWithNotes(notes.page);
-
   const imagesTab = writeFormTab<Row>(
     "images",
     "entity.tab.images",
-    withNotes(
-      (row) => itemImagesPart(kind, row.id, `${meta.basePath}/${row.id}`),
+    panelPart(
+      (id) => itemImagesPart(kind, id, `${meta.basePath}/${id}`),
       ItemImagesPanel,
     ),
-    () => isStorageEnabled(),
+    { visibleWhen: () => isStorageEnabled() },
   );
 
   const attributesTab = writeFormTab<Row>(
     "attributes",
     "entity.tab.attributes",
-    withNotes(
-      (row) => attributeChoicesPart(kind, row.id),
+    panelPart(
+      (id) => attributeChoicesPart(kind, id),
       ({ options, selected }, row, { session }) =>
         RecordAttributesPanel({
           action: `${meta.basePath}/${row.id}/attributes`,
@@ -92,7 +90,7 @@ export const stockRecordExtras = <
           selectedOptionIds: new Set(selected),
         }),
     ),
-    () => settingsRead.features.attributes,
+    { visibleWhen: () => settingsRead.features.attributes },
   );
 
   const attributesPost = createIdEntityHandler(load)(
@@ -133,11 +131,10 @@ export const stockRecordExtras = <
 
   return {
     pageConfig: {
-      banner: notes.page.banner,
+      bannerPart: notes.page.bannerPart,
       extraTabs: [labelTab, imagesTab, attributesTab],
       proseExtra: notes.page.noteLinkFor((row: Row) => row),
     },
     routes,
-    withNotes,
   };
 };

@@ -55,7 +55,7 @@ import {
 const staffAnd =
   (alsoAllowed: (entity: LoadedListing) => boolean) =>
   (entity: LoadedListing, session: AuthSession): boolean =>
-    staffOnly(entity, session) && alsoAllowed(entity);
+    staffOnly(session) && alsoAllowed(entity);
 
 /** The Actions tab entries. Each destination's declaration gives the action
  * its audience and its address. A route that narrows also hides its link.
@@ -211,8 +211,7 @@ const tabs: (TabDef<LoadedListing> | SharedTab)[] = [
     "stock",
     "entity.tab.stock",
     listingStock,
-    (entity, session) =>
-      staffOnly(entity, session) && settingsRead.features.warehouse,
+    (_entity, session) => staffOnly(session) && settingsRead.features.warehouse,
   ),
   {
     ...sharedPanel(listingQr),
@@ -221,14 +220,14 @@ const tabs: (TabDef<LoadedListing> | SharedTab)[] = [
     slug: "qr",
     // The batch supplies the public page state. Only a live page can issue a QR.
     visible: (entity: LoadedListing | null, session: AuthSession) =>
-      staffOnly(entity, session) &&
+      staffOnly(session) &&
       (entity === null || entity.publicPage === "available"),
   },
   sharedTab(
     "activity",
     "entity.tab.activity",
     listingActivity,
-    staffOnly,
+    (_entity, session) => staffOnly(session),
     "view",
   ),
   {

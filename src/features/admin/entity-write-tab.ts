@@ -6,8 +6,6 @@
  */
 
 import {
-  type BannerPanel,
-  customSection,
   defineEntityPage,
   deleteActionTab,
   type EntityPage,
@@ -18,6 +16,8 @@ import {
   panelSections,
   type SlotLoader,
   type TabDef,
+  type TabGates,
+  type TabPart,
 } from "#features/admin/entity-pages.ts";
 import type { AuthSession } from "#features/auth.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
@@ -56,8 +56,8 @@ type RejectedEditPanelLoader<Entity> = EditPanelLoaderWith<
   [rejected: RejectedEdit]
 >;
 
-type EditWithBanner<Entity> = {
-  withBanner: (rejected?: RejectedEdit) => BannerPanel<Entity>;
+type EditWithPart<Entity> = {
+  part: (rejected?: RejectedEdit) => TabPart<Entity>;
 };
 
 export type EditErrorRenderer<Id = number> = (
@@ -76,7 +76,7 @@ export const editErrorRenderer =
   <Entity>(
     getEntityPage: () => EntityPage<Entity>,
     editSlug: string,
-    edit: RejectedEditPanelLoader<Entity> | EditWithBanner<Entity>,
+    edit: RejectedEditPanelLoader<Entity> | EditWithPart<Entity>,
   ): EditErrorRenderer =>
   (id, session, form, error) => {
     const rejected = { error, form };
@@ -84,7 +84,7 @@ export const editErrorRenderer =
       panel:
         typeof edit === "function"
           ? (entity, ctx) => edit(entity, ctx, rejected)
-          : edit.withBanner(rejected),
+          : edit.part(rejected),
       status: 400,
     });
   };
@@ -93,37 +93,38 @@ type PanelTab = <Entity>(
   slug: string,
   labelKey: string,
   load: PanelContent<Entity>,
-  visible?: (entity: Entity, session: AuthSession) => boolean,
+  gates?: TabGates<Entity>,
 ) => TabDef<Entity>;
 
 const panelTabWithIntent =
   (intent?: "view" | "write-form"): PanelTab =>
-  (slug, labelKey, load, visible) => ({
+  (slug, labelKey, load, gates) => ({
     ...(intent ? { intent } : {}),
     labelKey,
     ...panelSections(load),
     slug,
-    ...(visible ? { visible } : {}),
+    ...(gates?.visible ? { visible: gates.visible } : {}),
+    ...(gates?.visibleWhen ? { visibleWhen: gates.visibleWhen } : {}),
   });
 
 /** A tab with one custom-rendered panel, optionally gated. */
 export const panelTab: PanelTab = panelTabWithIntent();
 
-/** A write-form tab can supply its own banner. */
+/** A write-form tab can supply a batched part. */
 export const writeFormTab: PanelTab = panelTabWithIntent("write-form");
 
 /** A record can open on an Overview before its Edit and Actions tabs. */
-export interface EditEntityPageDef<Entity extends { id: number; name: string }>
-  extends Omit<EntityPageDef<Entity>, "tabs" | "titleOf"> {
-  /** The write route the delete action leads to. */
-  deleteDestination: AdminDestinationId;
-  deleteLabelKey: string;
-  deleteVisible?: (row: Entity, session: AuthSession) => boolean;
-  edit: EditPanelLoader<Entity> | EditWithBanner<Entity>;
-  editSlug?: string;
-  extraTabs?: readonly TabDef<Entity>[];
-  overview?: PanelContent<Entity>;
-}
+export type EditEntityPageDef<Entity extends { id: number; name: string }> =
+  Omit<EntityPageDef<Entity>, "tabs" | "titleOf"> & {
+    /** The write route the delete action leads to. */
+    deleteDestination: AdminDestinationId;
+    deleteLabelKey: string;
+    deleteVisible?: (row: Entity, session: AuthSession) => boolean;
+    edit: EditPanelLoader<Entity> | EditWithPart<Entity>;
+    editSlug?: string;
+    extraTabs?: readonly TabDef<Entity>[];
+    overview?: TabPart<Entity>;
+  };
 
 export const defineEditEntityPage = <
   Entity extends { id: number; name: string },
@@ -136,23 +137,26 @@ export const defineEditEntityPage = <
     deleteVisible,
     edit,
     editSlug = "edit",
+    entityPart: _entityPart,
     extraTabs: configuredExtraTabs,
+    load: _load,
     overview,
     ...page
   } = config;
   const extraTabs: readonly TabDef<Entity>[] = configuredExtraTabs ?? [];
-  const first =
-    typeof overview === "function"
-      ? [customSection(overview)]
-      : overview?.loadPanel;
+  const source =
+    config.entityPart !== undefined
+      ? { entityPart: config.entityPart }
+      : { load: config.load };
   const entityPage = defineEntityPage({
     ...page,
+    ...source,
     tabs: [
-      ...(first ? [overviewTab(first)] : []),
+      ...(overview ? [overviewTab(overview)] : []),
       writeFormTab(
         editSlug,
         "entity.tab.edit",
-        typeof edit === "function" ? edit : edit.withBanner(),
+        typeof edit === "function" ? edit : edit.part(),
       ),
       ...extraTabs,
       {

@@ -7,6 +7,7 @@ import {
   type StockLocation,
   stockLocationCapacityPart,
 } from "#db/stock/locations.ts";
+import { panelPart } from "#features/admin/entity-pages.ts";
 import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
 import { recordPanelPage } from "#features/admin/record-edit-page.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
@@ -39,8 +40,8 @@ const stockLocationPage: EditEntityPage<StockLocation> = recordPanelPage(
   stockLocationEditPanel,
   {
     ...locationExtras.pageConfig,
-    overview: locationExtras.withNotes(
-      (location) => stockLocationCapacityPart(location.id),
+    overview: panelPart(
+      (id) => stockLocationCapacityPart(id),
       (capacity, location) => StockLocationOverview({ capacity, location }),
     ),
   },
