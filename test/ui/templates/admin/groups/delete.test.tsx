@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { adminGroupDeletePage } from "#templates/admin/groups/delete.tsx";
+import { adminGroupDeletePage } from "#features/groups/delete-page.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

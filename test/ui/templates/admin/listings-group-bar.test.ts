@@ -5,7 +5,7 @@
 
 import { assert } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { adminListingsPage } from "#templates/admin/dashboard.tsx";
+import { adminListingsPage } from "#features/dashboard/templates.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

@@ -1,8 +1,8 @@
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
+import type { GroupInput } from "#features/groups/fields.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import type { GroupInput } from "#shared/records/group-fields.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {

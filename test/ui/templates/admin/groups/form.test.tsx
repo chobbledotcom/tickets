@@ -4,7 +4,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   GroupEditPanel,
   type PackageMemberValues,
-} from "#templates/admin/groups/form.tsx";
+} from "#features/groups/form-templates.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { testGroup, testListingWithCount } from "#test-utils/factories.ts";

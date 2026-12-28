@@ -77,6 +77,11 @@ import {
   visibleCategoryGroups,
 } from "#features/categories/catalog-db.ts";
 import {
+  GROUP_FIELDS,
+  type GroupInput,
+  type PackageMemberInput,
+} from "#features/groups/fields.ts";
+import {
   byId,
   fieldById,
   flatMap,
@@ -86,11 +91,6 @@ import {
 } from "#fp";
 import { groupToMapForKeys, loadByUniqueIds } from "#shared/fp-records.ts";
 import { packageMemberError } from "#shared/package-membership.ts";
-import {
-  GROUP_FIELDS,
-  type GroupInput,
-  type PackageMemberInput,
-} from "#shared/records/group-fields.ts";
 import type { SlugWithIndex } from "#shared/slug.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";

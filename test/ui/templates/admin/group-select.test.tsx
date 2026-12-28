@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { ListingGroupSelect } from "#templates/admin/group-select.tsx";
+import { ListingGroupSelect } from "#features/groups/select.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testGroup } from "#test-utils/factories.ts";
 

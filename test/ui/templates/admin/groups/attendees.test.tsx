@@ -1,7 +1,7 @@
 /** Direct tests for the group Attendees tab panel. */
 
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { GroupAttendeesPanel } from "#templates/admin/groups/attendees.tsx";
+import { GroupAttendeesPanel } from "#features/groups/attendees-panel.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { shownLineBookings } from "#test-utils/attendees/pair-bookings.ts";

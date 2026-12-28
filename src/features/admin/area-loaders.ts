@@ -154,7 +154,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["attendees", "detail-rows", "entity-pages", "privacy"],
   ),
   dashboard: area(
-    () => import("#features/admin/dashboard.ts"),
+    () => import("#features/dashboard/admin-routes.ts"),
     [
       "attendees",
       "attributes",
@@ -180,11 +180,11 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["features"],
   ),
   groupActions: area(
-    () => import("#features/admin/group-actions.ts"),
+    () => import("#features/groups/actions.ts"),
     ["group-actions", "groups", "listings-table", "validation"],
   ),
   groups: area(
-    () => import("#features/admin/groups.ts"),
+    () => import("#features/groups/admin-routes.ts"),
     [
       "attendees",
       "capacity",
@@ -263,7 +263,9 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
       "validation",
     ],
   ),
-  markdownPreview: area(() => import("#features/admin/markdown-preview.ts")),
+  markdownPreview: area(
+    () => import("#features/markdown-preview/admin-routes.ts"),
+  ),
   migrate: area(() => import("#features/migrate/admin-routes.ts"), ["migrate"]),
   modifiers: area(
     () => import("#features/modifiers/admin-routes.ts"),

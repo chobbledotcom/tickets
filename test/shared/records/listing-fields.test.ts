@@ -2,8 +2,8 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { GROUP_FIELDS } from "#features/groups/fields.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import {
   LISTING_FIELDS,
   LISTING_LINK_KEYS,

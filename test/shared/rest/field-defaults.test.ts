@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { GROUP_FIELDS } from "#features/groups/fields.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { newRowDefaults } from "#shared/rest/field-defaults.ts";
 import type { FieldSpec } from "#shared/rest/field-specs.ts";

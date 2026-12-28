@@ -32,8 +32,8 @@ import {
   listingOptionsPart,
 } from "#db/listings/catalog.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { withGroupMembersById } from "#features/admin/group-filter.ts";
 import { pageGuardFor } from "#features/auth.ts";
+import { withGroupMembersById } from "#features/groups/filter.ts";
 import { htmlResponse } from "#features/response.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { t } from "#i18n";

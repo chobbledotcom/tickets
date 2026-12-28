@@ -30,6 +30,7 @@ import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
 import type { AttributeScope } from "#features/attributes/target.ts";
 import { CATEGORY_FIELDS } from "#features/categories/fields.ts";
 import type { ExternalLinkKind } from "#features/external-sources/types.ts";
+import { GROUP_FIELDS } from "#features/groups/fields.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import type { InvoiceStatus } from "#features/invoices/status.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#features/logistics/agent-fields.ts";
@@ -49,7 +50,6 @@ import type {
 } from "#features/subscriptions/plan.ts";
 import { decryptImageFilename } from "#shared/images/broken.ts";
 import type { ItemLinkType } from "#shared/item-links/target.ts";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import {
   STOCK_ITEM_FIELDS,

@@ -21,7 +21,6 @@ import {
   csvResponse,
   listingsAndPrivateKey,
 } from "#features/admin/actions.ts";
-import { withGroupMembers } from "#features/admin/group-filter.ts";
 import { generateListingsCsv } from "#features/admin/listings-csv.ts";
 import { returnPathFromQuery } from "#features/admin/login-return.ts";
 import {
@@ -35,6 +34,7 @@ import {
 } from "#features/attributes/filter.ts";
 import { contentPage, formPost, withSession } from "#features/auth.ts";
 import { flashForPage } from "#features/flash-for-page.ts";
+import { withGroupMembers } from "#features/groups/filter.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
 import {
   htmlResponse,
@@ -60,13 +60,10 @@ import {
 import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { adminGlobalActivityLogPage } from "#templates/admin/activity-log.tsx";
-import {
-  adminDashboardPage,
-  adminListingsPage,
-} from "#templates/admin/dashboard.tsx";
 import type { ListingAttributeFilterView } from "#templates/admin/listing-attribute-filters.ts";
 import { adminLoginPage } from "#templates/admin/login.tsx";
 import type { AdminSession, ListingWithCount } from "#types";
+import { adminDashboardPage, adminListingsPage } from "./templates.tsx";
 
 export const loginResponse = async (
   request: Request,

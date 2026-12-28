@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { groupForms } from "#features/groups/form-fields.ts";
 import { getModifierForm } from "#features/modifiers/form.ts";
 import { resetI18nForTest } from "#i18n";
 import type { Field } from "#shared/forms/field.ts";
@@ -9,7 +10,6 @@ import {
   getLogisticsAgentForm,
 } from "#templates/fields/admin.ts";
 import { getListingAggregateFields } from "#templates/fields/aggregate.ts";
-import { groupForms } from "#templates/fields/group.ts";
 import { getListingForm } from "#templates/fields/listing.ts";
 import { getTicketFields } from "#templates/fields/ticket.ts";
 import { getSlugField } from "#templates/fields/validators.ts";

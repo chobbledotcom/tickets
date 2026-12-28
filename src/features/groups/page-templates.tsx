@@ -3,15 +3,15 @@
 
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import { groupRecord } from "#shared/records/groups.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
-import { groupCreateFields } from "#templates/admin/groups/form.tsx";
 import {
   catalogParagraph,
   defineRecordPages,
 } from "#templates/admin/resource-pages.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { AdminSession, Category, Group } from "#types";
+import { groupCreateFields } from "./form-templates.tsx";
+import { groupRecord } from "./record.ts";
 
 const groupLink = (group: Group): JSX.Element => (
   <a href={entityReturnPath(adminPattern("groups"), group.id)}>{group.name}</a>

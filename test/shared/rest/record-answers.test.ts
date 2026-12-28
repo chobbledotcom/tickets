@@ -5,6 +5,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import type { groupRecord } from "#features/groups/record.ts";
 import type { Holiday } from "#features/holidays/db.ts";
 import type { holidayRecord } from "#features/holidays/record.ts";
 import type { imageRecord } from "#features/images/record.ts";
@@ -12,7 +13,6 @@ import type {
   EmailTemplateRow,
   emailTemplateRecord,
 } from "#shared/records/email-templates.ts";
-import type { groupRecord } from "#shared/records/groups.ts";
 import type { listingRecord } from "#shared/records/listings.ts";
 import type {
   Deleted,

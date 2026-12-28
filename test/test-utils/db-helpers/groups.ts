@@ -8,8 +8,8 @@ import {
   loadPackageMemberPricingByGroupIds,
 } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
+import type { GroupInput } from "#features/groups/fields.ts";
 import { requiredMapValue } from "#fp";
-import type { GroupInput } from "#shared/records/group-fields.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { Group, ListingWithCount } from "#types";
 import { createTestListing } from "./listings.ts";

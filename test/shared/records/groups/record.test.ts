@@ -13,8 +13,8 @@ import {
   createExternalSourceLink,
   listExternalSourceLinks,
 } from "#features/external-sources/queries.ts";
+import { groupRecord } from "#features/groups/record.ts";
 import { addPageItem, getItemsForPage } from "#features/site-pages/items-db.ts";
-import { groupRecord } from "#shared/records/groups.ts";
 import { groupInput } from "#test/features/admin/groups/helpers.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { makeImage } from "#test-utils/admin-images.ts";

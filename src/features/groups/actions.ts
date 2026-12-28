@@ -28,9 +28,7 @@ import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
 import { freshSlugs } from "#db/slug-registry.ts";
 import { createVerifiedFormRoute } from "#features/admin/confirmation.ts";
-import { groupFormPost } from "#features/admin/group-form-post.ts";
-import { groupConfirmBase } from "#features/admin/group-listing-forms.ts";
-import { withGroup } from "#features/admin/groups.ts";
+import { remapDuplicatedGroupEdges } from "#features/admin/listings-parents.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { listingAttributeOptions } from "#features/attributes/db.ts";
 import { formPolicyFor, pageGuardFor } from "#features/auth.ts";
@@ -63,13 +61,15 @@ import {
 import { sortListings } from "#shared/sort-listings.ts";
 import { parseParams, singleParam } from "#shared/validation/params.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
+import type { AdminSession, Group, ListingWithCount } from "#types";
 import {
   adminDeactivateGroupPage,
   adminDuplicateGroupPage,
   adminReactivateGroupPage,
-} from "#templates/admin/group-actions.tsx";
-import type { AdminSession, Group, ListingWithCount } from "#types";
-import { remapDuplicatedGroupEdges } from "./listings-parents.ts";
+} from "./action-templates.tsx";
+import { withGroup } from "./admin-routes.ts";
+import { groupFormPost } from "./form-post.ts";
+import { groupConfirmBase } from "./listing-forms.ts";
 
 /** A GET handler for a group action page. The group id is its only param. */
 type GroupActionGet = TypedRouteHandler<`GET /admin/groups/:id/${string}`>;

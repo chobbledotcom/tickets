@@ -8,12 +8,13 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import { generateUniqueGroupSlug, getGroupById } from "#db/groups.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { groupNoteFeature } from "#features/admin/catalog-notes.ts";
+import { withEntityLoader } from "#features/admin/entity-handlers.ts";
 import {
-  handleAddListingsToGroup,
-  handleRemoveListingsGet,
-  handleRemoveListingsPost,
-  handleSetGroupListings,
-} from "#features/admin/group-listing-forms.ts";
+  parsePackageMembers,
+  validatePackageMemberForm,
+} from "#features/admin/package-member-rules.ts";
+import { bindNoteRoutes } from "#features/admin/record-notes.ts";
 import {
   defineAdminRoutes,
   recordRoutes,
@@ -27,26 +28,22 @@ import {
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
-import { GROUP_FIELDS, type GroupInput } from "#shared/records/group-fields.ts";
-import { groupRecord, soldHiddenPackageError } from "#shared/records/groups.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import { parseIdList, pickListError } from "#shared/validation/params.ts";
-import { adminGroupDeletePage } from "#templates/admin/groups/delete.tsx";
+import { adminGroupDeletePage } from "./delete-page.tsx";
+import { GROUP_FIELDS, type GroupInput } from "./fields.ts";
+import { groupForms } from "./form-fields.ts";
 import {
-  adminGroupNewPage,
-  groupPages,
-} from "#templates/admin/groups/pages.tsx";
-import { groupForms } from "#templates/fields/group.ts";
-import { groupNoteFeature } from "./catalog-notes.ts";
-import { withEntityLoader } from "./entity-handlers.ts";
-import { groupPage } from "./group-page.ts";
-import {
-  parsePackageMembers,
-  validatePackageMemberForm,
-} from "./package-member-rules.ts";
-import { bindNoteRoutes } from "./record-notes.ts";
+  handleAddListingsToGroup,
+  handleRemoveListingsGet,
+  handleRemoveListingsPost,
+  handleSetGroupListings,
+} from "./listing-forms.ts";
+import { groupPage } from "./page.ts";
+import { adminGroupNewPage, groupPages } from "./page-templates.tsx";
+import { groupRecord, soldHiddenPackageError } from "./record.ts";
 
 const sharedGroupFields = formInput(GROUP_FIELDS);
 
