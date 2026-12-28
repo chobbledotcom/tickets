@@ -51,7 +51,7 @@ export const loadPackageCatalog = async (order?: CatalogRequest) => {
     pricesByGroup,
   } = await loadCatalogFromScope(
     "packages",
-    details,
+    () => details,
     order?.date === null ? "order" : "displayed",
     date,
   );

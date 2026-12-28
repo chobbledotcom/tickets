@@ -100,6 +100,10 @@ export const withCategoryOrder = (
     );
   });
 
+/** Every category in tree order, ready to join a shared page batch. */
+export const allCategoriesPart = () =>
+  projectPart(categories.allPart(), inCategoryOrder);
+
 /** Every category, in tree order (cached for public reads). */
 export const getAllCategories = async (): Promise<Category[]> =>
   inCategoryOrder(await categories.getAll());

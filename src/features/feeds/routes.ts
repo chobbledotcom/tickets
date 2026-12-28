@@ -60,18 +60,12 @@ const loadFeedData = async () => {
     groups: publicGroups,
     details: holidays,
     listings: open,
-  } = await loadCatalogFromScope(
-    "all",
-    activeHolidaysPart(),
-    "displayed",
-    null,
-    {
-      selectListings: (rows) =>
-        rows.filter(
-          (listing) => !listing.purchaseOnly && !isRegistrationClosed(listing),
-        ),
-    },
-  );
+  } = await loadCatalogFromScope("all", activeHolidaysPart, "displayed", null, {
+    selectListings: (rows) =>
+      rows.filter(
+        (listing) => !listing.purchaseOnly && !isRegistrationClosed(listing),
+      ),
+  });
   const listings = sortListings(open, holidays);
   const candidateGroups = publicGroups.map(({ group, members }) => ({
     group,

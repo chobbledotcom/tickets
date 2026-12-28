@@ -73,7 +73,7 @@ import { sluggedRowCache } from "#db/table-cache.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import {
   type CategoryScope,
-  visibleCategoryGroups,
+  visibleCategoryGroupIds,
 } from "#features/categories/catalog-db.ts";
 import {
   GROUP_FIELDS,
@@ -241,9 +241,7 @@ export const activeGroupMembersPart = (
 
 /** Active members of the category's visible groups, with their group links. */
 export const categoryGroupListingsPart = (scope: CategoryScope) =>
-  activeGroupMembersPart(
-    visibleCategoryGroups(scope).values((link) => link.groupId),
-  );
+  activeGroupMembersPart(visibleCategoryGroupIds(scope));
 
 export const getListingsByGroupIds = (
   groupIds: readonly number[],
