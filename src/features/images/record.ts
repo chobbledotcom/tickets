@@ -49,7 +49,6 @@ import {
 } from "#shared/item-links/target.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { sortByName } from "#shared/name-order.ts";
-import { IMAGE_FIELDS } from "#shared/records/image-fields.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import {
@@ -80,6 +79,7 @@ import {
   nonEmptyString,
 } from "#shared/validation/string.ts";
 import type { Image } from "#types";
+import { IMAGE_FIELDS } from "./fields.ts";
 
 const logImage = logNameActivity("Image");
 

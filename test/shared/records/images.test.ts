@@ -13,7 +13,7 @@ import {
   imageRecord,
   uploadAndCreateImage,
   uploadImageFiles,
-} from "#shared/records/images.ts";
+} from "#features/images/record.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { loggedMessages } from "#test-utils/activity-log.ts";
 import {

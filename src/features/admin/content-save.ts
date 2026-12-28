@@ -8,13 +8,16 @@ import { type TxScope, withTransaction } from "#db/client.ts";
 import type { EntityPage } from "#features/admin/entity-pages.ts";
 import { type RouteTable, recordRoutes } from "#features/admin/route-tables.ts";
 import { SITE_FORM, SITE_MULTIPART } from "#features/auth.ts";
+import {
+  type ImagePanelRecord,
+  imagePanelRoutes,
+} from "#features/images/item-routes.ts";
 import { redirect } from "#features/response.ts";
 import { adminDestination, type RecordAreaId } from "#shared/admin-surface.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import type { RecordSurface } from "#shared/rest/record.ts";
 import { normalizeSlug } from "#shared/slug.ts";
-import { type ImagePanelRecord, imagePanelRoutes } from "./item-images.ts";
 
 type SavedContent = {
   flashMessage: string;

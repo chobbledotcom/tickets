@@ -193,7 +193,10 @@ export const PREFIXES_A_L = {
   // Binary and JSON responses, or pure redirects.
   image: {
     getOnly: true,
-    handler: routeFromModule(() => import("#features/images.ts"), "routeImage"),
+    handler: routeFromModule(
+      () => import("#features/images/proxy.ts"),
+      "routeImage",
+    ),
     settings: [],
   },
   // Inter-instance machine endpoint: reads built_sites + an env key only.

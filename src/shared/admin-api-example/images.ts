@@ -10,7 +10,7 @@ import type {
   CreateImageBodySchema,
   ImageRowSchema,
   UpdateImageBodySchema,
-} from "#shared/admin-api-images.ts";
+} from "#features/images/api-schema.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { crudDocs, type EndpointDoc } from "./endpoint-doc.ts";
 

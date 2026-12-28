@@ -10,6 +10,11 @@ import { attributeChoicesPart } from "#features/attributes/db.ts";
 import { RecordAttributesPanel } from "#features/attributes/templates.tsx";
 import { STAFF_FORM, STAFF_MULTIPART } from "#features/auth.ts";
 import { createIdEntityHandler, type EntityLoader } from "#features/entity.ts";
+import { ItemImagesPanel } from "#features/images/admin-templates.tsx";
+import {
+  imagePanelRoutes,
+  itemImagesPart,
+} from "#features/images/item-routes.ts";
 import { redirect } from "#features/response.ts";
 import { featureRoutes, formGuardAt } from "#features/route-gates.ts";
 import { t } from "#i18n";
@@ -19,10 +24,8 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { parseIdList } from "#shared/validation/params.ts";
-import { ItemImagesPanel } from "#templates/admin/images.tsx";
 import { StockLabelPanel } from "#templates/admin/stock/labels.tsx";
 import { isOwnerRole } from "#types";
-import { imagePanelRoutes, itemImagesPart } from "./item-images.ts";
 import {
   bindNoteRoutes,
   panelsWithNotes,

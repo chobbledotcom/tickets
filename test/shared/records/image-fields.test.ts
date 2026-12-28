@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { IMAGE_FIELDS } from "#features/images/fields.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { IMAGE_FIELDS } from "#shared/records/image-fields.ts";
 import { fieldsToBoxes } from "#templates/fields/record-fields.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 

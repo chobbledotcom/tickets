@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { adminMigrateRebuildPaymentsPage } from "#templates/admin/migrate.tsx";
+import { adminMigrateRebuildPaymentsPage } from "#features/migrate/templates.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

@@ -10,11 +10,6 @@ import { wireItemRefs } from "#shared/admin-api-item-links.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
-import {
-  type ImageWriteInput,
-  imageRecord,
-  uploadImageFiles,
-} from "#shared/records/images.ts";
 import type {
   HydratedRows,
   WriteBody,
@@ -25,7 +20,12 @@ import { recordApi } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { Image, ImageUse } from "#types";
-import { imageUploadFromJson } from "./image-upload.ts";
+import {
+  type ImageWriteInput,
+  imageRecord,
+  uploadImageFiles,
+} from "./record.ts";
+import { imageUploadFromJson } from "./upload.ts";
 
 type ImageEntry = typeof ADMIN_API_RESOURCES.images;
 

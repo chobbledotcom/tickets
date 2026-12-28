@@ -27,6 +27,8 @@ import type { SystemNote } from "#db/notes/types.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type PageCtx, panelWithBanner } from "#features/admin/entity-pages.ts";
 import { categoryGroupLinks } from "#features/categories/db.ts";
+import { ItemImagesPanel } from "#features/images/admin-templates.tsx";
+import { itemImagesPart } from "#features/images/item-routes.ts";
 import { packageShareable } from "#features/public/group-liveness.ts";
 import { buyerSeesMember } from "#features/public/group-members.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -39,10 +41,8 @@ import {
   type PackageMemberValues,
 } from "#templates/admin/groups/form.tsx";
 import { GroupOverviewPanel } from "#templates/admin/groups/overview.tsx";
-import { ItemImagesPanel } from "#templates/admin/images.tsx";
 import { type Group, isOwnerRole, type ListingWithCount } from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
-import { itemImagesPart } from "./item-images.ts";
 import { panelsWithNotes } from "./record-notes.ts";
 
 /** A regular group still has a public page when its members sell out. */

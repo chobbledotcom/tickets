@@ -17,11 +17,11 @@ import { adminPattern } from "#shared/admin-surface.ts";
 
 import { listingOrder } from "#db/listings/order.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { imagePanelRoutes } from "#features/images/item-routes.ts";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { loadSortedListings } from "#shared/sort-listings.ts";
 import { listingNoteFeature } from "./catalog-notes.ts";
-import { imagePanelRoutes } from "./item-images.ts";
 import { listingPage } from "./listing-page.ts";
 import {
   handleAdminListingDuplicateGet,

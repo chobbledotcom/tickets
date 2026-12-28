@@ -210,7 +210,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["entity-pages", "holidays", "validation"],
   ),
   images: area(
-    () => import("#features/admin/images.ts"),
+    () => import("#features/images/admin-routes.ts"),
     ["entity-pages", "features", "images", "validation"],
   ),
   invoices: area(
@@ -264,7 +264,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   markdownPreview: area(() => import("#features/admin/markdown-preview.ts")),
-  migrate: area(() => import("#features/admin/migrate.ts"), ["migrate"]),
+  migrate: area(() => import("#features/migrate/admin-routes.ts"), ["migrate"]),
   modifiers: area(
     () => import("#features/modifiers/admin-routes.ts"),
     [

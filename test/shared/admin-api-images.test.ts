@@ -5,7 +5,7 @@ import {
   CreateImageBodySchema,
   ImageRowSchema,
   UpdateImageBodySchema,
-} from "#shared/admin-api-images.ts";
+} from "#features/images/api-schema.ts";
 import { wireReviewItemTargets } from "#shared/admin-api-item-links.ts";
 
 /** The sentences that a refused input gives, in order. */

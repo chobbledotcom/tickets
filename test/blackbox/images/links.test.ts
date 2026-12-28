@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { ImageRowSchema } from "#shared/admin-api-images.ts";
+import { ImageRowSchema } from "#features/images/api-schema.ts";
 import {
   ItemLinksAnswerSchema,
   type WireItem,

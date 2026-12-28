@@ -1,8 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
-import { nonEmptyString } from "#shared/validation/string.ts";
 import {
   adminImageDeletePage,
   adminImageEditPage,
@@ -11,7 +9,9 @@ import {
   type ImageEditContent,
   ItemImagesPanel,
   imageEditBody,
-} from "#templates/admin/images.tsx";
+} from "#features/images/admin-templates.tsx";
+import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+import { nonEmptyString } from "#shared/validation/string.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

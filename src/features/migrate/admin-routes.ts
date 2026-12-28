@@ -14,6 +14,7 @@ import {
   rebuildLegacyPaymentReferences,
   type StatedPaymentProviders,
 } from "#db/payment-reference-rebuild.ts";
+import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
 import { authResponsePageRoute } from "#features/route-gates.ts";
@@ -23,9 +24,8 @@ import { formHandlerAt } from "#shared/app-forms.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { adminMigrateRebuildPaymentsPage } from "#templates/admin/migrate.tsx";
 import { isPaymentProvider } from "#types";
-import { verifyOrRedirect } from "./confirmation.ts";
+import { adminMigrateRebuildPaymentsPage } from "./templates.tsx";
 
 const REBUILD_PATH = "/admin/migrate/rebuild-payment-references";
 
