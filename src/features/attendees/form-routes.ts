@@ -14,7 +14,9 @@ import {
   removedLineAnswersFor,
 } from "#db/attendees/atomic-update.ts";
 import type { StoredBooking } from "#db/attendees/booking-review.ts";
-import { getAllListings } from "#db/listings/records.ts";
+import { readPage } from "#db/fill-together.ts";
+import { packagePathsPart } from "#db/groups.ts";
+import { allListingsPart, getAllListings } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
@@ -79,6 +81,7 @@ import {
   loadPackagePaths,
   type PackagePath,
   packagesByListingIdFrom,
+  selectRenderListings,
 } from "./page-data.ts";
 import {
   type EditQuestions,
@@ -100,10 +103,11 @@ export const createAttendeeGet = (
   page: DestinationGates["page"],
 ): TypedRouteHandler<"GET /admin/attendees/new"> =>
   page(async (session, request) => {
-    const [renderListings, paths] = await Promise.all([
-      getRenderListings([]),
-      loadPackagePaths(),
-    ]);
+    const { listings, paths } = await readPage({
+      listings: allListingsPart(),
+      paths: packagePathsPart(),
+    });
+    const renderListings = selectRenderListings(listings, []);
     const params = new URL(request.url).searchParams;
     const parsed = buildCreateForm(
       renderListings,

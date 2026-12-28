@@ -18,7 +18,6 @@ import {
   projectPageRows,
   projectPart,
   readPage,
-  readPart,
 } from "#db/fill-together.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import { readOneRow } from "#db/read.ts";
@@ -93,15 +92,6 @@ export const apiKeysForUserPart = (userId: number) =>
       .sortedBy("id")
       .pick("id", "name", "created", "lastUsed"),
   );
-
-/**
- * List all API keys for a user (decrypts names for display).
- */
-export const getApiKeysForUser = (
-  userId: number,
-): Promise<
-  Array<{ id: number; name: string; created: string; lastUsed: string }>
-> => readPart(apiKeysForUserPart(userId));
 
 /** One API key with its display timestamps for a shared page batch, or null. */
 export const apiKeyDisplayPart = (id: number, userId: number) =>

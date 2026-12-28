@@ -23,7 +23,6 @@ import {
   bookedAnswerSaveStatements,
   prepareAttendeeAnswerSave,
 } from "#db/questions/attendee-answers/save.ts";
-import { readRows } from "#db/read.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
@@ -281,17 +280,21 @@ const servicingEventRows = (today?: string) =>
     },
   });
 
-export const getAllServicingEvents = async (
-  privateKey: CryptoKey,
-): Promise<ServicingEventSummary[]> => {
-  const rows = await readRows(servicingEventRows());
-  return servicingEventRowsToSummaries(rows, privateKey);
-};
-
-export const upcomingServicingPart = (privateKey: CryptoKey, today: string) =>
+const servicingSummariesPart = (privateKey: CryptoKey, today?: string) =>
   projectPageRows(servicingEventRows(today), (rows) =>
     servicingEventRowsToSummaries(rows, privateKey),
   );
+
+export const allServicingEventsPart = (privateKey: CryptoKey) =>
+  servicingSummariesPart(privateKey);
+
+export const getAllServicingEvents = (
+  privateKey: CryptoKey,
+): Promise<ServicingEventSummary[]> =>
+  readPart(allServicingEventsPart(privateKey));
+
+export const upcomingServicingPart = (privateKey: CryptoKey, today: string) =>
+  servicingSummariesPart(privateKey, today);
 
 const serviceDateUpdate = (
   id: number,

@@ -6,6 +6,8 @@
 
 import { unwrapSessionDataKey } from "#crypto/keys.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
+import { readPart } from "#db/fill-together.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { t } from "#i18n";
 import {
   fieldsTooLongErrorOrNull,
@@ -27,7 +29,6 @@ import {
   createApiKey,
   deleteApiKey,
   findApiKeyForUser,
-  getApiKeysForUser,
 } from "./db.ts";
 
 /** One API key as the page lists it. The secret is present only on a create
@@ -80,10 +81,10 @@ const createApiKeyCommand = async (
         dataKey,
         generateSecureToken,
       );
-      const row = (await getApiKeysForUser(session.userId)).find(
-        (key) => key.id === created.id,
+      const row = await runWithPrimaryReads(() =>
+        readPart(apiKeyDisplayPart(created.id, session.userId)),
       );
-      if (row === undefined) {
+      if (row === null) {
         throw new Error(`API key ${created.id} was created but not read back`);
       }
       return { kind: "written", row: { ...row, secret: created.apiKey } };

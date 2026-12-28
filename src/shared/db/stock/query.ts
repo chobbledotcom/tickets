@@ -325,29 +325,6 @@ type StockReads<Item> = {
   readonly includeSummary?: boolean;
 };
 
-const loadAttributeState = async (
-  candidateIds: number[],
-  filters: StockItemFilterState,
-  needListMeta: boolean,
-) => {
-  if (
-    !settingsRead.features.attributes ||
-    (!needListMeta && filters.attributes.size === 0)
-  ) {
-    return {
-      attributeCatalog: [] as AttributeFilterGroup[],
-      attributesByItem: new Map(),
-    };
-  }
-  const { attributeCatalog, attributesByItem } = await readPage({
-    attributeCatalog: needListMeta
-      ? selectableAttributesPart("stock_item")
-      : pageRows<AttributeFilterGroup>(null),
-    attributesByItem: selectedAttributesPart("stock_item", candidateIds),
-  });
-  return { attributeCatalog, attributesByItem };
-};
-
 /** Load and filter stock items using SQL pushdown plus pure predicates, and
  *  return the filtered rows together with their calculated summary. */
 export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
@@ -358,9 +335,14 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
   const needSummary = options.includeSummary ?? true;
   const needLinks = needListMeta || options.includeKitReadiness || needSummary;
   const needAccessories = needListMeta || options.includeKitReadiness;
+  const needAttributes =
+    settingsRead.features.attributes &&
+    (needListMeta || filters.attributes.size > 0);
   const today = todayDateInTz(settingsRead.timezone);
   const { ids, items: matchingItems } = matchingStockItems(filters, today);
   const {
+    attributeCatalog,
+    attributesByItem,
     holds,
     kitAccessories,
     kitLinks,
@@ -370,6 +352,20 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
     optionIdsByItem,
     sqlItems,
   } = await readPage({
+    attributeCatalog: whenPart(
+      needAttributes && needListMeta,
+      () => selectableAttributesPart("stock_item"),
+      [] as AttributeFilterGroup[],
+    ),
+    attributesByItem: whenPart(
+      needAttributes,
+      () =>
+        selectedAttributesPart(
+          "stock_item",
+          ids ?? allIdsQuery(tables.stock_items),
+        ),
+      new Map(),
+    ),
     holds: pageRows(
       options.includeKitReadiness && ids !== undefined
         ? kitHoldsQuery(today, ids)
@@ -422,11 +418,6 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
     locationIds,
   });
   const candidateIds = candidates.map((item) => item.id);
-  const { attributeCatalog, attributesByItem } = await loadAttributeState(
-    candidateIds,
-    filters,
-    needListMeta,
-  );
   // Each attribute bar offers options that lead to a row under every other
   // active filter, while keeping any selected attribute clearable.
   const attributeFilters = facetedAttributeFilterGroups(

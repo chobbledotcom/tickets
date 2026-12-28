@@ -24,6 +24,7 @@ import { from } from "#db/select/query.ts";
 import type { Node, Where } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import type { CatalogSourceListing } from "#shared/external-order.ts";
 import {
   type ResolvableListing,
@@ -198,11 +199,15 @@ const catalogVisible = (hiddenDefault: boolean | undefined): Expr<boolean> => {
   return hiddenDefault ? and(shown, not(inheriting)) : or(inheriting, shown);
 };
 
-/** A required child needs its own sale option to get a public link. */
-const standaloneListings = () =>
+const publicListings = () =>
   from(tables.listings).where(() => [
     equal(LISTING_ROW.active, literal(1)),
     catalogVisible(settingsRead.listingDefaults.hidden),
+  ]);
+
+/** A required child needs its own sale option to get a public link. */
+const standaloneListings = () =>
+  publicListings().where(() => [
     or(
       equal(LISTING_ROW.bookableAlone, literal(1)),
       notInQuery(
@@ -211,6 +216,19 @@ const standaloneListings = () =>
       ),
     ),
   ]);
+
+/** Count active, visible listings, respecting the default hidden setting. */
+export const countPublicListings = async (): Promise<number> => {
+  const [row] = await readPart(
+    pageRows(
+      typedSql<RowsStatement<{ n: number }>>(
+        sql`SELECT COUNT(*) AS n FROM (${publicListings().values((listing) => listing.id)})`,
+      ),
+      listingReadsNeedPrimary,
+    ),
+  );
+  return Number(row?.n ?? 0);
+};
 
 export const sitemapListingsPart = () =>
   pageRows(

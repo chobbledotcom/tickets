@@ -4,6 +4,7 @@
  */
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
+import { readPage } from "#db/fill-together.ts";
 import { imageUrlsFor } from "#db/image-urls.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
@@ -14,7 +15,7 @@ import { isRegistrationClosed } from "#features/format.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
 import {
   filterByMatchingAssignments,
-  getLogisticsAssignmentsForAttendees,
+  logisticsAssignmentsForAttendeesPart,
 } from "#features/logistics/db.ts";
 import { getNewsPostSummaries } from "#features/news/db.ts";
 import { loadCatalogFromScope } from "#features/public/group-liveness.ts";
@@ -24,7 +25,7 @@ import {
   rssResponse,
 } from "#features/response.ts";
 import { createRouter, defineRoutes } from "#features/router.ts";
-import { identity, mapById } from "#fp";
+import { identity, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
@@ -136,15 +137,20 @@ const assignmentIncludesUser = (
   userId: number,
 ): boolean => [assignment.startAgentId, assignment.endAgentId].includes(userId);
 
-const filterCalendarFeedAttendees = async (
-  attendees: Attendee[],
+const filterCalendarFeedAttendees = async <
+  Row extends { id: number; listing_id: number },
+>(
+  attendees: Row[],
   session: { adminLevel: string; userId: number },
-): Promise<Attendee[]> => {
-  if (session.adminLevel !== "agent") return attendees;
-  const [assignments, agentIds] = await Promise.all([
-    getLogisticsAssignmentsForAttendees(attendees.map((a) => a.id)),
-    userAgents.getIds(session.userId),
-  ]);
+): Promise<Row[]> => {
+  if (session.adminLevel !== "agent" || attendees.length === 0)
+    return attendees;
+  const { agentIds, assignments } = await readPage({
+    agentIds: userAgents.idsPart(session.userId),
+    assignments: logisticsAssignmentsForAttendeesPart(
+      attendees.map((a) => a.id),
+    ),
+  });
   return filterByMatchingAssignments(
     attendees,
     (a) => a.listing_id,
@@ -163,25 +169,27 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
     { allowApiKey: true, body: "json", roles: ["owner", "manager", "agent"] },
     async (session) => {
       const privateKey = await requireRequestPrivateKey();
-      const listings = await getAllListings();
-      const listingById = mapById(identity<ListingWithCount>)(listings);
+      const datedListings = (await getAllListings()).filter((listing) =>
+        Boolean(listing.date),
+      );
+      const listingById = mapById(identity<ListingWithCount>)(datedListings);
       const rawAttendees = await getAttendeesByListingIds(
-        listings.map((l) => l.id),
+        datedListings.map((l) => l.id),
         // Operational ICS feed: exclude no-quantity sentinel lines.
         true,
       );
-      const attendees = await filterCalendarFeedAttendees(
-        await decryptAttendees(rawAttendees, privateKey),
-        session,
-      );
+      const filtered = await filterCalendarFeedAttendees(rawAttendees, session);
+      const attendees = await decryptAttendees(filtered, privateKey);
       const domain = getEffectiveDomain();
       const dtstamp = nowIso();
-      const events = attendees.flatMap((attendee) => {
-        const listing = listingById.get(attendee.listing_id);
-        return listing?.date
-          ? [buildVEvent({ attendee, domain, dtstamp, listing })]
-          : [];
-      });
+      const events = attendees.map((attendee) =>
+        buildVEvent({
+          attendee,
+          domain,
+          dtstamp,
+          listing: requiredMapValue(listingById, attendee.listing_id),
+        }),
+      );
       return icsResponse(
         buildIcsCalendar(
           settingsRead.websiteTitle || t("terms.listings"),

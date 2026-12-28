@@ -8,7 +8,7 @@
 
 import { dateToRange, overlapping } from "#db/capacity.ts";
 import { executeBatch } from "#db/client.ts";
-import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
+import { pageRows, projectPageRows } from "#db/fill-together.ts";
 import {
   among,
   and,
@@ -134,7 +134,7 @@ export const logisticsAssignmentsPart = (attendeeId: number) =>
       ),
   );
 
-const assignmentsPart = (ids: SelectedIds) => {
+export const logisticsAssignmentsForAttendeesPart = (ids: SelectedIds) => {
   const lines = from(tables.listing_attendees).where((line) =>
     idAmong(line.attendeeId, ids),
   );
@@ -152,11 +152,6 @@ const assignmentsPart = (ids: SelectedIds) => {
   );
 };
 
-export const getLogisticsAssignmentsForAttendees = (
-  attendeeIds: number[],
-): Promise<BookingLogisticsAssignment[]> =>
-  readPart(assignmentsPart(attendeeIds));
-
 /** The date selects people, not legs. An assignment belongs to the whole
  * customer and listing pair, even across several dates or package paths. */
 export const calendarAssignmentsPart = (date: string, fixedIds: number[]) => {
@@ -171,7 +166,9 @@ export const calendarAssignmentsPart = (date: string, fixedIds: number[]) => {
         and(equal(line.listing.listingType, literal("daily")), ...onDay(line)),
       ),
     ]);
-  return assignmentsPart(bookings.values((line) => line.attendeeId));
+  return logisticsAssignmentsForAttendeesPart(
+    bookings.values((line) => line.attendeeId),
+  );
 };
 
 /** Clear every booking reference to an agent (used before deleting it). */

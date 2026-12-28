@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import {
-  getApiKeysForUser,
+  apiKeysForUserPart,
   touchApiKeyLastUsed,
 } from "#features/api-keys/db.ts";
 import { handleRequest } from "#routes";
@@ -23,6 +23,7 @@ import {
 } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { createSessionWithoutKey } from "#test-utils/role-sessions.ts";
 import {
@@ -214,7 +215,7 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
           "SQLITE_CONSTRAINT: feature enable failed",
           false,
         );
-        expect(await getApiKeysForUser(1)).toEqual([]);
+        expect(await readTestPart(apiKeysForUserPart(1))).toEqual([]);
         expect(await storedFeatureEnabled("apiKeys")).toBe(false);
       });
     });

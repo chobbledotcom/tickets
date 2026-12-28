@@ -216,9 +216,7 @@ export const buyerVisits = async (
       usable(phone) ? hashPhone(phone) : null,
     ].filter((hash): hash is Promise<string> => hash !== null),
   );
-  if (hashes.length === 0) return 0;
-  const counts = await Promise.all(hashes.map(getVisits));
-  return Math.max(0, ...counts);
+  return getVisits(hashes);
 };
 
 export type ResolveOptions = {

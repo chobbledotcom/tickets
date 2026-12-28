@@ -103,10 +103,10 @@ export const loadAttendeeForEdit = async (
 /** Listings to render rows for: every active listing, plus any inactive listing
  * the attendee already books. The existing inactive registration then still
  * shows its quantity and can be edited. Active first, then inactive-booked. */
-export const getRenderListings = async (
+export const selectRenderListings = (
+  all: ListingWithCount[],
   existing: ExistingLine[],
-): Promise<ListingWithCount[]> => {
-  const all = await getAllListings();
+): ListingWithCount[] => {
   const active = filter((l: ListingWithCount) => l.active)(all);
   const bookedIds = new Set(existingListingIds(existing));
   const inactiveBooked = filter(
@@ -114,6 +114,11 @@ export const getRenderListings = async (
   )(all);
   return [...active, ...inactiveBooked];
 };
+
+export const getRenderListings = async (
+  existing: ExistingLine[],
+): Promise<ListingWithCount[]> =>
+  selectRenderListings(await getAllListings(), existing);
 
 /** One package path an editor line can book through. The path names the
  * package, the member listings it books, and each member's per-unit price

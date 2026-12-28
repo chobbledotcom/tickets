@@ -10,7 +10,7 @@ import {
   readWhenPresent,
 } from "#db/fill-together.ts";
 import { getListingWithAttendeeRaw } from "#db/listings/attendees.ts";
-import { requireListingWithCount } from "#db/listings/records.ts";
+import { requireListingsWithCountsByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
@@ -28,7 +28,7 @@ import {
   pageGuardAt,
 } from "#features/route-gates.ts";
 import { getSearchParam } from "#features/url.ts";
-import { requiredMapValue } from "#fp";
+import { byId, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import type { PaymentRecoveryAction } from "#payment/admit-move.ts";
 import { createAuthedHandler } from "#shared/app-forms.ts";
@@ -94,13 +94,17 @@ export const emailPendingForAdminLines = (
 export const attendeeListingEntries = async (
   rows: Attendee[],
   pk: CryptoKey,
-): Promise<AttendeeWithListing[]> =>
-  Promise.all(
-    rows.map(async (row) => ({
-      attendee: await decryptAttendeeFields(row, pk),
-      listing: await requireListingWithCount(row.listing_id),
-    })),
-  );
+): Promise<AttendeeWithListing[]> => {
+  const [attendees, listings] = await Promise.all([
+    Promise.all(rows.map((row) => decryptAttendeeFields(row, pk))),
+    requireListingsWithCountsByIds(unique(rows.map((row) => row.listing_id))),
+  ]);
+  const listingsById = byId(listings);
+  return attendees.map((attendee) => ({
+    attendee,
+    listing: requiredMapValue(listingsById, attendee.listing_id),
+  }));
+};
 
 /** Loads one person's booking on one listing, or null when they hold none. */
 type ListingAttendeeLoader = (
@@ -155,7 +159,7 @@ export type AttendeeWithBooking = AttendeeActionData & {
 
 type ActionPart<Data> = (id: number) => PagePart<Data | null>;
 
-const customerPart: ActionPart<AttendeeActionData> = (id) =>
+export const customerPart: ActionPart<AttendeeActionData> = (id) =>
   projectPart(rawAttendeePart(id), async (row) => {
     if (!row) return null;
     const attendee = await decryptAttendeeFields(

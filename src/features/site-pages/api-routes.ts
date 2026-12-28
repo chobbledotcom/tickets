@@ -37,7 +37,7 @@ import {
   fixedPageRouteTable,
 } from "./api-schema.ts";
 import { pageParentMapFromEdges } from "./core.ts";
-import { allPageItemsPart } from "./items-db.ts";
+import { allPageItemsPart, pageParentEdgePart } from "./items-db.ts";
 import { sitePageRecord } from "./record.ts";
 
 const ENTRY = ADMIN_API_RESOURCES["site-pages"];
@@ -160,7 +160,7 @@ export const apiHandlers = recordApi(
     hydrate: {
       extras: hydrateParents,
       listPart: allPageItemsPart,
-      part: allPageItemsPart,
+      part: pageParentEdgePart,
     },
     sideEffect: {
       persist: async (tx, _id, parentChange: ParentChange | null) => {
