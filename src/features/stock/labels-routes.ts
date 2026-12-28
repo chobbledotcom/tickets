@@ -14,7 +14,7 @@ import {
   STOCK_LABEL_PRESETS,
   type StockLabelPage,
 } from "#shared/stock/labels-and-scans.ts";
-import { stockLabelSheetPage } from "#templates/admin/stock/labels.tsx";
+import { stockLabelSheetPage } from "./labels-templates.tsx";
 
 /** The sheet that a refused request shows: no label, and the message. */
 const EMPTY_SHEET: StockLabelPage = {

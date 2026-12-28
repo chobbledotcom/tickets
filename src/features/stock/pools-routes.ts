@@ -10,19 +10,19 @@ import {
 import { featureRoutes } from "#features/route-gates.ts";
 import { t } from "#i18n";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import { stockPoolRecord } from "#shared/records/stock-pools.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { pageRenders } from "#templates/admin/resource-pages.tsx";
+import { poolListingForms } from "./link-actions.ts";
+import { stockPoolRecord } from "./pools-record.ts";
 import {
   getStockPoolForm,
   getStockPoolPages,
   StockPoolEditPanel,
   StockPoolOverviewPanel,
   stockPoolDeletePage,
-} from "#templates/admin/stock/pools.tsx";
-import { poolListingForms } from "./stock-link-actions.ts";
+} from "./pools-templates.tsx";
 
 const stockPoolPage = recordPanelPage(stockPoolRecord, StockPoolEditPanel, {
   overview: async (pool) =>

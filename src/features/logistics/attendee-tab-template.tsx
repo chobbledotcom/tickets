@@ -8,11 +8,11 @@
  * JavaScript the form still edits and saves everything.
  */
 
+import { CustomerReservations } from "#features/stock/customer-reservations.tsx";
 import { t } from "#i18n";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { TitledSection } from "#templates/admin/entity-pages.tsx";
-import { CustomerReservations } from "#templates/admin/stock/customer-reservations.tsx";
 import { SaveActions } from "#templates/components/actions.tsx";
 import { AddressFieldWithLookup } from "#templates/components/address-field.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";

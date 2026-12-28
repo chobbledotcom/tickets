@@ -8,7 +8,6 @@ import { tables } from "#db/select/tables.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { inspectWarehouseRecord } from "#db/stock/scanner-inspect.ts";
 import { moveStockItem } from "#db/stock/scanner-ops.ts";
-import { stockRowBodyRoute } from "#features/admin/api-stock-links.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { withAuth } from "#features/auth.ts";
 import { jsonResponse } from "#features/response.ts";
@@ -16,18 +15,10 @@ import type { RouteHandlerFn } from "#features/router.ts";
 import { t } from "#i18n";
 import { adminApiIdParam } from "#shared/admin-api-resources.ts";
 import {
-  StockItemMoveResponseSchema,
-  WarehouseInspectResponseSchema,
-} from "#shared/admin-api-stock.ts";
-import {
   oneOfRule,
   readApiParams,
   requiredSingle,
 } from "#shared/param-faults.ts";
-import {
-  stockItemRecord,
-  stockItemRefusals,
-} from "#shared/records/stock-items.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy, recordWireRow } from "#shared/rest/record-api.ts";
 import { refusalVerdict } from "#shared/rest/record-command.ts";
@@ -44,6 +35,12 @@ import {
 } from "#shared/stock/wire.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { type AdminSession, isStaffRole } from "#types";
+import { stockRowBodyRoute } from "./api-links.ts";
+import {
+  StockItemMoveResponseSchema,
+  WarehouseInspectResponseSchema,
+} from "./api-schema.ts";
+import { stockItemRecord, stockItemRefusals } from "./items-record.ts";
 
 export const STOCK_PRIVATE_KEYS = {
   stock_item: ["scan_token_index", "sku_index"],

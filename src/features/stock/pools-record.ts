@@ -10,7 +10,6 @@ import {
   stockPoolWrites,
 } from "#db/stock/pools.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { stockRefusals } from "#shared/records/stock-refusals.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
 import { refusalVerdict, resultWrites } from "#shared/rest/record-command.ts";
@@ -22,6 +21,7 @@ import {
 } from "#shared/stock/pools.ts";
 import { STOCK_POOL_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { stockRefusals } from "./refusals.ts";
 
 const refusals = stockRefusals("stock.pool.error", STOCK_POOL_FAILURE_STATUS);
 export const stockPoolListingRefusals = stockRefusals<StockPoolListingFailure>(

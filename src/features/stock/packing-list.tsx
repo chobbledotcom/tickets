@@ -8,12 +8,6 @@ import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { NeededItem, NeededPool } from "#shared/stock/kit-counts.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import {
-  bulkHandoverActions,
-  reservationActions,
-} from "#templates/admin/stock/booking-actions.tsx";
-import type { AvailabilityResults } from "#templates/admin/stock/booking-choices.tsx";
-import { stockCountColumn } from "#templates/admin/stock/shared.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { renderStackedTable } from "#templates/components/table.tsx";
 import {
@@ -21,6 +15,9 @@ import {
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
+import { bulkHandoverActions, reservationActions } from "./booking-actions.tsx";
+import type { AvailabilityResults } from "./booking-choices.tsx";
+import { stockCountColumn } from "./shared-templates.tsx";
 
 type Choice = AvailabilityResults["items"][number];
 type Claim = BookingStock["reservations"][number];

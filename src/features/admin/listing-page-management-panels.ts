@@ -12,6 +12,7 @@ import type { AssignPageContext } from "#features/admin/listings-switch.ts";
 import { attributeChoicesPart } from "#features/attributes/db.ts";
 import { ListingAttributesPanel } from "#features/attributes/templates.tsx";
 import { ListingQuestionsPanel } from "#features/questions/admin-templates.tsx";
+import { ListingStockPanel } from "#features/stock/item-listings.tsx";
 import { imageChoicesOf } from "#shared/images/picker.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
@@ -19,7 +20,6 @@ import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
 import { ListingQrPanel } from "#templates/admin/listing-qr.tsx";
 import { ListingEditPanel } from "#templates/admin/listings/edit-panel.tsx";
 import { ListingImagesPanel } from "#templates/admin/listings/listing-images.tsx";
-import { ListingStockPanel } from "#templates/admin/stock/item-listings.tsx";
 import type { ListingWithCount } from "#types";
 import type {
   ListingPanel,

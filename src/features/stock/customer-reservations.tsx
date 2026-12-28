@@ -3,10 +3,10 @@ import { t } from "#i18n";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { bookingDateLabelOrNull } from "#templates/admin/attendee-detail.tsx";
-import { reservedItemColumns } from "#templates/admin/stock/booking-columns.ts";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { renderStackedTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import { reservedItemColumns } from "./booking-columns.ts";
 
 export const bookingLink = (
   row: Pick<CustomerReservation, "bookingId" | "listingName">,

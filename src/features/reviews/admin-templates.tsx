@@ -1,6 +1,7 @@
 /** Admin reviews list, add, edit, and delete pages. The shared record pages
  *  render the shell. This file owns only the review columns and edit form. */
 
+import { sitePageTextForm, sitePageToggle } from "#features/site/templates.tsx";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
@@ -14,7 +15,6 @@ import {
   deleteLinkColumn,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
-import { sitePageTextForm, sitePageToggle } from "#templates/admin/site.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { FormSections } from "#templates/components/aggregate-sections.tsx";
 import {

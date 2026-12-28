@@ -3,12 +3,12 @@
  * printable label generation, and warehouse settings.
  */
 
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   stockHoldApi,
   stockItemApi,
   stockPoolApi,
-} from "#shared/admin-api-stock.ts";
+} from "#features/stock/api-schema.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { generateQrSvg } from "#shared/qr.ts";
 import {
   DEFAULT_LABEL_PRESET,

@@ -16,6 +16,8 @@ import { EMPTY_STOCK_FILTERS, stockFilterHref } from "#shared/stock/filters.ts";
 import type { PoolSupplyCounts } from "#shared/stock/pools.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
+import { Panel } from "#templates/components/dashboard.tsx";
+import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import {
   detachLinkColumn,
   formatStockItemChoice,
@@ -25,10 +27,8 @@ import {
   type StockItemChoice,
   stockLinkTable,
   stockMemberColumns,
-} from "#templates/admin/stock/link-section.tsx";
-import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
-import { Panel } from "#templates/components/dashboard.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+} from "./link-section.tsx";
+import { StockSummaryBanner } from "./metrics.tsx";
 
 export const poolSupplyLabels = [
   ["stock.pool.usable", (row: PoolSupplyCounts) => row.usableCount],

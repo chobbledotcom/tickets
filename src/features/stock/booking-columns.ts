@@ -2,11 +2,11 @@
 import type { BookingStock } from "#db/stock/booking-stock.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
-import type { StockItemChoice } from "#templates/admin/stock/link-section.tsx";
 import {
   quantityColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
+import type { StockItemChoice } from "./link-section.tsx";
 
 type ReservedItem = Pick<
   BookingStock["reservations"][number],

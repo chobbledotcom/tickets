@@ -20,6 +20,8 @@ import {
   queryFilteredStockItems,
 } from "#db/stock/query.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
+import { submittedValueProps } from "#features/admin/entity-write-tab.ts";
+import { recordEditPage } from "#features/admin/record-edit-page.ts";
 import {
   defineAdminRoutes,
   destinationRoutes,
@@ -43,13 +45,6 @@ import { adminPath } from "#shared/admin-surface.ts";
 import { maxLengthMessage } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import {
-  stockHoldFailureDetails,
-  stockHoldRefusals,
-  stockItemAccessoryRefusals,
-  stockItemRecord,
-  stockItemStatus,
-} from "#shared/records/stock-items.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { readAttachAccessoryForm } from "#shared/stock/accessories.ts";
 import { CreateStockHoldBodySchema } from "#shared/stock/hold-wire.ts";
@@ -57,7 +52,15 @@ import { holdState, type StockHoldFailure } from "#shared/stock/holds.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
-import { stockHoldReview } from "#templates/admin/stock/holds.tsx";
+import { revisionForm, singleFields } from "./form-input.ts";
+import { stockHoldReview } from "./holds.tsx";
+import {
+  stockHoldFailureDetails,
+  stockHoldRefusals,
+  stockItemAccessoryRefusals,
+  stockItemRecord,
+  stockItemStatus,
+} from "./items-record.ts";
 import {
   getStockItemForm,
   StockItemEditPanel,
@@ -67,13 +70,10 @@ import {
   stockItemDeletePage,
   stockItemListPage,
   stockItemNewPage,
-} from "#templates/admin/stock/items.tsx";
-import { submittedValueProps } from "./entity-write-tab.ts";
-import { recordEditPage } from "./record-edit-page.ts";
-import { revisionForm, singleFields } from "./stock-form-input.ts";
-import { itemListingForms, stockLinkHandlers } from "./stock-link-actions.ts";
-import { stockRecordExtras } from "./stock-record-extras.ts";
-import { stockRecordRoutes } from "./stock-status.ts";
+} from "./items-templates.tsx";
+import { itemListingForms, stockLinkHandlers } from "./link-actions.ts";
+import { stockRecordExtras } from "./record-extras.ts";
+import { stockRecordRoutes } from "./status.ts";
 
 const itemExtras = stockRecordExtras("stock_item", stockItemRecord.load);
 

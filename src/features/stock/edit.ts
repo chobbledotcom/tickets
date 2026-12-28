@@ -10,14 +10,6 @@ import {
   refuseTheWriteOn,
   TransactionValidationError,
 } from "#db/transaction-error.ts";
-import {
-  stockItemRecord,
-  stockItemStatus,
-} from "#shared/records/stock-items.ts";
-import {
-  stockLocationRecord,
-  stockLocationStatus,
-} from "#shared/records/stock-locations.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import {
   bodyMappers,
@@ -29,6 +21,11 @@ import { logNameActivity } from "#shared/rest/record.ts";
 import { type RefusalWords, writeLogged } from "#shared/rest/record-command.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { stockItemRecord, stockItemStatus } from "./items-record.ts";
+import {
+  stockLocationRecord,
+  stockLocationStatus,
+} from "./locations-record.ts";
 
 const ATTRIBUTES_FEATURE_REFUSAL =
   "attribute_option_ids needs attributes turned on";

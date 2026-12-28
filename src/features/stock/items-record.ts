@@ -11,11 +11,6 @@ import {
 } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { formatDateLabel } from "#shared/date-labels.ts";
-import {
-  stockRecordSpec,
-  stockRefusals,
-  stockStatus,
-} from "#shared/records/stock-refusals.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
@@ -35,6 +30,7 @@ import {
   STOCK_ITEM_FAILURE_STATUS,
   type StockItemFailure,
 } from "#shared/stock/items.ts";
+import { stockRecordSpec, stockRefusals, stockStatus } from "./refusals.ts";
 
 /** The answers of an item command that writes nothing. The save, the status
  *  command, and the delete all read them. */

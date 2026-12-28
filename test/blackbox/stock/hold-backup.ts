@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type * as v from "valibot";
 import { sql } from "#db/sql.ts";
-import { stockHoldApi } from "#shared/admin-api-stock.ts";
+import { stockHoldApi } from "#features/stock/api-schema.ts";
 import { firstOf } from "#shared/required-value.ts";
 import type { StockHoldRowSchema } from "#shared/stock/hold-wire.ts";
 import { unzipSync } from "#shared/zip.ts";

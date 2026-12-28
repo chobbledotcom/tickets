@@ -4,6 +4,9 @@ import type { StockItemKitMember } from "#db/stock/accessories.ts";
 import type { StockItemOverview } from "#db/stock/item-overview.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
+import { Panel } from "#templates/components/dashboard.tsx";
+import { renderStackedTable } from "#templates/components/table.tsx";
+import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import {
   detachLinkColumn,
   formatStockItemChoice,
@@ -11,10 +14,7 @@ import {
   type LinkSectionLabels,
   stockLinkTable,
   stockMemberColumns,
-} from "#templates/admin/stock/link-section.tsx";
-import { Panel } from "#templates/components/dashboard.tsx";
-import { renderStackedTable } from "#templates/components/table.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+} from "./link-section.tsx";
 
 const yesNoText = (flag: boolean): string =>
   flag ? t("common.yes") : t("common.no");

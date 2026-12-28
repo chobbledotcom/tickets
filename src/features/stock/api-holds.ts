@@ -2,12 +2,7 @@ import { tables } from "#db/select/tables.ts";
 import { createStockHold, releaseStockHold } from "#db/stock/holds.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { jsonResponse } from "#features/response.ts";
-import { stockHoldApi } from "#shared/admin-api-stock.ts";
 import { camelCaseKeys } from "#shared/column-names.ts";
-import {
-  stockHoldFailureDetails,
-  stockHoldRefusals,
-} from "#shared/records/stock-items.ts";
 import {
   answerParsed,
   apiBodyRoute,
@@ -20,7 +15,9 @@ import {
 } from "#shared/rest/resource-feature.ts";
 import type { StockHoldFailure } from "#shared/stock/holds.ts";
 import { serializeWire } from "#shared/stock/wire.ts";
-import { stockRowBodyRoute } from "./api-stock-links.ts";
+import { stockRowBodyRoute } from "./api-links.ts";
+import { stockHoldApi } from "./api-schema.ts";
+import { stockHoldFailureDetails, stockHoldRefusals } from "./items-record.ts";
 
 const policy = recordJsonPolicy("stockItems");
 const wireCreate = serializeWire(stockHoldApi.createResponseSchema);

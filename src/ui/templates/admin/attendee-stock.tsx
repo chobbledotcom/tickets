@@ -1,5 +1,18 @@
 // effects: pure
 import type { BookingStock } from "#db/stock/booking-stock.ts";
+import { reservationForm } from "#features/stock/booking-actions.tsx";
+import {
+  type AvailabilityResults,
+  bookingChoices,
+} from "#features/stock/booking-choices.tsx";
+import { itemColumns } from "#features/stock/booking-columns.ts";
+import { HandoverSummary } from "#features/stock/handover.tsx";
+import { packingList } from "#features/stock/packing-list.tsx";
+import {
+  StockQuantity,
+  stockCountColumn,
+  wordColumn,
+} from "#features/stock/shared-templates.tsx";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
@@ -20,19 +33,6 @@ import {
   stockViewField,
   transferInputs,
 } from "#templates/admin/attendee-transfer.tsx";
-import { reservationForm } from "#templates/admin/stock/booking-actions.tsx";
-import {
-  type AvailabilityResults,
-  bookingChoices,
-} from "#templates/admin/stock/booking-choices.tsx";
-import { itemColumns } from "#templates/admin/stock/booking-columns.ts";
-import { HandoverSummary } from "#templates/admin/stock/handover.tsx";
-import { packingList } from "#templates/admin/stock/packing-list.tsx";
-import {
-  StockQuantity,
-  stockCountColumn,
-  wordColumn,
-} from "#templates/admin/stock/shared.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";

@@ -8,7 +8,6 @@ import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
-import { stockLocationRecord } from "#shared/records/stock-locations.ts";
 import type { LocationCapacity } from "#shared/stock/calculators.ts";
 import { depthOf } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -18,12 +17,16 @@ import {
   guidedFormPages,
   recordLinkColumn,
 } from "#templates/admin/resource-pages.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
+import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import { fieldsForm } from "#templates/fields/record-fields.ts";
+import { stockLocationRecord } from "./locations-record.ts";
 import {
   CAPACITY_METERS,
   CapacityMeter,
   LocationCapacityPanel,
   locationStockHref,
-} from "#templates/admin/stock/metrics.tsx";
+} from "./metrics.tsx";
 import {
   revisionEditPanel,
   StatusPanel,
@@ -31,10 +34,7 @@ import {
   sectionedFields,
   stockDetails,
   wordColumn,
-} from "#templates/admin/stock/shared.tsx";
-import { ActionButton } from "#templates/components/actions.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import { fieldsForm } from "#templates/fields/record-fields.ts";
+} from "./shared-templates.tsx";
 
 export const getStockLocationForm = fieldsForm(STOCK_SYSTEM.fields.location);
 

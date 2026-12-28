@@ -11,7 +11,6 @@ import type { ChoiceOption } from "#shared/choice.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import type { ListingMode } from "#shared/listing-mode.ts";
 import type { PublicListingsMode } from "#shared/public-listings-mode.ts";
-import { siteDataPage } from "#templates/admin/site.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
@@ -19,6 +18,7 @@ import {
   SITE_LISTINGS_CHOICES,
   SITE_PAGE_FORMS,
 } from "#templates/fields/site.ts";
+import { siteDataPage } from "./templates.tsx";
 
 /** State of the public listings options on Site > Listings. */
 export interface SiteListingsState {

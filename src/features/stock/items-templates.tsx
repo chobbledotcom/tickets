@@ -11,7 +11,6 @@ import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
-import { stockItemRecord } from "#shared/records/stock-items.ts";
 import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
 import {
   EMPTY_STOCK_FILTERS,
@@ -36,28 +35,6 @@ import {
   catalogParagraph,
   defineRecordPages,
 } from "#templates/admin/resource-pages.tsx";
-import { StockItemKitPanel } from "#templates/admin/stock/accessories.tsx";
-import {
-  StockFilterBar,
-  type StockFilterBarView,
-} from "#templates/admin/stock/filter-bar.tsx";
-import { StockHoldsPanel } from "#templates/admin/stock/holds.tsx";
-import { StockListingsPanel } from "#templates/admin/stock/item-listings.tsx";
-import { ItemReservationsPanel } from "#templates/admin/stock/item-reservations.tsx";
-import { stockItemSummaryColumns } from "#templates/admin/stock/link-section.tsx";
-import {
-  KitSummaryPanel,
-  StockSummaryBanner,
-} from "#templates/admin/stock/metrics.tsx";
-import {
-  revisionEditPanel,
-  StatusPanel,
-  StockRecordSheet,
-  sectionedFields,
-  sectionOf,
-  stockDetails,
-  wordColumn,
-} from "#templates/admin/stock/shared.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { idOptions } from "#templates/components/select-field.tsx";
@@ -69,6 +46,23 @@ import {
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 import type { AdminSession } from "#types";
+import { StockItemKitPanel } from "./accessories.tsx";
+import { StockFilterBar, type StockFilterBarView } from "./filter-bar.tsx";
+import { StockHoldsPanel } from "./holds.tsx";
+import { StockListingsPanel } from "./item-listings.tsx";
+import { ItemReservationsPanel } from "./item-reservations.tsx";
+import { stockItemRecord } from "./items-record.ts";
+import { stockItemSummaryColumns } from "./link-section.tsx";
+import { KitSummaryPanel, StockSummaryBanner } from "./metrics.tsx";
+import {
+  revisionEditPanel,
+  StatusPanel,
+  StockRecordSheet,
+  sectionedFields,
+  sectionOf,
+  stockDetails,
+  wordColumn,
+} from "./shared-templates.tsx";
 
 export const getStockItemForm = fieldsForm(STOCK_SYSTEM.fields.item);
 

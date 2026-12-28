@@ -1,5 +1,6 @@
 // effects: pure
 import type { WarehouseBlockingOrders } from "#db/stock/reservation-orders.ts";
+import { reservationCustomerColumn } from "#features/stock/booking-link.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {
@@ -14,7 +15,6 @@ import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
-import { reservationCustomerColumn } from "#templates/admin/stock/booking-link.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { renderTable } from "#templates/components/table.tsx";

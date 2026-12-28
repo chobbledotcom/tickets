@@ -16,23 +16,17 @@ import { parseRequest } from "#features/url.ts";
 import { t } from "#i18n";
 import { type AdminDestinationId, adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import {
-  stockItemListingRefusals,
-  stockItemRecord,
-} from "#shared/records/stock-items.ts";
-import {
-  stockPoolListingRefusals,
-  stockPoolRecord,
-} from "#shared/records/stock-pools.ts";
-import { stockLinkVerdict } from "#shared/records/stock-refusals.ts";
 import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";
 import type { LinkResult } from "#shared/stock/catalogue-impact.ts";
 import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
-import { stockImpactPage } from "#templates/admin/stock/impact-confirm.tsx";
 import type { AdminSession } from "#types";
+import { stockImpactPage } from "./impact-confirm.tsx";
+import { stockItemListingRefusals, stockItemRecord } from "./items-record.ts";
+import { stockPoolListingRefusals, stockPoolRecord } from "./pools-record.ts";
+import { stockLinkVerdict } from "./refusals.ts";
 
 const LINK_FORM_ERRORS = {
   accessory_missing: "stock.item.error.accessory_missing",

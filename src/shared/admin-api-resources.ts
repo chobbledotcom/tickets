@@ -44,6 +44,7 @@ import {
 import { servicingApiResources } from "#features/servicing/body.ts";
 import { sitePagesApiResource } from "#features/site-pages/body.ts";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
+import { stockApiResources } from "#features/stock/api-schema.ts";
 import {
   CreateAttendeeBodySchema,
   UpdateAttendeeBodySchema,
@@ -54,7 +55,6 @@ import {
   ItemLinksAnswerSchema,
 } from "#shared/admin-api-item-links.ts";
 import { settingsApiResource } from "#shared/admin-api-settings.ts";
-import { stockApiResources } from "#shared/admin-api-stock.ts";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import {

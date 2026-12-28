@@ -9,8 +9,8 @@ import {
 import { attendeePage } from "#features/admin/attendee-page.ts";
 import { stockPanel } from "#features/admin/attendee-panels.ts";
 import { attendeeFormPost } from "#features/admin/attendees-route-helpers.ts";
-import { singleFields } from "#features/admin/stock-form-input.ts";
 import { plainResponse, redirect } from "#features/response.ts";
+import { singleFields } from "#features/stock/form-input.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import type { FlashLevel } from "#shared/cookies.ts";
