@@ -40,9 +40,9 @@ import type { ChangeOrder } from "#shared/reorder.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { parseIdList } from "#shared/validation/params.ts";
-import { ItemImagesPanel } from "#templates/admin/images.tsx";
 import type { Image } from "#types";
-import { withUploadedImage } from "./image-upload.ts";
+import { ItemImagesPanel } from "./admin-templates.tsx";
+import { withUploadedImage } from "./upload.ts";
 
 /** The record facts every image panel needs. */
 export type ImagePanelRecord<T> = {

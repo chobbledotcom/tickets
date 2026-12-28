@@ -7,6 +7,7 @@
  */
 
 import type { TabDef } from "#features/admin/entity-pages.ts";
+import { loadItemImagesPanel } from "#features/images/item-routes.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
@@ -18,7 +19,6 @@ import {
   submittedValueProps,
   writeFormTab,
 } from "./entity-write-tab.ts";
-import { loadItemImagesPanel } from "./item-images.ts";
 
 /** The Edit (and Items) tabs mutate the entity, so they hide in read-only
  * mode. Their POSTs bounce to /read-only there, so a bare-URL default must

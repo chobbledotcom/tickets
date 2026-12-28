@@ -8,7 +8,6 @@
 
 import * as v from "valibot";
 import { ItemRefSchema, ItemRefsRow } from "#shared/admin-api-item-links.ts";
-import { IMAGE_FIELDS } from "#shared/records/image-fields.ts";
 import {
   apiBodyPair,
   nonEmptyTextField,
@@ -16,6 +15,7 @@ import {
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { stringFields } from "#shared/validation/string.ts";
+import { IMAGE_FIELDS } from "./fields.ts";
 
 /** One image as the admin API answers with it: the stored name and alt text,
  *  and the two URLs of its stored files. It also carries the records that

@@ -4,7 +4,7 @@ import {
   createImageFromUpload,
   imageMetadataFromForm,
   withUploadedImage,
-} from "#features/admin/image-upload.ts";
+} from "#features/images/upload.ts";
 import { ensureMessageGroups } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";

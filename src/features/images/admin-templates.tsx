@@ -11,7 +11,6 @@ import { idSet } from "#shared/fp-records.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { LAZY_THUMBNAIL_FROM } from "#shared/images/picker.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import { imageRecord } from "#shared/records/images.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type {
   ReorderColumnOptions,
@@ -51,6 +50,7 @@ import {
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { AdminSession, Image } from "#types";
+import { imageRecord } from "./record.ts";
 
 export type ItemImagePanelProps = {
   action: string;

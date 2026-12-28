@@ -7,19 +7,19 @@
 import { formDataToParams } from "#features/csrf.ts";
 import { notFoundResponse, redirect } from "#features/response.ts";
 import { t } from "#i18n";
-import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
+import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ApiBody } from "#shared/rest/api-body-fields.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
+import type { Image } from "#types";
+import type { CreateImageBodySchema } from "./api-schema.ts";
 import {
   type ImageFile,
   type ImageMetadata,
   imageMetadata,
   uploadAndCreateImage,
-} from "#shared/records/images.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
-import type { ApiBody } from "#shared/rest/api-body-fields.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { Image } from "#types";
+} from "./record.ts";
 
 export const imageMetadataFromForm = (
   form: FormParams,

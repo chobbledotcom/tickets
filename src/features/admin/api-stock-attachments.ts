@@ -12,6 +12,8 @@ import { tables } from "#db/select/tables.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import type { AuthSession } from "#features/auth.ts";
+import { uploadAndCreateImage } from "#features/images/record.ts";
+import { imageUploadFromJson } from "#features/images/upload.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn } from "#features/router.ts";
 import { t } from "#i18n";
@@ -20,7 +22,6 @@ import type { StockImageRowSchema } from "#shared/admin-api-stock.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
-import { uploadAndCreateImage } from "#shared/records/images.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
@@ -30,7 +31,6 @@ import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { Image } from "#types";
 import { stockRowBodyRoute } from "./api-stock-links.ts";
-import { imageUploadFromJson } from "./image-upload.ts";
 
 const imageAnswer = (
   image: Image,

@@ -5,8 +5,8 @@
  *  them from here. */
 
 import * as v from "valibot";
+import { CreateImageBodySchema } from "#features/images/api-schema.ts";
 import { DeleteBodySchema } from "#shared/admin-api-delete.ts";
-import { CreateImageBodySchema } from "#shared/admin-api-images.ts";
 import {
   readWriteCustomRoutes,
   resourceTableRow,

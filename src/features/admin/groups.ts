@@ -19,6 +19,7 @@ import {
   recordRoutes,
 } from "#features/admin/route-tables.ts";
 import { getAdminCategories } from "#features/categories/db.ts";
+import { imagePanelRoutes } from "#features/images/item-routes.ts";
 import { t } from "#i18n";
 import {
   applyDemoOverrides,
@@ -41,7 +42,6 @@ import { groupForms } from "#templates/fields/group.ts";
 import { groupNoteFeature } from "./catalog-notes.ts";
 import { withEntityLoader } from "./entity-handlers.ts";
 import { groupPage } from "./group-page.ts";
-import { imagePanelRoutes } from "./item-images.ts";
 import {
   parsePackageMembers,
   validatePackageMemberForm,

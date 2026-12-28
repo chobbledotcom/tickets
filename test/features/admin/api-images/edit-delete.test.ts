@@ -14,7 +14,7 @@ import {
 } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import { imageRecord } from "#shared/records/images.ts";
+import { imageRecord } from "#features/images/record.ts";
 import { apiDeleteAs, apiPutAs } from "#test/features/admin/parity/helpers.ts";
 import { loggedMessages } from "#test-utils/activity-log.ts";
 import {

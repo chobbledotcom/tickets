@@ -9,6 +9,7 @@
  * shows in place of thumbnails.
  */
 
+import { IMAGE_FIELDS } from "#features/images/fields.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { Field } from "#shared/forms/field.ts";
@@ -20,7 +21,6 @@ import {
   PICKER_TITLE_COPY,
   type PickerNote,
 } from "#shared/images/picker.ts";
-import { IMAGE_FIELDS } from "#shared/records/image-fields.ts";
 import type { FormField } from "#shared/rest/field-specs.ts";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { fieldsToBoxes } from "#templates/fields/record-fields.ts";

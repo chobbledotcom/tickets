@@ -23,6 +23,11 @@ import {
 import { EXTERNAL_SOURCE_FIELDS } from "#features/external-sources/fields.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import {
+  CreateImageBodySchema,
+  ImageRowSchema,
+  UpdateImageBodySchema,
+} from "#features/images/api-schema.ts";
+import {
   IdTextFields,
   QUESTION_CUSTOM_ROUTES,
   QuestionRowSchema,
@@ -43,11 +48,6 @@ import {
   UpdateAttendeeBodySchema,
 } from "#shared/admin-api-attendees.ts";
 import type { DeleteBodySchema } from "#shared/admin-api-delete.ts";
-import {
-  CreateImageBodySchema,
-  ImageRowSchema,
-  UpdateImageBodySchema,
-} from "#shared/admin-api-images.ts";
 import {
   ItemLinkOptionSchema,
   ItemLinksAnswerSchema,

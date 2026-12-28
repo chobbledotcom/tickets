@@ -35,10 +35,10 @@ import { imageOptionsOf } from "#shared/images/picker.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { readItemLinkChoices } from "#shared/item-links/options.ts";
 import { ItemLinkTypeSchema } from "#shared/item-links/target.ts";
-import { imageRecord } from "#shared/records/images.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
+import type { Image } from "#types";
 import {
   adminImageDeletePage,
   adminImageEditPage,
@@ -46,9 +46,9 @@ import {
   getImagePages,
   type ImageEditContent,
   imageEditBody,
-} from "#templates/admin/images.tsx";
-import type { Image } from "#types";
-import { withUploadedImage } from "./image-upload.ts";
+} from "./admin-templates.tsx";
+import { imageRecord } from "./record.ts";
+import { withUploadedImage } from "./upload.ts";
 
 /** The search value that asks the edit route for the form body alone, the way
  *  the image grid's modal shows it. */

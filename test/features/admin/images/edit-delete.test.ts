@@ -4,8 +4,8 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getImageUsesForImage } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
+import { imageRecord } from "#features/images/record.ts";
 import { handleRequest } from "#routes";
-import { imageRecord } from "#shared/records/images.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import {
