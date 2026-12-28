@@ -5,7 +5,6 @@
 
 import type { Answer, QuestionWithAnswers } from "#db/question-types.ts";
 import type { AnswerAggregateRecalculation } from "#db/questions/aggregates.ts";
-import { answerTextForm } from "#features/admin/settings/questions/forms.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -32,6 +31,7 @@ import {
 } from "#templates/components/reorder-list.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import type { AdminSession, NamedRecord } from "#types";
+import { answerTextForm } from "./forms.ts";
 
 /** A question's text on one line: the name its pages show. */
 type QuestionLabel = Pick<QuestionWithAnswers, "id" | "text">;

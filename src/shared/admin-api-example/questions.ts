@@ -8,7 +8,7 @@ import { DEFAULT_ANSWER_LEVEL } from "#db/question-types.ts";
 import type {
   AdminApiCreateQuestionBody,
   AdminApiUpdateQuestionBody,
-} from "#shared/admin-api-questions.ts";
+} from "#features/questions/api-schema.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   choiceWriteDocs,

@@ -59,6 +59,11 @@ import { selectedIdsFromForm } from "#shared/selected-ids.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { flashProps } from "#templates/admin/admin-page-spec.tsx";
 import {
+  getInviteUserForm,
+  type InviteUserFormValues,
+} from "#templates/fields/admin.ts";
+import type { LogisticsAgent, User } from "#types";
+import {
   adminUserDeletePage,
   adminUserNewPage,
   adminUsersPage,
@@ -66,12 +71,7 @@ import {
   type DisplayUser,
   UserAgentsPanel,
   userStatus,
-} from "#templates/admin/users.tsx";
-import {
-  getInviteUserForm,
-  type InviteUserFormValues,
-} from "#templates/fields/admin.ts";
-import type { LogisticsAgent, User } from "#types";
+} from "./templates.tsx";
 
 /** Invite link expiry: 7 days */
 const INVITE_EXPIRY_MS = 7 * DAY_MS;

@@ -34,15 +34,15 @@ import { t } from "#i18n";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { questionRecord } from "#shared/records/questions.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
+import { getAnswerAggregateFields } from "#templates/fields/aggregate.ts";
 import {
   adminAnswerDeletePage,
   adminAnswerEditPage,
-} from "#templates/admin/settings/questions.tsx";
-import { getAnswerAggregateFields } from "#templates/fields/aggregate.ts";
+} from "./admin-templates.tsx";
 import { answerTextForm } from "./forms.ts";
+import { questionRecord } from "./record.ts";
 
 /** Add, update/rename, and delete one answer with activity logs. Shared by
  *  the HTML routes and the JSON API routes. */

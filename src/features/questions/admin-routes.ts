@@ -31,20 +31,20 @@ import { getFlash } from "#shared/flash-context.ts";
 import { flatField } from "#shared/flat-text.ts";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { questionRecord } from "#shared/records/questions.ts";
 import { listWith } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   defineRecordPages,
   formFields,
 } from "#templates/admin/resource-pages.tsx";
+import { questionPage, renderQuestionEditError } from "./admin-page.tsx";
 import {
   adminQuestionDeletePage,
   adminQuestionsPage,
-} from "#templates/admin/settings/questions.tsx";
-import { questionPage, renderQuestionEditError } from "./question-page.tsx";
-import { answerRoutes } from "./questions/answers.ts";
-import { getQuestionTextForm } from "./questions/forms.ts";
+} from "./admin-templates.tsx";
+import { answerRoutes } from "./answers.ts";
+import { getQuestionTextForm } from "./forms.ts";
+import { questionRecord } from "./record.ts";
 
 const pages = recordPages(questionRecord, {
   form: getQuestionTextForm(),

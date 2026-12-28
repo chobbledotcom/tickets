@@ -286,7 +286,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["attendees", "privacy"],
   ),
   questions: area(
-    () => import("#features/admin/settings/questions.ts"),
+    () => import("#features/questions/admin-routes.ts"),
     ["entity-pages", "modifiers", "notes", "questions", "validation"],
   ),
   redirects: area(
@@ -386,7 +386,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["contact", "support", "validation"],
   ),
   users: area(
-    () => import("#features/admin/users.ts"),
+    () => import("#features/users/admin-routes.ts"),
     ["deliveries", "entity-pages", "login", "users", "validation"],
   ),
 };

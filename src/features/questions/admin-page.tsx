@@ -30,7 +30,7 @@ import {
   QuestionAnswersSection,
   QuestionEditPanel,
   QuestionListingsSection,
-} from "#templates/admin/settings/question-detail.tsx";
+} from "./detail-templates.tsx";
 
 const loadOverview: EditPanelLoader<QuestionWithAnswers> = async (
   question,

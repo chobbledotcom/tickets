@@ -79,7 +79,7 @@ src/features/api/folded-booking.ts::processParentApiBooking.built.dayCount~1moog
 
 # question answers (features/admin/questions/forms.ts) — a throw-only label
 # that can never throw.
-src/features/admin/settings/questions/forms.ts::getQuestionTextForm.options~0127x0a  Ask → "" audited:09d1h74 # requireChoiceOptions reads its label only in its two throw paths: an empty options list, or a value failing an invalid-rule. QUESTION_ANSWER_LEVELS is a non-empty picklist constant and requireChoiceOptions carries no invalid rule, so neither throw is reachable and the label is never read
+src/features/questions/forms.ts::getQuestionTextForm.options~0127x0a  Ask → "" audited:0gd0hn0 # requireChoiceOptions reads its label only in its two throw paths: an empty options list, or a value failing an invalid-rule. QUESTION_ANSWER_LEVELS is a non-empty picklist constant and requireChoiceOptions carries no invalid rule, so neither throw is reachable and the label is never read
 
 # Cart package resolution (features/public/groups.ts): map lookups whose key is
 # guaranteed present, and a nullable-object fallback.
@@ -119,8 +119,8 @@ src/features/auth-body.ts::parseCsrfBody.err~0lmzdfk   → "mutated" audited:0sz
 src/features/auth-body.ts::parseCsrfBody~091hnp4  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
 src/features/auth-body.ts::parseCsrfBody.err~0z5gl2h →"mutated"  audited:0szx1ok   # the fallback is only reached when the field is absent, and every value that is not a signed token fails verification the same way
 src/features/auth-body.ts::parseCsrfBody~1gwik7o  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
-src/features/admin/users.ts::toDisplayUser.inviteExpired~1fwmcbe  false → true audited:1yhvvy6 # For an active user, userStatus returns Active before it reads the expiry flag.
-src/features/admin/users.ts::userRecord.activityName~0yj4u4w  User → "" audited:1yhvvy6 # Only the standard write handlers read activityName. Users has custom create and delete handlers and no standard edit handler.
+src/features/users/admin-routes.ts::toDisplayUser.inviteExpired~1fwmcbe  false → true audited:14q6lep # For an active user, userStatus returns Active before it reads the expiry flag.
+src/features/users/admin-routes.ts::userRecord.activityName~0yj4u4w  User → "" audited:14q6lep # Only the standard write handlers read activityName. Users has custom create and delete handlers and no standard edit handler.
 src/features/admin/route-tables.ts::idParamOf.name~0rg3o3r   → "mutated" audited:1wg5gnj # the stand-in name for a path with no "/:" is only ever fed to the guard below, which throws for every name that is not "id" and does not end with "Id", and the message it throws names the pattern rather than the name
 
 src/features/admin/settings/bulk-email.ts::getBulkAvailability.disabledReason~0ah9p7f   → "mutated" audited:1dpk8zw # This reason belongs to the configured case. Both pages render disabledReason only when canBulkSend is false.

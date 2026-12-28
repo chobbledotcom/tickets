@@ -39,6 +39,7 @@ import type {
   ModifierScope,
   ModifierTrigger,
 } from "#features/modifiers/price.ts";
+import { QUESTION_FIELDS } from "#features/questions/fields.ts";
 import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
 import { REVIEW_FIELDS } from "#features/reviews/fields.ts";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
@@ -50,7 +51,6 @@ import { decryptImageFilename } from "#shared/images/broken.ts";
 import type { ItemLinkType } from "#shared/item-links/target.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
-import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import {
   STOCK_ITEM_FIELDS,
   STOCK_LOCATION_FIELDS,

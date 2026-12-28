@@ -22,6 +22,12 @@ import {
 } from "#features/external-sources/api-schema.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#features/external-sources/fields.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
+import {
+  IdTextFields,
+  QUESTION_CUSTOM_ROUTES,
+  QuestionRowSchema,
+  questionApi,
+} from "#features/questions/api-schema.ts";
 import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
 import {
   CreateReviewBodySchema,
@@ -46,12 +52,6 @@ import {
   ItemLinkOptionSchema,
   ItemLinksAnswerSchema,
 } from "#shared/admin-api-item-links.ts";
-import {
-  IdTextFields,
-  QUESTION_CUSTOM_ROUTES,
-  QuestionRowSchema,
-  questionApi,
-} from "#shared/admin-api-questions.ts";
 import { settingsApiResource } from "#shared/admin-api-settings.ts";
 import { stockApiResources } from "#shared/admin-api-stock.ts";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";

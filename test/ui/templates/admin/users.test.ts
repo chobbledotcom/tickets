@@ -7,7 +7,7 @@ import {
   adminUsersPage,
   type DisplayUser,
   UserAgentsPanel,
-} from "#templates/admin/users.tsx";
+} from "#features/users/templates.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

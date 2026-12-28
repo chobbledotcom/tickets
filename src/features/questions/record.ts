@@ -20,9 +20,9 @@ import { type QuestionInput, questionsOrder } from "#db/questions/tables.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { QUESTION_FIELDS } from "./fields.ts";
 
 /** The one question rule: no display-type conversion that can orphan the
  *  stored answers. The answer level is set once, on create, and only for a
