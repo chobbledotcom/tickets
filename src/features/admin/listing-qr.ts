@@ -15,15 +15,10 @@ import { t } from "#i18n";
  */
 
 import { childGroupRemainingPart } from "#db/attendees/capacity/groups.ts";
-import {
-  type FillableRead,
-  knownPart,
-  type PagePart,
-  readPage,
-  readPart,
-} from "#db/fill-together.ts";
+import { combinePageParts, readPage } from "#db/fill-together.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { listingQuestionsPart } from "#db/questions/queries.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
 import { keepParentDailyDatesChildrenCanServe } from "#features/public/booking-dates.ts";
@@ -34,6 +29,7 @@ import {
   notFoundResponse,
 } from "#features/response.ts";
 import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
+import { identity } from "#fp";
 import {
   createAuthedFormRoute,
   type FormValidator,
@@ -42,11 +38,7 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
-import {
-  directCheckoutPart,
-  generateQrSvg,
-  listingSupportsDirectCheckout,
-} from "#shared/qr.ts";
+import { generateQrSvg, listingSupportsDirectCheckout } from "#shared/qr.ts";
 import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -73,46 +65,32 @@ export const EMPTY_QR_VALUES: AdminListingQrValues = {
   value: "",
 };
 
-/** Defer child capacity until the tab passes the public page check. */
-const loadQrOptions = async <Checkout>(
-  listing: ListingWithCount,
-  checkout: PagePart<Checkout>,
-  prime: readonly FillableRead[],
-) => {
-  if (listing.listingType !== "daily") {
-    return {
-      bookableDates: () => [],
-      canDirectCheckout: await readPart(checkout, prime),
-    };
-  }
-  const { canDirectCheckout, holidays, remaining } = await readPage(
+/** All id-keyed QR form inputs in one Stage 1 batch. */
+export const qrFormParts = (id: number) =>
+  combinePageParts(
     {
-      canDirectCheckout: checkout,
-      children: listingChildren.idsByKeyPart([listing.id]),
+      children: listingChildren.idsByKeyPart([id]),
       holidays: activeHolidaysPart(),
-      remaining: childGroupRemainingPart(listing.id),
+      questions: listingQuestionsPart(id),
+      remaining: childGroupRemainingPart(id),
     },
-    prime,
+    identity,
   );
-  const bookableDates = () =>
-    keepParentDailyDatesChildrenCanServe(
-      listing,
-      getBookableStartDates(listing, holidays),
-      holidays,
-      remaining,
-    );
-  return { bookableDates, canDirectCheckout };
-};
-
-export const loadQrFormContext = (
-  listing: ListingWithCount,
-  prime: readonly FillableRead[],
-) => loadQrOptions(listing, directCheckoutPart(listing), prime);
 
 /** Token validation needs the dates but not the checkout message. */
 const loadBookableDates = async (listing: ListingWithCount) => {
-  const options = await loadQrOptions(listing, knownPart(undefined), []);
-  return options.bookableDates();
+  if (listing.listingType !== "daily") return [];
+  const { holidays, remaining } = await readPage({
+    children: listingChildren.idsByKeyPart([listing.id]),
+    holidays: activeHolidaysPart(),
+    remaining: childGroupRemainingPart(listing.id),
+  });
+  return keepParentDailyDatesChildrenCanServe(
+    listing,
+    getBookableStartDates(listing, holidays),
+    holidays,
+    remaining,
+  );
 };
 
 const withListing = withEntityLoader(getListingWithCount);

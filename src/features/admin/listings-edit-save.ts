@@ -30,7 +30,7 @@ import type { FormParams } from "#shared/form-data.ts";
 import { getListingAggregateFields } from "#templates/fields/aggregate.ts";
 import type { AdminSession, Listing, ListingWithCount } from "#types";
 import { listingPage } from "./listing-page.ts";
-import { loadListingEditPanel } from "./listing-page-management-panels.ts";
+import { listingEditPanel } from "./listing-page-management-panels.ts";
 import { processUploadsAndRedirect } from "./listings-uploads.ts";
 
 /** The earliest over-capacity day across every group the listing belongs to,
@@ -74,15 +74,14 @@ const durationChangeWarning = async (
 export const renderListingEditError: EditErrorRenderer = editErrorRenderer(
   () => listingPage,
   "edit",
-  (entity, ctx, rejected) =>
-    loadListingEditPanel(
-      entity,
-      ctx,
-      rejected.error,
-      rejected.form.getNumberArray("groupIds"),
-      undefined,
-      rejected.form.getNumberArray("categoryIds"),
-    ),
+  {
+    part: (rejected) =>
+      listingEditPanel({
+        error: rejected?.error,
+        selectedCategoryIds: rejected?.form.getNumberArray("categoryIds"),
+        selectedGroupIds: rejected?.form.getNumberArray("groupIds"),
+      }),
+  },
 );
 
 export const handleListingEditSuccess = async (

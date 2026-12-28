@@ -8,12 +8,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
-import type { PageCtx } from "#features/admin/entity-pages.ts";
-import {
-  type LoadedListing,
-  loadListingForPage,
-} from "#features/admin/listing-page-data.ts";
-import { loadListingEditPanel } from "#features/admin/listing-page-management-panels.ts";
+import { listingPage } from "#features/admin/listing-page.ts";
+import { listingEditPanel } from "#features/admin/listing-page-management-panels.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -32,21 +28,6 @@ const SESSION: AuthSession = {
   token: "t",
   userId: 1,
   wrappedDataKey: null,
-};
-
-const CTX: PageCtx = {
-  activeTabSlug: "edit",
-  baseUrl: "https://example.test",
-  query: new URLSearchParams(),
-  returnUrl: "/admin/listings/1",
-  session: SESSION,
-  tabHref: (slug: string) => `/admin/listings/1/${slug}`,
-};
-
-const loaded = async (id: number): Promise<LoadedListing> => {
-  const listing = await loadListingForPage(id, SESSION);
-  if (!listing) throw new Error(`no listing ${id}`);
-  return listing;
 };
 
 const checkboxId = (tag: string): number => {
@@ -82,14 +63,12 @@ const editHtml = async (
   selectedGroupIds?: number[],
 ): Promise<string> =>
   await withTestSession(async () =>
-    String(
-      await loadListingEditPanel(
-        await loaded(listingId),
-        CTX,
-        error,
-        selectedGroupIds,
-      ),
-    ),
+    (
+      await listingPage.renderPage(SESSION, listingId, "edit", {
+        panel: listingEditPanel({ error, selectedGroupIds }),
+        status: error ? 400 : 200,
+      })
+    ).text(),
   );
 
 /** A listing that belongs to one group, beside a second group it is not in. */

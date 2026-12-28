@@ -161,6 +161,23 @@ export interface RecordNoteFeature<Record extends { id: number }> {
   routes: RecordNoteHandlers;
 }
 
+/** Staff batch note reads into Stage 1. Non-staff get an empty list with zero SQL. */
+export const staffNotesPart = async (
+  entityKind: NoteEntity,
+  id: number,
+  session: AuthSession,
+): Promise<PagePart<{ isOwner: boolean; notes: SystemNote[] }>> => {
+  if (!isStaffRole(session.adminLevel)) {
+    return knownPart({ isOwner: false, notes: [] });
+  }
+  const key = await getSessionPrivateKey(session);
+  const isOwner = isOwnerRole(session.adminLevel);
+  return projectPart(recordNotesPart(entityKind, id, key), (notes) => ({
+    isOwner,
+    notes,
+  }));
+};
+
 export const recordNoteFeature = <Record extends { id: number }>(
   config: RecordNoteRoutesConfig<Record>,
 ): RecordNoteFeature<Record> => {
@@ -316,14 +333,14 @@ export const recordNoteFeature = <Record extends { id: number }>(
     page: {
       bannerPart: async (id, ctx) => {
         if (!staffSession(ctx)) return knownPart(() => null);
-        const key = await getSessionPrivateKey(ctx.session);
-        const isOwner = isOwnerRole(ctx.session.adminLevel);
         const deleteHref = deleteAudience.includes(ctx.session.adminLevel)
           ? noteDeleteUrl
           : undefined;
         return projectPart(
-          recordNotesPart(entityKind, id, key),
-          (notes) => () => NotesSection({ deleteHref, isOwner, notes }),
+          await staffNotesPart(entityKind, id, ctx.session),
+          ({ isOwner, notes }) =>
+            () =>
+              NotesSection({ deleteHref, isOwner, notes }),
         );
       },
       noteDeleteUrl,

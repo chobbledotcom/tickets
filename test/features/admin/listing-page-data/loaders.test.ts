@@ -11,10 +11,8 @@ import { attendeeNotes } from "#db/notes/target.ts";
 import { sql } from "#db/sql.ts";
 import {
   listingActivityPreviewPart,
-  listingHasEmailableAttendees,
-  loadListingForPage,
+  listingPageEntityPart,
 } from "#features/admin/listing-page-data.ts";
-import type { AuthSession } from "#features/auth.ts";
 import {
   getListingActivityLog,
   logActivity,
@@ -32,13 +30,6 @@ import {
   withTestSession,
 } from "#test-utils/session.ts";
 
-const SESSION: AuthSession = {
-  adminLevel: "owner",
-  token: "t",
-  userId: 1,
-  wrappedDataKey: null,
-};
-
 const overviewHtml = async (id: number) =>
   (await adminGet(`/admin/listing/${id}`)).text();
 
@@ -46,7 +37,9 @@ const rosterHtml = async (id: number, query = "") =>
   (await adminGet(`/admin/listing/${id}/attendees${query}`)).text();
 
 const loaded = async (id: number) => {
-  const listing = await loadListingForPage(id, SESSION);
+  const listing = await withTestSession(() =>
+    readTestPart(listingPageEntityPart(id)),
+  );
   if (!listing) throw new Error(`no listing ${id}`);
   return listing;
 };
@@ -54,7 +47,11 @@ const loaded = async (id: number) => {
 describeWithEnv("loading a listing's admin page", { db: true }, () => {
   describe("finding the listing", () => {
     it("is nothing at all for an id that does not exist", async () => {
-      expect(await loadListingForPage(999_999, SESSION)).toBeNull();
+      expect(
+        await withTestSession(() =>
+          readTestPart(listingPageEntityPart(999_999)),
+        ),
+      ).toBeNull();
     });
 
     it("carries the listing it found", async () => {
@@ -67,36 +64,6 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
     it("a standalone listing's own page is available", async () => {
       const listing = await createTestListing({});
       expect((await loaded(listing.id)).publicPage).toBe("available");
-    });
-
-    it("leaves the emailable flag off until the actions tab asks", async () => {
-      // The decrypt behind it is deferred, so loading must not pay for it.
-      const listing = await createTestListing({});
-      expect((await loaded(listing.id)).hasEmailableAttendees).toBe(false);
-    });
-  });
-
-  describe("whether anyone can be emailed", () => {
-    it("no, when the listing has no attendees", async () => {
-      const listing = await createTestListing({});
-      const can = await withTestSession(() =>
-        listingHasEmailableAttendees(listing.id),
-      );
-      expect(can).toBe(false);
-    });
-
-    it("yes, once an attendee with an email has booked", async () => {
-      const listing = await createTestListing({});
-      await createTestAttendee(
-        listing.id,
-        listing.slug,
-        "Ada",
-        "ada@example.com",
-      );
-      const can = await withTestSession(() =>
-        listingHasEmailableAttendees(listing.id),
-      );
-      expect(can).toBe(true);
     });
   });
 
@@ -172,12 +139,8 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("the activity log", () => {
-    const previewFor = async (id: number) => {
-      const found = await loaded(id);
-      return withTestSession(() =>
-        readTestPart(listingActivityPreviewPart(found)),
-      );
-    };
+    const previewFor = (id: number) =>
+      withTestSession(() => readTestPart(listingActivityPreviewPart(id)));
 
     it("records the listing being created", async () => {
       const listing = await createTestListing({ name: "Logged Listing" });

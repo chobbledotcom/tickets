@@ -22,8 +22,8 @@ import {
   decryptPiiBlob,
   encryptAttendeeFields,
   encryptPiiBlob,
-  hasListingRecipientEmail,
   listingAudiencePart,
+  listingRecipientEmailPart,
   PII_BLOB_VERSION,
   parsePiiBlob,
 } from "#db/attendees/pii.ts";
@@ -284,17 +284,23 @@ describeWithEnv("PII crypto", { db: true }, () => {
     });
   });
 
-  it("hasListingRecipientEmail ignores blank addresses", async () => {
+  it("listingRecipientEmailPart ignores blank addresses", async () => {
     const key = await getTestPrivateKey();
     const listing = await createTestListing({ maxAttendees: 10, name: "Scan" });
-    expect(await hasListingRecipientEmail(listing.id, key)).toBe(false);
+    expect(await readTestPart(listingRecipientEmailPart(listing.id, key))).toBe(
+      false,
+    );
 
     await createTestAttendeeDirect(listing.id, "Blank One", "");
     await createTestAttendeeDirect(listing.id, "Blank Two", "   ");
-    expect(await hasListingRecipientEmail(listing.id, key)).toBe(false);
+    expect(await readTestPart(listingRecipientEmailPart(listing.id, key))).toBe(
+      false,
+    );
 
     await createTestAttendeeDirect(listing.id, "Found", "found@example.com");
-    expect(await hasListingRecipientEmail(listing.id, key)).toBe(true);
+    expect(await readTestPart(listingRecipientEmailPart(listing.id, key))).toBe(
+      true,
+    );
   });
 
   it("counts bookings without an address but needs an address to email that day", async () => {

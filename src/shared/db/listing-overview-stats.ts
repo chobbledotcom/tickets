@@ -47,7 +47,6 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, sqlLiteral, typedSql } from "#db/sql.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { isPaidListing, type Listing } from "#types";
 
 /**
  * The collated attendee numbers the Overview tab renders. Confirmed figures
@@ -74,7 +73,7 @@ export type ListingOverviewStats = {
   /** Σ of the `sale` legs recognised for incomplete (never-paid) bookings. The
    *  received revenue the Overview shows is the listing's gross sales minus this
    *  — computed by the caller, which already holds the gross figure. Zero for a
-   *  free listing (no ledger scan runs). */
+   *  free listing. */
   incompleteSales: number;
 };
 
@@ -105,10 +104,9 @@ const unpaidButSettled = (
 
 /** Marks the `listing_attendees` row `listingAttendee` as an incomplete
  *  payment: a recognised `sale` leg with no `payment` leg in the same ledger
- *  event group, and {@link unpaidButSettled}. Only a paid listing can carry
- *  one, so a free listing reads every row as confirmed. */
-const incompleteRowPredicate = (paid: boolean): Expr<boolean> => {
-  if (!paid) return and(false);
+ *  event group, and {@link unpaidButSettled}. Free listings select the
+ *  unfiltered `all_*` columns instead. */
+const incompleteRowPredicate = (): Expr<boolean> => {
   const row = refundedRowOf(BOOKING_ROW);
   const hasSale = ledgerLegs()
     .where(saleLeg(row.attendeeId, row.listingId, row.eventGroup))
@@ -126,11 +124,16 @@ type OverviewCountsRow = WholeNumberRow<
   | "rows_total"
   | "tickets_checked_in"
   | "rows_checked_in"
+  | "all_quantity_sum"
+  | "all_tickets_total"
+  | "all_rows_total"
+  | "all_tickets_checked_in"
+  | "all_rows_checked_in"
 >;
 
 /** Σ of the `sale` legs recognised into the listing's revenue account for
  *  bookings that never received a payment — the revenue to exclude from the
- *  confirmed total. Zero for a free listing (queried only when paid). */
+ *  confirmed total. Ignored by free listings. */
 const incompleteSales = (listingId: number) =>
   ledgerLegs()
     .as("saleLeg")
@@ -153,9 +156,10 @@ const incompleteSales = (listingId: number) =>
     })
     .select((sale) => ({ incomplete_sales: orZero(sum(sale.amount)) }));
 
-const overviewCounts = (listingId: number, paid: boolean) => {
-  const incomplete = incompleteRowPredicate(paid);
+const overviewCounts = (listingId: number) => {
+  const incomplete = incompleteRowPredicate();
   const confirmed = sql`NOT (${incomplete}) AND listingAttendee.quantity > 0`;
+  const realRow = sql`listingAttendee.quantity > 0`;
   return typedSql<RowsStatement<OverviewCountsRow>>(
     sql`SELECT
        COALESCE(SUM(CASE WHEN ${incomplete} THEN listingAttendee.quantity ELSE 0 END), 0) AS incomplete_quantity,
@@ -163,7 +167,12 @@ const overviewCounts = (listingId: number, paid: boolean) => {
        COALESCE(SUM(CASE WHEN ${confirmed} THEN listingAttendee.quantity ELSE 0 END), 0) AS tickets_total,
        COALESCE(SUM(CASE WHEN ${confirmed} THEN 1 ELSE 0 END), 0) AS rows_total,
        COALESCE(SUM(CASE WHEN ${confirmed} THEN listingAttendee.checked_in ELSE 0 END), 0) AS tickets_checked_in,
-       COALESCE(SUM(CASE WHEN ${confirmed} AND listingAttendee.checked_in = listingAttendee.quantity THEN 1 ELSE 0 END), 0) AS rows_checked_in
+       COALESCE(SUM(CASE WHEN ${confirmed} AND listingAttendee.checked_in = listingAttendee.quantity THEN 1 ELSE 0 END), 0) AS rows_checked_in,
+       COALESCE(SUM(listingAttendee.quantity), 0) AS all_quantity_sum,
+       COALESCE(SUM(CASE WHEN ${realRow} THEN listingAttendee.quantity ELSE 0 END), 0) AS all_tickets_total,
+       COALESCE(SUM(CASE WHEN ${realRow} THEN 1 ELSE 0 END), 0) AS all_rows_total,
+       COALESCE(SUM(CASE WHEN ${realRow} THEN listingAttendee.checked_in ELSE 0 END), 0) AS all_tickets_checked_in,
+       COALESCE(SUM(CASE WHEN ${realRow} AND listingAttendee.checked_in = listingAttendee.quantity THEN 1 ELSE 0 END), 0) AS all_rows_checked_in
      FROM listing_attendees AS listingAttendee
      JOIN attendees AS attendee ON attendee.id = listingAttendee.attendee_id
      WHERE listingAttendee.listing_id = ${listingId} AND attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}`,
@@ -171,36 +180,42 @@ const overviewCounts = (listingId: number, paid: boolean) => {
 };
 
 /**
- * Load the Overview tab's collated stats for one listing without touching its
- * attendee rows. The caller subtracts {@link ListingOverviewStats.incompleteSales}
- * from the listing's gross sales (which it already holds) to show received
- * revenue.
+ * Load both paid and free Overview stats for one listing in Stage 1 without
+ * touching its attendee rows. The caller passes `isPaidListing(listing)` after
+ * the listing row loads.
  */
 export const listingOverviewStatsPart = (
-  listing: Pick<
-    Listing,
-    "id" | "unitPrice" | "canPayMore" | "customisableDays" | "dayPrices"
-  >,
-): PagePart<ListingOverviewStats> => {
-  const paid = isPaidListing(listing);
-  return combinePageParts(
+  listingId: number,
+): PagePart<(paid: boolean) => ListingOverviewStats> =>
+  combinePageParts(
     {
-      counts: pageRows(overviewCounts(listing.id, paid)),
-      sales: pageRows(paid ? incompleteSales(listing.id) : null),
+      counts: pageRows(overviewCounts(listingId)),
+      sales: pageRows(incompleteSales(listingId)),
     },
     ({ counts, sales }) => {
       const row = requireValue(counts[0], "Missing overview counts");
-      return {
-        completeQuantitySum: Number(row.complete_quantity_sum),
-        incompleteQuantity: Number(row.incomplete_quantity),
-        incompleteSales: paid
-          ? Number(requireValue(sales[0], "Missing sales").incomplete_sales)
-          : 0,
-        rowsCheckedIn: Number(row.rows_checked_in),
-        rowsTotal: Number(row.rows_total),
-        ticketsCheckedIn: Number(row.tickets_checked_in),
-        ticketsTotal: Number(row.tickets_total),
-      };
+      const salesTotal = Number(
+        requireValue(sales[0], "Missing sales").incomplete_sales,
+      );
+      return (paid) =>
+        paid
+          ? {
+              completeQuantitySum: Number(row.complete_quantity_sum),
+              incompleteQuantity: Number(row.incomplete_quantity),
+              incompleteSales: salesTotal,
+              rowsCheckedIn: Number(row.rows_checked_in),
+              rowsTotal: Number(row.rows_total),
+              ticketsCheckedIn: Number(row.tickets_checked_in),
+              ticketsTotal: Number(row.tickets_total),
+            }
+          : {
+              completeQuantitySum: Number(row.all_quantity_sum),
+              incompleteQuantity: 0,
+              incompleteSales: 0,
+              rowsCheckedIn: Number(row.all_rows_checked_in),
+              rowsTotal: Number(row.all_rows_total),
+              ticketsCheckedIn: Number(row.all_tickets_checked_in),
+              ticketsTotal: Number(row.all_tickets_total),
+            };
     },
   );
-};
