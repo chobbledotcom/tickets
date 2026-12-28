@@ -85,7 +85,7 @@ import {
 } from "./rules.ts";
 
 const loadSetupRoutes = once(async () =>
-  (await import("#features/setup.ts")).createSetupRouter(
+  (await import("#features/setup/routes.ts")).createSetupRouter(
     settings.setup.isComplete,
   ),
 );

@@ -107,7 +107,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["attributes", "entity-pages", "validation"],
   ),
   auth: area(
-    () => import("#features/admin/auth.ts"),
+    () => import("#features/admin-auth/admin-routes.ts"),
     ["login", "users", "validation"],
   ),
   backup: area(

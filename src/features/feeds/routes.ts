@@ -10,14 +10,6 @@ import { getAllListings } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { withAuth } from "#features/auth.ts";
-import {
-  buildFeedItems,
-  buildIcs,
-  buildIcsCalendar,
-  buildNewsRss,
-  buildRss,
-  formatVEvent,
-} from "#features/feeds/syndication.ts";
 import { isRegistrationClosed } from "#features/format.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
 import {
@@ -47,6 +39,14 @@ import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { type ListingWithCount, sortListings } from "#shared/sort-listings.ts";
 import type { Attendee } from "#types";
+import {
+  buildFeedItems,
+  buildIcs,
+  buildIcsCalendar,
+  buildNewsRss,
+  buildRss,
+  formatVEvent,
+} from "./syndication.ts";
 
 /** Load feed data: open standalone listings plus public bookable groups. Each
  *  syndicated public group replaces its member listings so calendar and RSS

@@ -1,5 +1,9 @@
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { joinCompletePage, joinErrorPage, joinPage } from "#templates/join.tsx";
+import {
+  joinCompletePage,
+  joinErrorPage,
+  joinPage,
+} from "#features/join/templates.tsx";
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

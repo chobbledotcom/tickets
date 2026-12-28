@@ -14,10 +14,6 @@ import {
   getUserByUsername,
   verifyUserPassword,
 } from "#db/users.ts";
-import {
-  adminLoginPageHref,
-  adminReturnPath,
-} from "#features/admin/login-return.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import {
   ANY_USER_FORM,
@@ -42,9 +38,10 @@ import { getRequestClientIp } from "#shared/request-context.ts";
 import { fail, ok } from "#shared/response.ts";
 import { getSkipLoginDelay } from "#shared/test-overrides.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
-import { adminLogoutPage } from "#templates/admin/logout.tsx";
 import { getLoginForm } from "#templates/fields/admin.ts";
 import type { User } from "#types";
+import { adminLoginPageHref, adminReturnPath } from "./login-return.ts";
+import { adminLogoutPage } from "./logout-templates.tsx";
 
 /** Random delay between 100-200ms to prevent timing attacks */
 const randomDelay = (): Promise<void> =>

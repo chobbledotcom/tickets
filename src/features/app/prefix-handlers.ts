@@ -89,7 +89,7 @@ const handlerLoaders = {
 // Loaders shared by more than one prefix. Each prefix that serves one names
 // it in the declaration.
 export const feedRoutes = routeFromModule(
-  () => import("#features/feeds.ts"),
+  () => import("#features/feeds/routes.ts"),
   "routeFeed",
 );
 

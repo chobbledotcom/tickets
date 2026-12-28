@@ -3,11 +3,11 @@
  * Join (invite) page templates
  */
 
+import { AuthFormPage } from "#features/setup/templates.tsx";
 import { t } from "#i18n";
 import { Flash } from "#shared/forms/flash.tsx";
 import { SuccessCompletePage } from "#templates/components/success-complete-page.tsx";
 import { simplePublicPage } from "#templates/public/prose-page.tsx";
-import { AuthFormPage } from "#templates/setup.tsx";
 
 /**
  * Join page - set password for invited user

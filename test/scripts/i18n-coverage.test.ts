@@ -67,7 +67,7 @@ describe("i18n coverage", () => {
     const missing: string[] = [];
     const REQUIRED_TEMPLATE_KEYS = new Map<string, readonly string[]>([
       [
-        "src/ui/templates/setup.tsx",
+        "src/features/setup/templates.tsx",
         [
           "setup.agreement.controller_text",
           "setup.agreement.processor_text",

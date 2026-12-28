@@ -18,7 +18,7 @@ import type { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { ErrorCode, logDbError, logDebug, logError } from "#shared/logger.ts";
 import { getSetupForm } from "#templates/fields/admin.ts";
-import { setupCompletePage, setupPage } from "#templates/setup.tsx";
+import { setupCompletePage, setupPage } from "./templates.tsx";
 
 const setupResponse = async (error?: string, status = 200) => {
   await signCsrfToken();
