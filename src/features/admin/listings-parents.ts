@@ -75,7 +75,7 @@ export const listingEditPart = (listingId: number) => {
     {
       allGroups: groups.allPart(),
       allListings: allListingsPart(),
-      categories: categoryListingLinks.choicesPart(listingId),
+      categories: categoryListingLinks.choicesWhenEnabledPart(listingId),
       edges: listingEdges.bothPart(allIdsQuery(tables.listings)),
       selectedGroupIds: listingGroups.idsPart(listingId),
       stored: {

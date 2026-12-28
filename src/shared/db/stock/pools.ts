@@ -5,9 +5,10 @@ import type { TxScope } from "#db/client.ts";
 import {
   combinePageParts,
   type PagePart,
+  pageExists,
   primaryPageRows,
 } from "#db/fill-together.ts";
-import { readBatchOn, readBatchPrimary, readExists } from "#db/read.ts";
+import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { orderedNameRows, recordsOf } from "#db/record-table.ts";
 import { or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -53,7 +54,8 @@ const usedPool = (poolId: number) =>
 
 export type StockPool = DecodedRowOf<"stock_pools">;
 export const stockPoolPart = rows.onePart;
-export const poolInUse = (id: number) => readExists(usedPool(id));
+export const poolInUsePart = (id: number): PagePart<boolean> =>
+  pageExists(usedPool(id).probe());
 
 const saveByName = keyedSave(table, "nameIndex", "name_taken");
 

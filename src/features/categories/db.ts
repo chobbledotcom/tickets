@@ -16,11 +16,13 @@ import { choicePart } from "#db/choice-part.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import {
   combinePageParts,
+  pageExists,
   pageRows,
   primaryPageRows,
   projectPageRows,
   projectPart,
   readPart,
+  whenPart,
 } from "#db/fill-together.ts";
 import { membershipDiff } from "#db/groups/statements.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
@@ -38,6 +40,7 @@ import {
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   type RowsStatement,
   sql,
@@ -157,8 +160,8 @@ export const isCategorySlugTaken = async (slug: string): Promise<boolean> =>
   );
 
 /** Whether the category has at least one child category. */
-export const categoryHasChildren = (id: number): Promise<boolean> =>
-  readExists(from(tables.categories).where({ parentCategoryId: id }));
+export const categoryHasChildrenPart = (id: number) =>
+  pageExists(from(tables.categories).where({ parentCategoryId: id }).probe());
 
 /** Why a category save writes nothing. */
 export type CategorySaveFailure =
@@ -326,13 +329,22 @@ const defineCategoryLinkTable = (
     };
 
   return {
-    categoriesByItemPart: (ids: IdFilter) =>
-      idsByKeyPart("itemId", "categoryId", ids),
-    choicesPart: (id: number) =>
-      choicePart({
-        options: adminCategoryRowsPart(),
-        selected: idsPart("itemId", "categoryId", id),
-      }),
+    categoriesByItemWhenEnabledPart: (ids: IdFilter) =>
+      whenPart(
+        settingsRead.features.categories,
+        () => idsByKeyPart("itemId", "categoryId", ids),
+        () => [] as number[],
+      ),
+    choicesWhenEnabledPart: (id: number) =>
+      whenPart(
+        settingsRead.features.categories,
+        () =>
+          choicePart({
+            options: adminCategoryRowsPart(),
+            selected: idsPart("itemId", "categoryId", id),
+          }),
+        null,
+      ),
     copyItemCategoriesStatement: (sourceItemId: number, newItemId: number) =>
       sql`INSERT INTO ${tableSql} (${categorySql}, ${itemSql}, ${orderSql})
           SELECT src.${categorySql}, ${newItemId},

@@ -62,6 +62,20 @@ export const projectPageRows = <Row, Value>(
 export const pageIds = (statement: RowsStatement<{ id: number }>) =>
   projectPageRows(statement, (rows) => rows.map((row) => row.id));
 
+const existsPart = (
+  statement: SqlStatement,
+  needsPrimary?: () => boolean,
+): PagePart<boolean> =>
+  projectPageRows(
+    statement as RowsStatement<Record<string, unknown>>,
+    (rows) => rows.length > 0,
+    needsPrimary,
+  );
+
+/** True when a probe statement returns at least one row. */
+export const pageExists = (statement: SqlStatement): PagePart<boolean> =>
+  existsPart(statement);
+
 /** Omit the statement for a hidden section. */
 export const pageRows = <Row>(
   statement: RowsStatement<Row> | null,
@@ -73,6 +87,10 @@ const requirePrimary = () => true;
 /** Keep the whole batch on the primary when a panel needs current rows. */
 export const primaryPageRows = <Row>(statement: RowsStatement<Row> | null) =>
   pageRows(statement, requirePrimary);
+
+/** Check row presence on the primary inside a shared batch. */
+export const primaryPageExists = (statement: SqlStatement): PagePart<boolean> =>
+  existsPart(statement, requirePrimary);
 
 /** Each part owns its statements and the value it supplies to the page.
  * Independent work such as a cached category lookup can run beside the batch. */

@@ -5,7 +5,11 @@
  */
 
 import { resultRows, type TxScope } from "#db/client.ts";
-import { readPage } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  readPart,
+} from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
   firstTouchingEdgeError,
@@ -14,9 +18,11 @@ import {
   listingIdsWithLinks,
   listingParents,
   nonStandaloneChildIdsPart,
+  primeListingLinks,
 } from "#db/listing-parents.ts";
-import { getAllListings } from "#db/listings/records.ts";
-import { records } from "#db/record-table.ts";
+import { allListingsPart } from "#db/listings/records.ts";
+import { allIdsQuery, records } from "#db/record-table.ts";
+import type { IdFilter } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { once, requiredMapValue } from "#fp";
@@ -95,38 +101,61 @@ const wouldBeBaseInTx = async (
   };
 };
 
-/** Read the pending base for a guard outside a transaction. The links, the
- *  non-standalone child ids and the active modifiers share one batch. */
-const wouldBeBaseOutsideTx = async (
+const buildOutsideTxBase = (
+  states: readonly ListingState[],
+  data: {
+    activeModifiers: Awaited<
+      ReturnType<ReturnType<typeof bookingModifierRows>["rows"]>
+    >;
+    membership: Map<number, number[]>;
+    nonStandalone: Set<number>;
+  },
   wouldBeGroups: WouldBeGroups,
-): Promise<WouldBeBase> => {
-  const states = await getAllListings();
-  const ids = states.map((listing) => listing.id);
-  const { activeModifiers, membership, nonStandalone } = await readPage({
-    activeModifiers: bookingModifierRows(),
-    edges: listingEdges.bothPart(ids),
-    membership: listingGroups.idsByKeyPart(ids),
-    nonStandalone: nonStandaloneChildIdsPart(ids),
-  });
-  const listings = withWouldBeGroups(states, membership, wouldBeGroups);
+): WouldBeBase => {
+  const listings = withWouldBeGroups(states, data.membership, wouldBeGroups);
   return {
     addOns: once(() =>
       optionalAddOnsFromActive(
-        activeModifiers,
+        data.activeModifiers,
         inMemoryGroupScopeResolver(listings),
       ),
     ),
     listings,
-    nonStandalone,
+    nonStandalone: data.nonStandalone,
   };
 };
+
+/** Read the pending base for a guard outside a transaction. The listings,
+ *  links, non-standalone child ids, and active modifiers share one batch. */
+const wouldBeBasePart = (
+  allIds: IdFilter,
+  wouldBeGroups: WouldBeGroups,
+): PagePart<WouldBeBase> =>
+  combinePageParts(
+    {
+      activeModifiers: bookingModifierRows(),
+      edges: listingEdges.bothPart(allIds),
+      membership: listingGroups.idsByKeyPart(allIds),
+      nonStandalone: nonStandaloneChildIdsPart(allIds),
+      states: allListingsPart(),
+    },
+    (data) => {
+      const ids = data.states.map((listing) => listing.id);
+      const membership = primeListingLinks(ids, data.membership, data.edges);
+      return buildOutsideTxBase(
+        data.states,
+        { ...data, membership },
+        wouldBeGroups,
+      );
+    },
+  );
 
 const wouldBeBase = (
   wouldBeGroups: WouldBeGroups,
   tx?: TxScope,
 ): Promise<WouldBeBase> =>
   tx === undefined
-    ? wouldBeBaseOutsideTx(wouldBeGroups)
+    ? readPart(wouldBeBasePart(allIdsQuery(tables.listings), wouldBeGroups))
     : wouldBeBaseInTx(wouldBeGroups, tx);
 
 /**
@@ -166,6 +195,32 @@ export const groupLeavingOrphanedAddOnError = async (
 ): GuardRefusal =>
   orphanedAddOnOverWouldBe(await wouldBeBase(wouldBeGroups, tx), new Set(), []);
 
+const orphanedAfterDeactivation = (
+  base: WouldBeBase,
+  inactiveIds: ReadonlySet<number>,
+  childLinks: Map<number, number[]>,
+): GuardRefusal => {
+  const childIds = listingIdsWithLinks(childLinks);
+  return orphanedAddOnOverWouldBe(
+    base,
+    inactiveIds,
+    [...childIds].filter((id) => !base.nonStandalone.has(id)),
+  );
+};
+
+/** Batched deactivation guard part for sharing with confirmation entity reads. */
+export const deactivationOrphanedAddOnErrorPart = (
+  inactiveIds: ReadonlySet<number>,
+): PagePart<string | null> =>
+  combinePageParts(
+    {
+      base: wouldBeBasePart(allIdsQuery(tables.listings), new Map()),
+      childLinks: listingParents.idsByKeyPart([...inactiveIds]),
+    },
+    ({ base, childLinks }) =>
+      orphanedAfterDeactivation(base, inactiveIds, childLinks),
+  );
+
 /** Re-checks every add-on with ALL the targets inactive at once: one rescued
  * only by several group members together is still caught. Deactivation only —
  * an activation can only add reachable pages. */
@@ -173,20 +228,18 @@ export const deactivationOrphanedAddOnError = async (
   inactiveIds: ReadonlySet<number>,
   tx?: TxScope,
 ): GuardRefusal => {
+  if (tx === undefined) {
+    return readPart(deactivationOrphanedAddOnErrorPart(inactiveIds));
+  }
   // Deactivation does not clear bookable_alone, so a flagged child's stored row
   // still reads `bookable_alone = 1` and getNonStandaloneChildIds keeps
   // excluding it from the suppressed set. Yet taking its page offline removes
   // the only surface a child-only add-on can sell from. Force every deactivated
   // flagged child (a child whose own `bookable_alone` flag is still set) into the
   // suppressed set, matching the edit-save path's untick guard.
-  const base = await wouldBeBase(new Map(), tx);
+  const base = await wouldBeBaseInTx(new Map(), tx);
   const childLinks = await listingParents.getIdsByKeys([...inactiveIds], tx);
-  const childIds = listingIdsWithLinks(childLinks);
-  return orphanedAddOnOverWouldBe(
-    base,
-    inactiveIds,
-    [...childIds].filter((id) => !base.nonStandalone.has(id)),
-  );
+  return orphanedAfterDeactivation(base, inactiveIds, childLinks);
 };
 
 /** A {@link GroupScopeResolver} that expands each group-scoped modifier against

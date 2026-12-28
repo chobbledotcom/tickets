@@ -4,7 +4,7 @@
  * listing detail and attendee edit pages.
  */
 
-import { logActivity } from "#db/activity-log.ts";
+import { activityStatement } from "#db/activity-log.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import {
   attendeesPagePart,
@@ -12,7 +12,7 @@ import {
   getAttendeesPage,
 } from "#db/attendees/queries.ts";
 import { ATTENDEE_FIELDS } from "#db/attendees/select.ts";
-import { readPage } from "#db/fill-together.ts";
+import { readPage, readPageWithStatement } from "#db/fill-together.ts";
 import { groupListingIdsQuery } from "#db/groups/table.ts";
 import type { AttendeeBrowserListing } from "#db/listings/catalog.ts";
 import { loadCatalogPair } from "#db/name-registry.ts";
@@ -169,18 +169,28 @@ const MAX_EXPORT_PAGES = 10_000;
 
 const allAttendeeBookings = (
   listingIds: number[] | null,
-  listingIdsQuery?: ReturnType<typeof groupListingIdsQuery>,
+  listingIdsQuery: ReturnType<typeof groupListingIdsQuery> | undefined,
+  logStmt: Awaited<ReturnType<typeof activityStatement>>,
 ): Promise<Attendee[]> =>
-  readAllPages(MAX_EXPORT_PAGES, (page) =>
-    getAttendeesPage({
+  readAllPages(MAX_EXPORT_PAGES, async (page) => {
+    const options = {
       fields: ATTENDEE_FIELDS,
       listingIds,
       listingIdsSubquery: listingIdsQuery,
       narrowToListingFilter: true,
       page,
-      sort: "newest",
-    }),
-  );
+      sort: "newest" as const,
+    };
+    if (page === 0) {
+      return (
+        await readPageWithStatement(
+          { page: attendeesPagePart(options) },
+          logStmt,
+        )
+      ).page;
+    }
+    return getAttendeesPage(options);
+  });
 
 /** Exports every booking that matches the filter, not only the visible page.
  *  The calendar CSV generator serves this export too, because both list
@@ -193,14 +203,20 @@ export const handleAttendeesCsvExport: TypedRouteHandler<
     request,
     async (_session, { setup, listingIds, listingIdsQuery }) => {
       const privateKey = await requireRequestPrivateKey();
-      const bookings = await allAttendeeBookings(listingIds, listingIdsQuery);
+      const logStmt = await activityStatement({
+        message: "Customers CSV exported",
+      });
+      const bookings = await allAttendeeBookings(
+        listingIds,
+        listingIdsQuery,
+        logStmt,
+      );
       const attendees = await decryptAttendees(bookings, privateKey);
       const csv = generateCalendarCsv(
         toCalendarAttendees(attendees, setup.listings),
         undefined,
         settingsRead.timezone,
       );
-      await logActivity("Customers CSV exported");
       return csvResponse(csv, "attendees.csv");
     },
   );

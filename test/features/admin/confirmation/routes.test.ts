@@ -85,9 +85,9 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
 
   describe("createConfirmedHandlers", () => {
     const defaults: ConfirmedHandlerConfig<{ name: string }> = {
+      entityPart: () => ({ reads: [], rows: () => ({ name: "Alpha" }) }),
       identifier: (model) => Promise.resolve(model.name),
       identifierLabel: "Name",
-      load: () => Promise.resolve({ name: "Alpha" }),
       onConfirm: () => Promise.resolve(),
       // An owner-only declared write: the default shorthand resolves to its
       // audience, so an owner session gets through and a manager is refused.
@@ -291,7 +291,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       const cookie = await testCookie();
 
       const response = await build({
-        load: () => Promise.resolve(null),
+        entityPart: () => ({ reads: [], rows: () => null }),
         onNotFound: () =>
           Promise.resolve(new Response("custom-not-found", { status: 410 })),
       }).get(
@@ -307,7 +307,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       const cookie = await testCookie();
 
       const response = await build({
-        load: () => Promise.resolve(null),
+        entityPart: () => ({ reads: [], rows: () => null }),
       }).get(
         mockRequest("/admin/test/999/delete", { headers: { cookie } }),
         999,
@@ -398,9 +398,9 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
             return handler({ who: "form" }, new FormParams({}));
           },
         },
+        entityPart: () => ({ reads: [], rows: () => ({ label: "Beta" }) }),
         identifier: (model) => Promise.resolve(model.label),
         identifierLabel: "Label",
-        load: () => Promise.resolve({ label: "Beta" }),
         onConfirm: () => Promise.resolve(),
         path: "/admin/pair/:id/go",
         render: () => Promise.resolve("rendered"),
@@ -415,6 +415,27 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         `session:${new URL("http://localhost/admin/pair/1/go")}`,
         `form:${new URL("http://localhost/admin/pair/1/go")}`,
       ]);
+    });
+
+    it("returns 404 when entityPart misses without reading guardPart", async () => {
+      const cookie = await testCookie();
+      const handlers = createConfirmedHandlers<{ name: string }>({
+        ...defaults,
+        entityPart: () => ({ reads: [], rows: () => null }),
+        guardPart: () => ({
+          reads: [],
+          rows: () => {
+            throw new Error("guardPart must not be read");
+          },
+        }),
+      });
+
+      const response = await handlers.get(
+        mockRequest("/admin/test/1/delete", { headers: { cookie } }),
+        1,
+      );
+
+      expect(response.status).toBe(404);
     });
   });
 });

@@ -6,13 +6,17 @@
 import type { InValue } from "@libsql/client";
 import { executeBatch } from "#db/client.ts";
 import {
+  combinePageParts,
+  type PagePart,
+  readPart,
+} from "#db/fill-together.ts";
+import {
   type PackageFlags,
   readPackageFlagsTxOrNull,
   writePackageMembersTx,
 } from "#db/groups/membership/package-writes.ts";
-import { hasPackageBookings } from "#db/groups/package-display.ts";
+import { hasPackageBookingsPart } from "#db/groups/package-display.ts";
 import {
-  getGroupById,
   getListingsByGroupId,
   groupRowPart,
   groups,
@@ -60,22 +64,29 @@ const validatePackageCompatibility = async (
   return packageMembersError(await getListingsByGroupId(groupId), hideListings);
 };
 
+/** Batched sold-hidden-package guard part for sharing with entity reads. */
+export const soldHiddenPackageErrorPart = (
+  id: number,
+): PagePart<string | null> =>
+  combinePageParts(
+    {
+      group: groupRowPart(id),
+      sold: hasPackageBookingsPart(id),
+    },
+    ({ group, sold }) =>
+      group?.isPackage && group.hidePackageListings && sold
+        ? t("error.sold_hidden_package")
+        : null,
+  );
+
 /** Error when the group is a HIDDEN package with sold tickets. Booking rows
  * keep its `package_group_id`, and a stale id resolves to NO package display.
  * Existing /t tickets and confirmation emails fall back to per-member
  * cards/rows and reveal the member names the hide flag concealed. Un-packaging
  * or deleting such a group is rejected until the operator clears the hide flag
  * first (an explicit reveal). A VISIBLE package still un-groups freely. */
-export const soldHiddenPackageError = async (
-  id: number,
-): Promise<string | null> => {
-  const group = await getGroupById(id);
-  if (!group?.isPackage || !group.hidePackageListings) {
-    return null;
-  }
-  const sold = await hasPackageBookings(id);
-  return sold ? t("error.sold_hidden_package") : null;
-};
+const soldHiddenPackageError = (id: number): Promise<string | null> =>
+  readPart(soldHiddenPackageErrorPart(id));
 
 /** Combined validation: slug uniqueness plus the package invariant. On create
  * (`id` undefined) the group has no members yet, so only the slug is checked.

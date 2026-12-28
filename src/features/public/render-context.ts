@@ -9,7 +9,7 @@ import { listingGroups } from "#db/groups/table.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
 import { imageColumns } from "#db/images.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { listingAttributes } from "#features/attributes/db.ts";
+import { selectedAttributesPart } from "#features/attributes/db.ts";
 import {
   activeHolidaysPart,
   getActiveHolidays,
@@ -32,7 +32,7 @@ export const bookingPageFields = async (
   includeHolidays = false,
 ) => {
   const { fields, holidays, ...details } = await readPage({
-    attributesByListing: listingAttributes(allListingIds),
+    attributesByListing: selectedAttributesPart("listing", allListingIds),
     fields: bookingFieldsPart(pageListingIds, allListingIds),
     holidays: includeHolidays ? activeHolidaysPart() : pageRows<Holiday>(null),
     ...pageMedia(target),

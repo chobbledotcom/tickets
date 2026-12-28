@@ -95,7 +95,7 @@ const readRecordSnapshot = async (): Promise<RecordSnapshot> => {
 
 const readRecordBefore = async (protectedAttendee: number) => ({
   before: await readRecordSnapshot(),
-  listingRefusal: await liveListingRefusal(11),
+  listingRefusal: await liveListingRefusal.check(11),
   liveRead:
     (await queryAllPrimary(liveBookingOfAttendees([protectedAttendee])))
       .length > 0,

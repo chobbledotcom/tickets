@@ -4,11 +4,7 @@ import { listingMoneyTotalsForIdQueryPart } from "#accounting/listing-money-tota
 import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import {
-  combinePageParts,
-  knownPart,
-  primaryPageRows,
-} from "#db/fill-together.ts";
+import { combinePageParts, primaryPageRows } from "#db/fill-together.ts";
 import {
   type GroupPricing,
   groupAnswerDataParts,
@@ -148,9 +144,7 @@ const groupEditPart = (id: number) =>
   combinePageParts(
     {
       ...groupPriceParts(id, primaryPageRows),
-      categories: settingsRead.features.categories
-        ? categoryGroupLinks.choicesPart(id)
-        : knownPart(null),
+      categories: categoryGroupLinks.choicesWhenEnabledPart(id),
       listings: groupListingsPart(id),
     },
     ({ categories, dayPrices, listings, rows }) => {

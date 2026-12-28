@@ -8,7 +8,7 @@
  */
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { combinePageParts, readPart } from "#db/fill-together.ts";
+import { combinePageParts, readPart, whenPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -131,9 +131,13 @@ const listingHydration: RecordHydration<
   part: (ids) =>
     combinePageParts(
       {
-        categories: categoryListingLinks.categoriesByItemPart(ids),
+        categories: categoryListingLinks.categoriesByItemWhenEnabledPart(ids),
         groups: listingGroups.idsByKeyPart(ids),
-        options: listingAttributeOptions.idsByKeyPart(ids),
+        options: whenPart(
+          settingsRead.features.attributes,
+          () => listingAttributeOptions.idsByKeyPart(ids),
+          new Map<number, number[]>(),
+        ),
       },
       (values) => values,
     ),

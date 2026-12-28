@@ -7,25 +7,27 @@
  * and one activity line.
  */
 
+import type { PagePart } from "#db/fill-together.ts";
+import { listingWithCountPart } from "#db/listings/records.ts";
 import { createConfirmedHandlers } from "#features/admin/confirmation.ts";
 import {
   destinationRoutes,
   type RouteTable,
 } from "#features/admin/route-tables.ts";
 import { idRouteFor } from "#features/entity.ts";
-import { deactivationOrphanedAddOnError } from "#features/modifiers/add-on-reachability.ts";
+import { deactivationOrphanedAddOnErrorPart } from "#features/modifiers/add-on-reachability.ts";
 import { errorRedirect, redirect } from "#features/response.ts";
 import { formGuardAt } from "#features/route-gates.ts";
 import type { RouteHandlerFn, TypedRouteHandler } from "#features/router.ts";
 import { getSearchParam } from "#features/url.ts";
 import { t } from "#i18n";
 import {
-  listingDeleteError,
+  listingDeleteErrorPart,
   toggleListingActive,
 } from "#shared/listings-actions.ts";
 import { listingRecord } from "#shared/records/listings.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
-import { loadWithSession, recordPages } from "#shared/rest/record-pages.ts";
+import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   adminDeactivateListingPage,
   adminListingDeletePage,
@@ -37,19 +39,18 @@ import type { AdminSession, ListingWithCount } from "#types";
 const listingToggleRoutes = (opts: {
   active: boolean;
   action: string;
-  guardError?: (id: number) => Promise<string | null>;
+  guardPart?: (id: number) => PagePart<string | null>;
   renderPage: (
     listing: ListingWithCount,
     session: AdminSession,
     error?: string,
   ) => string;
 }) => {
-  const { guardError } = opts;
+  const { guardPart } = opts;
   const handlers = createConfirmedHandlers<ListingWithCount>({
     actionLabel: `${opts.action}ion`,
-    ...(guardError && {
-      guardError: (_listing: ListingWithCount, id: number) => guardError(id),
-    }),
+    entityPart: listingWithCountPart,
+    ...(guardPart && { guardPart }),
     // The authoritative guards (the stored state and the orphaned-add-on
     // reachability) run inside the write's transaction (see onConfirm). The
     // framework skips its own POST-time check: the loaded row can be stale
@@ -57,7 +58,6 @@ const listingToggleRoutes = (opts: {
     guardInTx: true,
     identifier: listingRecord.nameOf,
     identifierLabel: () => t("listings_table.name_label"),
-    load: loadWithSession(listingRecord.load),
     onConfirm: async (listing, id) => {
       // The authoritative guard re-runs inside the write transaction, so a
       // concurrent change between the confirmation page and this POST cannot
@@ -92,8 +92,8 @@ const listingToggleRoutes = (opts: {
 /** Confirmed-delete routes for listings. The GET renders any delete block on
  * the page (200). The POST re-checks inside the delete transaction. */
 const listingDeletePages = recordPages(listingRecord, {
-  deleteGuard: (_listing, id) => listingDeleteError(id),
   deleteGuardInTx: true,
+  deleteGuardPart: listingDeleteErrorPart,
   deleteSuccessPath: "/admin",
   renderDelete: adminListingDeletePage,
 });
@@ -126,9 +126,9 @@ export const listingLifecycleRoutes: RouteTable = {
     listingDeactivate: listingToggleRoutes({
       action: "deactivate",
       active: false,
-      // Wired as `guardError`, not `preValidate`, so the deactivate GET renders
+      // Wired as `guardPart`, not `preValidate`, so the deactivate GET renders
       // the error on the confirmation page (200) instead of looping.
-      guardError: (id) => deactivationOrphanedAddOnError(new Set([id])),
+      guardPart: (id) => deactivationOrphanedAddOnErrorPart(new Set([id])),
       renderPage: adminDeactivateListingPage,
     }),
     listingDelete: {
