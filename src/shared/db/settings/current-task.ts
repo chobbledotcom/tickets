@@ -66,7 +66,7 @@ export const withCurrentTask = async <T>(
       );
       if (value !== expectedVersion) return staleTask();
     }
-    return { error: "Another task is already in progress", ok: false };
+    return { error: t("error.task_in_progress"), ok: false };
   }
   publishStoredSetting(CONFIG_KEYS.CURRENT_TASK, taskName);
   try {
