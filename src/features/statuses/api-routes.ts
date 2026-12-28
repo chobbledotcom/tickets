@@ -34,7 +34,7 @@ const withAmountRule = (
  *  update keeps the stored value. The record's rule runs after this. */
 const statusBodies = bodyMappers(STATUS_FIELDS);
 
-export const attendeeStatusApiRoutes = recordApi(statusRecord, {
+export const apiHandlers = recordApi(statusRecord, {
   stripKeys: ["sort_order"],
   toCreateInput: (body) =>
     withAmountRule(body, statusBodies.toCreateInput(body)),

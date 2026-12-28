@@ -112,7 +112,7 @@ const handleAppearancePut: RouteHandlerFn = (request) =>
   });
 
 /** Owner-only admin JSON API routes under /api/admin/settings/*. */
-export const settingsApiRoutes = customResourceRoutes(SETTINGS_RESOURCE, {
+export const apiHandlers = customResourceRoutes(SETTINGS_RESOURCE, {
   appearance: handleAppearanceGet,
   updateAppearance: handleAppearancePut,
 });

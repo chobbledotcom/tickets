@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { toAdminListing } from "#features/admin/api.ts";
+import { toAdminListing } from "#features/admin/api-listings.ts";
 import {
   ADMIN_API_EXAMPLE_ADMIN_LISTING,
   BOOKING_TOTAL_FIELDS,

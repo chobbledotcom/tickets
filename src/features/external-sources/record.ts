@@ -11,7 +11,7 @@ import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { validatorFor } from "#shared/validation/parse.ts";
-import { deleteExternalSource } from "./queries.ts";
+import { deleteExternalSource } from "./db.ts";
 import {
   type ExternalSource,
   type ExternalSourceInput,

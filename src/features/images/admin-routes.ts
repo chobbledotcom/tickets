@@ -39,6 +39,7 @@ import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { Image } from "#types";
+import { imageRecord } from "./record.ts";
 import {
   adminImageDeletePage,
   adminImageEditPage,
@@ -46,8 +47,7 @@ import {
   getImagePages,
   type ImageEditContent,
   imageEditBody,
-} from "./admin-templates.tsx";
-import { imageRecord } from "./record.ts";
+} from "./templates.tsx";
 import { withUploadedImage } from "./upload.ts";
 
 /** The search value that asks the edit route for the form body alone, the way
@@ -215,6 +215,7 @@ const answerImageWrite = async <Row>(
   return deleted();
 };
 
+/* jscpd:ignore-start -- static route registry, not code */
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/images": handleImagesListGet,
   "GET /admin/images/:id/delete": handleImageDeleteGet,
@@ -225,3 +226,4 @@ export const adminHandlers = defineAdminRoutes({
   "POST /admin/images/:id/delete": handleImageDeletePost,
   "POST /admin/images/:id/edit": handleImageEditPost,
 });
+/* jscpd:ignore-end */

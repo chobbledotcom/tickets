@@ -25,7 +25,7 @@ import type {
   CreateGroupBody,
   PackageMemberBody,
   UpdateGroupBody,
-} from "./body.ts";
+} from "./api-schema.ts";
 import {
   GROUP_FIELDS,
   GROUP_WRITE_KEYS,
@@ -109,7 +109,7 @@ const groupHydration: RecordHydration<
     ),
 };
 
-export const groupApiRoutes = recordApi(groupRecord, {
+export const apiHandlers = recordApi(groupRecord, {
   hydrate: groupHydration,
   projectResponse: (full) => withoutHiddenKeys(GROUP_WRITE_KEYS, full),
   ...sluggedBodyMappers(

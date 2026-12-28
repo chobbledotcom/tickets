@@ -12,18 +12,6 @@ import { packageDisplaysPart } from "#db/groups/package-display.ts";
 import { pageImageUrls } from "#db/image-urls.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import {
-  type ModifierLine,
-  splitModifiersAcrossCards,
-  splitTaxAcrossCards,
-} from "#features/tickets/modifier-shares.ts";
-import {
-  createTokenRoute,
-  resolveTokenEntries,
-  type TokenEntry,
-  type TokenLookupOutcome,
-  withTokenRateLimit,
-} from "#features/tickets/token-utils.ts";
 import type { PathMethodRoute } from "#features/types.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -34,6 +22,18 @@ import { addedTaxByOrder } from "#shared/tax/added.ts";
 import { taxAssessmentsPart } from "#shared/tax/store.ts";
 import { buildCheckinUrl } from "#shared/ticket-url.ts";
 import { type TicketCard, ticketViewPage } from "#templates/tickets.tsx";
+import {
+  type ModifierLine,
+  splitModifiersAcrossCards,
+  splitTaxAcrossCards,
+} from "./modifier-shares.ts";
+import {
+  createTokenRoute,
+  resolveTokenEntries,
+  type TokenEntry,
+  type TokenLookupOutcome,
+  withTokenRateLimit,
+} from "./token-utils.ts";
 
 /** Build a ticket card for one entry, keyed by that entry's OWN token. Keying on
  * the row's real token keeps multi-token attendees on separate cards and QRs.

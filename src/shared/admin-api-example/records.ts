@@ -6,11 +6,11 @@ import type {
   AdminApiCategory,
   CreateCategoryBody,
   UpdateCategoryBody,
-} from "#features/categories/body.ts";
+} from "#features/categories/api-schema.ts";
 import type {
   CreateGroupBody,
   UpdateGroupBody,
-} from "#features/groups/body.ts";
+} from "#features/groups/api-schema.ts";
 import type {
   ADMIN_API_RESOURCES,
   AdminApiAttendeeStatus,

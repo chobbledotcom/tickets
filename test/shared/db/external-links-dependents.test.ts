@@ -16,7 +16,7 @@ import { deleteListing } from "#db/listings/delete.ts";
 import {
   createExternalSourceLink,
   externalSourceLinksPart,
-} from "#features/external-sources/queries.ts";
+} from "#features/external-sources/db.ts";
 import type {
   ExternalLinkKind,
   ExternalSourceLink,

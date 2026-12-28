@@ -8,7 +8,7 @@
 
 import type { PagePart } from "#db/fill-together.ts";
 import { panelPart, type TabDef } from "#features/admin/entity-pages.ts";
-import { ItemImagesPanel } from "#features/images/admin-templates.tsx";
+import { ItemImagesPanel } from "#features/images/templates.tsx";
 import { itemImagesPart } from "#features/images/item-routes.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";

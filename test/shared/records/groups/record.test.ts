@@ -12,7 +12,7 @@ import { sql } from "#db/sql.ts";
 import {
   createExternalSourceLink,
   externalSourceLinksPart,
-} from "#features/external-sources/queries.ts";
+} from "#features/external-sources/db.ts";
 import { groupRecord } from "#features/groups/record.ts";
 import { addPageItem, getItemsForPage } from "#features/site-pages/items-db.ts";
 import { groupInput } from "#test/features/admin/groups/helpers.ts";

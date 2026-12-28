@@ -71,9 +71,9 @@ const loadPublicPages = once(() => import("#features/public/pages.ts"));
 
 type PublicPagesModule = Awaited<ReturnType<typeof loadPublicPages>>;
 
-const loadAdminApiRoutes = routerFromModule(
+const loadAdminApiRoutes = routeFromModule(
   () => import("#features/admin/api.ts"),
-  ({ adminApiRoutes }) => adminApiRoutes,
+  "routeAdminApi",
 );
 
 const handlerLoaders = {

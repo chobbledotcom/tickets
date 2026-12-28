@@ -9,7 +9,7 @@ import { recordApi } from "#shared/rest/record-api.ts";
 import { HOLIDAY_FIELDS } from "./fields.ts";
 import { holidayRecord } from "./record.ts";
 
-export const holidayApiRoutes = recordApi(
+export const apiHandlers = recordApi(
   holidayRecord,
   bodyMappers(HOLIDAY_FIELDS),
 );

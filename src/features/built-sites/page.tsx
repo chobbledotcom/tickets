@@ -19,13 +19,13 @@ import { loadSiteSecretsStatus } from "#shared/site-secrets.ts";
 import { loadSiteSupportMessage } from "#shared/site-support-message.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { Icon, type IconName } from "#templates/components/actions.tsx";
-import { BuiltSiteEditPanel } from "./admin-templates.tsx";
 import { DatabaseKeySection } from "./database-key-template.tsx";
 import { allBuiltSitesPart } from "./db.ts";
 import { MaintenancePanel, SecretsPanel } from "./panels.tsx";
 import { builtSiteRecord } from "./record.ts";
 import { renewalPanelFor } from "./renewal-panels.tsx";
 import { SupportMessagePanel } from "./support-message-template.tsx";
+import { BuiltSiteEditPanel } from "./templates.tsx";
 import type { BuiltSite } from "./types.ts";
 
 const renewalTab = panelTab<BuiltSite>(

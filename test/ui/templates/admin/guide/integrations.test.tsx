@@ -1,9 +1,8 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { adminApiRoutes } from "#features/admin/api.ts";
+import { ADMIN_API_LOADERS } from "#features/admin/api.ts";
 import {
-  ExampleCode,
   PricedJsonExample,
   renderGuideSections,
 } from "#features/guide/components.tsx";
@@ -14,6 +13,8 @@ import {
   API_BOOK_FREE_EXAMPLE_JSON,
   API_BOOK_PAID_EXAMPLE_JSON,
 } from "#shared/api-example.ts";
+import { ExampleCode } from "#templates/components/code-block.tsx";
+import { routeKeysOfLoaders } from "#test/shared/admin-api-example/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 /** What a `<code>` body shows: JSX escapes double quotes as entities. */
@@ -35,12 +36,12 @@ const flatParams = (path: string): string =>
   path.replace(/:[A-Za-z0-9_]+/g, ":id");
 
 /** Every path the admin route table serves, parameter names flattened. */
-const servedPaths = (): Set<string> =>
-  new Set(
-    Object.keys(adminApiRoutes).map((route) =>
-      flatParams(route.slice(route.indexOf(" ") + 1)),
-    ),
+const servedPaths = async (): Promise<Set<string>> => {
+  const routes = await routeKeysOfLoaders(ADMIN_API_LOADERS);
+  return new Set(
+    routes.map((route) => flatParams(route.slice(route.indexOf(" ") + 1))),
   );
+};
 
 /** Every `/api/admin` path one answer names, with the query string dropped. The
  *  two generalised forms (`/api/admin/<name>` and its `:id` form) name no one
@@ -123,7 +124,7 @@ describe("guide integrations section", () => {
     ]);
   });
 
-  it("names the same paths the admin API route table serves", () => {
+  it("names the same paths the admin API route table serves", async () => {
     const named = namedPaths(adminApiAnswer());
     const roots = Object.values(ADMIN_API_RESOURCES).map(
       (resource) => `/api/admin/${resource.path}`,
@@ -138,7 +139,7 @@ describe("guide integrations section", () => {
         )
         .toSorted(),
     ).toEqual(roots.toSorted());
-    const served = servedPaths();
+    const served = await servedPaths();
     expect(named.filter((path) => !served.has(path))).toEqual([]);
   });
 

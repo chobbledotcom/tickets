@@ -4,7 +4,7 @@
  * updates the description, parent, and listing links. It preserves sibling order.
  */
 
-import type { AdminApiCategory } from "#features/categories/body.ts";
+import type { AdminApiCategory } from "#features/categories/api-schema.ts";
 import {
   identity,
   mapBy,

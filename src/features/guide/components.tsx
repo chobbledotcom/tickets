@@ -10,7 +10,7 @@
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { sectionsRenderer } from "#templates/components/aggregate-sections.tsx";
-import { LabelledBlock } from "#templates/components/labelled-block.tsx";
+import { CodeBlock } from "#templates/components/code-block.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import type { TitledBlock } from "#templates/components/titled-block.ts";
 import { type GuideSectionId, sectionHeading } from "./anchors.ts";
@@ -46,28 +46,6 @@ export const Q = ({
     <summary>{q}</summary>
     {children}
   </details>
-);
-
-/** A `<pre><code>…</code></pre>` block shared by guide examples. */
-export const CodeBlock = ({ code }: { code: string }): JSX.Element => (
-  <pre>
-    <code>{code}</code>
-  </pre>
-);
-
-/** A labelled block of example code, bold callout then `<pre>`: the shape
- * every guide example shows. Owning it here keeps the pair of lines from
- * being re-authored (and re-detected as clones) per example. */
-export const ExampleCode = ({
-  label,
-  code,
-}: {
-  label: Child;
-  code: string;
-}): JSX.Element => (
-  <LabelledBlock label={label}>
-    <CodeBlock code={code} />
-  </LabelledBlock>
 );
 
 /** Data-driven FAQ entry: question and answer HTML come from guide.q.* / guide.a.* keys.

@@ -11,7 +11,7 @@ import { redirectRecord } from "./record.ts";
 
 const { toCreateInput } = bodyMappers(REDIRECT_FIELDS);
 
-export const redirectApiRoutes = recordApi(redirectRecord, {
+export const apiHandlers = recordApi(redirectRecord, {
   stripKeys: ["from_index", "to_index"],
   toCreateInput,
 });

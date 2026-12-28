@@ -140,7 +140,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   catalogTransfer: area(
-    () => import("#features/catalog-transfer/routes.ts"),
+    () => import("#features/catalog-transfer/admin-routes.ts"),
     // An import runs the same listing and group validators the admin forms do,
     // so it needs their refusal messages too.
     ["catalog-transfer", "groups", "listings-table", "validation"],
@@ -313,7 +313,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["schema-atlas", "settings"],
   ),
   servicing: area(
-    () => import("#features/servicing/admin-routes.tsx"),
+    () => import("#features/servicing/admin-routes.ts"),
     ["listings-table", "logistics", "servicing", "validation"],
   ),
   sessions: area(() => import("#features/sessions/admin-routes.ts"), ["users"]),

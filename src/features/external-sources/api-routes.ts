@@ -32,7 +32,6 @@ import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
-import { EXTERNAL_SOURCE_FIELDS } from "./fields.ts";
 import {
   allExternalSourcesPart,
   createExternalSourceLink,
@@ -43,7 +42,8 @@ import {
   lookupExternalLinks,
   sourcesById,
   updateExternalSourceLink,
-} from "./queries.ts";
+} from "./db.ts";
+import { EXTERNAL_SOURCE_FIELDS } from "./fields.ts";
 import { externalSourceRecord } from "./record.ts";
 import { type ExternalLinkTarget, externalLinkTargets } from "./target.ts";
 import {
@@ -257,7 +257,7 @@ const linkChildHandlers = recordChild(externalSourceRecord, "links", {
   },
 });
 
-export const externalSourceApiRoutes = recordApi(externalSourceRecord, {
+export const apiHandlers = recordApi(externalSourceRecord, {
   childHandlers: { links: linkChildHandlers },
   customHandlers: {
     linkLookup: handleLinkLookup,

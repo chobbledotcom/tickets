@@ -15,8 +15,9 @@ import {
   CATALOG_LISTING_EXAMPLE_JSON,
 } from "#features/catalog-transfer/example.ts";
 import { t } from "#i18n";
+import { ExampleCode } from "#templates/components/code-block.tsx";
 import { sectionHeading } from "./anchors.ts";
-import { custom, ExampleCode, type GuideSection } from "./components.tsx";
+import { custom, type GuideSection } from "./components.tsx";
 
 export const importExportSections = (): GuideSection[] => [
   {

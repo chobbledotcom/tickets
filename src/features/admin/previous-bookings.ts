@@ -11,7 +11,7 @@ import { type BookingToken, decodeBookingTokens } from "#db/contact-tokens.ts";
 import {
   type AttendeeContactHashes,
   presentContactHashes,
-} from "#features/contact-history/records.ts";
+} from "#features/contact-history/db.ts";
 import type { AttendeeStatus } from "#features/statuses/db.ts";
 import { mapNotNullish, unique } from "#fp";
 import type { PreviousBooking } from "#templates/admin/attendee-page.tsx";

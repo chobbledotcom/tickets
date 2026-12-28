@@ -19,7 +19,7 @@ import {
   fixedPageRouteTable,
   ListingsPageBodySchema,
   ListingsPageWithoutCategoriesBodySchema,
-} from "#features/site-pages/body.ts";
+} from "#features/site-pages/api-schema.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import { crudDocs, type EndpointDoc, json } from "./endpoint-doc.ts";

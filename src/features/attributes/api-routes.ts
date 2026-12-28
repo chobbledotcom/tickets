@@ -27,7 +27,7 @@ export type UpdateAttributeBody = ApiBody<
 
 const attributeInputs = bodyMappers(ATTRIBUTE_FIELDS);
 
-export const attributeApiRoutes = recordApi(attributeRecord, {
+export const apiHandlers = recordApi(attributeRecord, {
   childHandlers: {
     options: recordTextChild(attributeRecord, "options", {
       childLabel: "Attribute option",

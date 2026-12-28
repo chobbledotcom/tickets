@@ -16,7 +16,7 @@ import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { ADMIN_API, withAuth } from "#features/auth.ts";
-import { logLinkActivity } from "#features/external-sources/api.ts";
+import { logLinkActivity } from "#features/external-sources/api-routes.ts";
 import { linkNewAttendee } from "#features/external-sources/new-record-link.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn } from "#features/router.ts";

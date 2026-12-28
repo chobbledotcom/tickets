@@ -38,11 +38,6 @@ import { getModifierAggregateFields } from "#templates/fields/aggregate.ts";
 import type { AdminSession, Modifier } from "#types";
 import type { ScopeLinks } from "./admin-links.tsx";
 import {
-  adminModifierDeletePage,
-  ModifierEditPanel,
-  modifierPages,
-} from "./admin-templates.tsx";
-import {
   adjustModifierRevenue,
   getModifier,
   getModifierAggregateRecalculation,
@@ -65,6 +60,11 @@ import {
   validateCalcValue,
 } from "./price.ts";
 import { modifierRecord } from "./record.ts";
+import {
+  adminModifierDeletePage,
+  ModifierEditPanel,
+  modifierPages,
+} from "./templates.tsx";
 
 /** The choice a select box holds. The form fills it, so it is present. */
 const choice = <Value extends string>(value: string | null): Value =>

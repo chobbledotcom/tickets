@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { CategoryRowSchema } from "#features/categories/body.ts";
+import { CategoryRowSchema } from "#features/categories/api-schema.ts";
 import { StockItemRowSchema } from "#features/stock/api-schema.ts";
 import { compact, partition } from "#fp";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";

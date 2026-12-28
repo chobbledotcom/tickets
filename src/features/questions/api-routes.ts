@@ -39,7 +39,7 @@ const handleQuestionBookings: RouteHandlerFn = (request, params) =>
     recordJsonPolicy(questionRecord.list),
   );
 
-export const questionApiRoutes = recordApi(questionRecord, {
+export const apiHandlers = recordApi(questionRecord, {
   childHandlers: {
     answers: recordTextChild(questionRecord, "answers", {
       childLabel: "Answer",

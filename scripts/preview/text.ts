@@ -6,7 +6,7 @@
  */
 
 import * as v from "valibot";
-import { FixedPageResponseSchema } from "#features/site-pages/body.ts";
+import { FixedPageResponseSchema } from "#features/site-pages/api-schema.ts";
 import {
   PREVIEW_HOME,
   PREVIEW_LISTINGS_PAGE,

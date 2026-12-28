@@ -47,6 +47,19 @@ export const ADMIN_API_ENDPOINTS: EndpointDoc[] = OPEN_DOCS.admin;
 /** The whole public docs: every browsing, booking, package, and category route. */
 export const PUBLIC_API_ENDPOINTS: EndpointDoc[] = OPEN_DOCS.public;
 
+/** Every unique route key exposed by a table of lazy route loaders. */
+export const routeKeysOfLoaders = async (
+  loaders: Record<string, () => Promise<Record<string, unknown>>>,
+): Promise<string[]> => [
+  ...new Set(
+    (
+      await Promise.all(
+        Object.values(loaders).map(async (load) => Object.keys(await load())),
+      )
+    ).flat(),
+  ),
+];
+
 /** The running totals a record only gains by being booked, all at zero on a
  * record that was just created. Absent on a resource that has none. */
 export const freshTotals = (

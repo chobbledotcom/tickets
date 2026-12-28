@@ -11,7 +11,7 @@ import { tables } from "#db/select/tables.ts";
 import { insertInto } from "#db/write.ts";
 import { namedError } from "#shared/named-error.ts";
 import { nowIso } from "#shared/now.ts";
-import { externalLinkIndex } from "./queries.ts";
+import { externalLinkIndex } from "./db.ts";
 import { type ExternalLinkTarget, externalLinkTargets } from "./target.ts";
 import type { ExternalLinkKind } from "./types.ts";
 

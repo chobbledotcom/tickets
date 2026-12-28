@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import {
   adminModifierDeletePage,
   modifierPages,
-} from "#features/modifiers/admin-templates.tsx";
+} from "#features/modifiers/templates.tsx";
 import { formatCurrency } from "#shared/currency.ts";
 import {
   resetFeaturePageTest,
