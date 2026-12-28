@@ -2,8 +2,8 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
+import { GroupOverviewPanel } from "#features/groups/overview-panel.tsx";
 import { t } from "#i18n";
-import { GroupOverviewPanel } from "#templates/admin/groups/overview.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {

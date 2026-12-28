@@ -1,14 +1,14 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { resetI18nForTest } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
-import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import {
   adminDeactivateGroupPage,
   adminDuplicateGroupPage,
   adminReactivateGroupPage,
-} from "#templates/admin/group-actions.tsx";
+} from "#features/groups/action-templates.tsx";
+import { resetI18nForTest } from "#i18n";
+import { FormParams } from "#shared/form-data.ts";
+import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

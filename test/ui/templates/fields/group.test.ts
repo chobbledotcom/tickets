@@ -1,9 +1,9 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { groupForms } from "#features/groups/form-fields.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { groupForms } from "#templates/fields/group.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 await allEnglishMessages();

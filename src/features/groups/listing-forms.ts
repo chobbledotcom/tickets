@@ -11,7 +11,6 @@ import { getGroupById, packageMembersError } from "#db/groups.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { createVerifiedFormRoute } from "#features/admin/confirmation.ts";
 import { contentRecordPage } from "#features/admin/content-record.ts";
-import { groupFormPost } from "#features/admin/group-form-post.ts";
 import { CONTENT_FORM } from "#features/auth.ts";
 import {
   errorRedirect,
@@ -27,8 +26,9 @@ import { xCount } from "#shared/count-text.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { commaParts } from "#shared/split.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
-import { adminGroupRemoveListingsPage } from "#templates/admin/groups/remove-listings.tsx";
 import type { Group, ListingWithCount } from "#types";
+import { groupFormPost } from "./form-post.ts";
+import { adminGroupRemoveListingsPage } from "./remove-listings-page.tsx";
 
 /** The verified-form base for group actions the operator confirms by typing
  * the group's name: the identifier check, its label, and the group load. */

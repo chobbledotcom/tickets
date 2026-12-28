@@ -1,5 +1,6 @@
 // effects: pure
 import { settingsRead } from "#db/settings/read.ts";
+import { ListingGroupSelect } from "#features/groups/select.tsx";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -8,7 +9,6 @@ import { renderFields } from "#shared/forms/rendering.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
 import type { ChosenImage } from "#shared/images/picker.ts";
 import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
-import { ListingGroupSelect } from "#templates/admin/group-select.tsx";
 import { ListingCategorySelect } from "#templates/admin/listings/category-select.tsx";
 import {
   type FormSection,

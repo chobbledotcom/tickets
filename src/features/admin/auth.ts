@@ -14,7 +14,6 @@ import {
   getUserByUsername,
   verifyUserPassword,
 } from "#db/users.ts";
-import { loginResponse } from "#features/admin/dashboard.ts";
 import {
   adminLoginPageHref,
   adminReturnPath,
@@ -27,6 +26,7 @@ import {
   withOptionalSession,
 } from "#features/auth.ts";
 import { parseFormData } from "#features/csrf.ts";
+import { loginResponse } from "#features/dashboard/admin-routes.ts";
 import { redirect } from "#features/response.ts";
 import { parseCookies } from "#features/url.ts";
 import { t } from "#i18n";

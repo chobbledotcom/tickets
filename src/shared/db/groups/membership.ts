@@ -10,6 +10,7 @@ import {
 import { groupListings } from "#db/groups/table.ts";
 import { sql, sqlList } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
+import type { PackageMemberInput } from "#features/groups/fields.ts";
 import {
   byId,
   firstProblem,
@@ -26,7 +27,6 @@ import {
   packageMemberQuantityError,
   sitePlanMemberError,
 } from "#shared/package-membership.ts";
-import type { PackageMemberInput } from "#shared/records/group-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ListingType } from "#types";
 

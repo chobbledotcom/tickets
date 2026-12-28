@@ -13,12 +13,12 @@
  * admin shell renders.
  */
 
-import { once } from "#fp";
 import {
   MARKDOWN_PREVIEW_TEMPLATE_ID,
   type PreviewCopy,
   type PreviewNote,
-} from "#shared/markdown-preview.ts";
+} from "#features/markdown-preview/copy.ts";
+import { once } from "#fp";
 import { attachBookingEmbeds } from "#src/ui/client/admin/booking-embeds.ts";
 import { openAdminModal } from "#src/ui/client/admin/modal.ts";
 import {

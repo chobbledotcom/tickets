@@ -25,7 +25,9 @@ import {
 import { groupListingsPart } from "#db/groups.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { groupNoteFeature } from "#features/admin/catalog-notes.ts";
 import { type PageCtx, panelWithBanner } from "#features/admin/entity-pages.ts";
+import { panelsWithNotes } from "#features/admin/record-notes.ts";
 import { categoryGroupLinks } from "#features/categories/db.ts";
 import { ItemImagesPanel } from "#features/images/admin-templates.tsx";
 import { itemImagesPart } from "#features/images/item-routes.ts";
@@ -35,15 +37,10 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { sortListings } from "#shared/sort-listings.ts";
-import { GroupAttendeesPanel } from "#templates/admin/groups/attendees.tsx";
-import {
-  GroupEditPanel,
-  type PackageMemberValues,
-} from "#templates/admin/groups/form.tsx";
-import { GroupOverviewPanel } from "#templates/admin/groups/overview.tsx";
 import { type Group, isOwnerRole, type ListingWithCount } from "#types";
-import { groupNoteFeature } from "./catalog-notes.ts";
-import { panelsWithNotes } from "./record-notes.ts";
+import { GroupAttendeesPanel } from "./attendees-panel.tsx";
+import { GroupEditPanel, type PackageMemberValues } from "./form-templates.tsx";
+import { GroupOverviewPanel } from "./overview-panel.tsx";
 
 /** A regular group still has a public page when its members sell out. */
 const overviewFlags = async (

@@ -39,10 +39,10 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
+import type { PackageMemberInput } from "#features/groups/fields.ts";
 import { mapNotNullish } from "#fp";
 import { foldGroupedForKeys } from "#shared/fp-records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
-import type { PackageMemberInput } from "#shared/records/group-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { type DayPrices, parseDayPrices } from "#types";

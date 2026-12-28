@@ -8,16 +8,16 @@ import type {
   UpdateCategoryBody,
 } from "#features/categories/body.ts";
 import type {
+  CreateGroupBody,
+  UpdateGroupBody,
+} from "#features/groups/body.ts";
+import type {
   ADMIN_API_RESOURCES,
   AdminApiAttendeeStatus,
   AdminApiCreateAttendeeStatusBody,
   AdminApiHoliday,
 } from "#shared/admin-api-resources.ts";
 import type { SnakeCased } from "#shared/column-names.ts";
-import type {
-  CreateGroupBody,
-  UpdateGroupBody,
-} from "#shared/records/group-body.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { Group } from "#types";
 

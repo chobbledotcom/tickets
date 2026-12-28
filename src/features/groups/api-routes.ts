@@ -10,18 +10,6 @@ import {
 import { categoryGroupLinks } from "#features/categories/db.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { packageGroups } from "#shared/package-membership.ts";
-import type {
-  CreateGroupBody,
-  PackageMemberBody,
-  UpdateGroupBody,
-} from "#shared/records/group-body.ts";
-import {
-  GROUP_FIELDS,
-  GROUP_WRITE_KEYS,
-  type GroupInput,
-  type PackageMemberInput,
-} from "#shared/records/group-fields.ts";
-import { groupRecord } from "#shared/records/groups.ts";
 import {
   closedFieldsFor,
   withoutHiddenKeys,
@@ -34,6 +22,18 @@ import {
 import { recordApi } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Group, GroupListing } from "#types";
+import type {
+  CreateGroupBody,
+  PackageMemberBody,
+  UpdateGroupBody,
+} from "./body.ts";
+import {
+  GROUP_FIELDS,
+  GROUP_WRITE_KEYS,
+  type GroupInput,
+  type PackageMemberInput,
+} from "./fields.ts";
+import { groupRecord } from "./record.ts";
 
 // DELETE /api/admin/groups/:groupId takes the shared DeleteBody the
 // crud-parsers module exports.

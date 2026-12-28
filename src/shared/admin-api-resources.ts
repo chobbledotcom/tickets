@@ -21,6 +21,7 @@ import {
   UpdateExternalLinkBodySchema,
 } from "#features/external-sources/api-schema.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#features/external-sources/fields.ts";
+import { groupApi } from "#features/groups/body.ts";
 import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import {
   CreateImageBodySchema,
@@ -56,7 +57,6 @@ import { settingsApiResource } from "#shared/admin-api-settings.ts";
 import { stockApiResources } from "#shared/admin-api-stock.ts";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
-import { groupApi } from "#shared/records/group-body.ts";
 import {
   CreateListingBodySchema,
   UpdateListingBodySchema,

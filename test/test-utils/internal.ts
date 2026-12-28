@@ -110,8 +110,8 @@ export type PaymentProviderType =
 
 export type SessionMetadata = import("#shared/payments.ts").SessionMetadata;
 
+export type { GroupInput } from "#features/groups/fields.ts";
 export type { HolidayInput } from "#features/holidays/db.ts";
 export type { EmailEntry, EmailListing } from "#shared/email.ts";
-export type { GroupInput } from "#shared/records/group-fields.ts";
 export type { ListingInput } from "#shared/records/listing-fields.ts";
 export type { WebhookAttendee } from "#shared/webhook.ts";

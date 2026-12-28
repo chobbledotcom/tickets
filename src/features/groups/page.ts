@@ -12,6 +12,8 @@ import {
   groupSaleStatePart,
 } from "#db/groups/sale-state.ts";
 import { getGroupById } from "#db/groups.ts";
+import { groupNoteFeature } from "#features/admin/catalog-notes.ts";
+import { catalogTabs, staffOnly } from "#features/admin/catalog-tabs.ts";
 import {
   type ActionDef,
   actionSection,
@@ -25,15 +27,13 @@ import { siteMode } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { CONTENT_ADMIN_LEVELS, type Group, isContentRole } from "#types";
-import { groupNoteFeature } from "./catalog-notes.ts";
-import { catalogTabs, staffOnly } from "./catalog-tabs.ts";
 import {
   groupEditPanel,
   groupImagesPanel,
   loadGroupOverview,
   loadGroupRoster,
   withGroupNotes,
-} from "./group-page-data.ts";
+} from "./page-data.ts";
 
 const saleStateOf = (state: GroupSaleState | null) =>
   requireValue(state, "Group actions need the member sale state");

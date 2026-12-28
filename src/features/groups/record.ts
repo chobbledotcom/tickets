@@ -28,11 +28,11 @@ import { deleteFrom } from "#db/write.ts";
 import { categoryGroupLinks } from "#features/categories/db.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { GROUP_FIELDS, type GroupInput } from "#shared/records/group-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
 import type { Group } from "#types";
+import { GROUP_FIELDS, type GroupInput } from "./fields.ts";
 
 /** Shared shape of the group validators: an error message, or null when valid.
  * `id` is the group being edited (absent on create). */

@@ -4,7 +4,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   adminGroupNewPage,
   groupPages,
-} from "#templates/admin/groups/pages.tsx";
+} from "#features/groups/page-templates.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

@@ -1,6 +1,7 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { groupForms } from "#features/groups/form-fields.ts";
 import { getHolidayForm } from "#features/holidays/form.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
@@ -15,7 +16,6 @@ import {
   squareAccessTokenFields,
   sumupFields,
 } from "#templates/fields/admin.ts";
-import { groupForms } from "#templates/fields/group.ts";
 import { getListingForm } from "#templates/fields/listing.ts";
 import {
   getTicketFields,

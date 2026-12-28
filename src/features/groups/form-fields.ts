@@ -9,10 +9,10 @@ import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import type { FormField } from "#shared/rest/field-specs.ts";
 import { sluggedFieldsForms } from "#templates/fields/record-fields.ts";
 import { validateDescription } from "#templates/fields/validators.ts";
+import { GROUP_FIELDS } from "./fields.ts";
 
 /** The group fields by key. The list is static, so every key is present. */
 const GROUP_BY_KEY: ReadonlyMap<string, (typeof GROUP_FIELDS)[number]> =

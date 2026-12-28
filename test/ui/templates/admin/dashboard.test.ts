@@ -3,7 +3,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   activeListingStatsSection,
   adminDashboardPage,
-} from "#templates/admin/dashboard.tsx";
+} from "#features/dashboard/templates.tsx";
 import { listingTable } from "#templates/admin/listing-table.tsx";
 import {
   OWNER_SESSION,

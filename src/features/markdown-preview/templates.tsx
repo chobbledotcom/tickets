@@ -7,10 +7,7 @@
  */
 
 import { t } from "#i18n";
-import {
-  MARKDOWN_PREVIEW_TEMPLATE_ID,
-  PREVIEW_NOTES,
-} from "#shared/markdown-preview.ts";
+import { MARKDOWN_PREVIEW_TEMPLATE_ID, PREVIEW_NOTES } from "./copy.ts";
 
 export const MarkdownPreviewTemplate = (): JSX.Element => (
   <template id={MARKDOWN_PREVIEW_TEMPLATE_ID}>

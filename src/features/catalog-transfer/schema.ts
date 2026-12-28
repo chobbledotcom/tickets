@@ -9,7 +9,7 @@
  */
 
 import * as v from "valibot";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
+import { GROUP_FIELDS } from "#features/groups/fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { transferSchema } from "#shared/rest/field-values.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";

@@ -10,12 +10,12 @@ import {
   ApiQuantitySchema,
   PACKAGE_BOOKING_FIELDS,
 } from "#features/api/request-schemas.ts";
+import { GROUP_FIELDS } from "#features/groups/fields.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import {
   mergeListingFields,
   storedListingFields,
 } from "#shared/listing-fields.ts";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { byFieldKey } from "#shared/rest/field-specs.ts";
 import { fieldValueSchema } from "#shared/rest/field-values.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";

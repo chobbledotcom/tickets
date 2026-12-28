@@ -10,10 +10,6 @@ import {
   isValidMemberQuantity,
 } from "#shared/groups/package-member-values.ts";
 import {
-  GROUP_FIELDS,
-  GROUP_WRITE_KEYS,
-} from "#shared/records/group-fields.ts";
-import {
   type ApiBody,
   apiBodyPair,
   idListField,
@@ -26,6 +22,7 @@ import {
   positiveIntegerSchema,
 } from "#shared/validation/number.ts";
 import { dayPricesRecord, isRecord } from "#types";
+import { GROUP_FIELDS, GROUP_WRITE_KEYS } from "./fields.ts";
 
 const MEMBER_DAY_PRICES_MESSAGE =
   "package_members day_prices must be an object";

@@ -7,6 +7,7 @@
 
 import type { GuideSectionId } from "#features/guide/anchors.ts";
 import { guideFooter } from "#features/guide/footer.tsx";
+import { MarkdownPreviewTemplate } from "#features/markdown-preview/templates.tsx";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import {
@@ -26,7 +27,6 @@ import type {
 import { AgentHeader } from "#templates/admin/agent-header.tsx";
 import { BookingPickerTemplate } from "#templates/admin/booking-picker.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
-import { MarkdownPreviewTemplate } from "#templates/admin/markdown-preview.tsx";
 import { MediaEmbedPickerTemplate } from "#templates/admin/media-embed-picker.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
 import { AdminNav, StaffAdminNav } from "#templates/admin/nav.tsx";
