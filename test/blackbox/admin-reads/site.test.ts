@@ -20,7 +20,7 @@ describeWithEnv("site management reads", { db: true, triggers: true }, () => {
     expect(list).not.toContain("No pages yet.");
     await check(
       `${ADMIN_SITE_PAGES}/${page.id}/items`,
-      3,
+      2,
       "Summer events",
       "Day ticket",
       "Exhibition",

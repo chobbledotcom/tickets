@@ -8,7 +8,7 @@ import {
   primaryPageRows,
 } from "#db/fill-together.ts";
 import { readBatchOn, readBatchPrimary, readExists } from "#db/read.ts";
-import { allRowsById, orderedNameRows, recordsOf } from "#db/record-table.ts";
+import { orderedNameRows, recordsOf } from "#db/record-table.ts";
 import { or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -52,7 +52,6 @@ const usedPool = (poolId: number) =>
     );
 
 export type StockPool = DecodedRowOf<"stock_pools">;
-export const getAllStockPools = () => allRowsById(table);
 export const stockPoolPart = rows.onePart;
 export const poolInUse = (id: number) => readExists(usedPool(id));
 

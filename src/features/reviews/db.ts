@@ -18,7 +18,6 @@ import { existenceProbe } from "#db/existence.ts";
 import { pageRows, projectPageRows } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { missingItemLinkTargets } from "#db/item-link-targets.ts";
-import { readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
 import {
   desc,
@@ -66,8 +65,6 @@ const newestFirst = from(tables.reviews).orderBy(newestFirstOrder);
 const allReviews = () => newestFirst.everyColumn();
 
 export const reviewCards = () => pageRows(allReviews());
-
-export const getAllReviews = (): Promise<Review[]> => readRows(allReviews());
 
 /** One review by id, or null when it is gone. */
 export const getReviewById = (id: number) => records.reviews.find(id);

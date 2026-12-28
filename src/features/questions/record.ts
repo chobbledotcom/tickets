@@ -13,8 +13,8 @@ import {
 import { deleteQuestion } from "#db/questions/delete.ts";
 import {
   getAllQuestionsWithAnswerTotals,
-  getQuestionWithAnswerTotals,
   getQuestionWithAnswerTotalsOnPrimary,
+  questionWithAnswerTotalsPart,
 } from "#db/questions/queries.ts";
 import { type QuestionInput, questionsOrder } from "#db/questions/tables.ts";
 import { tables } from "#db/select/tables.ts";
@@ -66,10 +66,10 @@ export const questionRecord = defineRecord<
   nameLabel: "questions.name_label",
   nameOf: (question) => question.text,
   onDelete: (id) => deleteQuestion(id),
+  onePart: questionWithAnswerTotalsPart,
   order: questionsOrder,
   reads: {
     all: getAllQuestionsWithAnswerTotals,
-    one: getQuestionWithAnswerTotals,
     onePrimary: getQuestionWithAnswerTotalsOnPrimary,
   },
   rule: questionRule,

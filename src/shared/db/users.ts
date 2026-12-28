@@ -11,7 +11,7 @@ import type {
 } from "#crypto/sealed.ts";
 import { inOneBatch, removalWithChildren } from "#db/child-rows.ts";
 import { execute, insertedRowId, queryAll } from "#db/client.ts";
-import { pageRows } from "#db/fill-together.ts";
+import { pageRows, projectPart } from "#db/fill-together.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -255,6 +255,13 @@ export const getUserByUsername = async (
  */
 export const getUserById = (id: number): Promise<User | null> =>
   usersCache.getById(id);
+
+/** One user by id as a cache-aware page part, or null when missing. */
+export const userByIdPart = (id: number) =>
+  projectPart(
+    usersCache.allPart(),
+    (users) => users.find((user) => user.id === id) ?? null,
+  );
 
 /**
  * Check if a username is already taken

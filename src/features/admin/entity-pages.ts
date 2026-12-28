@@ -22,7 +22,6 @@ import {
 } from "#shared/admin-surface.ts";
 import {
   type DangerTagged,
-  type FlankingNav,
   splitActions,
   tabPath,
 } from "#shared/entity-pages/core.ts";
@@ -231,9 +230,6 @@ export type EntityPageDef<E, Id extends EntityId = number> = EntitySource<
    *  (for example, the attendee page's "Add a note" link). */
   proseExtra?: SlotLoader<E>;
   tabs: readonly TabDef<E, Id>[];
-  /** Flanking controls around the `<h1>`, for example a built-site pager whose
-   * arrows keep the viewer on the same tab. */
-  titleNav?: (entity: E, ctx: PageCtx) => Promise<FlankingNav | null>;
   /** Stage 1 id-keyed flanking controls batched with the entity read. */
   titleNavPart?: EntityTitleNavPart<E, Id>;
   titleOf: (entity: E) => string;

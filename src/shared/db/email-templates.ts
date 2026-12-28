@@ -1,6 +1,5 @@
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { projectPageRows } from "#db/fill-together.ts";
-import { readOneRow } from "#db/read.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { desc, equal, valued, when } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -36,7 +35,14 @@ export const composeTemplatesPart = (selectedId: number | null) => {
   );
 };
 
+/** The subject of one template as a page part, or null when it is gone. */
+export const templateSubjectPart = (id: number) =>
+  projectPageRows(
+    from(tables.email_templates).where({ id }).pick("id", "subject"),
+    ([row]) => row ?? null,
+  );
+
 /** The subject of one template, or null when it is gone. A delete of a
  *  template that another admin deleted first finds none. */
 export const getTemplateSubjectOrNull = (id: number) =>
-  readOneRow(from(tables.email_templates).where({ id }).pick("id", "subject"));
+  readPart(templateSubjectPart(id));

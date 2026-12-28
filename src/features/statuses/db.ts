@@ -16,6 +16,7 @@ import {
   type TxScope,
   withTransaction,
 } from "#db/client.ts";
+import { projectPart } from "#db/fill-together.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 
 import { type NewRecord, records, rowValuesOf } from "#db/record-table.ts";
@@ -144,6 +145,13 @@ const findStatus = async (
   const found = all.find(pred);
   return found === undefined ? null : found;
 };
+
+/** One customer status by id as a page part, or null when missing. */
+export const attendeeStatusPart = (id: number) =>
+  projectPart(
+    attendeeStatusesPart(),
+    (all) => all.find((status) => status.id === id) ?? null,
+  );
 
 /** Get a single status by id (decrypted), or null. */
 export const getAttendeeStatus = (id: number): Promise<AttendeeStatus | null> =>

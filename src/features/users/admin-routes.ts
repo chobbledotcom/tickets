@@ -14,7 +14,7 @@ import { unwrapKeyWithToken, wrapKeyWithToken } from "#crypto/keys.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { readPage } from "#db/fill-together.ts";
+import { combinePageParts, readPage, whenPart } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import {
@@ -23,11 +23,12 @@ import {
   decryptUsername,
   deleteUser,
   getAllUsers,
-  getUserById,
   hashInviteCode,
   isInviteExpired,
   isUsernameTaken,
+  userByIdPart,
 } from "#db/users.ts";
+import { panelPart } from "#features/admin/entity-page-load.ts";
 import {
   defineEntityPage,
   deleteActionTab,
@@ -36,6 +37,7 @@ import {
   summarySection,
   type TabDef,
 } from "#features/admin/entity-pages.ts";
+import { writeFormTab } from "#features/admin/entity-write-tab.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { entityFormById } from "#features/entity.ts";
 import {
@@ -52,7 +54,6 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { nowMs } from "#shared/now.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
@@ -180,13 +181,36 @@ const userPageOpts = (): { error?: string; success?: string } => {
   return flashProps(flash.error, flash.success);
 };
 
-/** Load and decrypt one user, including assignment names for agent users. */
-const loadDisplayUser = async (id: number): Promise<DisplayUser | null> => {
-  const user = await getUserById(id);
-  if (!user) return null;
-  const [record] = await displayUsers([user]);
-  return requireValue(record, `Missing user ${id}`);
-};
+const assignableAgentsPart = () =>
+  whenPart(settingsRead.features.logistics, logisticsAgentsPart, []);
+
+/** One user with decrypted fields and (for drivers) assigned agent names. */
+const displayUserPart = (id: number) =>
+  combinePageParts(
+    {
+      agents: assignableAgentsPart(),
+      assignments: whenPart(
+        settingsRead.features.logistics,
+        () => userAgents.idsPart(id),
+        [],
+      ),
+      user: userByIdPart(id),
+    },
+    async ({ agents, assignments, user }) => {
+      if (!user) return null;
+      const display = await toDisplayUser(user);
+      if (display.adminLevel !== "agent" || !settingsRead.features.logistics) {
+        return display;
+      }
+      const names = fieldById("name")(agents);
+      return {
+        ...display,
+        agentNames: assignments.map((agentId) =>
+          requiredMapValue(names, agentId),
+        ),
+      };
+    },
+  );
 
 const userOverviewTab: TabDef<DisplayUser> = overviewTab([
   summarySection((user) =>
@@ -213,32 +237,31 @@ const userActionsTab: TabDef<DisplayUser> = {
 /** The owner-only user management and agent-assignment page. */
 const userPage: EntityPage<DisplayUser> = defineEntityPage({
   destination: "user",
-  load: (id) => loadDisplayUser(id),
+  entityPart: displayUserPart,
   tabs: [
     userOverviewTab,
-    {
-      intent: "write-form",
-      labelKey: "users.agents.edit_link",
-      sections: [
-        {
-          kind: "custom",
-          load: async (user) => {
-            const [agents, selectedIds] = await Promise.all([
-              loadAssignableAgents(),
-              userAgents.getIds(user.id),
-            ]);
-            return UserAgentsPanel({
-              action: userPage.path(user.id, "agents"),
-              agents,
-              selectedIds: new Set(selectedIds),
-              user,
-            });
-          },
-        },
-      ],
-      slug: "agents",
-      visible: (user) => user.adminLevel === "agent",
-    },
+    writeFormTab<DisplayUser>(
+      "agents",
+      "users.agents.edit_link",
+      panelPart(
+        (id) =>
+          combinePageParts(
+            {
+              agents: assignableAgentsPart(),
+              selectedIds: userAgents.idsPart(id),
+            },
+            (data) => data,
+          ),
+        ({ agents, selectedIds }, user: DisplayUser) =>
+          UserAgentsPanel({
+            action: userPage.path(user.id, "agents"),
+            agents,
+            selectedIds: new Set(selectedIds),
+            user,
+          }),
+      ),
+      { visible: (user) => user.adminLevel === "agent" },
+    ),
     userActionsTab,
   ],
   titleOf: (user) => user.username,
@@ -302,7 +325,7 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
 /** Handle POST /admin/users/:id/agents - save an agent user's logistics agents */
 const handleUserAgentsPost: TypedRouteHandler<"POST /admin/users/:id/agents"> =
   entityFormById("/admin/users/:id/agents", async (id, session, form) => {
-    const user = await loadDisplayUser(id);
+    const user = await userRecord.load(id);
     if (!user) {
       return usersErrorResponse(session, t("error.user_not_found"), 404);
     }
@@ -321,11 +344,11 @@ const usernameOf = (user: DisplayUser): string => user.username;
 const userRecord = defineRecord<RecordShapeOf<DisplayUser, DisplayUser>>()({
   activityName: "User",
   getAll: loadDisplayUsers,
-  load: loadDisplayUser,
   logName: usernameOf,
   nameLabel: "users.name_label",
   nameOf: usernameOf,
   onDelete: deleteUser,
+  onePart: displayUserPart,
   surface: { deleteDestination: "userDelete", list: "users" },
 });
 

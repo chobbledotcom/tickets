@@ -1,8 +1,15 @@
 /** Admin API writes for nested child surfaces under a record. */
 import type * as v from "valibot";
+import {
+  knownPart,
+  type PagePart,
+  projectPart,
+  readWhenPresent,
+} from "#db/fill-together.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyIdentifierOrJsonError } from "#features/admin/confirmation.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import type { AuthSession } from "#features/auth.ts";
+import { type AuthSession, withAuth } from "#features/auth.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
 import { t } from "#i18n";
@@ -13,6 +20,7 @@ import {
 } from "#shared/admin-api-resources.ts";
 import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type {
   CrudChildHandlers,
   ParentRowResponder,
@@ -29,6 +37,7 @@ import type {
   RecordSurface,
 } from "#shared/rest/record.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
+import { okResult, type Result } from "#shared/result.ts";
 
 /** One declared child surface whose create and update bodies have schemas. */
 type SchemaChild = AdminApiChild & {
@@ -54,6 +63,13 @@ type RecordWithChildren<
  *  and confirmed delete live here once. */
 const childNotFound = (label: string) =>
   apiErrorResponse(`${label} not found`, 404);
+
+const childDoor = (
+  record: RecordSurface & { readonly api: AdminApiResource },
+) => ({
+  parentParam: adminApiIdParam(record.api.label, record.api.idParam),
+  policy: recordJsonPolicy(record.list),
+});
 
 export const recordChild = <
   ChildKey extends string,
@@ -87,10 +103,9 @@ export const recordChild = <
     ) => Promise<Response>;
   },
 ): ((respond: ParentRowResponder) => CrudChildHandlers) => {
-  const parentParam = adminApiIdParam(record.api.label, record.api.idParam);
+  const { parentParam, policy } = childDoor(record);
   const childSpec = record.api.children[childKey];
   const childParam = childSpec.idParam;
-  const policy = recordJsonPolicy(record.list);
 
   const withParent = (
     request: Request,
@@ -150,6 +165,46 @@ export const recordChild = <
       ),
     ),
   });
+};
+
+/** Build a batched child list GET handler: reads parent and child rows in one
+ *  primary-pinned round trip, returning 404 when the parent is missing. */
+export const recordChildList = <Parent extends { id: number }, Filter, Items>(
+  record: RecordSurface & {
+    readonly api: AdminApiResource;
+    readonly onePart?: ((id: number) => PagePart<Parent | null>) | undefined;
+  },
+  config: {
+    parse: (params: URLSearchParams) => Result<Filter>;
+    part: (
+      parentId: number,
+      filter: Filter,
+    ) => PagePart<Items> | Promise<PagePart<Items>>;
+    respond: (parent: Parent, items: Items) => Response;
+  },
+): RouteHandlerFn => {
+  const { parentParam, policy } = childDoor(record);
+  return (request, params) => {
+    const id = params[parentParam] as number;
+    const parsed = config.parse(new URL(request.url).searchParams);
+    return withAuth(request, policy, async () => {
+      const onePart = requireValue(
+        record.onePart,
+        `${record.api.label} lacks onePart`,
+      );
+      const loaded = await runWithPrimaryReads(async () =>
+        readWhenPresent(onePart(id), {
+          items: parsed.ok
+            ? projectPart(await config.part(id, parsed.value), okResult)
+            : knownPart(parsed),
+        }),
+      );
+      if (loaded === null) return childNotFound(record.api.label);
+      return loaded.items.ok
+        ? config.respond(loaded.primary, loaded.items.value)
+        : apiErrorResponse(loaded.items.error);
+    });
+  };
 };
 
 type TextOptionChild = AdminApiChild & {

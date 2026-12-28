@@ -25,13 +25,16 @@ const page = defineSiteContentPage<Leaflet>({
   deleteLabelKey: "site.pages.delete.submit",
   destination: "sitePage",
   editPanel: (leaflet) => Raw({ html: `<p>Edit ${leaflet.name}</p>` }),
+  entityPart: (id) => ({
+    reads: [],
+    rows: () => (id === 404 ? null : LEAFLET),
+  }),
   extraTabs: [
     panelTab<Leaflet>("items", "entity.tab.items", () =>
       Promise.resolve(Raw({ html: "<p>Items</p>" })),
     ),
   ],
   itemType: "page",
-  load: (id) => Promise.resolve(id === 404 ? null : LEAFLET),
   navRoute: "sitePages",
 });
 

@@ -1,7 +1,6 @@
 /** The review record: the row the admin pages and the public page read, and
  *  the one write rule both admin doors share. */
 
-import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -11,8 +10,6 @@ import { indexedResultWrites } from "#shared/rest/record-command.ts";
 import { errorResult } from "#shared/result.ts";
 import {
   deleteReview,
-  getAllReviews,
-  getReviewById,
   type ReviewWriteError,
   reviewCards,
   reviewWrites,
@@ -56,10 +53,7 @@ export const reviewRecord = defineNamedRowRecord<
   allPart: reviewCards,
   api: ADMIN_API_RESOURCES.reviews,
   fields: REVIEW_FIELDS,
-  getAll: getAllReviews,
-  load: getReviewById,
   nameLabel: "reviews.field.name",
-  onePart: records.reviews.onePart,
   rule,
   surface: { deleteDestination: "reviewDelete", list: "siteReviews" },
   table: tables.reviews,

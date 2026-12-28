@@ -10,8 +10,8 @@ import { listingOptionsPart } from "#db/listings/catalog.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { answerSelectionTotalsPart } from "#db/questions/aggregates.ts";
 import {
-  getQuestionWithAnswers,
   questionListings,
+  questionWithAnswersPart,
 } from "#db/questions/queries.ts";
 import {
   customSection,
@@ -65,7 +65,7 @@ const loadOverview: EditPanelLoader<QuestionWithAnswers> = async (
 /** The tabbed question page. */
 export const questionPage: EntityPage<QuestionWithAnswers> = defineEntityPage({
   destination: "question",
-  load: (id) => getQuestionWithAnswers(id),
+  entityPart: questionWithAnswersPart,
   tabs: [
     overviewTab([customSection(loadOverview)]),
     deleteActionTab("questions.delete.submit", "questionDelete"),

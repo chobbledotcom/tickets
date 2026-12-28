@@ -140,6 +140,15 @@ export const getAllModifiers = (): Promise<Modifier[]> =>
 export const getActiveModifiers = (tx?: TxScope): Promise<Modifier[]> =>
   queryModifiersWhere(activeOnly(), tx);
 
+/** One modifier by id as a page part, with its ledger-projected totalRevenue. */
+export const modifierPart = (id: number) =>
+  projectPageRows(
+    typedSql<RowsStatement<StoredModifier>>(
+      modifierSelect([equal(MODIFIER_ROW.id, id)]),
+    ),
+    ([row]) => (row ? withRevenue(row) : null),
+  );
+
 /** Get a single modifier by id, decrypted, with its ledger-projected
  * totalRevenue. Admin edit and recalculate pages use this single-row read
  * because a plain table read returns only the stored {@link ModifierRow}. */

@@ -6,13 +6,22 @@
  * drifting.
  */
 
-import type { TabDef } from "#features/admin/entity-pages.ts";
-import { loadItemImagesPanel } from "#features/images/item-routes.ts";
+import type { PagePart } from "#db/fill-together.ts";
+import { panelPart, type TabDef } from "#features/admin/entity-pages.ts";
+import { ItemImagesPanel } from "#features/images/admin-templates.tsx";
+import { itemImagesPart } from "#features/images/item-routes.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ItemLinkType } from "#shared/item-links/target.ts";
+import {
+  type AdminRecord,
+  type FullRowOf,
+  type RecordShape,
+  recordPageIds,
+} from "#shared/rest/record.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
+import { deleteLabelKeyOf } from "#templates/admin/delete-page.tsx";
 import {
   defineEditEntityPage,
   type EditEntityPage,
@@ -36,10 +45,10 @@ export interface SiteContentPageDef<E extends { id: number; name: string }> {
   destination: AdminDestinationId;
   /** The Edit tab's fields form. */
   editPanel: (entity: E, submitted?: SubmittedValueProps) => JSX.Element;
+  entityPart: (id: number) => PagePart<E | null>;
   extraTabs?: readonly TabDef<E>[];
   /** The image-use type for this entity's Images tab. */
   itemType: ItemLinkType;
-  load: (id: number) => Promise<E | null>;
   /** The list route that the nav marks. */
   navRoute: AdminDestinationId;
 }
@@ -50,13 +59,12 @@ export const defineSiteContentPage = <E extends { id: number; name: string }>(
   const imagesTab = writeFormTab<E>(
     "images",
     "entity.tab.images",
-    (entity) =>
-      loadItemImagesPanel(
-        def.itemType,
-        entity.id,
-        adminRecordPath(def.destination, entity.id),
-      ),
-    { visible: imagesVisible },
+    panelPart(
+      (id) =>
+        itemImagesPart(def.itemType, id, adminRecordPath(def.destination, id)),
+      ItemImagesPanel,
+    ),
+    { visibleWhen: imagesVisible },
   );
   return defineEditEntityPage<E>({
     deleteDestination: def.deleteDestination,
@@ -64,9 +72,26 @@ export const defineSiteContentPage = <E extends { id: number; name: string }>(
     destination: def.destination,
     edit: (entity, _ctx, rejected) =>
       Promise.resolve(def.editPanel(entity, submittedValueProps(rejected))),
+    entityPart: def.entityPart,
     extraTabs: [...(def.extraTabs ?? []), imagesTab],
     guide: true,
-    load: def.load,
     navRoute: def.navRoute,
   });
 };
+
+/** Bind a Site content page directly to its admin record's routes and delete
+ * label so every editor shares one declaration shape. */
+export const defineRecordContentPage = <
+  Shape extends RecordShape & { row: { name: string } },
+>(
+  record: AdminRecord<Shape>,
+  def: Omit<
+    SiteContentPageDef<FullRowOf<Shape>>,
+    "deleteDestination" | "deleteLabelKey" | "destination"
+  >,
+): EditEntityPage<FullRowOf<Shape>> =>
+  defineSiteContentPage<FullRowOf<Shape>>({
+    ...recordPageIds(record),
+    deleteLabelKey: deleteLabelKeyOf(record),
+    ...def,
+  });

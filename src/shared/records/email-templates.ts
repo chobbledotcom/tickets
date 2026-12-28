@@ -3,7 +3,10 @@
  * the owner key. Its read opens the subject for the delete page.
  */
 
-import { getTemplateSubjectOrNull } from "#db/email-templates.ts";
+import {
+  getTemplateSubjectOrNull,
+  templateSubjectPart,
+} from "#db/email-templates.ts";
 import { records } from "#db/record-table.ts";
 import {
   defineRecord,
@@ -36,10 +39,10 @@ export const emailTemplateRecord = defineRecord<
 >()({
   activityName: "Template",
   getAll: () => Promise.resolve([]),
-  load: getTemplateSubjectOrNull,
   logName: (input) => input.subject,
   nameLabel: "bulk_email.name_label",
   nameOf: (template) => template.subject,
+  onePart: templateSubjectPart,
   surface: { deleteDestination: "emailTemplateDelete", list: "emails" },
   write: {
     create: async (input) =>
