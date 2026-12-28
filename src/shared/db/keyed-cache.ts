@@ -12,6 +12,7 @@ import {
   type PagePart,
   projectPart,
   readPart,
+  withNeedsPrimary,
 } from "#db/fill-together.ts";
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { publicPageCache, publicPageValue } from "#db/public-page-reads.ts";
@@ -100,32 +101,26 @@ const keyedRows = <T>(
     setFull({ loadedAt: now(), ordered });
   };
 
-  const withPrimaryRefill = <Value>(
+  const refillPart = <Value>(
     part: PagePart<Value>,
-  ): PagePart<Value> => ({
-    ...part,
-    reads: part.reads.map((read) => {
-      const inner = read.needsPrimary;
-      return {
-        ...read,
-        needsPrimary: inner
-          ? () => primaryRefill.needsPrimary() || inner()
-          : primaryRefill.needsPrimary,
-      };
-    }),
-  });
-
-  const rawAllPart = (gen: number): PagePart<T[]> => {
-    const raw = withPrimaryRefill(config.allPart());
+    gen: number,
+    save: (value: Value) => Value,
+  ): PagePart<Value> => {
+    const raw = withNeedsPrimary(part, primaryRefill.needsPrimary);
     return {
       ...raw,
       rows: async () => {
-        const ordered = await raw.rows();
-        if (gen === generation.current()) rememberAll(gen, ordered);
-        return ordered;
+        const value = await raw.rows();
+        return gen === generation.current() ? save(value) : value;
       },
     };
   };
+
+  const rawAllPart = (gen: number): PagePart<T[]> =>
+    refillPart(config.allPart(), gen, (ordered) => {
+      rememberAll(gen, ordered);
+      return ordered;
+    });
 
   const freshFull = (): T[] | null => {
     const full = getFull();
@@ -147,14 +142,9 @@ const keyedRows = <T>(
     const single = config.onePart;
     if (!single) return projectPart(allPart(), () => byId.get(id) ?? null);
     const gen = generation.current();
-    const raw = withPrimaryRefill(single(id));
-    return {
-      ...raw,
-      rows: async () => {
-        const row = await raw.rows();
-        return row === null ? null : remember(gen, row);
-      },
-    };
+    return refillPart(single(id), gen, (row) =>
+      row === null ? null : remember(gen, row),
+    );
   };
 
   const loadFull = (): Promise<T[]> =>

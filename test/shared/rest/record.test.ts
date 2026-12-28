@@ -426,13 +426,11 @@ describe("the record read defaults", () => {
     );
   });
 
-  it("a read bundle serves both reads and the write read-back", async () => {
+  it("allPart and onePart serve reads and primary write read-back", async () => {
     const row: IdNameRow = { id: 3, name: "Bundled" };
     const record = bareRecord({
-      reads: {
-        all: () => Promise.resolve([row]),
-        one: () => Promise.resolve(row),
-      },
+      allPart: () => ({ reads: [], rows: () => [row] }),
+      onePart: (id) => ({ reads: [], rows: () => (id === 3 ? row : null) }),
     });
     expect(await record.getAll()).toEqual([row]);
     expect(await record.load(3)).toEqual(row);

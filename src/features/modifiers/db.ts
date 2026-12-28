@@ -130,6 +130,13 @@ export const bookingModifierRows = () =>
     map(withRevenue),
   );
 
+/** All modifiers as a page part, decrypted, ordered by id. */
+export const allModifiersPart = () =>
+  projectPageRows(
+    typedSql<RowsStatement<StoredModifier>>(modifierSelect([])),
+    map(withRevenue),
+  );
+
 /** Get all modifiers, decrypted, ordered by id. */
 export const getAllModifiers = (): Promise<Modifier[]> =>
   queryModifiersWhere([]);

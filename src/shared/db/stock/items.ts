@@ -67,7 +67,12 @@ export type StockItem = DecodedRowOf<"stock_items">;
  *  create names none. */
 export type StockItemInput = StockItemFieldsInput & RevisionChecked;
 
-const { cache: allRows } = requestCachedTable(table, "id");
+const { cache: allRows, part: allStockItemsPart } = requestCachedTable(
+  table,
+  "id",
+);
+
+export { allStockItemsPart };
 
 /** Every stock item row. */
 export const getAllStockItems = (): Promise<StockItem[]> => allRows.getAll();

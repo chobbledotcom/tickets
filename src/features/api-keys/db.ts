@@ -13,13 +13,15 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { wrapKeyWithToken } from "#crypto/keys.ts";
 import { executeQueuedWrite } from "#db/client.ts";
 import {
+  pageRows,
   primaryPageRows,
   projectPageRows,
   projectPart,
   readPage,
+  readPart,
 } from "#db/fill-together.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
-import { readOneRow, readRows } from "#db/read.ts";
+import { readOneRow } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
 import { equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -84,6 +86,14 @@ export const readApiKeyAuth = async (ip: string, token: string) => {
   });
 };
 
+/** All API keys for a user as a page part (decrypts names for display). */
+export const apiKeysForUserPart = (userId: number) =>
+  pageRows(
+    apiKeys({ userId })
+      .sortedBy("id")
+      .pick("id", "name", "created", "lastUsed"),
+  );
+
 /**
  * List all API keys for a user (decrypts names for display).
  */
@@ -91,12 +101,7 @@ export const getApiKeysForUser = (
   userId: number,
 ): Promise<
   Array<{ id: number; name: string; created: string; lastUsed: string }>
-> =>
-  readRows(
-    apiKeys({ userId })
-      .sortedBy("id")
-      .pick("id", "name", "created", "lastUsed"),
-  );
+> => readPart(apiKeysForUserPart(userId));
 
 /** One API key with its display timestamps for a shared page batch, or null. */
 export const apiKeyDisplayPart = (id: number, userId: number) =>

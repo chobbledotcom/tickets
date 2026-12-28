@@ -7,9 +7,10 @@ import {
   type PagePart,
   pageExists,
   primaryPageRows,
+  readPart,
 } from "#db/fill-together.ts";
-import { readBatchOn, readBatchPrimary } from "#db/read.ts";
-import { orderedNameRows, recordsOf } from "#db/record-table.ts";
+import { readBatchOn } from "#db/read.ts";
+import { recordsOf } from "#db/record-table.ts";
 import { or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -30,6 +31,7 @@ import {
   listingChoicesQuery,
   locatedItems,
   type StockItemSummary,
+  stockPoolsPart,
 } from "./item-choices.ts";
 import type { LinkOptionChoice } from "./link-writes.ts";
 import {
@@ -87,14 +89,21 @@ export type StockPoolTotals = PoolSupplyCounts & {
 export type StockPoolListRow = StockPoolRow & StockPoolTotals;
 
 /** The list needs no item names, codes or locations. */
-export const getStockPoolListRows = async (): Promise<StockPoolListRow[]> => {
-  const [pools, items] = await readBatchPrimary([
-    orderedNameRows(from(table)),
-    poolSupplyQuery(),
-  ]);
-  const totals = totalsByPool(items);
-  return pools.map((pool) => ({ ...pool, ...totals(pool.id) }));
-};
+export const stockPoolListRowsPart = () =>
+  combinePageParts(
+    {
+      items: primaryPageRows(poolSupplyQuery()),
+      pools: stockPoolsPart(),
+    },
+    ({ items, pools }) => {
+      const totals = totalsByPool(items);
+      return pools.map((pool) => ({ ...pool, ...totals(pool.id) }));
+    },
+  );
+
+/** The list needs no item names, codes or locations. */
+export const getStockPoolListRows = (): Promise<StockPoolListRow[]> =>
+  readPart(stockPoolListRowsPart());
 
 export type StockPoolOverview = PoolSupplyCounts & {
   readonly attachableListings: readonly LinkOptionChoice[];

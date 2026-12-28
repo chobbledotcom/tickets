@@ -13,8 +13,8 @@ import type { NewsPost, NewsPostSummary } from "#types";
 import {
   createNewsPost,
   deleteNewsPostWithImages,
-  getNewsPostSummaries,
   type NewsPostWriteInput,
+  newsPostSummariesPart,
   updateNewsPost,
 } from "./db.ts";
 
@@ -39,8 +39,8 @@ export const newsRecord = defineNamedRowRecord<
   >
 >()({
   activityName: "News post",
+  allPart: newsPostSummariesPart,
   fields: NEWS_FIELDS,
-  getAll: getNewsPostSummaries,
   nameLabel: "news.name_label",
   onePart: records.news_posts.onePart,
   surface: "news",

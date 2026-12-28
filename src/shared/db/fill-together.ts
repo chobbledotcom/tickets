@@ -149,11 +149,24 @@ export const projectPart = <Input, Value>(
   rows: async () => project(await part.rows()),
 });
 
-/** Force every read in a part to hit the primary. */
-export const primaryPart = <Value>(part: PagePart<Value>): PagePart<Value> => ({
+/** Combine a part's primary-read policy with `check`. */
+export const withNeedsPrimary = <Value>(
+  part: PagePart<Value>,
+  check: () => boolean,
+): PagePart<Value> => ({
   ...part,
-  reads: part.reads.map((read) => ({ ...read, needsPrimary: requirePrimary })),
+  reads: part.reads.map((read) => {
+    const inner = read.needsPrimary;
+    return {
+      ...read,
+      needsPrimary: inner ? () => check() || inner() : check,
+    };
+  }),
 });
+
+/** Force every read in a part to hit the primary. */
+export const primaryPart = <Value>(part: PagePart<Value>): PagePart<Value> =>
+  withNeedsPrimary(part, requirePrimary);
 
 /** Attach independent work to a part without overwriting inner `alongside`. */
 export const withAlongside = <Value>(
@@ -166,23 +179,13 @@ export const withAlongside = <Value>(
 
 /** A group contributes its reads to the outer batch. Only the outer page
  * starts a database call. Omit `project` to return the combined record. */
-export function combinePageParts<
+export const combinePageParts = <
   Parts extends Record<string, PagePart<unknown>>,
->(parts: Parts): PagePart<PageValues<Parts>>;
-export function combinePageParts<
-  Parts extends Record<string, PagePart<unknown>>,
-  Value,
->(
-  parts: Parts,
-  project: (values: PageValues<Parts>) => Value | Promise<Value>,
-): PagePart<Value>;
-export function combinePageParts<
-  Parts extends Record<string, PagePart<unknown>>,
-  Value,
+  Value = PageValues<Parts>,
 >(
   parts: Parts,
   project?: (values: PageValues<Parts>) => Value | Promise<Value>,
-): PagePart<Value | PageValues<Parts>> {
+): PagePart<Value> => {
   const entries = Object.entries(parts);
   const pending = mapNotNullish(
     ([, part]: [string, PagePart<unknown>]) => part.alongside,
@@ -194,10 +197,10 @@ export function combinePageParts<
       const values = Object.fromEntries(
         await mapParallel(pageValue)(entries),
       ) as PageValues<Parts>;
-      return project ? project(values) : values;
+      return (project ? project(values) : values) as Value;
     },
   };
-}
+};
 
 const completePage = async <Value>(
   part: PagePart<Value>,

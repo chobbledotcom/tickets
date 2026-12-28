@@ -79,7 +79,7 @@ export const stockRecordSpec = <
   Failure extends string,
 >(
   kind: Kind,
-  getAll: () => Promise<ListRow[]>,
+  allPart: () => PagePart<ListRow[]>,
   onePart: (id: number) => PagePart<Row | null>,
   words: RefusalWords<Failure> & {
     readonly message: (error: "not_retired") => string;
@@ -100,13 +100,13 @@ export const stockRecordSpec = <
     STOCK_SYSTEM.machines[kind].deletableStatuses;
   return {
     activityName: meta.activityName,
+    allPart,
     api: ADMIN_API_RESOURCES[`stock-${kind}s`],
     deleteBlock: (row: Row): string | null =>
       deletableStatuses.includes(row.status)
         ? null
         : words.message("not_retired"),
     fields: STOCK_SYSTEM.fields[kind],
-    getAll,
     nameLabel: meta.nameLabel,
     onePart,
     surface,

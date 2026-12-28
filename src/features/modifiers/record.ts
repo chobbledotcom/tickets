@@ -20,7 +20,7 @@ import { ruleFromValidator } from "#shared/rest/record-command.ts";
 import type { Modifier } from "#types";
 import { childAddOnSaveError } from "./child-add-on-reachability.ts";
 import {
-  getAllModifiers,
+  allModifiersPart,
   type ModifierInput,
   type ModifierRow,
   modifierGroups,
@@ -105,7 +105,7 @@ export const modifierRecord = defineNamedRowRecord<
 >()({
   activityName: "Modifier",
   afterWrite: checkAnswerTrigger,
-  getAll: getAllModifiers,
+  allPart: allModifiersPart,
   nameLabel: "modifiers.name_label",
   onePart: modifierPart,
   readState: (tx, id) =>

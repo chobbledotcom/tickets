@@ -23,6 +23,7 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { requiredTrimmedText } from "#shared/validation/string.ts";
 import {
   apiKeyDisplayPart,
+  apiKeysForUserPart,
   createApiKey,
   deleteApiKey,
   findApiKeyForUser,
@@ -94,7 +95,7 @@ export const apiKeyRecord = defineRecord<
   RecordShapeOf<ApiKeyDisplay, ApiKeyInput>
 >()({
   activityName: "API key",
-  getAll: (actor) => getApiKeysForUser(sessionOf(actor).userId),
+  allPart: (actor) => apiKeysForUserPart(sessionOf(actor).userId),
   logName: (input) => input.name,
   nameLabel: "api_keys.name_label",
   nameOf: (key) => key.name,

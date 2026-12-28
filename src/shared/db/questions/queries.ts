@@ -21,7 +21,6 @@ import type {
   QuestionWithAnswers,
   QuestionWithAnswerTotals,
 } from "#db/question-types.ts";
-import { readRows } from "#db/read.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
 import {
@@ -215,12 +214,15 @@ export const questionOptionsPart = () =>
 
 export const getAllQuestionsWithAnswers = () => readPart(questionOptionsPart());
 
-export const getAllQuestionsWithAnswerTotals = async (): Promise<
+export const allQuestionsWithAnswerTotalsPart = () =>
+  projectPageRows(
+    joinedRowsWithTotalsOf(questionsWithAnswers()),
+    groupWithTotals,
+  );
+
+export const getAllQuestionsWithAnswerTotals = (): Promise<
   QuestionWithAnswerTotals[]
-> => {
-  const read = joinedRowsWithTotalsOf(questionsWithAnswers());
-  return groupWithTotals(await readRows(read));
-};
+> => readPart(allQuestionsWithAnswerTotalsPart());
 
 const questionsOnListing = (listingId: number) =>
   questionsWithAnswers()

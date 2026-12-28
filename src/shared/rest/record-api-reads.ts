@@ -15,12 +15,11 @@ import type { RouteHandlerFn } from "#features/router.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { AdminSession } from "#types";
 import type { HydratedRows, RecordHydration } from "./crud-api-types.ts";
-import type { GetAllCommand } from "./record.ts";
+import type { RecordActor } from "./record.ts";
 import { apiFailureResponse } from "./record-failure.ts";
 
 type ReadSetup<Row extends { id: number }, Extra> = {
-  readonly allPart?: (() => PagePart<Row[]>) | undefined;
-  readonly getAll?: GetAllCommand<Row> | undefined;
+  readonly allPart: (actor?: RecordActor) => PagePart<Row[]>;
   readonly hydrate?: RecordHydration<Row, Extra> | undefined;
   readonly listExtras?:
     | ((session: AdminSession) => Record<string, unknown>)
@@ -58,18 +57,16 @@ export const createRecordReadHandlers = <Row extends { id: number }, Extra>(
       ...extras,
     });
 
-  const readAllRows = (session: AuthSession) =>
-    setup.allPart
-      ? readPart(setup.allPart())
-      : requireValue(setup.getAll, `${singular} lacks getAll`)({ session });
-
   const handleList: RouteHandlerFn = (request) =>
     withAuth(request, setup.readPolicy, async (session) => {
       const extras = setup.listExtras ? setup.listExtras(session) : {};
       if (!hydrate) {
-        return listJson(await readAllRows(session), session, extras);
+        return listJson(
+          await readPart(setup.allPart({ session })),
+          session,
+          extras,
+        );
       }
-      const allPart = requireValue(setup.allPart, `${singular} lacks allPart`);
       const extraPart = hydrate.listPart
         ? hydrate.listPart()
         : hydrate.part(
@@ -77,7 +74,7 @@ export const createRecordReadHandlers = <Row extends { id: number }, Extra>(
           );
       const { extra, rows } = await readPage({
         extra: extraPart,
-        rows: allPart(),
+        rows: setup.allPart({ session }),
       });
       return listJson(rows, session, extras, hydrate.extras(rows, extra));
     });

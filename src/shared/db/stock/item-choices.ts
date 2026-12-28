@@ -43,6 +43,9 @@ export type StockItemChoices = {
   readonly pools: readonly LinkOptionChoice[];
 };
 
+export const stockPoolsPart = () =>
+  primaryPageRows(orderedNameRows(from(tables.stock_pools)));
+
 export const stockItemChoicesPart = (id?: number): PagePart<StockItemChoices> =>
   combinePageParts(
     {
@@ -56,7 +59,7 @@ export const stockItemChoicesPart = (id?: number): PagePart<StockItemChoices> =>
               .select((row) => ({ quantity: onHandQuantity(row) }))
           : null,
       ),
-      pools: primaryPageRows(orderedNameRows(from(tables.stock_pools))),
+      pools: stockPoolsPart(),
     },
     ({ locations, physical, pools }) => ({
       locations: inTreeOrder(locations),
