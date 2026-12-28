@@ -1,6 +1,7 @@
 /** Default PagePart, collection, and row read resolvers for `buildRecord`. */
 
 import { type PagePart, readPart } from "#db/fill-together.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { recordsOf } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type {
@@ -36,6 +37,10 @@ export const resolveRecordReads = <Shape extends RecordShape>(
     spec.table,
     (table) => () => recordsOf(table).allPart(),
   );
+  const hasCustomOne =
+    spec.onePart !== undefined ||
+    spec.load !== undefined ||
+    spec.reads?.one !== undefined;
   const onePart = defaultPart<
     (id: number, actor?: RecordActor) => PagePart<FullRowOf<Shape> | null>
   >(
@@ -59,8 +64,8 @@ export const resolveRecordReads = <Shape extends RecordShape>(
   const loadAfterWrite =
     spec.loadAfterWrite ??
     spec.reads?.onePrimary ??
-    (spec.table === undefined
-      ? load
+    (spec.table === undefined || hasCustomOne
+      ? (id: number) => runWithPrimaryReads(() => load(id))
       : defaultPrimaryLoad<FullRowOf<Shape>>(spec.table));
   return { allPart, getAll, load, loadAfterWrite, onePart };
 };

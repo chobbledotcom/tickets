@@ -10,6 +10,7 @@ import {
   type PagePart,
   projectPart,
   readPage,
+  withAlongside,
 } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
@@ -156,9 +157,9 @@ export const listingBannerPart: EntityBannerPart<LoadedListing> = async (
 };
 
 /** Overview needs counts for the whole listing but names only for notes. */
-const overviewDetailsPart = (id: number) => ({
-  ...combinePageParts(
-    {
+const overviewDetailsPart = (id: number) =>
+  withAlongside(
+    combinePageParts({
       activity: listingActivityPreviewPart(id),
       attendeeAnswerMap: listingChoiceAnswersPart(id),
       groupContext: listingGroupPart(id, null),
@@ -167,11 +168,9 @@ const overviewDetailsPart = (id: number) => ({
       questions: listingQuestionsPart(id),
       statsFor: listingOverviewStatsPart(id),
       totals: listingAggregatePart(id),
-    },
-    (details) => details,
-  ),
-  alongside: deleteAllStaleReservations(),
-});
+    }),
+    deleteAllStaleReservations(),
+  );
 
 export const listingOverviewPanel = panelPart<
   LoadedListing,

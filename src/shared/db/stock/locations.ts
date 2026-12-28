@@ -9,7 +9,11 @@
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import { projectPageRows, projectPart } from "#db/fill-together.ts";
+import {
+  primaryPart,
+  projectPageRows,
+  projectPart,
+} from "#db/fill-together.ts";
 import { readBatch } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
@@ -120,11 +124,13 @@ export const getAllStockLocations = async (): Promise<
 
 /** Live subtree capacity on the location Overview. */
 export const stockLocationCapacityPart = (id: number) =>
-  projectPart(locationCapacityDataPart(true), ({ locations, items, links }) =>
-    requiredMapValue(
-      locationCapacities(locations, items, links, new Set([id])),
-      id,
-    ),
+  projectPart(
+    primaryPart(locationCapacityDataPart()),
+    ({ locations, items, links }) =>
+      requiredMapValue(
+        locationCapacities(locations, items, links, new Set([id])),
+        id,
+      ),
   );
 
 /** The JSON list includes the choices stored with each location revision. */

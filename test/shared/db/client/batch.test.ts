@@ -52,14 +52,25 @@ describeWithEnv("db > client batch", { db: true }, () => {
     expect(await captureBatchModes(queryBatch)).toEqual(["read"]);
   });
 
-  it("queryBatch does not count repeated statements as separate N+1 reads", async () => {
+  it("queryBatch does not count batched statements as separate N+1 reads", async () => {
     await withRequestContext(async () => {
       const statements = Array.from(
         { length: N_PLUS_ONE_THRESHOLD + 1 },
-        () => sql`SELECT 1`,
+        (_, index) => sql`SELECT ${index + 1}`,
       );
       expect(await queryBatch(statements)).toHaveLength(statements.length);
     });
+  });
+
+  it("queryBatch rejects identical SQL and args inside one batch", async () => {
+    await expect(queryBatch([sql`SELECT 1`, sql`SELECT 1`])).rejects.toThrow(
+      "Read-only batch received duplicate statement: SELECT 1",
+    );
+    await expect(
+      queryBatchPrimary([sql`SELECT ${1}`, sql`SELECT ${1}`]),
+    ).rejects.toThrow(
+      "Read-only batch received duplicate statement: SELECT ?1",
+    );
   });
 
   it("transaction batches commit string statements together", async () => {

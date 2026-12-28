@@ -363,13 +363,10 @@ export const listingAudiencePart = (
   const scope = day
     ? hasRealLineOnListingDay(listingId, day)
     : hasRealLineOnListings([listingId]);
-  return combinePageParts(
-    {
-      attendeeCount: attendeeCountPart(scope),
-      hasEmail: recipientEmailPart(scope, privateKey),
-    },
-    (audience) => audience,
-  );
+  return combinePageParts({
+    attendeeCount: attendeeCountPart(scope),
+    hasEmail: recipientEmailPart(scope, privateKey),
+  });
 };
 
 /** A stale ticket or one without a real booking resolves to no recipient. */

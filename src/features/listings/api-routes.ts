@@ -111,18 +111,15 @@ const listingHydration: RecordHydration<
       group_ids: groups.get(row.id) ?? [],
     }))(rows),
   part: (ids) =>
-    combinePageParts(
-      {
-        categories: categoryListingLinks.categoriesByItemWhenEnabledPart(ids),
-        groups: listingGroups.idsByKeyPart(ids),
-        options: whenPart(
-          settingsRead.features.attributes,
-          () => listingAttributeOptions.idsByKeyPart(ids),
-          new Map<number, number[]>(),
-        ),
-      },
-      (values) => values,
-    ),
+    combinePageParts({
+      categories: categoryListingLinks.categoriesByItemWhenEnabledPart(ids),
+      groups: listingGroups.idsByKeyPart(ids),
+      options: whenPart(
+        settingsRead.features.attributes,
+        () => listingAttributeOptions.idsByKeyPart(ids),
+        new Map<number, number[]>(),
+      ),
+    }),
 };
 
 /** One listing as every admin endpoint answers with it: the stored fields,

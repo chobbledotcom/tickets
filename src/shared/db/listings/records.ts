@@ -129,8 +129,7 @@ const listingPart =
 /** The edit form needs stored values, not the defaults in the page header. */
 export const storedListingPart = listingPart(decryptStoredListingWithCount);
 
-/** One listing with inherited defaults, for a page batch. */
-export const listingWithCountPart = listingPart(decryptListingWithCount);
+const rawListingWithCountPart = listingPart(decryptListingWithCount);
 
 /** Read one listing's stored values without overlaying inherited defaults. */
 export const getStoredListingWithCount = async (
@@ -164,6 +163,7 @@ const listingsCache = tableCache(
       getListingsWithCounts({ slugIndexes: slugIndexes as BlindIndex[] }),
     idOf: (listing) => listing.id,
     keyOf: (listing) => listing.slugIndex,
+    onePart: rawListingWithCountPart,
     ttlMs: LISTINGS_CACHE_TTL_MS,
   }),
   [
@@ -245,13 +245,17 @@ export const updateListing = async (
 export const isSlugTaken = slugTakenIn("listings");
 
 /** Narrow reads must see the same writes as the full listing cache. */
-export const listingReadsNeedPrimary = () => listingsCache.needsPrimary();
+export const listingReadsNeedPrimary = (): boolean =>
+  listingsCache.needsPrimary();
 
 /** Clear the listing entity cache. */
 export const invalidateListingsCache = (): void => listingsCache.invalidate();
 
 /** All listings for a public batch, decoded the same way as the cache load. */
 export const allListingsPart = () => listingsCache.allPart();
+
+/** One listing with inherited defaults, served from cache when warm. */
+export const listingWithCountPart = (id: number) => listingsCache.onePart(id);
 
 /** Read every listing with effective defaults and aggregate projections. */
 /* jscpd:ignore-start -- one-line entity cache facade */

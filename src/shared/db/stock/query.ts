@@ -8,7 +8,6 @@ import type { TxScope } from "#db/client.ts";
 import {
   combinePageParts,
   pageRows,
-  primaryPageRows,
   readPage,
   whenPart,
 } from "#db/fill-together.ts";
@@ -41,14 +40,7 @@ import {
   facetedAttributeFilterGroups,
   filterByAttributes,
 } from "#features/attributes/filter.ts";
-import {
-  compact,
-  fieldById,
-  groupToMap,
-  identity,
-  mapById,
-  requiredMapValue,
-} from "#fp";
+import { compact, fieldById, groupToMap, mapById, requiredMapValue } from "#fp";
 import { idSet } from "#shared/fp-records.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import {
@@ -144,17 +136,13 @@ export const getLocationCapacityMap = async (
 ): Promise<ReadonlyMap<number, LocationCapacity>> =>
   locationCapacities(...(await read(capacityReads())), targetIds);
 
-export const locationCapacityDataPart = (primary = false) => {
+export const locationCapacityDataPart = () => {
   const [tree, contents, packed] = capacityReads();
-  const part = primary ? primaryPageRows : pageRows;
-  return combinePageParts(
-    {
-      items: part(contents),
-      links: part(packed),
-      locations: part(tree),
-    },
-    identity,
-  );
+  return combinePageParts({
+    items: pageRows(contents),
+    links: pageRows(packed),
+    locations: pageRows(tree),
+  });
 };
 
 export const locationCapacityExtras = (

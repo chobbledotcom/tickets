@@ -177,24 +177,21 @@ const toEditInput = (
 /** The Edit tab's panel, with the parents the loaded categories allow and the
  *  listings and groups the category can link. */
 const editPart = (id: number, rejected?: RejectedEdit) =>
-  combinePageParts(
-    {
-      all: adminCategoryRowsPart(),
-      groups: choicePart({
-        options: groupChoicesPart(),
-        selected:
-          rejected?.form.getNumberArray("groupIds") ??
-          categoryGroupLinks.itemIdsPart(id),
-      }),
-      listings: choicePart({
-        options: listingOptionsPart(),
-        selected:
-          rejected?.form.getNumberArray("listingIds") ??
-          categoryListingLinks.itemIdsPart(id),
-      }),
-    },
-    (data) => data,
-  );
+  combinePageParts({
+    all: adminCategoryRowsPart(),
+    groups: choicePart({
+      options: groupChoicesPart(),
+      selected:
+        rejected?.form.getNumberArray("groupIds") ??
+        categoryGroupLinks.itemIdsPart(id),
+    }),
+    listings: choicePart({
+      options: listingOptionsPart(),
+      selected:
+        rejected?.form.getNumberArray("listingIds") ??
+        categoryListingLinks.itemIdsPart(id),
+    }),
+  });
 
 const editPanel = (rejected?: RejectedEdit) =>
   panelPart<Category, Awaited<ReturnType<ReturnType<typeof editPart>["rows"]>>>(
@@ -272,16 +269,13 @@ const overviewLinksPart = (id: number) => {
   const tickets = from(tables.category_listings, { listing: {} }).where({
     categoryId: id,
   });
-  return combinePageParts(
-    {
-      linkedGroups: linkedNames(groups, (link) => link.group),
-      listings: linkedNames(tickets, (link) => link.listing),
-      relatives: pageRows(
-        family.pick("id", "name", "sortOrder", "parentCategoryId"),
-      ),
-    },
-    (links) => links,
-  );
+  return combinePageParts({
+    linkedGroups: linkedNames(groups, (link) => link.group),
+    listings: linkedNames(tickets, (link) => link.listing),
+    relatives: pageRows(
+      family.pick("id", "name", "sortOrder", "parentCategoryId"),
+    ),
+  });
 };
 
 /** The read-only Overview summary rows and description for one category. */

@@ -5,7 +5,7 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
-import { combinePageParts } from "#db/fill-together.ts";
+import { combinePageParts, primaryPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
 import {
@@ -69,22 +69,15 @@ const EMPTY_BOTH = { pointedAtBy: [] as number[], pointsAt: [] as number[] };
 
 /** All Edit tab reads in one Stage 1 batch. Rows without links are absent
  * from the subquery edge map, so default to EMPTY_BOTH. */
-export const listingEditPart = (listingId: number) => {
-  const stored = storedListingPart(listingId);
-  return combinePageParts(
+export const listingEditPart = (listingId: number) =>
+  combinePageParts(
     {
       allGroups: groups.allPart(),
       allListings: allListingsPart(),
       categories: categoryListingLinks.choicesWhenEnabledPart(listingId),
       edges: listingEdges.bothPart(allIdsQuery(tables.listings)),
       selectedGroupIds: listingGroups.idsPart(listingId),
-      stored: {
-        ...stored,
-        reads: stored.reads.map((read) => ({
-          ...read,
-          needsPrimary: () => true,
-        })),
-      },
+      stored: primaryPart(storedListingPart(listingId)),
       totals: listingAggregatePart(listingId),
     },
     ({
@@ -132,7 +125,6 @@ export const listingEditPart = (listingId: number) => {
       };
     },
   );
-};
 
 /** The outcome of validating a parent's submitted child ids: either a
  * user-facing error, or the cleaned set of child ids ready to persist. */

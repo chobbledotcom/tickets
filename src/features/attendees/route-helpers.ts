@@ -6,8 +6,8 @@ import {
   combinePageParts,
   type PagePart,
   projectPart,
-  readPage,
   readPart,
+  readWhenPresent,
 } from "#db/fill-together.ts";
 import { getListingWithAttendeeRaw } from "#db/listings/attendees.ts";
 import { requireListingWithCount } from "#db/listings/records.ts";
@@ -252,11 +252,12 @@ const confirmationPage =
   <Data>(customer: ActionPart<Data>): ConfirmationPage<Data> =>
   (pattern, details, prepare) => {
     const load = async ({ attendeeId }: AttendeeIdRouteParams) => {
-      const { data, extra } = await readPage({
-        data: customer(attendeeId),
+      const loaded = await readWhenPresent(customer(attendeeId), {
         extra: details(attendeeId),
       });
-      return data === null ? null : { data, extra };
+      return loaded === null
+        ? null
+        : { data: loaded.primary, extra: loaded.extra };
     };
     return createEntityHandler(load)(pageGuardAt(pattern))(
       async ({ data, extra }, session, request) => {

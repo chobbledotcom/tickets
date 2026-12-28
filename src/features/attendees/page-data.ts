@@ -22,6 +22,7 @@ import {
   type PagePart,
   readPart,
   whenPart,
+  withAlongside,
 } from "#db/fill-together.ts";
 import { packagePathsPart } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
@@ -428,12 +429,10 @@ export const buildTemplateDataPart = ({
       topWarnings: warnings.top,
     }),
   );
-  return {
-    ...part,
-    alongside: addPageImageUrls(
-      options.questions.map((question) => question.text),
-    ),
-  };
+  return withAlongside(
+    part,
+    addPageImageUrls(options.questions.map((question) => question.text)),
+  );
 };
 
 export const buildTemplateData = (

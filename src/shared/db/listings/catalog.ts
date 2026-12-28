@@ -2,7 +2,6 @@
 
 import { liveTicketLine } from "#db/attendees/ticket-lines.ts";
 import {
-  type FillableRead,
   type PagePart,
   pageRows,
   projectPageRows,
@@ -156,10 +155,8 @@ export const listingAndGroupParts = <T>(listings: PagePart<T>) => ({
   listings,
 });
 
-export const readListingAndGroupChoices = <T>(
-  listings: PagePart<T>,
-  prime?: readonly FillableRead[],
-) => readPage(listingAndGroupParts(listings), prime);
+export const readListingAndGroupChoices = <T>(listings: PagePart<T>) =>
+  readPage(listingAndGroupParts(listings));
 
 /** Every listing in id order. */
 const listingsInIdOrder = from(tables.listings).sortedBy("id");

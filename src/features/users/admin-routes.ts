@@ -245,13 +245,10 @@ const userPage: EntityPage<DisplayUser> = defineEntityPage({
       "users.agents.edit_link",
       panelPart(
         (id) =>
-          combinePageParts(
-            {
-              agents: assignableAgentsPart(),
-              selectedIds: userAgents.idsPart(id),
-            },
-            (data) => data,
-          ),
+          combinePageParts({
+            agents: assignableAgentsPart(),
+            selectedIds: userAgents.idsPart(id),
+          }),
         ({ agents, selectedIds }, user: DisplayUser) =>
           UserAgentsPanel({
             action: userPage.path(user.id, "agents"),
