@@ -162,17 +162,45 @@ const completePage = async <Value>(
   return await part.rows();
 };
 
+const fillWithPrimaryPolicy = (reads: readonly FillableRead[]) =>
+  reads.some((read) => read.needsPrimary?.())
+    ? runWithPrimaryReads(() => fillTogether(reads))
+    : fillTogether(reads);
+
+/** Run primary and secondary parts in one batch, then check the primary row
+ * before reading secondary results. Secondary rows never run on a miss. */
+export const readWhenPresent = async <
+  Primary,
+  Parts extends Record<string, PagePart<unknown>>,
+>(
+  primary: PagePart<Primary | null>,
+  parts: Parts,
+  accept?: (value: Primary) => boolean,
+): Promise<({ readonly primary: Primary } & PageValues<Parts>) | null> => {
+  const secondaries = combinePageParts(parts, identity<PageValues<Parts>>);
+  const pending = mapNotNullish((part: PagePart<unknown>) => part.alongside)([
+    primary,
+    secondaries,
+  ]);
+  await Promise.all([
+    fillWithPrimaryPolicy([...primary.reads, ...secondaries.reads]),
+    ...(pending.length ? [Promise.all(pending)] : []),
+  ]);
+  const found = await primary.rows();
+  if (found === null || (accept !== undefined && !accept(found))) return null;
+  return {
+    ...(await secondaries.rows()),
+    primary: found,
+  };
+};
+
 /** Run a part on its own or with extra cache reads. */
 export const readPart = <Value>(
   part: PagePart<Value>,
   prime: readonly FillableRead[] = [],
 ): Promise<Awaited<Value>> => {
   const batch = prime.length ? [...prime, ...part.reads] : part.reads;
-  const fill = () =>
-    batch.some((read) => read.needsPrimary?.())
-      ? runWithPrimaryReads(() => fillTogether(batch))
-      : fillTogether(batch);
-  return completePage(part, fill);
+  return completePage(part, () => fillWithPrimaryPolicy(batch));
 };
 
 /** One batch per set of known inputs. Keep each result under its name. */

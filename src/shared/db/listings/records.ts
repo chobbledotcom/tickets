@@ -120,7 +120,11 @@ const listingById = (id: number) =>
 const listingPart =
   (decrypt: (row: ListingRecordRow) => Promise<ListingWithCount>) =>
   (id: number) =>
-    projectPageRows(listingById(id), ([row]) => (row ? decrypt(row) : null));
+    projectPageRows(
+      listingById(id),
+      ([row]) => (row ? decrypt(row) : null),
+      listingReadsNeedPrimary,
+    );
 
 /** The edit form needs stored values, not the defaults in the page header. */
 export const storedListingPart = listingPart(decryptStoredListingWithCount);

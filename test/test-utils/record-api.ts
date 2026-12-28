@@ -45,8 +45,8 @@ export const WIDGET_ENTRY = {
 /** The plan a widget write receives. */
 export type WidgetPlan = WritePlan<string, never, Input, Row>;
 
-type Config = Extract<
-  RecordApiConfig<typeof WIDGET_ENTRY, Shape, string>,
+type Config<Extra = void> = Extract<
+  RecordApiConfig<typeof WIDGET_ENTRY, Shape, string, Extra>,
   { updateFromBody?: never }
 >;
 
@@ -77,17 +77,20 @@ const stored: readonly Row[] = [
 
 const widgetRecord = defineNamedRowRecord<Shape>()({
   activityName: "Widget",
+  allPart: () => ({ reads: [], rows: () => [...stored] }),
   api: WIDGET_ENTRY,
-  getAll: () => Promise.resolve([...stored]),
-  load: (id) => Promise.resolve(stored.find((row) => row.id === id) ?? null),
+  onePart: (id) => ({
+    reads: [],
+    rows: () => stored.find((row) => row.id === id) ?? null,
+  }),
   surface: "groups",
 });
 
 export type WidgetRecord = typeof widgetRecord;
 
 /** The widget routes over spy write commands. */
-export const widgetRoutes = (
-  config: Partial<Config> = {},
+export const widgetRoutes = <Extra = void>(
+  config: Partial<Config<Extra>> = {},
   verdicts: Verdicts = {},
   calls: WriteCalls = { create: [], remove: [], update: [] },
 ): Record<string, RouteHandlerFn> =>

@@ -281,6 +281,15 @@ export const idAmong = (column: Expr<number>, ids: number | IdFilter) => {
 
 export const hasIdsToRead = (ids: IdFilter) => "sql" in ids || ids.length > 0;
 
+/** Build a query statement when `ids` can match rows, or null when empty. */
+export const queryWhenIds = <Statement>(
+  ids: IdFilter,
+  build: () => Statement,
+): Statement | null => {
+  if (!hasIdsToRead(ids)) return null;
+  return build();
+};
+
 /** The value is none that the read gives. */
 export const notInQuery: RowsTest = (value, rows) =>
   not(inStatement(value, rows));

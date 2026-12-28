@@ -2,6 +2,7 @@
  *  form. This module translates the wire body's item links into the record's
  *  input and hydrates the links on every answer. */
 
+import { readPart } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
@@ -11,6 +12,7 @@ import { holderOfExternalIdOrNull } from "#features/external-sources/new-record-
 import { externalIdHeldRefusal } from "#features/external-sources/queries.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn } from "#features/router.ts";
+import { mapById } from "#fp";
 import {
   itemTargetOf,
   type WireItem,
@@ -19,9 +21,8 @@ import {
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
+import type { RecordHydration } from "#shared/rest/crud-api-types.ts";
 import { answerParsed, parseApiBody } from "#shared/rest/crud-parsers.ts";
-import { hydrateById } from "#shared/rest/hydrate.ts";
 import {
   recordApi,
   recordJsonPolicy,
@@ -37,7 +38,7 @@ import {
   reviewListExtras,
   updateReviewInput,
 } from "./api-schema.ts";
-import { getItemTargetsForReviews, getReviewById } from "./db.ts";
+import { getReviewById, reviewItemTargetsPart } from "./db.ts";
 import { reviewRecord } from "./record.ts";
 import type { ReviewInput } from "./rule.ts";
 import type { Review } from "./types.ts";
@@ -47,16 +48,27 @@ const STRIP_KEYS = ["url_index"] as const;
 const targetsOf = (items: readonly WireItem[] | undefined): ItemLinkTarget[] =>
   (items ?? []).map(itemTargetOf);
 
-const reviewExtras = (rows: readonly Review[]): Promise<HydratedRows> =>
-  hydrateById(rows, getItemTargetsForReviews, (_row, targets) => ({
-    items: wireItemTargets(targets ?? []),
-  }));
+const reviewHydration: RecordHydration<
+  Review,
+  ReadonlyMap<number, readonly ItemLinkTarget[]>
+> = {
+  extras: (rows, targetsByReview) =>
+    mapById((row: Review) => ({
+      items: wireItemTargets(targetsByReview.get(row.id) ?? []),
+    }))(rows),
+  part: reviewItemTargetsPart,
+};
 
 const respondWithReview = async (
   review: Review,
   status: number,
 ): Promise<Response> => {
-  const extras = await runWithPrimaryReads(() => reviewExtras([review]));
+  const extras = await runWithPrimaryReads(async () =>
+    reviewHydration.extras(
+      [review],
+      await readPart(reviewHydration.part([review.id])),
+    ),
+  );
   return jsonResponse(
     {
       review: {
@@ -145,7 +157,7 @@ const handleCreateReview: RouteHandlerFn = (request) =>
   );
 
 const standardReviewRoutes = recordApi(reviewRecord, {
-  hydrate: reviewExtras,
+  hydrate: reviewHydration,
   listExtras: ({ adminLevel }) =>
     reviewListExtras(
       adminLevel === "owner",

@@ -9,23 +9,19 @@
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import {
-  combinePageParts,
-  primaryPageRows,
-  projectPageRows,
-} from "#db/fill-together.ts";
+import { projectPageRows, projectPart } from "#db/fill-together.ts";
 import { readBatch } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import {
-  readStockSnapshots,
   stockSnapshotOn,
+  stockSnapshotsPart,
 } from "#db/stock/attribute-snapshot.ts";
 import {
   capacityItemReads,
-  capacityReads,
   LOCATION_CAPACITY_COLUMNS,
+  locationCapacityDataPart,
 } from "#db/stock/query.ts";
 import {
   clearStockRecordLinks,
@@ -126,27 +122,23 @@ export const getAllStockLocations = async (): Promise<
 };
 
 /** Live subtree capacity on the location Overview. */
-export const stockLocationCapacityPart = (id: number) => {
-  const [tree, contents, packed] = capacityReads();
-  return combinePageParts(
-    {
-      items: primaryPageRows(contents),
-      links: primaryPageRows(packed),
-      locations: primaryPageRows(tree),
-    },
-    ({ locations, items, links }) =>
-      requiredMapValue(
-        locationCapacities(locations, items, links, new Set([id])),
-        id,
-      ),
+export const stockLocationCapacityPart = (id: number) =>
+  projectPart(locationCapacityDataPart(true), ({ locations, items, links }) =>
+    requiredMapValue(
+      locationCapacities(locations, items, links, new Set([id])),
+      id,
+    ),
   );
-};
 
 /** The JSON list includes the choices stored with each location revision. */
-export const getStockLocationSnapshots = async (id?: number) =>
-  inTreeOrder(
-    (await readStockSnapshots("stock_location", id)).map(withPathParts),
+export const stockLocationSnapshotsPart = (id?: number) =>
+  projectPart(stockSnapshotsPart("stock_location", id), (rows) =>
+    inTreeOrder(rows.map(withPathParts)),
   );
+
+/** One location snapshot for a page batch, or null when missing. */
+export const stockLocationSnapshotPart = (id: number) =>
+  projectPart(stockLocationSnapshotsPart(id), ([row]) => row ?? null);
 
 /** Narrow location fields in tree order, for image link pickers. */
 export const stockLocationLinkPart = () =>

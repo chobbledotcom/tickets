@@ -10,8 +10,8 @@ import {
   anyListingInPackageGroup,
   getGroupBySlugIndex,
   getGroupPackagePrices,
-  getGroupPackagePricesByGroupIds,
   getListingsByGroupIds,
+  groupPackagePricesPart,
   groups,
   isGroupSlugTaken,
   resetGroupListings,
@@ -31,6 +31,7 @@ import {
 } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { runAndCountRoundTrips } from "#test-utils/query-log.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 describeWithEnv("db > groups", { db: true, triggers: true }, () => {
   describe("CRUD", () => {
@@ -263,9 +264,9 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
     });
   });
 
-  describe("getGroupPackagePricesByGroupIds", () => {
+  describe("groupPackagePricesPart", () => {
     it("returns an empty map for no group ids (no query)", async () => {
-      const result = await getGroupPackagePricesByGroupIds([]);
+      const result = await readTestPart(groupPackagePricesPart([]));
       expect(result.size).toBe(0);
     });
 
@@ -291,7 +292,7 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
         { listingId: b1.id, price: 500, quantity: 1 },
       ]);
 
-      const result = await getGroupPackagePricesByGroupIds([a.id, b.id]);
+      const result = await readTestPart(groupPackagePricesPart([a.id, b.id]));
       expect(result.get(a.id)?.length).toBe(2);
       expect(result.get(b.id)?.length).toBe(1);
       // Each row carries its override price for the right group.

@@ -38,6 +38,7 @@ export const sitePageRecord = defineNamedRowRecord<
   getAll: () => sitePages.getAll(),
   load: records.site_pages.find,
   nameLabel: "site.pages.name_label",
+  onePart: records.site_pages.onePart,
   rule: sitePageRule,
   surface: "sitePages",
   write: indexedResultWrites(

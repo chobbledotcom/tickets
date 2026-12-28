@@ -2,6 +2,7 @@
  * The JSON API takes each route's audience from the record's admin pages.
  */
 
+import type { PagePart } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyIdentifierOrJsonError } from "#features/admin/confirmation.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
@@ -25,6 +26,7 @@ import type {
   CrudSideEffect,
   HydratedRows,
   ParentRowResponder,
+  RecordHydration,
   SideEffectCall,
   WriteBody,
   WriteMapper,
@@ -47,6 +49,7 @@ import {
   type WritePlan,
   type WriteVerdict,
 } from "#shared/rest/record.ts";
+import { createRecordReadHandlers } from "#shared/rest/record-api-reads.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
 import { type AsyncResult, okResult, type Result } from "#shared/result.ts";
@@ -66,6 +69,7 @@ export type RecordApiConfig<
   Entry extends AdminApiResource,
   Shape extends RecordShape,
   Prepared = void,
+  Extra = void,
 > = CrudApiHandlers<Entry> & {
   toCreateInput: WriteMapper<
     InputOf<Shape>,
@@ -87,7 +91,7 @@ export type RecordApiConfig<
     StateOf<Shape>,
     RecordSideEffectCall<Entry, Shape>
   >;
-  hydrate?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
+  hydrate?: RecordHydration<NoInfer<FullRowOf<Shape>>, Extra>;
   listExtras?: (session: AdminSession) => Record<string, unknown>;
   stripKeys?: readonly (keyof SnakeCased<FullRowOf<Shape>>)[];
   projectResponse?: (
@@ -173,10 +177,18 @@ type ApiRecord<Shape extends RecordShape> = Omit<
     RecordAnswers<FullRowOf<Shape>>,
     keyof FullRowOf<Shape> & string
   >,
-  "api" | "getAll"
-> & {
-  getAll: GetAllCommand<FullRowOf<Shape>>;
-};
+  "allPart" | "api" | "getAll" | "reads"
+> &
+  (
+    | {
+        allPart: () => PagePart<FullRowOf<Shape>[]>;
+        getAll?: GetAllCommand<unknown>;
+      }
+    | {
+        allPart?: undefined;
+        getAll: GetAllCommand<FullRowOf<Shape>>;
+      }
+  );
 
 /**
  * Build the JSON API routes for one record.
@@ -185,10 +197,11 @@ export const recordApi = <
   Entry extends AdminApiResource,
   Shape extends RecordShape,
   Prepared = void,
+  Extra = void,
 >(
   record: ApiRecord<NoInfer<Shape>> &
     RecordShapeSource<Shape> & { readonly api: Entry },
-  config: RecordApiConfig<NoInfer<Entry>, NoInfer<Shape>, Prepared>,
+  config: RecordApiConfig<NoInfer<Entry>, NoInfer<Shape>, Prepared, Extra>,
 ): Record<string, RouteHandlerFn> => {
   const entry = record.api;
   if (!entry) {
@@ -204,7 +217,7 @@ export const recordApi = <
   const responseRow = (
     row: FullRowOf<Shape>,
     session: AdminSession,
-    extraById?: ReadonlyMap<number, Record<string, unknown>>,
+    extraById?: HydratedRows,
   ): Record<string, unknown> => {
     const extra = extraById?.get(row.id);
     const full = {
@@ -215,42 +228,23 @@ export const recordApi = <
       ? config.projectResponse(full, session)
       : full;
   };
-
-  const toResponse = async (
-    row: FullRowOf<Shape>,
-    session: AdminSession,
-  ): Promise<Record<string, unknown>> => {
-    const extraById = await config.hydrate?.([row]);
-    return responseRow(row, session, extraById);
-  };
-
-  const listItems = async (
-    rows: FullRowOf<Shape>[],
-    session: AdminSession,
-  ): Promise<Record<string, unknown>[]> => {
-    const extraById = await config.hydrate?.(rows);
-    return rows.map((row) => responseRow(row, session, extraById));
-  };
-
-  const handleList: RouteHandlerFn = (request) =>
-    withAuth(request, readPolicy, async (session) => {
-      const rows = await record.getAll({ session });
-      const extras = config.listExtras ? config.listExtras(session) : {};
-      return jsonResponse({
-        [name]: await listItems(rows, session),
-        ...extras,
-      });
+  const paramName = adminApiIdParam(singular);
+  const { handleHydratedGet, handleList, respondWithRow } =
+    createRecordReadHandlers({
+      ...(record.allPart !== undefined
+        ? { allPart: record.allPart }
+        : { getAll: record.getAll }),
+      hydrate: config.hydrate,
+      listExtras: config.listExtras,
+      name,
+      onePart: record.onePart,
+      paramName,
+      readPolicy,
+      responseKey,
+      responseRow,
+      singular,
+      table: record.table,
     });
-
-  // A replica can lack links that the write just saved.
-  const respondWithRow = async (
-    row: FullRowOf<Shape>,
-    status: number,
-    session: AdminSession,
-  ): Promise<Response> => {
-    const item = await runWithPrimaryReads(() => toResponse(row, session));
-    return jsonResponse({ [responseKey]: item }, status);
-  };
 
   /** The per-call plan a record write runs: the side effect's validation
    * before the row statement and its write inside the transaction. */
@@ -340,8 +334,6 @@ export const recordApi = <
       ),
     );
 
-  const paramName = adminApiIdParam(singular);
-
   const entityRoute = (
     verb: "get" | "update" | "delete",
     handler: (
@@ -369,9 +361,11 @@ export const recordApi = <
       : (request, params) => runWithPrimaryReads(() => route(request, params));
   };
 
-  const handleGet = entityRoute("get", async (row, session) =>
-    jsonResponse({ [responseKey]: await toResponse(row, session) }),
-  );
+  const handleGet: RouteHandlerFn =
+    handleHydratedGet ??
+    entityRoute("get", async (row, session) =>
+      jsonResponse({ [responseKey]: responseRow(row, session) }),
+    );
 
   const handleUpdate = (
     toUpdateInput: NonNullable<typeof config.toUpdateInput>,

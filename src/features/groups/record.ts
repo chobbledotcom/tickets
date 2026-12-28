@@ -14,6 +14,7 @@ import { hasPackageBookings } from "#db/groups/package-display.ts";
 import {
   getGroupById,
   getListingsByGroupId,
+  groupRowPart,
   groups,
   isGroupSlugTaken,
   packageMembersError,
@@ -132,6 +133,7 @@ export const groupRecord = defineNamedRowRecord<
     );
     await categoryGroupLinks.setItemCategoriesTx(tx, id, input.categoryIds);
   },
+  allPart: groups.allPart,
   api: ADMIN_API_RESOURCES.groups,
   deleteRefusal: soldHiddenPackageError,
   fields: GROUP_FIELDS,
@@ -139,6 +141,7 @@ export const groupRecord = defineNamedRowRecord<
   load: getGroupById,
   nameLabel: "groups.name_label",
   onDelete: (id) => deleteGroup(id),
+  onePart: groupRowPart,
   readState: readPackageFlagsTxOrNull,
   rule: groupRule,
   saveLanding: "group",

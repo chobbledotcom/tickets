@@ -4,6 +4,7 @@
  */
 
 import { records } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
@@ -16,6 +17,7 @@ import {
 import { validateSlug } from "#shared/slug.ts";
 import type { Category } from "#types";
 import {
+  adminCategoriesPart,
   type CategoryFailure,
   categoryWrites,
   deleteCategory,
@@ -45,15 +47,18 @@ export const categoryRecord = defineNamedRowRecord<
   RecordShapeOf<Category, CategoryInput, Category>
 >()({
   activityName: "Category",
+  allPart: adminCategoriesPart,
   api: ADMIN_API_RESOURCES.categories,
   fields: CATEGORY_FIELDS,
   getAll: getAdminCategories,
   load: records.categories.findPrimary,
   nameLabel: "categories.name_label",
+  onePart: records.categories.onePrimaryPart,
   rule: ruleFromValidator<CategoryInput, Category>((input) =>
     Promise.resolve(validateSlug(input.slug)),
   ),
   saveLanding: "category",
   surface: "categories",
+  table: tables.categories,
   write: sharedResultWrites(categoryRefusals)(categoryWrites, deleteCategory),
 });

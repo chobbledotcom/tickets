@@ -6,10 +6,11 @@ import { targetRowsRemoval } from "#db/child-rows.ts";
 import { type TxScope, useTransaction } from "#db/client.ts";
 import { recordsOf } from "#db/record-table.ts";
 import {
-  among,
   and,
   type Condition,
   equal,
+  type IdFilter,
+  idAmong,
   named,
   wholeCondition,
 } from "#db/select/expression.ts";
@@ -34,16 +35,12 @@ type LinkStatements = (
 export const itemLinksOfOwner = <Name extends TableName>(
   table: TableHandle<Name>,
   ownerTable: TableHandle<TableWithId>,
-  ownerIds: number | readonly number[],
+  ownerIds: number | IdFilter,
 ) => {
   const ownerColumn = `${ownerTable.singular}_id`;
   const owner = named<number>(`${table.singular}.${ownerColumn}`);
   return from(table)
-    .where(() =>
-      typeof ownerIds === "number"
-        ? equal(owner, ownerIds)
-        : among(owner, ownerIds),
-    )
+    .where(() => idAmong(owner, ownerIds))
     .orderBy(() => [
       named<string>(`${table.singular}.item_type`),
       named<number>(`${table.singular}.item_id`),

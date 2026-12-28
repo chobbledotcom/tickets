@@ -15,7 +15,7 @@ import { executeBatch } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import {
   createExternalSourceLink,
-  listExternalSourceLinks,
+  externalSourceLinksPart,
 } from "#features/external-sources/queries.ts";
 import type {
   ExternalLinkKind,
@@ -28,6 +28,7 @@ import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestExternalSource } from "#test-utils/db-helpers/external-sources.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withTestSession } from "#test-utils/session.ts";
 
 const addLink = async (
@@ -48,8 +49,8 @@ const addLink = async (
 /** The external ids the source still holds, opened for an admin. */
 const externalIds = async (sourceId: number): Promise<string[]> =>
   (
-    await withTestSession(() =>
-      listExternalSourceLinks(sourceId, { kind: "all" }),
+    await withTestSession(async () =>
+      readTestPart(await externalSourceLinksPart(sourceId, { kind: "all" })),
     )
   ).map((link) =>
     requireValue(link.externalId, "A link in this test carries an external id"),
@@ -89,12 +90,14 @@ describeWithEnv("db > external links follow their record", { db: true }, () => {
       repointAttendeeDependents(sourceAttendee.id, targetAttendee.id),
     );
 
-    const moved = await withTestSession(() =>
-      listExternalSourceLinks(source.id, {
-        kind: "target",
-        linkId: targetAttendee.id,
-        linkType: "attendee",
-      }),
+    const moved = await withTestSession(async () =>
+      readTestPart(
+        await externalSourceLinksPart(source.id, {
+          kind: "target",
+          linkId: targetAttendee.id,
+          linkType: "attendee",
+        }),
+      ),
     );
     expect(moved.map((link) => link.externalId)).toEqual(["INV-1"]);
   });

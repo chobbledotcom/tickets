@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { assertSpyCalls, spy } from "@std/testing/mock";
 import {
   among,
   amongConstants,
@@ -23,13 +24,15 @@ import {
   or,
   orZero,
   plus,
+  queryWhenIds,
   sum,
+  type ValuesStatement,
   valued,
   when,
   whereTail,
   wholeCondition,
 } from "#db/select/expression.ts";
-import { sql, sqlName } from "#db/sql.ts";
+import { sql, sqlName, typedSql } from "#db/sql.ts";
 import { placed } from "#test-utils/sql-text.ts";
 
 const quantity = valued<number>(sqlName("line.quantity"));
@@ -343,5 +346,22 @@ describe("coalesce", () => {
       "COALESCE(nickname, ?1)",
       ["none"],
     ]);
+  });
+});
+
+describe("queryWhenIds", () => {
+  it("skips building when the id list is empty", () => {
+    const build = spy(() => sql`SELECT 1`);
+
+    expect(queryWhenIds([], build)).toBeNull();
+    assertSpyCalls(build, 0);
+    expect(queryWhenIds([1], build)).toEqual(sql`SELECT 1`);
+    assertSpyCalls(build, 1);
+  });
+
+  it("builds for a subquery filter", () => {
+    const subquery = typedSql<ValuesStatement<number>>(sql`SELECT id FROM t`);
+
+    expect(queryWhenIds(subquery, () => sql`SELECT 2`)).toEqual(sql`SELECT 2`);
   });
 });

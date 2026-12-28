@@ -5,17 +5,13 @@
  * links and proxy URLs.
  */
 
-import { getImageUsesForImages } from "#db/images.ts";
+import { imageUsesPart } from "#db/images.ts";
+import { mapById } from "#fp";
 import { wireItemRefs } from "#shared/admin-api-item-links.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
-import type {
-  HydratedRows,
-  WriteBody,
-  WriteMapper,
-} from "#shared/rest/crud-api-types.ts";
-import { hydrateById } from "#shared/rest/hydrate.ts";
+import type { WriteBody, WriteMapper } from "#shared/rest/crud-api-types.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
@@ -39,11 +35,6 @@ const imageExtras = (image: Image, uses: readonly ImageUse[]) => ({
   thumb_url: image.deletePending ? "" : getImageProxyUrl(image.filenameThumb),
   url: image.deletePending ? "" : getImageProxyUrl(image.filename),
 });
-
-const hydrateImages = (rows: readonly Image[]): Promise<HydratedRows> =>
-  hydrateById(rows, getImageUsesForImages, (row, uses) =>
-    imageExtras(row, uses ?? []),
-  );
 
 /** The upload and the record one create body names. The files go up at the
  *  door because the wire carries bytes, not a form. The record then inserts
@@ -81,7 +72,13 @@ const toUpdateInput: WriteMapper<
   });
 
 export const imageApiRoutes = recordApi(imageRecord, {
-  hydrate: hydrateImages,
+  hydrate: {
+    extras: (rows, usesByImage) =>
+      mapById((row: Image) => imageExtras(row, usesByImage.get(row.id) ?? []))(
+        rows,
+      ),
+    part: imageUsesPart,
+  },
   listExtras: () => ({ storage_enabled: isStorageEnabled() }),
   stripKeys: ["filename", "filename_thumb"],
   toCreateInput,

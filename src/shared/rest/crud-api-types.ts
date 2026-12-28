@@ -3,6 +3,8 @@
 
 import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
+import type { PagePart } from "#db/fill-together.ts";
+import type { IdFilter } from "#db/select/expression.ts";
 import type { AuthSession } from "#features/auth.ts";
 import type { RouteHandlerFn } from "#features/router.ts";
 import type {
@@ -15,6 +17,13 @@ import type { AdminSession } from "#types";
 
 /** Extra response fields a record's batched hydration adds, keyed by row id. */
 export type HydratedRows = ReadonlyMap<number, Record<string, unknown>>;
+
+/** Batched hydration that joins the record's own read in one round trip. */
+export type RecordHydration<Row, Extra> = {
+  part: (ids: IdFilter) => PagePart<Extra>;
+  listPart?: () => PagePart<Extra>;
+  extras: (rows: readonly Row[], extra: NoInfer<Extra>) => HydratedRows;
+};
 
 /** One side-effect call: the parsed wire body, the post-save `input`, and the
  *  stored `existing` full row on update (null on create). */

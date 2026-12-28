@@ -14,9 +14,9 @@ import {
   deleteExternalSource,
   deleteExternalSourceLink,
   externalLinkIndex,
+  externalSourceLinksPart,
   getAllExternalSources,
   getExternalSourceLinkOrNull,
-  listExternalSourceLinks,
   updateExternalSourceLink,
 } from "#features/external-sources/queries.ts";
 import type { ExternalSourceLink } from "#features/external-sources/types.ts";
@@ -27,6 +27,7 @@ import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestExternalSource } from "#test-utils/db-helpers/external-sources.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withTestSession } from "#test-utils/session.ts";
 
 /** The row as the database holds it, before any column opens it. */
@@ -58,6 +59,14 @@ const addListingLink = async (
     }),
   );
 };
+
+const readLinks = (
+  sourceId: number,
+  filter: Parameters<typeof externalSourceLinksPart>[1],
+) =>
+  withTestSession(async () =>
+    readTestPart(await externalSourceLinksPart(sourceId, filter)),
+  );
 
 describeWithEnv("db > external sources", { db: true }, () => {
   it("stores a source's name and URL pattern sealed, and opens them for an admin", async () => {
@@ -104,12 +113,10 @@ describeWithEnv("db > external sources", { db: true }, () => {
       await externalLinkIndex(source.id, "INV-1001"),
     );
 
-    const found = await withTestSession(() =>
-      listExternalSourceLinks(source.id, {
-        externalId: "INV-1001",
-        kind: "external",
-      }),
-    );
+    const found = await readLinks(source.id, {
+      externalId: "INV-1001",
+      kind: "external",
+    });
     expect(found).toEqual([link]);
   });
 
@@ -131,9 +138,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     );
     expect(stored).toEqual({ external_id: null, external_id_index: null });
 
-    const found = await withTestSession(() =>
-      listExternalSourceLinks(source.id, { kind: "all" }),
-    );
+    const found = await readLinks(source.id, { kind: "all" });
     expect(found).toEqual([created.value]);
   });
 
@@ -143,12 +148,10 @@ describeWithEnv("db > external sources", { db: true }, () => {
     await addListingLink(invoices.id, "SHARED-1");
     await addListingLink(imports.id, "SHARED-1");
 
-    const found = await withTestSession(() =>
-      listExternalSourceLinks(invoices.id, {
-        externalId: "SHARED-1",
-        kind: "external",
-      }),
-    );
+    const found = await readLinks(invoices.id, {
+      externalId: "SHARED-1",
+      kind: "external",
+    });
     expect(found).toHaveLength(1);
     expect(found[0]!.sourceId).toBe(invoices.id);
   });
@@ -168,18 +171,14 @@ describeWithEnv("db > external sources", { db: true }, () => {
       linkType: "listing",
     });
 
-    const found = await withTestSession(() =>
-      listExternalSourceLinks(source.id, {
-        kind: "target",
-        linkId: listing.id,
-        linkType: "listing",
-      }),
-    );
+    const found = await readLinks(source.id, {
+      kind: "target",
+      linkId: listing.id,
+      linkType: "listing",
+    });
     expect(found.map((link) => link.externalId)).toEqual(["INV-1"]);
 
-    const all = await withTestSession(() =>
-      listExternalSourceLinks(source.id, { kind: "all" }),
-    );
+    const all = await readLinks(source.id, { kind: "all" });
     expect(all.map((link) => link.externalId)).toEqual(["INV-1", "INV-2"]);
   });
 
@@ -247,12 +246,10 @@ describeWithEnv("db > external sources", { db: true }, () => {
       },
       ok: false,
     });
-    const found = await withTestSession(() =>
-      listExternalSourceLinks(source.id, {
-        externalId: "INV-1001",
-        kind: "external",
-      }),
-    );
+    const found = await readLinks(source.id, {
+      externalId: "INV-1001",
+      kind: "external",
+    });
     expect(found.map((link) => link.id)).toEqual([first.id]);
   });
 
@@ -296,12 +293,10 @@ describeWithEnv("db > external sources", { db: true }, () => {
     );
     expect(stored).toEqual(expected);
 
-    const oldIndex = await withTestSession(() =>
-      listExternalSourceLinks(source.id, {
-        externalId: "INV-1001",
-        kind: "external",
-      }),
-    );
+    const oldIndex = await readLinks(source.id, {
+      externalId: "INV-1001",
+      kind: "external",
+    });
     expect(oldIndex).toEqual([]);
   });
 
@@ -315,9 +310,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
 
     await deleteExternalSource(source.id);
     expect(await records.external_sources.find(source.id)).toBeNull();
-    const remaining = await withTestSession(() =>
-      listExternalSourceLinks(source.id, { kind: "all" }),
-    );
+    const remaining = await readLinks(source.id, { kind: "all" });
     expect(remaining).toEqual([]);
   });
 

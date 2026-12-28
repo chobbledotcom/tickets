@@ -1,7 +1,14 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
-import { readPage, readPart } from "#db/fill-together.ts";
+import {
+  cachedPart,
+  projectPart,
+  readPage,
+  readPart,
+  readWhenPresent,
+  whenPart,
+} from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
 import { hasNewsPostsPart } from "#features/news/db.ts";
 import { sitePages, sitePagesNavPart } from "#features/site-pages/db.ts";
@@ -77,5 +84,94 @@ describeWithEnv("db > fill-together", { db: true }, () => {
     const calls = await countDatabaseCalls(0, () => readPage({}));
 
     expect(calls).toBe(0);
+  });
+
+  it("whenPart skips building the part when the condition is false", async () => {
+    const calls: string[] = [];
+    const skipped = whenPart(
+      false,
+      () => {
+        // single-assignment-ignore: records test call order
+        calls.push("built");
+        return cachedPart([], () => "value");
+      },
+      "fallback",
+    );
+    const active = whenPart(
+      true,
+      () => {
+        // single-assignment-ignore: records test call order
+        calls.push("built");
+        return cachedPart([], () => "value");
+      },
+      "fallback",
+    );
+
+    expect(await readPage({ active, skipped })).toEqual({
+      active: "value",
+      skipped: "fallback",
+    });
+    expect(calls).toEqual(["built"]);
+  });
+
+  it("readWhenPresent reads primary and secondary parts in one batch", async () => {
+    const page = await records.site_pages.insert({
+      hidden: false,
+      name: "Batch page",
+      slug: "batch-page",
+      slugIndex: await hmacHash("batch-page"),
+      sortOrder: 1,
+    });
+    await withRequestContext(async () => {
+      const calls = await countDatabaseCalls(1, async () => {
+        const result = await readWhenPresent(
+          records.site_pages.onePart(page.id),
+          { all: records.site_pages.allPart() },
+        );
+        expect(result?.primary.id).toBe(page.id);
+        expect(result?.all.map((row) => row.id)).toContain(page.id);
+      });
+      expect(calls).toBe(1);
+    });
+  });
+
+  it("readWhenPresent skips secondary rows on missing or rejected primary", async () => {
+    const readSecondary = () => {
+      throw new Error("secondary rows must not run");
+    };
+    const missing = await readWhenPresent(
+      cachedPart([], () => null),
+      {
+        secondary: cachedPart([], readSecondary),
+      },
+    );
+    expect(missing).toBeNull();
+
+    const rejected = await readWhenPresent(
+      cachedPart([], () => ({ ok: false })),
+      { secondary: cachedPart([], readSecondary) },
+      (value) => value.ok,
+    );
+    expect(rejected).toBeNull();
+  });
+
+  it("readWhenPresent waits for alongside promises and propagates primary policy", async () => {
+    const events: string[] = [];
+    const primary = projectPart(
+      records.site_pages.onePrimaryPart(999999),
+      (v) => v,
+    );
+    const secondary = cachedPart(
+      [],
+      () => "done",
+      (async () => {
+        await Promise.resolve();
+        // single-assignment-ignore: records test call order
+        events.push("alongside");
+      })(),
+    );
+    const result = await readWhenPresent(primary, { secondary });
+    expect(result).toBeNull();
+    expect(events).toEqual(["alongside"]);
   });
 });
