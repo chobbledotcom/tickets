@@ -5,8 +5,8 @@
  * attendee-page-data.ts.
  */
 
-import { balanceStateOf } from "#db/attendees/balance.ts";
-import { readPage } from "#db/fill-together.ts";
+import { combinePageParts } from "#db/fill-together.ts";
+import { packagePathsPart } from "#db/groups.ts";
 import {
   type PaymentMoveSnapshot,
   paymentMovePart,
@@ -15,26 +15,24 @@ import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { bookingsFromExisting } from "#features/admin/attendee-form-dates.ts";
 import {
+  attendeeLedgerPart,
   type CustomerMoneyRecord,
-  loadAttendeeLedger,
 } from "#features/admin/attendee-ledger-panel.ts";
 import {
-  attendeeBannerPart,
-  type CustomerRecord,
-  loadAttendeeOverview,
-  loadAttendeeRecord,
+  attendeeEntityPart,
+  attendeeOverviewPart,
 } from "#features/admin/attendee-overview-data.ts";
 import {
   buildEditFormFromAttendee,
-  buildTemplateDataWithExtra,
+  buildTemplateDataPart,
   getRenderListings,
 } from "#features/admin/attendee-page-data.ts";
 import {
   activityPanel,
-  customerBanner,
-  customerPanel,
+  customerBannerPart,
   stockPanel,
 } from "#features/admin/attendee-panels.ts";
+import { questionsForAttendeePart } from "#features/admin/attendee-questions.ts";
 import { mergePanelPart } from "#features/admin/attendees-merge-preview.ts";
 import {
   attendeeActions,
@@ -46,27 +44,25 @@ import {
   defineEntityPage,
   type EntityPage,
   overviewTab,
-  type PageCtx,
+  postPanelPart,
+  twoStagePanelPart,
 } from "#features/admin/entity-pages.ts";
 import { panelTab } from "#features/admin/entity-write-tab.ts";
-import type { AuthSession } from "#features/auth.ts";
+import { invoiceCreatePath } from "#features/invoices/attendee-link.ts";
 import {
-  canCreateInvoice,
-  invoiceCreatePath,
-} from "#features/invoices/attendee-link.ts";
-import {
-  loadAttendeeLogistics,
+  logisticsTabPartFor,
   type SubmittedLogistics,
 } from "#features/logistics/attendee-tab.ts";
 import { AttendeeLogisticsPanel } from "#features/logistics/attendee-tab-template.tsx";
 import { refundReferenceProblemMessage } from "#features/refunds/readiness-problem.ts";
+import { identity } from "#fp";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import { AttendeeFormPanel } from "#templates/admin/attendee-form.tsx";
 import { AttendeeLedgerPanel } from "#templates/admin/attendee-ledger-panel.tsx";
 import { AttendeeOverviewRecordSheet } from "#templates/admin/attendee-overview.tsx";
@@ -95,28 +91,6 @@ const paymentRefreshControl = (
   return references.references.length === 0
     ? { kind: "none" }
     : { kind: "available", url: refreshPaymentAction.url(attendeeId) };
-};
-
-/** Payment move state is loaded only for the Actions tab. The core batch
- * already carries the attendee's invoices and outstanding balance. */
-const loadAttendeePageEntity = async (
-  id: number,
-  _session: AuthSession,
-  requestedTab: string,
-): Promise<CustomerMoneyRecord | null> => {
-  const entity = await loadAttendeeRecord(id, requestedTab);
-  if (entity === null) return null;
-  const balance = balanceStateOf(entity.attendee);
-  return {
-    ...entity,
-    balance,
-    canCreateInvoice: canCreateInvoice({
-      balance,
-      hasNewInvoice: entity.invoices.some(
-        (invoice) => invoice.status === "new",
-      ),
-    }),
-  };
 };
 
 type AttendeeActionName = keyof typeof attendeeActions;
@@ -198,9 +172,6 @@ const ATTENDEE_ACTIONS: readonly ActionDef<ActionCustomer>[] = [
     href: ({ attendee }) => invoiceCreatePath(attendee.id),
     icon: "plus",
     labelKey: "invoices.action.create",
-    // The Invoices switch, read-only mode, an outstanding balance, and an
-    // existing new invoice all decide this, and the Money tab reads the same
-    // rule.
     visible: ({ canCreateInvoice }) => canCreateInvoice,
   },
   {
@@ -223,41 +194,44 @@ const ATTENDEE_ACTIONS: readonly ActionDef<ActionCustomer>[] = [
   },
 ];
 
-/** Build the Edit tab's form panel from the stored attendee. The POST
- * failure path bypasses this and re-renders the submitted values instead
- * (attendee-form-routes.ts). */
-const loadEditPanel = async (entity: CustomerRecord, ctx: PageCtx) => {
-  const { attendee, existing } = entity;
-  const key = await requireRequestPrivateKey();
-  const { paths, selection } = requireValue(
-    entity.editInputs,
-    "Edit tab inputs missing",
-  );
-  const renderListings = await getRenderListings(existing);
-  const { parsed, hasMixedTimings } = buildEditFormFromAttendee(
-    attendee,
-    existing,
-    renderListings,
-    paths,
-  );
-  const { assigned, ...questions } = selection;
-  const { data: details, extra: header } = await buildTemplateDataWithExtra({
-    extra: attendeeBannerPart(entity, key),
-    opts: {
-      ...questions,
-      hasMixedTimings,
-      returnUrl: ctx.query.get("return_url") ?? "",
-    },
-    parsed,
-    paths,
-    stored: { assigned, attendee },
-  });
-  return { banner: header.banner, details };
-};
+const editPanel = twoStagePanelPart({
+  render: (data: AttendeeFormTemplateData) => AttendeeFormPanel({ data }),
+  stage1: async (id: number) => {
+    const key = await requireRequestPrivateKey();
+    return combinePageParts(
+      {
+        paths: packagePathsPart(),
+        selection: questionsForAttendeePart(id, key),
+      },
+      identity,
+    );
+  },
+  stage2: async (entity: CustomerMoneyRecord, ctx, { paths, selection }) => {
+    const { attendee, existing } = entity;
+    const renderListings = await getRenderListings(existing);
+    const { parsed, hasMixedTimings } = buildEditFormFromAttendee(
+      attendee,
+      existing,
+      renderListings,
+      paths,
+    );
+    const { assigned, ...questions } = selection;
+    return buildTemplateDataPart({
+      opts: {
+        ...questions,
+        hasMixedTimings,
+        returnUrl: ctx.query.get("return_url") ?? "",
+      },
+      parsed,
+      paths,
+      stored: { assigned, attendee },
+    });
+  },
+});
 
-const loadOverview = customerPanel(
-  loadAttendeeOverview,
-  (details, entity, ctx) => {
+const overviewPanel = postPanelPart(
+  attendeeOverviewPart,
+  (details, entity: CustomerMoneyRecord, ctx) => {
     const { attendee, existing, bookedListings, invoices, paymentReferences } =
       entity;
     return AttendeeOverviewRecordSheet({
@@ -277,26 +251,26 @@ const loadOverview = customerPanel(
   },
 );
 
-export const logisticsPanel = (submitted?: SubmittedLogistics) => ({
-  loadPanel: customerPanel(
-    (entity) => loadAttendeeLogistics(entity, submitted),
+export const logisticsPanel = (submitted?: SubmittedLogistics) =>
+  postPanelPart(
+    (entity: CustomerMoneyRecord) => logisticsTabPartFor(entity, submitted),
     (data) => AttendeeLogisticsPanel({ data }),
-  ),
-});
+  );
 
-const loadActions = async (entity: CustomerMoneyRecord, ctx: PageCtx) => {
-  const { attendee } = entity;
-  const { header, merge, paymentMove } = await readPage({
-    header: attendeeBannerPart(entity, await requireRequestPrivateKey()),
-    merge: mergePanelPart(attendee, entity.existing, ctx.query.get("token")),
-    paymentMove: paymentMovePart([attendee.id]),
-  });
-  return { banner: header.banner, details: { merge, paymentMove } };
-};
-
-const actionsPanel = customerPanel(
-  loadActions,
-  ({ merge, paymentMove }, entity, ctx) => [
+const actionsPanel = postPanelPart(
+  (entity: CustomerMoneyRecord, ctx) =>
+    combinePageParts(
+      {
+        merge: mergePanelPart(
+          entity.attendee,
+          entity.existing,
+          ctx.query.get("token"),
+        ),
+        paymentMove: paymentMovePart([entity.attendee.id]),
+      },
+      identity,
+    ),
+  ({ merge, paymentMove }, entity: CustomerMoneyRecord, ctx) => [
     actionSection(ATTENDEE_ACTIONS, "entity.tab.actions", {
       ctx,
       entity: { ...entity, paymentMove },
@@ -308,20 +282,18 @@ const actionsPanel = customerPanel(
 
 /** The tabbed attendee page. */
 export const attendeePage: EntityPage<CustomerMoneyRecord> = defineEntityPage({
-  banner: customerBanner,
   destination: "attendee",
-  load: loadAttendeePageEntity,
+  entityPart: attendeeEntityPart,
+  postBannerPart: customerBannerPart,
   proseExtra: attendeeNoteFeature.page.noteLinkFor(
     ({ attendee }: CustomerMoneyRecord) => attendee,
   ),
   tabs: [
-    overviewTab(loadOverview),
+    overviewTab(overviewPanel),
     {
       intent: "write-form",
       labelKey: "entity.tab.edit",
-      loadPanel: customerPanel(loadEditPanel, (data) =>
-        AttendeeFormPanel({ data }),
-      ),
+      ...editPanel,
       slug: "edit",
     },
     {
@@ -335,19 +307,19 @@ export const attendeePage: EntityPage<CustomerMoneyRecord> = defineEntityPage({
     }),
     {
       labelKey: "entity.tab.ledger",
-      loadPanel: customerPanel(loadAttendeeLedger, AttendeeLedgerPanel),
+      ...postPanelPart(attendeeLedgerPart, AttendeeLedgerPanel),
       slug: "ledger",
-      visible: (_entity, session) => isOwnerRole(session.adminLevel),
+      visibleWhen: (session) => isOwnerRole(session.adminLevel),
     },
     {
       labelKey: "entity.tab.activity",
-      loadPanel: activityPanel,
+      ...activityPanel,
       slug: "activity",
     },
     {
       intent: "write-form",
       labelKey: "entity.tab.actions",
-      loadPanel: actionsPanel,
+      ...actionsPanel,
       slug: "actions",
     },
   ],
