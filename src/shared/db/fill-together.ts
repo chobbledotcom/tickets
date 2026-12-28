@@ -95,6 +95,26 @@ export const cachedPart = <Value>(
   alongside?: Promise<unknown>,
 ): PagePart<Value> => ({ alongside, reads, rows });
 
+/** Skip the read when the request cache already holds rows or a pending read. */
+export const cachedReadPart = <Row>(
+  statement: Read<Row>,
+  cache: RequestCollectionCache<Row> & {
+    readonly peek: () => Row[] | Promise<Row[]> | undefined;
+  },
+): PagePart<Row[]> => {
+  const hit = cache.peek();
+  return hit !== undefined
+    ? { reads: [], rows: () => hit }
+    : cachedPart([fillCache(statement, cache)], cache.getAll);
+};
+
+/** Skip building a part when its feature or branch is off. */
+export const whenPart = <Value, Fallback>(
+  condition: boolean,
+  build: () => PagePart<Value>,
+  fallback: Fallback,
+): PagePart<Value | Fallback> => (condition ? build() : knownPart(fallback));
+
 type PageValues<Parts extends Record<string, PagePart<unknown>>> = {
   [Name in keyof Parts]: Awaited<ReturnType<Parts[Name]["rows"]>>;
 };

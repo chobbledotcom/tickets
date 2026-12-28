@@ -1,24 +1,28 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
-import { readPage } from "#db/fill-together.ts";
+import { readPage, readPart } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
-import { hasNewsPosts, newsExistenceRead } from "#features/news/db.ts";
-import { sitePages, sitePagesNavRead } from "#features/site-pages/db.ts";
+import { hasNewsPostsPart } from "#features/news/db.ts";
+import { sitePages, sitePagesNavPart } from "#features/site-pages/db.ts";
 import {
-  allPageItemsRead,
+  allPageItemsPart,
   getAllPageItems,
 } from "#features/site-pages/items-db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
-const navReads = [newsExistenceRead, sitePagesNavRead, allPageItemsRead];
+const navParts = () => ({
+  items: allPageItemsPart(),
+  news: hasNewsPostsPart(),
+  pages: sitePagesNavPart(),
+});
 
 describeWithEnv("db > fill-together", { db: true }, () => {
   it("answers the nav's three reads in a single round trip", async () => {
     await withRequestContext(async () => {
-      const calls = await countDatabaseCalls(1, () => readPage({}, navReads));
+      const calls = await countDatabaseCalls(1, () => readPage(navParts()));
 
       expect(calls).toBe(1);
     });
@@ -26,11 +30,16 @@ describeWithEnv("db > fill-together", { db: true }, () => {
 
   it("leaves every read's own cache holding the answer", async () => {
     await withRequestContext(async () => {
-      await readPage({}, navReads);
+      await readPage(navParts());
 
       // Nothing reads again: the batch's answers are what these serve.
       const calls = await countDatabaseCalls(0, async () => {
-        expect(await hasNewsPosts()).toBe(false);
+        expect(await readPage(navParts())).toEqual({
+          items: [],
+          news: false,
+          pages: [],
+        });
+        expect(await readPart(hasNewsPostsPart())).toBe(false);
         expect(await sitePages.getAll()).toEqual([]);
         expect(await getAllPageItems()).toEqual([]);
       });
@@ -49,7 +58,7 @@ describeWithEnv("db > fill-together", { db: true }, () => {
     });
 
     await withRequestContext(async () => {
-      await readPage({}, navReads);
+      await readPage(navParts());
 
       expect(await sitePages.getAll()).toEqual([
         {
@@ -60,7 +69,7 @@ describeWithEnv("db > fill-together", { db: true }, () => {
           sortOrder: 3,
         },
       ]);
-      expect(await hasNewsPosts()).toBe(false);
+      expect(await readPart(hasNewsPostsPart())).toBe(false);
     });
   });
 

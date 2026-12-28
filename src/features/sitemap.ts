@@ -10,7 +10,7 @@
  *  request's settings load, so the handler reads its own keys, exactly like
  *  /robots.txt. */
 
-import { cachedPart, combinePageParts, knownPart } from "#db/fill-together.ts";
+import { combinePageParts, whenPart } from "#db/fill-together.ts";
 import { sitemapListingsPart } from "#db/listings/catalog.ts";
 import { isMissingSettingsTableError } from "#db/migrations/errors.ts";
 import { settings } from "#db/settings.ts";
@@ -22,7 +22,7 @@ import {
   PUBLIC_DOMAIN_SETTINGS_KEYS,
 } from "#features/public-origin.ts";
 import { encodeBody } from "#features/response.ts";
-import { hasReviews, reviewsExistenceRead } from "#features/reviews/db.ts";
+import { hasReviewsPart } from "#features/reviews/db.ts";
 import { publicPageSlugsPart } from "#features/site-pages/db.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
@@ -95,9 +95,7 @@ const sitemapLinks = () =>
       listings: sitemapListingsPart(),
       pages: publicPageSlugsPart(),
       posts: newsPostSlugsPart(),
-      reviews: settings.reviewsEnabled
-        ? cachedPart([reviewsExistenceRead], hasReviews)
-        : knownPart(false),
+      reviews: whenPart(settings.reviewsEnabled, hasReviewsPart, false),
     },
     (links) => links,
   );

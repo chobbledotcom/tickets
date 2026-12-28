@@ -1,18 +1,13 @@
-import type { FillableRead } from "#db/fill-together.ts";
+import { knownPart, type PagePart } from "#db/fill-together.ts";
 import { groupListings } from "#db/groups/table.ts";
 import { ledgerFilterId } from "#shared/ledger-scope.ts";
 
-type LoadWithLinks<T> = (links: FillableRead[]) => Promise<T>;
-
 /** Read the candidate group's members with the choices. Only a group in the
  * returned choices can restrict the results. */
-export const withGroupMembersById = <T>(
+export const groupMembersPartById = (
   groupId: number | null,
-  load: LoadWithLinks<T>,
-): Promise<T> =>
-  groupId === null ? load([]) : groupListings.withLinks([groupId], load);
+): PagePart<number[]> =>
+  groupId === null ? knownPart([]) : groupListings.idsPart(groupId);
 
-export const withGroupMembers = <T>(
-  params: URLSearchParams,
-  load: LoadWithLinks<T>,
-) => withGroupMembersById(ledgerFilterId(params, "group"), load);
+export const groupMembersPart = (params: URLSearchParams): PagePart<number[]> =>
+  groupMembersPartById(ledgerFilterId(params, "group"));

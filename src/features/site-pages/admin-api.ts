@@ -38,7 +38,7 @@ import {
   fixedPageRouteTable,
 } from "./body.ts";
 import { pageParentMapFromEdges } from "./core.ts";
-import { allPageItemsRead, getAllPageItems } from "./items-db.ts";
+import { allPageItemsPart, getAllPageItems } from "./items-db.ts";
 import { sitePageRecord } from "./record.ts";
 
 const ENTRY = ADMIN_API_RESOURCES["site-pages"];
@@ -52,7 +52,10 @@ const allPagesRead = pageRows(
  *  answers the full stored row. Read the page rows and the parent edges in one
  *  batch, so `hydrateParents` finds the edge rows in the request cache. */
 const allPages = async (): Promise<SitePage[]> => {
-  const { pages } = await readPage({ pages: allPagesRead }, [allPageItemsRead]);
+  const { pages } = await readPage({
+    items: allPageItemsPart(),
+    pages: allPagesRead,
+  });
   return pages;
 };
 

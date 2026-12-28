@@ -14,7 +14,7 @@ import { unwrapKeyWithToken, wrapKeyWithToken } from "#crypto/keys.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { readPart } from "#db/fill-together.ts";
+import { readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import {
@@ -143,11 +143,11 @@ const displayUsers = async (rows: User[]): Promise<DisplayUser[]> => {
     (user) => user.id,
   )(users);
   if (!drivers.length) return users;
-  const agents = await userAgents.withLinks(drivers, (reads) =>
-    readPart(logisticsAgentsPart, reads),
-  );
+  const { agents, assignments } = await readPage({
+    agents: logisticsAgentsPart(),
+    assignments: userAgents.idsByKeyPart(drivers),
+  });
   const names = fieldById("name")(agents);
-  const assignments = await userAgents.getIdsByKeys(drivers);
   return users.map((user) => {
     if (user.adminLevel !== "agent") return user;
     const ids = requiredMapValue(assignments, user.id);

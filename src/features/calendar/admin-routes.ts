@@ -17,7 +17,6 @@ import {
   readPage,
   readPart,
 } from "#db/fill-together.ts";
-import { listingGroups } from "#db/groups/table.ts";
 import {
   attendeesByListingIdsPart,
   dailyAttendeeDatesPart,
@@ -277,7 +276,7 @@ const calendarDayPart = (
   const exportLegs = view === "csv" && settingsRead.features.logistics;
   const parts = {
     agents: settingsRead.features.logistics
-      ? logisticsAgentsPart
+      ? logisticsAgentsPart()
       : knownPart<LogisticsAgent[]>([]),
     assignments:
       agent || exportLegs
@@ -356,32 +355,18 @@ const handleAdminCalendarGet = (request: Request) =>
         holidays,
         pairLines,
         questionData,
-      } = await listingGroups.withLinks(
-        bookable.map((listing) => listing.id),
-        (links) =>
-          readPage(
-            {
-              attendeeDates: dailyAttendeeDatesPart(),
-              capacity: capacitySnapshotPart(bookable, dateFilter, 1, {
-                groupIdsByListingId: new Map(),
-              }),
-              day: calendarDayPart(request, dateFilter, context, "page"),
-              holidays: activeHolidaysPart(),
-              pairLines: ticketLinesForAttendeeQueryPart(dayIds),
-              questionData: attendeeQuestionDataPart(
-                dayListingIds,
-                dayIds,
-                privateKey,
-              ),
-            },
-            links,
-          ),
-      );
-      // The link read above filled the request cache for every bookable
-      // listing, so this read answers from cache alone.
-      const membership = await listingGroups.getIdsByKeys(
-        bookable.map((listing) => listing.id),
-      );
+      } = await readPage({
+        attendeeDates: dailyAttendeeDatesPart(),
+        capacity: capacitySnapshotPart(bookable, dateFilter, 1, {}),
+        day: calendarDayPart(request, dateFilter, context, "page"),
+        holidays: activeHolidaysPart(),
+        pairLines: ticketLinesForAttendeeQueryPart(dayIds),
+        questionData: attendeeQuestionDataPart(
+          dayListingIds,
+          dayIds,
+          privateKey,
+        ),
+      });
       const { agents, agentFilter, attendees } = day;
       const pairBookings = pairBookingsOf(attendees.map(linePair), pairLines);
 
@@ -390,10 +375,7 @@ const handleAdminCalendarGet = (request: Request) =>
         attendeeDates,
         holidays,
       );
-      const remaining = await getListingRemainingForRange(bookable, {
-        ...capacity,
-        membership,
-      });
+      const remaining = await getListingRemainingForRange(bookable, capacity);
 
       return htmlResponse(
         adminCalendarPage(

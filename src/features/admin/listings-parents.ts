@@ -11,6 +11,7 @@ import { copyGroupChildSetsTx } from "#db/listing-edge-copy.ts";
 import {
   linkIdsOf,
   listingChildren,
+  listingEdges,
   setListingChildrenWithPackageCheckTx,
 } from "#db/listing-parents.ts";
 import {
@@ -65,9 +66,10 @@ export const loadListingEditData = async (
   const others = (await getAllListings()).filter(({ id }) => id !== listingId);
   const ids = [listingId, ...others.map(({ id }) => id)];
   const form = requireValue(
-    await listingChildren.withLinks(ids, (links) =>
-      getListingAndGroups(listingId, [...prime, ...links]),
-    ),
+    await getListingAndGroups(listingId, [
+      ...prime,
+      ...listingEdges.bothPart(ids).reads,
+    ]),
     `Missing listing ${listingId}`,
   );
   const parents = await listingParentsSection(

@@ -26,7 +26,7 @@ import { membershipDiff } from "#db/groups/statements.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { readExists } from "#db/read.ts";
-import { allRowsById, existsOn, rowValuesOf } from "#db/record-table.ts";
+import { existsOn, rowValuesOf } from "#db/record-table.ts";
 import {
   countAll,
   type Expr,
@@ -58,9 +58,7 @@ import {
 } from "./tree.ts";
 
 /** Every category, keyed by id and by slug index. */
-const categories = sluggedRowCache(tables.categories, () =>
-  allRowsById(tables.categories),
-);
+const categories = sluggedRowCache(tables.categories);
 
 /** The place an operator drags each category to among its siblings. */
 const categoryOrder = defineOrderedCollection({

@@ -5,12 +5,17 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { cachedPart, fillCache } from "#db/fill-together.ts";
+import { cachedReadPart, pageRows } from "#db/fill-together.ts";
 import { createKeyedCache, type KeyedCache } from "#db/keyed-cache.ts";
 import { readRows } from "#db/read.ts";
+import { allRowsByIdQuery } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import type { ColumnOf, Node, Query } from "#db/select/shape.ts";
-import type { TableHandle, TableName } from "#db/select/tables.ts";
+import type {
+  DecodedRowOf,
+  TableHandle,
+  TableName,
+} from "#db/select/tables.ts";
 import type { Read } from "#db/sql.ts";
 import type { CollectionCache } from "#fp";
 import {
@@ -30,22 +35,21 @@ export const byHashedKey =
 
 /** A row cache keyed by id and by its slug blind index. The two public
  *  catalog caches (groups and categories) share this shape. */
-export const sluggedRowCache = <
-  Row extends { id: number; slugIndex: string },
-  Name extends TableName,
->(
+export const sluggedRowCache = <Name extends "categories" | "groups">(
   table: TableHandle<Name>,
-  fetchAll: () => Promise<Row[]>,
-): KeyedCache<Row> =>
-  tableCache(
+): KeyedCache<DecodedRowOf<Name>> => {
+  const slugged = (row: DecodedRowOf<Name>) =>
+    row as DecodedRowOf<"categories"> | DecodedRowOf<"groups">;
+  return tableCache(
     table,
-    createKeyedCache<Row>({
-      fetchAll,
-      idOf: (row) => row.id,
-      keyOf: (row) => row.slugIndex,
+    createKeyedCache<DecodedRowOf<Name>>({
+      allPart: () => pageRows(allRowsByIdQuery(table)),
+      idOf: (row) => slugged(row).id,
+      keyOf: (row) => slugged(row).slugIndex,
       ttlMs: SLUGGED_CACHE_TTL_MS,
     }),
   );
+};
 
 /** What a cache must give for the registry to clear it and count it. */
 type ClearableCache = Pick<CollectionCache<unknown>, "invalidate" | "size">;
@@ -83,6 +87,5 @@ export const requestCachedTable = <Name extends TableName>(
     .sortedBy(...columns)
     .everyColumn();
   const cache = requestCachedRows(table, () => rows);
-  const read = fillCache(rows, cache);
-  return { cache, part: cachedPart([read], cache.getAll), read };
+  return { cache, part: () => cachedReadPart(rows, cache) };
 };

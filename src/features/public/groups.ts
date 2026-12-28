@@ -7,17 +7,14 @@ import {
 } from "#db/attendees/capacity/groups.ts";
 import { readPage } from "#db/fill-together.ts";
 import type { PackagePrices } from "#db/groups/statements.ts";
+import { groupListingIdsForGroupsQuery } from "#db/groups/table.ts";
 import {
   getGroupBySlugIndex,
   groups,
   listingsByGroupPart,
   packageMemberPricingPart,
 } from "#db/groups.ts";
-import {
-  listingLinksForGroupPart,
-  primeListingLinks,
-  readWithListingLinks,
-} from "#db/listing-parents.ts";
+import { listingEdges, readListingLinksFor } from "#db/listing-parents.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
 import { notFoundResponse } from "#features/response.ts";
 import { compact, requiredMapValue, uniqueBy } from "#fp";
@@ -41,7 +38,7 @@ const bookingGroups = async (selected: readonly Group[]) => {
   );
   const { holidays, links, members, pricing, remaining } = await readPage({
     holidays: activeHolidaysPart(),
-    links: listingLinksForGroupPart(ids),
+    links: listingEdges.bothPart(groupListingIdsForGroupsQuery(ids)),
     members: listingsByGroupPart(ids, true),
     pricing: packageMemberPricingPart(packageIds),
     remaining: datelessGroupRemainingForGroupMembersPart(ids),
@@ -53,7 +50,7 @@ const bookingGroups = async (selected: readonly Group[]) => {
       : active.filter((member) => buyerSeesMember(group, member));
     return sortListings(visible, holidays);
   };
-  primeListingLinks(
+  listingEdges.primeBothForKeys(
     selected.flatMap((group) => listingsFor(group).map((l) => l.id)),
     links,
   );
@@ -61,13 +58,14 @@ const bookingGroups = async (selected: readonly Group[]) => {
 };
 
 /** Child choices and group limits need the same set of listings. */
-export const primeBookingLinks = (listings: readonly ListingWithCount[]) => {
-  const ids = listings.map((listing) => listing.id);
-  return readWithListingLinks({
-    ids,
-    part: datelessGroupRemainingForListingsPart(ids),
-  });
-};
+export const primeBookingLinks = async (
+  listings: readonly ListingWithCount[],
+) =>
+  (
+    await readListingLinksFor(listings, (ids) => ({
+      remaining: datelessGroupRemainingForListingsPart(ids),
+    }))
+  ).remaining;
 
 /** A direct package link requires a complete bundle that still fits. A regular
  * group can show sold-out listings. */

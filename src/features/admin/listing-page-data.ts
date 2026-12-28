@@ -83,21 +83,19 @@ export const getListingAndGroups = async (
   selectedCategoryIds: number[];
   selectedGroupIds: number[];
 } | null> => {
-  const [{ categories, selectedGroupIds, stored, totals }, allGroups] =
-    await Promise.all([
-      runWithPrimaryReads(() =>
-        readPage(
-          {
-            categories: categoryListingLinks.choicesPart(listingId),
-            selectedGroupIds: listingGroups.idsPart(listingId),
-            stored: storedListingPart(listingId),
-            totals: listingAggregatePart(listingId),
-          },
-          prime,
-        ),
+  const { allGroups, categories, selectedGroupIds, stored, totals } =
+    await runWithPrimaryReads(() =>
+      readPage(
+        {
+          allGroups: groups.allPart(),
+          categories: categoryListingLinks.choicesPart(listingId),
+          selectedGroupIds: listingGroups.idsPart(listingId),
+          stored: storedListingPart(listingId),
+          totals: listingAggregatePart(listingId),
+        },
+        prime,
       ),
-      groups.getAll(),
-    ]);
+    );
   // Do not pre-fill the stale date that a daily listing can still store.
   const listing = stored === null ? null : resolveListingDate(stored);
   return listing
@@ -253,17 +251,15 @@ export const loadListingRoster: ListingRead = async ({
   const privateKey = await requireRequestPrivateKey();
   const ids = [listing.id];
   const { controls, state } = rosterSelection(listing, query);
-  const { groupContext, orders, questions, raw } =
-    await listingChildren.withLinks(ids, (children) =>
-      readPage(
-        {
-          groupContext: listingGroupPart(listing.id, state.date),
-          ...rosterCustomerParts(listing.id),
-          questions: listingQuestionsPart(listing.id),
-        },
-        [...prime, ...children],
-      ),
-    );
+  const { groupContext, orders, questions, raw } = await readPage(
+    {
+      children: listingChildren.idsByKeyPart(ids),
+      groupContext: listingGroupPart(listing.id, state.date),
+      ...rosterCustomerParts(listing.id),
+      questions: listingQuestionsPart(listing.id),
+    },
+    prime,
+  );
   const setup = { ...controls, dates: dateOptionsFor(listing, raw) };
   const filteredByDate = await openRosterDay(raw, state.date, privateKey);
   // The warning and notes summaries include Failed Payments and ignore check-in.

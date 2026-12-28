@@ -18,11 +18,7 @@ import {
   useTransaction,
 } from "#db/client.ts";
 import { existenceProbe } from "#db/existence.ts";
-import {
-  type FillableRead,
-  pageRows,
-  projectPageRows,
-} from "#db/fill-together.ts";
+import { pageRows, projectPageRows } from "#db/fill-together.ts";
 import {
   itemImageValues,
   openItemImages,
@@ -74,16 +70,12 @@ export const newsSlugBase = (created: string, name: string): string =>
   slugify(`${created.slice(0, 10)}-${name}`);
 
 // Outside the news pages, the menu needs only one id.
-const newsExistence = existenceProbe(
+/** The existence probe as a page part the nav can batch. Cleared on every
+ *  news_posts write. */
+export const hasNewsPostsPart = existenceProbe(
   "news_posts",
   sql`SELECT id FROM news_posts LIMIT 1`,
 );
-
-/** The existence probe as a read the nav can batch with its other small ones. */
-export const newsExistenceRead: FillableRead = newsExistence.read;
-
-/** Does at least one news post exist? (Drives the public News nav link.) */
-export const hasNewsPosts = newsExistence.exists;
 
 /** Load the summary projection for every post, newest first: id, created,
  * slug, name, snippet — no image reads or decrypts. Feeds the RSS feed and the

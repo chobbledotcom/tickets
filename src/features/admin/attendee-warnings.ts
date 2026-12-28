@@ -243,14 +243,15 @@ export const loadAttendeeListDetails = async (
       Promise.resolve(privateKey),
     ),
   };
-  const { questionData, systemNotes, ...facts } =
-    await listingChildren.withLinks(bookedListingIds, (links) =>
-      readPage(parts, links),
-    );
+  const { childIdsByParent, questionData, systemNotes, ...facts } =
+    await readPage({
+      ...parts,
+      childIdsByParent: listingChildren.idsByKeyPart(bookedListingIds),
+    });
   const warnings = warningsForLines({
     ...facts,
     booked,
-    childIdsByParent: await listingChildren.getIdsByKeys(bookedListingIds),
+    childIdsByParent,
     names: fieldById("name")(listings),
   });
   return {

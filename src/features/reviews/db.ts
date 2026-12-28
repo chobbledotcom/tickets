@@ -15,7 +15,7 @@ import {
   withTransaction,
 } from "#db/client.ts";
 import { existenceProbe } from "#db/existence.ts";
-import { type FillableRead, pageRows } from "#db/fill-together.ts";
+import { pageRows } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { missingItemLinkTargets } from "#db/item-link-targets.ts";
 import { readRows } from "#db/read.ts";
@@ -115,16 +115,10 @@ export const itemReviews = (target: ItemLinkTarget | null) =>
 
 /** The existence probe the public nav and sitemap run without decrypting a
  *  row or reading the table. Cleared on every reviews write. */
-const reviewExistence = existenceProbe(
+export const hasReviewsPart = existenceProbe(
   "reviews",
   sql`SELECT id FROM reviews LIMIT 1`,
 );
-
-/** The existence probe as a read the public nav can batch. */
-export const reviewsExistenceRead: FillableRead = reviewExistence.read;
-
-/** Does at least one review exist? Drives the public nav and sitemap link. */
-export const hasReviews = reviewExistence.exists;
 
 /** The review link table's insert, clear, and replace steps. */
 export const reviewLinks = defineItemLinkTable(

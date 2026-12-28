@@ -151,15 +151,16 @@ export const namesByIds =
   (ids: readonly number[]): Promise<Map<number, string>> =>
     readPart(namesByIdsPart(table, ids));
 
+/** Statement returning every whole row of the table, in id order. */
+export const allRowsByIdQuery = <Name extends TableWithId>(
+  table: TableHandle<Name>,
+): RowsStatement<DecodedRowOf<Name>> =>
+  wholeRows(from(table).orderBy(() => [named<number>(`${table.singular}.id`)]));
+
 /** Every whole row of the table, in id order. */
 export const allRowsById = <Name extends TableWithId>(
   table: TableHandle<Name>,
-): Promise<DecodedRowOf<Name>[]> =>
-  readRows(
-    wholeRows(
-      from(table).orderBy(() => [named<number>(`${table.singular}.id`)]),
-    ),
-  );
+): Promise<DecodedRowOf<Name>[]> => readRows(allRowsByIdQuery(table));
 
 /** Every whole row of the table, newest first. A newer row has a higher id. */
 export const allRowsNewestFirst =

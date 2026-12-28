@@ -48,7 +48,6 @@ import {
 import { executeOn } from "#db/on-tx.ts";
 import { readExists, readRows } from "#db/read.ts";
 import {
-  allRowsById,
   type NewRecord,
   newRecordOf,
   orderedNameRows,
@@ -99,19 +98,7 @@ import type { Group, GroupListing, ListingWithCount } from "#types";
 const groupIdsJson = defineStoredJson(v.array(integerAtLeast(1)));
 
 /** Every group, keyed by id and by slug index. */
-export const groups = sluggedRowCache(tables.groups, () =>
-  allRowsById(tables.groups),
-);
-
-/** All groups in id order for a public batch. */
-export const allGroupRowsPart = () =>
-  pageRows(
-    from(tables.groups).sortedBy("id").everyColumn(),
-    groups.needsPrimary,
-  );
-
-/** Store a complete fresh group read in the request cache. */
-export const primeGroupsCache = (rows: Group[]): void => groups.prime(rows);
+export const groups = sluggedRowCache(tables.groups);
 
 /** The values of a new group from the form input. */
 export const newGroupValues: (input: GroupInput) => NewRecord<"groups"> =
