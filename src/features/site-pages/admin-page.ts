@@ -7,15 +7,14 @@
  */
 
 import { records } from "#db/record-table.ts";
+import { panelPart } from "#features/admin/entity-pages.ts";
 import {
   type EditEntityPage,
   writeFormTab,
 } from "#features/admin/entity-write-tab.ts";
-import { defineSiteContentPage } from "#features/admin/site-content-page.ts";
-import { recordPageIds } from "#shared/rest/record.ts";
-import { deleteLabelKeyOf } from "#templates/admin/delete-page.tsx";
+import { defineRecordContentPage } from "#features/admin/site-content-page.ts";
 import type { SitePage } from "#types";
-import { buildEditModel } from "./admin-data.ts";
+import { buildEditModelPart } from "./admin-data.ts";
 import { sitePageEditPanel, sitePageItemsPanel } from "./admin-templates.tsx";
 import { sitePageRecord } from "./record.ts";
 
@@ -24,17 +23,17 @@ import { sitePageRecord } from "./record.ts";
 const itemsTab = writeFormTab<SitePage>(
   "items",
   "entity.tab.items",
-  async (page) => sitePageItemsPanel(await buildEditModel(page)),
+  panelPart(buildEditModelPart, (modelFor, page) =>
+    sitePageItemsPanel(modelFor(page)),
+  ),
 );
 
 /** The tabbed site-page page. */
 export const sitePageEntityPage: EditEntityPage<SitePage> =
-  defineSiteContentPage<SitePage>({
-    ...recordPageIds(sitePageRecord),
-    deleteLabelKey: deleteLabelKeyOf(sitePageRecord),
+  defineRecordContentPage(sitePageRecord, {
     editPanel: sitePageEditPanel,
+    entityPart: records.site_pages.onePart,
     extraTabs: [itemsTab],
     itemType: "page",
-    load: (id) => records.site_pages.find(id),
     navRoute: "sitePages",
   });

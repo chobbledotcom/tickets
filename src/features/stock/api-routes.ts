@@ -8,6 +8,7 @@ import * as v from "valibot";
 import { logActivity } from "#db/activity-log.ts";
 import { readPart } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
+import { recordsOf } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
@@ -17,7 +18,6 @@ import {
   stockLocationSnapshotPart,
   stockLocationSnapshotsPart,
 } from "#db/stock/locations.ts";
-import { getAllStockPools } from "#db/stock/pools.ts";
 import {
   locationCapacityDataPart,
   locationCapacityExtras,
@@ -246,7 +246,10 @@ const stockLocationApiRoutes = recordApi(
 );
 
 const stockPoolApiRoutes = recordApi(
-  { ...stockPoolRecord, allPart: undefined, getAll: getAllStockPools },
+  {
+    ...stockPoolRecord,
+    allPart: () => recordsOf(tables.stock_pools).allPart(),
+  },
   {
     ...bodyMappers(STOCK_SYSTEM.fields.pool),
     ...stockPoolLinkApi,

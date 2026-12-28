@@ -8,20 +8,18 @@
 
 import { records } from "#db/record-table.ts";
 import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
-import { defineSiteContentPage } from "#features/admin/site-content-page.ts";
-import { recordPageIds } from "#shared/rest/record.ts";
-import { deleteLabelKeyOf } from "#templates/admin/delete-page.tsx";
+import { defineRecordContentPage } from "#features/admin/site-content-page.ts";
 import type { NewsPost } from "#types";
 import { newsEditPanel } from "./admin-templates.tsx";
 import { newsRecord } from "./record.ts";
 
 /** The tabbed news page. */
-export const newsPage: EditEntityPage<NewsPost> =
-  defineSiteContentPage<NewsPost>({
-    ...recordPageIds(newsRecord),
-    deleteLabelKey: deleteLabelKeyOf(newsRecord),
+export const newsPage: EditEntityPage<NewsPost> = defineRecordContentPage(
+  newsRecord,
+  {
     editPanel: newsEditPanel,
+    entityPart: records.news_posts.onePart,
     itemType: "news",
-    load: (id) => records.news_posts.find(id),
     navRoute: "news",
-  });
+  },
+);

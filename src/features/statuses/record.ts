@@ -21,9 +21,9 @@ import {
   type AttendeeStatusWriteInput,
   attendeeStatusDeleteMessage,
   attendeeStatuses,
+  attendeeStatusPart,
   attendeeStatusSaveMessage,
   attendeeStatusWrites,
-  getAttendeeStatus,
 } from "./db.ts";
 import { STATUS_FIELDS } from "./fields.ts";
 
@@ -48,8 +48,8 @@ export const statusRecord = defineNamedRowRecord<
   api: ADMIN_API_RESOURCES["attendee-statuses"],
   fields: STATUS_FIELDS,
   getAll: attendeeStatuses.getAll,
-  load: getAttendeeStatus,
   nameLabel: "statuses.name_label",
+  onePart: attendeeStatusPart,
   rule: statusRule,
   surface: "settingsStatuses",
   table: tables.attendee_statuses,

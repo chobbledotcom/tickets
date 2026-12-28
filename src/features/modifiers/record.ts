@@ -21,11 +21,11 @@ import type { Modifier } from "#types";
 import { childAddOnSaveError } from "./child-add-on-reachability.ts";
 import {
   getAllModifiers,
-  getModifier,
   type ModifierInput,
   type ModifierRow,
   modifierGroups,
   modifierListings,
+  modifierPart,
 } from "./db.ts";
 import { modifierTriggerNeedsQuestions } from "./price.ts";
 
@@ -106,8 +106,8 @@ export const modifierRecord = defineNamedRowRecord<
   activityName: "Modifier",
   afterWrite: checkAnswerTrigger,
   getAll: getAllModifiers,
-  load: getModifier,
   nameLabel: "modifiers.name_label",
+  onePart: modifierPart,
   readState: (tx, id) =>
     queryOneOn(records.modifiers.byId(id).pick("trigger"), tx),
   rule: modifierRule,

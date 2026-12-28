@@ -14,6 +14,7 @@ import {
 } from "#shared/rest/record.ts";
 import { deleteCommand } from "#shared/rest/record-command.ts";
 import {
+  builtSitePart,
   builtSites,
   createBuiltSite,
   findBuiltSiteById,
@@ -61,9 +62,9 @@ export const builtSiteRecord = defineNamedRowRecord<
 >()({
   activityName: "Built site",
   getAll: builtSites.getAll,
-  load: findBuiltSiteById,
   loadAfterWrite: findBuiltSiteByIdPrimary,
   nameLabel: "built_sites.name_label",
+  onePart: builtSitePart,
   surface: "builtSites",
   write: builtSiteWrites,
 });

@@ -34,7 +34,7 @@ describeWithEnv("category page reads", { db: true, triggers: true }, () => {
       "Double bill</a></td><td>2</td><td>1</td>",
       "Matinee</a></td><td>0</td><td>0</td>",
     );
-    const overview = await check(`${CATEGORIES}/${child}`, 3, "Exhibition");
+    const overview = await check(`${CATEGORIES}/${child}`, 2, "Exhibition");
     expectOrder(overview, ["Night ticket", "Day ticket"]);
   });
 
@@ -52,7 +52,7 @@ describeWithEnv("category page reads", { db: true, triggers: true }, () => {
     const edit = `${root}/edit`;
     const html = await check(
       edit,
-      3,
+      2,
       "Visits",
       "After dark",
       "Day ticket",
@@ -83,7 +83,7 @@ describeWithEnv("category page reads", { db: true, triggers: true }, () => {
     });
     const overview = await check(
       root,
-      3,
+      2,
       "Visits",
       "Late entry",
       "Night ticket",

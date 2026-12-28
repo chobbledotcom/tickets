@@ -1,6 +1,7 @@
 /** The owner-only tabbed page for one built site. Expensive provider and
  * database checks belong to their own tabs, so ordinary edits do not run them. */
 
+import { projectPart } from "#db/fill-together.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import type { PageCtx } from "#features/admin/entity-pages.ts";
 import {
@@ -20,7 +21,7 @@ import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { Icon, type IconName } from "#templates/components/actions.tsx";
 import { BuiltSiteEditPanel } from "./admin-templates.tsx";
 import { DatabaseKeySection } from "./database-key-template.tsx";
-import { builtSites } from "./db.ts";
+import { allBuiltSitesPart } from "./db.ts";
 import { MaintenancePanel, SecretsPanel } from "./panels.tsx";
 import { builtSiteRecord } from "./record.ts";
 import { renewalPanelFor } from "./renewal-panels.tsx";
@@ -124,29 +125,31 @@ const pagerArrow = (
  * the current tab, so checking every site's Support message stays at one
  * click per site.
  */
-const builtSitePagerNav = async (
-  site: BuiltSite,
-  ctx: PageCtx,
-): Promise<FlankingNav> => {
-  const neighbours = wrapAroundNeighbours(
-    await builtSites.getAll(),
-    (listed: BuiltSite) => listed.id === site.id,
+const builtSitePagerNavPart = () =>
+  projectPart(
+    allBuiltSitesPart(),
+    (all) =>
+      (site: BuiltSite, ctx: PageCtx): FlankingNav => {
+        const neighbours = wrapAroundNeighbours(
+          all,
+          (listed: BuiltSite) => listed.id === site.id,
+        );
+        return {
+          after: pagerArrow(
+            neighbours.next,
+            "arrow-right",
+            "built_sites.pager_next",
+            ctx,
+          ),
+          before: pagerArrow(
+            neighbours.previous,
+            "arrow-left",
+            "built_sites.pager_previous",
+            ctx,
+          ),
+        };
+      },
   );
-  return {
-    after: pagerArrow(
-      neighbours.next,
-      "arrow-right",
-      "built_sites.pager_next",
-      ctx,
-    ),
-    before: pagerArrow(
-      neighbours.previous,
-      "arrow-left",
-      "built_sites.pager_previous",
-      ctx,
-    ),
-  };
-};
 
 export const builtSitePage: EditEntityPage<BuiltSite> = recordPanelPage(
   builtSiteRecord,
@@ -155,6 +158,6 @@ export const builtSitePage: EditEntityPage<BuiltSite> = recordPanelPage(
     deleteLabelKey: "built_sites.delete_this_site",
     extraTabs: [renewalTab, maintenanceTab, secretsTab, supportMessageTab],
     guide: true,
-    titleNav: builtSitePagerNav,
+    titleNavPart: builtSitePagerNavPart,
   },
 );

@@ -4,6 +4,7 @@
  */
 
 import { execute, resultRows } from "#db/client.ts";
+import { projectPageRows, projectPart } from "#db/fill-together.ts";
 import { readRows } from "#db/read.ts";
 
 import { records } from "#db/record-table.ts";
@@ -68,18 +69,30 @@ const builtSiteOrNull = async (
   return row ? rowToBuiltSite(row) : null;
 };
 
+const allBuiltSitesQuery = from(tables.built_sites)
+  .orderBy((site) => [desc(site.created)])
+  .everyColumn();
+
+/** Every built site in name order, for a shared page batch. */
+export const allBuiltSitesPart = () =>
+  projectPageRows(allBuiltSitesQuery, (rows) =>
+    rows.map(rowToBuiltSite).toSorted(compareByName),
+  );
+
 /** Every built site, in name order, cached for the request. */
 export const builtSites = tableCache(
   tables.built_sites,
   requestCache(async () => {
-    const rows = await readRows(
-      from(tables.built_sites)
-        .orderBy((site) => [desc(site.created)])
-        .everyColumn(),
-    );
+    const rows = await readRows(allBuiltSitesQuery);
     return rows.map(rowToBuiltSite).toSorted(compareByName);
   }),
 );
+
+/** One built site by id for a shared page batch, or null when missing. */
+export const builtSitePart = (id: number) =>
+  projectPart(records.built_sites.onePart(id), (row) =>
+    row ? rowToBuiltSite(row) : null,
+  );
 
 /** The built site with this id, or null. */
 export const findBuiltSiteById = (id: number): Promise<BuiltSite | null> =>

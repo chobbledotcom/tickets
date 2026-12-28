@@ -11,9 +11,7 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import { readPage, readWhenPresent } from "#db/fill-together.ts";
-import { runWithPrimaryReads } from "#db/primary-reads.ts";
-import { records } from "#db/record-table.ts";
+import { readPage } from "#db/fill-together.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { withAuth } from "#features/auth.ts";
 import { jsonResponse } from "#features/response.ts";
@@ -27,8 +25,8 @@ import {
   readParams,
   requiredSingle,
 } from "#shared/param-faults.ts";
-import { recordChild } from "#shared/rest/child-surface.ts";
-import { answerParsed, withApiEntity } from "#shared/rest/crud-parsers.ts";
+import { recordChild, recordChildList } from "#shared/rest/child-surface.ts";
+import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -183,38 +181,14 @@ const ownerRead =
 
 /** One source's links, oldest first. A query narrows them to one external id
  *  or to the links of one record. */
-const handleLinkList: RouteHandlerFn = (request, { sourceId }) => {
-  const id = sourceId as number;
-  const parsed = parseLinkFilter(new URL(request.url).searchParams);
-  if (!parsed.ok) {
-    return withApiEntity(
-      request,
-      externalSourceRecord.loadAfterWrite,
-      id,
-      externalSourceRecord.api.label,
-      () => Promise.resolve(apiErrorResponse(parsed.error)),
-      sourcePolicy,
-    );
-  }
-  return withAuth(request, sourcePolicy, async () => {
-    const loaded = await runWithPrimaryReads(async () =>
-      readWhenPresent(records.external_sources.onePrimaryPart(id), {
-        links: await externalSourceLinksPart(id, parsed.value),
-      }),
-    );
-    if (loaded === null) {
-      return apiErrorResponse(
-        `${externalSourceRecord.api.label} not found`,
-        404,
-      );
-    }
-    return jsonResponse({
-      links: loaded.links.map((link) =>
-        toLinkResponse(link, loaded.primary.urlPattern),
-      ),
-    });
-  });
-};
+const handleLinkList = recordChildList(externalSourceRecord, {
+  parse: parseLinkFilter,
+  part: externalSourceLinksPart,
+  respond: (source, links) =>
+    jsonResponse({
+      links: links.map((link) => toLinkResponse(link, source.urlPattern)),
+    }),
+});
 
 /** Every source's links that name one record, with the source that holds
  *  each. This is the read an admin record page needs: one request answers

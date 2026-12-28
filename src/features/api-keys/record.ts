@@ -22,6 +22,7 @@ import { ruledCommand } from "#shared/rest/record-command.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { requiredTrimmedText } from "#shared/validation/string.ts";
 import {
+  apiKeyDisplayPart,
   createApiKey,
   deleteApiKey,
   findApiKeyForUser,
@@ -94,13 +95,10 @@ export const apiKeyRecord = defineRecord<
 >()({
   activityName: "API key",
   getAll: (actor) => getApiKeysForUser(sessionOf(actor).userId),
-  load: async (id, actor) => {
-    const key = await apiKeyForActor(id, actor);
-    return key === null ? null : { ...key, created: "", lastUsed: "" };
-  },
   logName: (input) => input.name,
   nameLabel: "api_keys.name_label",
   nameOf: (key) => key.name,
+  onePart: (id, actor) => apiKeyDisplayPart(id, sessionOf(actor).userId),
   rule: apiKeyRule,
   surface: { deleteDestination: "apiKeyDelete", list: "apiKeys" },
   write: {

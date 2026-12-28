@@ -289,6 +289,6 @@ export const loadEntityPage = async <E, Id extends EntityId>(
   return finishView(args, entity, ctx, tab.links, {
     banner: panel.banner,
     sections: panel.sections,
-    titleNav: def.titleNav ? def.titleNav(entity, ctx) : null,
+    titleNav: null,
   });
 };

@@ -5,7 +5,7 @@
  * the tabbed entity page (site-pages-page.ts), so both build the same data.
  */
 
-import { readPage } from "#db/fill-together.ts";
+import { combinePageParts, readPage } from "#db/fill-together.ts";
 import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
 import {
   type ListingOfferFlags,
@@ -54,72 +54,77 @@ export const loadPageList = async (): Promise<ListModel> => {
 };
 
 /** Resolve a page's items to display rows + the add-item picker options. */
-export const buildEditModel = async (page: SitePage): Promise<EditModel> => {
-  const {
-    listings: listingNames,
-    groups: groupNames,
-    childIds,
-  } = await readPage({
-    ...listingAndGroupParts(listingPickerNamesPart()),
-    childIds: nonStandaloneChildIdsPart("all"),
-    items: allPageItemsPart(),
-    pages: sitePagesNavPart(),
-  });
-  const { forest, navRows, items: allItems } = await loadPageForest();
-  const pageItems = allItems.filter((i) => i.pageId === page.id);
-  const pageById = fieldById("name")(navRows);
-  const label = (type: SitePageItemType, id: number): string => {
-    const lookup: Record<SitePageItemType, string | undefined> = {
-      group: groupNames.get(id),
-      listing: listingNames.get(id)?.name,
-      page: pageById.get(id),
-    };
-    return lookup[type] ?? t("site.pages.item_missing");
-  };
-  const items: ResolvedItem[] = pageItems.map((i) => ({
-    id: i.itemId,
-    label: label(i.itemType, i.itemId),
-    type: i.itemType,
-  }));
-  const opt = (id: number, name: string): SelectOption => ({
-    label: name,
-    value: String(id),
-  });
-  // A leaf can sit on a page only once (unique (page_id, item_type, item_id)),
-  // so the pickers drop targets already present.
-  const present = new Set(
-    pageItems.map((i) => sitePageItemTargets.key(targetOfPageItem(i))),
+export const buildEditModelPart = (pageId: number) =>
+  combinePageParts(
+    {
+      ...listingAndGroupParts(listingPickerNamesPart()),
+      childIds: nonStandaloneChildIdsPart("all"),
+      forest: combinePageParts(
+        { items: allPageItemsPart(), pages: sitePagesNavPart() },
+        loadPageForest,
+      ),
+    },
+    ({
+      childIds,
+      forest: { forest, items: allItems, navRows },
+      groups: groupNames,
+      listings: listingNames,
+    }) => {
+      const pageItems = allItems.filter((i) => i.pageId === pageId);
+      const pageById = fieldById("name")(navRows);
+      const label = (type: SitePageItemType, id: number): string => {
+        const lookup: Record<SitePageItemType, string | undefined> = {
+          group: groupNames.get(id),
+          listing: listingNames.get(id)?.name,
+          page: pageById.get(id),
+        };
+        return lookup[type] ?? t("site.pages.item_missing");
+      };
+      const items: ResolvedItem[] = pageItems.map((i) => ({
+        id: i.itemId,
+        label: label(i.itemType, i.itemId),
+        type: i.itemType,
+      }));
+      const opt = (id: number, name: string): SelectOption => ({
+        label: name,
+        value: String(id),
+      });
+      // A leaf can sit on a page only once (unique (page_id, item_type, item_id)),
+      // so the pickers drop targets already present.
+      const present = new Set(
+        pageItems.map((i) => sitePageItemTargets.key(targetOfPageItem(i))),
+      );
+      const options = (
+        names: Map<number, string>,
+        type: SitePageItemType,
+      ): SelectOption[] =>
+        [...names]
+          .filter(
+            ([id]) =>
+              !present.has(
+                sitePageItemTargets.key(sitePageItemTargets.of(type)(id)),
+              ),
+          )
+          .map(([id, name]) => opt(id, name));
+      // The listing picker offers only OFFERABLE listings. Active, because an
+      // inactive listing's public page 404s. Not a renewal tier: a tier bought
+      // through a normal public link takes payment without extending the site.
+      // Not a non-standalone child: its public page 404s by construction. A
+      // `bookable_alone` child keeps its page, so it stays offerable. Labels
+      // above still read the full map.
+      const activeListingNames = new Map(
+        [...listingNames]
+          .filter(([id, l]) => offerableListing(id, l, childIds))
+          .map(([id, l]) => [id, l.name]),
+      );
+      return (page: SitePage): EditModel => ({
+        groupOptions: options(groupNames, "group"),
+        items,
+        listingOptions: options(activeListingNames, "listing"),
+        page,
+        pageOptions: eligibleChildPages(forest, page.id).map((p) =>
+          opt(p.id, p.name),
+        ),
+      });
+    },
   );
-  const options = (
-    names: Map<number, string>,
-    type: SitePageItemType,
-  ): SelectOption[] =>
-    [...names]
-      .filter(
-        ([id]) =>
-          !present.has(
-            sitePageItemTargets.key(sitePageItemTargets.of(type)(id)),
-          ),
-      )
-      .map(([id, name]) => opt(id, name));
-  // The listing picker offers only OFFERABLE listings. Active, because an
-  // inactive listing's public page 404s. Not a renewal tier: a tier bought
-  // through a normal public link takes payment without extending the site.
-  // Not a non-standalone child: its public page 404s by construction. A
-  // `bookable_alone` child keeps its page, so it stays offerable. Labels
-  // above still read the full map.
-  const activeListingNames = new Map(
-    [...listingNames]
-      .filter(([id, l]) => offerableListing(id, l, childIds))
-      .map(([id, l]) => [id, l.name]),
-  );
-  return {
-    groupOptions: options(groupNames, "group"),
-    items,
-    listingOptions: options(activeListingNames, "listing"),
-    page,
-    pageOptions: eligibleChildPages(forest, page.id).map((p) =>
-      opt(p.id, p.name),
-    ),
-  };
-};

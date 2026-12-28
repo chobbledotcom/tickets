@@ -3,7 +3,7 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import { projectPart, readPart } from "#db/fill-together.ts";
+import { projectPart } from "#db/fill-together.ts";
 import { chooseItemImages } from "#db/image-selection.ts";
 import { imageChoicesPart, moveItemImage } from "#db/images.ts";
 import {
@@ -41,7 +41,6 @@ import { fillRoutePattern } from "#shared/route-pattern.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { parseIdList } from "#shared/validation/params.ts";
 import type { Image } from "#types";
-import { ItemImagesPanel } from "./admin-templates.tsx";
 import { withUploadedImage } from "./upload.ts";
 
 /** The record facts every image panel needs. */
@@ -87,12 +86,6 @@ export const itemImagesPart = (
     uploadAction: `${path}/images/upload`,
   }));
 };
-
-export const loadItemImagesPanel = async (
-  itemType: ItemLinkType,
-  itemId: number,
-  path: string,
-) => ItemImagesPanel(await readPart(itemImagesPart(itemType, itemId, path)));
 
 const storageDisabledResponse = <T>(
   config: ItemImageConfig<T>,

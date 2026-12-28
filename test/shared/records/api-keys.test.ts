@@ -130,15 +130,11 @@ describeWithEnv("API key records", { db: true }, () => {
       const actor = await ownerActor();
       const { id } = await createTestApiKeyFull("Listed key");
 
-      expect(
-        (await apiKeyRecord.getAll(actor)).map((key) => [key.id, key.name]),
-      ).toEqual([[id, "Listed key"]]);
-      expect(await apiKeyRecord.load(id, actor)).toEqual({
-        created: "",
-        id,
-        lastUsed: "",
-        name: "Listed key",
-      });
+      const listed = await apiKeyRecord.getAll(actor);
+      expect(listed.map((key) => [key.id, key.name])).toEqual([
+        [id, "Listed key"],
+      ]);
+      expect(await apiKeyRecord.load(id, actor)).toEqual(listed[0]);
       expect(await apiKeyRecord.load(999_999, actor)).toBe(null);
     });
 

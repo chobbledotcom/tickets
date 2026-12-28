@@ -179,6 +179,7 @@ const attributeFromRows = (
 export const {
   onPrimary: getAttributeWithOptionsOnPrimary,
   onReplica: getAttributeWithOptions,
+  part: attributeWithOptionsPart,
 } = onReplicaAndPrimary(attributeJoinedSql, attributeFromRows);
 
 /** The attribute catalog one kind can select, as a page part for shared

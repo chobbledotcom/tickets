@@ -5,13 +5,13 @@
  */
 
 import type { SubmittedValueProps } from "#shared/form-data.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   type AdminRecord,
   type FullRowOf,
   type RecordShape,
   recordPageIds,
 } from "#shared/rest/record.ts";
-import { loadWithSession } from "#shared/rest/record-pages.ts";
 import { deleteLabelKeyOf } from "#templates/admin/delete-page.tsx";
 import {
   defineEditEntityPage,
@@ -40,11 +40,7 @@ export const recordEditPage = <Shape extends NamedShape>(
   record: AdminRecord<Shape>,
   config: RecordEditPageConfig<Shape>,
 ): EditEntityPage<FullRowOf<Shape>> => {
-  const { onePart } = record;
-  const source =
-    onePart !== undefined
-      ? { entityPart: (id: number) => onePart(id) }
-      : { load: loadWithSession(record.load) };
+  const onePart = requireValue(record.onePart, `${record.list} lacks onePart`);
   return defineEditEntityPage({
     deleteLabelKey: deleteLabelKeyOf(record),
     ...(record.deleteBlock === undefined
@@ -52,7 +48,7 @@ export const recordEditPage = <Shape extends NamedShape>(
       : { deleteVisible: (row) => record.deleteBlock?.(row) === null }),
     ...config,
     ...recordPageIds(record),
-    ...source,
+    entityPart: (id: number) => onePart(id),
     navRoute: config.navRoute ?? record.list,
   });
 };

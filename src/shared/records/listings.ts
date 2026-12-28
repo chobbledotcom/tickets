@@ -13,7 +13,6 @@ import { syncListingPrices } from "#db/listing-price-sync.ts";
 import {
   allListingsPart,
   checkReservedListingDay,
-  getAllListings,
   getListingWithCount,
   getListingWithCountPrimary,
   listingWithCountPart,
@@ -83,7 +82,6 @@ export const listingRecord = defineNamedRowRecord<
       : { kind: "refused", message: refusal };
   },
   fields: LISTING_FIELDS,
-  getAll: getAllListings,
   linkActivityToRow: true,
   load: getListingWithCount,
   loadAfterWrite: getListingWithCountPrimary,

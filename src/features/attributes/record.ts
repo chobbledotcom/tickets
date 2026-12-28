@@ -13,9 +13,9 @@ import {
   type Attribute,
   type AttributeWithOptions,
   attributesOrder,
+  attributeWithOptionsPart,
   deleteAttribute,
   getAllAttributesWithOptions,
-  getAttributeWithOptions,
   getAttributeWithOptionsOnPrimary,
   scopeLeavesLinksBehind,
 } from "./db.ts";
@@ -39,10 +39,10 @@ export const attributeRecord = defineNamedRowRecord<
   checkTx: scopeRefusal,
   nameLabel: "attributes.name_label",
   onDelete: (id) => deleteAttribute(id),
+  onePart: attributeWithOptionsPart,
   order: attributesOrder,
   reads: {
     all: getAllAttributesWithOptions,
-    one: getAttributeWithOptions,
     onePrimary: getAttributeWithOptionsOnPrimary,
   },
   saveLanding: "attribute",

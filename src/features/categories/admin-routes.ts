@@ -6,24 +6,24 @@
 
 import * as v from "valibot";
 import { choicePart } from "#db/choice-part.ts";
-import { pageRows, readPage, readPart } from "#db/fill-together.ts";
+import { combinePageParts, pageRows, readPart } from "#db/fill-together.ts";
 import { groupChoicesPart } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { listingOptionsPart } from "#db/listings/catalog.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { readRows } from "#db/read.ts";
-import { type Expr, equal, or } from "#db/select/expression.ts";
+import { recordsOf } from "#db/record-table.ts";
+import { type Expr, equal, inQuery, or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node, Query } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
 import {
-  customSection,
   defineEntityPage,
   deleteActionTab,
   overviewTab,
-  summarySection,
+  panelPart,
 } from "#features/admin/entity-pages.ts";
 import {
   editErrorRenderer,
@@ -44,7 +44,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
 import { listWith } from "#shared/rest/record-list.ts";
-import { loadWithSession, recordPages } from "#shared/rest/record-pages.ts";
+import { recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import {
   PositiveIntSchema,
@@ -171,46 +171,52 @@ const toEditInput = (
 
 /** The Edit tab's panel, with the parents the loaded categories allow and the
  *  listings and groups the category can link. */
-const loadEditPanel = async (
-  category: Category,
-  rejected?: RejectedEdit,
-): Promise<JSX.Element> => {
-  const { all, groups, listings } = await runWithPrimaryReads(() =>
-    readPage({
+const editPart = (id: number, rejected?: RejectedEdit) =>
+  combinePageParts(
+    {
       all: adminCategoryRowsPart(),
       groups: choicePart({
         options: groupChoicesPart(),
         selected:
           rejected?.form.getNumberArray("groupIds") ??
-          categoryGroupLinks.itemIdsPart(category.id),
+          categoryGroupLinks.itemIdsPart(id),
       }),
       listings: choicePart({
         options: listingOptionsPart(),
         selected:
           rejected?.form.getNumberArray("listingIds") ??
-          categoryListingLinks.itemIdsPart(category.id),
+          categoryListingLinks.itemIdsPart(id),
       }),
-    }),
+    },
+    (data) => data,
   );
-  const storedParent =
-    category.parentCategoryId === null ? "" : String(category.parentCategoryId);
-  return CategoryEditPanel({
-    category,
-    ...(rejected === undefined ? {} : { error: rejected.error }),
-    groups: groups.options,
-    listings: listings.options,
-    parentOptions: parentOptionsFor(all, category.id),
-    selectedGroupIds: groups.selected,
-    selectedListingIds: listings.selected,
-    selectedParentValue:
-      rejected === undefined
-        ? storedParent
-        : rejected.form.getString("parentCategoryId"),
-    ...(rejected === undefined
-      ? {}
-      : { values: rejected.form.toRenderValues() }),
-  });
-};
+
+const editPanel = (rejected?: RejectedEdit) =>
+  panelPart<Category, Awaited<ReturnType<ReturnType<typeof editPart>["rows"]>>>(
+    (id) => editPart(id, rejected),
+    ({ all, groups, listings }, category) => {
+      const storedParent =
+        category.parentCategoryId === null
+          ? ""
+          : String(category.parentCategoryId);
+      return CategoryEditPanel({
+        category,
+        ...(rejected === undefined ? {} : { error: rejected.error }),
+        groups: groups.options,
+        listings: listings.options,
+        parentOptions: parentOptionsFor(all, category.id),
+        selectedGroupIds: groups.selected,
+        selectedListingIds: listings.selected,
+        selectedParentValue:
+          rejected === undefined
+            ? storedParent
+            : rejected.form.getString("parentCategoryId"),
+        ...(rejected === undefined
+          ? {}
+          : { values: rejected.form.toRenderValues() }),
+      });
+    },
+  );
 
 /** One overview summary row showing linked records, or an empty fallback. */
 const linkedSummaryRow = (
@@ -244,11 +250,15 @@ const linkedNames = <Link extends { sortOrder: Expr<number> }, First>(
   );
 };
 
-const overviewLinks = async ({ id, parentCategoryId }: Category) => {
+const overviewLinksPart = (id: number) => {
+  const parentId = from(tables.categories)
+    .as("currentCategory")
+    .where({ id })
+    .values((category) => category.parentCategoryId);
   const family = from(tables.categories).where((row) =>
     or(
       equal(row.parentCategoryId, id),
-      parentCategoryId !== null && equal(row.id, parentCategoryId),
+      inQuery<number | null>(row.id, parentId),
     ),
   );
   const groups = from(tables.category_groups, { group: {} }).where({
@@ -257,88 +267,95 @@ const overviewLinks = async ({ id, parentCategoryId }: Category) => {
   const tickets = from(tables.category_listings, { listing: {} }).where({
     categoryId: id,
   });
-  const { relatives, linkedGroups, listings } = await readPage({
-    linkedGroups: linkedNames(groups, (link) => link.group),
-    listings: linkedNames(tickets, (link) => link.listing),
-    relatives: pageRows(
-      family.pick("id", "name", "sortOrder", "parentCategoryId"),
-    ),
-  });
-  return {
-    children: categoryChildren(relatives, id),
-    linkedGroups,
-    listings,
-    parent: relatives.find((entry) => entry.id === parentCategoryId),
-  };
-};
-
-/** The read-only Overview summary rows for one category. */
-const loadOverviewRows = async (category: Category): Promise<SummaryRow[]> => {
-  const { children, linkedGroups, listings, parent } =
-    await runWithPrimaryReads(() => overviewLinks(category));
-  const publicPath = `/category/${category.slug}`;
-  return [
-    { labelKey: "common.name", value: category.name },
-    { labelKey: "common.slug", value: category.slug },
+  return combinePageParts(
     {
-      ...(settingsRead.features.site && settingsRead.features.categories
-        ? { href: publicPath }
-        : {}),
-      labelKey: "categories.overview.public_url",
-      value: publicPath,
+      linkedGroups: linkedNames(groups, (link) => link.group),
+      listings: linkedNames(tickets, (link) => link.listing),
+      relatives: pageRows(
+        family.pick("id", "name", "sortOrder", "parentCategoryId"),
+      ),
     },
-    parent === undefined
-      ? {
-          labelKey: "categories.form.parent",
-          value: t("categories.form.parent_none"),
-        }
-      : {
-          href: adminPath("category", { id: parent.id }),
-          labelKey: "categories.form.parent",
-          value: parent.name,
-        },
-    linkedSummaryRow(
-      "categories.overview.subcategories",
-      children,
-      "category",
-      "common.none",
-    ),
-    linkedSummaryRow(
-      "categories.listings.heading",
-      listings,
-      "listing",
-      "categories.listings.empty",
-    ),
-    linkedSummaryRow(
-      "categories.groups.heading",
-      linkedGroups,
-      "group",
-      "categories.groups.empty",
-    ),
-  ];
+    (links) => links,
+  );
 };
 
-const loadOverviewDescription = async (
-  category: Category,
-): Promise<JSX.Element | null> => {
-  if (category.description === "") return null;
-  await addPageImageUrls([category.description]);
-  return MarkdownProse({ markdown: category.description });
-};
+/** The read-only Overview summary rows and description for one category. */
+const overviewPanel = panelPart<
+  Category,
+  ReturnType<ReturnType<typeof overviewLinksPart>["rows"]> extends infer R
+    ? Awaited<R>
+    : never
+>(
+  overviewLinksPart,
+  async ({ linkedGroups, listings, relatives }, category) => {
+    const children = categoryChildren(relatives, category.id);
+    const parent = relatives.find(
+      (entry) => entry.id === category.parentCategoryId,
+    );
+    const publicPath = `/category/${category.slug}`;
+    const rows: SummaryRow[] = [
+      { labelKey: "common.name", value: category.name },
+      { labelKey: "common.slug", value: category.slug },
+      {
+        ...(settingsRead.features.site && settingsRead.features.categories
+          ? { href: publicPath }
+          : {}),
+        labelKey: "categories.overview.public_url",
+        value: publicPath,
+      },
+      parent === undefined
+        ? {
+            labelKey: "categories.form.parent",
+            value: t("categories.form.parent_none"),
+          }
+        : {
+            href: adminPath("category", { id: parent.id }),
+            labelKey: "categories.form.parent",
+            value: parent.name,
+          },
+      linkedSummaryRow(
+        "categories.overview.subcategories",
+        children,
+        "category",
+        "common.none",
+      ),
+      linkedSummaryRow(
+        "categories.listings.heading",
+        listings,
+        "listing",
+        "categories.listings.empty",
+      ),
+      linkedSummaryRow(
+        "categories.groups.heading",
+        linkedGroups,
+        "group",
+        "categories.groups.empty",
+      ),
+    ];
+    const hasDescription = category.description !== "";
+    if (hasDescription) await addPageImageUrls([category.description]);
+    return [
+      { kind: "summary", rows },
+      ...(hasDescription
+        ? [
+            {
+              html: MarkdownProse({ markdown: category.description }),
+              kind: "custom" as const,
+            },
+          ]
+        : []),
+    ];
+  },
+);
 
 export const categoryPage = defineEntityPage<Category>({
   destination: recordPageIds(categoryRecord).destination,
+  entityPart: recordsOf(tables.categories).onePart,
   guide: true,
-  load: loadWithSession(categoryRecord.load),
   navRoute: categoryRecord.list,
   tabs: [
-    overviewTab([
-      summarySection(loadOverviewRows),
-      customSection(loadOverviewDescription),
-    ]),
-    writeFormTab<Category>("edit", "entity.tab.edit", (category) =>
-      loadEditPanel(category),
-    ),
+    overviewTab(overviewPanel),
+    writeFormTab<Category>("edit", "entity.tab.edit", editPanel()),
     deleteActionTab("categories.delete.submit", "categoryDelete"),
   ],
   titleOf: (category) => category.name,
@@ -371,11 +388,9 @@ const pages = recordPages(categoryRecord, {
   editForm: categoryForms.edit(),
   form: categoryForms.create(),
   renderDelete: categoryDeletePage,
-  renderEditError: editErrorRenderer(
-    () => categoryPage,
-    "edit",
-    (category, _ctx, rejected) => loadEditPanel(category, rejected),
-  ),
+  renderEditError: editErrorRenderer(() => categoryPage, "edit", {
+    part: editPanel,
+  }),
   renderList: listWith(loadCategoryList, categoryListPage),
   renderNew: async (session, error) => {
     const all = await runWithPrimaryReads(() =>

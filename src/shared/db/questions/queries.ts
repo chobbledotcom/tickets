@@ -360,18 +360,23 @@ export const getQuestionsWithListingIds = (listingIds: number[]) =>
 const questionWithId = (id: number) =>
   questionsWithAnswers().where((question) => equal(question.id, id));
 
+/** One question with its answer choices as a page part. */
+export const questionWithAnswersPart = (id: number) =>
+  projectPageRows(
+    joinedRowsOf(questionWithId(id)),
+    (rows): QuestionWithAnswers | null => groupJoinedRows(rows)[0] ?? null,
+  );
+
 /** Read one question with its answer choices for an HTML page. */
-export const getQuestionWithAnswers = async (
+export const getQuestionWithAnswers = (
   id: number,
-): Promise<QuestionWithAnswers | null> => {
-  const rows = await readRows(joinedRowsOf(questionWithId(id)));
-  return groupJoinedRows(rows)[0] ?? null;
-};
+): Promise<QuestionWithAnswers | null> => readPart(questionWithAnswersPart(id));
 
 /** The admin API reads totals with the answer rows, also after a write. */
 export const {
   onPrimary: getQuestionWithAnswerTotalsOnPrimary,
   onReplica: getQuestionWithAnswerTotals,
+  part: questionWithAnswerTotalsPart,
 } = onReplicaAndPrimary(
   (id: number) => joinedRowsWithTotalsOf(questionWithId(id)),
   (rows): QuestionWithAnswerTotals | null => groupWithTotals(rows)[0] ?? null,

@@ -12,7 +12,12 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import { wrapKeyWithToken } from "#crypto/keys.ts";
 import { executeQueuedWrite } from "#db/client.ts";
-import { primaryPageRows, projectPart, readPage } from "#db/fill-together.ts";
+import {
+  primaryPageRows,
+  projectPageRows,
+  projectPart,
+  readPage,
+} from "#db/fill-together.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
@@ -91,6 +96,13 @@ export const getApiKeysForUser = (
     apiKeys({ userId })
       .sortedBy("id")
       .pick("id", "name", "created", "lastUsed"),
+  );
+
+/** One API key with its display timestamps for a shared page batch, or null. */
+export const apiKeyDisplayPart = (id: number, userId: number) =>
+  projectPageRows(
+    apiKeys({ id, userId }).limit(1).pick("id", "name", "created", "lastUsed"),
+    ([row]) => row ?? null,
   );
 
 /**

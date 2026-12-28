@@ -21,7 +21,6 @@ import {
   type CategoryFailure,
   categoryWrites,
   deleteCategory,
-  getAdminCategories,
 } from "./db.ts";
 import { CATEGORY_FIELDS, type CategoryInput } from "./fields.ts";
 
@@ -50,8 +49,6 @@ export const categoryRecord = defineNamedRowRecord<
   allPart: adminCategoriesPart,
   api: ADMIN_API_RESOURCES.categories,
   fields: CATEGORY_FIELDS,
-  getAll: getAdminCategories,
-  load: records.categories.findPrimary,
   nameLabel: "categories.name_label",
   onePart: records.categories.onePrimaryPart,
   rule: ruleFromValidator<CategoryInput, Category>((input) =>
