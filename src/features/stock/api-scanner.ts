@@ -76,7 +76,9 @@ const wireInspectedRecord = (
   }
   const capacity = wireLocationCapacity(inspected.capacity);
   return wireInspectResponse({
-    allowedEvents: inspected.allowedEvents,
+    allowedEvents: isStaffRole(session.adminLevel)
+      ? inspected.allowedEvents
+      : [],
     capacity,
     expectedItems: inspected.expectedItems,
     kind: "stock_location",
