@@ -16,7 +16,7 @@ import {
   withTransaction,
 } from "#db/client.ts";
 import { encoded } from "#db/codecs/decode.ts";
-import { pageRows, readPage } from "#db/fill-together.ts";
+import { type PagePart, pageRows, readPage } from "#db/fill-together.ts";
 import { readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
 import { among, equal, notEqual } from "#db/select/expression.ts";
@@ -53,6 +53,8 @@ const sourcesInOrder = from(tables.external_sources)
   .sortedBy("id")
   .everyColumn();
 
+export const allExternalSourcesPart = () => pageRows(sourcesInOrder);
+
 export const getAllExternalSources = (): Promise<ExternalSource[]> =>
   readRows(sourcesInOrder);
 
@@ -62,7 +64,7 @@ export const externalSourceDirectory = async () => {
     links: pageRows(
       from(tables.external_source_links).sortedBy("id").everyColumn(),
     ),
-    sources: pageRows(sourcesInOrder),
+    sources: allExternalSourcesPart(),
   });
   const bySource = Map.groupBy(links, (link) => link.sourceId);
   return sources.map((source) => ({
@@ -104,19 +106,16 @@ const linkFilter = async (
   return { sourceId };
 };
 
-/** One source's links, oldest first. */
-export const listExternalSourceLinks = async (
+/** One source's links, oldest first, as a page part. */
+export const externalSourceLinksPart = async (
   sourceId: number,
   filter: ExternalLinkFilter,
-): Promise<ExternalSourceLink[]> =>
-  readRows(linksIdOrder(await linkFilter(sourceId, filter)));
+): Promise<PagePart<ExternalSourceLink[]>> =>
+  pageRows(linksIdOrder(await linkFilter(sourceId, filter)));
 
-/** Every source's links that name one record, oldest first. The record page
- *  reads this once instead of asking each source in turn. */
-export const listExternalLinksForTarget = (
-  target: ExternalLinkTarget,
-): Promise<ExternalSourceLink[]> =>
-  readRows(linksIdOrder({ linkId: target.id, linkType: target.kind }));
+/** Every source's links that name one record, oldest first. */
+export const externalLinksForTargetPart = (target: ExternalLinkTarget) =>
+  pageRows(linksIdOrder({ linkId: target.id, linkType: target.kind }));
 
 /** One link found by its external id, with the source that holds it. */
 export type ExternalLinkMatch = {

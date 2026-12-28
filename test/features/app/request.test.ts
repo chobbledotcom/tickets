@@ -305,17 +305,9 @@ describeWithEnv("request pipeline", { db: true }, () => {
     ]);
     const isListingRead = (statement: string) =>
       /\bFROM\s+"?listings\b/i.test(statement);
-    const db = getDb();
-    const batch = db.batch.bind(db);
     using _busy = aroundDbRead(isListingRead, () =>
       Promise.reject(new DatabaseBusyError()),
     );
-    using _busyBatch = stub(db, "batch", (statements, mode) => {
-      if (statements.some(({ sql }) => isListingRead(sql))) {
-        throw new DatabaseBusyError();
-      }
-      return batch(statements, mode);
-    });
     const response = await handleRequest(mockRequest("/listings"));
     expect(response.status).toBe(503);
     expect(response.headers.get("etag")).toBeNull();

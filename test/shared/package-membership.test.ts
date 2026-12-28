@@ -5,7 +5,6 @@ import {
   packageChildEdgeConflict,
   packageChildEdgeError,
   packageChildEdgeErrorOrNull,
-  packageGroups,
   packageMemberError,
   packageMemberQuantityBroken,
   planInGroupError,
@@ -206,17 +205,6 @@ describe("packageMemberQuantityBroken", () => {
         member({ max_quantity: 1, min_quantity: 4, quantity: 9 }),
       ),
     ).toEqual({ quantity: 9, reason: "cap" });
-  });
-});
-
-describe("packageGroups", () => {
-  it("keeps only package groups", () => {
-    expect(
-      packageGroups([
-        { id: 1, isPackage: false },
-        { id: 2, isPackage: true },
-      ]),
-    ).toEqual([{ id: 2, isPackage: true }]);
   });
 });
 

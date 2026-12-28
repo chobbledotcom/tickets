@@ -11,10 +11,12 @@ import {
 import { recomputeListingBookingRanges } from "#db/attendees/update.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
 import {
+  allListingsPart,
   checkReservedListingDay,
   getAllListings,
   getListingWithCount,
   getListingWithCountPrimary,
+  listingWithCountPart,
 } from "#db/listings/records.ts";
 import { queryOneOn } from "#db/on-tx.ts";
 import { records } from "#db/record-table.ts";
@@ -69,6 +71,7 @@ export const listingRecord = defineNamedRowRecord<
     const days = nextFixedDailyDuration(previous, input);
     if (days !== null) await recomputeListingBookingRanges(id, days, tx);
   },
+  allPart: allListingsPart,
   api: ADMIN_API_RESOURCES.listings,
   // The listing delete, deactivate, and reactivate routes are staff-only, the
   // same audience the dashboard's lifecycle controls declare.
@@ -86,6 +89,7 @@ export const listingRecord = defineNamedRowRecord<
   loadAfterWrite: getListingWithCountPrimary,
   logAfterCommit: true,
   nameLabel: "listings_table.name_label",
+  onePart: listingWithCountPart,
   readState: (tx, id) =>
     queryOneOn(
       records.listings

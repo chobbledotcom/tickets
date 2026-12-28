@@ -8,7 +8,7 @@
  */
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { readPage, readPart } from "#db/fill-together.ts";
+import { combinePageParts, readPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -34,7 +34,7 @@ import { servicingApiRoutes } from "#features/servicing/admin-api.ts";
 import { sitePageApiRoutes } from "#features/site-pages/admin-api.ts";
 import { attendeeStatusApiRoutes } from "#features/statuses/api.ts";
 import { warehouseApiRoutes } from "#features/stock/api-routes.ts";
-import { mapById, requiredMapValue } from "#fp";
+import { mapById } from "#fp";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { withoutKey } from "#shared/fp-records.ts";
 import { itemLinkOptionsPart } from "#shared/item-links/options.ts";
@@ -53,7 +53,7 @@ import {
   withoutHiddenKeys,
 } from "#shared/records/write-access.ts";
 import type {
-  HydratedRows,
+  RecordHydration,
   SideEffectCall,
 } from "#shared/rest/crud-api-types.ts";
 import { apiEntityGate, withApiEntity } from "#shared/rest/crud-parsers.ts";
@@ -113,25 +113,30 @@ const handleToggleActive = (
 export const toAdminListing: (row: ListingWithCount) => AdminListing =
   withoutKey("slugIndex");
 
-/** Read a set of listing rows' group, attribute-option and category links in
- * one batch, keyed by listing id. The single-row `hydrate` reuses it with a
- * one-element list. */
-/* jscpd:ignore-start -- unrelated batch lookup shape */
-const hydrateListingJoins = async (
-  rows: { id: number }[],
-): Promise<HydratedRows> => {
-  const ids = rows.map((row) => row.id);
-  const { categories, groups, options } = await readPage({
-    categories: categoryListingLinks.categoryIdsByItemsPart(ids),
-    groups: listingGroups.idsByKeyPart(ids),
-    options: listingAttributeOptions.idsByKeyPart(ids),
-  });
-  /* jscpd:ignore-end */
-  return mapById((row: (typeof rows)[number]) => ({
-    attribute_option_ids: requiredMapValue(options, row.id),
-    category_ids: requiredMapValue(categories, row.id),
-    group_ids: listingGroups.idsFor(groups, row.id),
-  }))(rows);
+/** Listing group, attribute-option, and category links as one batch part. */
+const listingHydration: RecordHydration<
+  { id: number },
+  {
+    categories: (id: number) => number[];
+    groups: Map<number, number[]>;
+    options: Map<number, number[]>;
+  }
+> = {
+  extras: (rows, { categories, groups, options }) =>
+    mapById((row: (typeof rows)[number]) => ({
+      attribute_option_ids: options.get(row.id) ?? [],
+      category_ids: categories(row.id),
+      group_ids: groups.get(row.id) ?? [],
+    }))(rows),
+  part: (ids) =>
+    combinePageParts(
+      {
+        categories: categoryListingLinks.categoriesByItemPart(ids),
+        groups: listingGroups.idsByKeyPart(ids),
+        options: listingAttributeOptions.idsByKeyPart(ids),
+      },
+      (values) => values,
+    ),
 };
 
 /** One listing as every admin endpoint answers with it: the stored fields,
@@ -141,7 +146,9 @@ const toApiListing = async (
 ): Promise<Record<string, unknown>> =>
   withoutHiddenKeys(LISTING_WRITE_KEYS, {
     ...snakeCaseKeys(toAdminListing(row)),
-    ...(await hydrateListingJoins([row])).get(row.id),
+    ...listingHydration
+      .extras([row], await readPart(listingHydration.part([row.id])))
+      .get(row.id),
   });
 
 /** One of the listing's on/off routes: deactivate turns it off, reactivate
@@ -205,7 +212,7 @@ const listingApiRoutes = recordApi(listingRecord, {
     deactivate: toggleActiveRoute(false),
     reactivate: toggleActiveRoute(true),
   },
-  hydrate: hydrateListingJoins,
+  hydrate: listingHydration,
   // The features tell a caller which listing keys this site takes.
   listExtras: (session) => ({
     admin_level: session.adminLevel,

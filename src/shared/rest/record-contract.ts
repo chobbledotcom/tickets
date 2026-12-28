@@ -6,6 +6,7 @@
  */
 
 import type { TransactionStateReader, TxScope } from "#db/client.ts";
+import type { PagePart } from "#db/fill-together.ts";
 import type { OrderedCollection } from "#db/ordered-collection.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { AuthSession } from "#features/auth.ts";
@@ -312,6 +313,7 @@ export interface RecordSpec<
     input: InputOf<Shape>,
     state: StateOf<Shape> | null,
   ) => Promise<void>;
+  readonly allPart?: () => PagePart<ListRowOf<Shape>[]>;
   /* jscpd:ignore-start -- flat optional record contract property list */
   /** The admin API entry: its path, envelopes, and wire schemas. Absent for a
    * page-only record. */
@@ -360,6 +362,10 @@ export interface RecordSpec<
     input: unknown,
     actor?: RecordActor,
   ) => Promise<unknown>;
+  readonly onePart?: (
+    id: number,
+    actor?: RecordActor,
+  ) => PagePart<FullRowOf<Shape> | null>;
   /** The create-time order append. Inside the row write's transaction, so a
    * row never exists unplaced. */
   readonly order?: RecordOrder;

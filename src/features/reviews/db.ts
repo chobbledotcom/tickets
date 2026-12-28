@@ -15,12 +15,18 @@ import {
   withTransaction,
 } from "#db/client.ts";
 import { existenceProbe } from "#db/existence.ts";
-import { pageRows } from "#db/fill-together.ts";
+import { pageRows, projectPageRows } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { missingItemLinkTargets } from "#db/item-link-targets.ts";
 import { readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
-import { desc, type Expr, inQuery } from "#db/select/expression.ts";
+import {
+  desc,
+  type Expr,
+  type IdFilter,
+  inQuery,
+  queryWhenIds,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
@@ -74,24 +80,23 @@ type ReviewLinkRow = {
   reviewId: number;
 };
 
-export const getItemTargetsForReviews = async (
-  reviewIds: readonly number[],
-): Promise<ReadonlyMap<number, readonly ItemLinkTarget[]>> => {
-  if (reviewIds.length === 0) return new Map();
-  const rows: ReviewLinkRow[] = await readRows(
-    itemLinksOfOwner(tables.review_uses, tables.reviews, reviewIds).select(
-      (use) => ({
-        itemId: use.itemId,
-        itemType: use.itemType,
-        reviewId: use.reviewId,
-      }),
+export const reviewItemTargetsPart = (reviewIds: IdFilter) =>
+  projectPageRows(
+    queryWhenIds(reviewIds, () =>
+      itemLinksOfOwner(tables.review_uses, tables.reviews, reviewIds).select(
+        (use) => ({
+          itemId: use.itemId,
+          itemType: use.itemType,
+          reviewId: use.reviewId,
+        }),
+      ),
     ),
+    (rows: ReviewLinkRow[]) =>
+      groupToMap(
+        (row: ReviewLinkRow) => row.reviewId,
+        (row: ReviewLinkRow) => itemLinkTargets.of(row.itemType)(row.itemId),
+      )(rows),
   );
-  return groupToMap(
-    (row: ReviewLinkRow) => row.reviewId,
-    (row: ReviewLinkRow) => itemLinkTargets.of(row.itemType)(row.itemId),
-  )(rows);
-};
 
 /** The item links of one review. */
 export const reviewTargetsPart = (reviewId: number) =>

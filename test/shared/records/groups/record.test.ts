@@ -11,7 +11,7 @@ import { noteTargets } from "#db/notes/target.ts";
 import { sql } from "#db/sql.ts";
 import {
   createExternalSourceLink,
-  listExternalSourceLinks,
+  externalSourceLinksPart,
 } from "#features/external-sources/queries.ts";
 import { groupRecord } from "#features/groups/record.ts";
 import { addPageItem, getItemsForPage } from "#features/site-pages/items-db.ts";
@@ -33,6 +33,7 @@ import {
   listedNames,
 } from "#test-utils/record-commands.ts";
 import { describeRecord } from "#test-utils/record-labels.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withTestSession } from "#test-utils/session.ts";
 
 /** Everything one group carries that its delete must clear. */
@@ -43,8 +44,8 @@ const groupLeftovers = async (
 ) => ({
   edges: await getItemsForPage(pageId),
   images: await getImagesForItem("group", groupId),
-  links: await withTestSession(() =>
-    listExternalSourceLinks(1, { kind: "all" }),
+  links: await withTestSession(async () =>
+    readTestPart(await externalSourceLinksPart(1, { kind: "all" })),
   ),
   memberships: await listingGroups.getIds(listingId),
   notes: await getNoteRows("group", [groupId]),

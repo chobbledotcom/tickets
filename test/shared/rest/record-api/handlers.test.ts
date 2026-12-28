@@ -21,12 +21,14 @@ import type { AdminSession } from "#types";
 const newCalls = (): WriteCalls => ({ create: [], remove: [], update: [] });
 
 /** Extra fields for every row, tagged with the hook that added them. */
-const tagged =
-  (tag: string, seen: number[][]) =>
-  (rows: Row[]): Promise<Map<number, Record<string, unknown>>> => {
+const tagged = (tag: string, seen: number[][]) => ({
+  extras: (rows: readonly Row[]) => {
     seen.push(rows.map((row) => row.id));
-    return Promise.resolve(new Map(rows.map((row) => [row.id, { tag }])));
-  };
+    return new Map(rows.map((row) => [row.id, { tag }]));
+  },
+  listPart: () => ({ reads: [], rows: () => undefined }),
+  part: () => ({ reads: [], rows: () => undefined }),
+});
 
 const refused = { kind: "refused", message: "Nope" } as const;
 const missing = { kind: "not-found" } as const;
@@ -103,7 +105,11 @@ describeWithEnv("the record API handlers", { db: true }, () => {
 
   it("a hydration that skips a row leaves the row as stored", async () => {
     const routes = widgetRoutes({
-      hydrate: () => Promise.resolve(new Map([[5, { tag: "other" }]])),
+      hydrate: {
+        extras: () => new Map([[5, { tag: "other" }]]),
+        listPart: () => ({ reads: [], rows: () => undefined }),
+        part: () => ({ reads: [], rows: () => undefined }),
+      },
     });
 
     const response = await callRoute(

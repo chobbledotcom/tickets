@@ -24,8 +24,11 @@ import {
   and,
   type Expr,
   equal,
+  type IdFilter,
+  idFilterSql,
   literal,
   or,
+  queryWhenIds,
   wholeCondition,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -35,13 +38,12 @@ import {
   type RowsStatement,
   type SqlStatement,
   sql,
-  sqlList,
   typedSql,
 } from "#db/sql.ts";
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
 import type { PackageMemberInput } from "#features/groups/fields.ts";
 import { mapNotNullish } from "#fp";
-import { foldGroupedForKeys } from "#shared/fp-records.ts";
+import { foldGroupedForKeys, mapMapValues } from "#shared/fp-records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -230,7 +232,7 @@ const foldGroupDayRows = groupToNestedMap(
 export const getGroupDayPrices = (groupId: number) =>
   readPart(groupDayPricesPart(groupId));
 
-const groupDayPriceRows = (ids: readonly number[]) =>
+const groupDayPriceRows = (ids: IdFilter) =>
   typedSql<RowsStatement<DayPriceRow>>(
     sql`SELECT listingPrice.listing_id, listingPrice.price_id, listingPrice.unit_price
        FROM listing_prices AS listingPrice
@@ -238,7 +240,7 @@ const groupDayPriceRows = (ids: readonly number[]) =>
          ON groupListing.listing_id = listingPrice.listing_id
         AND listingPrice.price_id LIKE (groupListing.group_id || '/%')
       WHERE listingPrice.price_type = ${PRICE_TYPE_GROUP_DAY}
-        AND groupListing.group_id IN (${sqlList(ids)})`,
+        AND groupListing.group_id IN (${idFilterSql(ids)})`,
   );
 
 export const groupDayPricesPart = (groupId: number) =>
@@ -253,6 +255,20 @@ export const groupDayPricesByGroupPart = (ids: readonly number[]) =>
       (row: DayPriceRow) => parseGroupDayPriceId(row.price_id).groupId,
       foldGroupDayRows,
     ),
+  );
+
+/** Day-price overrides keyed by group id for any IdFilter. */
+export const groupDayPricesByGroupIdPart = (ids: IdFilter) =>
+  projectPageRows(
+    queryWhenIds(ids, () => groupDayPriceRows(ids)),
+    (rows) =>
+      mapMapValues(
+        Map.groupBy(
+          rows,
+          (row: DayPriceRow) => parseGroupDayPriceId(row.price_id).groupId,
+        ),
+        foldGroupDayRows,
+      ),
   );
 
 /** A full replace of a listing's per-day prices. These rows are the SOURCE of

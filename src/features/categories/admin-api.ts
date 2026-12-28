@@ -4,30 +4,29 @@
  * the category record. The field reads come from CATEGORY_FIELDS.
  */
 
-import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
-import { mapById, requiredMapValue } from "#fp";
+import { mapById } from "#fp";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { sluggedBodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { Category } from "#types";
 import type { CreateCategoryBody, UpdateCategoryBody } from "./body.ts";
-import { getCategoryLinksByCategories, isCategorySlugTaken } from "./db.ts";
+import { categoryLinksByCategoriesPart, isCategorySlugTaken } from "./db.ts";
 import { CATEGORY_FIELDS, type CategoryInput } from "./fields.ts";
 import { categoryRecord } from "./record.ts";
 
-const hydrateCategoryLinks = async (rows: readonly Category[]) => {
-  const links = await runWithPrimaryReads(() =>
-    getCategoryLinksByCategories(rows.map((row) => row.id)),
-  );
-  return mapById((row: Category) =>
-    snakeCaseKeys(requiredMapValue(links, row.id)),
-  )(rows);
-};
-
 export const categoryApiRoutes = recordApi(categoryRecord, {
-  hydrate: hydrateCategoryLinks,
+  hydrate: {
+    extras: (rows, { groupsOf, listingsOf }) =>
+      mapById((row: Category) =>
+        snakeCaseKeys({
+          groupIds: groupsOf(row.id),
+          listingIds: listingsOf(row.id),
+        }),
+      )(rows),
+    part: categoryLinksByCategoriesPart,
+  },
   ...sluggedBodyMappers(
     CATEGORY_FIELDS,
     () => generateUniqueEntitySlug(isCategorySlugTaken),

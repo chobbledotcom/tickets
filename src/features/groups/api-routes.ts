@@ -3,17 +3,16 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import {
-  generateUniqueGroupSlug,
-  loadPackageMemberPricingByGroupIds,
-} from "#db/groups.ts";
+import { combinePageParts } from "#db/fill-together.ts";
+import { generateUniqueGroupSlug, groupPackagePricesPart } from "#db/groups.ts";
+import { groupDayPricesByGroupIdPart } from "#db/listing-prices.ts";
 import { categoryGroupLinks } from "#features/categories/db.ts";
-import { mapById, requiredMapValue } from "#fp";
-import { packageGroups } from "#shared/package-membership.ts";
+import { identity, mapById } from "#fp";
 import {
   closedFieldsFor,
   withoutHiddenKeys,
 } from "#shared/records/write-access.ts";
+import type { RecordHydration } from "#shared/rest/crud-api-types.ts";
 import { sluggedBodyMappers } from "#shared/rest/field-reads.ts";
 import {
   apiClosedFields,
@@ -76,27 +75,42 @@ const toMember = (
     : {}),
 });
 
-export const groupApiRoutes = recordApi(groupRecord, {
-  hydrate: async (rows) => {
-    const pkgGroups = packageGroups(rows);
-    const [pricingByGroup, categoryIdsByGroup] = await Promise.all([
-      loadPackageMemberPricingByGroupIds(pkgGroups.map((row) => row.id)),
-      categoryGroupLinks.categoryIdsByItems(rows.map((row) => row.id)),
-    ]);
-    return mapById((row: Group) => {
-      const pricing = pricingByGroup.get(row.id);
+const groupHydration: RecordHydration<
+  Group,
+  {
+    categoriesOf: (id: number) => number[];
+    dayPricesByGroup: Map<number, Map<number, Map<number, number>>>;
+    rowsByGroup: Map<number, GroupListing[]>;
+  }
+> = {
+  extras: (rows, { categoriesOf, dayPricesByGroup, rowsByGroup }) =>
+    mapById((row: Group) => {
+      const members = rowsByGroup.get(row.id) ?? [];
+      const dayPrices = dayPricesByGroup.get(row.id);
       return {
-        category_ids: requiredMapValue(categoryIdsByGroup, row.id),
-        ...(pricing === undefined
-          ? {}
-          : {
-              package_members: pricing.rows.map((member) =>
-                toMember(member, pricing.dayPrices.get(member.listingId)),
+        category_ids: categoriesOf(row.id),
+        ...(row.isPackage
+          ? {
+              package_members: members.map((member) =>
+                toMember(member, dayPrices?.get(member.listingId)),
               ),
-            }),
+            }
+          : {}),
       };
-    })(rows);
-  },
+    })(rows),
+  part: (ids) =>
+    combinePageParts(
+      {
+        categoriesOf: categoryGroupLinks.categoriesByItemPart(ids),
+        dayPricesByGroup: groupDayPricesByGroupIdPart(ids),
+        rowsByGroup: groupPackagePricesPart(ids),
+      },
+      identity,
+    ),
+};
+
+export const groupApiRoutes = recordApi(groupRecord, {
+  hydrate: groupHydration,
   projectResponse: (full) => withoutHiddenKeys(GROUP_WRITE_KEYS, full),
   ...sluggedBodyMappers(
     GROUP_FIELDS,

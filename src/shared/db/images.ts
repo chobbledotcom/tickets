@@ -13,13 +13,19 @@ import {
   type TxScope,
   useTransaction,
 } from "#db/client.ts";
-import { pageIds, pageRows, primaryPageRows } from "#db/fill-together.ts";
+import {
+  pageIds,
+  pageRows,
+  primaryPageRows,
+  projectPart,
+} from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { columnsNamed, pickedColumns } from "#db/picked-columns.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 
 import {
+  allRowsByIdQuery,
   allRowsNewestFirst,
   existsOn,
   records,
@@ -32,8 +38,11 @@ import {
   desc,
   type Expr,
   equal,
+  type IdFilter,
+  idAmong,
   not,
   or,
+  queryWhenIds,
   valued,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -64,9 +73,11 @@ export type ImageInput = {
 
 /** Every image, newest first. */
 export const getAllImages = allRowsNewestFirst(tables.images);
-
-/** The first image of an item as a read projects it: sealed, or "" when the
- *  item has no image. */
+export const allImagesPart = () =>
+  projectPart(pageRows(allRowsByIdQuery(tables.images)), (rows) =>
+    rows.toReversed(),
+  );
+/** The first image of an item as a read projects it: sealed, or "". */
 export type SealedItemImages = {
   readonly [Value in keyof ItemImageColumns]: EnvKeyEncrypted | "";
 };
@@ -253,22 +264,18 @@ const imageUseColumns = columnsNamed([
   "sortOrder",
 ]);
 
-/** The item links of several images, keyed by image id. One query covers the
- *  whole list. An image with no links has no entry. The links of one image
- *  stay in the order the image's own read answers them. */
-export const getImageUsesForImages = async (
-  imageIds: readonly number[],
-): Promise<Map<number, ImageUse[]>> => {
-  const rows = await readForIds(imageIds, () =>
-    queryAllPrimary(
-      from(tables.image_uses)
-        .where((use) => among(use.imageId, imageIds))
-        .orderBy((use) => [use.imageId, use.itemType, use.itemId])
-        .select(imageUseColumns),
+export const imageUsesPart = (imageIds: IdFilter) =>
+  projectPart(
+    primaryPageRows(
+      queryWhenIds(imageIds, () =>
+        from(tables.image_uses)
+          .where((use) => idAmong(use.imageId, imageIds))
+          .orderBy((use) => [use.imageId, use.itemType, use.itemId])
+          .select(imageUseColumns),
+      ),
     ),
+    (rows) => Map.groupBy(rows, (use) => use.imageId),
   );
-  return Map.groupBy(rows, (use) => use.imageId);
-};
 
 const imageUses = (imageId: number) =>
   itemLinksOfOwner(tables.image_uses, tables.images, imageId);

@@ -10,8 +10,10 @@ import {
   useTransaction,
   withTransaction,
 } from "#db/client.ts";
+import { projectPart } from "#db/fill-together.ts";
 import { imageTargetExistsOn } from "#db/image-selection.ts";
 import {
+  allImagesPart,
   appendImageToItem,
   deleteImageRecord,
   getAllImages,
@@ -361,11 +363,14 @@ const destroyImage = async (
 export const imageRecord = defineNamedRowRecord<
   RecordShapeOf<Image, ImageWriteInput>
 >()({
+  allPart: () =>
+    projectPart(allImagesPart(), (rows) => sortByName(rows, byNameThenUpload)),
   api: ADMIN_API_RESOURCES.images,
   fields: IMAGE_FIELDS,
   getAll: async () => sortByName(await getAllImages(), byNameThenUpload),
   load: records.images.findPrimary,
   nameLabel: "images.delete.confirm_label",
+  onePart: records.images.onePrimaryPart,
   rule: imageRule,
   surface: { deleteDestination: "imageDelete", list: "images" },
   table: tables.images,

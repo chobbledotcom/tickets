@@ -147,6 +147,7 @@ export const groupRowPart = (id: number) =>
       .where({ id: [id] })
       .everyColumn(),
     ([row]) => row ?? null,
+    groups.needsPrimary,
   );
 
 /** Get a single group by slug_index from cache. */
@@ -356,7 +357,7 @@ export const resetGroupListings = async (groupId: number): Promise<void> => {
 export const getGroupPackagePrices = async (
   groupId: number,
 ): Promise<GroupListing[]> =>
-  (await getGroupPackagePricesByGroupIds([groupId])).get(groupId) ?? [];
+  (await readPart(groupPackagePricesPart([groupId]))).get(groupId) ?? [];
 
 const memberPrices = (scope: SqlStatement) =>
   typedSql<RowsStatement<GroupListing>>(
@@ -406,9 +407,6 @@ export const groupPackagePricesPart = (groupIds: IdFilter) =>
     hasIdsToRead(groupIds) ? groupPackagePriceRows(groupIds) : null,
     (rows) => Map.groupBy(rows, (row) => row.groupId),
   );
-
-export const getGroupPackagePricesByGroupIds = (groupIds: number[]) =>
-  readPart(groupPackagePricesPart(groupIds));
 
 /** The membership rows include inactive listings. A partial package cannot sell. */
 export const packageMemberPricingPart = (groupIds: readonly number[]) =>

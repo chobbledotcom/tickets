@@ -8,7 +8,7 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import type { TxScope } from "#db/client.ts";
-import { pageRows, readPage } from "#db/fill-together.ts";
+import { pageRows } from "#db/fill-together.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settings } from "#db/settings.ts";
@@ -19,11 +19,10 @@ import type { RouteHandlerFn } from "#features/router.ts";
 import { mapById } from "#fp";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { apiBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";
-import type { SitePage } from "#types";
+import type { SitePage, SitePageItem } from "#types";
 import {
   planParentChange,
   toFixedPageContent,
@@ -38,26 +37,14 @@ import {
   fixedPageRouteTable,
 } from "./body.ts";
 import { pageParentMapFromEdges } from "./core.ts";
-import { allPageItemsPart, getAllPageItems } from "./items-db.ts";
+import { allPageItemsPart } from "./items-db.ts";
 import { sitePageRecord } from "./record.ts";
 
 const ENTRY = ADMIN_API_RESOURCES["site-pages"];
 const RESPONSE_KEY = "page";
 
-const allPagesRead = pageRows(
-  from(tables.site_pages).sortedBy("sortOrder", "id").everyColumn(),
-);
-
-/** The API's collection read: a client manages whole pages, so the list
- *  answers the full stored row. Read the page rows and the parent edges in one
- *  batch, so `hydrateParents` finds the edge rows in the request cache. */
-const allPages = async (): Promise<SitePage[]> => {
-  const { pages } = await readPage({
-    items: allPageItemsPart(),
-    pages: allPagesRead,
-  });
-  return pages;
-};
+const allPagesPart = () =>
+  pageRows(from(tables.site_pages).sortedBy("sortOrder", "id").everyColumn());
 
 /** The page-write audience: the roles the Site → Pages page declares, with
  *  API-key auth. The surface table is the one place the roles are written. */
@@ -66,17 +53,6 @@ const SITE_API = recordJsonPolicy(sitePageRecord.list);
 /** The tx step a planned parent move runs inside the update's transaction:
  *  false is the lost race a concurrent move leaves behind. */
 type ParentChange = (tx: TxScope) => Promise<boolean>;
-
-/** Hydrate each page row with the parent page it nests under (or null at top
- *  level). One edge read covers the whole list. */
-const hydrateParents = async (
-  rows: readonly SitePage[],
-): Promise<HydratedRows> => {
-  const parents = pageParentMapFromEdges(await getAllPageItems());
-  return mapById((page: SitePage) => ({
-    parent: parents.get(page.id) ?? null,
-  }))(rows);
-};
 
 // ─── Fixed pages (home, listings, contact, terms) ──────────────
 
@@ -164,11 +140,28 @@ const fixedPageHandlers = fixedPageRouteTable((page, method) =>
 
 // ─── Routes ─────────────────────────────────────────────────────
 
+const hydrateParents = (
+  rows: readonly SitePage[],
+  items: readonly SitePageItem[],
+) => {
+  const parents = pageParentMapFromEdges(items);
+  return mapById((page: SitePage) => ({
+    parent: parents.get(page.id) ?? null,
+  }))(rows);
+};
+
 export const sitePageApiRoutes = recordApi(
-  { ...sitePageRecord, getAll: allPages },
+  {
+    ...sitePageRecord,
+    allPart: allPagesPart,
+  },
   {
     customHandlers: fixedPageHandlers,
-    hydrate: hydrateParents,
+    hydrate: {
+      extras: hydrateParents,
+      listPart: allPageItemsPart,
+      part: allPageItemsPart,
+    },
     sideEffect: {
       persist: async (tx, _id, parentChange: ParentChange | null) => {
         if (parentChange !== null && !(await parentChange(tx))) {

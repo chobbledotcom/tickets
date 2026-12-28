@@ -15,11 +15,11 @@ import {
 import { choicePart } from "#db/choice-part.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import {
-  type PagePart,
+  combinePageParts,
   pageRows,
+  primaryPageRows,
   projectPageRows,
   projectPart,
-  readPage,
   readPart,
 } from "#db/fill-together.ts";
 import { membershipDiff } from "#db/groups/statements.ts";
@@ -31,6 +31,9 @@ import {
   countAll,
   type Expr,
   equal,
+  type IdFilter,
+  idFilterSql,
+  queryWhenIds,
   wholeCondition,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -46,7 +49,7 @@ import {
 import { byHashedKey, sluggedRowCache } from "#db/table-cache.ts";
 import { missingIdsInTableTx, refuseTheWriteOn } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
-import { mapById } from "#fp";
+import { identity, mapById } from "#fp";
 import type { ChangeOrder, MoveOutcome } from "#shared/reorder.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Category } from "#types";
@@ -104,6 +107,12 @@ export const getAllCategories = async (): Promise<Category[]> =>
 /** Admin forms need the depth from categoryTree. Run the batch on the primary. */
 export const adminCategoryRowsPart = () =>
   pageRows(from(tables.categories).everyColumn());
+
+export const adminCategoriesPart = () =>
+  projectPart(
+    primaryPageRows(from(tables.categories).everyColumn()),
+    inCategoryOrder,
+  );
 
 export const getAdminCategories = async (): Promise<Category[]> =>
   inCategoryOrder(
@@ -235,24 +244,21 @@ const defineCategoryLinkTable = (
   const sideSql = (side: LinkSide) =>
     side === "categoryId" ? categorySql : itemSql;
 
-  const selectByIds = (side: LinkSide, ids: readonly number[]) =>
+  const selectByIds = (side: LinkSide, ids: IdFilter) =>
     typedSql<RowsStatement<CategoryItemLinkRow>>(
       sql`SELECT ${categorySql} AS categoryId, ${itemSql} AS itemId, ${orderSql} AS sortOrder
           FROM ${tableSql}
-         WHERE ${sideSql(side)} IN (${sqlList(ids)})
+         WHERE ${sideSql(side)} IN (${idFilterSql(ids)})
          ORDER BY ${orderSql} ASC, ${categorySql} ASC, ${itemSql} ASC`,
     );
 
   const idsPart = (key: LinkSide, value: LinkSide, id: number) =>
     projectPageRows(selectByIds(key, [id]), (rows) => linkIds(rows, value));
 
-  const idsByKeyPart = (
-    key: LinkSide,
-    value: LinkSide,
-    ids: readonly number[],
-  ) =>
-    projectPageRows(ids.length ? selectByIds(key, ids) : null, (rows) =>
-      groupedLinkIds(rows, key, value),
+  const idsByKeyPart = (key: LinkSide, value: LinkSide, ids: IdFilter) =>
+    projectPageRows(
+      queryWhenIds(ids, () => selectByIds(key, ids)),
+      (rows) => groupedLinkIds(rows, key, value),
     );
 
   const maxSortOrderByCategoryTx = async (
@@ -315,18 +321,9 @@ const defineCategoryLinkTable = (
       ]);
     };
 
-  const categoryIdsByItemsPart = (
-    ids: readonly number[],
-  ): PagePart<Map<number, number[]>> =>
-    projectPart(
-      idsByKeyPart("itemId", "categoryId", ids),
-      (categoriesOf) => new Map(ids.map((id) => [id, categoriesOf(id)])),
-    );
-
   return {
-    categoryIdsByItems: (ids: readonly number[]) =>
-      readPart(categoryIdsByItemsPart(ids)),
-    categoryIdsByItemsPart,
+    categoriesByItemPart: (ids: IdFilter) =>
+      idsByKeyPart("itemId", "categoryId", ids),
     choicesPart: (id: number) =>
       choicePart({
         options: adminCategoryRowsPart(),
@@ -347,7 +344,7 @@ const defineCategoryLinkTable = (
         .where((link) => equal(link.categoryId, categoryId))
         .aggregate(countAll),
     itemIdsPart: (id: number) => idsPart("categoryId", "itemId", id),
-    itemsByCategoryPart: (ids: readonly number[]) =>
+    itemsByCategoryPart: (ids: IdFilter) =>
       idsByKeyPart("categoryId", "itemId", ids),
     setCategoryItemsTx: sync(
       "categoryId",
@@ -391,23 +388,15 @@ export const categoryGroupLinks = defineCategoryLinkTable(
   "group_id",
 );
 
-type CategoryLinks = { groupIds: number[]; listingIds: number[] };
-
-/** Linked listing and group ids for each listed category, keyed by category id. */
-export const getCategoryLinksByCategories = async (
-  categoryIds: readonly number[],
-): Promise<Map<number, CategoryLinks>> => {
-  const { groupsOf, listingsOf } = await readPage({
-    groupsOf: categoryGroupLinks.itemsByCategoryPart(categoryIds),
-    listingsOf: categoryListingLinks.itemsByCategoryPart(categoryIds),
-  });
-  return new Map(
-    categoryIds.map((id) => [
-      id,
-      { groupIds: groupsOf(id), listingIds: listingsOf(id) },
-    ]),
+/** Linked listing and group lookups for each selected category. */
+export const categoryLinksByCategoriesPart = (categoryIds: IdFilter) =>
+  combinePageParts(
+    {
+      groupsOf: categoryGroupLinks.itemsByCategoryPart(categoryIds),
+      listingsOf: categoryListingLinks.itemsByCategoryPart(categoryIds),
+    },
+    identity,
   );
-};
 
 /** Check parent placement and submitted listing/group ids before writing. */
 const validateCategorySaveTx = async (

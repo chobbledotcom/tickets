@@ -1,5 +1,6 @@
 import * as v from "valibot";
-import { queryAll, resultRows, type TxScope } from "#db/client.ts";
+import { resultRows, type TxScope } from "#db/client.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import {
   type Expr,
   equal,
@@ -74,13 +75,13 @@ const snapshot = <Row>(
 });
 
 /** Read the stock row, availability and options in one statement. */
-export const readStockSnapshots = async <Kind extends StockTargetKind>(
+export const stockSnapshotsPart = <Kind extends StockTargetKind>(
   kind: Kind,
   id?: number,
 ) => {
   const table = tables[STOCK_TARGETS[kind].table];
   const rowOf = (row: Node<StockTable<Kind>>) => row as StockRowNode;
-  const rows = await queryAll(
+  return projectPageRows(
     typedSql<RowsStatement<SnapshotRow<Kind>>>(
       from(table)
         .where((row) => equalIf(rowOf(row).id, id))
@@ -90,12 +91,19 @@ export const readStockSnapshots = async <Kind extends StockTargetKind>(
           ...snapshotFields(kind, rowOf(row).id),
         })),
     ),
+    (rows) =>
+      rows.map((stored) => {
+        const { held, optionsJson, ...row } = stored;
+        return snapshot(row, stored);
+      }),
   );
-  return rows.map((stored) => {
-    const { held, optionsJson, ...row } = stored;
-    return snapshot(row, stored);
-  });
 };
+
+/** Read the stock row, availability and options in one statement. */
+export const readStockSnapshots = <Kind extends StockTargetKind>(
+  kind: Kind,
+  id?: number,
+) => readPart(stockSnapshotsPart(kind, id));
 
 /** Read availability and options before the command commits. */
 export const stockSnapshotOn = async <

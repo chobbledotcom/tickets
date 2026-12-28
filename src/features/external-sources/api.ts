@@ -11,6 +11,9 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
+import { readPage, readWhenPresent } from "#db/fill-together.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
+import { records } from "#db/record-table.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { withAuth } from "#features/auth.ts";
 import { jsonResponse } from "#features/response.ts";
@@ -33,12 +36,12 @@ import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "./fields.ts";
 import {
+  allExternalSourcesPart,
   createExternalSourceLink,
   deleteExternalSourceLink,
-  getAllExternalSources,
+  externalLinksForTargetPart,
+  externalSourceLinksPart,
   getExternalSourceLinkOrNull,
-  listExternalLinksForTarget,
-  listExternalSourceLinks,
   lookupExternalLinks,
   sourcesById,
   updateExternalSourceLink,
@@ -180,34 +183,48 @@ const ownerRead =
 
 /** One source's links, oldest first. A query narrows them to one external id
  *  or to the links of one record. */
-const handleLinkList: RouteHandlerFn = (request, { sourceId }) =>
-  withApiEntity(
-    request,
-    externalSourceRecord.loadAfterWrite,
-    sourceId as number,
-    externalSourceRecord.api.label,
-    (source) =>
-      answerParsed(
-        parseLinkFilter(new URL(request.url).searchParams),
-        async (filter) => {
-          const links = await listExternalSourceLinks(source.id, filter);
-          return jsonResponse({
-            links: links.map((link) => toLinkResponse(link, source.urlPattern)),
-          });
-        },
+const handleLinkList: RouteHandlerFn = (request, { sourceId }) => {
+  const id = sourceId as number;
+  const parsed = parseLinkFilter(new URL(request.url).searchParams);
+  if (!parsed.ok) {
+    return withApiEntity(
+      request,
+      externalSourceRecord.loadAfterWrite,
+      id,
+      externalSourceRecord.api.label,
+      () => Promise.resolve(apiErrorResponse(parsed.error)),
+      sourcePolicy,
+    );
+  }
+  return withAuth(request, sourcePolicy, async () => {
+    const loaded = await runWithPrimaryReads(async () =>
+      readWhenPresent(records.external_sources.onePrimaryPart(id), {
+        links: await externalSourceLinksPart(id, parsed.value),
+      }),
+    );
+    if (loaded === null) {
+      return apiErrorResponse(
+        `${externalSourceRecord.api.label} not found`,
+        404,
+      );
+    }
+    return jsonResponse({
+      links: loaded.links.map((link) =>
+        toLinkResponse(link, loaded.primary.urlPattern),
       ),
-    sourcePolicy,
-  );
+    });
+  });
+};
 
 /** Every source's links that name one record, with the source that holds
  *  each. This is the read an admin record page needs: one request answers
  *  "where else does this appear?", whatever the number of sources. */
 const handleLinkSearch = ownerRead((params) =>
   answerParsed(parseRecordSearch(params), async (target) => {
-    const [links, sources] = await Promise.all([
-      listExternalLinksForTarget(target),
-      getAllExternalSources(),
-    ]);
+    const { links, sources } = await readPage({
+      links: externalLinksForTargetPart(target),
+      sources: allExternalSourcesPart(),
+    });
     const byId = sourcesById(sources);
     return jsonResponse({
       links: links.map((link) =>
