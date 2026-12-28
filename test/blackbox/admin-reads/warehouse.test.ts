@@ -29,11 +29,13 @@ describeWithEnv(
       await app.submit(`${path}/note`, { note: itemNote });
       await app.submit(`${location}/note`, { note: locationNote });
       const check = checkAdminPage(app);
-      await check(path, 3, itemNote, "History", item.sku, bin.path);
-      await check(location, 3, locationNote, "Capacity", "9 kg");
+      await check(path, 2, itemNote, "History", item.sku, bin.path);
+      await check(location, 2, locationNote, "Capacity", "9 kg");
       const spare = await addLocation(api, ["bin", "SPARE"]);
       const pool = await addPool(api, "Festival equipment");
-      await check(`${path}/edit`, 3, itemNote, spare.path, pool.name);
+      await check(`${path}/edit`, 2, itemNote, spare.path, pool.name);
+      expect((await app.get(`${LIST}/999999/edit`)).status).toBe(404);
+      expect((await app.get("/admin/stock/locations/999999")).status).toBe(404);
       const refused = await app.submit(`${path}/edit`, {
         lengthMm: "1.5",
         name: "Summer tent",
@@ -60,7 +62,7 @@ describeWithEnv(
       ] as const) {
         const html = await check(
           `${root}/images`,
-          3,
+          2,
           note,
           "Flysheet",
           "Entrance",

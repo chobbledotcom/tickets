@@ -330,12 +330,9 @@ export const attendeePage: EntityPage<CustomerMoneyRecord> = defineEntityPage({
       ...logisticsPanel(),
       slug: "logistics",
     },
-    panelTab<CustomerMoneyRecord>(
-      "stock",
-      "entity.tab.stock",
-      stockPanel(),
-      () => settingsRead.features.warehouse,
-    ),
+    panelTab<CustomerMoneyRecord>("stock", "entity.tab.stock", stockPanel(), {
+      visibleWhen: () => settingsRead.features.warehouse,
+    }),
     {
       labelKey: "entity.tab.ledger",
       loadPanel: customerPanel(loadAttendeeLedger, AttendeeLedgerPanel),

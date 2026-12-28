@@ -147,13 +147,11 @@ export const stockLocationLinkPart = () =>
     (rows) => inTreeOrder(rows),
   );
 
-/** One location by id, or null when it is gone. */
-export const getStockLocation = async (
-  id: number,
-): Promise<StockLocation | null> => {
-  const row = await recordsOf(table).find(id);
-  return row === null ? null : withPathParts(row);
-};
+/** One location by id as a page part, or null when missing. */
+export const stockLocationPart = (id: number) =>
+  projectPart(recordsOf(table).onePart(id), (row) =>
+    row === null ? null : withPathParts(row),
+  );
 
 const readLocationRowOn = readCheckedRowOn(table);
 

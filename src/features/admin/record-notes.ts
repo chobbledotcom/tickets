@@ -7,7 +7,7 @@
  * config.
  */
 
-import { type PagePart, readPage, readPart } from "#db/fill-together.ts";
+import { knownPart, type PagePart, projectPart } from "#db/fill-together.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import {
   createOwnerNote,
@@ -17,12 +17,7 @@ import {
 } from "#db/notes/queries.ts";
 import { type NoteEntity, noteTargets } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
-import {
-  type PageCtx,
-  type PanelBody,
-  panelWithBanner,
-  type SlotLoader,
-} from "#features/admin/entity-pages.ts";
+import type { PageCtx, SlotLoader } from "#features/admin/entity-pages.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { applyFlash } from "#features/csrf.ts";
 import { createEntityHandler } from "#features/entity.ts";
@@ -145,14 +140,12 @@ const returnTo =
  * binds, and the page wiring its record page composes from the same config. */
 export interface RecordNoteFeature<Record extends { id: number }> {
   page: {
-    /** The notes section as the record page's whole banner, or null for a
-     * session that cannot decrypt notes (a content-only editor). A page whose
-     * banner carries more can use notesPartFor and noteDeleteUrl. */
-    banner: (
-      entity: Record,
+    /** Stage 1 id-keyed notes banner part. Returns an empty banner with zero
+     * SQL for sessions that cannot decrypt owner notes. */
+    bannerPart: (
+      id: number,
       ctx: PageCtx,
-      loadedNotes?: SystemNote[],
-    ) => Promise<JSX.Element | null>;
+    ) => Promise<PagePart<() => JSX.Element | null>>;
     noteDeleteUrl: (note: SystemNote) => string;
     /** The staff note link for a page that holds the record. */
     noteLinkFor: <Loaded>(
@@ -167,27 +160,6 @@ export interface RecordNoteFeature<Record extends { id: number }> {
   };
   routes: RecordNoteHandlers;
 }
-
-/** Read the active panel and the notes that its viewer can open together. */
-export const panelsWithNotes =
-  <Row extends { id: number }>(page: RecordNoteFeature<Row>["page"]) =>
-  <Data>(
-    part: (row: Row, ctx: PageCtx) => PagePart<Data>,
-    render: (data: Data, row: Row, ctx: PageCtx) => PanelBody,
-  ) => {
-    const load = async (row: Row, ctx: PageCtx) =>
-      readPage({
-        details: part(row, ctx),
-        notes: page.notesPartFor(row, await getSessionPrivateKey(ctx.session)),
-      });
-    return {
-      loadPanel: panelWithBanner({
-        banner: (row, ctx, data) => page.banner(row, ctx, data.notes),
-        load,
-        render: (row, ctx, data) => render(data.details, row, ctx),
-      }),
-    };
-  };
 
 export const recordNoteFeature = <Record extends { id: number }>(
   config: RecordNoteRoutesConfig<Record>,
@@ -322,9 +294,6 @@ export const recordNoteFeature = <Record extends { id: number }>(
   const notesPartFor = (entity: Record, key: CryptoKey | null) =>
     recordNotesPart(entityKind, entity.id, key);
 
-  const notesFor = async (entity: Record, session: AuthSession) =>
-    readPart(notesPartFor(entity, await getSessionPrivateKey(session)));
-
   /** Whether the session can read owner-key-encrypted notes at all: the staff
    * floor. A content-only editor cannot decrypt them. */
   const staffSession = (ctx: PageCtx): boolean =>
@@ -345,16 +314,17 @@ export const recordNoteFeature = <Record extends { id: number }>(
 
   return {
     page: {
-      banner: async (entity, ctx, loadedNotes) => {
-        if (!staffSession(ctx)) return null;
+      bannerPart: async (id, ctx) => {
+        if (!staffSession(ctx)) return knownPart(() => null);
+        const key = await getSessionPrivateKey(ctx.session);
         const isOwner = isOwnerRole(ctx.session.adminLevel);
-        return NotesSection({
-          deleteHref: deleteAudience.includes(ctx.session.adminLevel)
-            ? noteDeleteUrl
-            : undefined,
-          isOwner,
-          notes: loadedNotes ?? (await notesFor(entity, ctx.session)),
-        });
+        const deleteHref = deleteAudience.includes(ctx.session.adminLevel)
+          ? noteDeleteUrl
+          : undefined;
+        return projectPart(
+          recordNotesPart(entityKind, id, key),
+          (notes) => () => NotesSection({ deleteHref, isOwner, notes }),
+        );
       },
       noteDeleteUrl,
       noteLinkFor: (recordOf) => (loaded, ctx) =>

@@ -2,22 +2,22 @@ import { OVERVIEW_TAB } from "#features/admin/entity-pages.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { isStaffRole } from "#types";
 
-export const staffOnly = (_entity: unknown, session: AuthSession): boolean =>
+export const staffOnly = (session: AuthSession): boolean =>
   isStaffRole(session.adminLevel);
 
 /** Only staff can see customer details on a group or listing. */
-export const catalogTabs = <Panel>({
+export const catalogTabs = <Overview, Attendees>({
   overview,
   attendees,
 }: {
-  overview: Panel;
-  attendees: Panel;
+  overview: Overview;
+  attendees: Attendees;
 }) => [
-  { ...OVERVIEW_TAB, ...overview, visible: staffOnly },
+  { ...OVERVIEW_TAB, ...overview, visibleWhen: staffOnly },
   {
     ...attendees,
     labelKey: "entity.tab.attendees",
     slug: "attendees",
-    visible: staffOnly,
+    visibleWhen: staffOnly,
   },
 ];

@@ -83,10 +83,6 @@ export const stockItemLinkRows = from(table)
   .sortedBy("id")
   .pick("id", "name", "sku", "status");
 
-/** One item by id, or null when it is gone. */
-export const getStockItem = (id: number): Promise<StockItem | null> =>
-  recordsOf(table).find(id);
-
 export const readStockItemOn = readCheckedRowOn(table);
 
 type SkuWrite = KeyedWrite<"stock_items", "skuIndex">;

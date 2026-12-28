@@ -11,7 +11,7 @@ import {
   type GroupSaleState,
   groupSaleStatePart,
 } from "#db/groups/sale-state.ts";
-import { getGroupById } from "#db/groups.ts";
+import { groupRowPart } from "#db/groups.ts";
 import { groupNoteFeature } from "#features/admin/catalog-notes.ts";
 import { catalogTabs, staffOnly } from "#features/admin/catalog-tabs.ts";
 import {
@@ -20,6 +20,7 @@ import {
   defineEntityPage,
   type EntityPage,
   type PageCtx,
+  panelPart,
 } from "#features/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
@@ -30,9 +31,8 @@ import { CONTENT_ADMIN_LEVELS, type Group, isContentRole } from "#types";
 import {
   groupEditPanel,
   groupImagesPanel,
-  loadGroupOverview,
-  loadGroupRoster,
-  withGroupNotes,
+  groupOverviewPanel,
+  groupRosterPanel,
 } from "./page-data.ts";
 
 const saleStateOf = (state: GroupSaleState | null) =>
@@ -89,47 +89,46 @@ const GROUP_ACTIONS: readonly ActionDef<GroupSaleState | null>[] = [
 ];
 
 /** Editors and staff in read-only mode only need the export. */
-const actionData = (group: Group, { session }: PageCtx) =>
-  adminDestinationAllowed("groupDeactivate", session.adminLevel, siteMode())
-    ? groupSaleStatePart(group.id)
-    : knownPart(null);
-
-const groupActionsPanel = withGroupNotes(actionData, (state, group, ctx) => [
-  actionSection(GROUP_ACTIONS, "entity.tab.actions", {
-    ctx,
-    entity: state,
-    recordId: group.id,
-  }),
-]);
+const groupActionsPanel = panelPart<Group, GroupSaleState | null>(
+  (id, { session }: PageCtx) =>
+    adminDestinationAllowed("groupDeactivate", session.adminLevel, siteMode())
+      ? groupSaleStatePart(id)
+      : knownPart(null),
+  (state, group, ctx) => [
+    actionSection(GROUP_ACTIONS, "entity.tab.actions", {
+      ctx,
+      entity: state,
+      recordId: group.id,
+    }),
+  ],
+);
 
 /** The tabbed group page. */
 export const groupPage: EntityPage<Group> = defineEntityPage<Group>({
   audience: CONTENT_ADMIN_LEVELS,
+  bannerPart: groupNoteFeature.page.bannerPart,
   destination: "group",
-  load: getGroupById,
+  entityPart: groupRowPart,
   proseExtra: groupNoteFeature.page.noteLinkFor((group) => group),
   tabs: [
     ...catalogTabs({
-      attendees: { loadPanel: loadGroupRoster },
-      overview: { loadPanel: loadGroupOverview },
+      attendees: groupRosterPanel,
+      overview: groupOverviewPanel,
     }),
     {
       // The scanner route owns the panel. Only its link belongs here.
       labelKey: "groups.detail.scanner",
       sections: [],
       slug: "scanner",
-      visible: staffOnly,
+      visibleWhen: staffOnly,
     },
     writeFormTab("edit", "entity.tab.edit", groupEditPanel),
-    writeFormTab("images", "entity.tab.images", groupImagesPanel, () =>
-      isStorageEnabled(),
-    ),
-    panelTab(
-      "actions",
-      "entity.tab.actions",
-      groupActionsPanel,
-      (_group, session) => isContentRole(session.adminLevel),
-    ),
+    writeFormTab("images", "entity.tab.images", groupImagesPanel, {
+      visibleWhen: () => isStorageEnabled(),
+    }),
+    panelTab("actions", "entity.tab.actions", groupActionsPanel, {
+      visibleWhen: (session) => isContentRole(session.adminLevel),
+    }),
   ],
   titleOf: (group) => group.name,
 });

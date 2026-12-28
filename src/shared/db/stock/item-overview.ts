@@ -44,7 +44,6 @@ import {
   kitAvailability,
   kitRollupFor,
 } from "#shared/stock/kit-rollup.ts";
-import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
@@ -65,14 +64,13 @@ export type StockItemOverview = {
   readonly today: DateString;
 };
 
-/** Only a writable, non-retired item offers new kit and listing links. */
+/** Load kit, claims, choices, and history for one stock item id. The page
+ * clears attachable choices for a retired item after Stage 1 returns the row. */
 export const stockItemOverviewPart = (
-  item: StockItem,
+  id: number,
   writable: boolean,
 ): PagePart<StockItemOverview> => {
-  const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
   const today = todayDateInTz(settingsRead.timezone);
-  const { id } = item;
   const poolIds = recordsOf(tables.stock_items)
     .byId(id)
     .values((row) => row.poolId);
@@ -81,11 +79,11 @@ export const stockItemOverviewPart = (
     .pick("id", "name");
   return combinePageParts(
     {
-      ...itemKitReads(id, canAttach, today),
-      choices: primaryPageRows(canAttach ? stockItemLinkRows : null),
+      ...itemKitReads(id, writable, today),
+      choices: primaryPageRows(writable ? stockItemLinkRows : null),
       holds: primaryPageRows(liveHoldsQuery(today, [id])),
       linkedListings: primaryPageRows(itemListingsQuery(id)),
-      listings: primaryPageRows(canAttach ? listingChoicesQuery() : null),
+      listings: primaryPageRows(writable ? listingChoicesQuery() : null),
       movements: primaryPageRows(itemMovementsQuery(id)),
       peaks: primaryPageRows(stockPeak(id, today, today)),
       pools: primaryPageRows(pool),
@@ -110,11 +108,11 @@ export const stockItemOverviewPart = (
       const { locationId, quantity } = requiredMapValue(itemById, id);
       return {
         ...kitMembersOf(links, items, locations, id),
-        attachableChoices: canAttach
+        attachableChoices: writable
           ? attachableAccessoryChoices(id, choices, links)
           : [],
         attachableListings: listingChoices(
-          canAttach ? listings : undefined,
+          writable ? listings : undefined,
           linkedListings,
         ),
         holds,

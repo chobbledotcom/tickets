@@ -6,6 +6,7 @@ import {
   defineEntityPage,
   deleteActionTab,
   type EntityPageDef,
+  panelPart,
 } from "#features/admin/entity-pages.ts";
 import { defineEditEntityPage } from "#features/admin/entity-write-tab.ts";
 import type { AuthSession } from "#features/auth.ts";
@@ -328,5 +329,138 @@ describeWithEnv("an entity page serving a request", { db: true }, () => {
       "",
     );
     expect(response.status).toBe(403);
+  });
+});
+
+describe("batched entityPage", () => {
+  const staticPart = <T>(value: T) => ({ reads: [], rows: () => value });
+  const batchedPage = () => {
+    const calls: string[] = [];
+    const built = defineEntityPage<Fixture>({
+      bannerPart: (id) => {
+        // single-assignment-ignore: records batched call order
+        calls.push(`banner:${id}`);
+        return staticPart((entity) => Raw({ html: `<p>B:${entity.name}</p>` }));
+      },
+      destination: "holiday",
+      entityPart: (id) => {
+        // single-assignment-ignore: records batched call order
+        calls.push(`entity:${id}`);
+        return staticPart(
+          id === 404 ? null : { id, name: "Item", paid: false },
+        );
+      },
+      tabs: [
+        {
+          labelKey: "entity.tab.overview",
+          slug: "",
+          ...panelPart<Fixture, string>(
+            (id) => {
+              // single-assignment-ignore: records batched call order
+              calls.push(`tab:${id}`);
+              return staticPart(`data-${id}`);
+            },
+            (data, entity) => Raw({ html: `<p>${entity.name}:${data}</p>` }),
+          ),
+        },
+        {
+          labelKey: "entity.tab.actions",
+          sections: [
+            {
+              kind: "summary",
+              rows: (entity) =>
+                Promise.resolve([
+                  { labelKey: "common.name", value: entity.name },
+                ]),
+            },
+          ],
+          slug: "actions",
+        },
+        {
+          labelKey: "entity.tab.ledger",
+          sections: [],
+          slug: "staff",
+          visibleWhen: () => false,
+        },
+        {
+          labelKey: "entity.tab.activity",
+          sections: [],
+          slug: "empty",
+        },
+        {
+          labelKey: "entity.tab.edit",
+          sections: [],
+          slug: "data-hidden",
+          visible: () => false,
+        },
+      ],
+      titleNavPart: (id) => {
+        // single-assignment-ignore: records batched call order
+        calls.push(`nav:${id}`);
+        return staticPart(() => ({
+          after: Raw({ html: "<span>Next</span>" }),
+          before: null,
+        }));
+      },
+      titleOf: (entity) => entity.name,
+    });
+    return { calls, page: built };
+  };
+
+  it("batches entity, banner, titleNav, and active tab part in Stage 1", async () => {
+    setupTestEncryptionKey();
+    const { calls, page: batched } = batchedPage();
+    const res = await batched.renderPage(SESSION, 7, "");
+    expect(res.status).toBe(200);
+    expectIncludesAll(await res.text(), [
+      "<p>B:Item</p>",
+      "<p>Item:data-7</p>",
+      "<span>Next</span>",
+    ]);
+    expect(calls).toEqual(["entity:7", "banner:7", "tab:7", "nav:7"]);
+  });
+
+  it("skips all SQL for unknown or visibleWhen-hidden tabs", async () => {
+    const { calls, page: batched } = batchedPage();
+    expect((await batched.renderPage(SESSION, 7, "nope")).status).toBe(404);
+    expect((await batched.renderPage(SESSION, 7, "staff")).status).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it("returns 404 when entity is missing or fails entity-dependent visible check", async () => {
+    const { page: batched } = batchedPage();
+    expect((await batched.renderPage(SESSION, 404, "")).status).toBe(404);
+    expect((await batched.renderPage(SESSION, 7, "data-hidden")).status).toBe(
+      404,
+    );
+  });
+
+  it("renders summary sections, empty sections, and 400 panelPart overrides", async () => {
+    const { page: batched } = batchedPage();
+    const summary = await batched.renderPage(SESSION, 7, "actions");
+    expect(summary.status).toBe(200);
+    expectIncludesAll(await summary.text(), ['<th scope="row">Name</th>']);
+    expect((await batched.renderPage(SESSION, 7, "empty")).status).toBe(200);
+    const override = await batched.renderPage(SESSION, 7, "actions", {
+      panel: panelPart(
+        () => staticPart("err"),
+        (err, entity) => Raw({ html: `<p>${entity.name}:${err}</p>` }),
+      ),
+      status: 400,
+    });
+    expect(override.status).toBe(400);
+    assertStringIncludes(await override.text(), "<p>Item:err</p>");
+  });
+
+  it("handles batched pages with no bannerPart or titleNavPart", async () => {
+    const bare = defineEntityPage<Fixture>({
+      destination: "holiday",
+      entityPart: () => staticPart({ id: 1, name: "Bare", paid: false }),
+      tabs: [{ labelKey: "entity.tab.overview", sections: [], slug: "" }],
+      titleOf: (entity) => entity.name,
+    });
+    const res = await bare.renderPage(SESSION, 1, "");
+    expect(res.status).toBe(200);
+    assertStringIncludes(await res.text(), "<h1>Bare</h1>");
   });
 });

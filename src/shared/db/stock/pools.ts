@@ -2,6 +2,11 @@
 
 import { saveWritePair } from "#db/blind-index-writes.ts";
 import type { TxScope } from "#db/client.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  primaryPageRows,
+} from "#db/fill-together.ts";
 import { readBatchOn, readBatchPrimary, readExists } from "#db/read.ts";
 import { allRowsById, orderedNameRows, recordsOf } from "#db/record-table.ts";
 import { or } from "#db/select/expression.ts";
@@ -48,7 +53,7 @@ const usedPool = (poolId: number) =>
 
 export type StockPool = DecodedRowOf<"stock_pools">;
 export const getAllStockPools = () => allRowsById(table);
-export const getStockPool = (id: number) => rows.find(id);
+export const stockPoolPart = rows.onePart;
 export const poolInUse = (id: number) => readExists(usedPool(id));
 
 const saveByName = keyedSave(table, "nameIndex", "name_taken");
@@ -106,22 +111,26 @@ const poolMembersQuery = (poolId: number) =>
   }));
 
 /** A hold affects the status label but does not remove supply from a pool. */
-export const stockPoolOverviewData = async (
+export const stockPoolOverviewPart = (
   poolId: number,
   writable: boolean,
-): Promise<StockPoolOverview> => {
-  const [items, linkedListings, choices] = await readBatchPrimary([
-    poolMembersQuery(poolId),
-    poolListingsQuery(poolId),
-    ...(writable ? ([listingChoicesQuery()] as const) : ([] as const)),
-  ]);
-  return {
-    attachableListings: listingChoices(choices, linkedListings),
-    linkedListings,
-    members: items.map(({ held, status, ...item }) => ({
-      ...item,
-      status: effectiveStockStatus(status, Boolean(held)),
-    })),
-    ...poolSupplyCounts(items),
-  };
-};
+): PagePart<StockPoolOverview> =>
+  combinePageParts(
+    {
+      choices: primaryPageRows(writable ? listingChoicesQuery() : null),
+      items: primaryPageRows(poolMembersQuery(poolId)),
+      linkedListings: primaryPageRows(poolListingsQuery(poolId)),
+    },
+    ({ choices, items, linkedListings }) => ({
+      attachableListings: listingChoices(
+        writable ? choices : undefined,
+        linkedListings,
+      ),
+      linkedListings,
+      members: items.map(({ held, status, ...item }) => ({
+        ...item,
+        status: effectiveStockStatus(status, Boolean(held)),
+      })),
+      ...poolSupplyCounts(items),
+    }),
+  );

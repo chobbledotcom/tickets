@@ -56,7 +56,7 @@ export const defineSiteContentPage = <E extends { id: number; name: string }>(
         entity.id,
         adminRecordPath(def.destination, entity.id),
       ),
-    imagesVisible,
+    { visible: imagesVisible },
   );
   return defineEditEntityPage<E>({
     deleteDestination: def.deleteDestination,

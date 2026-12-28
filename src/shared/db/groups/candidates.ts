@@ -2,7 +2,7 @@
 
 import { attendeeBatchStatement } from "#db/attendees/select.ts";
 import { customerBookings } from "#db/attendees/ticket-lines.ts";
-import { knownPart, pageRows } from "#db/fill-together.ts";
+import { pageRows } from "#db/fill-together.ts";
 import { groupListingIdsQuery } from "#db/groups/table.ts";
 import { groupListingsPart, groupPackagePriceRows } from "#db/groups.ts";
 import { groupDayPricesPart } from "#db/listing-prices.ts";
@@ -80,15 +80,6 @@ export const groupPricingFrom = (
   const paid = rows.some((row) => (row.packagePrice ?? 0) > 0);
   return { hasPaidListing: paid || hasPaidDay(dayPrices), members: rows };
 };
-
-/** Read package prices only for a package group, in the page batch. */
-export const groupPricingReadParts = (group: Group) =>
-  group.isPackage
-    ? groupPriceParts(group.id)
-    : {
-        dayPrices: knownPart(new Map<number, Map<number, number>>()),
-        rows: knownPart<GroupListing[]>([]),
-      };
 
 /** A candidate listing for the form: enough to sort it, name it, and show
  *  whether it is active. The form needs nothing else, so this read skips

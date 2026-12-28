@@ -5,10 +5,10 @@
 import {
   deleteStockLocation,
   getAllStockLocations,
-  getStockLocation,
   type StockLocation,
   type StockLocationInput,
   type StockLocationWithCapacity,
+  stockLocationPart,
   stockLocationWrites,
   transitionStockLocation,
 } from "#db/stock/locations.ts";
@@ -39,7 +39,7 @@ export const stockLocationRecord = defineNamedRowRecord<
   stockRecordSpec(
     "location",
     getAllStockLocations,
-    getStockLocation,
+    stockLocationPart,
     stockLocationRefusals,
     stockLocationWrites,
     deleteStockLocation,

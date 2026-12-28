@@ -3,10 +3,10 @@
 import { withTransaction } from "#db/client.ts";
 import {
   deleteStockPool,
-  getStockPool,
   getStockPoolListRows,
   type StockPool,
   type StockPoolListRow,
+  stockPoolPart,
   stockPoolWrites,
 } from "#db/stock/pools.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -42,8 +42,8 @@ export const stockPoolRecord = defineNamedRowRecord<
   api: ADMIN_API_RESOURCES["stock-pools"],
   fields: STOCK_SYSTEM.fields.pool,
   getAll: getStockPoolListRows,
-  load: getStockPool,
   nameLabel: "stock.pool.delete.confirm_label",
+  onePart: stockPoolPart,
   surface: "stockPools",
   write: resultWrites<
     StockPool,

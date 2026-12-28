@@ -11,8 +11,11 @@ import {
   releaseStockHold,
   reviewStockHold,
 } from "#db/stock/holds.ts";
-import { stockItemChoicesPart } from "#db/stock/item-choices.ts";
-import { stockItemOverviewPart } from "#db/stock/item-overview.ts";
+import {
+  type StockItemChoices,
+  stockItemChoicesPart,
+} from "#db/stock/item-choices.ts";
+import type { StockItem } from "#db/stock/items.ts";
 import {
   getStockFilterChoices,
   listedStockItems,
@@ -20,6 +23,7 @@ import {
   queryFilteredStockItems,
 } from "#db/stock/query.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
+import { panelPart } from "#features/admin/entity-pages.ts";
 import { submittedValueProps } from "#features/admin/entity-write-tab.ts";
 import { recordEditPage } from "#features/admin/record-edit-page.ts";
 import {
@@ -49,6 +53,7 @@ import { recordPages } from "#shared/rest/record-pages.ts";
 import { readAttachAccessoryForm } from "#shared/stock/accessories.ts";
 import { CreateStockHoldBodySchema } from "#shared/stock/hold-wire.ts";
 import { holdState, type StockHoldFailure } from "#shared/stock/holds.ts";
+import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
@@ -77,18 +82,33 @@ import { stockRecordRoutes } from "./status.ts";
 
 const itemExtras = stockRecordExtras("stock_item", stockItemRecord.load);
 
+import { stockItemOverviewPart } from "#db/stock/item-overview.ts";
+
 const overviewPanel = (error?: string) =>
-  itemExtras.withNotes(
-    (item) => stockItemOverviewPart(item, !isReadOnly()),
-    (overview, item) => StockItemOverviewPanel(item, overview, error),
+  panelPart(
+    (id: number) => stockItemOverviewPart(id, !isReadOnly()),
+    (overview, item: StockItem) =>
+      StockItemOverviewPanel(
+        item,
+        STOCK_ITEM_MACHINE.deletable(item)
+          ? { ...overview, attachableChoices: [], attachableListings: [] }
+          : overview,
+        error,
+      ),
   );
 
 const stockItemPage = recordEditPage(stockItemRecord, {
   ...itemExtras.pageConfig,
   edit: {
-    withBanner: (rejected) =>
-      itemExtras.withNotes(stockItemChoicesPart, (choices, item) =>
-        StockItemEditPanel({ choices, item, ...submittedValueProps(rejected) }),
+    part: (rejected) =>
+      panelPart<StockItem, StockItemChoices>(
+        (id) => stockItemChoicesPart(id),
+        (choices, item) =>
+          StockItemEditPanel({
+            choices,
+            item,
+            ...submittedValueProps(rejected),
+          }),
       ),
   },
   overview: overviewPanel(),
