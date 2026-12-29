@@ -5,13 +5,13 @@ import { it } from "@std/testing/bdd";
 import { queryAll, withTransaction } from "#db/client.ts";
 import { moveUndatedBookingsToDayTx } from "#db/listings/daily-switch.ts";
 import { sql } from "#db/sql.ts";
+import { holidays } from "#features/holidays/db.ts";
 import {
   planListingTypeSwitch,
   probeAssignDates,
   type SwitchStep,
   wouldBeStartDates,
-} from "#features/admin/listings-switch.ts";
-import { holidays } from "#features/holidays/db.ts";
+} from "#features/listings/switch.ts";
 import { t } from "#i18n";
 import { getBookableStartDates } from "#shared/dates.ts";
 import { listingFormView } from "#templates/fields/listing.ts";

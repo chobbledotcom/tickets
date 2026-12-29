@@ -10,7 +10,7 @@ import { updateListing } from "#db/listings/records.ts";
 import { readOneRow } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { processUploadsAndRedirect } from "#features/admin/listings-uploads.ts";
+import { processUploadsAndRedirect } from "#features/listings/uploads.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

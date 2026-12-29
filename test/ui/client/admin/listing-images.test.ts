@@ -7,12 +7,12 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
+import { ListingImagesField } from "#features/listings/images-panel.tsx";
 import type { ChosenImage } from "#shared/images/picker.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
 import type { ReorderColumnOptions } from "#shared/tables/column.ts";
 import { initListingImages } from "#src/ui/client/admin/listing-images.ts";
 import { SORTABLE_MOVED } from "#src/ui/client/admin/sortable.ts";
-import { ListingImagesField } from "#templates/admin/listings/listing-images.tsx";
 import { withEnv } from "#test-utils/env.ts";
 import { type FetchReply, stubFetch } from "#test-utils/fetch-stub.ts";
 import {

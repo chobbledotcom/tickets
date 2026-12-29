@@ -9,7 +9,6 @@ import { renderFields } from "#shared/forms/rendering.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
 import type { ChosenImage } from "#shared/images/picker.ts";
 import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
-import { ListingCategorySelect } from "#templates/admin/listings/category-select.tsx";
 import {
   type FormSection,
   FormSections,
@@ -21,8 +20,9 @@ import {
   listingFormView,
 } from "#templates/fields/listing.ts";
 import type { AdminSession, Category, Group, ListingWithCount } from "#types";
+import { ListingCategorySelect } from "./category-select.tsx";
 import { renderDayPricesFieldset } from "./form-values.tsx";
-import { ListingImagesField } from "./listing-images.tsx";
+import { ListingImagesField } from "./images-panel.tsx";
 
 type ListingFieldsOptions = { includeSlug?: boolean; nameAutofocus?: boolean };
 

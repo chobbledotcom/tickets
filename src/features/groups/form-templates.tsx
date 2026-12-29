@@ -1,11 +1,12 @@
 // effects: pure
+
+import { ListingCategorySelect } from "#features/listings/category-select.tsx";
 import { t } from "#i18n";
 import { toMajorUnits } from "#shared/currency.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { ListingCategorySelect } from "#templates/admin/listings/category-select.tsx";
 import { groupedRecordFields } from "#templates/admin/resource-pages.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";

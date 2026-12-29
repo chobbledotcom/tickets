@@ -14,6 +14,7 @@ import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { toApiAttendee } from "#features/admin/api-attendees.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { listingAttributeOptions } from "#features/attributes/db.ts";
 import { categoryListingLinks } from "#features/categories/db.ts";
@@ -45,14 +46,13 @@ import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { AdminListing, ListingWithCount } from "#types";
-import { toApiAttendee } from "./api-attendees.ts";
-import { bodyToCreateInput, bodyToUpdateInput } from "./api-listing-body.ts";
+import { bodyToCreateInput, bodyToUpdateInput } from "./api-body.ts";
 import {
   type PreparedListingJoins,
   persistListingJoins,
   prepareChildEdges,
   prepareListingJoins,
-} from "./api-listing-joins.ts";
+} from "./api-joins.ts";
 
 // DELETE /api/admin/listings/:listingId takes the shared DeleteBody the
 // crud-parsers module exports.

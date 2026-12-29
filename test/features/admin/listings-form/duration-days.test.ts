@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { checkedDurationDays } from "#features/admin/listings-form.ts";
+import { checkedDurationDays } from "#features/listings/form.ts";
 
 describe("checkedDurationDays", () => {
   it("returns the duration, and refuses a missing one", () => {

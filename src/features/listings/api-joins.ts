@@ -24,7 +24,7 @@ import {
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { ListingWithCount } from "#types";
-import { validateChildEdges } from "./listings-parents.ts";
+import { validateChildEdges } from "./parents.ts";
 
 /** A placeholder id for a not-yet-created parent. Listing ids are positive
  * autoincrement, so no real listing (and so no real edge) can reference this.

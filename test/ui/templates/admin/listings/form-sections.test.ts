@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { listingFormState } from "#templates/admin/listings/form-sections.tsx";
+import { listingFormState } from "#features/listings/form-sections.tsx";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { registerListingTemplateHooks } from "./helpers.ts";
 

@@ -11,7 +11,7 @@ src/features/response.ts::redirect.flash~0r1iimg  ?? → || audited:0alv5k0 # ma
 
 src/features/admin/settings/general.ts::paymentProviderSaver.validate~1wzn0s8  0 → 1 audited:0nng68d # recoveryChoices is never length 1: a single configured provider resolves unambiguously in existingPaymentProviderState, so the list is empty or holds two or more
 src/features/logistics/run-sheet-settings.ts::refusal~1upmjlm   → "mutated" audited:1q5rx7z # The Liquid engine reads an empty template and the plain text "mutated" without an error, so validateEditableTemplate gives null for both, as the early return does
-src/features/admin/api-listing-body.ts::bodyToUpdateInput.input.wouldBeGroupIds~18r5byx  ?? → || audited:0ezmasl # fields.groupIds is an array or undefined, and arrays are always truthy
+src/features/listings/api-body.ts::bodyToUpdateInput.input.wouldBeGroupIds~18r5byx  ?? → || audited:0ezmasl # fields.groupIds is an array or undefined, and arrays are always truthy
 src/features/holidays/templates.tsx::HolidayEditPanel.html~1nrsidb  ?? → || audited:10weixf # values is a render-values object when present, so it is always truthy
 
 # Paid snapshot collection fallbacks: every present value is an object or array,
@@ -82,7 +82,7 @@ src/features/questions/forms.ts::getQuestionTextForm.options~0127x0a  Ask → ""
 src/features/public/groups.ts::loadCartPackagesBySlugs~1y9lq6a  ?? → || audited:0rfi7oz # completeById holds CartPackage objects or null. Every object is truthy. Both operators give null for null and undefined.
 
 
-# Listing detail group context (features/admin/listings-view.ts).
+# Listing detail group context (features/listings/view.ts).
 
 # Page packages (shared/booking/page-packages.ts): nullish fallbacks on values
 # that are only ever a number-or-undefined with a matching fallback.
@@ -103,13 +103,13 @@ src/features/public/order.ts::bookingUrlFor.chosen.kind~17n3p4g   → "mutated" 
 src/features/public/order.ts::bookingUrlFor.chosen.rawId~1xqr8m1   → "mutated" audited:1jdhljg # the same key always carries its id, so the id half is never missing
 
 # Listing form (listings-form.ts) — a redundant day-price row the parser drops.
-src/features/admin/listings-form.ts::parseDayPricesFromForm~11szepb  1 → 0 audited:17m2e2o # reading day_price_0 as well changes nothing: parseDayPrices keeps only whole day counts of 1 or more
-src/features/admin/listings-edit.ts::handleNewListingGet.templateId~06kqyx5  ?? → || audited:0eba4ku # gate.template?.id is a TemplateId or undefined, and every TemplateId is a non-empty string, so the fallback runs on exactly the same input either way
-src/features/admin/listings-edit.ts::chosenTemplateOrPicker.template~09uwhwd  ?? → || audited:0eba4ku # Array.find returns a template object or undefined, and objects are always truthy
-src/features/admin/listings-edit.ts::resolveErrorTemplateId~1v3vh1c  ?? → || audited:0eba4ku # inferTemplate(...)?.id is a TemplateId or undefined, and every TemplateId is a non-empty string
-src/features/admin/listings-switch.ts::wouldBeStartDates.bookableDays~1cjnzpk ??→||  audited:0k6r30c   # input.bookableDays is a string array or undefined, and an array is always truthy, even when empty
-src/features/admin/listings-switch.ts::wouldBeStartDates.durationDays~17u5l16 ??→||  audited:0k6r30c   # input.durationDays is undefined or a whole number the durationDays field validates to 1 or more, so it is never falsy
-src/features/admin/listings-switch.ts::AssignProbe.constructor~1e9p7fd  the assign probe always rolls back → "" audited:0k6r30c # probeAssignDates catches every AssignProbe by instanceof and returns only its fits, so no caller can read the message
+src/features/listings/form.ts::parseDayPricesFromForm~11szepb  1 → 0 audited:17m2e2o # reading day_price_0 as well changes nothing: parseDayPrices keeps only whole day counts of 1 or more
+src/features/listings/edit.ts::handleNewListingGet.templateId~06kqyx5  ?? → || audited:0eba4ku # gate.template?.id is a TemplateId or undefined, and every TemplateId is a non-empty string, so the fallback runs on exactly the same input either way
+src/features/listings/edit.ts::chosenTemplateOrPicker.template~09uwhwd  ?? → || audited:0eba4ku # Array.find returns a template object or undefined, and objects are always truthy
+src/features/listings/edit.ts::resolveErrorTemplateId~1v3vh1c  ?? → || audited:0eba4ku # inferTemplate(...)?.id is a TemplateId or undefined, and every TemplateId is a non-empty string
+src/features/listings/switch.ts::wouldBeStartDates.bookableDays~1cjnzpk ??→||  audited:0k6r30c   # input.bookableDays is a string array or undefined, and an array is always truthy, even when empty
+src/features/listings/switch.ts::wouldBeStartDates.durationDays~17u5l16 ??→||  audited:0k6r30c   # input.durationDays is undefined or a whole number the durationDays field validates to 1 or more, so it is never falsy
+src/features/listings/switch.ts::AssignProbe.constructor~1e9p7fd  the assign probe always rolls back → "" audited:0k6r30c # probeAssignDates catches every AssignProbe by instanceof and returns only its fits, so no caller can read the message
 src/features/auth.ts::cookieSessionOrFailure~1y4flpo  ?? → || audited:0szx1ok # getAuthenticatedSession gives back an AuthSession object or null, and objects are always truthy
 src/features/auth-body.ts::parseCsrfBody.err~0lmzdfk   → "mutated" audited:0szx1ok # the fallback is only reached when the header is absent, and every value that is not a signed token fails verification the same way
 src/features/auth-body.ts::parseCsrfBody~091hnp4  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
@@ -147,7 +147,7 @@ src/features/admin/booking-warnings.ts::bookingRangeFor.durationDays~0gz2j63  1 
 src/features/api/payment-success.ts::bookedResponse~1llgzg4@1  + → "" audited:1h5c2af # ["tok"].join("+") === ["tok"].join(""): the array holds at most one token (proof above), so the separator never renders
 src/features/api/payment-success.ts::bookedResponse~1llgzg4@2  + → "" audited:1h5c2af # same single-token producer for the redirect URL's encoded token list
 
-src/features/admin/listing-qr.ts::createQrFormValidator.validate.error~1qpwuym  ?? → || audited:0zv8d38 # checkUnlessBlank gives null for a blank price or a non-empty error string. Only null selects the fallback.
+src/features/listings/qr-routes.ts::createQrFormValidator.validate.error~1qpwuym  ?? → || audited:0zv8d38 # checkUnlessBlank gives null for a blank price or a non-empty error string. Only null selects the fallback.
 
 # app routes: the disabled-public-site gate is a short-circuit that saves a
 # lazy module load, not a behavior check — every handler behind it answers the
@@ -201,8 +201,8 @@ src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1aetpe1  1 →
 # null to the 404 response and agree on every object.
 src/features/admin/record-notes.ts::recordNoteFeature.loadRecordOr404~0v35mfs  ?? → || audited:1y0yawd # loadRecord answers Record | null; every Record is an object (truthy), null is not a value a 404-worthy call yields under ?? that || would not also send — both map null to notFoundResponse
 src/features/admin/attendees-csv.ts::formatPrice~1wguj7n  10 → 0 audited:0vatub4 # price_paid reaches the CSV only through String() of the ledger sale projection (a non-negative integer in minor units), a plain decimal string with no 0x/0o prefix, so parseInt with radix 0 reads it as base 10 exactly like radix 10
-src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  ?? → || audited:0eba4ku # template?.id is a TemplateId or undefined, and a template id is never the empty string, so both operators give the same word
-src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:0eba4ku # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary
+src/features/listings/edit.ts::saveListingEdit.view~05pdzdo  ?? → || audited:0eba4ku # template?.id is a TemplateId or undefined, and a template id is never the empty string, so both operators give the same word
+src/features/listings/edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:0eba4ku # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary
 src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || audited:0mhtwwt # storedBookingSource returns "admin", "public" or null. Only null selects the fallback.
 src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:0mhtwwt # A customisable daily listing always offers priced day counts. The required day count field supplies a positive number, so requireValue never throws.
 src/features/invoices/admin-routes.ts::withInvoiceForm.submitted~0wbopww   → "mutated" audited:14qcu0s # The fallback applies only without a body field. Then only the length check uses submitted. The template comes from missingText.
@@ -223,5 +223,5 @@ src/features/api/payment-processing/rejected-subscription.ts::resumeRejectedPlan
 src/features/groups/actions.ts::handleDuplicateGroupPost.onValid~1jdx43y Group slug missing→"" audited:0xv0ndg # freshSlugs returns one slug per member plus one for the group or throws. Index zero exists even for an empty group.
 src/features/groups/actions.ts::handleDuplicateGroupPost.onValid.cloneInputs.input~1pjg0lh Listing slug missing→"" audited:0xv0ndg # Each member takes its index plus one from an array with one more slug than members. No member index falls outside the array.
 src/features/groups/actions.ts::handleDuplicateGroupPost.onValid.idMap~0xdsbxh Listing insert missing→"" audited:0xv0ndg # The batch returns one result per statement or throws. The group insert precedes one insert per member in member order.
-src/features/admin/listings-parents.ts::remapDuplicatedGroupEdges.outgoing.childId~1g52t6n ??→|| audited:12v1t5x # The copy maps source IDs to positive inserted listing IDs. A missing key gives undefined. Both operators keep every mapped ID and use the source ID for an absent key.
+src/features/listings/parents.ts::remapDuplicatedGroupEdges.outgoing.childId~1g52t6n ??→|| audited:12v1t5x # The copy maps source IDs to positive inserted listing IDs. A missing key gives undefined. Both operators keep every mapped ID and use the source ID for an absent key.
 src/features/admin/attendee-create-save.ts::saveAttendeeCreate.attendee~1ez6c7m Attendee create returned no rows→"" audited:0kh1q66 # saveAttendeeCreate returns early on empty bookings and prepareAttendeeWrite rejects empty bookings before finishAttendeeWrite maps bookings one-to-one into attendees, so a successful create always has attendees[0] and requireValue never throws

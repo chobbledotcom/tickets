@@ -5,7 +5,7 @@ import { settings } from "#db/settings.ts";
 import {
   adminDuplicateListingPage,
   adminListingNewPage,
-} from "#templates/admin/listings/form-pages.tsx";
+} from "#features/listings/form-pages.tsx";
 import {
   editPanelHtml,
   registerListingTemplateHooks,

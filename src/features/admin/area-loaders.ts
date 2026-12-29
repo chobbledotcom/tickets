@@ -231,11 +231,11 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   listingQr: area(
-    () => import("#features/admin/listing-qr.ts"),
+    () => import("#features/listings/qr-routes.ts"),
     ["listing-qr", "listings-table", "tickets"],
   ),
   listings: area(
-    () => import("#features/admin/listings.ts"),
+    () => import("#features/listings/admin-routes.ts"),
     [
       "attendees",
       "attributes",

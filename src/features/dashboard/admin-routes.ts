@@ -33,7 +33,6 @@ import {
   attendeeAndListingParts,
   csvResponse,
 } from "#features/admin/actions.ts";
-import { generateListingsCsv } from "#features/admin/listings-csv.ts";
 import { returnPathFromQuery } from "#features/admin-auth/login-return.ts";
 import { adminLoginPage } from "#features/admin-auth/login-templates.tsx";
 import {
@@ -49,6 +48,7 @@ import { contentPage, formPost, withSession } from "#features/auth.ts";
 import { flashForPage } from "#features/flash-for-page.ts";
 import { groupMembersPart } from "#features/groups/filter.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
+import { generateListingsCsv } from "#features/listings/csv.ts";
 import {
   htmlResponse,
   redirect,

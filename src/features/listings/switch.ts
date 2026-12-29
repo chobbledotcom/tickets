@@ -28,12 +28,12 @@ import { getBookableStartDates } from "#shared/dates.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { ASSIGN_UNDATED_FIELD } from "#templates/admin/listings/assign-day-card.tsx";
 import type { ListingFormView } from "#templates/fields/listing.ts";
 import type { ListingWithCount } from "#types";
-import { listingPage } from "./listing-page.ts";
-import { listingEditPanel } from "./listing-page-management-panels.ts";
-import { parseListingUpdateForm } from "./listings-form.ts";
+import { ASSIGN_UNDATED_FIELD } from "./assign-day-card.tsx";
+import { parseListingUpdateForm } from "./form.ts";
+import { listingPage } from "./page.ts";
+import { listingEditPanel } from "./page-management-panels.ts";
 
 /** What the assign card shows: the warning's count, the dates offered, and
  * the date already chosen on a re-render. It also records whether any date

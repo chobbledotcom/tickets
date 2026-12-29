@@ -4,7 +4,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   adminListingQrPage,
   ListingQrPanel,
-} from "#templates/admin/listing-qr.tsx";
+} from "#features/listings/qr-templates.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

@@ -4,7 +4,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getStoredListingWithCount } from "#db/listings/records.ts";
-import { parseListingUpdateForm } from "#features/admin/listings-form.ts";
+import { parseListingUpdateForm } from "#features/listings/form.ts";
 import { t } from "#i18n";
 import { listingFormView } from "#templates/fields/listing.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

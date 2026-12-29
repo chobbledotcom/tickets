@@ -9,7 +9,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { EMPTY_QR_VALUES } from "#features/admin/listing-qr.ts";
+import { EMPTY_QR_VALUES } from "#features/listings/qr-routes.ts";
 import { handleRequest } from "#routes";
 import { addDays } from "#shared/dates.ts";
 import { verifyQrBookToken } from "#shared/qr-token.ts";

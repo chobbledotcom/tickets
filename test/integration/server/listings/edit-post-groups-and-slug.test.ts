@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { renderListingEditError } from "#features/admin/listings-edit-save.ts";
+import { renderListingEditError } from "#features/listings/edit-save.ts";
 import { t } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";

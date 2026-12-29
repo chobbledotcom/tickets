@@ -1,7 +1,14 @@
 import { beforeAll } from "@std/testing/bdd";
 import type { PairBookings } from "#booking/ticket-moves.ts";
 import type { WarningsByAttendee } from "#features/admin/attendee-warnings.ts";
-import { rosterListSetup } from "#features/admin/listings-view.ts";
+import { ListingEditPanel } from "#features/listings/edit-panel.tsx";
+import {
+  ListingOverviewPanel,
+  overviewStatsFromAttendees,
+} from "#features/listings/overview.tsx";
+import { ListingRosterPanel } from "#features/listings/roster.tsx";
+import type { RosterListView } from "#features/listings/types.ts";
+import { rosterListSetup } from "#features/listings/view.ts";
 import { fieldById } from "#fp";
 import type {
   AttendeeFilter,
@@ -10,13 +17,6 @@ import type {
 } from "#shared/attendee-list-controls.ts";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
-import { ListingEditPanel } from "#templates/admin/listings/edit-panel.tsx";
-import {
-  ListingOverviewPanel,
-  overviewStatsFromAttendees,
-} from "#templates/admin/listings/overview.tsx";
-import { ListingRosterPanel } from "#templates/admin/listings/roster.tsx";
-import type { RosterListView } from "#templates/admin/listings/types.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

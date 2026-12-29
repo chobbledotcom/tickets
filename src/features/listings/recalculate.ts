@@ -17,10 +17,10 @@ import {
   createRecalculatePageRenderer,
   recalculateRoute,
 } from "#features/admin/aggregate-recalculation.ts";
+import { withEntityFromParam } from "#features/admin/entity-handlers.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { t } from "#i18n";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
-import { withEntityFromParam } from "./entity-handlers.ts";
 
 /* jscpd:ignore-start -- declarative aggregate recalculate config */
 const renderListingRecalculatePage = createRecalculatePageRenderer(

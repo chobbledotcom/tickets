@@ -1,8 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { ListingEditPanel } from "#templates/admin/listings/edit-panel.tsx";
-import { adminListingNewPage } from "#templates/admin/listings/form-pages.tsx";
+import { ListingEditPanel } from "#features/listings/edit-panel.tsx";
+import { adminListingNewPage } from "#features/listings/form-pages.tsx";
 import {
   editPanelHtml,
   registerListingTemplateHooks,

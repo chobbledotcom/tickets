@@ -5,7 +5,7 @@ import { getStoredListingWithCount } from "#db/listings/records.ts";
 import {
   createListingFromForm,
   updateListingFromForm,
-} from "#features/admin/listings-form.ts";
+} from "#features/listings/form.ts";
 import type { WriteVerdict } from "#shared/rest/record.ts";
 import { listingFormView } from "#templates/fields/listing.ts";
 import {

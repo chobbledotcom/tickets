@@ -5,7 +5,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { emailDayHrefFor } from "#templates/admin/listings/attendees.tsx";
+import { emailDayHrefFor } from "#features/listings/attendees.tsx";
 import { testAttendee } from "#test-utils/factories.ts";
 
 const DAY = "2026-03-02";

@@ -17,6 +17,8 @@ import { adminPattern } from "#shared/admin-surface.ts";
 
 import { listingOrder } from "#db/listings/order.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { listingNoteFeature } from "#features/admin/catalog-notes.ts";
+import { bindNoteRoutes } from "#features/admin/record-notes.ts";
 import { imagePanelRoutes } from "#features/images/item-routes.ts";
 import {
   itemListingForms,
@@ -25,24 +27,22 @@ import {
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { loadSortedListings } from "#shared/sort-listings.ts";
-import { listingNoteFeature } from "./catalog-notes.ts";
-import { listingPage } from "./listing-page.ts";
 import {
   handleAdminListingDuplicateGet,
   handleAdminListingEditPost,
   handleAdminListingIncomePost,
   handleCreateListing,
   handleNewListingGet,
-} from "./listings-edit.ts";
-import { handleAdminListingExport } from "./listings-export.ts";
-import { listingLifecycleRoutes } from "./listings-lifecycle.ts";
-import { handleAdminListingChildren } from "./listings-parents.ts";
+} from "./edit.ts";
+import { handleAdminListingExport } from "./export.ts";
+import { listingLifecycleRoutes } from "./lifecycle.ts";
+import { listingPage } from "./page.ts";
+import { handleAdminListingChildren } from "./parents.ts";
 import {
   handleListingRecalculateGet,
   handleListingRecalculatePost,
-} from "./listings-recalculate.ts";
-import { handleAttachmentDelete } from "./listings-uploads.ts";
-import { bindNoteRoutes } from "./record-notes.ts";
+} from "./recalculate.ts";
+import { handleAttachmentDelete } from "./uploads.ts";
 
 /** Move a listing on the listings page. The move works on the whole order,
  *  so a listing that a filter hides keeps its place beside its neighbours. */

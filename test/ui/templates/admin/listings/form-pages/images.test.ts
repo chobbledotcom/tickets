@@ -1,10 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
-import { runWithStorageConfig } from "#shared/storage.ts";
 import {
   adminDuplicateListingPage,
   adminListingNewPage,
-} from "#templates/admin/listings/form-pages.tsx";
+} from "#features/listings/form-pages.tsx";
+import { runWithStorageConfig } from "#shared/storage.ts";
 import {
   detailHtml,
   editPanelHtml,

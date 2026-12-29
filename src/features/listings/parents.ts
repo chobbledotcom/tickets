@@ -24,6 +24,7 @@ import {
 } from "#db/listings/records.ts";
 import { allIdsQuery } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
+import { listingWithCountHandler } from "#features/admin/listing-entity.ts";
 import { categoryListingLinks } from "#features/categories/db.ts";
 import { resolveWouldBeAddOns } from "#features/modifiers/add-on-reachability.ts";
 import {
@@ -60,10 +61,9 @@ import {
 import { requireValue } from "#shared/required-value.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import { parseIdList, pickListError } from "#shared/validation/params.ts";
-import type { ListingParentsSection } from "#templates/admin/listings/types.ts";
 import type { ListingWithCount } from "#types";
-import { listingWithCountHandler } from "./listing-entity.ts";
-import { listingEditFields } from "./listing-page-data.ts";
+import { listingEditFields } from "./page-data.ts";
+import type { ListingParentsSection } from "./types.ts";
 
 const EMPTY_BOTH = { pointedAtBy: [] as number[], pointsAt: [] as number[] };
 

@@ -13,12 +13,12 @@ import {
 } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import { listingAttributeOptions } from "#features/attributes/db.ts";
 import {
   checkedDurationDays,
   createListingFromForm,
   updateListingFromForm,
-} from "#features/admin/listings-form.ts";
-import { listingAttributeOptions } from "#features/attributes/db.ts";
+} from "#features/listings/form.ts";
 import { t } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { listingRecord } from "#shared/records/listings.ts";
