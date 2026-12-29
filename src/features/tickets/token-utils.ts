@@ -37,7 +37,7 @@ import {
 } from "#types";
 import {
   clearTokenAttempts,
-  isTokenRateLimited,
+  readTokenAttemptState,
   recordTokenFailure,
 } from "./token-attempts.ts";
 
@@ -250,14 +250,15 @@ const runWithTokenAttempts = async (
   const ip = getRequestClientIp();
   // No Retry-After: exposing the lockout duration gives brute-force clients a
   // ready-made backoff schedule.
-  if (await isTokenRateLimited(ip)) {
+  const attempts = await readTokenAttemptState(ip);
+  if (attempts.limited) {
     return publicPageResponse(rateLimitedPage, 429);
   }
 
   const { failedTokens, response } = await lookup();
   if (failedTokens.length > 0) {
     addPendingWork(recordTokenFailure(ip, failedTokens));
-  } else if (response.ok) {
+  } else if (response.ok && attempts.hasAttempts) {
     addPendingWork(clearTokenAttempts(ip));
   }
   return response;

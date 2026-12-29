@@ -29,7 +29,7 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
     const cold = await measureWarmRequest(() => book("concert-ticket"), ticket);
     expect(cold.calls).toBeLessThanOrEqual(6);
     expect(cold.result).not.toContain("Sam Reed");
-    await expectWarmPage("/t/concert-ticket", 5, ...names);
+    await expectWarmPage("/t/concert-ticket", 4, ...names);
 
     const scan = await measureWarmRequest(
       () => book("door-ticket"),
@@ -37,7 +37,7 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
     );
     expect(scan.result.status).toBe(200);
     expectIncludesAll(scan.result.html, ["Sam Reed", ...names]);
-    expect(scan.calls).toBeLessThanOrEqual(6);
+    expect(scan.calls).toBeLessThanOrEqual(5);
   });
 
   it("serves a daily listing ticket page in at most three database calls", async () => {
@@ -126,11 +126,11 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
     );
     expect(svg.result.status).toBe(200);
     expect(svg.result.html).toContain("<svg");
-    expect(svg.calls).toBeLessThanOrEqual(4);
+    expect(svg.calls).toBeLessThanOrEqual(3);
     const path = "/payment/success?tokens=dance-ticket";
     const page = await expectWarmPage(
       path,
-      4,
+      3,
       'href="/t/dance-ticket"',
       "url=https://example.com/after",
     );
