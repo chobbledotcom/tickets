@@ -162,15 +162,13 @@ export type TicketPageTexts = {
   packages: readonly { description: string }[];
 };
 
-const ticketPageTexts = (page: TicketPageTexts): ImageUrlTexts => [
-  ...page.listings.map((entry) => entry.listing.description),
-  ...page.questions.map((question) => question.text),
-  page.groupDescription,
-  page.terms,
-  page.footer,
-  ...page.packages.map((pkg) => pkg.description),
-];
-
 /** Load one ticket page's img#N table inside a shared page batch. */
 export const ticketPageImageUrlsPart = (page: TicketPageTexts) =>
-  pageImageUrls(ticketPageTexts(page));
+  pageImageUrls([
+    ...page.listings.map((entry) => entry.listing.description),
+    ...page.questions.map((question) => question.text),
+    page.groupDescription,
+    page.terms,
+    page.footer,
+    ...page.packages.map((pkg) => pkg.description),
+  ]);

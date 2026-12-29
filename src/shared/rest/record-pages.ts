@@ -355,7 +355,7 @@ const deleteHandlersFor = <Shape extends RecordShape>(
 /** Build the standard HTML routes for one record, keyed by the paths its
  * surface declares. A route is served when its page exists and the config
  * gives it a handler: a list renderer, a create form, a new-page renderer. */
-export function recordPages<
+export const recordPages = <
   Shape extends RecordShape,
   CreateValues,
   EditValues = CreateValues,
@@ -363,7 +363,7 @@ export function recordPages<
 >(
   record: AdminRecord<Shape>,
   config: RecordPagesConfig<Shape, CreateValues, EditValues, Extra>,
-): RouteTable {
+): RouteTable => {
   const listRoute = adminDestination(record.list);
   const singular = config.singular ?? record.activityName;
   const paths = resolvePagePaths(
@@ -480,4 +480,4 @@ export function recordPages<
     listGet,
     newGet,
   });
-}
+};

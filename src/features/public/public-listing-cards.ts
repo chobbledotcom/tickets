@@ -116,7 +116,6 @@ const catalogDetails = (
   });
 
 const finishCatalogPageCards = async (
-  _request: Request,
   requestedDate: string | null,
   rows: readonly ListingWithCount[],
   catalog: CatalogPageResult,
@@ -245,7 +244,6 @@ export async function loadCatalogPageCards(
         );
   if (result === null) return null;
   const cards = await finishCatalogPageCards(
-    request,
     requestedDate,
     result.listings,
     result,

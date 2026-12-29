@@ -21,7 +21,6 @@ import {
 } from "#features/admin/route-tables.ts";
 import { getAdminCategories } from "#features/categories/db.ts";
 import { imagePanelRoutes } from "#features/images/item-routes.ts";
-import { t } from "#i18n";
 import {
   applyDemoOverrides,
   GROUP_DEMO_FIELDS,
@@ -30,8 +29,10 @@ import type { FormParams } from "#shared/form-data.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { normalizeSlug } from "#shared/slug.ts";
-import { parseIdList, pickListError } from "#shared/validation/params.ts";
+import { pickListIdsParam, whenFieldShown } from "#shared/validation/params.ts";
+import { parseResult } from "#shared/validation/parse.ts";
 import { adminGroupDeletePage } from "./delete-page.tsx";
 import { GROUP_FIELDS, type GroupInput } from "./fields.ts";
 import { groupForms } from "./form-fields.ts";
@@ -48,40 +49,26 @@ import { groupRecord, soldHiddenPackageErrorPart } from "./record.ts";
 const sharedGroupFields = formInput(GROUP_FIELDS);
 
 type GroupExtraForm = {
-  readonly categoryIds?: readonly number[];
+  readonly categoryIds: readonly number[] | undefined;
   readonly packageMembers: ReturnType<typeof parsePackageMembers>;
 };
 
-const parseGroupExtraForm = (form: FormParams) => {
+const parseGroupExtraForm = (form: FormParams): Result<GroupExtraForm> => {
   const packageError = validatePackageMemberForm(form);
-  if (packageError !== null) {
-    return { error: packageError, ok: false as const };
-  }
-  const parsed = parseIdList(
-    form,
-    "categoryIds",
-    pickListError("terms.categories"),
+  if (packageError !== null) return errorResult(packageError);
+  const categoryIds = parseResult(
+    whenFieldShown(
+      settingsRead.features.categories,
+      pickListIdsParam("terms.categories"),
+    ),
+    form.getAll("categoryIds"),
   );
-  if (!parsed.ok) return parsed;
-  if (
-    !settingsRead.features.categories &&
-    form.getAll("categoryIds").length > 0
-  ) {
-    return { error: t("fields.validation.unshown_field"), ok: false as const };
-  }
-  return {
-    ok: true as const,
-    value: {
-      ...(settingsRead.features.categories
-        ? { categoryIds: parsed.value }
-        : {}),
-      packageMembers: parsePackageMembers(form),
-    } satisfies GroupExtraForm,
-  };
+  if (!categoryIds.ok) return categoryIds;
+  return okResult({
+    categoryIds: categoryIds.value,
+    packageMembers: parsePackageMembers(form),
+  });
 };
-
-const optionalCategoryIds = (extra: GroupExtraForm) =>
-  extra.categoryIds !== undefined ? { categoryIds: extra.categoryIds } : {};
 
 const extractGroupCreateInput = async (
   values: FormValues<typeof groupForms.create>,
@@ -91,7 +78,7 @@ const extractGroupCreateInput = async (
   const { slug, slugIndex } = await generateUniqueGroupSlug();
   return {
     ...sharedGroupFields(values),
-    ...optionalCategoryIds(extra),
+    categoryIds: extra.categoryIds,
     slug,
     slugIndex,
   };
@@ -108,7 +95,7 @@ const extractGroupEditInput = async (
   const fields = sharedGroupFields(values);
   return {
     ...fields,
-    ...optionalCategoryIds(extra),
+    categoryIds: extra.categoryIds,
     packageMembers: fields.isPackage ? extra.packageMembers : [],
     slug,
     slugIndex: await hmacHash(slug),

@@ -3,7 +3,12 @@
  *  kind or no whole positive id is refused. */
 
 import type { FormParams } from "#shared/form-data.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   type ItemLinkTarget,
@@ -15,19 +20,12 @@ import {
 export const parseItemLinkTargets = (
   form: FormParams,
   field: string,
-): Result<ItemLinkTarget[]> => {
-  const rawValues = form.getAll(field);
-  const targets = rawValues.map((raw) => {
+): Result<ItemLinkTarget[]> =>
+  parseEach((raw: string): Result<ItemLinkTarget> => {
     const parts = raw.split(":");
     const [itemType = "", itemId = ""] = parts;
     const id = parts.length === 2 ? parsePositiveInt(itemId) : null;
     return isItemLinkType(itemType) && id !== null
-      ? itemLinkTargets.of(itemType)(id)
-      : null;
-  });
-  return targets.some((target) => target === null)
-    ? errorResult("Invalid item link target")
-    : okResult(
-        targets.filter((target): target is ItemLinkTarget => target !== null),
-      );
-};
+      ? okResult(itemLinkTargets.of(itemType)(id))
+      : errorResult("Invalid item link target");
+  })(form.getAll(field));

@@ -121,14 +121,7 @@ const extraFieldsSchema = () =>
     ),
   });
 
-/** Check the page controls outside the shared form schema. */
-const parseExtraFields = (form: FormParams) =>
-  parseParams(form, extraFieldsSchema());
-
-type CategoryExtraFields = Extract<
-  ReturnType<typeof parseExtraFields>,
-  { ok: true }
->["value"];
+type CategoryExtraFields = v.InferOutput<ReturnType<typeof extraFieldsSchema>>;
 
 const categoryFieldsInput = formInput(CATEGORY_FIELDS);
 
@@ -375,7 +368,7 @@ const pages = recordPages(categoryRecord, {
     ),
   editForm: categoryForms.edit(),
   form: categoryForms.create(),
-  parseExtraForm: parseExtraFields,
+  parseExtraForm: (form) => parseParams(form, extraFieldsSchema()),
   renderDelete: categoryDeletePage,
   renderEditError: editErrorRenderer(() => categoryPage, "edit", {
     part: editPanel,

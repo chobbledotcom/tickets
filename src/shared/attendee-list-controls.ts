@@ -15,7 +15,11 @@ import {
   filterParams,
   type ParamWriter,
 } from "#shared/filter-href.ts";
-import { isListingFilter, type ListingFilter } from "#shared/listing-filter.ts";
+import {
+  chosenOptionId,
+  isListingFilter,
+  type ListingFilter,
+} from "#shared/listing-filter.ts";
 import {
   type DateString,
   IsoDateSchema,
@@ -104,12 +108,6 @@ const AttendeeListQuerySchema = v.object({
   type: paramOr(v.custom<ListingFilter>(isListingFilter), "all"),
 });
 
-const chosenIdFrom = (
-  options: readonly { id: number }[],
-  id: number | null,
-): number | null =>
-  id !== null && options.some((option) => option.id === id) ? id : null;
-
 export const readAttendeeListState = <Sort extends AttendeeSort | null>(
   setup: AttendeeListSetup<Sort>,
   query: URLSearchParams,
@@ -118,8 +116,8 @@ export const readAttendeeListState = <Sort extends AttendeeSort | null>(
   return {
     checkin: setup.withCheckin ? parsed.filter : "all",
     date: setup.withDates ? parsed.date : null,
-    groupId: chosenIdFrom(setup.groups, parsed.group),
-    listingId: chosenIdFrom(setup.listings, parsed.listing),
+    groupId: chosenOptionId(setup.groups, parsed.group),
+    listingId: chosenOptionId(setup.listings, parsed.listing),
     page: setup.withPaging ? parsed.page : 0,
     sort: parsed.sort ?? setup.defaultSort,
     type: setup.withTypes ? parsed.type : "all",

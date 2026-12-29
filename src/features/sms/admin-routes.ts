@@ -12,13 +12,14 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 
 import * as v from "valibot";
 import { attendeeActivityPart, logActivity } from "#db/activity-log.ts";
-import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { countRows } from "#db/client.ts";
 import { hashPhone, recordContacts } from "#db/contact-preferences.ts";
-import { projectPageRows, readPage } from "#db/fill-together.ts";
-import { listingWithAttendeeRawPart } from "#db/listings/attendees.ts";
+import { projectPageRows, readWhenPresent } from "#db/fill-together.ts";
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
-import { withAttendee } from "#features/attendees/route-helpers.ts";
+import {
+  attendeeForListingPart,
+  withAttendee,
+} from "#features/attendees/route-helpers.ts";
 import { type AuthSession, withAuth } from "#features/auth.ts";
 import {
   htmlResponse,
@@ -124,28 +125,22 @@ const handleSmsGet = (request: Request): Promise<Response> =>
       );
     }
 
-    const { activity, queueCount, raw } = await readPage({
-      activity: attendeeActivityPart(target.value.attendee),
-      queueCount: smsQueueCountPart(),
-      raw: listingWithAttendeeRawPart(
-        target.value.listing,
-        target.value.attendee,
-      ),
-    });
-    const firstRow = raw?.attendeeRows[0];
-    if (raw === null || firstRow === undefined) return notFoundResponse();
-    const attendee = await decryptAttendeeFields(
-      firstRow,
-      await requireRequestPrivateKey(),
+    const loaded = await readWhenPresent(
+      attendeeForListingPart(target.value.listing, target.value.attendee),
+      {
+        activity: attendeeActivityPart(target.value.attendee),
+        queueCount: smsQueueCountPart(),
+      },
     );
+    if (loaded === null) return notFoundResponse();
     return htmlResponse(
       smsPage(session, {
         configured,
         draft: smsDraft(target.value),
         flash,
-        history: smsHistoryOf(activity),
-        queueCount,
-        target: { attendee, listing: raw.listing },
+        history: smsHistoryOf(loaded.activity),
+        queueCount: loaded.queueCount,
+        target: loaded.primary,
       }),
     );
   });

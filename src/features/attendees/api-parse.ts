@@ -184,14 +184,6 @@ const findStatusId = (
     : okResult(status.id);
 };
 
-/** Resolve a status name against preloaded statuses, or fall back when absent. */
-const resolveStatusFromList = <Fallback extends number | null>(
-  name: string | undefined,
-  statuses: readonly { id: number; name: string }[],
-  fallback: () => Fallback,
-): Result<number | Fallback, CreateRefusal> =>
-  name === undefined ? okResult(fallback()) : findStatusId(name, statuses);
-
 /** Resolve a status name against stored statuses. When absent, call `fallback`.
  *  Create takes the public default. Update keeps the stored status. */
 export const resolveStatusId = async <Fallback extends number | null>(
@@ -272,11 +264,10 @@ export const parseCreateBody = (
         listings: allListingsPart(),
         statuses: attendeeStatusesPart(),
       });
-      const statusId = resolveStatusFromList(
-        data.status,
-        statuses,
-        () => publicDefaultStatusOf(statuses).id,
-      );
+      const statusId =
+        data.status === undefined
+          ? okResult(publicDefaultStatusOf(statuses).id)
+          : findStatusId(data.status, statuses);
       if (!statusId.ok) return statusId;
       const externalLink = resolveExternalSource(
         externalLinkRef,

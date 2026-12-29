@@ -74,16 +74,13 @@ export const parseScanBody = (body: Record<string, unknown>): ScanBody => ({
   tokenHash: parseOrNull(v.string(), body.token_hash),
 });
 
-export const queuedDelivery = (
-  body: Record<string, unknown>,
-): QueuedDelivery | Response | undefined => {
-  const {
-    attendeeId,
-    operationId: id,
-    quantity: rawQuantity,
-    token,
-    tokenHash,
-  } = parseScanBody(body);
+export const queuedDelivery = ({
+  attendeeId,
+  operationId: id,
+  quantity: rawQuantity,
+  token,
+  tokenHash,
+}: ScanBody): QueuedDelivery | Response | undefined => {
   const hasRawTarget = token !== null || attendeeId !== null;
   if ((tokenHash !== null && id === null) || (id !== null && hasRawTarget)) {
     return apiErrorResponse("Invalid operation");

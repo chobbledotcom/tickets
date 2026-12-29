@@ -9,7 +9,7 @@ import {
   readPart,
   readWhenPresent,
 } from "#db/fill-together.ts";
-import { getListingWithAttendeeRaw } from "#db/listings/attendees.ts";
+import { listingWithAttendeeRawPart } from "#db/listings/attendees.ts";
 import { requireListingsWithCountsByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
@@ -112,24 +112,33 @@ type ListingAttendeeLoader = (
   attendeeId: number,
 ) => Promise<AttendeeWithListing | null>;
 
+/** Load one attendee's booking line for a listing as a batchable page part. */
+export const attendeeForListingPart = (
+  listingId: number,
+  attendeeId: number,
+): PagePart<AttendeeWithListing | null> =>
+  projectPart(
+    listingWithAttendeeRawPart(listingId, attendeeId),
+    async (raw) => {
+      if (raw === null) return null;
+      const [firstRow] = raw.attendeeRows;
+      if (firstRow === undefined) return null;
+      // The row exists, so its decrypt always answers — the null-tolerant helper
+      // is for the batch reads that can hold no row.
+      const attendee = await decryptAttendeeFields(
+        firstRow,
+        await requireRequestPrivateKey(),
+      );
+      return { attendee, listing: raw.listing };
+    },
+  );
+
 /** Load the attendee's booking line for one listing. An attendee with no
  * booking on the listing reads as null — the route then answers 404. */
-export const loadAttendeeForListing: ListingAttendeeLoader = async (
+export const loadAttendeeForListing: ListingAttendeeLoader = (
   listingId,
   attendeeId,
-) => {
-  const result = await getListingWithAttendeeRaw(listingId, attendeeId);
-  if (result === null) return null;
-  const [firstRow] = result.attendeeRows;
-  if (firstRow === undefined) return null;
-  // The row exists, so its decrypt always answers — the null-tolerant helper
-  // is for the batch reads that can hold no row.
-  const attendee = await decryptAttendeeFields(
-    firstRow,
-    await requireRequestPrivateKey(),
-  );
-  return { attendee, listing: result.listing };
-};
+) => readPart(attendeeForListingPart(listingId, attendeeId));
 
 /** Load the person's whole booking on one listing. Several lines can share
  * the pair: two parents, two dates. A check-in moves the whole booking, so

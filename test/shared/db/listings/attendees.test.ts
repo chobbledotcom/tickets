@@ -11,10 +11,10 @@ import {
   dailyAttendeeDatesPart,
   dailyAttendeesPart,
   getAttendeesByListingIds,
-  getListingWithAttendeeRaw,
   getListingWithAttendeesRaw,
   getRosterAttendeesByListingIds,
   listingAttendeeIdsQuery,
+  listingWithAttendeeRawPart,
 } from "#db/listings/attendees.ts";
 import { sql } from "#db/sql.ts";
 import { brunoOnTwoListings } from "#test-utils/attendees/helpers.ts";
@@ -28,6 +28,9 @@ import {
 import { postListingSale } from "#test-utils/ledger.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 import { createServicingEvent } from "#test-utils/servicing.ts";
+
+const getListingWithAttendeeRaw = (listingId: number, attendeeId: number) =>
+  readTestPart(listingWithAttendeeRawPart(listingId, attendeeId));
 
 /** Book one attendee on 4 July and hand back the created row. */
 const bookedAttendee = async (

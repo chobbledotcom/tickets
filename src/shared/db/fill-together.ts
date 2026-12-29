@@ -226,13 +226,10 @@ export const readWhenPresent = async <
   accept?: (value: Primary) => boolean,
 ): Promise<({ readonly primary: Primary } & PageValues<Parts>) | null> => {
   const secondaries = combinePageParts(parts);
-  const pending = mapNotNullish((part: PagePart<unknown>) => part.alongside)([
-    primary,
-    secondaries,
-  ]);
   await Promise.all([
     fillWithPrimaryPolicy([...primary.reads, ...secondaries.reads]),
-    ...(pending.length ? [Promise.all(pending)] : []),
+    primary.alongside,
+    secondaries.alongside,
   ]);
   const found = await primary.rows();
   if (found === null || (accept !== undefined && !accept(found))) return null;

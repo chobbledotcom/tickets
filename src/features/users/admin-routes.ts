@@ -165,6 +165,15 @@ const withDriverAgents = <Users, Assignments, Result>(
     ({ agents, assignments, users }) => project(users, agents, assignments),
   );
 
+const withAgentNames = (
+  user: DisplayUser,
+  names: ReadonlyMap<number, string>,
+  ids: readonly number[],
+): DisplayUser =>
+  user.adminLevel !== "agent"
+    ? user
+    : { ...user, agentNames: ids.map((id) => requiredMapValue(names, id)) };
+
 /** Only drivers need assignment names. The Agents tab reuses both reads. */
 const allDisplayUsersPart = () =>
   withDriverAgents(
@@ -175,18 +184,11 @@ const allDisplayUsersPart = () =>
       const users = await Promise.all(rows.map(toDisplayUser));
       if (!settingsRead.features.logistics) return users;
       const names = fieldById("name")(agents);
-      return users.map((user) => {
-        if (user.adminLevel !== "agent") return user;
-        const ids = assignments.get(user.id) ?? [];
-        return {
-          ...user,
-          agentNames: ids.map((id) => requiredMapValue(names, id)),
-        };
-      });
+      return users.map((user) =>
+        withAgentNames(user, names, assignments.get(user.id) ?? []),
+      );
     },
   );
-
-const loadDisplayUsers = () => readPart(allDisplayUsersPart());
 
 /** Render users page with an error message and return an HTML response */
 const usersErrorResponse = async (
@@ -195,7 +197,7 @@ const usersErrorResponse = async (
   status: number,
 ): Promise<Response> =>
   htmlResponse(
-    adminUsersPage(await loadDisplayUsers(), session, {
+    adminUsersPage(await readPart(allDisplayUsersPart()), session, {
       error,
       inviteLink: "",
     }),
@@ -220,16 +222,9 @@ const displayUserPart = (id: number) =>
     async (user, agents, assignments) => {
       if (!user) return null;
       const display = await toDisplayUser(user);
-      if (display.adminLevel !== "agent" || !settingsRead.features.logistics) {
-        return display;
-      }
-      const names = fieldById("name")(agents);
-      return {
-        ...display,
-        agentNames: assignments.map((agentId) =>
-          requiredMapValue(names, agentId),
-        ),
-      };
+      return settingsRead.features.logistics
+        ? withAgentNames(display, fieldById("name")(agents), assignments)
+        : display;
     },
   );
 

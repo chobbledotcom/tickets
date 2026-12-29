@@ -322,14 +322,3 @@ export const listingWithAttendeeRawPart = (
     ({ attendeeRows, listing }): ListingWithAttendeeRaw | null =>
       listing ? { attendeeRows, listing } : null,
   );
-
-/** Read one listing and the attendee's booking rows on it in one round-trip.
- * The attendee half is every line for THIS listing. A person booked on
- * several listings has lines per listing. The listing-scoped routes act on
- * the ones the address names, never on whichever line a scan reaches first.
- * A person with no booking on the listing reads as no rows. */
-export const getListingWithAttendeeRaw = (
-  listingId: number,
-  attendeeId: number,
-): Promise<ListingWithAttendeeRaw | null> =>
-  readPart(listingWithAttendeeRawPart(listingId, attendeeId));

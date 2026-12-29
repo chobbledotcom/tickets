@@ -18,6 +18,7 @@ import {
   pageIds,
   pageRows,
   primaryPageRows,
+  projectPageRows,
   projectPart,
 } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
@@ -243,18 +244,18 @@ const openGroupImage = async (row: SealedItemImages & { id: number }) =>
 /** Read only the first picture of each group, in the operator's image order. */
 export const groupCardImagesPart = (
   ids: readonly number[],
-): PagePart<Map<number, ItemImageColumns>> => {
-  const query = from(tables.groups)
-    .where((group) => among(group.id, ids))
-    .select((group) => ({
-      id: group.id,
-      ...itemImageValues("group", group.id),
-    }));
-  return projectPart(
-    pageRows(ids.length === 0 ? null : query),
+): PagePart<Map<number, ItemImageColumns>> =>
+  projectPageRows(
+    queryWhenIds(ids, () =>
+      from(tables.groups)
+        .where((group) => among(group.id, ids))
+        .select((group) => ({
+          id: group.id,
+          ...itemImageValues("group", group.id),
+        })),
+    ),
     async (rows) => new Map(await mapParallel(openGroupImage)(rows)),
   );
-};
 
 /** The columns of one link between an image and a record. */
 const imageUseColumns = columnsNamed([

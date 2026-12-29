@@ -92,6 +92,13 @@ export const typeFilterOptions = (
   }));
 };
 
+/** Keep `id` only when it matches one of the offered options. */
+export const chosenOptionId = (
+  options: readonly { id: number }[],
+  id: number | null,
+): number | null =>
+  id !== null && options.some((option) => option.id === id) ? id : null;
+
 const GroupFilterQuerySchema = v.object({
   group: paramOr(PositiveIntSchema, null),
 });
@@ -101,10 +108,11 @@ const GroupFilterQuerySchema = v.object({
 export const groupIdFromRequest = (
   request: Request,
   groups: readonly NamedRecord[],
-): number | null => {
-  const id = readSearchParams(request, GroupFilterQuerySchema).group;
-  return id !== null && groups.some((group) => group.id === id) ? id : null;
-};
+): number | null =>
+  chosenOptionId(
+    groups,
+    readSearchParams(request, GroupFilterQuerySchema).group,
+  );
 
 /** The options of the group filter bar: "All groups" plus each stored group. */
 export const groupFilterOptions = (

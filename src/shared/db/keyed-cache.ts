@@ -105,16 +105,10 @@ const keyedRows = <T>(
     part: PagePart<Value>,
     gen: number,
     save: (value: Value) => Value,
-  ): PagePart<Value> => {
-    const raw = withNeedsPrimary(part, primaryRefill.needsPrimary);
-    return {
-      ...raw,
-      rows: async () => {
-        const value = await raw.rows();
-        return gen === generation.current() ? save(value) : value;
-      },
-    };
-  };
+  ): PagePart<Value> =>
+    projectPart(withNeedsPrimary(part, primaryRefill.needsPrimary), (value) =>
+      gen === generation.current() ? save(value) : value,
+    );
 
   const rawAllPart = (gen: number): PagePart<T[]> =>
     refillPart(config.allPart(), gen, (ordered) => {

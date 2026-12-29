@@ -47,6 +47,7 @@ import {
   parseScanBody,
   type QueuedDelivery,
   queuedDelivery,
+  type ScanBody,
 } from "./delivery.ts";
 import {
   type AdmissionWrite,
@@ -324,11 +325,7 @@ type ScanPersonRef =
   | { kind: "token"; token: string }
   | { kind: "token_hash"; tokenHash: string };
 
-const personRef = (parsed: {
-  attendeeId: number | null;
-  token: string | null;
-  tokenHash: string | null;
-}): ScanPersonRef | null => {
+const personRef = (parsed: ScanBody): ScanPersonRef | null => {
   if (parsed.token !== null) return { kind: "token", token: parsed.token };
   if (parsed.tokenHash !== null) {
     return { kind: "token_hash", tokenHash: parsed.tokenHash };
@@ -369,7 +366,7 @@ export const processScan = async (
   if (parsed.quantity !== undefined && !isAdmitCount(parsed.quantity)) {
     return apiErrorResponse("Invalid quantity");
   }
-  const delivery = queuedDelivery(body);
+  const delivery = queuedDelivery(parsed);
   if (delivery instanceof Response) return delivery;
   const ref = personRef(parsed);
   if (!ref) return apiErrorResponse("Missing token");

@@ -49,9 +49,6 @@ import {
   adminSiteOrderPage,
 } from "./templates.tsx";
 
-/** Count active, visible listings — every one appears on the order page. */
-const countOrderListings = (): Promise<number> => countPublicListings();
-
 type PageRenderer = (
   session: AuthSession,
   error?: string,
@@ -284,7 +281,7 @@ const sitePageRoutes = Object.fromEntries([
  * show, then renders the toggle + intro-text forms. */
 const handleSiteOrderGet = authPageAt("siteOrder")(
   async (session, _request, flash) => {
-    const listingCount = await countOrderListings();
+    const listingCount = await countPublicListings();
     return adminSiteOrderPage(
       session,
       settings.orderIntroText,

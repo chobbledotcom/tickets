@@ -20,7 +20,7 @@ import type { Attendee } from "#types";
 /** The source a create body names, and the attendee's id there. */
 export type ApiExternalLink = { externalId: string; source: ExternalSource };
 
-export type ExternalLinkRef = {
+type ExternalLinkRef = {
   readonly externalId: string;
   readonly sourceId: number;
 };
