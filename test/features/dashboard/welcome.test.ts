@@ -5,9 +5,13 @@ import { execute, queryOne } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
+import { adminPattern } from "#shared/admin-surface.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
-import { WELCOME_STEPS } from "#templates/admin/welcome-banner.tsx";
+import {
+  WELCOME_STEPS,
+  type WelcomeStep,
+} from "#templates/admin/welcome-banner.tsx";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -48,6 +52,12 @@ const forgetWelcomeKey = async (): Promise<void> => {
   );
 };
 
+const stepHref = (step: WelcomeStep): string =>
+  "destination" in step ? adminPattern(step.destination) : step.href;
+
+const isStepGated = (step: WelcomeStep): boolean =>
+  "href" in step && (step.needsSite === true || step.needsDomains === true);
+
 /** The banner's own HTML, cut out of the page. */
 const bannerHtml = (html: string): string =>
   html.slice(
@@ -80,8 +90,9 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     ]);
     // Links gated on the site feature or domain config render as plain text
     // until enabled; the route test below covers them once switched on.
-    for (const { href, needsDomains, needsSite } of WELCOME_STEPS) {
-      if (needsSite || needsDomains) continue;
+    for (const step of WELCOME_STEPS) {
+      if (isStepGated(step)) continue;
+      const href = stepHref(step);
       assertStringIncludes(banner, `href="${href}"`, href);
     }
     expectIncludesAll(banner, ["Got it", 'action="/admin/welcome/dismiss"']);
@@ -187,7 +198,8 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
       BUNNY_SCRIPT_ID: "script-id",
     });
     await enablePublicSite();
-    for (const { href } of WELCOME_STEPS) {
+    for (const step of WELCOME_STEPS) {
+      const href = stepHref(step);
       const response = await adminGet(href);
       expect(response.status, href).toBe(200);
     }
