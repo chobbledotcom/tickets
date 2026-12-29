@@ -8,12 +8,12 @@ import { t } from "#i18n";
 import { acceptsSender, isEmailProvider } from "#shared/email/providers.ts";
 import { getEmailConfig, sendTestEmail } from "#shared/email.ts";
 import { processSecretField } from "#shared/forms/secret.ts";
-import { ok } from "#shared/response.ts";
-import { settingsPagePath } from "#shared/settings/pages.ts";
 import { parseEmail } from "#shared/validation/email.ts";
-import { settingsHandler, settingsPageRoute } from "./helpers.ts";
-
-const EMAILS_PATH = settingsPagePath("emails");
+import {
+  settingsEndpointOk,
+  settingsHandler,
+  settingsPageRoute,
+} from "./helpers.ts";
 
 /** Handle POST /admin/settings/email - owner only */
 type EmailFormData = {
@@ -76,10 +76,9 @@ export const handleEmailTestPost = settingsPageRoute("emails")(
     }
     const delivery = await sendTestEmail(config, businessEmail);
     if (delivery.delivered) {
-      return ok(
-        EMAILS_PATH,
+      return settingsEndpointOk(
+        "emailTest",
         t("success.test_email_sent", { status: delivery.status }),
-        { formId: "settings-email-test" },
       );
     }
     if (delivery.status === undefined) {

@@ -20,8 +20,7 @@ import { settingsPagePath } from "#shared/settings/pages.ts";
 import {
   type ErrorPageFn,
   formTask,
-  settingsPageOk,
-  settingsPageResultOk,
+  settingsEndpointOk,
   settingsPageRoute,
   withSettingsFields,
 } from "./helpers.ts";
@@ -102,10 +101,9 @@ export const handleCustomDomainPost = settingsPageRoute("domains")(
         if (raw === "") {
           await settings.update.customDomain("");
           await logActivity("Custom domain cleared");
-          return settingsPageOk(
-            "domains",
+          return settingsEndpointOk(
+            "customDomain",
             t("success.custom_domain_cleared"),
-            "settings-custom-domain",
           );
         }
         await settings.update.customDomain(raw);
@@ -116,10 +114,9 @@ export const handleCustomDomainPost = settingsPageRoute("domains")(
         if (result.ok) {
           await settings.update.customDomainLastValidated();
           await logActivity(`Custom domain validated: ${raw}`);
-          return settingsPageOk(
-            "domains",
+          return settingsEndpointOk(
+            "customDomain",
             t("success.custom_domain_saved_validated"),
-            "settings-custom-domain",
           );
         }
 
@@ -161,10 +158,9 @@ export const handleCustomDomainValidatePost = settingsPageRoute("domains")(
       async () => {
         await settings.update.customDomainLastValidated();
         await logActivity(`Custom domain validated: ${customDomain}`);
-        return settingsPageOk(
-          "domains",
+        return settingsEndpointOk(
+          "customDomainValidate",
           t("success.custom_domain_validated"),
-          "settings-custom-domain-validate",
         );
       },
     );
@@ -214,10 +210,9 @@ export const handleHostSubdomainPost = settingsPageRoute("domains")(
           FORM_ID_HOST_SUBDOMAIN,
         );
       }
-      return settingsPageResultOk(
-        "domains",
+      return settingsEndpointOk(
+        "hostSubdomain",
         t("settings.subdomain.flash.available", { domain: check.fullDomain }),
-        FORM_ID_HOST_SUBDOMAIN,
         `${raw}\n${check.fullDomain}`,
       );
     }
@@ -231,12 +226,11 @@ export const handleHostSubdomainPost = settingsPageRoute("domains")(
       async (ok_) => {
         await settings.update.bunnySubdomain(ok_.fullDomain);
         await logActivity(`Host subdomain set to ${ok_.fullDomain}`);
-        return settingsPageOk(
-          "domains",
+        return settingsEndpointOk(
+          "hostSubdomain",
           t("settings.subdomain.flash.registered", {
             domain: ok_.fullDomain,
           }),
-          FORM_ID_HOST_SUBDOMAIN,
         );
       },
     );

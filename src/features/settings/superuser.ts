@@ -21,7 +21,7 @@ import {
 } from "#shared/superuser.ts";
 import {
   type ErrorPageFn,
-  settingsPageOk,
+  settingsEndpointOk,
   settingsPageRoute,
 } from "./helpers.ts";
 
@@ -71,11 +71,7 @@ export const handleSuperuserPost = settingsPageRoute("account")(
     if (choice === "self-managed") {
       await settings.update.superuserChoice("self-managed");
       await logActivity("Superuser recovery declined");
-      return settingsPageOk(
-        "account",
-        t("success.superuser_declined"),
-        "settings-superuser",
-      );
+      return settingsEndpointOk("superuser", t("success.superuser_declined"));
     }
 
     // Confirm email config
@@ -114,10 +110,6 @@ export const handleSuperuserPost = settingsPageRoute("account")(
 
     await settings.update.superuserChoice("enabled");
     await logActivity(`Superuser '${superuser.username}' enabled`);
-    return settingsPageOk(
-      "account",
-      t("success.superuser_enabled"),
-      "settings-superuser",
-    );
+    return settingsEndpointOk("superuser", t("success.superuser_enabled"));
   },
 );
