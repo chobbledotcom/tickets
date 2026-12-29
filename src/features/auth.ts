@@ -85,10 +85,6 @@ export const DELIVERY_FORM: AuthPolicy<"form"> = {
   body: "form",
   roles: DELIVERY_ADMIN_LEVELS,
 };
-export const OWNER_MULTIPART: AuthPolicy<"multipart"> = {
-  body: "multipart",
-  role: "owner",
-};
 /* jscpd:ignore-end */
 export const ADMIN_API: AuthPolicy<"json"> = {
   allowApiKey: true,
@@ -199,13 +195,14 @@ export type Guard<TArgs extends unknown[]> = (
 /** Session guard: require auth and call handler with session. */
 export type SessionGuard<TSession> = Guard<[TSession]>;
 
-/** Turn a form auth policy into a route gate that yields its session and form. */
+/** Turn a form or multipart auth policy into a route gate that yields its
+ *  session and parsed body. */
 export const formGuard =
-  (
-    policy: AuthPolicy<"form">,
-  ): Guard<[session: AuthSession, form: FormParams]> =>
+  <T extends "form" | "multipart">(
+    policy: AuthPolicy<T>,
+  ): Guard<[session: AuthSession, body: ParsedBody<T>]> =>
   (request, handler) =>
-    withAuth(request, policy, (session, form) => handler(session, form));
+    withAuth(request, policy, (session, body) => handler(session, body));
 
 /** Factory for authenticated GET routes whose builder returns a Response. */
 export const authResponsePage =
