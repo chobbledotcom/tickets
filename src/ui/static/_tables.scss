@@ -25,6 +25,11 @@ table {
   width: fit-content;
 }
 
+[data-preview-original-name],
+[data-preview-new-name] {
+  white-space: pre;
+}
+
 table td,
 table th,
 table tr {

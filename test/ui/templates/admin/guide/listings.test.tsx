@@ -13,4 +13,10 @@ describe("listings guide schema", () => {
       `The largest size is ${formatBytes(MAX_ATTACHMENT_SIZE)}.`,
     );
   });
+
+  it("explains how to copy a group", () => {
+    const html = String(renderGuideSections(listingsSections()));
+    assertStringIncludes(html, "How do I copy a group?");
+    assertStringIncludes(html, "Duplicate Group");
+  });
 });
