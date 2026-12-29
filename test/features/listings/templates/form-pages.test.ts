@@ -9,7 +9,7 @@ import {
 import {
   editPanelHtml,
   registerListingTemplateHooks,
-} from "#test/ui/templates/admin/listings/helpers.ts";
+} from "#test/features/listings/templates/helpers.ts";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { testGroup, testListingWithCount } from "#test-utils/factories.ts";

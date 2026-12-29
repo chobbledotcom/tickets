@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   detailHtml,
   registerListingTemplateHooks,
-} from "#test/ui/templates/admin/listings/helpers.ts";
+} from "#test/features/listings/templates/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
 

@@ -7,7 +7,7 @@ import {
   editPanelHtml,
   registerListingTemplateHooks,
   withBuilder,
-} from "#test/ui/templates/admin/listings/helpers.ts";
+} from "#test/features/listings/templates/helpers.ts";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";

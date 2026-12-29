@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   registerListingTemplateHooks,
   renderListingDetail,
-} from "#test/ui/templates/admin/listings/helpers.ts";
+} from "#test/features/listings/templates/helpers.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";

@@ -46,7 +46,7 @@ import {
   saveListingEdit,
   tryCreateListing,
   updateListing,
-} from "./listings-form/helpers.ts";
+} from "./form/helpers.ts";
 
 describeWithEnv("listings form", { db: true }, () => {
   describe("create", () => {

@@ -54,7 +54,7 @@ import {
   pageAt,
   rejectedCreate,
   storedImage,
-} from "./listings-edit/fixtures.ts";
+} from "./edit/fixtures.ts";
 
 const listingForm = (name: string, adminLevel: AdminLevel = "owner") =>
   buildCreateListingForm(

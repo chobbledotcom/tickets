@@ -6,7 +6,7 @@ import {
 } from "#features/listings/attendees.tsx";
 import { getListingForm } from "#features/listings/fields.ts";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
-import { registerListingTemplateHooks } from "#test/ui/templates/admin/listings/helpers.ts";
+import { registerListingTemplateHooks } from "#test/features/listings/templates/helpers.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
 
 describe("isIncompletePayment", () => {
