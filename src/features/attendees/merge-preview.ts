@@ -12,8 +12,7 @@ import {
   projectPart,
 } from "#db/fill-together.ts";
 import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
-import { assignedQuestionsPart } from "#db/questions/queries.ts";
-import { mapNotNullish, unique } from "#fp";
+import { mapNotNullish } from "#fp";
 import { pickContactInfo } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
@@ -65,19 +64,6 @@ const mergeDiffInput = (
   targetPii: pickContactInfo(target),
 });
 
-const mergeAssignedQuestions = (
-  targetBookings: ListingAttendeeRow[],
-  sourceBookings: ListingAttendeeRow[],
-) => {
-  const ids = unique(
-    [...targetBookings, ...sourceBookings].map((row) => row.listing_id),
-  );
-  return projectPart(
-    assignedQuestionsPart(ids),
-    (assigned) => assigned.questions,
-  );
-};
-
 export const buildMergeDiffFor = (
   target: Attendee,
   source: MergeSourceLookup,
@@ -91,7 +77,6 @@ export const buildMergeDiffFor = (
 ): Promise<AttendeeMergeDiff> =>
   buildAttendeeMergeDiff(
     mergeDiffInput(target, source, targetBookings, sourceBookings),
-    mergeAssignedQuestions(targetBookings, sourceBookings),
   );
 
 /**
@@ -233,10 +218,7 @@ const mergePreview = async (
   const panelSource = { ...source, ticket_token: source.ticket_token };
   const targetBookings = existing.map(({ booking }) => booking);
   const input = mergeDiffInput(target, source, targetBookings, sourceBookings);
-  const diffParts = mergeDiffParts(
-    input,
-    mergeAssignedQuestions(targetBookings, sourceBookings),
-  );
+  const diffParts = mergeDiffParts(input);
   const paymentMove = await loadPaymentMoveSnapshot(
     [target.id, source.id],
     Object.values(diffParts).flatMap((part) => part.reads),
@@ -245,19 +227,11 @@ const mergePreview = async (
   if (admission.kind === "blocked") {
     return AttendeeMergePanel(target, panelSource, token, admission.reason);
   }
-  const [bookingItems, questions, sourceAnswers, targetAnswers] =
-    await Promise.all([
-      diffParts.bookingItems.rows(),
-      diffParts.questions.rows(),
-      diffParts.sourceAnswers.rows(),
-      diffParts.targetAnswers.rows(),
-    ]);
-  const diff = mergeDiffFromParts(input, {
-    bookingItems,
-    questions,
-    sourceAnswers,
-    targetAnswers,
-  });
+  const [bookingItems, choiceRows] = await Promise.all([
+    diffParts.bookingItems.rows(),
+    diffParts.choices.rows(),
+  ]);
+  const diff = mergeDiffFromParts(input, { bookingItems, choices: choiceRows });
   const saved = getSavedFormData();
   const choices =
     saved?.get("mergeVersion") === diff.version

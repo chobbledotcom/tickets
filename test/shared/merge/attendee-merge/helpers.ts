@@ -5,8 +5,7 @@ import {
 } from "#accounting/accounts.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { mergeBookingsPart } from "#db/attendees/queries.ts";
-import { knownPart, readPart } from "#db/fill-together.ts";
-import type { QuestionWithAnswers } from "#db/question-types.ts";
+import { readPart } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
 import {
   applyAttendeeMerge,
@@ -58,15 +57,6 @@ export const createQuestionWithAnswers = <
     text: questionText,
   });
 
-/** A created question paired with its answer rows. */
-type QuestionSetup = Awaited<ReturnType<typeof createQuestionWithAnswers>>;
-
-/** Wrap a created question + answers as the questions list a diff expects. */
-export const oneQuestion = (
-  question: QuestionSetup["question"],
-  answers: QuestionSetup["answers"],
-): QuestionWithAnswers[] => [{ ...question, answers }];
-
 /** Save a single choice answer for an attendee. */
 export const saveChoice = (attendeeId: number, answerId: number) =>
   saveAttendeeAnswers(new Map([[attendeeId, [answerId]]]));
@@ -108,19 +98,15 @@ export const buildMergeDiff = async (args: {
   target: TestAttendee;
   sourcePii?: ContactInfo;
   targetPii?: ContactInfo;
-  questions?: QuestionWithAnswers[];
 }): Promise<AttendeeMergeDiff> =>
-  buildAttendeeMergeDiff(
-    {
-      sourceBookings: await getBookings(args.source.id),
-      sourceId: args.source.id,
-      sourcePii: args.sourcePii ?? pii("Bob", "bob@test.com"),
-      targetBookings: await getBookings(args.target.id),
-      targetId: args.target.id,
-      targetPii: args.targetPii ?? pii("Alice", "alice@test.com"),
-    },
-    knownPart(args.questions ?? []),
-  );
+  buildAttendeeMergeDiff({
+    sourceBookings: await getBookings(args.source.id),
+    sourceId: args.source.id,
+    sourcePii: args.sourcePii ?? pii("Bob", "bob@test.com"),
+    targetBookings: await getBookings(args.target.id),
+    targetId: args.target.id,
+    targetPii: args.targetPii ?? pii("Alice", "alice@test.com"),
+  });
 
 /** Apply a merge with a test private key, so each test only supplies the
  *  parts it actually varies. The target's PII write belongs to the feature
@@ -168,7 +154,6 @@ export const runMerge = async (args: {
   target: TestAttendee;
   sourcePii?: ContactInfo;
   targetPii?: ContactInfo;
-  questions?: QuestionWithAnswers[];
   decide?: (diff: AttendeeMergeDiff) => DecisionParts;
 }) => {
   const sourcePii = args.sourcePii ?? pii("Bob", "bob@test.com");
@@ -178,7 +163,6 @@ export const runMerge = async (args: {
     sourcePii,
     target: args.target,
     targetPii,
-    ...(args.questions ? { questions: args.questions } : {}),
   });
   const result = await applyMerge({
     decision: {

@@ -21,7 +21,6 @@ import {
   resultRows,
   type TxScope,
 } from "#db/client.ts";
-import { knownPart } from "#db/fill-together.ts";
 import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
 import { from } from "#db/select/query.ts";
 import {
@@ -236,17 +235,14 @@ const merge = async (
   input: RecordScenario,
   keys: Keys,
 ): Promise<MergeStage> => {
-  const diff = await buildAttendeeMergeDiff(
-    {
-      sourceBookings: (await loadExistingLines(1)).map((line) => line.booking),
-      sourceId: 1,
-      sourcePii: pii,
-      targetBookings: (await loadExistingLines(2)).map((line) => line.booking),
-      targetId: 2,
-      targetPii: pii,
-    },
-    knownPart([]),
-  );
+  const diff = await buildAttendeeMergeDiff({
+    sourceBookings: (await loadExistingLines(1)).map((line) => line.booking),
+    sourceId: 1,
+    sourcePii: pii,
+    targetBookings: (await loadExistingLines(2)).map((line) => line.booking),
+    targetId: 2,
+    targetPii: pii,
+  });
   const takeSource =
     input.operation === "merge-take-source" ||
     input.operation === "merge-drop-target";

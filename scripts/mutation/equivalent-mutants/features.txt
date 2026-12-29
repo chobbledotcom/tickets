@@ -239,9 +239,6 @@ src/features/listings/edge-copy.ts::copyGroupChildSetsTx.warning~147llcm  ?? →
 src/features/built-sites/renewal-helpers.ts::formatDeadlineLabel~0giqb8e  < → <= audited:01tjom7 # diffMs here is always <= -43_200_000 or >= 43_200_000 (see block comment above); < and <= agree everywhere in that range
 src/features/built-sites/renewal-helpers.ts::formatDeadlineLabel~0giqb8e  0 → 1 audited:01tjom7 # same reachability guarantee; diffMs is never in [0, 1)
 src/features/built-sites/renewal-helpers.ts::formatDeadlineLabel~0giqb8e  0 → -1 audited:01tjom7 # same reachability guarantee; diffMs is never in [-1, 0)
-src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.ta~09unqn1  ?? → || audited:1gf9kdn # Map<number,object>.get returns undefined or a truthy object — ?? and || agree for both
-src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.sa~1ys4u6l  ?? → || audited:1gf9kdn # same as :245 — Map<number,object>.get returns undefined or a truthy object
-src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.questionText~0mw46ge  ?? → || audited:1gf9kdn # questionTextMap.get returns undefined or a truthy validated question string
 src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.sourceAnswerId~1uekb3w  ?? → || audited:1gf9kdn # sa?.answerId is undefined or a positive id, never 0
 src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.sourceAnswerText~1vp707e  ?? → || audited:1gf9kdn # sa?.answerText is undefined or a non-empty validated answer string
 src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.targetAnswerId~0z8l3en  ?? → || audited:1gf9kdn # ta?.answerId is undefined or a positive id, never 0
