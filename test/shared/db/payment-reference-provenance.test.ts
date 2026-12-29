@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { test } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
-import { getRefundAllSummary } from "#db/refund-all-candidates.ts";
 import { sql } from "#db/sql.ts";
+import { getRefundAllSummary } from "#features/refunds/bulk-candidates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookLegacyPaidAttendee,

@@ -45,15 +45,6 @@ import { refundEvidenceActionAllowed } from "#payment/refund-authority-lifecycle
 import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isContactChannel } from "#shared/contact-channel.ts";
-import {
-  getPrivacyOrphansForm,
-  getPrivacyRefundCaseForm,
-  PURGE_ACTION,
-} from "#shared/forms/privacy.ts";
-import {
-  getPrivacyEraseForm,
-  PRIVACY_ERASE_FORM_ID,
-} from "#shared/forms/privacy-erase.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import {
@@ -68,6 +59,12 @@ import {
 } from "#shared/provider-refunds.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
+import { getPrivacyEraseForm, PRIVACY_ERASE_FORM_ID } from "./erase-form.ts";
+import {
+  getPrivacyOrphansForm,
+  getPrivacyRefundCaseForm,
+  PURGE_ACTION,
+} from "./forms.ts";
 import { adminProviderRefundCasePage } from "./provider-refund-cases.tsx";
 import { adminPrivacyPage } from "./templates.tsx";
 

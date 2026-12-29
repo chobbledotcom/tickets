@@ -2,9 +2,9 @@
  * Shared helpers for the renewal feature used by admin templates and routes.
  */
 
-import type { BuiltSite } from "#features/built-sites/types.ts";
 import { nowMs } from "#shared/now.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
+import type { BuiltSite } from "./types.ts";
 
 /** Is a built site provisioned for renewals? (has a renewal token index) */
 export const isProvisioned = (site: BuiltSite): boolean =>

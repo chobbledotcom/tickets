@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
+import { getListingForm } from "#features/listings/fields.ts";
 import { initClosesAtAutofill } from "#src/ui/client/admin/closes-at-autofill.ts";
-import { getListingForm } from "#templates/fields/listing.ts";
 import {
   createDomInstaller,
   fireEvent,

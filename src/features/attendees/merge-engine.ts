@@ -28,20 +28,13 @@ import { update } from "#db/write.ts";
 import { unique } from "#fp";
 import { CONTACT_INFO_KEYS } from "#shared/contact-info.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import { nowIso } from "#shared/now.ts";
 import {
   mergedFreeTexts,
   targetLineAnswersDelete,
-} from "#shared/merge/answer-texts.ts";
-import { mergeBookingWrites } from "#shared/merge/attendee-merge-bookings.ts";
-import type {
-  ApplyAttendeeMergeInput,
-  AttendeeMergeApplyResult,
-  AttendeeMergeApplySummary,
-  AttendeeMergeDiff,
-  AttendeeMergeDiffBookingItem,
-  BuildAttendeeMergeDiffInput,
-} from "#shared/merge/attendee-merge-types.ts";
-import { applyAnswerDecisions } from "#shared/merge/decisions.ts";
+} from "./merge-answer-texts.ts";
+import { mergeBookingWrites } from "./merge-bookings.ts";
+import { applyAnswerDecisions } from "./merge-decisions.ts";
 import {
   type AnswerMap,
   buildAnswerDiffItems,
@@ -51,8 +44,15 @@ import {
   copiesSourceBooking,
   moneyReversalLegs,
   rowBookingKey,
-} from "#shared/merge/diff-rules.ts";
-import { nowIso } from "#shared/now.ts";
+} from "./merge-diff-rules.ts";
+import type {
+  ApplyAttendeeMergeInput,
+  AttendeeMergeApplyResult,
+  AttendeeMergeApplySummary,
+  AttendeeMergeDiff,
+  AttendeeMergeDiffBookingItem,
+  BuildAttendeeMergeDiffInput,
+} from "./merge-types.ts";
 
 const bookingPairs = ({
   sourceBookings,

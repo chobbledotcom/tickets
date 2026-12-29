@@ -11,7 +11,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { clearTokenAttempts } from "#db/token-attempts.ts";
+import { clearTokenAttempts } from "#features/tickets/token-attempts.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { configureAppleWallet } from "#test-utils/crypto.ts";

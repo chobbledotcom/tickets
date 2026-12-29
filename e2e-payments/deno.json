@@ -20,6 +20,7 @@
     "#fp": "../src/fp.ts",
     "#scripts/": "../scripts/",
     "#src/": "../src/",
+    "#features/": "../src/features/",
     "#shared/": "../src/shared/",
     "#e2e/": "./src/"
   },

@@ -4,7 +4,7 @@
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { t } from "#i18n";
 import { isCancellable } from "#payment/subscription-machine-spec.ts";
-import type { AttendeeMergeDiffBookingItem } from "#shared/merge/attendee-merge-types.ts";
+import type { AttendeeMergeDiffBookingItem } from "./merge-types.ts";
 
 /** The booking a merge decision throws away: the target row a copied source
  * replaces, or the source row the merge does not copy. A moved row has no

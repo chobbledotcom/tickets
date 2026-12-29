@@ -1,9 +1,5 @@
 import { t } from "#i18n";
 import { Flash } from "#shared/forms/flash.tsx";
-import type {
-  AttendeeMergeDecisionInput,
-  AttendeeMergeDiff,
-} from "#shared/merge/attendee-merge-types.ts";
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import {
@@ -12,6 +8,10 @@ import {
 } from "#templates/components/admin-form.tsx";
 import type { Attendee } from "#types";
 import { MergeDecisionTables } from "./merge-tables.tsx";
+import type {
+  AttendeeMergeDecisionInput,
+  AttendeeMergeDiff,
+} from "./merge-types.ts";
 
 type MergeSourceInfo = {
   id: number;

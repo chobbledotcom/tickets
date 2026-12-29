@@ -1,6 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { formatDeadlineLabel, isProvisioned } from "#shared/renewal-helpers.ts";
+import {
+  formatDeadlineLabel,
+  isProvisioned,
+} from "#features/built-sites/renewal-helpers.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";
 
 describe("isProvisioned", () => {

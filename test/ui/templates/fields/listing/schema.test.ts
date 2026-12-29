@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { ensureMessageGroups } from "#i18n";
-import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
-import type { ClosedReason } from "#shared/rest/field-specs.ts";
 import {
   getListingEditForm,
   getListingForm,
   type ListingFormView,
-} from "#templates/fields/listing.ts";
+} from "#features/listings/fields.ts";
+import { ensureMessageGroups } from "#i18n";
+import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
+import type { ClosedReason } from "#shared/rest/field-specs.ts";
 import {
   LISTING_FIELDS,
   SLUG_FIELD,

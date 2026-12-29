@@ -32,6 +32,18 @@ import {
 } from "#db/select/tables.ts";
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import {
+  conflictBookingEntries,
+  validateAttendeeMergeDecision,
+} from "#features/attendees/merge-diff-rules.ts";
+import {
+  applyAttendeeMerge,
+  buildAttendeeMergeDiff,
+} from "#features/attendees/merge-engine.ts";
+import type {
+  AttendeeMergeDecisionInput,
+  AttendeeMergeValidationResult,
+} from "#features/attendees/merge-types.ts";
+import {
   liveBookingOfAttendees,
   liveListingRefusal,
 } from "#features/subscriptions/db.ts";
@@ -46,18 +58,6 @@ import {
   seedBooking,
   withModelDb,
 } from "#scripts/verify-models/fixtures/db.ts";
-import {
-  applyAttendeeMerge,
-  buildAttendeeMergeDiff,
-} from "#shared/merge/attendee-merge.ts";
-import type {
-  AttendeeMergeDecisionInput,
-  AttendeeMergeValidationResult,
-} from "#shared/merge/attendee-merge-types.ts";
-import {
-  conflictBookingEntries,
-  validateAttendeeMergeDecision,
-} from "#shared/merge/diff-rules.ts";
 
 /** Compare stored bytes. Even a fresh encryption of the same value is a change. */
 const stored = <Name extends TableName>(table: TableHandle<Name>) =>

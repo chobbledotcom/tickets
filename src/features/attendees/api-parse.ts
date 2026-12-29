@@ -12,7 +12,6 @@ import {
   attendeeStatuses,
   publicDefaultStatusOf,
 } from "#features/statuses/db.ts";
-import { formatIndexedIssue, quantityOverCap } from "#shared/booking-inputs.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import type { CreateAdjustment } from "#shared/checkout-complete.ts";
 import {
@@ -42,6 +41,7 @@ import {
   type AttendeeLineInput,
   CreateAttendeeBodySchema,
 } from "./api-schema.ts";
+import { formatIndexedIssue, quantityOverCap } from "./booking-inputs.ts";
 
 /** One validated booking line: its listing, the quantities the caller chose,
  *  and the optional per-unit price override (minor units) they agreed. */

@@ -6,9 +6,12 @@ import { KIND } from "#accounting/kinds.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import {
+  bookingKey,
+  itemBookingKey,
+} from "#features/attendees/merge-diff-rules.ts";
+import type { AttendeeMergeDiffBookingItem } from "#features/attendees/merge-types.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
-import type { AttendeeMergeDiffBookingItem } from "#shared/merge/attendee-merge-types.ts";
-import { bookingKey, itemBookingKey } from "#shared/merge/diff-rules.ts";
 import { expectSoleRow } from "#test-utils/assertions/sole-row.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";

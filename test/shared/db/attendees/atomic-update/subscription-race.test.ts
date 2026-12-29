@@ -8,8 +8,8 @@ import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { execute, executeBatchWithResults, queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { bookingKey } from "#features/attendees/merge-diff-rules.ts";
 import { CANCELLABLE_STATUSES } from "#payment/subscription-machine-spec.ts";
-import { bookingKey } from "#shared/merge/diff-rules.ts";
 import {
   bookingChoice,
   createAttendee,

@@ -17,7 +17,6 @@ import {
   providerCurrencyBlock,
 } from "#shared/payment-providers.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
-import { validateSquareLocationId } from "#shared/square-validation.ts";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import {
@@ -32,6 +31,7 @@ import {
   sumupFields,
 } from "#templates/fields/admin.ts";
 import type { PaymentProviderType } from "#types";
+import { validateSquareLocationId } from "./square-validation.ts";
 import type { SettingsPageState, ShownPaymentProvider } from "./state.ts";
 
 /** One payment-provider choice, switched off with a reason when the site

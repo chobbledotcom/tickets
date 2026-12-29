@@ -8,7 +8,6 @@ import { errorRedirect } from "#features/response.ts";
 import { formPolicyAt } from "#features/route-gates.ts";
 import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface.ts";
-import { validateDraftInput } from "#shared/bulk-email.ts";
 import {
   targetFromForm,
   targetQuery,
@@ -17,6 +16,7 @@ import type { BulkEmailTarget } from "#shared/bulk-email-targets/types.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
+import { validateDraftInput } from "./domain.ts";
 
 export const COMPOSE_PATH = adminPattern("emails");
 

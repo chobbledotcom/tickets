@@ -7,7 +7,6 @@
 
 import type { AttendeeStatus } from "#features/statuses/db.ts";
 import { t } from "#i18n";
-import { quantityOverCap } from "#shared/booking-inputs.ts";
 import { BOOKING_DAY_LIMITS } from "#shared/booking-timing.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { CONTACT_INFO_KEYS } from "#shared/contact-info.ts";
@@ -15,6 +14,7 @@ import { formatCurrency } from "#shared/currency.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
 import { contactValueError } from "#templates/fields/validators.ts";
+import { quantityOverCap } from "./booking-inputs.ts";
 import {
   type AttendeeFormLine,
   isBookedLine,

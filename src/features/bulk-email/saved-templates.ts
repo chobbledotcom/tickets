@@ -10,12 +10,12 @@ import { t } from "#i18n";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import type { BulkEmailTarget } from "#shared/bulk-email-targets/types.ts";
 import { MAX_EMAIL_TEMPLATES } from "#shared/limits.ts";
-import { emailTemplateRecord } from "#shared/records/email-templates.ts";
 import { ok } from "#shared/response.ts";
 import type { Missing, Written } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { COMPOSE_PATH, validatedEmailPost } from "./form.ts";
+import { emailTemplateRecord } from "./template-record.ts";
 import { bulkEmailTemplateDeletePage } from "./templates.tsx";
 
 /** Flash back to the compose page with the saved template selected. */

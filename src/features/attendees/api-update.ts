@@ -20,7 +20,6 @@ import { ADMIN_API } from "#features/auth.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn } from "#features/router.ts";
 import { nowIso } from "#shared/now.ts";
-import { newReceiptLegs } from "#shared/receipt-replay.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { answerParsed, apiEntityGate } from "#shared/rest/crud-parsers.ts";
 import { confirmedTaxSavePlanOrNull } from "#shared/tax/save.ts";
@@ -31,6 +30,7 @@ import {
   parseUpdateBody,
 } from "./api-update-parse.ts";
 import { type AttendeeEditFailure, saveAttendeeEdit } from "./edit-save.ts";
+import { newReceiptLegs } from "./receipt-replay.ts";
 import { loadCurrentCustomerOrNull } from "./route-helpers.ts";
 
 /** What a caller reads when an update is not saved. */

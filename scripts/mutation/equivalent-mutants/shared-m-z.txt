@@ -62,18 +62,6 @@ src/shared/payment/admit-move.ts::WORST_FIRST~1pf7lh6  - → / audited:0638s1z #
 # (confirmed directly), so no input safeValue can ever take distinguishes them.
 src/shared/orphan-retention.ts::orphanRetentionCutoffIso.days~0npvuhc  10 → 0 audited:1sk2j91 # safeValue is a closed set of plain decimal strings; radix 0 and 10 agree on all of them
 
-# renewal-helpers.ts's formatDeadlineLabel: `diffMs < 0` is only reached when
-# diffDays !== 0 (the line above already returns "today" otherwise), and
-# diffDays = Math.round(Math.abs(diffMs) / 86_400_000) is nonzero only when
-# Math.abs(diffMs) >= 43_200_000 (half a day — Math.round rounds a .5 up, so
-# anything below that rounds to 0 and returns earlier). So every diffMs that
-# reaches this line is already <= -43_200_000 or >= 43_200_000, nowhere near
-# 0, 1, or -1 — comparing it with `<` vs `<=`, or against 0 vs ±1, always
-# picks the same branch.
-src/shared/renewal-helpers.ts::formatDeadlineLabel~0giqb8e  < → <= audited:01tjom7 # diffMs here is always <= -43_200_000 or >= 43_200_000 (see block comment above); < and <= agree everywhere in that range
-src/shared/renewal-helpers.ts::formatDeadlineLabel~0giqb8e  0 → 1 audited:01tjom7 # same reachability guarantee; diffMs is never in [0, 1)
-src/shared/renewal-helpers.ts::formatDeadlineLabel~0giqb8e  0 → -1 audited:01tjom7 # same reachability guarantee; diffMs is never in [-1, 0)
-
 # parse.ts's validatorFor: `abortPipeEarly` only changes whether valibot keeps
 # the later pipe steps running after an earlier step fails. It never changes
 # which issue comes first, because a pipe step only runs on a value that
@@ -144,13 +132,6 @@ src/features/images/templates.tsx::imageEditBody~0yyu6ex  0 → 1 audited:1ifjg0
 # value type here is "object" or undefined — an object is always truthy, and
 # undefined falls through to the RHS for both. (Source-side mirror at :245
 # holds the same type.)
-src/shared/merge/diff-rules.ts::buildAnswerDiffItems.ta~09unqn1  ?? → || audited:1gf9kdn # Map<number,object>.get returns undefined or a truthy object — ?? and || agree for both
-src/shared/merge/diff-rules.ts::buildAnswerDiffItems.sa~1ys4u6l  ?? → || audited:1gf9kdn # same as :245 — Map<number,object>.get returns undefined or a truthy object
-src/shared/merge/diff-rules.ts::buildAnswerDiffItems.questionText~0mw46ge  ?? → || audited:1gf9kdn # questionTextMap.get returns undefined or a truthy validated question string
-src/shared/merge/diff-rules.ts::buildAnswerDiffItems.sourceAnswerId~1uekb3w  ?? → || audited:1gf9kdn # sa?.answerId is undefined or a positive id, never 0
-src/shared/merge/diff-rules.ts::buildAnswerDiffItems.sourceAnswerText~1vp707e  ?? → || audited:1gf9kdn # sa?.answerText is undefined or a non-empty validated answer string
-src/shared/merge/diff-rules.ts::buildAnswerDiffItems.targetAnswerId~0z8l3en  ?? → || audited:1gf9kdn # ta?.answerId is undefined or a positive id, never 0
-src/shared/merge/diff-rules.ts::buildAnswerDiffItems.targetAnswerText~0jv7oux  ?? → || audited:1gf9kdn # ta?.answerText is undefined or a non-empty validated answer string
 
 
 # Attendee merge service (attendee-merge.ts) — `moneyReversalLegs`'s keyParts
@@ -311,7 +292,6 @@ src/shared/rest/field-specs.ts::closedReasonOrNull~1mg5p9w  ??→|| audited:0sul
 # validation/string.ts: the brand label exists only in the type system.
 src/shared/validation/string.ts::NonEmptyStringSchema~19qgdi8  NonEmptyString→"" audited:00j0158 # valibot stores the brand label on the schema and no validation reads it, so no input behaves differently
 src/features/images/admin-routes.ts::handleImageEditGet~07bwflp  ! → ∅ audited:1sfar3l # applyFlash only records the form id from the form search value, and neither the image edit form (it has no id) nor the layout reads that id for this page, so applying or skipping it gives the same page
-src/shared/receipt-replay.ts::newReceiptLegs.legs~0bk9mk3  api-receipt → "" audited:1ed3via # The label only feeds the digest that names a receipt's event. The code reads that digest for equality alone, and no other event group starts with an empty label, so each receipt still gets its own event.
 src/shared/rest/field-reads.ts::unshownFieldOrNull~1fs2egm  ??→|| audited:1lkgmcb # find answers a declared field key or undefined, and a declared key is a field name that is never the empty string, so ?? and || fall back on exactly the same values
 src/shared/timezone.ts::todayDateInTz~15vaeki  the configured timezone's clock → "" audited:01q7i1y # The label appears only on a parse failure. The site clock and its request cache both supply a Temporal calendar date in YYYY-MM-DD format.
 src/shared/stock/kit-counts.ts::bookingCoverageFor.demand~13kb48u  ??→|| audited:0blnj8w # Each pool group is an array. Every array is truthy. Only an absent group uses NO_POOLS.

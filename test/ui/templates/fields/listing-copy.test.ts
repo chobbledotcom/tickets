@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  type ListingCopy,
+  listingCopy,
+} from "#features/listings/fields-copy.ts";
+import {
   type ListingCopyContext,
   listingCopyContext,
 } from "#shared/listing-templates.ts";
-import {
-  type ListingCopy,
-  listingCopy,
-} from "#templates/fields/listing-copy.ts";
 
 const wordsOf = (copy: ListingCopy): string[] => [
   copy.capacity,

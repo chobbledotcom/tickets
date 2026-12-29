@@ -11,11 +11,11 @@ import { attendeesApi } from "#db/attendees/api.ts";
 import { attendeePaymentProvenance } from "#db/attendees/payment-provenance.ts";
 import { queryAll, queryOne, withTransaction } from "#db/client.ts";
 import { reserveSession } from "#db/processed-payments.ts";
+import { sql } from "#db/sql.ts";
 import {
   getRefundAllSummary,
   loadRefundAllBatch,
-} from "#db/refund-all-candidates.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/refunds/bulk-candidates.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";

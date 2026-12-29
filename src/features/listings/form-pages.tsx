@@ -7,8 +7,6 @@ import { isBuilderEnabled } from "#shared/config.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
 import type { ChosenImage } from "#shared/images/picker.ts";
-import { listingImagesEnabled } from "#shared/listing-image-field.ts";
-import { unmetRequirementOrNull } from "#shared/listing-template-access.ts";
 import {
   inferTemplate,
   LISTING_TEMPLATES,
@@ -36,6 +34,8 @@ import {
   listingFormClassAttr,
   listingToFieldValues,
 } from "./form-values.tsx";
+import { listingImagesEnabled } from "./image-field.ts";
+import { unmetRequirementOrNull } from "./template-access.ts";
 
 const CreateListingFormBody = ({ children }: ChildProps): JSX.Element => (
   <>

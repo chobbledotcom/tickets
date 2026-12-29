@@ -6,7 +6,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
-import { resolveRecipientEmails } from "#shared/bulk-email.ts";
+import { resolveRecipientEmails } from "#features/bulk-email/domain.ts";
 import {
   describeTarget,
   targetComposeControl,

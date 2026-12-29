@@ -1,7 +1,6 @@
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
-import { formatDeadlineLabel } from "#shared/renewal-helpers.ts";
 import { siteBaseUrl } from "#shared/site-address.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -13,6 +12,7 @@ import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { ListingWithCount } from "#types";
 import type { BuiltSitesSort } from "./list.ts";
+import { formatDeadlineLabel } from "./renewal-helpers.ts";
 import { RenewalTierSummary } from "./renewal-summary.tsx";
 import type { BuiltSite } from "./types.ts";
 

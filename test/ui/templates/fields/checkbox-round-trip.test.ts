@@ -9,12 +9,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { groupForms } from "#features/groups/form-fields.ts";
+import { getListingEditForm } from "#features/listings/fields.ts";
 import { getModifierForm } from "#features/modifiers/form.ts";
 import { fieldName } from "#shared/column-names.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { entityToFieldValues } from "#shared/forms/values.ts";
-import { getListingEditForm } from "#templates/fields/listing.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 await allEnglishMessages();

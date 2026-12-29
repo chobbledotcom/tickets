@@ -25,10 +25,6 @@ import {
   listingCategory,
   typeFilterOptions,
 } from "#shared/listing-filter.ts";
-import {
-  emptyGroupFilterView,
-  type ListingGroupFilterView,
-} from "#shared/listing-group-view.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { ListingColumnKey } from "#shared/tables/configurable.ts";
@@ -57,6 +53,10 @@ import {
 } from "#templates/components/filter-bar.tsx";
 import { openSection } from "#templates/components/open-section.tsx";
 import type { AdminSession, DisplayAttendee, ListingWithCount } from "#types";
+import {
+  emptyGroupFilterView,
+  type ListingGroupFilterView,
+} from "./listing-group-view.ts";
 
 /** Keeps only the listings that are still active. */
 const activeOnly = filter((e: ListingWithCount) => e.active);

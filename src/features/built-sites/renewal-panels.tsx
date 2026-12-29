@@ -1,10 +1,5 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import {
-  formatDeadlineLabel,
-  isProvisioned,
-  isReservedRenewal,
-} from "#shared/renewal-helpers.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { renewalUrlFor } from "#shared/site-renewal.ts";
 import { ErrorNote } from "#templates/components/error.tsx";
@@ -14,6 +9,11 @@ import {
   SiteActionForm,
   TranslatedSubmitButton,
 } from "./action-forms.tsx";
+import {
+  formatDeadlineLabel,
+  isProvisioned,
+  isReservedRenewal,
+} from "./renewal-helpers.ts";
 import type { BuiltSite } from "./types.ts";
 
 const MonthsInput = ({ id }: { id?: string | undefined }): JSX.Element => (

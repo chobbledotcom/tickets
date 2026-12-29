@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { executeBatch } from "#db/client.ts";
+import { sql } from "#db/sql.ts";
 import {
   countLegacyPaymentReferences,
   legacyPaymentReferencePage,
-} from "#db/payment-reference-rebuild.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/migrate/db.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";

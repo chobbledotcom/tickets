@@ -14,13 +14,13 @@ import {
   FormSections,
   StackDetails,
 } from "#templates/components/aggregate-sections.tsx";
+import type { AdminSession, Category, Group, ListingWithCount } from "#types";
+import { ListingCategorySelect } from "./category-select.tsx";
 import {
   getListingEditForm,
   getListingForm,
   listingFormView,
-} from "#templates/fields/listing.ts";
-import type { AdminSession, Category, Group, ListingWithCount } from "#types";
-import { ListingCategorySelect } from "./category-select.tsx";
+} from "./fields.ts";
 import { renderDayPricesFieldset } from "./form-values.tsx";
 import { ListingImagesField } from "./images-panel.tsx";
 

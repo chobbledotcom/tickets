@@ -1,5 +1,4 @@
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
-import type { ListingOverviewStats } from "#db/listing-overview-stats.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import {
   AttendeeNotesSummary,
@@ -44,6 +43,7 @@ import {
 } from "./details.tsx";
 import { attendeeCountLabelSuffix } from "./helpers.ts";
 import { ListingIncomeLedgerSection } from "./ledger-section.tsx";
+import type { ListingOverviewStats } from "./overview-stats.ts";
 import type { ListingOverviewPanelOptions, OverviewStats } from "./types.ts";
 
 export type { ListingOverviewPanelOptions, OverviewStats } from "./types.ts";

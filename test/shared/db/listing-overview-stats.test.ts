@@ -8,7 +8,6 @@ import { postTransfers } from "#accounting/store.ts";
 import { balanceEventGroup } from "#db/attendees/balance.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { execute } from "#db/client.ts";
-import { listingOverviewStatsPart } from "#db/listing-overview-stats.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { reserveSession } from "#db/processed-payments.ts";
@@ -17,6 +16,7 @@ import {
   overviewStatsFromAttendees,
   overviewStatsFromDbStats,
 } from "#features/listings/overview.tsx";
+import { listingOverviewStatsPart } from "#features/listings/overview-stats.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

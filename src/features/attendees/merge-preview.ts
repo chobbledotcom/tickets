@@ -18,19 +18,19 @@ import { pickContactInfo } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
+import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import type { Attendee, ContactInfo } from "#types";
+import { conflictBookingEntries } from "./merge-diff-rules.ts";
 import {
   buildAttendeeMergeDiff,
   mergeDiffFromParts,
   mergeDiffParts,
-} from "#shared/merge/attendee-merge.ts";
+} from "./merge-engine.ts";
+import { AttendeeMergePanel } from "./merge-panel.tsx";
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
-} from "#shared/merge/attendee-merge-types.ts";
-import { conflictBookingEntries } from "#shared/merge/diff-rules.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import type { Attendee, ContactInfo } from "#types";
-import { AttendeeMergePanel } from "./merge-panel.tsx";
+} from "./merge-types.ts";
 
 export type MergeSourceLookup = ContactInfo &
   Pick<Attendee, "email_owed" | "email_pending" | "webhooks_pending"> & {

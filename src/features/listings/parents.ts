@@ -8,7 +8,6 @@ import { type TxScope, withTransaction } from "#db/client.ts";
 import { combinePageParts } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
-import { copyGroupChildSetsTx } from "#db/listing-edge-copy.ts";
 import {
   linkIdsOf,
   listingChildren,
@@ -62,6 +61,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import { parseIdList, pickListError } from "#shared/validation/params.ts";
 import type { ListingWithCount } from "#types";
+import { copyGroupChildSetsTx } from "./edge-copy.ts";
 import { listingEditFields } from "./page-data.ts";
 import type { ListingParentsSection } from "./types.ts";
 

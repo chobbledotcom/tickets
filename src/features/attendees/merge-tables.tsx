@@ -4,19 +4,6 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
-import type {
-  AttendeeMergeDecisionInput,
-  AttendeeMergeDiff,
-  AttendeeMergeDiffAnswerItem,
-  AttendeeMergeDiffBookingItem,
-  AttendeeMergeDiffPiiField,
-} from "#shared/merge/attendee-merge-types.ts";
-import {
-  bookingConflictLabel,
-  hasBookingConflicts,
-  itemBookingKey,
-  nonConflictAnswerLabel,
-} from "#shared/merge/diff-rules.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import {
@@ -30,6 +17,19 @@ import {
 } from "#templates/components/radio-option.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import {
+  bookingConflictLabel,
+  hasBookingConflicts,
+  itemBookingKey,
+  nonConflictAnswerLabel,
+} from "./merge-diff-rules.ts";
+import type {
+  AttendeeMergeDecisionInput,
+  AttendeeMergeDiff,
+  AttendeeMergeDiffAnswerItem,
+  AttendeeMergeDiffBookingItem,
+  AttendeeMergeDiffPiiField,
+} from "./merge-types.ts";
 
 const MergeRadioOption = ({
   children,

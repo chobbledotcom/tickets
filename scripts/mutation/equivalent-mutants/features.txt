@@ -231,3 +231,19 @@ src/features/attendees/templates.tsx::adminBlockedRefundAttendeePage~0077u6j  re
 src/features/attendees/detail.tsx::bookingColumns.parent~1ekfd23  ?? → || audited:12fbvx8 # nameByListingId holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the empty fallback is the only falsy string, and it cannot occur
 src/features/attendees/form-listing-editor.tsx::listingNameCell.quantity~0qpkr8t  0 → 1 audited:0pxn7e8 # with no booking, checkedIn is 0, and BookingStatusBadges reads quantity only when checkedIn is above 0
 src/features/attendees/form-listing-editor.tsx::pathLabel.name~0i58gz8  ?? → || audited:0pxn7e8 # parentNamesById holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the falsy fallback cannot occur
+src/features/refunds/bulk-candidates.ts::providerRefundWork~1oy3usg  charge.→ "" audited:0488fap # only payment_charges carries refund_state_name and refund_local_state in that query
+src/features/refunds/bulk-candidates.ts::refundCandidateCtes~195soyi  payment.→ "" audited:0488fap # only processed_payments carries protected_state in that query
+src/features/refunds/bulk-candidates.ts::refundCandidateCtes~0uj3b4g  payment.→ "" audited:0488fap # only processed_payments carries protected_state in that query
+src/features/refunds/bulk-candidates.ts::refundCandidateCtes~1unwmuv  payment.→ "" audited:0488fap # only processed_payments carries protected_state in that query
+src/features/listings/edge-copy.ts::copyGroupChildSetsTx.warning~147llcm  ?? → || audited:0rss1dp # childSelectionError returns null or a nonempty catalogue message. Both operators select the package check only for null.
+src/features/built-sites/renewal-helpers.ts::formatDeadlineLabel~0giqb8e  < → <= audited:01tjom7 # diffMs here is always <= -43_200_000 or >= 43_200_000 (see block comment above); < and <= agree everywhere in that range
+src/features/built-sites/renewal-helpers.ts::formatDeadlineLabel~0giqb8e  0 → 1 audited:01tjom7 # same reachability guarantee; diffMs is never in [0, 1)
+src/features/built-sites/renewal-helpers.ts::formatDeadlineLabel~0giqb8e  0 → -1 audited:01tjom7 # same reachability guarantee; diffMs is never in [-1, 0)
+src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.ta~09unqn1  ?? → || audited:1gf9kdn # Map<number,object>.get returns undefined or a truthy object — ?? and || agree for both
+src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.sa~1ys4u6l  ?? → || audited:1gf9kdn # same as :245 — Map<number,object>.get returns undefined or a truthy object
+src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.questionText~0mw46ge  ?? → || audited:1gf9kdn # questionTextMap.get returns undefined or a truthy validated question string
+src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.sourceAnswerId~1uekb3w  ?? → || audited:1gf9kdn # sa?.answerId is undefined or a positive id, never 0
+src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.sourceAnswerText~1vp707e  ?? → || audited:1gf9kdn # sa?.answerText is undefined or a non-empty validated answer string
+src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.targetAnswerId~0z8l3en  ?? → || audited:1gf9kdn # ta?.answerId is undefined or a positive id, never 0
+src/features/attendees/merge-diff-rules.ts::buildAnswerDiffItems.targetAnswerText~0jv7oux  ?? → || audited:1gf9kdn # ta?.answerText is undefined or a non-empty validated answer string
+src/features/attendees/receipt-replay.ts::newReceiptLegs.legs~0bk9mk3  api-receipt → "" audited:1ed3via # The label only feeds the digest that names a receipt's event. The code reads that digest for equality alone, and no other event group starts with an empty label, so each receipt still gets its own event.

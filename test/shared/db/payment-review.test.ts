@@ -6,11 +6,11 @@ import {
   type PaymentRowRecord,
   readAttendeeRowStates,
 } from "#db/payment-claim.ts";
+import { sql } from "#db/sql.ts";
 import {
   acknowledgeCurrentPaymentReview,
   paymentReviewPart,
-} from "#db/payment-review.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/attendees/payment-review-db.ts";
 import type { PaymentReviewCase } from "#payment/review.ts";
 import type { PaymentRowState } from "#payment/row-state.ts";
 import { nowIso } from "#shared/now.ts";

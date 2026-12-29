@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { getTemplateSubjectOrNull } from "#db/email-templates.ts";
 import { records } from "#db/record-table.ts";
-import { emailTemplateRecord } from "#shared/records/email-templates.ts";
+import { emailTemplateRecord } from "#features/bulk-email/template-record.ts";
 import {
   seedDraft,
   seedTemplate,

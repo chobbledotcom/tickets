@@ -5,11 +5,11 @@ import { it } from "@std/testing/bdd";
 import { execute, setDb } from "#db/client.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
+import { sql } from "#db/sql.ts";
 import {
   getRefundAllSummary,
   loadRefundAllBatch,
-} from "#db/refund-all-candidates.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/refunds/bulk-candidates.ts";
 import { armRefundSend, readyRefund } from "#payment/refund-authority.ts";
 import { markRefundProviderConflict } from "#payment/refund-authority-choice.ts";
 import {

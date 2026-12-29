@@ -40,8 +40,6 @@ import { adminLandingPath, entityReturnPath } from "#shared/admin-pages.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { type ChosenImage, imageChoicesOf } from "#shared/images/picker.ts";
-import { listingImagesEnabled } from "#shared/listing-image-field.ts";
-import { unmetRequirementOrNull } from "#shared/listing-template-access.ts";
 import {
   dimensionsOf,
   inferTemplate,
@@ -49,7 +47,6 @@ import {
   type ListingTemplate,
   submissionRequiresDate,
 } from "#shared/listing-templates.ts";
-import { listingFormView } from "#templates/fields/listing.ts";
 import {
   type AdminSession,
   isListingType,
@@ -60,6 +57,7 @@ import {
   parseAggregatesForRole,
   renderListingEditError,
 } from "./edit-save.ts";
+import { listingFormView } from "./fields.ts";
 import {
   createListingFromForm,
   parseListingForm,
@@ -70,12 +68,14 @@ import {
   adminListingNewPage,
   adminListingPickerPage,
 } from "./form-pages.tsx";
+import { listingImagesEnabled } from "./image-field.ts";
 import { getListingAndGroups } from "./page-data.ts";
 import { copyDuplicatedChildEdges } from "./parents.ts";
 import {
   planListingTypeSwitch,
   renderListingSwitchAssignPage,
 } from "./switch.ts";
+import { unmetRequirementOrNull } from "./template-access.ts";
 import { processUploadsAndRedirect } from "./uploads.ts";
 
 /**

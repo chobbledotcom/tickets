@@ -16,7 +16,7 @@ import {
   clearTokenAttempts,
   isTokenRateLimited,
   recordTokenFailure,
-} from "#db/token-attempts.ts";
+} from "#features/tickets/token-attempts.ts";
 import {
   MAX_TOKEN_404S,
   TOKEN_LOCKOUT_MS,

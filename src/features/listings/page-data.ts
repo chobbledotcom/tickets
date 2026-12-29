@@ -13,7 +13,6 @@ import {
 } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
-import { listingOverviewStatsPart } from "#db/listing-overview-stats.ts";
 import {
   hydrateListingLinks,
   listingChildren,
@@ -64,6 +63,7 @@ import {
   ListingOverviewPanel,
   overviewStatsFromDbStats,
 } from "./overview.tsx";
+import { listingOverviewStatsPart } from "./overview-stats.ts";
 import { ListingRosterPanel } from "./roster.tsx";
 import { dateOptionsFor, openRosterDay, rosterSelection } from "./view.ts";
 

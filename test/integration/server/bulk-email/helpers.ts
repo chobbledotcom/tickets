@@ -1,7 +1,10 @@
 import { encryptWithOwnerKey } from "#crypto/hybrid.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
-import { type BulkEmailDraft, serializeDraft } from "#shared/bulk-email.ts";
+import {
+  type BulkEmailDraft,
+  serializeDraft,
+} from "#features/bulk-email/domain.ts";
 import {
   createDailyTestAttendee,
   createTestAttendeeDirect,

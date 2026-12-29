@@ -7,7 +7,7 @@ import type {
   AttendeeMergeDiff,
   AttendeeMergeDiffAnswerItem,
   MergeAnswerChoice,
-} from "#shared/merge/attendee-merge-types.ts";
+} from "./merge-types.ts";
 
 /** What one answer decision does to the target answer. */
 type AnswerChoice =

@@ -1,11 +1,11 @@
 import { mapValues } from "@std/collections/map-values";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { FormParams } from "#shared/form-data.ts";
 import {
   getPrivacyOrphansForm,
   getPrivacyRefundCaseForm,
-} from "#shared/forms/privacy.ts";
+} from "#features/privacy/forms.ts";
+import { FormParams } from "#shared/form-data.ts";
 import { REFUND_OWNER_CHOICES } from "#shared/provider-refund-choices.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 

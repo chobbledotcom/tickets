@@ -6,10 +6,10 @@
 import { expect } from "@std/expect";
 import { beforeAll, it } from "@std/testing/bdd";
 import { bodyToCreateInput } from "#features/listings/api-body.ts";
+import { listingFormView } from "#features/listings/fields.ts";
 import { createListingFromForm } from "#features/listings/form.ts";
 import { ensureMessageGroups } from "#i18n";
 import type { CreateListingBody } from "#shared/records/listing-body.ts";
-import { listingFormView } from "#templates/fields/listing.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   type TestFormValues,

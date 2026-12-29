@@ -7,13 +7,6 @@
  * of old rows can span several. */
 
 import { logActivity } from "#db/activity-log.ts";
-import {
-  countLegacyPaymentReferences,
-  type LegacyPaymentReferencePreview,
-  legacyPaymentReferencePage,
-  rebuildLegacyPaymentReferences,
-  type StatedPaymentProviders,
-} from "#db/payment-reference-rebuild.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
@@ -25,6 +18,13 @@ import { encodedAfter } from "#shared/encoded-after.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { isPaymentProvider } from "#types";
+import {
+  countLegacyPaymentReferences,
+  type LegacyPaymentReferencePreview,
+  legacyPaymentReferencePage,
+  rebuildLegacyPaymentReferences,
+  type StatedPaymentProviders,
+} from "./db.ts";
 import { adminMigrateRebuildPaymentsPage } from "./templates.tsx";
 
 const REBUILD_PATH = "/admin/migrate/rebuild-payment-references";

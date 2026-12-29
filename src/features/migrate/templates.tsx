@@ -7,7 +7,6 @@
  * lists the rows the next run will rewrite and collects the owner's provider
  * choice for each row. */
 
-import type { LegacyPaymentReferencePreview } from "#db/payment-reference-rebuild.ts";
 import { t } from "#i18n";
 import { encodedAfter } from "#shared/encoded-after.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
@@ -20,6 +19,7 @@ import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { SubmitRow } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseHtml } from "#templates/components/prose-html.tsx";
+import type { LegacyPaymentReferencePreview } from "./db.ts";
 
 export type RebuildPaymentsPageData = {
   /** The rows the next run will rewrite. */

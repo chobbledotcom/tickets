@@ -5,7 +5,6 @@
 import { EmailsTabStrip } from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import type { BulkEmailDraft } from "#shared/bulk-email.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import type {
   ComposeControl,
@@ -27,6 +26,7 @@ import { rawParagraph } from "#templates/components/raw-paragraph.tsx";
 import { idOptions, SelectField } from "#templates/components/select-field.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 import type { AdminSession } from "#types";
+import type { BulkEmailDraft } from "./domain.ts";
 
 /** Deep link to the Email Notifications form on the Emails settings page. */
 const EMAIL_SETTINGS_LINK = "/admin/settings/emails#settings-email";

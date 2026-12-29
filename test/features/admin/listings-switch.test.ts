@@ -6,6 +6,7 @@ import { queryAll, withTransaction } from "#db/client.ts";
 import { moveUndatedBookingsToDayTx } from "#db/listings/daily-switch.ts";
 import { sql } from "#db/sql.ts";
 import { holidays } from "#features/holidays/db.ts";
+import { listingFormView } from "#features/listings/fields.ts";
 import {
   planListingTypeSwitch,
   probeAssignDates,
@@ -14,7 +15,6 @@ import {
 } from "#features/listings/switch.ts";
 import { t } from "#i18n";
 import { getBookableStartDates } from "#shared/dates.ts";
-import { listingFormView } from "#templates/fields/listing.ts";
 import {
   inputFor,
   storedInputFor,

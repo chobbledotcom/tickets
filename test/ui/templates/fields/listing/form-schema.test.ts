@@ -1,12 +1,12 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { t } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
 import {
   getListingEditForm,
   getListingForm,
-} from "#templates/fields/listing.ts";
+} from "#features/listings/fields.ts";
+import { t } from "#i18n";
+import { FormParams } from "#shared/form-data.ts";
 
 describe("listing form schema", () => {
   it("parses month fields as numbers", () => {
