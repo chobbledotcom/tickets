@@ -10,14 +10,14 @@ import {
 import { getGroupById, packageMembersError } from "#db/groups.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { createVerifiedFormRoute } from "#features/admin/confirmation.ts";
-import { contentRecordPage } from "#features/admin/content-record.ts";
-import { CONTENT_FORM } from "#features/auth.ts";
+import { createIdEntityHandler } from "#features/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
   redirect,
   redirectResponse,
 } from "#features/response.ts";
+import { formPolicyAt, pageGuardAt } from "#features/route-gates.ts";
 import { compact, mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
 import { entityReturnPath } from "#shared/admin-pages.ts";
@@ -175,19 +175,17 @@ export const handleSetGroupListings = membershipRoute({
 
 /** Handle GET /admin/groups/:id/remove-listings — the confirmation page. The
  * Overview form submits its selection here by query string. */
-export const handleRemoveListingsGet = (
-  request: Request,
-  { id }: { id: number },
-): Promise<Response> =>
-  contentRecordPage(request, id, getGroupById, async (group, session) => {
-    const listings = await selectedMembers(
-      new URL(request.url).searchParams.getAll("listingIds"),
-    );
-    if (listings.length === 0) return redirectResponse(groupPathOf(group.id));
-    return htmlResponse(
-      adminGroupRemoveListingsPage({ group, listings }, session),
-    );
-  });
+export const handleRemoveListingsGet = createIdEntityHandler(getGroupById)(
+  pageGuardAt("/admin/groups/:id/remove-listings"),
+)(async (group, session, request) => {
+  const listings = await selectedMembers(
+    new URL(request.url).searchParams.getAll("listingIds"),
+  );
+  if (listings.length === 0) return redirectResponse(groupPathOf(group.id));
+  return htmlResponse(
+    adminGroupRemoveListingsPage({ group, listings }, session),
+  );
+});
 
 /** Handle POST /admin/groups/:id/remove-listings — the confirmed removal. */
 export const handleRemoveListingsPost = createVerifiedFormRoute<
@@ -195,7 +193,7 @@ export const handleRemoveListingsPost = createVerifiedFormRoute<
   Group
 >({
   actionLabel: "removal",
-  auth: CONTENT_FORM,
+  auth: formPolicyAt("/admin/groups/:id/remove-listings"),
   ...groupConfirmBase(
     // The mismatch lands the operator back on the group's page: the
     // confirmation page's state lives in the query string, which an error

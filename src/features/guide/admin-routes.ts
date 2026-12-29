@@ -5,7 +5,6 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { contentPage } from "#features/auth.ts";
 import { authPageAt } from "#features/route-gates.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
@@ -40,7 +39,7 @@ const handleAdminGuideGet = authPageAt("/admin/guide")((session) => {
  * roles, editors included, can open it. It shows only the editor-safe Text
  * Formatting section, never the full staff guide.
  */
-const handleAdminFormattingGet = contentPage((session) =>
+const handleAdminFormattingGet = authPageAt("/admin/formatting")((session) =>
   adminFormattingHelpPage(session),
 );
 

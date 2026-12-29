@@ -6,9 +6,8 @@ import { pageRows, readPage } from "#db/fill-together.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { contentResponsePage } from "#features/auth.ts";
 import { jsonResponse } from "#features/response.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import { authResponsePageRoute } from "#features/route-gates.ts";
 import {
   BOOKING_OPTION_KINDS,
   type BookingOption,
@@ -28,19 +27,18 @@ const toBookingOptions = (
     .toSorted((left, right) => left.name.localeCompare(right.name))
     .map(({ name, slug }) => ({ kind, name, slug }));
 
-const handleBookingOptionsGet: TypedRouteHandler<"GET /admin/bookings/options"> =
-  contentResponsePage(async () => {
-    const options = await readPage({
-      group: pageRows(groups),
-      listing: pageRows(activeListings),
-    });
-    return jsonResponse({
-      bookings: BOOKING_OPTION_KINDS.flatMap((kind) =>
-        toBookingOptions(kind, options[kind]),
-      ),
-    });
+const loadBookingOptions = async () => {
+  const options = await readPage({
+    group: pageRows(groups),
+    listing: pageRows(activeListings),
   });
+  return jsonResponse({
+    bookings: BOOKING_OPTION_KINDS.flatMap((kind) =>
+      toBookingOptions(kind, options[kind]),
+    ),
+  });
+};
 
 export const adminHandlers = defineAdminRoutes({
-  "GET /admin/bookings/options": handleBookingOptionsGet,
+  ...authResponsePageRoute("/admin/bookings/options")(loadBookingOptions),
 });
