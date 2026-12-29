@@ -14,7 +14,7 @@ import {
   getAssignableBuiltSites,
   insertBuiltSite,
 } from "#features/built-sites/db.ts";
-import { setBookingLineQuantity } from "#test/features/admin/refunds-helpers.ts";
+import { setBookingLineQuantity } from "#test/features/refunds/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {

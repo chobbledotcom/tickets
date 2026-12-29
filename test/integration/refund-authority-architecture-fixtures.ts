@@ -81,19 +81,19 @@ export const AMBIENT_REFUND_PROVIDER_FORMS = [
 ] as const;
 
 export const TEST_AUTHORITY_BUILDING_PATHS = [
-  "features/admin/attendee-refunds/authorization.test.ts",
-  "features/admin/refunds/attempt/outcomes.test.ts",
-  "features/admin/refunds/attempt/unrecorded.test.ts",
-  "features/admin/refunds/provider/engine-outcomes.test.ts",
-  "features/admin/refunds/provider/helpers.ts",
-  "features/admin/refunds/readiness-findings/authority-failure.test.ts",
-  "features/admin/refunds/refresh/helpers.ts",
   "features/api/payment-processing/classify.test.ts",
   "features/api/payment-processing/index/refunds.test.ts",
   "features/api/payment-processing/refunds.test.ts",
   "features/api/payment-processing/refunds/provider-result.test.ts",
   "features/api/webhooks/helpers.ts",
   "features/api/webhooks/provider.test.ts",
+  "features/refunds/attempt/outcomes.test.ts",
+  "features/refunds/attempt/unrecorded.test.ts",
+  "features/refunds/authorization.test.ts",
+  "features/refunds/provider/engine-outcomes.test.ts",
+  "features/refunds/provider/helpers.ts",
+  "features/refunds/readiness-findings/authority-failure.test.ts",
+  "features/refunds/refresh/helpers.ts",
   "integration/server/payments-success-refunds.test.ts",
   "integration/server/payments/confirm.test.ts",
   "integration/server/payments/replay.test.ts",
@@ -173,12 +173,10 @@ export const LOWER_SEND_TEST_PATHS = {
   ],
   continueActiveRefund: [],
   dispatchRefundBatch: [],
-  finishPreparedCandidate: [
-    "features/admin/refunds/provider/dispatch-helpers.ts",
-  ],
+  finishPreparedCandidate: ["features/refunds/provider/dispatch-helpers.ts"],
   prepareReadyCandidate: [
-    "features/admin/refunds/attempt/outcomes.test.ts",
-    "features/admin/refunds/provider/dispatch-helpers.ts",
+    "features/refunds/attempt/outcomes.test.ts",
+    "features/refunds/provider/dispatch-helpers.ts",
   ],
   requestReadyRefund: [],
 } as const;

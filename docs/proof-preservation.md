@@ -63,7 +63,7 @@ Deletion stopped both machines.
   One millisecond later Stripe requires an owner decision.
 - **Strengthened.** `refundLifecycleFor` permits deletion only after local records, unless no authority exists.
   `test/shared/db/payment-admit-move.test.ts` and `test/shared/db/prune/payments.test.ts` check separate row and charge holds.
-  `test/features/admin/refunds/provider/claim-lifecycle.test.ts` tries deletion between an uncertain send and settlement.
+  `test/features/refunds/provider/claim-lifecycle.test.ts` tries deletion between an uncertain send and settlement.
   The old model assumed one unique index. It tracked neither amounts nor concrete request keys across steps.
 
 Control `a corrupted refund edge` — **strengthened**. The old control flipped `requestKept`.
@@ -76,7 +76,7 @@ Only an empty slot opens an unseen case. Acknowledgement keeps its identity and 
 Refusals leave the case intact. Only matching evidence retires either status. No event declares a money move.
 `review.test.ts` checks the evidence names.
 
-**Strengthened.** `reviewDataFor` assumed the evidence. These tests check the decisions under `test/features/admin/refunds/`:
+**Strengthened.** `reviewDataFor` assumed the evidence. These tests check the decisions under `test/features/refunds/`:
 
 - `readiness-run/shared-reference.test.ts` requires a unique reference.
 - `refresh/review.test.ts` checks a partial return and a complete ledger post.

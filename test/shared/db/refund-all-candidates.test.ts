@@ -17,7 +17,7 @@ import {
   createRefundableAttendee,
   markAsRefunded,
   seedTaggedBatchAttendees,
-} from "#test/features/admin/refunds-helpers.ts";
+} from "#test/features/refunds/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createPaidAttendeeWithoutLedger,
