@@ -3,7 +3,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { AdvancedSettingsPageState } from "#features/settings/advanced-state.ts";
 import { adminSettingsPage } from "#features/settings/pages.tsx";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { defaultSettingsState } from "#test/ui/templates/admin/settings-state.ts";
+import { defaultSettingsState } from "#test/features/settings/templates/state.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { advancedDefaultState } from "./state.ts";

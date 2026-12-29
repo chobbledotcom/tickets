@@ -11,7 +11,7 @@ import {
   packagedGroup,
   putGroup,
   soldPackage,
-} from "#test/features/admin/groups/helpers.ts";
+} from "#test/features/groups/helpers.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";

@@ -22,7 +22,7 @@ import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { listingRecord } from "#shared/records/listings.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
-import { groupInput } from "#test/features/admin/groups/helpers.ts";
+import { groupInput } from "#test/features/groups/helpers.ts";
 import { builtSiteFormInput } from "#test/shared/db/built-sites/fixtures.ts";
 import { inputFor } from "#test/shared/listings-actions/helpers.ts";
 import { statusInput } from "#test-utils/db-helpers/attendee-statuses.ts";

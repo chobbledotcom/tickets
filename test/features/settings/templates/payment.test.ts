@@ -13,11 +13,11 @@ import {
   PAYMENT_PROVIDER_IDS,
   PAYMENT_PROVIDERS,
 } from "#shared/payment-providers.ts";
-import { defaultSettingsState } from "#test/ui/templates/admin/settings-state.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasCheckedInput, inputTagWithValue } from "#test-utils/csrf.ts";
 import type { PaymentProviderType } from "#types";
+import { defaultSettingsState } from "./state.ts";
 
 /** Render one payment form over the default state plus the given overrides. */
 const render = (

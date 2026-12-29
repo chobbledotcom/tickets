@@ -2,7 +2,7 @@ import { describe, it } from "@std/testing/bdd";
 import { ConfirmationEmailTemplateForm } from "#features/settings/email-tpl-confirmation.tsx";
 import { t } from "#i18n";
 import { LOOP_EXAMPLE } from "#templates/components/email-template-reference.tsx";
-import { advancedDefaultState } from "#test/ui/templates/admin/settings-advanced/state.ts";
+import { advancedDefaultState } from "#test/features/settings/templates/advanced/state.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   expectVariablesShown,
