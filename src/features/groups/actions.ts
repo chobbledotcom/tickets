@@ -29,7 +29,7 @@ import { freshSlugs } from "#db/slug-registry.ts";
 import { createVerifiedFormRoute } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { listingAttributeOptions } from "#features/attributes/db.ts";
-import { formPolicyFor, pageGuardFor } from "#features/auth.ts";
+import { formPolicyFor } from "#features/auth.ts";
 import {
   categoryGroupLinks,
   categoryListingLinks,
@@ -37,6 +37,7 @@ import {
 import { remapDuplicatedGroupEdges } from "#features/listings/parents.ts";
 import { deactivationOrphanedAddOnError } from "#features/modifiers/add-on-reachability.ts";
 import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
+import { pageGuardRun } from "#features/route-gates.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { identity, isNotNullish, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -92,7 +93,7 @@ const groupListingsPage =
     ) => string,
   ): GroupActionGet =>
   (request, { id }) =>
-    pageGuardFor(adminDestination(destination))(request, (session) =>
+    pageGuardRun(destination, request, (session) =>
       withGroup(id)(async (group) => {
         const listings = sortListings(await getListingsByGroupId(group.id), []);
         const flash = getFlash();

@@ -31,12 +31,11 @@ import {
   listingOptionsPart,
 } from "#db/listings/catalog.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { pageGuardFor } from "#features/auth.ts";
 import { groupMembersPartById } from "#features/groups/filter.ts";
 import { htmlResponse } from "#features/response.ts";
+import { pageGuardRun } from "#features/route-gates.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { t } from "#i18n";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { formatSignedCurrency } from "#shared/currency.ts";
 import { addDays } from "#shared/dates.ts";
 import {
@@ -193,74 +192,71 @@ const ledgerScopeAndChoices = async (params: URLSearchParams) => {
 export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
   request,
 ) =>
-  pageGuardFor(adminDestinationAt("/admin/ledger"))(
-    request,
-    async (session) => {
-      const url = new URL(request.url);
-      const params = url.searchParams;
-      const { from, fromCal, to, toCal, view } = readSearchParams(
-        params,
-        LedgerQuerySchema,
-      );
-      const tz = settingsRead.timezone;
-      const today = todayDateInTz(tz);
-      const range = filterRange(from, to, tz);
+  pageGuardRun("/admin/ledger", request, async (session) => {
+    const url = new URL(request.url);
+    const params = url.searchParams;
+    const { from, fromCal, to, toCal, view } = readSearchParams(
+      params,
+      LedgerQuerySchema,
+    );
+    const tz = settingsRead.timezone;
+    const today = todayDateInTz(tz);
+    const range = filterRange(from, to, tz);
 
-      const { choices, scope } = await ledgerScopeAndChoices(params);
-      const groupListingIds =
-        scope.kind === "group" ? await groupListings.getIds(scope.id) : [];
-      const transferScope = transferScopeForLedgerScope(scope, groupListingIds);
-      const limit = LEDGER_DISPLAY_LIMIT + 1;
-      const { bounds, fetched, names, options, stats } = await readPage({
-        bounds: transferActivityBoundsPart(),
-        fetched: visibleTransfersPart(range, transferScope, limit),
-        names: ledgerNamesForQueriesPart({
-          attendees: visibleTransferAccountIds(range, transferScope, limit, [
-            ATTENDEE,
-            BUSINESS_COST,
-          ]),
-          listings: visibleTransferAccountIds(range, transferScope, limit, [
-            REVENUE,
-            COST,
-          ]),
-          modifiers: visibleTransferAccountIds(range, transferScope, limit, [
-            MODIFIER,
-          ]),
-        }),
-        options: choices,
-        stats: statsPart(range, scope, groupListingIds),
-      });
-      const truncated = fetched.length > LEDGER_DISPLAY_LIMIT;
-      const transfers = truncated
-        ? fetched.slice(0, LEDGER_DISPLAY_LIMIT)
-        : fetched;
-      const dates = pickerDatesFromBounds(bounds, today, tz);
-      const filters: LedgerFilterState = {
-        from,
-        fromMonth: fromCal,
-        scope,
-        to,
-        toMonth: toCal,
-        view,
-      };
+    const { choices, scope } = await ledgerScopeAndChoices(params);
+    const groupListingIds =
+      scope.kind === "group" ? await groupListings.getIds(scope.id) : [];
+    const transferScope = transferScopeForLedgerScope(scope, groupListingIds);
+    const limit = LEDGER_DISPLAY_LIMIT + 1;
+    const { bounds, fetched, names, options, stats } = await readPage({
+      bounds: transferActivityBoundsPart(),
+      fetched: visibleTransfersPart(range, transferScope, limit),
+      names: ledgerNamesForQueriesPart({
+        attendees: visibleTransferAccountIds(range, transferScope, limit, [
+          ATTENDEE,
+          BUSINESS_COST,
+        ]),
+        listings: visibleTransferAccountIds(range, transferScope, limit, [
+          REVENUE,
+          COST,
+        ]),
+        modifiers: visibleTransferAccountIds(range, transferScope, limit, [
+          MODIFIER,
+        ]),
+      }),
+      options: choices,
+      stats: statsPart(range, scope, groupListingIds),
+    });
+    const truncated = fetched.length > LEDGER_DISPLAY_LIMIT;
+    const transfers = truncated
+      ? fetched.slice(0, LEDGER_DISPLAY_LIMIT)
+      : fetched;
+    const dates = pickerDatesFromBounds(bounds, today, tz);
+    const filters: LedgerFilterState = {
+      from,
+      fromMonth: fromCal,
+      scope,
+      to,
+      toMonth: toCal,
+      view,
+    };
 
-      return htmlResponse(
-        adminLedgerPage(
-          {
-            dates,
-            filters,
-            groups: options.groups,
-            listings: options.listings,
-            names,
-            returnUrl: url.pathname + url.search,
-            stats: stats.rows,
-            statsHeading: stats.heading,
-            today,
-            transfers,
-            truncated,
-          },
-          session,
-        ),
-      );
-    },
-  );
+    return htmlResponse(
+      adminLedgerPage(
+        {
+          dates,
+          filters,
+          groups: options.groups,
+          listings: options.listings,
+          names,
+          returnUrl: url.pathname + url.search,
+          stats: stats.rows,
+          statsHeading: stats.heading,
+          today,
+          transfers,
+          truncated,
+        },
+        session,
+      ),
+    );
+  });
