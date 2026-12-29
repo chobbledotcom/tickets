@@ -25,7 +25,6 @@ import {
   type AuthSession,
   CONTENT_MULTIPART,
   contentMultipartRoute,
-  requireContentOr,
   withAuth,
 } from "#features/auth.ts";
 import { getAdminCategories } from "#features/categories/db.ts";
@@ -33,6 +32,7 @@ import { entityPageById } from "#features/entity.ts";
 import { listingGuideVideoUrl } from "#features/guide/listing-video.ts";
 import { currentGuideVideos } from "#features/guide/videos.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import { pageGuardAt } from "#features/route-gates.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { unique } from "#fp";
 import { t } from "#i18n";
@@ -86,7 +86,7 @@ import { processUploadsAndRedirect } from "./uploads.ts";
 export const handleNewListingGet: TypedRouteHandler<
   "GET /admin/listing/new"
 > = (request) =>
-  requireContentOr(request, async (session) => {
+  pageGuardAt("/admin/listing/new")(request, async (session) => {
     const templateParam = new URL(request.url).searchParams.get("template");
     if (!templateParam) {
       return htmlResponse(adminListingPickerPage(session));

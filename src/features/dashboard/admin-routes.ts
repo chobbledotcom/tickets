@@ -44,7 +44,7 @@ import {
   filterByAttributes,
   selectedAttributeFiltersFromRequest,
 } from "#features/attributes/filter.ts";
-import { contentPage, formPost, withSession } from "#features/auth.ts";
+import { formPost, withSession } from "#features/auth.ts";
 import { flashForPage } from "#features/flash-for-page.ts";
 import { groupMembersPart } from "#features/groups/filter.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
@@ -233,7 +233,7 @@ const listingIndex = async (
  * editor). The template renders role-aware columns and links, so editors see
  * no financials or forbidden detail links. */
 const handleAdminListingsGet: TypedRouteHandler<"GET /admin/listings"> =
-  contentPage(async (session, request) => {
+  authPageAt("/admin/listings")(async (session, request) => {
     const { attributeContext, groupId, groups, shownListings, unbookableIds } =
       await listingIndex(request, true);
     return adminListingsPage(
