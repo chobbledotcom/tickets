@@ -103,20 +103,19 @@ const wrapRoute = (path: string, auth: AuthPolicy<"form"> = OWNER_FORM) => {
 export const settingsPageRoute = (page: SettingsPageKey) =>
   wrapRoute(settingsPagePath(page));
 
-/** A success message beside one form on a settings page. */
-export const settingsPageOk = (
-  page: SettingsPageKey,
+/** A success message beside the form that posts to a settings endpoint. */
+export const settingsEndpointOk = (
+  endpoint: SettingsEndpointName,
   message: string,
-  formId: string,
-): Response => ok(settingsPagePath(page), message, { formId });
-
-/** A success message that carries a result for the form on a settings page. */
-export const settingsPageResultOk = (
-  page: SettingsPageKey,
-  message: string,
-  formId: string,
-  result: string,
-): Response => ok(settingsPagePath(page), message, { formId, result });
+  result?: string,
+): Response => {
+  const formId = settingsFormId(endpoint);
+  return ok(
+    settingsEndpointReturnPath(endpoint),
+    message,
+    result === undefined ? { formId } : { formId, result },
+  );
+};
 
 export const withSettingsFields =
   (

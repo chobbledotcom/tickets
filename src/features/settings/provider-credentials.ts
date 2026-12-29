@@ -5,7 +5,6 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
-import { redirect } from "#features/response.ts";
 import { t } from "#i18n";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -16,16 +15,14 @@ import {
 import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { settingsFormId } from "#shared/settings/endpoints.ts";
-import { settingsPagePath } from "#shared/settings/pages.ts";
 import type { PaymentProviderType } from "#types";
 import {
   formTask,
+  settingsEndpointOk,
   settingsPageRoute,
   testRoute,
   withSettingsFields,
 } from "./helpers.ts";
-
-const PAYMENT_PATH = settingsPagePath("payment");
 
 /**
  * Config for a payment provider's credential-save route. It collapses the
@@ -114,17 +111,15 @@ export const defineProviderCredentialsRoute = <T>(
       // `T = undefined` (see stripeRoutes), so the assertion is exact there.
       const fields = cfg.extraFields ? cfg.extraFields(form) : (undefined as T);
 
-      const settingsFlash = (key: string): Response =>
-        redirect(PAYMENT_PATH, t(key, { provider: provider.label }), true, {
-          formId,
-        });
-
       const invalid = credentialError(fields, secret, activateFromMissing);
       if (invalid) return errorPage(invalid, formId);
 
       // A secret-only provider with no new secret is a genuine no-op.
       if (cfg.unchangedKey && secret.action !== "provided") {
-        return settingsFlash(cfg.unchangedKey);
+        return settingsEndpointOk(
+          cfg.provider,
+          t(cfg.unchangedKey, { provider: provider.label }),
+        );
       }
 
       const task = await formTask(
@@ -139,7 +134,10 @@ export const defineProviderCredentialsRoute = <T>(
           );
           if (saveError) return errorPage(saveError, formId);
           await logActivity(cfg.logMessage);
-          return settingsFlash(provider.credentialsSavedKey);
+          return settingsEndpointOk(
+            cfg.provider,
+            t(provider.credentialsSavedKey, { provider: provider.label }),
+          );
         },
       );
       return task.ok ? task.value : errorPage(task.error, formId);

@@ -6,7 +6,6 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
-import { redirect } from "#features/response.ts";
 import { t } from "#i18n";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
@@ -17,16 +16,13 @@ import {
 import { ok } from "#shared/response.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
-import { settingsPagePath } from "#shared/settings/pages.ts";
 import { isPaymentProvider } from "#types";
 import {
   deleteStorageAndResetDatabase,
   getResetDatabaseForm,
 } from "./database-reset.ts";
 import type { SettingsFormSaver, SettingsFormValues } from "./form-handler.ts";
-import { formTask, settingsPageRoute } from "./helpers.ts";
-
-const PAYMENT_PATH = settingsPagePath("payment");
+import { formTask, settingsEndpointOk, settingsPageRoute } from "./helpers.ts";
 
 /** Save handler for POST /admin/settings/payment-provider — owner only. */
 export const paymentProviderSaver: SettingsFormSaver<
@@ -74,7 +70,7 @@ export const handlePaymentProviderRecoveryPost: RequestRoute =
         provider: PAYMENT_PROVIDERS[provider].label,
       });
       await logActivity(message);
-      return redirect(PAYMENT_PATH, message, true, { formId });
+      return settingsEndpointOk("paymentProviderRecovery", message);
     });
     if (!task.ok) return errorPage(task.error, formId);
     return task.value;
