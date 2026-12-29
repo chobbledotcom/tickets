@@ -54,7 +54,7 @@ import { attendeeSummaryRows } from "./page.tsx";
 import {
   buildEditFormFromAttendee,
   buildTemplateDataPart,
-  getRenderListings,
+  selectRenderListings,
 } from "./page-data.ts";
 import { activityPanel, customerBannerPart, stockPanel } from "./panels.ts";
 import { questionsForAttendeePart } from "./questions.ts";

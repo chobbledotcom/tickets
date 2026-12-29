@@ -57,22 +57,7 @@ import {
   seedBooking,
   withModelDb,
 } from "#scripts/verify-models/fixtures/db.ts";
-<<<<<<< HEAD
-=======
-import {
-  applyAttendeeMerge,
-  buildAttendeeMergeDiff,
-} from "#shared/merge/attendee-merge.ts";
-import type {
-  AttendeeMergeDecisionInput,
-  AttendeeMergeValidationResult,
-} from "#shared/merge/attendee-merge-types.ts";
-import {
-  conflictBookingEntries,
-  validateAttendeeMergeDecision,
-} from "#shared/merge/diff-rules.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
->>>>>>> 1a0b0ae57 (Remove wrappers left test-only after PagePart migrations)
 
 /** Compare stored bytes. Even a fresh encryption of the same value is a change. */
 const stored = <Name extends TableName>(table: TableHandle<Name>) =>
