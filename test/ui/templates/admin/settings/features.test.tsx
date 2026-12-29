@@ -2,14 +2,14 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
+  adminFeaturePage,
+  FeaturesTable,
+} from "#features/settings/features.tsx";
+import {
   ADMIN_FEATURES,
   parseEnabledFeatures,
   setFeatureEnabled,
 } from "#shared/admin-features.ts";
-import {
-  adminFeaturePage,
-  FeaturesTable,
-} from "#templates/admin/settings/features.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

@@ -1,12 +1,12 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { t } from "#i18n";
-import { escapeHtml } from "#jsx/escape-html.ts";
 import {
   adminDebugPage,
   SENTRY_TEST_FORM_ID,
-} from "#templates/admin/settings/debug.tsx";
+} from "#features/debug/templates.tsx";
+import { t } from "#i18n";
+import { escapeHtml } from "#jsx/escape-html.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { debugOwnerSession, makeDebugState } from "#test-utils/debug.ts";
 

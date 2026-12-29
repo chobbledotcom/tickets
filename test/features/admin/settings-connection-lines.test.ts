@@ -4,7 +4,7 @@ import {
   squareConnectionAnswer,
   stripeConnectionAnswer,
   sumupConnectionAnswer,
-} from "#features/admin/settings/connection-lines.ts";
+} from "#features/settings/connection-lines.ts";
 import type { SquareConnectionTestResult } from "#shared/square/connection.ts";
 import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
 import type { SumupConnectionTestResult } from "#shared/sumup.ts";

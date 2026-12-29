@@ -124,7 +124,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["builder", "built-sites", "entity-pages", "validation"],
   ),
   bulkEmail: area(
-    () => import("#features/admin/settings/bulk-email.ts"),
+    () => import("#features/bulk-email/admin-routes.ts"),
     ["attendees", "bulk-email", "settings", "validation"],
   ),
   calendar: area(
@@ -168,7 +168,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ],
   ),
   debug: area(
-    () => import("#features/admin/settings/debug.ts"),
+    () => import("#features/debug/admin-routes.ts"),
     ["debug", "settings"],
   ),
   deliveries: area(
@@ -284,7 +284,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["entity-pages", "images", "news", "validation"],
   ),
   privacy: area(
-    () => import("#features/admin/settings/privacy.ts"),
+    () => import("#features/privacy/admin-routes.ts"),
     ["attendees", "privacy"],
   ),
   questions: area(
@@ -309,7 +309,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     }),
   },
   schemaAtlas: area(
-    () => import("#features/admin/settings/system-map.ts"),
+    () => import("#features/system-map/admin-routes.ts"),
     ["schema-atlas", "settings"],
   ),
   servicing: area(
@@ -318,7 +318,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   ),
   sessions: area(() => import("#features/sessions/admin-routes.ts"), ["users"]),
   settings: area(
-    () => import("#features/admin/settings.ts"),
+    () => import("#features/settings/admin-routes.ts"),
     [
       "address-lookup",
       "attendees",

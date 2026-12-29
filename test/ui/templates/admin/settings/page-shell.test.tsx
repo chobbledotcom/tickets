@@ -1,5 +1,5 @@
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
+import { settingsPage } from "#features/settings/page-shell.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

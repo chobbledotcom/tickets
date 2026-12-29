@@ -1,10 +1,7 @@
 import { expect } from "@std/expect";
 import { fn } from "@std/expect/fn";
 import { beforeEach, it } from "@std/testing/bdd";
-import {
-  type ErrorPageFn,
-  toggleHandler,
-} from "#features/admin/settings/helpers.ts";
+import { type ErrorPageFn, toggleHandler } from "#features/settings/helpers.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

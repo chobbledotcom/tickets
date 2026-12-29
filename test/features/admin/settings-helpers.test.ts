@@ -13,7 +13,7 @@ import {
   type SettingsHandlerConfig,
   secretFieldHandler,
   settingsHandler,
-} from "#features/admin/settings/helpers.ts";
+} from "#features/settings/helpers.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectRedirect, redirectFormId } from "#test-utils/assertions.ts";

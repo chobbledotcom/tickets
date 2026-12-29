@@ -9,7 +9,7 @@ src/features/response.ts::maybeStashForm.source~05i3xv9  ?? → || audited:0alv5
 src/features/response.ts::redirect.u~19lyeo7  ?? → || audited:0alv5k0 # localDestinationUrlOrNull returns a URL object or null. Both operators keep every URL and use the default only for null.
 src/features/response.ts::redirect.flash~0r1iimg  ?? → || audited:0alv5k0 # maybeStashForm returns null or a non-empty token from generateSecureToken. Both operators select undefined only for null.
 
-src/features/admin/settings/general.ts::paymentProviderSaver.validate~1wzn0s8  0 → 1 audited:0nng68d # recoveryChoices is never length 1: a single configured provider resolves unambiguously in existingPaymentProviderState, so the list is empty or holds two or more
+src/features/settings/general.ts::paymentProviderSaver.validate~1wzn0s8  0 → 1 audited:0nng68d # recoveryChoices is never length 1: a single configured provider resolves unambiguously in existingPaymentProviderState, so the list is empty or holds two or more
 src/features/logistics/run-sheet-settings.ts::refusal~1upmjlm   → "mutated" audited:1q5rx7z # The Liquid engine reads an empty template and the plain text "mutated" without an error, so validateEditableTemplate gives null for both, as the early return does
 src/features/admin/api-listing-body.ts::bodyToUpdateInput.input.wouldBeGroupIds~18r5byx  ?? → || audited:0ezmasl # fields.groupIds is an array or undefined, and arrays are always truthy
 src/features/holidays/templates.tsx::HolidayEditPanel.html~1nrsidb  ?? → || audited:10weixf # values is a render-values object when present, so it is always truthy
@@ -68,7 +68,7 @@ src/features/api/payment-processing/package-pricing.ts::orderEdgeDriftedFromFact
 
 # Payment success replay only loads a listing fallback while thankYouUrl is the
 # empty string, so assignment and append produce the same string for every path.
-src/features/admin/settings/page.ts::shownPaymentProvider.provider~15an4ge  ?? → || audited:0m7smry # both operands are PaymentProviderType|null; every provider id is non-empty and truthy, while null selects the same fallback under either operator
+src/features/settings/page.ts::shownPaymentProvider.provider~15an4ge  ?? → || audited:0m7smry # both operands are PaymentProviderType|null; every provider id is non-empty and truthy, while null selects the same fallback under either operator
 
 # Folded API booking: equivalents for schema-validated inputs and unused paths.
 src/features/api/folded-booking.ts::processParentApiBooking.built.dayCount~1moogp1  1 → 0 audited:01s82ug # base.dayCount is read only by parentResolvedDuration → childDaysFromParent(parent, dayCount, 1), which uses its first argument (dayCount) only in the parent.customisable_days branch; processParentApiBooking rejects customisable parents before reaching the fold, so that branch is unreachable. For daily parents the function returns clampDurationDays(parent.duration_days), and for standard parents it returns 1 (the standardValue) — neither reads dayCount, so 1 and 0 produce the same duration and thus the same fold output for every reachable input.
@@ -89,7 +89,7 @@ src/features/public/groups.ts::loadCartPackagesBySlugs~1y9lq6a  ?? → || audite
 
 # Payment provider setup and the balance notice (main #2020): a paid amount that
 # cannot reach any branch, and a recovery count that is never exactly one.
-src/features/admin/settings/page.ts::getAdvancedSettingsPageState.paymentProviderRecoveryNeeded~1fd1z1o  0 → 1 audited:1h1e41q # existingPaymentProviderState resolves one configured provider directly; recoveryChoices is therefore either empty or has at least two providers, so both comparisons agree
+src/features/settings/page.ts::getAdvancedSettingsPageState.paymentProviderRecoveryNeeded~1fd1z1o  0 → 1 audited:1h1e41q # existingPaymentProviderState resolves one configured provider directly; recoveryChoices is therefore either empty or has at least two providers, so both comparisons agree
 
 # Public listing page (listing-date-availability.ts): downstream duration
 # normalization makes zero and one the same one-day span.
@@ -119,8 +119,8 @@ src/features/users/admin-routes.ts::toDisplayUser.inviteExpired~1fwmcbe  false �
 src/features/users/admin-routes.ts::userRecord.activityName~0yj4u4w  User → "" audited:14q6lep # Only the standard write handlers read activityName. Users has custom create and delete handlers and no standard edit handler.
 src/features/admin/route-tables.ts::idParamOf.name~0rg3o3r   → "mutated" audited:1wg5gnj # the stand-in name for a path with no "/:" is only ever fed to the guard below, which throws for every name that is not "id" and does not end with "Id", and the message it throws names the pattern rather than the name
 
-src/features/admin/settings/bulk-email.ts::getBulkAvailability.disabledReason~0ah9p7f   → "mutated" audited:1dpk8zw # This reason belongs to the configured case. Both pages render disabledReason only when canBulkSend is false.
-src/features/admin/settings/bulk-email.ts::previewGetRoute.providerLabel~0tea227    → "mutated" audited:1dpk8zw # This label belongs to the unavailable case. The preview page renders providerLabel only inside the canBulkSend branch.
+src/features/bulk-email/admin-routes.ts::getBulkAvailability.disabledReason~0ah9p7f   → "mutated" audited:1dpk8zw # This reason belongs to the configured case. Both pages render disabledReason only when canBulkSend is false.
+src/features/bulk-email/admin-routes.ts::previewGetRoute.providerLabel~0tea227    → "mutated" audited:1dpk8zw # This label belongs to the unavailable case. The preview page renders providerLabel only inside the canBulkSend branch.
 
 # Form-quantity fallbacks: the parser answers a whole number or null, and the
 # fallback for null is the same 0 that the literal "0" parses to, so no posted
@@ -167,7 +167,8 @@ src/shared/db/groups/membership.ts::requireMembershipValidation~1ukeje0 catalog_
 # The regex captures [^/+]+ (one or more characters), so the captured group
 # is never "" and the only nullish value is undefined, where ?? and || agree.
 src/features/tickets/index.ts::matchSvgPath~0ma4ttp  ?? → || audited:0sd4me0 # match?.[1] is a non-empty string or undefined; ?? and || read identically
-src/features/admin/settings/domains.ts::runGuardedTask.run~0zdzaus  ?? → || audited:0bza3jy # requireRecovery returns null, or the ErrorPageFn result — Response | Promise<Response>, both always truthy — so ?? and || agree on every reachable value
+src/features/settings/domains.ts::runGuardedTask.run~0zdzaus  ?? → || audited:0bza3jy # requireRecovery returns null, or the ErrorPageFn result — Response | Promise<Response>, both always truthy — so ?? and || agree on every reachable value
+src/features/system-map/templates.tsx::UnansweredMoneySection~15crpim ??→|| audited:149t04i # formatTimeAgo → string|null, never ""
 src/features/guide/admin-routes.ts::handleAdminGuideGet.hostAppleWalletPassTypeId~1jqz9ox  ?? → || audited:0khbosm # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
 src/features/guide/admin-routes.ts::handleAdminGuideGet.hostGoogleWalletIssuerId~0kjd7we  ?? → || audited:0khbosm # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
 src/features/guide/admin-routes.ts::handleAdminGuideGet.hostEmailFromAddress~1owtz5h  ?? → || audited:0khbosm # getHostEmailConfigFromEnv gates on parseEmail-valid fields, and the sole guide consumer renders the value inside <code>: renderChild returns "" for null and for the empty string alike, so no override makes the two operators observable

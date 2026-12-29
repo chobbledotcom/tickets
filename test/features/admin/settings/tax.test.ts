@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { attendeeTaxSavedMessage } from "#features/admin/attendee-tax.ts";
-import { parseTaxSettings } from "#features/admin/settings/tax.ts";
+import { parseTaxSettings } from "#features/settings/tax.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { TaxSaveFields } from "#templates/admin/attendee-form/tax.tsx";
 import { awaitTestRequest } from "#test-utils/app-request.ts";

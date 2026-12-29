@@ -1,11 +1,11 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
+import { settingsForm } from "#features/settings/schema-form.tsx";
 import { t } from "#i18n";
 import type { InputField } from "#shared/forms/field.ts";
 import type { SingleSettingsFormConfig } from "#shared/settings/form-schema.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
-import { settingsForm } from "#templates/admin/settings/schema-form.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const state = {

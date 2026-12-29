@@ -4,13 +4,13 @@ import type {
   ProviderRefundCase,
   ProviderRefundCasePage,
 } from "#db/provider-refund-cases.ts";
-import { ensureMessageGroups } from "#i18n";
-import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
-import { money } from "#payment/money.ts";
 import {
   adminProviderRefundCasePage,
   ProviderRefundCaseQueue,
-} from "#templates/admin/settings/provider-refund-cases.tsx";
+} from "#features/privacy/provider-refund-cases.tsx";
+import { ensureMessageGroups } from "#i18n";
+import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
+import { money } from "#payment/money.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

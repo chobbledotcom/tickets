@@ -1,8 +1,8 @@
 import { assert } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { settingsForm } from "#features/settings/schema-form.tsx";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
-import { settingsForm } from "#templates/admin/settings/schema-form.tsx";
 import { advancedDefaultState } from "#test/ui/templates/admin/settings-advanced/state.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

@@ -2,17 +2,17 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
+import {
+  PaymentProviderForm,
+  ProviderCredentialsForm,
+  SquareWebhookForm,
+} from "#features/settings/payment.tsx";
+import type { SettingsPageState } from "#features/settings/state.ts";
 import type { PaymentProviderMode } from "#shared/payment-provider-status.ts";
 import {
   PAYMENT_PROVIDER_IDS,
   PAYMENT_PROVIDERS,
 } from "#shared/payment-providers.ts";
-import {
-  PaymentProviderForm,
-  ProviderCredentialsForm,
-  SquareWebhookForm,
-} from "#templates/admin/settings/payment.tsx";
-import type { SettingsPageState } from "#templates/admin/settings/state.ts";
 import { defaultSettingsState } from "#test/ui/templates/admin/settings-state.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

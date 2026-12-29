@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { adminListingDefaultsPage } from "#features/settings/listing-defaults.tsx";
 import type { ListingDefaults } from "#shared/listing-defaults.ts";
-import { adminListingDefaultsPage } from "#templates/admin/settings/listing-defaults.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

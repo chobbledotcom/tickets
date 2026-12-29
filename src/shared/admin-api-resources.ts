@@ -45,6 +45,7 @@ import {
   UpdateReviewBodySchema,
 } from "#features/reviews/api-schema.ts";
 import { servicingApiResources } from "#features/servicing/api-schema.ts";
+import { settingsApiResource } from "#features/settings/api-schema.ts";
 import { sitePagesApiResource } from "#features/site-pages/api-schema.ts";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
 import { stockApiResources } from "#features/stock/api-schema.ts";
@@ -57,7 +58,6 @@ import {
   ItemLinkOptionSchema,
   ItemLinksAnswerSchema,
 } from "#shared/admin-api-item-links.ts";
-import { settingsApiResource } from "#shared/admin-api-settings.ts";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import {

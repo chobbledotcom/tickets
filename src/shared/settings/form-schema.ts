@@ -2,7 +2,7 @@
 /**
  * The shapes a settings form definition can take. The registry in
  * `forms.ts` declares the forms. The renderer in
- * `src/ui/templates/admin/settings/schema-form.tsx` turns them into markup.
+ * `src/features/settings/schema-form.tsx` turns them into markup.
  */
 
 import { t } from "#i18n";
