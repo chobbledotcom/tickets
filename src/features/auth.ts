@@ -75,11 +75,6 @@ const sessionRoleAllowed = (
 /** Auth policy presets — use with withAuth to avoid repeating policy objects. */
 /* jscpd:ignore-start -- declarative auth policy presets */
 export const OWNER_FORM: AuthPolicy<"form"> = { body: "form", role: "owner" };
-/** Content-editing form gate: staff plus the content-only `editor`. */
-export const CONTENT_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: CONTENT_ADMIN_LEVELS,
-};
 /** Content-editing multipart gate (listing create/edit with image uploads). */
 export const CONTENT_MULTIPART: AuthPolicy<"multipart"> = {
   body: "multipart",
@@ -236,17 +231,6 @@ export const authPage =
     authResponsePage(requireSession)(async (session, request, flash) =>
       htmlResponse(await render(session, request, flash)),
     );
-
-/** A role's response-page helper that wraps a Response builder. */
-type ResponsePageFactory = (
-  build: ResponseHandler<
-    [session: AuthSession, request: Request, flash: Flash]
-  >,
-) => RequestRoute;
-
-/** Content-editing GET route whose builder returns a full Response. */
-export const contentResponsePage: ResponsePageFactory =
-  authResponsePage(requireContentOr);
 
 /** Content-editing GET page (staff or editor). */
 export const contentPage = authPage(requireContentOr);
