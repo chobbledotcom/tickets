@@ -7,7 +7,6 @@ import { logActivity } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import type { EntityPage } from "#features/admin/entity-pages.ts";
 import { type RouteTable, recordRoutes } from "#features/admin/route-tables.ts";
-import { SITE_FORM, SITE_MULTIPART } from "#features/auth.ts";
 import {
   type ImagePanelRecord,
   imagePanelRoutes,
@@ -64,7 +63,7 @@ export const contentSlugInput = <const Fields extends FieldSpecs>(
 };
 
 /** The route entries a Site content record binds: its page routes, its
- *  record page and tabs, and its image panel behind the site gates. */
+ *  record page and tabs, and its image panel. */
 export const contentRecordRoutes = <Area extends RecordAreaId, T>(
   record: { readonly surface: Area },
   pages: RouteTable,
@@ -72,8 +71,5 @@ export const contentRecordRoutes = <Area extends RecordAreaId, T>(
   images: ImagePanelRecord<T>,
 ) => ({
   ...recordRoutes(record, pages, entityPage),
-  ...imagePanelRoutes({
-    auth: { form: SITE_FORM, multipart: SITE_MULTIPART },
-    ...images,
-  }),
+  ...imagePanelRoutes(images),
 });

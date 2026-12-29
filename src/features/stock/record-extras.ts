@@ -13,7 +13,6 @@ import {
 import { destinationRoutes } from "#features/admin/route-tables.ts";
 import { attributeChoicesPart } from "#features/attributes/db.ts";
 import { RecordAttributesPanel } from "#features/attributes/templates.tsx";
-import { STAFF_FORM, STAFF_MULTIPART } from "#features/auth.ts";
 import { createIdEntityHandler, type EntityLoader } from "#features/entity.ts";
 import {
   imagePanelRoutes,
@@ -116,7 +115,6 @@ export const stockRecordExtras = <
   const routes = {
     ...bindNoteRoutes(meta.basePath, "id", notes.routes),
     ...imagePanelRoutes({
-      auth: { form: STAFF_FORM, multipart: STAFF_MULTIPART },
       itemType: kind,
       load,
       nameOf: (row: Row) => row.name,
