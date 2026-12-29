@@ -7,25 +7,23 @@
  * dashboard renders it outside the resource list shell.
  */
 
+import {
+  InlineCreateForm,
+  settingsListTable,
+} from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
-import { catalogParagraph } from "#templates/admin/resource-pages.tsx";
-import { AdminSaveForm } from "#templates/components/admin-form.tsx";
-import {
-  renderListPartTable,
-  renderTable,
-} from "#templates/components/table.tsx";
+import { renderTable } from "#templates/components/table.tsx";
 import type { AdminSession } from "#types";
 import type { Holiday } from "./db.ts";
 import { HOLIDAY_FIELDS } from "./fields.ts";
@@ -89,29 +87,16 @@ export const holidayPages = {
     success?: string,
     error?: string,
     values?: FormParams,
-  ): string => {
-    const writable = !isReadOnly();
-    return renderAdminPageSpec({
+  ): string =>
+    renderAdminPageSpec({
       body: (
         <>
-          {writable ? (
-            <AdminSaveForm
-              action={adminPattern("holidays")}
-              legend={t("holidays.add.heading")}
-              submitIcon="plus"
-              submitLabel={t("holidays.add.submit")}
-            >
-              <Raw html={getHolidayForm().render(values?.toRenderValues())} />
-            </AdminSaveForm>
-          ) : null}
-          {holidays.length === 0
-            ? catalogParagraph("holidays.no_holidays")
-            : renderListPartTable(
-                holidayColumns(),
-                holidays,
-                undefined,
-                undefined,
-              )}
+          <InlineCreateForm action="holidays" resource="holidays">
+            <Raw html={getHolidayForm().render(values?.toRenderValues())} />
+          </InlineCreateForm>
+          {settingsListTable(holidays, holidayColumns(), {
+            emptyKey: "holidays.no_holidays",
+          })}
         </>
       ),
       flash: { error, success },
@@ -119,8 +104,7 @@ export const holidayPages = {
       route: "holidays",
       session,
       title: t("terms.holidays"),
-    });
-  },
+    }),
 };
 /* jscpd:ignore-end */
 

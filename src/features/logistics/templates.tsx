@@ -11,7 +11,9 @@
  */
 
 import {
+  InlineCreateForm,
   SettingsTabStrip,
+  settingsListTable,
   settingsPage,
 } from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
@@ -22,7 +24,6 @@ import type { FormParams } from "#shared/form-data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { flashNotice } from "#shared/forms/flash.tsx";
 import { entityToFieldValues } from "#shared/forms/values.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   LOGISTICS_RUN_SHEET_PATH,
   type LogisticsTab,
@@ -31,16 +32,13 @@ import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
-import { catalogParagraph } from "#templates/admin/resource-pages.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
-import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {
   CheckboxFieldset,
   CheckboxLabel,
 } from "#templates/components/aggregate-sections.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
-import { renderListPartTable } from "#templates/components/table.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
 import type { AdminLevel, AdminSession, LogisticsAgent, Theme } from "#types";
 import { LOGISTICS_AGENT_FIELDS } from "./agent-fields.ts";
@@ -120,7 +118,6 @@ export const LogisticsAgentsPanel = ({
   agents: LogisticsAgent[];
   createError?: LogisticsAgentCreateError | undefined;
 }): JSX.Element => {
-  const writable = !isReadOnly();
   const pageFlash =
     getFlashFormId() === undefined ? flashNotice(getFlash()) : null;
   return agentsArticle(
@@ -129,31 +126,24 @@ export const LogisticsAgentsPanel = ({
       {createError === undefined ? null : (
         <p class="error">{createError.error}</p>
       )}
-      {writable ? (
-        <AdminSaveForm
-          action="/admin/logistics"
-          id="logistics-agent-create"
-          legend={t("logistics.add.heading")}
-          submitIcon="plus"
-          submitLabel={t("logistics.add.submit")}
-        >
-          <Raw
-            html={getLogisticsAgentForm().render(
-              createError?.values.toRenderValues(),
-            )}
-          />
-        </AdminSaveForm>
-      ) : null}
-      {agents.length === 0
-        ? catalogParagraph("logistics.no_agents_yet")
-        : renderListPartTable(
-            fieldTableColumns(LOGISTICS_AGENT_FIELDS, (agent) =>
-              adminPath("logisticsAgent", { id: agent.id }),
-            ),
-            agents,
-            undefined,
-            undefined,
+      <InlineCreateForm
+        action="logistics"
+        id="logistics-agent-create"
+        resource="logistics"
+      >
+        <Raw
+          html={getLogisticsAgentForm().render(
+            createError?.values.toRenderValues(),
           )}
+        />
+      </InlineCreateForm>
+      {settingsListTable(
+        agents,
+        fieldTableColumns(LOGISTICS_AGENT_FIELDS, (agent) =>
+          adminPath("logisticsAgent", { id: agent.id }),
+        ),
+        { emptyKey: "logistics.no_agents_yet" },
+      )}
     </>,
   );
 };

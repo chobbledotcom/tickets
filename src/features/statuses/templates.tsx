@@ -6,9 +6,13 @@
  * status entity page. Its fields derive from the status field list.
  */
 
+import {
+  InlineCreateForm,
+  settingsListTable,
+} from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -22,11 +26,9 @@ import {
   recordName,
 } from "#templates/admin/delete-page.tsx";
 import { writableNameColumn } from "#templates/admin/resource-pages.tsx";
-import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { ProseIntro } from "#templates/components/prose-heading.tsx";
 import { idOptions, SelectField } from "#templates/components/select-field.tsx";
-import { renderListPartTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 import type { AdminSession } from "#types";
@@ -168,25 +170,15 @@ export const statusPages = {
         >
           <section>
             <ProseIntro html={t("statuses.attendee_statuses_description")} />
-            {statuses.length === 0
-              ? null
-              : renderListPartTable(
-                  statusColumns,
-                  statuses,
-                  ORDERED_LISTS.status.column(),
-                  undefined,
-                )}
+            {settingsListTable(statuses, statusColumns, {
+              reorder: ORDERED_LISTS.status.column(),
+            })}
           </section>
           {writable ? (
             <section>
-              <AdminSaveForm
-                action={adminPattern("statuses")}
-                legend={t("statuses.add.heading")}
-                submitIcon="plus"
-                submitLabel={t("statuses.add.submit")}
-              >
+              <InlineCreateForm action="statuses" resource="statuses">
                 {statusFields(undefined, values)}
-              </AdminSaveForm>
+              </InlineCreateForm>
             </section>
           ) : null}
         </div>
