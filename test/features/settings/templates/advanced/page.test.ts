@@ -9,7 +9,7 @@ import type {
   SettingsEmailTab,
   SettingsPageKey,
 } from "#shared/settings/pages.ts";
-import { defaultSettingsState } from "#test/ui/templates/admin/settings-state.ts";
+import { defaultSettingsState } from "#test/features/settings/templates/state.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

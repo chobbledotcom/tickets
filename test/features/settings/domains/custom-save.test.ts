@@ -2,17 +2,17 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import {
-  describeCustomDomain,
-  expectActivityLogged,
-  requirePaymentProviderRecovery,
-  withValidatedDomain,
-} from "#test/features/admin/settings-domains/support.ts";
-import {
   expectFlash,
   expectRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
 import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import {
+  describeCustomDomain,
+  expectActivityLogged,
+  requirePaymentProviderRecovery,
+  withValidatedDomain,
+} from "./support.ts";
 
 const REDIRECT =
   "/admin/settings/domains?form=settings-custom-domain#settings-custom-domain";

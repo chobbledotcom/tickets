@@ -8,10 +8,7 @@ import {
   validateGroupWithPackage,
 } from "#features/groups/record.ts";
 import { t } from "#i18n";
-import {
-  groupInput,
-  soldPackage,
-} from "#test/features/admin/groups/helpers.ts";
+import { groupInput, soldPackage } from "#test/features/groups/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createGroupOfOneChild,

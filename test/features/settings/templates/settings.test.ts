@@ -7,7 +7,7 @@ import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";
-import { defaultSettingsState } from "./settings-state.ts";
+import { defaultSettingsState } from "./state.ts";
 
 const stateWith = (
   updates: Partial<SettingsPageState> = {},

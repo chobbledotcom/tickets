@@ -5,11 +5,11 @@ import { ExistingPaymentProviderForm } from "#features/settings/payment-provider
 import type { SettingsPageState } from "#features/settings/state.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
-import { defaultSettingsState } from "#test/ui/templates/admin/settings-state.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasCheckedInput, inputTagWithValue } from "#test-utils/csrf.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+import { defaultSettingsState } from "./state.ts";
 
 const render = (
   form: (s: SettingsPageState) => JSX.Element | null,

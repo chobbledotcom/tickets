@@ -10,7 +10,7 @@ import {
   groupWithMember,
   packagedGroup,
   putGroup,
-} from "#test/features/admin/groups/helpers.ts";
+} from "#test/features/groups/helpers.ts";
 import { requestAsManager } from "#test-utils/api/admin-json.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

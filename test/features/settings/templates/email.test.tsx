@@ -3,7 +3,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { EmailNotificationsForm } from "#features/settings/email.tsx";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { advancedDefaultState } from "#test/ui/templates/admin/settings-advanced/state.ts";
+import { advancedDefaultState } from "#test/features/settings/templates/advanced/state.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 

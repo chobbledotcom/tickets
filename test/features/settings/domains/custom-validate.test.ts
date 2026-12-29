@@ -2,16 +2,16 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
+import { adminFormPost } from "#test-utils/session.ts";
 import {
   describeCustomDomain,
   expectActivityLogged,
   requirePaymentProviderRecovery,
   withValidatedDomain,
-} from "#test/features/admin/settings-domains/support.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
-import { adminFormPost } from "#test-utils/session.ts";
+} from "./support.ts";
 
 const PATH = "/admin/settings/custom-domain/validate";
 const REDIRECT =

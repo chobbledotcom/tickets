@@ -7,7 +7,7 @@ import { settingsForm } from "#features/settings/schema-form.tsx";
 import { SMS_PASSPHRASE_MIN_LENGTH } from "#features/sms/e2e.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
-import { advancedDefaultState } from "#test/ui/templates/admin/settings-advanced/state.ts";
+import { advancedDefaultState } from "#test/features/settings/templates/advanced/state.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 

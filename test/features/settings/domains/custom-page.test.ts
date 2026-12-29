@@ -3,14 +3,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import {
-  addressPageHtml,
-  describeCustomDomain,
-} from "#test/features/admin/settings-domains/support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { mockRequestWithHost } from "#test-utils/request.ts";
 import { testCookie } from "#test-utils/session.ts";
+import { addressPageHtml, describeCustomDomain } from "./support.ts";
 
 describeCustomDomain("custom domain settings page", (enable) => {
   it("returns 404 when neither Bunny CDN nor Bunny DNS is configured", async () => {

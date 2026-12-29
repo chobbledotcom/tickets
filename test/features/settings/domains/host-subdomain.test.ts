@@ -4,15 +4,6 @@ import { afterEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import {
-  addressPageHtml,
-  enableBunnyDns,
-  expectActivityLogged,
-  postSubdomain,
-  requirePaymentProviderRecovery,
-  subdomainCheck,
-  withSubdomainCheck,
-} from "#test/features/admin/settings-domains/support.ts";
-import {
   expectErrorFlash,
   expectRedirectWithFlash,
   followRedirectWithFlash,
@@ -27,6 +18,15 @@ import {
   testCookie,
   testCsrfToken,
 } from "#test-utils/session.ts";
+import {
+  addressPageHtml,
+  enableBunnyDns,
+  expectActivityLogged,
+  postSubdomain,
+  requirePaymentProviderRecovery,
+  subdomainCheck,
+  withSubdomainCheck,
+} from "./support.ts";
 
 const PATH = "/admin/settings/host-subdomain";
 const REDIRECT =
