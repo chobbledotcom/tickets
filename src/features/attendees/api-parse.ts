@@ -174,30 +174,33 @@ const parseLine = (
   });
 };
 
-/** Resolve a status name against preloaded statuses, or fall back when absent. */
-const resolveStatusFromList = <Fallback extends number | null>(
-  name: string | undefined,
+const findStatusId = (
+  name: string,
   statuses: readonly { id: number; name: string }[],
-  fallback: () => Fallback,
-): Result<number | Fallback, CreateRefusal> => {
-  if (name === undefined) return okResult(fallback());
+): Result<number, CreateRefusal> => {
   const status = statuses.find((candidate) => candidate.name === name);
   return status === undefined
     ? errorResult(paramFault("status", "", `Unknown status '${name}'`))
     : okResult(status.id);
 };
 
+/** Resolve a status name against preloaded statuses, or fall back when absent. */
+const resolveStatusFromList = <Fallback extends number | null>(
+  name: string | undefined,
+  statuses: readonly { id: number; name: string }[],
+  fallback: () => Fallback,
+): Result<number | Fallback, CreateRefusal> =>
+  name === undefined ? okResult(fallback()) : findStatusId(name, statuses);
+
 /** Resolve a status name against stored statuses. When absent, call `fallback`.
  *  Create takes the public default. Update keeps the stored status. */
 export const resolveStatusId = async <Fallback extends number | null>(
   name: string | undefined,
   fallback: () => Fallback | Promise<Fallback>,
-): Promise<Result<number | Fallback, CreateRefusal>> => {
-  if (name === undefined) return okResult(await fallback());
-  return resolveStatusFromList(name, await attendeeStatuses.getAll(), () => {
-    throw new Error("Unreachable status fallback");
-  });
-};
+): Promise<Result<number | Fallback, CreateRefusal>> =>
+  name === undefined
+    ? okResult(await fallback())
+    : findStatusId(name, await attendeeStatuses.getAll());
 
 const parseCheckedLinesFrom = (
   linesRaw: readonly AttendeeLineInput[],

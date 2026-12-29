@@ -24,9 +24,9 @@ import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { existsOn } from "#db/record-table.ts";
 import {
   type Condition,
-  hasIdsToRead,
   type IdFilter,
   idFilterSql,
+  queryWhenIds,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -93,11 +93,11 @@ export const getAllPageItems = (): Promise<SitePageItem[]> =>
 /** Parent page edges pointing to the given child page ids. */
 export const pageParentEdgePart = (ids: IdFilter): PagePart<SitePageItem[]> =>
   pageRows(
-    hasIdsToRead(ids)
-      ? typedSql<RowsStatement<SitePageItem>>(
-          sql`SELECT ${SELECT_COLS} FROM site_page_items WHERE item_type = 'page' AND item_id IN (${idFilterSql(ids)})`,
-        )
-      : null,
+    queryWhenIds(ids, () =>
+      typedSql<RowsStatement<SitePageItem>>(
+        sql`SELECT ${SELECT_COLS} FROM site_page_items WHERE item_type = 'page' AND item_id IN (${idFilterSql(ids)})`,
+      ),
+    ),
   );
 
 /** The same read, as a page part the nav can batch with its other reads. */

@@ -24,7 +24,6 @@ import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import { readOpenBody } from "#shared/rest/field-reads.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { normalizeSlug, validateSlug } from "#shared/slug.ts";
 import type { SitePage } from "#types";
 import {
   type CreateSitePageBodySchema,
@@ -59,13 +58,10 @@ export type UpdateSitePageBody = v.InferOutput<typeof UpdateSitePageBodySchema>;
 const toPageWriteFor = (
   write: CreateSitePageBody | UpdateSitePageBody,
   existing: SitePage | null,
-  rawSlug: string,
+  slug: string,
 ): Result<SitePageWriteInput, Refusal> => {
   const read = readOpenBody(SITE_PAGE_FIELDS, write, existing);
   if (!read.ok) return read;
-  const slug = normalizeSlug(rawSlug);
-  const invalid = validateSlug(slug);
-  if (invalid) return errorResult(invalid);
   return okResult({
     ...read.value,
     metaDescription: read.value.metaDescription.trim(),

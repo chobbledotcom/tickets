@@ -220,10 +220,6 @@ export const allQuestionsWithAnswerTotalsPart = () =>
     groupWithTotals,
   );
 
-export const getAllQuestionsWithAnswerTotals = (): Promise<
-  QuestionWithAnswerTotals[]
-> => readPart(allQuestionsWithAnswerTotalsPart());
-
 const questionsOnListing = (listingId: number) =>
   questionsWithAnswers()
     .leftJoin("listingQuestion", tables.listing_questions, (question) =>

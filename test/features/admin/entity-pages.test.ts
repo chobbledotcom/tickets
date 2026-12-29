@@ -400,14 +400,14 @@ describe("batched entityPage", () => {
     expectIncludesAll(await summary.text(), ['<th scope="row">Name</th>']);
     expect((await skip.renderPage(SESSION, 7, "empty")).status).toBe(200);
     const override = await skip.renderPage(SESSION, 7, "actions", {
-      panel: panelPart(
-        () => staticPart("err"),
+      panel: postPanelPart(
+        (e) => staticPart(`err-${e.id}`),
         (err, e) => Raw({ html: `<p>${e.name}:${err}</p>` }),
       ),
       status: 400,
     });
     expect(override.status).toBe(400);
-    assertStringIncludes(await override.text(), "<p>Item:err</p>");
+    assertStringIncludes(await override.text(), "<p>Item:err-7</p>");
   });
 
   it("batches Stage 2 parts and handles missing banners", async () => {

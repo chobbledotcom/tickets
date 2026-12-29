@@ -31,6 +31,7 @@ import {
   resolveListingDate,
   resolveListingDefaults,
 } from "#shared/listing-defaults.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { Listing } from "#types";
 import { listingReadsNeedPrimary } from "./records.ts";
 import { LISTING_ORDER_SQL, LISTING_ROW } from "./select.ts";
@@ -219,7 +220,7 @@ const standaloneListings = () =>
 
 /** Count active, visible listings, respecting the default hidden setting. */
 export const countPublicListings = async (): Promise<number> => {
-  const [row] = await readPart(
+  const rows = await readPart(
     pageRows(
       typedSql<RowsStatement<{ n: number }>>(
         sql`SELECT COUNT(*) AS n FROM (${publicListings().values((listing) => listing.id)})`,
@@ -227,7 +228,7 @@ export const countPublicListings = async (): Promise<number> => {
       listingReadsNeedPrimary,
     ),
   );
-  return Number(row?.n ?? 0);
+  return Number(requireValue(rows[0], "Missing public listing count").n);
 };
 
 export const sitemapListingsPart = () =>

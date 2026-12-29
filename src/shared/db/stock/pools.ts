@@ -7,7 +7,6 @@ import {
   type PagePart,
   pageExists,
   primaryPageRows,
-  readPart,
 } from "#db/fill-together.ts";
 import { readBatchOn } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
@@ -100,10 +99,6 @@ export const stockPoolListRowsPart = () =>
       return pools.map((pool) => ({ ...pool, ...totals(pool.id) }));
     },
   );
-
-/** The list needs no item names, codes or locations. */
-export const getStockPoolListRows = (): Promise<StockPoolListRow[]> =>
-  readPart(stockPoolListRowsPart());
 
 export type StockPoolOverview = PoolSupplyCounts & {
   readonly attachableListings: readonly LinkOptionChoice[];
