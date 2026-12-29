@@ -37,7 +37,7 @@ import {
 } from "#db/stock/revision-writes.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
-import { okResult, type Result } from "#shared/result.ts";
+import { andThen, okResult, type Result } from "#shared/result.ts";
 import {
   type LocationCapacity,
   locationCapacities,
@@ -288,10 +288,7 @@ export const transitionStockLocation = async (
     StockLocation & { readonly replayed: boolean },
     StockLocationTransitionFailure
   >
-> => {
-  const moved = await moveStockLocation(id, command);
-  return moved.ok ? okResult(withPathParts(moved.value)) : moved;
-};
+> => andThen(await moveStockLocation(id, command), withPathParts);
 
 /** Delete one location and its attributes, notes, and image uses. */
 export const deleteStockLocation = deleteStoredRow({

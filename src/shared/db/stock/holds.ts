@@ -22,7 +22,7 @@ import { writtenRowOn } from "#db/stock/revision-writes.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result, refuse } from "#shared/result.ts";
 import {
   checkStockHold,
   type HoldRequest,
@@ -54,7 +54,7 @@ export const warehouseReads = async <
   const stored = requireValue(setting, "Missing enabled features");
   return parseEnabledFeatures(stored.value).warehouse
     ? okResult(rows)
-    : errorResult("warehouse_disabled" as const);
+    : refuse("warehouse_disabled");
 };
 
 /** A change of mode or custody leaves no units for existing claims. */
@@ -125,7 +125,7 @@ export const reviewStockHold = async (request: HoldRequest) => {
   ]);
   return item
     ? checkStockHold(request, item, day, readPeak(peaks))
-    : errorResult("item_missing" as const);
+    : refuse("item_missing");
 };
 
 /** Compare the original request, not the item's current revision or today's date. */
@@ -139,7 +139,7 @@ const replay = (
   prior.quantity === claim.quantity &&
   prior.lastDay === claim.lastDay
     ? okResult({ hold: prior, replayed: true })
-    : errorResult("idempotency_conflict");
+    : refuse("idempotency_conflict");
 
 type ClaimResult = Result<
   { hold: StockHold; replayed: boolean },
@@ -162,7 +162,7 @@ const placeOn = async (tx: TxScope, claim: Claim): Promise<ClaimResult> => {
   if (!result.ok) return result;
   const [[prior], [item], peaks] = result.value;
   if (prior) return replay(prior, claim);
-  if (!item) return errorResult("item_missing");
+  if (!item) return refuse("item_missing");
   const check = checkStockHold(claim, item, firstDay, readPeak(peaks));
   if (!check.ok) return check;
   const insert = await holds.insertStatement({
@@ -206,13 +206,13 @@ export const releaseStockHold = ({
     ]);
     if (!result.ok) return result;
     const [[hold]] = result.value;
-    if (!hold) return errorResult("hold_missing");
+    if (!hold) return refuse("hold_missing");
     if (
       hold.stockItemId !== stockItemId ||
       hold.revision !== revision ||
       holdState(hold, today()) !== "open"
     )
-      return errorResult("stale");
+      return refuse("stale");
     const release = await holds.updateStatement(
       holdId,
       { outcome: "released", revision: revision + 1 },
