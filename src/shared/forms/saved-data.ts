@@ -1,5 +1,5 @@
 // effects: pure
-import type { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/form-data.ts";
 import type { Field, FieldType } from "#shared/forms/field.ts";
 import { readSubmittedFieldValue } from "#shared/forms/submitted-value.ts";
 import { type StateCell, stateCell } from "#shared/fp-cells.ts";
@@ -28,6 +28,24 @@ export const setSavedFormData = (form: FormParams): void => stashForm(form);
 
 export const clearSavedFormData = (): void => stashForm(null);
 
+const isSensitiveField = (field: Field): boolean =>
+  SENSITIVE_FIELD_TYPES.has(field.type) || Boolean(field.secret);
+
+/** Drop declared password, file, and secret fields from the request's saved
+ *  form so a follow-up error redirect never stashes them. */
+export const stripSensitiveSavedFields = (fields: readonly Field[]): void => {
+  const saved = getSavedFormData();
+  if (!saved) return;
+  const sensitiveNames = new Set(
+    fields.filter(isSensitiveField).map((field) => field.name),
+  );
+  if (![...sensitiveNames].some((name) => saved.has(name))) return;
+  // Validation still needs the original values, including repeated keys.
+  setSavedFormData(
+    new FormParams([...saved].filter(([name]) => !sensitiveNames.has(name))),
+  );
+};
+
 export const getSavedFormData = (): FormParams | null =>
   currentRequestStore()?.savedForm?.get() ?? null;
 
@@ -47,7 +65,7 @@ export const savedFormValueOrNull = (name: string): string | null => {
 /** Return a restorable field value without exposing passwords, secrets, or files. */
 export const getSavedFieldValue = (field: Field): string => {
   const form = getSavedFormData();
-  if (!form || SENSITIVE_FIELD_TYPES.has(field.type) || field.secret) return "";
+  if (!form || isSensitiveField(field)) return "";
   if (field.type === "checkbox-group") return form.getAll(field.name).join(",");
   return readSubmittedFieldValue(form, field) ?? "";
 };
