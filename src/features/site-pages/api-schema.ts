@@ -11,6 +11,7 @@ import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
 import {
   apiBodyPair,
   fieldViews,
+  issueMessage,
   UPDATE_SLUG_FIELD,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
@@ -106,7 +107,7 @@ const sitePageFields = {
   ...apiFieldsOf(SITE_PAGE_FIELDS),
   slug: {
     create: v.pipe(
-      v.string("Slug is required"),
+      v.string(issueMessage("Slug is required", "slug must be a string")),
       v.transform(normalizeSlug),
       SlugSchema,
     ),

@@ -141,7 +141,14 @@ export const getGroupById = async (id: number): Promise<Group | null> =>
   (await getGroupsByIds([id])).get(id) ?? null;
 
 /** One stored group row for a page batch, or null when no group has this id. */
-export const groupRowPart = (id: number) => groups.onePart(id);
+export const groupRowPart = (id: number) =>
+  projectPageRows(
+    from(tables.groups)
+      .where({ id: [id] })
+      .everyColumn(),
+    ([row]) => row ?? null,
+    groups.needsPrimary,
+  );
 
 /** Get a single group by slug_index from cache. */
 export const getGroupBySlugIndex = (slugIndex: string): Promise<Group | null> =>

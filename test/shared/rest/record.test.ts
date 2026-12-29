@@ -33,22 +33,24 @@ import type { IdNameInput, IdNameRow } from "#test-utils/rest-fixtures.ts";
 
 const table = tables.logistics_agents;
 
+const widgetSpec = {
+  activityName: "Widget",
+  getAll: () => storedWidgets(),
+  logName: (input: IdNameInput) => input.name,
+  nameOf: (row: IdNameRow) => row.name,
+  rule: (input: IdNameInput) =>
+    input.name === "" ? errorResult("A widget needs a name") : okResult(input),
+  surface: "holidays" as const,
+  table,
+};
+
 const widgetRecord = (
   overrides: Partial<
     Omit<RecordSpec<RecordShapeOf<IdNameRow, IdNameInput>>, "api" | "table">
   > = {},
 ) =>
   defineRecord<RecordShapeOf<IdNameRow, IdNameInput>>()({
-    activityName: "Widget",
-    getAll: () => storedWidgets(),
-    logName: (input) => input.name,
-    nameOf: (row) => row.name,
-    rule: (input) =>
-      input.name === ""
-        ? errorResult("A widget needs a name")
-        : okResult(input),
-    surface: "holidays",
-    table,
+    ...widgetSpec,
     ...overrides,
   });
 
@@ -73,7 +75,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
   });
 
   it("a record with no rule stores its input unchanged", async () => {
-    const { rule: _rule, ...ruleless } = widgetRecord();
+    const { rule: _rule, ...ruleless } = widgetSpec;
     const record =
       defineRecord<RecordShapeOf<IdNameRow, IdNameInput>>()(ruleless);
 
@@ -365,7 +367,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
   });
 
   it("reads all rows through its table when no custom collection read is given", async () => {
-    const { getAll: _getAll, ...listless } = widgetRecord();
+    const { getAll: _getAll, ...listless } = widgetSpec;
     const record =
       defineRecord<RecordShapeOf<IdNameRow, IdNameInput>>()(listless);
     await createWidget("Alpha", record);

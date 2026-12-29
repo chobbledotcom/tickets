@@ -34,7 +34,7 @@ const updateEvent = v.strictObject({
 });
 const summary = v.object({
   ...eventFields,
-  holds: createEvent.entries.holds,
+  holds: v.array(v.object(held)),
   id: positive,
 });
 

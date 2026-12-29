@@ -42,6 +42,12 @@ describe("FieldTable", () => {
               of: { form: "object", names: ["item_id", "item_type"] },
             },
           },
+          {
+            defaultJson: null,
+            key: "weight",
+            required: false,
+            value: { form: "number" },
+          },
         ]}
       />,
     );
@@ -67,6 +73,7 @@ describe("FieldTable", () => {
     expectIncludesAll(tableRowContaining(html, "items"), [
       "List of: Object with item_id, item_type",
     ]);
+    expectIncludesAll(tableRowContaining(html, "weight"), ["Number"]);
   });
 
   it("the documentation page finds words for every documented field", () => {
@@ -85,7 +92,7 @@ describe("FieldTable", () => {
       "One of: standard, daily",
       "Price in minor units, as a whole number",
       "<td>true or false</td>",
-      "<td>Number, or null</td>",
+      "<td>Whole number, 1 or more, or null</td>",
       "or empty text",
     ]);
   });

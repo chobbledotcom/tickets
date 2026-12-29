@@ -92,7 +92,7 @@ describe("the booking body quantity", () => {
     expect(
       v.parse(PackageBookingBodySchema, {
         dayCount: "3",
-        email: 7,
+        email: "alice@example.com",
         quantity: "2",
         specialInstructions: "Ground floor",
       }),
@@ -100,10 +100,17 @@ describe("the booking body quantity", () => {
       children: [],
       date: null,
       dayCount: "3",
-      email: 7,
+      email: "alice@example.com",
       quantity: 2,
       specialInstructions: "Ground floor",
     });
+  });
+
+  it("refuses non-string contact fields", () => {
+    expect(refusalOf({ email: 7, quantity: 1 })).toBe("email must be text");
+    expect(refusalOf({ name: { bad: 1 }, quantity: 1 })).toBe(
+      "name must be text",
+    );
   });
 });
 
