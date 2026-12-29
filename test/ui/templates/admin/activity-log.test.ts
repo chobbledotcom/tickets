@@ -144,6 +144,26 @@ describe("activity log templates", () => {
         );
       }));
 
+    it("shows the Square settings hint as plain text when a manager views the log", () =>
+      withCsrfRequest(() => {
+        const message = formatErrorMessage({
+          code: ErrorCode.SQUARE_SIGNATURE,
+          detail: "mismatch",
+        });
+        const html = adminGlobalActivityLogPage(
+          [logEntry({ message })],
+          false,
+          { ...OWNER_SESSION, adminLevel: "manager" },
+          emptyRefs(),
+        );
+        assert(
+          !html.includes(
+            'href="/admin/settings/payment#settings-square-webhook"',
+          ),
+        );
+        expectIncludesAll(html, ["Re-enter your Square settings", message]);
+      }));
+
     it("does not add the Square settings link to unrelated messages", () =>
       withCsrfRequest(() => {
         const html = renderGlobalLog([

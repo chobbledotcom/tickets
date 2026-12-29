@@ -12,10 +12,15 @@ import {
 import { formatRecordDate } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
+import { siteMode } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
+import {
+  SurfaceLink,
+  type SurfaceViewer,
+} from "#templates/components/surface-link.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
@@ -37,16 +42,29 @@ const activityLogPage =
 /** Label of the Square signature error, used to spot it in log messages */
 const SQUARE_SIGNATURE_LABEL = errorCodeLabel[ErrorCode.SQUARE_SIGNATURE];
 
+const defaultSurface = (): SurfaceViewer => ({
+  adminLevel: "owner",
+  mode: siteMode(),
+});
+
 /**
  * Hint prepended to Square webhook signature failures. These almost always
  * mean a mis-pasted Square credential that the owner needs to re-enter, so we
  * link straight to settings.
  */
-const SquareSignatureHint = (): SafeHtml => (
+const SquareSignatureHint = ({
+  surface,
+}: {
+  surface: SurfaceViewer;
+}): SafeHtml => (
   <>
-    <a href="/admin/settings/payment#settings-square-webhook">
+    <SurfaceLink
+      fragment="settings-square-webhook"
+      route="settingsPayment"
+      surface={surface}
+    >
       {t("admin.log.square_signature_hint")}
-    </a>{" "}
+    </SurfaceLink>{" "}
   </>
 );
 
@@ -116,6 +134,7 @@ const attendeeRefLink = (
 /** The columns every activity table carries. Each reads only its row, so a
  *  table with no references shows them too. */
 const rowOnlyColumns = <TContext,>(
+  surface: SurfaceViewer,
   formatTime = formatDatetimeShort,
 ): readonly TableColumn<ActivityLogEntry, TContext>[] => [
   translatedTableColumn<ActivityLogEntry, TContext>(
@@ -127,7 +146,7 @@ const rowOnlyColumns = <TContext,>(
     (entry) => (
       <>
         {entry.message.includes(SQUARE_SIGNATURE_LABEL) ? (
-          <SquareSignatureHint />
+          <SquareSignatureHint surface={surface} />
         ) : null}
         {entry.message}
       </>
@@ -136,32 +155,39 @@ const rowOnlyColumns = <TContext,>(
 ];
 
 /** The global log's table: every column, with the references it links by. */
-const activityLogTable = defineTable<ActivityLogEntry, ActivityLogRefs>([
-  ...rowOnlyColumns(),
-  translatedTableColumn<ActivityLogEntry, ActivityLogRefs>(
-    "terms.attendee",
-    (entry, refs) => attendeeRefLink(entry.attendeeId, refs.attendees),
-  ),
-  translatedTableColumn<ActivityLogEntry, ActivityLogRefs>(
-    "terms.listing",
-    (entry, refs) => refLink(entry.listingId, refs.listings, "/admin/listing"),
-  ),
-]);
+const activityLogTable = (surface: SurfaceViewer) =>
+  defineTable<ActivityLogEntry, ActivityLogRefs>([
+    ...rowOnlyColumns(surface),
+    translatedTableColumn<ActivityLogEntry, ActivityLogRefs>(
+      "terms.attendee",
+      (entry, refs) => attendeeRefLink(entry.attendeeId, refs.attendees),
+    ),
+    translatedTableColumn<ActivityLogEntry, ActivityLogRefs>(
+      "terms.listing",
+      (entry, refs) =>
+        refLink(entry.listingId, refs.listings, "/admin/listing"),
+    ),
+  ]);
 
 /** The table for one listing or one attendee: no reference columns, because
  *  every row already shares that record. */
-const activityLogRowsTable = defineTable<ActivityLogEntry>(rowOnlyColumns());
-const compactRowsTable = defineTable<ActivityLogEntry>(
-  rowOnlyColumns(formatRecordDate),
-);
+const activityLogRowsTable = (surface: SurfaceViewer) =>
+  defineTable<ActivityLogEntry>(rowOnlyColumns(surface));
+const compactRowsTable = (surface: SurfaceViewer) =>
+  defineTable<ActivityLogEntry>(rowOnlyColumns(surface, formatRecordDate));
 
 const recordActivityRows = (
   entries: ActivityLogEntry[],
   compactDates = false,
+  surface: SurfaceViewer = defaultSurface(),
 ) =>
-  renderTable(compactDates ? compactRowsTable : activityLogRowsTable, entries, {
-    empty: t("admin.log.no_activity"),
-  });
+  renderTable(
+    compactDates ? compactRowsTable(surface) : activityLogRowsTable(surface),
+    entries,
+    {
+      empty: t("admin.log.no_activity"),
+    },
+  );
 
 /**
  * The Time/Activity log table, scrollable on narrow screens. Shared by the
@@ -173,13 +199,15 @@ const recordActivityRows = (
 export const ActivityLogTable = ({
   entries,
   refs,
+  surface = defaultSurface(),
 }: {
   entries: ActivityLogEntry[];
   refs?: ActivityLogRefs;
+  surface?: SurfaceViewer;
 }): JSX.Element =>
   refs === undefined
-    ? recordActivityRows(entries)
-    : renderTable(activityLogTable, entries, {
+    ? recordActivityRows(entries, false, surface)
+    : renderTable(activityLogTable(surface), entries, {
         context: refs,
         empty: t("admin.log.no_activity"),
       });
@@ -221,7 +249,11 @@ export const adminGlobalActivityLogPage = (
 ): string =>
   activityLogPage(t("admin.log.heading"))(session)(
     <>
-      <ActivityLogTable entries={entries} refs={refs} />
+      <ActivityLogTable
+        entries={entries}
+        refs={refs}
+        surface={{ adminLevel: session.adminLevel, mode: siteMode() }}
+      />
       {truncated && <p>{t("admin.log.recent_entries")}</p>}
     </>,
   );

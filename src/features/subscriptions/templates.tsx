@@ -21,6 +21,10 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { InlineFormButton } from "#templates/components/inline-form-button.tsx";
 import { linkCell } from "#templates/components/link-cell.tsx";
 import {
+  SurfaceLink,
+  type SurfaceViewer,
+} from "#templates/components/surface-link.tsx";
+import {
   labelColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
@@ -78,18 +82,18 @@ const subscriberTable = defineTable<SubscriberRow>([
 
 /** What each subscriber paid. Only an owner sees money from the ledger, so the
  * count links to the subscriber's ledger statement. */
-const paymentTable = defineTable<SubscriberWithPayments>([
-  translatedTableColumn(
-    "subscriptions.column.payments",
-    linkCell(
-      (row) =>
-        adminPath("ledgerAccount", {
-          ref: String(row.attendeeId),
-          type: ATTENDEE,
-        }),
-      (row) => String(row.payments.count),
-    ),
-  ),
+const paymentColumns = (
+  surface: SurfaceViewer,
+): readonly TableColumn<SubscriberWithPayments>[] => [
+  translatedTableColumn("subscriptions.column.payments", (row) => (
+    <SurfaceLink
+      params={{ ref: String(row.attendeeId), type: ATTENDEE }}
+      route="ledgerAccount"
+      surface={surface}
+    >
+      {String(row.payments.count)}
+    </SurfaceLink>
+  )),
   translatedTableColumn("subscriptions.column.total_paid", (row) =>
     formatCurrency(row.payments.total),
   ),
@@ -100,7 +104,7 @@ const paymentTable = defineTable<SubscriberWithPayments>([
         ? t("subscriptions.no_payment")
         : formatDatetimeShort(lastPaidAt),
   ),
-]);
+];
 
 /** A subscription that ended has nothing left to cancel. */
 const cancelTable = defineTable<SubscriberRow>([
@@ -119,19 +123,20 @@ const cancelTable = defineTable<SubscriberRow>([
 
 const renderSubscribers = <Row extends SubscriberRow>(
   session: AuthSession,
+  surface: SurfaceViewer,
   flash: FlashFields,
   subscribers: Row[],
-  paymentColumns: readonly TableColumn<Row>[],
+  columnsToAdd: readonly TableColumn<Row>[],
 ): string => {
   const canCancel = adminDestinationAllowed(
     "subscriptionCancel",
-    session.adminLevel,
-    siteMode(),
+    surface.adminLevel,
+    surface.mode,
     "POST",
   );
   const columns = [
     ...subscriberTable.columns,
-    ...paymentColumns,
+    ...columnsToAdd,
     ...(canCancel ? cancelTable.columns : []),
   ];
   return renderAdminPageSpec<Row>({
@@ -165,7 +170,18 @@ export const adminSubscriptionsPage = ({
   flash: FlashFields;
   session: AuthSession;
   subscribers: Subscribers;
-}): string =>
-  subscribers.withPayments
-    ? renderSubscribers(session, flash, subscribers.rows, paymentTable.columns)
-    : renderSubscribers(session, flash, subscribers.rows, []);
+}): string => {
+  const surface: SurfaceViewer = {
+    adminLevel: session.adminLevel,
+    mode: siteMode(),
+  };
+  return subscribers.withPayments
+    ? renderSubscribers(
+        session,
+        surface,
+        flash,
+        subscribers.rows,
+        paymentColumns(surface),
+      )
+    : renderSubscribers(session, surface, flash, subscribers.rows, []);
+};
