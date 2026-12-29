@@ -13,6 +13,7 @@ import {
 import {
   type AdminNavEntry,
   SETTINGS_FOOTER_LINKS,
+  SETTINGS_NAV_ENTRIES,
 } from "#shared/admin-surface/sections.ts";
 import {
   ADMIN_SURFACE,
@@ -23,7 +24,6 @@ import {
 } from "#shared/admin-surface.ts";
 import { normalizePath } from "#shared/path.ts";
 import type { SiteMode } from "#shared/read-only-mode.ts";
-import { requireValue } from "#shared/required-value.ts";
 import type { AdminLevel, LabeledLink } from "#types";
 
 interface AdminNavigation {
@@ -97,27 +97,18 @@ export const visibleSettingsIndex = (
   readonly entries: readonly SettingsIndexItem[];
   readonly footer: readonly LabeledLink[];
 } => {
-  const settingsSection = requireValue(
-    ADMIN_SURFACE.sections.find(({ id }) => id === "settings"),
-    "The admin surface has no settings section",
-  );
-  const visibleMapped = <T>(
-    items: readonly AdminNavEntry[],
-    build: (entry: AdminNavEntry, base: LabeledLink) => T,
+  const visibleMapped = <E extends AdminNavEntry, T>(
+    items: readonly E[],
+    build: (entry: E, base: LabeledLink) => T,
   ): T[] =>
-    mapNotNullish((entry: AdminNavEntry) =>
+    mapNotNullish((entry: E) =>
       adminEntryAllowed(entry, ctx)
         ? build(entry, { href: hrefOf(entry), label: labelFor(entry.labelKey) })
         : null,
     )(items);
-  const entries = visibleMapped(settingsSection.children, (entry, base) => ({
+  const entries = visibleMapped(SETTINGS_NAV_ENTRIES, (entry, base) => ({
     ...base,
-    summary: labelFor(
-      requireValue(
-        entry.summaryKey,
-        `Settings nav entry "${entry.id}" lacks a summaryKey`,
-      ),
-    ),
+    summary: labelFor(entry.summaryKey),
   }));
   const footer = visibleMapped(SETTINGS_FOOTER_LINKS, (_entry, base) => base);
   return { entries, footer };

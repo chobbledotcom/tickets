@@ -18,13 +18,17 @@ import type {
   AdminDestinationId,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
+import {
+  SETTINGS_PAGES,
+  type SettingsPageKey,
+  settingsDestinationId,
+} from "#shared/settings/pages.ts";
 import type { AdminLevel } from "#types";
 
 export type AdminNavEntry = {
   readonly children: readonly AdminNavEntry[];
   readonly id: AdminDestinationId;
   readonly labelKey: string;
-  readonly summaryKey?: string;
   readonly visible?: (ctx: AdminSurfaceContext) => boolean;
 };
 
@@ -53,9 +57,7 @@ export interface AdminSectionDef extends AdminNavEntry {
 const navLink = (
   id: AdminDestinationId,
   labelKey: string,
-  options: Partial<
-    Pick<AdminNavEntry, "children" | "summaryKey" | "visible">
-  > = {},
+  options: Partial<Pick<AdminNavEntry, "children" | "visible">> = {},
 ): AdminNavEntry => ({ children: [], id, labelKey, ...options });
 
 const navLinks = map(([id, labelKey]: readonly [AdminDestinationId, string]) =>
@@ -83,6 +85,19 @@ const settingsLink = (
     ...(availableWhen === undefined ? {} : { availableWhen }),
     summaryKey,
   };
+};
+
+const settingsPageLink = (
+  key: SettingsPageKey,
+  options: SettingsLinkOptions = {},
+): SettingsNavEntry => {
+  const { labelKey, summaryKey } = SETTINGS_PAGES[key];
+  return settingsLink(
+    settingsDestinationId(key),
+    labelKey,
+    summaryKey,
+    options,
+  );
 };
 
 const settingsFeatureLink = (
@@ -126,16 +141,8 @@ export const SETTINGS_FOOTER_LINKS: readonly AdminNavEntry[] = [
  *  The sidebar, `/admin/settings`, and the guide overview all read this list. */
 /* jscpd:ignore-start -- declarative settings navigation list */
 export const SETTINGS_NAV_ENTRIES: readonly SettingsNavEntry[] = [
-  settingsLink(
-    "settingsAccount",
-    "nav.sub.account",
-    "settings.summary.account",
-  ),
-  settingsLink(
-    "settingsAppearance",
-    "nav.sub.appearance",
-    "settings.summary.appearance",
-  ),
+  settingsPageLink("account"),
+  settingsPageLink("appearance"),
   settingsFeatureLink(
     "attributes",
     "nav.sub.attributes",
@@ -144,28 +151,19 @@ export const SETTINGS_NAV_ENTRIES: readonly SettingsNavEntry[] = [
     "attributeNew",
   ),
   settingsLink("backup", "nav.sub.backups", "settings.summary.backups"),
-  settingsLink(
-    "settingsDomains",
-    "nav.sub.domains",
-    "settings.summary.domains",
-    {
-      availableWhen: "host",
-      visible: (ctx) => ctx.domains,
-    },
-  ),
-  settingsLink("settingsEmails", "nav.sub.emails", "settings.summary.emails"),
-  settingsLink("settingsEmbeds", "nav.sub.embeds", "settings.summary.embeds"),
+  settingsPageLink("domains", {
+    availableWhen: "host",
+    visible: (ctx) => ctx.domains,
+  }),
+  settingsPageLink("emails"),
+  settingsPageLink("embeds"),
   settingsFeatureLink(
     "externalSources",
     "nav.sub.external_sources",
     "settings.summary.external_sources",
     "externalSources",
   ),
-  settingsLink(
-    "settingsFeatures",
-    "nav.sub.features",
-    "settings.summary.features",
-  ),
+  settingsPageLink("features"),
   settingsLink("holidays", "nav.sub.holidays", "settings.summary.holidays"),
   settingsLink(
     "listingDefaults",
@@ -178,17 +176,9 @@ export const SETTINGS_NAV_ENTRIES: readonly SettingsNavEntry[] = [
     "settings.summary.logistics",
     "logistics",
   ),
-  settingsLink(
-    "settingsPayment",
-    "nav.sub.payment",
-    "settings.summary.payment",
-  ),
+  settingsPageLink("payment"),
   settingsLink("privacy", "nav.sub.privacy", "settings.summary.privacy"),
-  settingsLink(
-    "settingsPromoteChobbleTickets",
-    "nav.sub.promote",
-    "settings.summary.promote",
-  ),
+  settingsPageLink("promoteChobbleTickets"),
   settingsFeatureLink(
     "questions",
     "nav.sub.questions",
@@ -200,18 +190,12 @@ export const SETTINGS_NAV_ENTRIES: readonly SettingsNavEntry[] = [
     children: [addLink("redirectNew")],
   }),
   settingsLink("statuses", "nav.sub.statuses", "settings.summary.statuses"),
-  settingsLink("settingsTerms", "nav.sub.terms", "settings.summary.terms"),
-  settingsFeatureLink(
-    "settingsWarehouse",
-    "nav.warehouse",
-    "settings.summary.warehouse",
-    "warehouse",
-  ),
-  settingsLink(
-    "settingsAdvanced",
-    "nav.sub.advanced",
-    "settings.summary.advanced",
-  ),
+  settingsPageLink("terms"),
+  settingsPageLink("warehouse", {
+    availableWhen: "warehouse",
+    visible: featureVisible("warehouse"),
+  }),
+  settingsPageLink("advanced"),
 ];
 /* jscpd:ignore-end */
 
