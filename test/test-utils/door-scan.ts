@@ -2,7 +2,7 @@
  *  edges start from, and the assertions each answer case repeats. */
 
 import { expect } from "@std/expect";
-import { groupDoor, scanAtDoor } from "#test/features/admin/scanner/support.ts";
+import { groupDoor, scanAtDoor } from "#test/features/scanner/support.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { storedCheckinRows } from "#test-utils/db-helpers/checkin-rows.ts";
 import type { Attendee, Group, ListingWithCount } from "#types";

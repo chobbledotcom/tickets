@@ -3,7 +3,7 @@
  * lands on, the two door pages, the door scan API, and every refusal around
  * them.
  *
- * The scan rule itself has exact tests in test/features/admin/scan-decision
+ * The scan rule itself has exact tests in test/features/scanner/decision.test.ts
  * and the door suites beside this one; this one owns who may open a door.
  */
 
