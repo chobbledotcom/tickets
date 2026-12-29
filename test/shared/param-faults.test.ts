@@ -86,4 +86,14 @@ describe("readParam", () => {
       ok: false,
     });
   });
+
+  it("formats faults without a subject and formats plain string refusals", async () => {
+    const { apiFaultText, paramFault, refusalText } = await import(
+      "#shared/param-faults.ts"
+    );
+    const bare = paramFault("missing", "", "At least one value is required");
+    expect(apiFaultText(bare)).toBe("At least one value is required");
+    expect(refusalText(bare)).toBe("At least one value is required");
+    expect(refusalText("Already worded")).toBe("Already worded");
+  });
 });

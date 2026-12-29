@@ -17,6 +17,12 @@ import type { AttendeeAnswerItem } from "#shared/admin-api-attendees.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
+  type ParamFault,
+  paramFault,
+  type Refusal,
+} from "#shared/param-faults.ts";
+import {
+  andThen,
   errorResult,
   okResult,
   parseEach,
@@ -31,6 +37,20 @@ import {
   questionsForAnswerSlots,
   slotAsksUnit,
 } from "./attendee-answer-slots.ts";
+
+/** The kinds of fault in one answer. A page writes its own sentence for each
+ *  kind. */
+type AnswerFaultCode =
+  | "answer"
+  | "answer_id"
+  | "duplicate"
+  | "free_text"
+  | "line"
+  | "question"
+  | "ticket";
+
+type AnswerFault = ParamFault<AnswerFaultCode>;
+type AnswerRefusal = Refusal<AnswerFaultCode>;
 
 type ApiAnswer =
   | { kind: "choice"; answerId: number; questionId: number }
@@ -50,9 +70,11 @@ const parseFreeText = (
   raw: unknown,
   questionId: number,
   at: string,
-): Result<TextAnswer> => {
+): Result<TextAnswer, AnswerRefusal> => {
   if (typeof raw !== "string") {
-    return errorResult(`${at}.freeText must be text`);
+    return errorResult(
+      paramFault("free_text", `${at}.freeText`, "must be text"),
+    );
   }
   const text = raw.trim();
   return withinCaps(
@@ -65,14 +87,24 @@ const parseChoice = (
   raw: unknown,
   question: QuestionWithAnswers,
   at: string,
-): Result<Extract<ApiAnswer, { kind: "choice" }>> => {
+): Result<Extract<ApiAnswer, { kind: "choice" }>, AnswerFault> => {
   const answer = v.is(POSITIVE_ID, raw)
     ? findAnswerById(question, raw)
     : undefined;
-  if (!answer)
-    return errorResult(`${at}.answerId is not one of the question's answers`);
-  if (!answer.active)
-    return errorResult(`${at}.answerId is a deactivated answer`);
+  if (!answer) {
+    return errorResult(
+      paramFault(
+        "answer_id",
+        `${at}.answerId`,
+        "is not one of the question's answers",
+      ),
+    );
+  }
+  if (!answer.active) {
+    return errorResult(
+      paramFault("answer_id", `${at}.answerId`, "is a deactivated answer"),
+    );
+  }
   return okResult({
     answerId: answer.id,
     kind: "choice",
@@ -103,11 +135,15 @@ const parseScopedText = (
   question: ScopedQuestion<QuestionWithAnswers>,
   { booked, questionListingMap }: AnswerContext,
   at: string,
-): Result<Extract<ApiAnswer, { kind: "line" }>> => {
+): Result<Extract<ApiAnswer, { kind: "line" }>, AnswerRefusal> => {
   const parsed = v.safeParse(SCOPED_SLOT, entry.line);
   if (!parsed.success) {
     return errorResult(
-      `${at}.line needs a listing_id and valid booking row fields`,
+      paramFault(
+        "line",
+        `${at}.line`,
+        "needs a listing_id and valid booking row fields",
+      ),
     );
   }
   const { ticket } = parsed.output;
@@ -115,29 +151,41 @@ const parseScopedText = (
     hasNamedFields(parsed.output, slot),
   );
   if (candidates.length > 1) {
-    return errorResult(`${at}.line must identify one booked row`);
+    return errorResult(
+      paramFault("line", `${at}.line`, "must identify one booked row"),
+    );
   }
   const slot = candidates[0];
-  if (!slot) return errorResult(`${at}.line does not name a booked row`);
+  if (!slot) {
+    return errorResult(
+      paramFault("line", `${at}.line`, "does not name a booked row"),
+    );
+  }
   if (!asksOnSlot(question, slot, questionListingMap)) {
-    return errorResult(`${at} names a question this listing does not ask`);
+    return errorResult(
+      paramFault("question", at, "names a question this listing does not ask"),
+    );
   }
   if (!slotAsksUnit(slot, question, ticket)) {
-    return errorResult(`${at}.line.ticket is not asked on this booked row`);
+    return errorResult(
+      paramFault(
+        "ticket",
+        `${at}.line.ticket`,
+        "is not asked on this booked row",
+      ),
+    );
   }
   const text = parseFreeText(entry.freeText, question.id, at);
   const { quantity: _quantity, ...row } = slot;
-  return text.ok
-    ? okResult({
-        answer: {
-          ...text.value,
-          ...row,
-          bookedOnly: true,
-          unit: ticket,
-        },
-        kind: "line",
-      })
-    : text;
+  return andThen(text, (answer) => ({
+    answer: {
+      ...answer,
+      ...row,
+      bookedOnly: true,
+      unit: ticket,
+    },
+    kind: "line" as const,
+  }));
 };
 
 /** Validate which of the two answer fields the question accepts. */
@@ -145,16 +193,30 @@ const readAnswerKind = (
   entry: AttendeeAnswerItem,
   question: QuestionWithAnswers,
   at: string,
-): Result<"choice" | "text"> => {
+): Result<"choice" | "text", AnswerFault> => {
   const hasAnswerId = entry.answerId !== undefined;
   if (hasAnswerId === (entry.freeText !== undefined)) {
-    return errorResult(`${at} must name an answerId or a freeText, not both`);
+    return errorResult(
+      paramFault("answer", at, "must name an answerId or a freeText, not both"),
+    );
   }
   if (hasAnswerId && question.displayType === "free_text") {
-    return errorResult(`${at}.answerId only applies to choice questions`);
+    return errorResult(
+      paramFault(
+        "answer_id",
+        `${at}.answerId`,
+        "only applies to choice questions",
+      ),
+    );
   }
   if (!hasAnswerId && question.displayType !== "free_text") {
-    return errorResult(`${at}.freeText only applies to free-text questions`);
+    return errorResult(
+      paramFault(
+        "free_text",
+        `${at}.freeText`,
+        "only applies to free-text questions",
+      ),
+    );
   }
   return okResult(hasAnswerId ? "choice" : "text");
 };
@@ -164,21 +226,25 @@ const parseBookingAnswer = (
   question: QuestionWithAnswers,
   kind: "choice" | "text",
   at: string,
-): Result<Exclude<ApiAnswer, { kind: "line" }>> => {
+): Result<Exclude<ApiAnswer, { kind: "line" }>, AnswerRefusal> => {
   if (kind === "choice") return parseChoice(entry.answerId, question, at);
-  const text = parseFreeText(entry.freeText, question.id, at);
-  return text.ok ? okResult({ answer: text.value, kind: "text" }) : text;
+  return andThen(parseFreeText(entry.freeText, question.id, at), (answer) => ({
+    answer,
+    kind: "text" as const,
+  }));
 };
 
 const parseAnswer = (
   entry: AttendeeAnswerItem,
   context: AnswerContext,
   at: string,
-): Result<ApiAnswer> => {
+): Result<ApiAnswer, AnswerRefusal> => {
   const question = context.questionsById.get(entry.questionId);
   const scoped = entry.line !== undefined && entry.line !== null;
   if (!question || (!scoped && asksEachLine(question))) {
-    return errorResult(`${at} names a question this order does not ask`);
+    return errorResult(
+      paramFault("question", at, "names a question this order does not ask"),
+    );
   }
   const kind = readAnswerKind(entry, question, at);
   if (!kind.ok) return kind;
@@ -186,7 +252,11 @@ const parseAnswer = (
     return asksEachLine(question)
       ? parseScopedText(entry, question, context, at)
       : errorResult(
-          `${at} names a booking question, which does not take booking row fields`,
+          paramFault(
+            "line",
+            at,
+            "names a booking question, which does not take booking row fields",
+          ),
         );
   }
   return parseBookingAnswer(entry, question, kind.value, at);
@@ -201,7 +271,9 @@ const duplicateKey = (answer: ApiAnswer): string => {
 };
 
 /** The array cannot name the same booking question or scoped answer twice. */
-const rejectDuplicateAnswers = (answers: ApiAnswer[]): Result<void> => {
+const rejectDuplicateAnswers = (
+  answers: ApiAnswer[],
+): Result<void, AnswerFault> => {
   const duplicate = firstDuplicateOrNull(answers, duplicateKey);
   if (duplicate === null) return okResult(undefined);
   const { index, item } = duplicate;
@@ -210,7 +282,11 @@ const rejectDuplicateAnswers = (answers: ApiAnswer[]): Result<void> => {
   const target =
     item.kind === "line" ? " for the same booking row and unit" : "";
   return errorResult(
-    `answers[${index}] answers question ${questionId} twice${target}`,
+    paramFault(
+      "duplicate",
+      `answers[${index}]`,
+      `answers question ${questionId} twice${target}`,
+    ),
   );
 };
 
@@ -228,7 +304,7 @@ const collectKind = <K extends ApiAnswer["kind"], R>(
 const answerSetFor = (
   answers: ApiAnswer[],
   questions: QuestionWithAnswers[],
-): Result<AttendeeAnswerSet> => {
+): Result<AttendeeAnswerSet, AnswerFault> => {
   const checked = rejectDuplicateAnswers(answers);
   if (!checked.ok) return checked;
   const lineAnswers = collectKind(answers, "line", ({ answer }) => answer);
@@ -260,7 +336,7 @@ const answerSetFor = (
 const parseApiAnswers = async (
   raw: readonly AttendeeAnswerItem[] | undefined,
   desired: AnswerSlot[],
-): Promise<Result<AttendeeAnswerSet | null>> => {
+): Promise<Result<AttendeeAnswerSet | null, AnswerRefusal>> => {
   if (raw === undefined) return okResult(null);
   const booked = desired.filter((slot) => slot.quantity > 0);
   const { questions, questionListingMap } =
@@ -281,7 +357,5 @@ export const withApiAnswers = async <T>(
   raw: readonly AttendeeAnswerItem[] | undefined,
   slots: AnswerSlot[],
   finish: (answers: AttendeeAnswerSet | null) => T,
-): Promise<Result<T>> => {
-  const result = await parseApiAnswers(raw, slots);
-  return result.ok ? okResult(finish(result.value)) : result;
-};
+): Promise<Result<T, AnswerRefusal>> =>
+  andThen(await parseApiAnswers(raw, slots), finish);
