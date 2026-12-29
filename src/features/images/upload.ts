@@ -9,6 +9,7 @@ import { notFoundResponse, redirect } from "#features/response.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -30,7 +31,9 @@ const base64Bytes = (text: string): Result<Uint8Array> => {
   try {
     return okResult(Uint8Array.fromBase64(text));
   } catch {
-    return errorResult("file must be base64 text");
+    return errorResult(
+      apiFaultText(paramFault("file", "file", "must be base64 text")),
+    );
   }
 };
 

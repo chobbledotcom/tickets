@@ -11,6 +11,7 @@
  *  Pure: no table metadata — callers pass the valid keys in. */
 
 import { mapNotNullish, uniqueBy } from "#fp";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseEach, type Result } from "#shared/result.ts";
 
@@ -68,7 +69,13 @@ const parseColumnTag = <TKey extends string>(
   const validKey = validKeys.find((candidate) => candidate === key);
   if (validKey === undefined) {
     return {
-      error: `Unknown column "${key}". Available columns: ${validKeys.join(", ")}`,
+      error: apiFaultText(
+        paramFault(
+          "column",
+          `Unknown column "${key}".`,
+          `Available columns: ${validKeys.join(", ")}`,
+        ),
+      ),
       ok: false,
     };
   }
@@ -89,7 +96,16 @@ const parseColumnTemplate =
     const columns = uniqueTags.map((tag) => tag.key);
 
     if (columns.length === 0) {
-      return { error: "Template must include at least one column", ok: false };
+      return {
+        error: apiFaultText(
+          paramFault(
+            "template",
+            "",
+            "Template must include at least one column",
+          ),
+        ),
+        ok: false,
+      };
     }
 
     const filters = new Map<TKey, string>(

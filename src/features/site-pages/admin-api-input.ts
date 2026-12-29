@@ -10,7 +10,11 @@ import type { TxScope } from "#db/client.ts";
 import { t } from "#i18n";
 import type { ListingMode } from "#shared/listing-mode.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
-import type { Refusal } from "#shared/param-faults.ts";
+import {
+  apiFaultText,
+  paramFault,
+  type Refusal,
+} from "#shared/param-faults.ts";
 import type { PublicListingsMode } from "#shared/public-listings-mode.ts";
 import {
   CONTENT_BODY_FIELD,
@@ -155,7 +159,15 @@ export const toListingsPageUpdate = (
   categoriesEnabled: boolean,
 ): Result<ListingsPageState> => {
   if (!categoriesEnabled && body.public_listings_mode !== undefined) {
-    return errorResult("public_listings_mode needs categories turned on");
+    return errorResult(
+      apiFaultText(
+        paramFault(
+          "categories",
+          "public_listings_mode",
+          "needs categories turned on",
+        ),
+      ),
+    );
   }
   const parsed = parseFixedPage(ListingsPageBodySchema, body, stored.content);
   if (!parsed.ok) return parsed;
