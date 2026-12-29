@@ -5,15 +5,13 @@ import {
 import { settingsRead } from "#db/settings/read.ts";
 import { listingWithCountHandler } from "#features/admin/listing-entity.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { pageGuardFor } from "#features/auth.ts";
 import {
   createIdEntityHandler,
   type IdRouteHandler,
 } from "#features/entity.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import { pageGuardAt } from "#features/route-gates.ts";
+import { pageGuardAt, pageGuardRun } from "#features/route-gates.ts";
 import { sortedByString } from "#fp-strings";
-import { adminDestination } from "#shared/admin-surface.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import { processScan } from "./answer.ts";
 import { scanCacheRoutes } from "./cache.ts";
@@ -103,7 +101,7 @@ const loadDoors = async (): Promise<{
 
 /** Handle GET /admin/scanner - the doors list a scanner login lands on */
 const handleDoorsGet: RequestRoute = (request) =>
-  pageGuardFor(adminDestination("doors"))(request, async (session) =>
+  pageGuardRun("doors", request, async (session) =>
     htmlResponse(
       adminScannerDoorsPage(session, {
         ...(await loadDoors()),

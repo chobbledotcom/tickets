@@ -6,7 +6,7 @@ import {
   ADMIN_API,
   type AuthPolicy,
   type AuthSession,
-  anyUserPage,
+  authPage,
   pageGuardFor,
   requireContentOr,
   requireDeliveryOr,
@@ -73,7 +73,9 @@ const runGuard = (guard: Guard, cookie?: string): Promise<Response> =>
   );
 
 const runAnyUserPage = (cookie?: string): Promise<Response> =>
-  anyUserPage((session) => session.adminLevel)(
+  authPage(pageGuardFor(adminDestinationAt("logout")))(
+    (session) => session.adminLevel,
+  )(
     new Request(
       "http://localhost/admin/x",
       cookie ? { headers: { cookie } } : undefined,
@@ -132,7 +134,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     ]);
   });
 
-  it("anyUserPage renders for every authenticated role", async () => {
+  it("the logout authPage guard renders for every authenticated role", async () => {
     for (const [role, cookie] of Object.entries(await roleCookies())) {
       const response = await runAnyUserPage(cookie);
       expect(response.status).toBe(200);
@@ -140,7 +142,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     }
   });
 
-  it("anyUserPage redirects an unauthenticated request", async () => {
+  it("the logout authPage guard redirects an unauthenticated request", async () => {
     const response = await runAnyUserPage();
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe("/admin");

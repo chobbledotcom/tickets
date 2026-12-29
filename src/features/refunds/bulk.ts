@@ -14,13 +14,12 @@ import {
 import type { ListingRouteParams } from "#features/admin/attendees-route-helpers.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { pageGuardFor } from "#features/auth.ts";
 import { applyFlash } from "#features/csrf.ts";
 import { entityFormById } from "#features/entity.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import { pageGuardRun } from "#features/route-gates.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { fail, ok } from "#shared/response.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
@@ -50,45 +49,42 @@ const handleAdminRefundAllGet = (
   request: Request,
   { id }: ListingRouteParams,
 ): Promise<Response> =>
-  pageGuardFor(adminDestinationAt("/admin/listing/:id/refund-all"))(
-    request,
-    async (session) => {
-      const listing = await getListingWithCount(id);
-      if (listing === null) return notFoundResponse();
-      const flash = applyFlash(request);
-      const summary = await getRefundAllSummary(id);
-      const blocker = refundAllBlockerMessage(summary.blockedBy);
-      const { total } = summary;
-      return total === 0
-        ? htmlResponse(
-            adminRefundAllAttendeesPage(
-              listing,
-              {
-                count: 0,
-                flash: flash.error,
-                kind: "unavailable",
-                reason: t("error.no_attendees_to_refund"),
-              },
-              session,
-            ),
-            400,
-          )
-        : htmlResponse(
-            adminRefundAllAttendeesPage(
-              listing,
-              blocker === null
-                ? { count: total, flash: flash.error, kind: "available" }
-                : {
-                    count: total,
-                    flash: flash.error,
-                    kind: "unavailable",
-                    reason: blocker,
-                  },
-              session,
-            ),
-          );
-    },
-  );
+  pageGuardRun("/admin/listing/:id/refund-all", request, async (session) => {
+    const listing = await getListingWithCount(id);
+    if (listing === null) return notFoundResponse();
+    const flash = applyFlash(request);
+    const summary = await getRefundAllSummary(id);
+    const blocker = refundAllBlockerMessage(summary.blockedBy);
+    const { total } = summary;
+    return total === 0
+      ? htmlResponse(
+          adminRefundAllAttendeesPage(
+            listing,
+            {
+              count: 0,
+              flash: flash.error,
+              kind: "unavailable",
+              reason: t("error.no_attendees_to_refund"),
+            },
+            session,
+          ),
+          400,
+        )
+      : htmlResponse(
+          adminRefundAllAttendeesPage(
+            listing,
+            blocker === null
+              ? { count: total, flash: flash.error, kind: "available" }
+              : {
+                  count: total,
+                  flash: flash.error,
+                  kind: "unavailable",
+                  reason: blocker,
+                },
+            session,
+          ),
+        );
+  });
 
 interface RefundResponseContext {
   counts: RefundCounts;

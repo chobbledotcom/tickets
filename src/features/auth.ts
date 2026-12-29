@@ -29,7 +29,6 @@ import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import {
   type AdminLevel,
   type AdminSession,
-  ALL_ADMIN_LEVELS,
   CONTENT_ADMIN_LEVELS,
   DELIVERY_ADMIN_LEVELS,
   DOOR_ADMIN_LEVELS,
@@ -103,11 +102,6 @@ export const DELIVERY_FORM: AuthPolicy<"form"> = {
 export const DOOR_FORM: AuthPolicy<"form"> = {
   body: "form",
   roles: DOOR_ADMIN_LEVELS,
-};
-/** Form gate that admits any authenticated user, such as logout. */
-export const ANY_USER_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: ALL_ADMIN_LEVELS,
 };
 export const OWNER_MULTIPART: AuthPolicy<"multipart"> = {
   body: "multipart",
@@ -289,18 +283,6 @@ export const withOptionalSession = async (
   request: Request,
   handler: ResponseHandler<[session: AuthSession | null]>,
 ): Promise<Response> => handler(await getAuthenticatedSession(request));
-
-/** Require any authenticated user. */
-const requireAnyUserOr = (
-  request: Request,
-  handler: AuthSessionHandler,
-): Promise<Response> =>
-  withOptionalSession(request, (session) =>
-    session ? handler(session) : authFailure("html", "not-authenticated"),
-  );
-
-/** Any-authenticated-user GET page: authenticate, apply flash, render HTML. */
-export const anyUserPage = authPage(requireAnyUserOr);
 
 /** Resolve either an API-key session or a cookie session for `policy`. */
 const resolveAuth = async <T extends BodyMode>(
