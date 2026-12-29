@@ -1,7 +1,8 @@
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
+import type { Node } from "#db/select/shape.ts";
+import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { byId, requiredMapValue, sumQuantityBy, uniqueBy } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import type { HandoverCommand } from "#shared/stock/booking-availability.ts";
@@ -35,6 +36,75 @@ const returnWarnings = async (
 
 const quantities = sumQuantityBy("id");
 
+const handoverDetails = (
+  row: Node<"stock_allocations", { stockItem: object }>,
+) => ({
+  itemRevision: row.stockItem.revision,
+  itemStatus: row.stockItem.status,
+  locationId: row.stockItem.locationId,
+  quantity: row.quantity,
+});
+
+type HandoverClaimRow = {
+  readonly id: number;
+  readonly itemRevision: number;
+  readonly itemStatus: DecodedRowOf<"stock_items">["status"];
+  readonly locationId: number;
+  readonly name: string;
+  readonly quantity: number;
+  readonly target: HandoverTarget;
+  readonly trackingMode: DecodedRowOf<"stock_items">["trackingMode"];
+};
+
+type HandoverPlan = {
+  claims: readonly HandoverClaimRow[];
+  write: Parameters<typeof recordChange>[2];
+};
+
+const executeHandover = async (
+  tx: TxScope,
+  action: HandoverCommand["action"],
+  change: HandoverPlan,
+  labelBookings: (id: number) => string,
+) => {
+  const { claims, write } = change;
+  if (claims.some((row) => row.itemRevision !== row.target.itemRevision))
+    return "refused" as const;
+  const items = uniqueBy((claim: HandoverClaimRow) => claim.id)(claims);
+  const counts = quantities(claims);
+  const verb = action === "check_out" ? "checked out for" : "returned from";
+  const describe = (id: number) =>
+    `${verb} booking ${labelBookings(id)} × ${requiredMapValue(counts, id)}`;
+  if (action === "check_out") {
+    const saved = await recordChange(tx, items, write, describe, true);
+    return { ...saved, warnings: [] as string[] };
+  }
+  const ids = items.map((item) => destination(item)[0]);
+  const [rows] = await readBatchOn(tx, [
+    from(tables.stock_locations)
+      .where({ id: ids })
+      .pick("id", "kind", "path", "status"),
+  ]);
+  const bins = byId(rows);
+  const accepts = (claim: HandoverClaimRow) => {
+    const [id, path] = destination(claim);
+    const bin = bins.get(id);
+    if (!bin || bin.path !== path) return false;
+    return claim.trackingMode === UNIT_TRACKING_MODE
+      ? claim.itemStatus === "checked_out" &&
+          bin.kind === "bin" &&
+          bin.status === "active"
+      : claim.locationId === id;
+  };
+  if (!claims.every(accepts)) return "refused" as const;
+  const moves = items.map((item) => ({
+    ...item,
+    move: { from: item.locationId, to: destination(item)[0] },
+  }));
+  const saved = await recordChange(tx, moves, write, describe, true);
+  return { ...saved, warnings: await returnWarnings(tx, counts, ids) };
+};
+
 export const handOver = (
   attendeeId: number,
   bookingId: number,
@@ -48,53 +118,9 @@ export const handOver = (
       bookingId,
       action,
       targets,
-      (row) => ({
-        itemRevision: row.stockItem.revision,
-        itemStatus: row.stockItem.status,
-        locationId: row.stockItem.locationId,
-        quantity: row.quantity,
-      }),
+      handoverDetails,
     );
-    if (typeof change === "string") return change;
-    const { claims, write } = change;
-    if (claims.some((row) => row.itemRevision !== row.target.itemRevision))
-      return "refused";
-    const items = uniqueBy((claim: (typeof claims)[number]) => claim.id)(
-      claims,
-    );
-    const counts = quantities(claims);
-    const event = action === "check_out" ? "checked out for" : "returned from";
-    const describe = (id: number) =>
-      `${event} booking #${bookingId} × ${requiredMapValue(counts, id)}`;
-    if (action === "check_out") {
-      const saved = await recordChange(tx, items, write, describe, true);
-      return { ...saved, warnings: [] };
-    }
-    const ids = items.map((item) => destination(item)[0]);
-    const [rows] = await readBatchOn(tx, [
-      from(tables.stock_locations)
-        .where({ id: ids })
-        .pick("id", "kind", "path", "status"),
-    ]);
-    const bins = byId(rows);
-    const accepts = (claim: (typeof claims)[number]) => {
-      const [id, path] = destination(claim);
-      const bin = bins.get(id);
-      if (!bin || bin.path !== path) return false;
-      return claim.trackingMode === UNIT_TRACKING_MODE
-        ? claim.itemStatus === "checked_out" &&
-            bin.kind === "bin" &&
-            bin.status === "active"
-        : claim.locationId === id;
-    };
-    if (!claims.every(accepts)) return "refused";
-    const moves = items.map((item) => ({
-      ...item,
-      move: { from: item.locationId, to: destination(item)[0] },
-    }));
-    const saved = await recordChange(tx, moves, write, describe, true);
-    return {
-      ...saved,
-      warnings: await returnWarnings(tx, counts, ids),
-    };
+    return typeof change === "string"
+      ? change
+      : executeHandover(tx, action, change, () => `#${bookingId}`);
   });

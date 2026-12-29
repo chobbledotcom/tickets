@@ -5,7 +5,7 @@ import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { dailyBookingSpan } from "#shared/dates.ts";
 import { mapDefinedBy } from "#shared/fp-records.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
-import { itemAt } from "#shared/required-value.ts";
+import { itemAt, requireValue } from "#shared/required-value.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import {
   type DateString,
@@ -97,10 +97,48 @@ const BulkHandoverTarget = v.strictObject({
   revision: RevisionSchema,
 });
 
+const bulkTargetField = v.pipe(
+  v.string(),
+  v.transform(parseJsonOrNull),
+  handoverTargetList(BulkHandoverTarget),
+  v.transform((rows): HandoverTarget[] => rows),
+);
+
+const returnDestinationField = v.pipe(
+  v.string(),
+  v.transform(parseJsonOrNull),
+  ReturnDestination,
+);
+
 const actionForm = <Action extends string, Fields extends v.ObjectEntries>(
   action: Action,
   fields: Fields,
 ) => v.strictObject({ ...fields, action: v.literal(action) });
+
+const handoverActions = <
+  Fields extends v.ObjectEntries,
+  Base extends v.ObjectEntries,
+>(
+  fields: Fields,
+  baseFields: Base,
+) =>
+  [
+    actionForm("check_out", fields),
+    actionForm("return", { ...fields, destination: returnDestinationField }),
+    v.pipe(
+      actionForm("bulk_handover", {
+        ...baseFields,
+        event: HandoverActionSchema,
+        targets: bulkTargetField,
+      }),
+      v.check((row) =>
+        hasReturnDestinations(
+          requireValue(row.event, "Missing handover event"),
+          requireValue(row.targets, "Missing handover targets"),
+        ),
+      ),
+    ),
+  ] as const;
 
 export const ReservationForm = v.pipe(
   v.variant("action", [
@@ -116,33 +154,12 @@ export const ReservationForm = v.pipe(
       reviewKey: ReservationReviewKey,
     }),
     actionForm("cancel", reservationFields),
-    actionForm("check_out", handoverFields),
     actionForm("reviewLoss", reservationFields),
     actionForm("mark_lost", {
       ...reservationFields,
       previewToken: ReservationReviewKey,
     }),
-    actionForm("return", {
-      ...handoverFields,
-      destination: v.pipe(
-        v.string(),
-        v.transform(parseJsonOrNull),
-        ReturnDestination,
-      ),
-    }),
-    v.pipe(
-      actionForm("bulk_handover", {
-        ...bookingFields,
-        event: HandoverActionSchema,
-        targets: v.pipe(
-          v.string(),
-          v.transform(parseJsonOrNull),
-          handoverTargetList(BulkHandoverTarget),
-          v.transform((rows): HandoverTarget[] => rows),
-        ),
-      }),
-      v.check(({ event, targets }) => hasReturnDestinations(event, targets)),
-    ),
+    ...handoverActions(handoverFields, bookingFields),
   ]),
   v.transform(({ csrfToken: _, ...command }) =>
     "holdId" in command
@@ -150,6 +167,17 @@ export const ReservationForm = v.pipe(
       : command,
   ),
 );
+
+export const handoverEventAndTargets = (
+  command: HandoverCommand | BulkHandoverCommand,
+) => {
+  const isBulk = command.action === "bulk_handover";
+  return {
+    event: isBulk ? command.event : command.action,
+    isBulk,
+    targets: isBulk ? command.targets : [command],
+  };
+};
 type FormCommand<Action extends string> = Extract<
   v.InferOutput<typeof ReservationForm>,
   { action: Action }
