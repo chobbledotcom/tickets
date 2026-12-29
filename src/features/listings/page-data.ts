@@ -35,13 +35,13 @@ import { deleteAllStaleReservations } from "#db/processed-payments.ts";
 import { listingChoiceAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestionsPart } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { loadAttendeeListDetails } from "#features/admin/attendee-warnings.ts";
 import { listingNoteFeature } from "#features/admin/catalog-notes.ts";
 import {
   type EntityBannerPart,
   panelPart,
 } from "#features/admin/entity-pages.ts";
 import { staffNotesPart } from "#features/admin/record-notes.ts";
+import { loadAttendeeListDetails } from "#features/attendees/warnings.ts";
 import { categoryListingLinks } from "#features/categories/db.ts";
 import {
   type ListingPublicPageState,

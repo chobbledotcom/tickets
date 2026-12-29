@@ -18,6 +18,12 @@ import {
 import { type NoteEntity, noteTargets } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import type { PageCtx, SlotLoader } from "#features/admin/entity-pages.ts";
+import {
+  addNoteLinkProse,
+  adminNoteDeletePage,
+  adminNoteNewPage,
+  NotesSection,
+} from "#features/attendees/notes.tsx";
 import type { AuthSession } from "#features/auth.ts";
 import { applyFlash } from "#features/csrf.ts";
 import { createEntityHandler } from "#features/entity.ts";
@@ -39,12 +45,6 @@ import {
   getSessionPrivateKey,
   requireRequestPrivateKey,
 } from "#shared/session-private-key.ts";
-import {
-  addNoteLinkProse,
-  adminNoteDeletePage,
-  adminNoteNewPage,
-  NotesSection,
-} from "#templates/admin/attendee-notes.tsx";
 import { isOwnerRole, isStaffRole } from "#types";
 import { resolveAuth } from "./confirmation.ts";
 

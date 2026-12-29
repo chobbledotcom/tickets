@@ -62,7 +62,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     [...ADMIN_API_MESSAGE_GROUPS, "users"],
   ),
   attendeeNotes: area(
-    () => import("#features/admin/attendee-notes.ts"),
+    () => import("#features/attendees/notes.ts"),
     [
       "address-lookup",
       "attendees",
@@ -78,7 +78,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     ["attendees", "entity-pages", "ledger", "payment", "validation"],
   ),
   attendees: area(
-    () => import("#features/admin/attendees.ts"),
+    () => import("#features/attendees/admin-routes.ts"),
     [
       "address-lookup",
       "attendees",

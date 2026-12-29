@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { BookedAnswer, QuestionWithAnswers } from "#db/question-types.ts";
-import { EditQuestions } from "#templates/admin/attendees.tsx";
+import { EditQuestions } from "#features/attendees/templates.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   testFreeTextQuestion,

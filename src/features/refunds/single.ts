@@ -9,20 +9,20 @@ import {
   openCustomerReferences,
   type TaggedRefundPaymentReference,
 } from "#db/payment-references.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import {
   type AttendeeWithBooking,
   attendeeActions,
-} from "#features/admin/attendees-route-helpers.ts";
-import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+} from "#features/attendees/route-helpers.ts";
+import {
+  adminBlockedRefundAttendeePage,
+  adminRefundAttendeePage,
+} from "#features/attendees/templates.tsx";
 import { adminRedirect } from "#features/response.ts";
 import { identity } from "#fp";
 import { t } from "#i18n";
 import type { PaymentWork, PaymentWorkStatus } from "#payment/admit-move.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import {
-  adminBlockedRefundAttendeePage,
-  adminRefundAttendeePage,
-} from "#templates/admin/attendees.tsx";
 import type { Attendee } from "#types";
 import { refundWorkRemains } from "./candidates.ts";
 import { processRefundBatch } from "./provider.ts";

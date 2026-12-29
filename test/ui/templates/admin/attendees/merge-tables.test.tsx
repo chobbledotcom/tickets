@@ -2,12 +2,12 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import { MergeDecisionTables } from "#features/attendees/merge-tables.tsx";
 import { formatCurrency } from "#shared/currency.ts";
 import type {
   AttendeeMergeDiff,
   AttendeeMergeDiffBookingItem,
 } from "#shared/merge/attendee-merge-types.ts";
-import { MergeDecisionTables } from "#templates/admin/attendees/merge-tables.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { bookingRow } from "#test-utils/factories.ts";
 

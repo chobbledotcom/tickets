@@ -62,7 +62,7 @@ const refundFacingSource = (
 ): readonly { readonly code: string; readonly path: string }[] =>
   files.filter(
     ({ path }) =>
-      path.startsWith("features/admin/attendee") ||
+      path.startsWith("features/attendees/") ||
       path.startsWith("features/refunds/") ||
       path === "features/admin/privacy.ts" ||
       path.startsWith("features/api/payment-processing/") ||

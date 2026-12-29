@@ -3,7 +3,8 @@ import { describe, it } from "@std/testing/bdd";
 
 describe("attendee route table", () => {
   it("serves every attendee route under its declared path", async () => {
-    const routes = (await import("#features/admin/attendees.ts")).adminHandlers;
+    const routes = (await import("#features/attendees/admin-routes.ts"))
+      .adminHandlers;
     /* jscpd:ignore-start -- a list of strings, not code */
     const expected = [
       "DELETE /admin/attendees/:attendeeId/delete",

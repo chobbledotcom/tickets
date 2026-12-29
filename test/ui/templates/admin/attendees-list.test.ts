@@ -2,16 +2,16 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { SystemNote } from "#db/notes/types.ts";
+import {
+  type AttendeesListPageProps,
+  adminAttendeesListPage,
+} from "#features/attendees/list.tsx";
 import type {
   AttendeeListSetup,
   AttendeeListState,
   AttendeeSort,
 } from "#shared/attendee-list-controls.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
-import {
-  type AttendeesListPageProps,
-  adminAttendeesListPage,
-} from "#templates/admin/attendees-list.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

@@ -8,7 +8,7 @@ import {
   adminRefundAttendeePage,
   adminResendNotificationPage,
   PaymentDetails,
-} from "#templates/admin/attendees.tsx";
+} from "#features/attendees/templates.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

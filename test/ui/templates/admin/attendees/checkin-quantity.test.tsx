@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { attendeeCheckinQuantityPage } from "#templates/admin/attendees/checkin-quantity.tsx";
+import { attendeeCheckinQuantityPage } from "#features/attendees/checkin-quantity.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

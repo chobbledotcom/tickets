@@ -1,5 +1,6 @@
 // effects: pure
 import type { BookingStock } from "#db/stock/booking-stock.ts";
+import { StockViewForm } from "#features/attendees/transfer.tsx";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
@@ -11,7 +12,6 @@ import type {
   ReservationCommand,
 } from "#shared/stock/booking-availability.ts";
 import { MAX_HANDOVER_TARGETS } from "#shared/stock/reservation-wire.ts";
-import { StockViewForm } from "#templates/admin/attendee-transfer.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 
 type FixedFields =

@@ -7,13 +7,13 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
-import { attendeePage, logisticsPanel } from "#features/admin/attendee-page.ts";
+import { attendeePage, logisticsPanel } from "#features/attendees/page.ts";
 import {
   type LoadedAttendee,
   loadAttendeeForEdit,
   storedFormLines,
-} from "#features/admin/attendee-page-data.ts";
-import { attendeeFormPost } from "#features/admin/attendees-route-helpers.ts";
+} from "#features/attendees/page-data.ts";
+import { attendeeFormPost } from "#features/attendees/route-helpers.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { notFoundResponse, redirect } from "#features/response.ts";
 import type { TypedRouteHandler } from "#features/router.ts";

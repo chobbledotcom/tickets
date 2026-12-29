@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
-import type { ParsedAttendeeForm } from "#features/admin/attendee-form-model.ts";
+import { bookingWarningsPart } from "#features/attendees/booking-warnings.ts";
+import type { ParsedAttendeeForm } from "#features/attendees/form-model.ts";
 import {
   buildCreateForm,
   type PackagePath,
-} from "#features/admin/attendee-page-data.ts";
-import { bookingWarningsPart } from "#features/admin/booking-warnings.ts";
+} from "#features/attendees/page-data.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createDailyTestListing,

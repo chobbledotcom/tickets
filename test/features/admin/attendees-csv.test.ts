@@ -6,7 +6,7 @@ import {
   type CsvListingInfo,
   csvDateRange,
   generateAttendeesCsv,
-} from "#features/admin/attendees-csv.ts";
+} from "#features/attendees/csv.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import {
   expectIncludesAll,

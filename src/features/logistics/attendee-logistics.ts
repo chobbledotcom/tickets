@@ -20,8 +20,8 @@ import {
   isBookedLine,
   isNoQuantityLine,
   type ResolvedFormLine,
-} from "#features/admin/attendee-form-model.ts";
-import type { CustomerReservation } from "#features/admin/attendee-reservation-data.ts";
+} from "#features/attendees/form-model.ts";
+import type { CustomerReservation } from "#features/attendees/reservation-data.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
 import { boxNameOfKind } from "#shared/forms/prefixed-name.ts";
