@@ -8,6 +8,7 @@ import { generateUniqueGroupSlug, groupPackagePricesPart } from "#db/groups.ts";
 import { groupDayPricesByGroupIdPart } from "#db/listing-prices.ts";
 import { categoryGroupLinks } from "#features/categories/db.ts";
 import { identity, mapById } from "#fp";
+import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import {
   closedFieldsFor,
   withoutHiddenKeys,
@@ -119,7 +120,7 @@ export const apiHandlers = recordApi(groupRecord, {
       values,
       body: CreateGroupBody | UpdateGroupBody,
       existing: Group | null,
-    ): Promise<Result<GroupInput>> => {
+    ): Promise<Result<GroupInput, Refusal>> => {
       if (body.category_ids !== undefined) {
         const closed = closedFieldErrorOrNull(
           apiClosedFields(closedFieldsFor(GROUP_WRITE_KEYS, undefined)),
@@ -132,7 +133,11 @@ export const apiHandlers = recordApi(groupRecord, {
       const members = body.package_members?.map(toPackageMemberInput);
       if (!existing && members !== undefined) {
         return errorResult(
-          "package_members cannot be set on create; create the group, assign listings, then update it",
+          paramFault(
+            "group",
+            "",
+            "package_members cannot be set on create; create the group, assign listings, then update it",
+          ),
         );
       }
       return okResult({
