@@ -44,7 +44,7 @@ export const ADMIN_API_LOADERS: Record<AdminApiResourceName, ApiLoader> = {
   reviews: apiModule(() => import("#features/reviews/api-routes.ts")),
   "service-costs": loadServicingApi,
   "service-events": loadServicingApi,
-  settings: apiModule(() => import("./api-settings.ts")),
+  settings: apiModule(() => import("#features/settings/api-routes.ts")),
   "site-pages": apiModule(() => import("#features/site-pages/api-routes.ts")),
   "stock-holds": loadStockApi,
   "stock-items": loadStockApi,

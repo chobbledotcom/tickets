@@ -2,13 +2,13 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { LogisticsRunSheetTemplateForm } from "#features/logistics/run-sheet-template.tsx";
+import type { AdvancedSettingsPageState } from "#features/settings/advanced-state.ts";
+import { adminSettingsPage } from "#features/settings/pages.tsx";
 import { SMS_PASSPHRASE_MIN_LENGTH } from "#features/sms/e2e.ts";
 import type {
   SettingsEmailTab,
   SettingsPageKey,
 } from "#shared/settings/pages.ts";
-import type { AdvancedSettingsPageState } from "#templates/admin/settings/advanced-state.ts";
-import { adminSettingsPage } from "#templates/admin/settings/pages.tsx";
 import { defaultSettingsState } from "#test/ui/templates/admin/settings-state.ts";
 import {
   OWNER_SESSION,

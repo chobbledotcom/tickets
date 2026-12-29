@@ -11,7 +11,7 @@ import { settings } from "#db/settings.ts";
 import type {
   SettingsFormSaver,
   SettingsFormValues,
-} from "#features/admin/settings/form-handler.ts";
+} from "#features/settings/form-handler.ts";
 import { validateEditableTemplate } from "#shared/editable-template.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 

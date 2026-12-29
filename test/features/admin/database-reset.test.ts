@@ -3,16 +3,16 @@ import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { insertImageRecord } from "#db/images.ts";
 import { updateListing } from "#db/listings/records.ts";
+import {
+  RESET_DATABASE_PHRASE,
+  RESET_PHRASE_MISMATCH_ERROR,
+} from "#features/settings/database-reset.tsx";
 import { resetI18nForTest } from "#i18n";
 import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { runWithStorageConfig } from "#shared/storage.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
-import {
-  RESET_DATABASE_PHRASE,
-  RESET_PHRASE_MISMATCH_ERROR,
-} from "#templates/admin/settings/database-reset.tsx";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import {
   expectDatabaseResetRedirect,

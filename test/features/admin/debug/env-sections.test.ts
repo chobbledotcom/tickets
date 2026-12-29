@@ -1,8 +1,8 @@
 import { assert } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { SCHEMA_HASH } from "#db/migrations.ts";
+import { adminDebugPage } from "#features/debug/templates.tsx";
 import { LIMIT_ENTRIES } from "#shared/limits.ts";
-import { adminDebugPage } from "#templates/admin/settings/debug.tsx";
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {

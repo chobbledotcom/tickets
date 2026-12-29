@@ -7,7 +7,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   type BulkEmailPreviewState,
   bulkEmailPreviewPage,
-} from "#templates/admin/settings/bulk-email.tsx";
+} from "#features/bulk-email/templates.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
-import { adminDebugPage } from "#templates/admin/settings/debug.tsx";
+import { adminDebugPage } from "#features/debug/templates.tsx";
 import { debugOwnerSession, makeDebugState } from "#test-utils/debug.ts";
 
 describe("admin debug template", () => {

@@ -27,10 +27,6 @@ src/features/calendar/templates.tsx::adminCalendarPage.body~1bmsecb  0→1 audit
 src/features/logistics/templates.tsx::LogisticsAgentEditPanel.html~01ax7pa  ?? → || audited:0h856my # values is a form-values object or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
 src/ui/templates/admin/site-content.tsx::contentEntityEditPanel~1bqq4sr ??→|| audited:16syhks # submitted.values is a Record<string, string> or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
 
-# schema-atlas.tsx: formatTimeAgo returns a formatted string or null, never
-# "", so ?? and || pick the same side for every input.
-src/ui/templates/admin/settings/system-map.tsx::UnansweredMoneySection~15crpim ??→|| audited:149t04i # formatTimeAgo → string|null, never ""
-
 # group-actions.tsx — the duplicate page reads the stashed replacements once
 # into `restored`. savedFormValueOrNull answers string or null, and every
 # fallback here is "", so for null and for a submitted "" both operators

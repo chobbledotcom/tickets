@@ -1,5 +1,5 @@
-import type { ErrorPageFn } from "#features/admin/settings/helpers.ts";
 import type { AuthSession } from "#features/auth.ts";
+import type { ErrorPageFn } from "#features/settings/helpers.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";

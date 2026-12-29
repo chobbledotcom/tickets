@@ -10,8 +10,8 @@ import { settings } from "#db/settings.ts";
 import type {
   SettingsFormSaver,
   SettingsFormValues,
-} from "#features/admin/settings/form-handler.ts";
-import { saveSecret } from "#features/admin/settings/helpers.ts";
+} from "#features/settings/form-handler.ts";
+import { saveSecret } from "#features/settings/helpers.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";
 import { SMS_PASSPHRASE_MIN_LENGTH } from "./e2e.ts";

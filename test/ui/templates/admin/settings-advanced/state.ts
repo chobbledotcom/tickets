@@ -1,4 +1,4 @@
-import type { AdvancedSettingsPageState } from "#templates/admin/settings/advanced-state.ts";
+import type { AdvancedSettingsPageState } from "#features/settings/advanced-state.ts";
 
 export const advancedDefaultState: AdvancedSettingsPageState = {
   addressLookupApiKeyConfigured: false,

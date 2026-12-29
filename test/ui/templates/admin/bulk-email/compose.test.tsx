@@ -4,11 +4,11 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   type BulkEmailComposeState,
   bulkEmailComposePage,
-} from "#templates/admin/settings/bulk-email.tsx";
+} from "#features/bulk-email/templates.tsx";
+import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

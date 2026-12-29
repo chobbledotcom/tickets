@@ -1,8 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { SettingsPageState } from "#templates/admin/settings/state.ts";
-import { SuperuserForm } from "#templates/admin/settings/superuser.tsx";
+import type { SettingsPageState } from "#features/settings/state.ts";
+import { SuperuserForm } from "#features/settings/superuser.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";

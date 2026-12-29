@@ -1,7 +1,7 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { DomainPaymentWebhookWarning } from "#templates/admin/settings/domain-payment-warning.tsx";
+import { DomainPaymentWebhookWarning } from "#features/settings/domain-payment-warning.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import type { PaymentProviderType } from "#types";
 

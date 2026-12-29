@@ -10,6 +10,10 @@
  * the table. The edit form is a panel in the logistics-agent entity page.
  */
 
+import {
+  SettingsTabStrip,
+  settingsPage,
+} from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
@@ -28,10 +32,6 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import { catalogParagraph } from "#templates/admin/resource-pages.tsx";
-import {
-  SettingsTabStrip,
-  settingsPage,
-} from "#templates/admin/settings/page-shell.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {

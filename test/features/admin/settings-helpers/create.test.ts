@@ -6,7 +6,7 @@ import { settings } from "#db/settings.ts";
 import {
   createSettingsHandler,
   type ErrorPageFn,
-} from "#features/admin/settings/helpers.ts";
+} from "#features/settings/helpers.ts";
 import { t } from "#i18n";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectRedirect } from "#test-utils/assertions.ts";

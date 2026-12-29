@@ -9,10 +9,6 @@ import { logActivity } from "#db/activity-log.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import {
-  settingsHandler,
-  settingsToggle,
-} from "#features/admin/settings/helpers.ts";
-import {
   type AuthSession,
   requireSiteOr,
   SITE_FORM,
@@ -20,6 +16,7 @@ import {
 } from "#features/auth.ts";
 import { authFlashPage } from "#features/auth-flash-page.ts";
 import { errorRedirect, redirect } from "#features/response.ts";
+import { settingsHandler, settingsToggle } from "#features/settings/helpers.ts";
 import { t } from "#i18n";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isBotpoisonEnabled } from "#shared/config.ts";
