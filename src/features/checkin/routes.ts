@@ -14,7 +14,7 @@ import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { siteAllowsAction } from "#features/app/action-availability.ts";
-import { type AuthSession, DOOR_FORM, withAuth } from "#features/auth.ts";
+import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
 import { authFailure } from "#features/auth-failures.ts";
 import { getAuthenticatedSession } from "#features/auth-session.ts";
 import {
@@ -40,8 +40,18 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import { addDays } from "#shared/dates.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
-import { type Attendee, isDoorRole, isStaffRole } from "#types";
+import {
+  type Attendee,
+  DOOR_ADMIN_LEVELS,
+  isDoorRole,
+  isStaffRole,
+} from "#types";
 import { checkinAdminPage, checkinPublicPage } from "./templates.tsx";
+
+const CHECKIN_FORM: AuthPolicy<"form"> = {
+  body: "form",
+  roles: DOOR_ADMIN_LEVELS,
+};
 
 const checkinPath = (tokens: string[]): string =>
   `/checkin/${tokens.join("+")}`;
@@ -208,7 +218,7 @@ const handleCheckinPost: TokenMethodHandler = async (request, tokens) => {
   const [getFailedTokens, setFailedTokens] = lazyRef<string[]>(() => []);
   const response = await withAuth(
     request,
-    DOOR_FORM,
+    CHECKIN_FORM,
     async (_session, form) => {
       const { entries, failedTokens } = await resolveTokenEntries(tokens);
       setFailedTokens(failedTokens);
