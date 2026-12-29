@@ -24,14 +24,12 @@ import {
 import { adminPageAudience } from "#shared/admin-surface.ts";
 import type { Flash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import {
   type AdminLevel,
   type AdminSession,
   CONTENT_ADMIN_LEVELS,
   DELIVERY_ADMIN_LEVELS,
-  DOOR_ADMIN_LEVELS,
   isStaffRole,
 } from "#types";
 
@@ -92,11 +90,6 @@ export const DELIVERY_FORM: AuthPolicy<"form"> = {
   body: "form",
   roles: DELIVERY_ADMIN_LEVELS,
 };
-/** Door check-in form gate: staff + the door-only `scanner`. */
-export const DOOR_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: DOOR_ADMIN_LEVELS,
-};
 export const OWNER_MULTIPART: AuthPolicy<"multipart"> = {
   body: "multipart",
   role: "owner",
@@ -105,15 +98,6 @@ export const OWNER_MULTIPART: AuthPolicy<"multipart"> = {
 export const ADMIN_API: AuthPolicy<"json"> = {
   allowApiKey: true,
   body: "json",
-};
-/**
- * Scanner check-in API: cookie-authenticated JSON with a CSRF max-age matching
- * the session lifetime. Door roles only.
- */
-export const SCANNER_JSON: AuthPolicy<"json"> = {
-  body: "json",
-  csrfMaxAge: SCANNER_CSRF_MAX_AGE_S,
-  roles: DOOR_ADMIN_LEVELS,
 };
 
 /** Get the current cookie session, or the channel's not-authenticated failure. */
@@ -195,9 +179,10 @@ export const recordPageGuardFor = (
   requireRolesOr(audience ?? adminPageAudience(route));
 
 const destinationPolicy =
-  <T extends "form" | "multipart">(body: T) =>
-  (route: AdminDestinationDef): AuthPolicy<T> => ({
+  <T extends BodyMode>(body: T) =>
+  (route: AdminDestinationDef, csrfMaxAge?: number): AuthPolicy<T> => ({
     body,
+    ...(csrfMaxAge === undefined ? {} : { csrfMaxAge }),
     roles: route.audience,
   });
 
@@ -206,6 +191,9 @@ export const formPolicyFor = destinationPolicy("form");
 
 /** A multipart POST's policy, admitting exactly the roles its route declares. */
 export const multipartPolicyFor = destinationPolicy("multipart");
+
+/** A JSON route's policy, admitting exactly the roles its route declares. */
+export const jsonPolicyFor = destinationPolicy("json");
 
 /** A gate a route runs before its handler. */
 export type Guard<TArgs extends unknown[]> = (

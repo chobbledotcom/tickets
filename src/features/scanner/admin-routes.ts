@@ -20,9 +20,8 @@ import { listingHasDoor } from "./decision.ts";
 import {
   doorCacheName,
   doorPaths,
-  doorRoute,
+  doorRoutes,
   loadGroupDoor,
-  loadListingDoor,
   pageDoorCacheKey,
 } from "./door.ts";
 import { scanSearchRoutes } from "./search.ts";
@@ -110,21 +109,16 @@ const handleDoorsGet: RequestRoute = (request) =>
     ),
   );
 
-/** Handle POST /admin/{listing,groups}/:id/scan — the JSON check-in API over
- * one door's whole scope. Scanner is intentionally one-way (check-in only,
- * no check-out) to prevent accidental check-outs from double-scans during
- * rapid door check-in. */
-const scanPost = doorRoute((door, { body }) =>
-  processScan(door.scope, body, door.door),
-);
-
-/** Scanner routes */
+/** Scanner routes: POST /admin/{listing,groups}/:id/scan is intentionally
+ * one-way (check-in only, no check-out) to prevent accidental check-outs from
+ * double-scans during rapid door check-in. */
 export const adminHandlers = defineAdminRoutes({
   ...scanCacheRoutes,
   ...scanSearchRoutes,
+  ...doorRoutes("scan", "post", (door, { body }) =>
+    processScan(door.scope, body, door.door),
+  ),
   "GET /admin/groups/:id/scanner": handleGroupScannerGet,
   "GET /admin/listing/:id/scanner": handleScannerGet,
   "GET /admin/scanner": handleDoorsGet,
-  "POST /admin/groups/:id/scan": scanPost(loadGroupDoor),
-  "POST /admin/listing/:id/scan": scanPost(loadListingDoor),
 });
