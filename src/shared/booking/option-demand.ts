@@ -47,6 +47,7 @@ import {
   okResult,
   parseEach,
   type Result,
+  refuse,
 } from "#shared/result.ts";
 
 /** The units one booking takes per listing, as the schema sees it. */
@@ -140,7 +141,7 @@ const parentFoldsAtSpan = (
     parent.listing.listingType === "daily" &&
     !isBookingRangeValid(parent.listing, date, durationDays, holidays)
   ) {
-    return errorResult("parent_date");
+    return refuse("parent_date");
   }
   // A parent without children folds trivially: the form's walk never
   // reaches the child resolver for it.
@@ -169,7 +170,7 @@ const parentFoldsAtSpan = (
       parent.listing.id,
       undefined,
     );
-    if (error !== null) return errorResult("capacity");
+    if (error !== null) return refuse("capacity");
   }
   return okResult({
     spans: new Map(
@@ -266,7 +267,7 @@ const spanOutcome = (
     memberAtSpan(question, parent, dayCount),
   );
   if (requiredDurations(state.customisableDuration, members).size > 1) {
-    return errorResult("capacity");
+    return refuse("capacity");
   }
   const choices = question.choices ?? EMPTY_CHILD_CHOICES;
   const folds = parseEach(

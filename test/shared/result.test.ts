@@ -1,11 +1,29 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { errorResult, okResult, requireSuccess } from "#shared/result.ts";
+import {
+  andThen,
+  errorResult,
+  okResult,
+  refuse,
+  requireSuccess,
+} from "#shared/result.ts";
 
 describe("result helpers", () => {
   it("creates success and error result shapes", () => {
     expect(okResult(42)).toEqual({ ok: true, value: 42 });
     expect(errorResult("Nope")).toEqual({ error: "Nope", ok: false });
+    expect(refuse("notFound")).toEqual({ error: "notFound", ok: false });
+  });
+
+  it("maps a successful result with andThen and preserves a refusal", () => {
+    expect(andThen(okResult(2), (value) => value * 3)).toEqual({
+      ok: true,
+      value: 6,
+    });
+    expect(andThen(refuse("nope"), (value: number) => value * 3)).toEqual({
+      error: "nope",
+      ok: false,
+    });
   });
 
   it("accepts a successful result", () => {

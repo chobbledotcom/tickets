@@ -30,7 +30,7 @@ import {
 } from "#db/stock/pool-listings.ts";
 import { keyedSave, writtenRowOn } from "#db/stock/revision-writes.ts";
 import { deleteFrom } from "#db/write.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result, refuse } from "#shared/result.ts";
 import type { StockPoolFieldsInput } from "#shared/stock/fields.ts";
 import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import {
@@ -74,9 +74,9 @@ export const deleteStockPool = async (
     rows.byId(id).everyColumn(),
     usedPool(id).probe(),
   ]);
-  if (!pool) return errorResult("notFound");
-  if (pool.name !== confirmedName) return errorResult("name_mismatch");
-  if (usage.length > 0) return errorResult("pool_in_use");
+  if (!pool) return refuse("notFound");
+  if (pool.name !== confirmedName) return refuse("name_mismatch");
+  if (usage.length > 0) return refuse("pool_in_use");
   await writtenRowOn(tx, deleteFrom(table).where({ id }).returning("id"), id);
   return okResult(pool);
 };

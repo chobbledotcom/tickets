@@ -2,7 +2,7 @@
 /** A hold sets stock aside without a change of physical location or custody. */
 import * as v from "valibot";
 import { sumOf } from "#fp";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
 import type { ItemStock } from "#shared/stock/machines.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
@@ -91,8 +91,8 @@ export const checkStockHold = (
   firstDay: DateString,
   peak: StockPeak,
 ): Result<HoldReview, StockHoldFailure> => {
-  if (item.revision !== request.revision) return errorResult("stale");
-  if (request.lastDay < firstDay) return errorResult("hold_invalid");
+  if (item.revision !== request.revision) return refuse("stale");
+  if (request.lastDay < firstDay) return refuse("hold_invalid");
   const available = freeStockQuantity(item, Number(peak.quantity));
   const conflictDay = freeStockQuantity(item, 0) ? peak.day : firstDay;
   if (request.quantity > available) {

@@ -39,7 +39,7 @@ import {
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import {
   type MovementPlace,
@@ -291,7 +291,7 @@ export const stockItemWrites = revisionWrites({
 });
 
 /** Check whether `idempotencyKey` already recorded a movement inside `tx`.
- *  Returns `null` when unseen, `errorResult("idempotency_conflict")` when
+ *  Returns `null` when unseen, `refuse("idempotency_conflict")` when
  *  reused for a different item/command, or the live item snapshot to replay. */
 export const replayStockItemByKeyOn = async (
   tx: TxScope,
@@ -310,7 +310,7 @@ export const replayStockItemByKeyOn = async (
   const prior = await findMovementByIdempotencyKey(tx, idempotencyKey);
   if (prior === undefined) return null;
   if (prior.stockItemId !== id || !matches(prior)) {
-    return errorResult("idempotency_conflict");
+    return refuse("idempotency_conflict");
   }
   const current = await readCheckedRowOn(table)(tx, id);
   return okResult(await stockSnapshotOn(tx, "stock_item", current));
