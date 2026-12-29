@@ -10,6 +10,10 @@ import type {
   ShownField,
 } from "#shared/rest/field-specs.ts";
 import {
+  keyedLabel,
+  picklistOptions,
+} from "#templates/fields/picklist-options.ts";
+import {
   MAX_DIMENSION_MM,
   MAX_STOCK_QUANTITY,
   MAX_STOCK_SKU_LENGTH,
@@ -18,11 +22,7 @@ import {
   StockItemKindSchema,
   StockLocationKindSchema,
   TrackingModeSchema,
-} from "#shared/stock/primitives.ts";
-import {
-  keyedLabel,
-  picklistOptions,
-} from "#templates/fields/picklist-options.ts";
+} from "./primitives.ts";
 
 /** The fieldset of the boxes that say what the location is and where. */
 const DETAILS = "stock.location.section.details";

@@ -3,13 +3,13 @@ import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
 import { t } from "#i18n";
 import { effectiveMaxLength, type Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
 import {
   getSquareWebhookFields,
   getStripeKeyFields,
   squareAccessTokenFields,
   sumupFields,
 } from "#templates/fields/admin.ts";
+import type { SettingsEndpointName } from "./endpoints.ts";
 
 const text = <const Name extends string>(
   name: Name,

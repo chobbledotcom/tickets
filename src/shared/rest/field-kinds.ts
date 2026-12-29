@@ -29,20 +29,6 @@ import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { bindFirst, constant } from "#shared/fp-bind.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { firstOf } from "#shared/required-value.ts";
-import {
-  dateField,
-  optionalTextField,
-  picklistField,
-  sameViews,
-  switchField,
-  textField,
-  trimText,
-} from "#shared/rest/api-body-fields.ts";
-import {
-  declaredDefault,
-  type FieldKind,
-  type FieldSpec,
-} from "#shared/rest/field-specs.ts";
 import { commaParts } from "#shared/split.ts";
 import {
   IsoDateSchema,
@@ -61,6 +47,20 @@ import {
   ListingTypeSchema,
   MAX_DURATION_DAYS,
 } from "#types";
+import {
+  dateField,
+  optionalTextField,
+  picklistField,
+  sameViews,
+  switchField,
+  textField,
+  trimText,
+} from "./api-body-fields.ts";
+import {
+  declaredDefault,
+  type FieldKind,
+  type FieldSpec,
+} from "./field-specs.ts";
 
 /** The `fields` column: a comma-separated list of valid contact-field names,
  * so a typo ("fax") is a field error rather than a silently-dropped entry.

@@ -41,6 +41,8 @@ import type { FormSchema } from "#shared/forms/definition.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
+import type { AdminSession } from "#types";
 import type {
   AdminRecord,
   DeleteVerdict,
@@ -51,14 +53,9 @@ import type {
   StateOf,
   WritePlan,
   WriteVerdict,
-} from "#shared/rest/record.ts";
-import { pageFailureResponse } from "#shared/rest/record-failure.ts";
-import {
-  listRouteFor,
-  type RecordListConfig,
-} from "#shared/rest/record-list.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { AdminSession } from "#types";
+} from "./record.ts";
+import { pageFailureResponse } from "./record-failure.ts";
+import { listRouteFor, type RecordListConfig } from "./record-list.ts";
 
 /** The form facts a page config carries, split out so the parser does not
  *  depend on the renderers. */

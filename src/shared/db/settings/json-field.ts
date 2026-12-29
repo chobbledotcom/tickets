@@ -1,13 +1,10 @@
 import * as v from "valibot";
 import { resultRows, withTransaction } from "#db/client.ts";
 import { and, valued } from "#db/select/expression.ts";
-import {
-  settingRewrite,
-  settingsVersionIncrement,
-} from "#db/settings/cache.ts";
-import { publishStoredSetting } from "#db/settings/raw-writes.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import type { PlaintextSettingKey } from "#shared/settings/registry.ts";
+import { settingRewrite, settingsVersionIncrement } from "./cache.ts";
+import { publishStoredSetting } from "./raw-writes.ts";
 
 const StoredValueSchema = v.object({ value: v.string() });
 

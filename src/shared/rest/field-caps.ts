@@ -10,8 +10,8 @@
 import { t } from "#i18n";
 import { type CappedText, tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { FIELD_KINDS } from "#shared/rest/field-kinds.ts";
-import type { FieldSpec, FieldSpecs } from "#shared/rest/field-specs.ts";
+import { FIELD_KINDS } from "./field-kinds.ts";
+import type { FieldSpec, FieldSpecs } from "./field-specs.ts";
 
 /** The length cap of one field. Null means the field has no cap. */
 export const fieldCapOrNull = (field: FieldSpec): number | null => {

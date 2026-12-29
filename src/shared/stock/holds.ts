@@ -3,8 +3,8 @@
 import * as v from "valibot";
 import { sumOf } from "#fp";
 import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
-import type { ItemStock } from "#shared/stock/machines.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import type { ItemStock } from "./machines.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 export const StockHoldOutcomeSchema = v.picklist([

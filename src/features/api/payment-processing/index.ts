@@ -23,33 +23,7 @@ import { readExists } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { forgetSquareLinkEnd } from "#db/square-link-ends.ts";
-import { completePaidBooking } from "#features/api/payment-processing/completion.ts";
-import {
-  alreadyProcessedResult,
-  createAttendeeForSession,
-  sessionSuccess,
-} from "#features/api/payment-processing/create.ts";
-import { validateAllItems } from "#features/api/payment-processing/items.ts";
-import { replayHandledSession } from "#features/api/payment-processing/placeholder-resume.ts";
-import {
-  checkoutIntentForSession,
-  paidPricingRefund,
-} from "#features/api/payment-processing/pricing.ts";
-import { recoverOrRefundUnexpectedCreate } from "#features/api/payment-processing/recovery.ts";
-import {
-  chargeMismatchSpec,
-  deletedListingSpec,
-  refuseMismatch,
-} from "#features/api/payment-processing/refunds.ts";
-import { keepOrderReceipt } from "#features/api/payment-processing/settled-order.ts";
 import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
-import {
-  datelessGhostBookings,
-  placeholderBookings,
-  settleBalanceSession,
-  specForFailure,
-  storeRefundedBooking,
-} from "#features/api/payment-processing/store-refund.ts";
 import type {
   PaymentFailureResult,
   PaymentResult,
@@ -63,6 +37,29 @@ import { type PricedOrder, priceCheckout } from "#shared/checkout-pricing.ts";
 import { logDebug } from "#shared/logger.ts";
 import { firstOf } from "#shared/required-value.ts";
 import type { BookingLedgerDisposition } from "#shared/session-ledger.ts";
+import { completePaidBooking } from "./completion.ts";
+import {
+  alreadyProcessedResult,
+  createAttendeeForSession,
+  sessionSuccess,
+} from "./create.ts";
+import { validateAllItems } from "./items.ts";
+import { replayHandledSession } from "./placeholder-resume.ts";
+import { checkoutIntentForSession, paidPricingRefund } from "./pricing.ts";
+import { recoverOrRefundUnexpectedCreate } from "./recovery.ts";
+import {
+  chargeMismatchSpec,
+  deletedListingSpec,
+  refuseMismatch,
+} from "./refunds.ts";
+import { keepOrderReceipt } from "./settled-order.ts";
+import {
+  datelessGhostBookings,
+  placeholderBookings,
+  settleBalanceSession,
+  specForFailure,
+  storeRefundedBooking,
+} from "./store-refund.ts";
 
 /** The shared shape of the two-phase session processors: reserve/process a paid
  * session by id, given its validated data, and resolve to a {@link

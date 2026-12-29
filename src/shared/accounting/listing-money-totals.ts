@@ -1,10 +1,7 @@
-import { COST, REVENUE } from "#accounting/accounts.ts";
-import {
-  figureOf,
-  incomeParts,
-  recognisedIncomeOf,
-} from "#accounting/figures.ts";
-import { measuresPart } from "#accounting/measure-reads.ts";
+import { literal, type ValuesStatement } from "#db/select/expression.ts";
+import { COST, REVENUE } from "./accounts.ts";
+import { figureOf, incomeParts, recognisedIncomeOf } from "./figures.ts";
+import { measuresPart } from "./measure-reads.ts";
 import {
   type Accounts,
   accountsAmong,
@@ -13,9 +10,8 @@ import {
   countOf,
   some,
   touching,
-} from "#accounting/projection-sql.ts";
-import type { LedgerRange } from "#accounting/range.ts";
-import { literal, type ValuesStatement } from "#db/select/expression.ts";
+} from "./projection-sql.ts";
+import type { LedgerRange } from "./range.ts";
 
 export type ListingMoneyTotals = {
   externalCosts: number;

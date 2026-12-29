@@ -3,6 +3,7 @@
 
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { t } from "#i18n";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type {
   DeleteCommand,
   Deleted,
@@ -17,9 +18,8 @@ import type {
   WritePlan,
   WritesFromRecord,
   WriteVerdict,
-} from "#shared/rest/record-contract.ts";
-import { catchValidationRefusal } from "#shared/rest/write-error.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+} from "./record-contract.ts";
+import { catchValidationRefusal } from "./write-error.ts";
 
 /** Prepare any per-call plan, answering its refusal or running `run` with the
  * prepared value. */

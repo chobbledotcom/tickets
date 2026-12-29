@@ -16,26 +16,23 @@ import {
   singleOr,
 } from "#shared/param-faults.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 import {
   POSITIVE_WHOLE_NUMBER_RULE,
   parseStockItemFilters,
   STOCK_FILTER_WORDS,
   type StockFilterErrorCode,
-} from "#shared/stock/filter-parse.ts";
-import type { StockItemFilterState } from "#shared/stock/filters.ts";
-import type {
-  StockItemStatus,
-  StockLocationStatus,
-} from "#shared/stock/machines.ts";
+} from "./filter-parse.ts";
+import type { StockItemFilterState } from "./filters.ts";
+import type { StockItemStatus, StockLocationStatus } from "./machines.ts";
 import {
   type StockLabelPresetId,
   StockLabelPresetIdSchema,
   type StockLocationKind,
   StockScanTokenSchema,
-} from "#shared/stock/primitives.ts";
-import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
-import { PositiveIntSchema } from "#shared/validation/number.ts";
-import { parseOrNull } from "#shared/validation/parse.ts";
+} from "./primitives.ts";
+import { STOCK_TARGETS, type StockTargetKind } from "./targets.ts";
 
 /** Base path prefix shared by item and location QR scan URLs. */
 export const STOCK_SCAN_PATH_PREFIX = "/admin/stock/scan/";

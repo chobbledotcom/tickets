@@ -12,8 +12,14 @@
  *
  * A review acknowledgement belongs to the payment-review machine. */
 
-import { acknowledgePaymentReview } from "#payment/review.ts";
-import type { PaymentRowState, RefundClaim } from "#payment/row-state.ts";
+import { requireValue } from "#shared/required-value.ts";
+import {
+  type MachineEvent,
+  type MachineNode,
+  machineRep,
+} from "#shared/schema-atlas/machine-spec.ts";
+import { acknowledgePaymentReview } from "./review.ts";
+import type { PaymentRowState, RefundClaim } from "./row-state.ts";
 import {
   checkingClaimFor,
   grantClaim,
@@ -21,13 +27,7 @@ import {
   type PaymentRowSettlement,
   settledRowState,
   withOutcome,
-} from "#payment/row-transitions.ts";
-import { requireValue } from "#shared/required-value.ts";
-import {
-  type MachineEvent,
-  type MachineNode,
-  machineRep,
-} from "#shared/schema-atlas/machine-spec.ts";
+} from "./row-transitions.ts";
 
 const COMMAND = "spec-row-command";
 const HELD_SINCE = "2026-08-16T10:00:00.000Z";

@@ -19,8 +19,6 @@ import {
   type PreviewNote,
 } from "#features/markdown-preview/copy.ts";
 import { once } from "#fp";
-import { attachBookingEmbeds } from "#src/ui/client/admin/booking-embeds.ts";
-import { openAdminModal } from "#src/ui/client/admin/modal.ts";
 import {
   cloneContent,
   createElement,
@@ -28,6 +26,8 @@ import {
   requiredChild,
 } from "#src/ui/client/dom.ts";
 import { createRequestGate } from "#src/ui/client/lifecycle.ts";
+import { attachBookingEmbeds } from "./booking-embeds.ts";
+import { openAdminModal } from "./modal.ts";
 
 /** A failed request leaves the field's text intact. */
 const fetchPreview = async (

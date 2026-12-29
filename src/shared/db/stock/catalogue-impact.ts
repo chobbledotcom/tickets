@@ -6,13 +6,6 @@ import { existsOn } from "#db/record-table.ts";
 import { equal, inQuery, inStatement } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { bookingCoverageReads, kitIds } from "#db/stock/kit-reads.ts";
-import {
-  activeStockOrders,
-  bookingClaims,
-  reserved,
-  reservedUnits,
-} from "#db/stock/reservations.ts";
 import {
   affectedBookings,
   type CatalogueEdit,
@@ -20,6 +13,13 @@ import {
   type ImpactRefusal,
   reviewImpact,
 } from "#shared/stock/catalogue-impact.ts";
+import { bookingCoverageReads, kitIds } from "./kit-reads.ts";
+import {
+  activeStockOrders,
+  bookingClaims,
+  reserved,
+  reservedUnits,
+} from "./reservations.ts";
 
 const listingsThatUse = (parentId: number) =>
   from(tables.stock_item_listings)

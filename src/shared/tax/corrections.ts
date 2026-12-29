@@ -16,9 +16,9 @@ import {
   type StoredTaxAssessment,
   taxRevisionGroup,
   taxRevisionInsert,
-} from "#shared/tax/store.ts";
-import type { TaxTransition } from "#shared/tax/transitions.ts";
-import type { TaxAssessment } from "#shared/tax/types.ts";
+} from "./store.ts";
+import type { TaxTransition } from "./transitions.ts";
+import type { TaxAssessment } from "./types.ts";
 
 /** Each delta changes the assessment, not cash or the original booking event.
  * A taxable charge posts to the write-off account, as its own leg did. Its

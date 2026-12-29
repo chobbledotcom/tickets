@@ -19,11 +19,11 @@ import {
   refundMoneyReturned,
 } from "#payment/resources.ts";
 import { toMinorUnits } from "#shared/currency.ts";
-import type { SumupRefundSubmission } from "#shared/sumup/failures.ts";
-import type { SumupTransactionMoney } from "#shared/sumup/transaction.ts";
-import type { SumupEventStatus } from "#shared/sumup/wire.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import { exceedsCurrencyPrecision } from "#shared/validation/money.ts";
+import type { SumupRefundSubmission } from "./failures.ts";
+import type { SumupTransactionMoney } from "./transaction.ts";
+import type { SumupEventStatus } from "./wire.ts";
 
 const REFUND_STATUS_MEANING = {
   FAILED: "failed",

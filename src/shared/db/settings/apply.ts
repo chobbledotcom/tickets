@@ -13,11 +13,6 @@
 
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
-import {
-  ENCRYPTED_KEY_SET,
-  PLAINTEXT_KEY_SET,
-} from "#db/settings/accessors.ts";
-import { type SettingsData, setSnapshotField } from "#db/settings/snapshot.ts";
 import { DEFAULT_COUNTRY, getCountry } from "#shared/countries.ts";
 import {
   DEFAULT_ORPHAN_RETENTION,
@@ -36,8 +31,10 @@ import {
   valueSettingTable,
 } from "#shared/settings/values.ts";
 import { isPaymentProvider, isPaymentProviderSetting } from "#types";
+import { ENCRYPTED_KEY_SET, PLAINTEXT_KEY_SET } from "./accessors.ts";
+import { type SettingsData, setSnapshotField } from "./snapshot.ts";
 
-export { TEMPLATE_KEYS } from "#db/settings/read.ts";
+export { TEMPLATE_KEYS } from "./read.ts";
 
 type CountryInfo = ReturnType<typeof getCountry>;
 const applyCountryDerived = (info: CountryInfo): void => {

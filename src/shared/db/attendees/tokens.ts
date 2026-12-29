@@ -9,18 +9,6 @@ import type {
   ListingAttendeeRow,
   TokenBookingRow,
 } from "#db/attendee-types.ts";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { emailOwedColumn } from "#db/attendees/notification-flags.ts";
-import { BOOKED_LISTING_NAME } from "#db/attendees/page-read.ts";
-import { listingAttendeeRowColumnsFrom } from "#db/attendees/queries.ts";
-import {
-  ATTENDEE_IDENTITY_COLUMNS,
-  ATTENDEE_ROW,
-  bookingPricePaid,
-  IS_ATTENDEE_KIND,
-  remainingBalanceFromLedger,
-} from "#db/attendees/select.ts";
-import { customerBookings } from "#db/attendees/ticket-lines.ts";
 import {
   knownPart,
   pageRows,
@@ -58,6 +46,18 @@ import { groupToMap, requiredMapValue, unique } from "#fp";
 import { withoutKey } from "#shared/fp-records.ts";
 import { resolveListingDate } from "#shared/listing-defaults.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { ATTENDEE_KIND } from "./kind.ts";
+import { emailOwedColumn } from "./notification-flags.ts";
+import { BOOKED_LISTING_NAME } from "./page-read.ts";
+import { listingAttendeeRowColumnsFrom } from "./queries.ts";
+import {
+  ATTENDEE_IDENTITY_COLUMNS,
+  ATTENDEE_ROW,
+  bookingPricePaid,
+  IS_ATTENDEE_KIND,
+  remainingBalanceFromLedger,
+} from "./select.ts";
+import { customerBookings } from "./ticket-lines.ts";
 
 /** Shared ordering for an attendee's booking rows so grouped reads are
  * deterministic: date, then listing id. */

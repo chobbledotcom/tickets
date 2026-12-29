@@ -1,5 +1,5 @@
 // effects: pure
-import type { Field } from "#shared/forms/field.ts";
+import type { Field } from "./field.ts";
 
 export interface FieldValues {
   [key: string]: string | number | null;

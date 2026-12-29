@@ -21,6 +21,8 @@ import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
 import { withoutKeys } from "#shared/fp-records.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { type AsyncResult, okResult, type Result } from "#shared/result.ts";
+import type { AdminSession } from "#types";
 import type {
   CrudApiHandlers,
   CrudChildHandlers,
@@ -31,12 +33,8 @@ import type {
   SideEffectCall,
   WriteBody,
   WriteMapper,
-} from "#shared/rest/crud-api-types.ts";
-import {
-  answerParsed,
-  parseApiBody,
-  withApiEntity,
-} from "#shared/rest/crud-parsers.ts";
+} from "./crud-api-types.ts";
+import { answerParsed, parseApiBody, withApiEntity } from "./crud-parsers.ts";
 import {
   type AdminRecord,
   type FullRowOf,
@@ -49,12 +47,10 @@ import {
   type StateOf,
   type WritePlan,
   type WriteVerdict,
-} from "#shared/rest/record.ts";
-import { createRecordReadHandlers } from "#shared/rest/record-api-reads.ts";
-import { apiFailureResponse } from "#shared/rest/record-failure.ts";
-import { gatedByFeature } from "#shared/rest/resource-feature.ts";
-import { type AsyncResult, okResult, type Result } from "#shared/result.ts";
-import type { AdminSession } from "#types";
+} from "./record.ts";
+import { createRecordReadHandlers } from "./record-api-reads.ts";
+import { apiFailureResponse } from "./record-failure.ts";
+import { gatedByFeature } from "./resource-feature.ts";
 
 type RecordSideEffectCall<
   Entry extends AdminApiResource,

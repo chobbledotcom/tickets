@@ -3,15 +3,9 @@
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { type Field, requireChoiceOptions } from "#shared/forms/field.ts";
-import {
-  getTicketFields,
-  type TicketFormValues,
-} from "#templates/fields/ticket.ts";
-import {
-  validateDate,
-  wholeNumberFieldShape,
-} from "#templates/fields/validators.ts";
 import type { ListingFields } from "#types";
+import { getTicketFields, type TicketFormValues } from "./ticket.ts";
+import { validateDate, wholeNumberFieldShape } from "./validators.ts";
 
 /** Typed values from the admin add-attendee form. */
 export type AddAttendeeFormValues = TicketFormValues & {

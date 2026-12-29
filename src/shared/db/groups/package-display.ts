@@ -10,11 +10,11 @@ import {
   projectPageRows,
   readPart,
 } from "#db/fill-together.ts";
-import { groupsAmong } from "#db/groups/table.ts";
 import { existsOn } from "#db/record-table.ts";
 import { equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
+import { groupsAmong } from "./table.ts";
 
 /** Package-group display info for grouping a booking's lines under the package
  * name on tickets/emails. */

@@ -17,15 +17,6 @@ import {
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { liveHoldRows } from "#db/stock/hold-reads.ts";
-import { warehouseReads } from "#db/stock/holds.ts";
-import { movementWrite } from "#db/stock/movement-writes.ts";
-import {
-  bookingClaims,
-  reservationFields,
-} from "#db/stock/reservation-command.ts";
-import { ownerBookingFields } from "#db/stock/reservation-orders.ts";
-import { allocationOwners, reservedUnits } from "#db/stock/reservations.ts";
 import { update } from "#db/write.ts";
 import { byId, requiredMapValue, uniqueBy } from "#fp";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
@@ -52,6 +43,12 @@ import {
 } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import { liveHoldRows } from "./hold-reads.ts";
+import { warehouseReads } from "./holds.ts";
+import { movementWrite } from "./movement-writes.ts";
+import { bookingClaims, reservationFields } from "./reservation-command.ts";
+import { ownerBookingFields } from "./reservation-orders.ts";
+import { allocationOwners, reservedUnits } from "./reservations.ts";
 
 const targetQuery = (attendeeId: number, bookingId: number, id: number) =>
   bookingClaims(attendeeId, bookingId, id).select((r) => ({

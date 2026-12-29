@@ -6,21 +6,6 @@
  */
 
 import {
-  type ExistingLine,
-  lineKeyFromBooking,
-} from "#db/attendees/atomic-update.ts";
-import type { StoredBooking } from "#db/attendees/booking-review.ts";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { emailOwedColumn } from "#db/attendees/notification-flags.ts";
-import { decryptAttendeeFields } from "#db/attendees/pii.ts";
-import { listingAttendeeRowColumnsFrom } from "#db/attendees/queries.ts";
-import {
-  ATTENDEE_IDENTITY_COLUMNS,
-  ATTENDEE_ROW,
-  type AttendeeRowFor,
-  remainingBalanceFromLedger,
-} from "#db/attendees/select.ts";
-import {
   combinePageParts,
   type PagePart,
   pageRows,
@@ -46,6 +31,18 @@ import {
 } from "#features/invoices/db.ts";
 import { sumOf } from "#fp";
 import type { Attendee } from "#types";
+import { type ExistingLine, lineKeyFromBooking } from "./atomic-update.ts";
+import type { StoredBooking } from "./booking-review.ts";
+import { ATTENDEE_KIND } from "./kind.ts";
+import { emailOwedColumn } from "./notification-flags.ts";
+import { decryptAttendeeFields } from "./pii.ts";
+import { listingAttendeeRowColumnsFrom } from "./queries.ts";
+import {
+  ATTENDEE_IDENTITY_COLUMNS,
+  ATTENDEE_ROW,
+  type AttendeeRowFor,
+  remainingBalanceFromLedger,
+} from "./select.ts";
 
 /** Lightweight metadata for one listing an attendee already books. */
 export type BookedListingMeta = {

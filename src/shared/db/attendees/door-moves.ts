@@ -9,8 +9,8 @@ import {
   type TicketMoveAnswer,
 } from "#booking/ticket-moves.ts";
 import { logActivities } from "#db/activity-log.ts";
-import { moveTickets } from "#db/attendees/update.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
+import { moveTickets } from "./update.ts";
 
 /** The once-only hold one queued delivery takes on a write. `reserve`
  * claims the delivery's pair inside the write's transaction before any

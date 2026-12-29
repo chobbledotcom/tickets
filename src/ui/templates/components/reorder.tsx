@@ -9,7 +9,7 @@
 
 import { t } from "#i18n";
 import type { MovePlace } from "#shared/reorder.ts";
-import { AdminPostForm } from "#templates/components/admin-form.tsx";
+import { AdminPostForm } from "./admin-form.tsx";
 
 /** The reorder inputs for one row: its path and its own anchor. It also
  *  holds the anchors of the rows above and below, which the ends lack. */

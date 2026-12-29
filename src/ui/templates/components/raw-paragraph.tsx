@@ -10,7 +10,7 @@
  */
 
 import { t } from "#i18n";
-import { RawParagraph } from "#templates/components/prose-heading.tsx";
+import { RawParagraph } from "./prose-heading.tsx";
 
 export const rawParagraph = (
   key: string,

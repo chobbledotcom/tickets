@@ -9,33 +9,6 @@ import { inQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import {
-  itemKitReads,
-  kitMembersOf,
-  type StockItemKitMember,
-} from "#db/stock/accessories.ts";
-import { liveHoldsQuery } from "#db/stock/hold-reads.ts";
-import { listingChoices, listingChoicesQuery } from "#db/stock/item-choices.ts";
-import {
-  itemListingsQuery,
-  type StockItemListingMember,
-} from "#db/stock/item-listings.ts";
-import {
-  itemMovementsQuery,
-  type StockItem,
-  type StockMovement,
-  shownMovement,
-  stockItemLinkRows,
-} from "#db/stock/items.ts";
-import type {
-  LinkOptionChoice,
-  LocationPathRow,
-} from "#db/stock/link-writes.ts";
-import {
-  type ItemReservation,
-  itemReservationPart,
-} from "#db/stock/reservation-orders.ts";
-import { readPeak, stockPeak } from "#db/stock/reservations.ts";
 import { byId, requiredMapValue } from "#fp";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import type { StockHold } from "#shared/stock/holds.ts";
@@ -46,6 +19,30 @@ import {
 } from "#shared/stock/kit-rollup.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import {
+  itemKitReads,
+  kitMembersOf,
+  type StockItemKitMember,
+} from "./accessories.ts";
+import { liveHoldsQuery } from "./hold-reads.ts";
+import { listingChoices, listingChoicesQuery } from "./item-choices.ts";
+import {
+  itemListingsQuery,
+  type StockItemListingMember,
+} from "./item-listings.ts";
+import {
+  itemMovementsQuery,
+  type StockItem,
+  type StockMovement,
+  shownMovement,
+  stockItemLinkRows,
+} from "./items.ts";
+import type { LinkOptionChoice, LocationPathRow } from "./link-writes.ts";
+import {
+  type ItemReservation,
+  itemReservationPart,
+} from "./reservation-orders.ts";
+import { readPeak, stockPeak } from "./reservations.ts";
 
 export type StockItemOverview = {
   readonly accessories: readonly StockItemKitMember[];

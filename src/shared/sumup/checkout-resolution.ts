@@ -27,12 +27,12 @@ import type {
   WebhookSessionResult,
 } from "#shared/payments.ts";
 import { extractSessionMetadata } from "#shared/session-metadata.ts";
-import type { SumupCheckoutReading } from "#shared/sumup/recovery.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import type {
   SumupCheckout,
   SumupCheckoutStatus,
 } from "#shared/sumup-observation.ts";
+import type { SumupCheckoutReading } from "./recovery.ts";
 
 /** Map SumUp's checkout lifecycle to the provider-agnostic payment status.
  * FAILED (declined) and EXPIRED are terminal — the redirect handler shows the

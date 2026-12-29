@@ -12,8 +12,8 @@ import { requiredMapValue } from "#fp";
 import { columnName, type SnakeWord } from "#shared/column-names.ts";
 import { definedValuesBy } from "#shared/defined-values.ts";
 import type { ChoiceOptions } from "#shared/forms/field.ts";
-import type { StoredValue } from "#shared/rest/field-kinds.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import type { StoredValue } from "./field-kinds.ts";
 
 /** The kinds of field a record can declare. */
 /* jscpd:ignore-start -- declarative field kind union */

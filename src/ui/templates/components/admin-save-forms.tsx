@@ -2,10 +2,7 @@
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
-import {
-  AdminSaveForm,
-  adminSaveFormComponent,
-} from "#templates/components/admin-form.tsx";
+import { AdminSaveForm, adminSaveFormComponent } from "./admin-form.tsx";
 
 export type RenderedFieldsSaveForm = (
   action: string,

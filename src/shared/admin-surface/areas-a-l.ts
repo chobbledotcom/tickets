@@ -5,16 +5,6 @@
  * and join a new area to the half its name sorts into.
  */
 
-import {
-  OWNER_AUDIENCE,
-  onePageAreas,
-  openInReadOnly,
-} from "#shared/admin-surface/definitions.ts";
-import {
-  childWrites,
-  imageWrites,
-  recordArea,
-} from "#shared/admin-surface/record-area.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import {
   ALL_ADMIN_LEVELS,
@@ -22,6 +12,8 @@ import {
   DELIVERY_ADMIN_LEVELS,
   STAFF_ADMIN_LEVELS,
 } from "#types";
+import { OWNER_AUDIENCE, onePageAreas, openInReadOnly } from "./definitions.ts";
+import { childWrites, imageWrites, recordArea } from "./record-area.ts";
 
 /** A route open to content admins in an area whose default is staff. */
 const contentRoute = <const Pattern extends string>(pattern: Pattern) => ({

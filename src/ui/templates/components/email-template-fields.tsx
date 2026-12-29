@@ -14,10 +14,10 @@ import {
   emailTemplateSettingsFields,
   settingsFieldAttributes,
 } from "#shared/settings/fields.ts";
-import { LiquidTemplateField } from "#templates/components/liquid-template-field.tsx";
-import { TextField } from "#templates/components/text-field.tsx";
 import type { EmailContent } from "#templates/email/shared.ts";
 import type { EmailTemplateType } from "#types";
+import { LiquidTemplateField } from "./liquid-template-field.tsx";
+import { TextField } from "./text-field.tsx";
 
 /**
  * Render the subject + html body + plain-text body fields for one template

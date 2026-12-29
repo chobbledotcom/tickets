@@ -11,17 +11,6 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
-  allKitLinksQuery,
-  kitHoldsQuery,
-  kitItemChoicesQuery,
-  kitMembersOf,
-} from "#db/stock/accessories.ts";
-import { liveHoldRows } from "#db/stock/hold-reads.ts";
-import type { StockItem } from "#db/stock/items.ts";
-import { onHandQuantity } from "#db/stock/on-hand.ts";
-import { capacityReads, onHandStock } from "#db/stock/query.ts";
-import { itemReservations } from "#db/stock/reservations.ts";
-import {
   getSelectedAttributesForTargets,
   type ListingAttributesById,
 } from "#features/attributes/db.ts";
@@ -50,6 +39,17 @@ import type {
   InspectedAttribute,
 } from "#shared/stock/wire.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
+import {
+  allKitLinksQuery,
+  kitHoldsQuery,
+  kitItemChoicesQuery,
+  kitMembersOf,
+} from "./accessories.ts";
+import { liveHoldRows } from "./hold-reads.ts";
+import type { StockItem } from "./items.ts";
+import { onHandQuantity } from "./on-hand.ts";
+import { capacityReads, onHandStock } from "./query.ts";
+import { itemReservations } from "./reservations.ts";
 
 type StockLocationRow = DecodedRowOf<"stock_locations">;
 

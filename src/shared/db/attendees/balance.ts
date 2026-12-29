@@ -21,10 +21,6 @@ import { insertStatement } from "#accounting/rows.ts";
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { logActivity } from "#db/activity-log.ts";
-import type { ExistingLine } from "#db/attendees/atomic-update.ts";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import type { AttendeeCoreBundle } from "#db/attendees/page-read.ts";
-import { remainingBalanceFromLedger } from "#db/attendees/select.ts";
 import { executeBatchWithResults, queryOne } from "#db/client.ts";
 import {
   combinePageParts,
@@ -50,6 +46,10 @@ import { mapNotNullish, mapParallel, requiredMapValue, sumOf } from "#fp";
 import { formatCurrency } from "#shared/currency.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
+import type { ExistingLine } from "./atomic-update.ts";
+import { ATTENDEE_KIND } from "./kind.ts";
+import type { AttendeeCoreBundle } from "./page-read.ts";
+import { remainingBalanceFromLedger } from "./select.ts";
 
 /**
  * The event group a balance settlement's payment leg posts under, keyed on the

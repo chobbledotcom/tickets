@@ -155,21 +155,38 @@ const findSplitImports = (imports: ImportLine[]): ImportIssue[] => {
   );
 };
 
-const SHARED_FEATURE_BUCKETS = new Set(["admin", "api", "app", "public"]);
+/**
+ * Flat top-level buckets inside `src/` whose files are independent modules
+ * rather than one cohesive topic folder. Every other directory inside `src/`
+ * uses `./` for direct siblings instead of spelling out its `#` alias.
+ */
+const FLAT_SRC_BUCKETS = new Set([
+  "src/features",
+  "src/features/admin",
+  "src/features/api",
+  "src/features/app",
+  "src/features/public",
+  "src/shared",
+  "src/shared/db",
+  "src/ui",
+  "src/ui/client",
+  "src/ui/templates",
+  "src/ui/templates/admin",
+  "src/ui/templates/public",
+]);
 
-const FEATURE_FILE_PATTERN = /(?:^|\/)src\/features\/([^/]+)\/[^/]+$/;
+const SRC_FILE_DIR_PATTERN = /(?:^|\/)(src\/.+)\/[^/]+$/;
 
-const featureDirOf = (file: string): string | null => {
-  const match = FEATURE_FILE_PATTERN.exec(file);
-  const feature = match?.[1];
-  return feature && !SHARED_FEATURE_BUCKETS.has(feature) ? feature : null;
+const siblingFolderOf = (file: string): string | null => {
+  const folder = SRC_FILE_DIR_PATTERN.exec(file)?.[1];
+  return folder && !FLAT_SRC_BUCKETS.has(folder) ? folder : null;
 };
 
-const sameFeatureSpelling = (
-  featureDir: string,
+const sameFolderSpelling = (
+  folder: string,
   resolvedPath: string,
 ): string | null => {
-  const prefix = `./src/features/${featureDir}/`;
+  const prefix = `./${folder}/`;
   if (!resolvedPath.startsWith(prefix)) return null;
   const tail = resolvedPath.slice(prefix.length);
   return tail.includes("/") ? null : `./${tail}`;
@@ -180,12 +197,12 @@ const findLongSpellings = (
   aliases: Alias[],
   imports: ImportLine[],
 ): ImportIssue[] => {
-  const featureDir = featureDirOf(file);
+  const folder = siblingFolderOf(file);
   return mapNotNullish((entry: ImportLine): ImportIssue | null => {
     const path = resolveSpecifier(aliases, entry.specifier);
     if (path === null) return null;
     const best =
-      (featureDir ? sameFeatureSpelling(featureDir, path) : null) ??
+      (folder ? sameFolderSpelling(folder, path) : null) ??
       bestSpelling(aliases, path);
     if (best === null || best === entry.specifier) return null;
     return {

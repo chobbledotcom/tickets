@@ -8,34 +8,6 @@ import { existsOn, recordsOf } from "#db/record-table.ts";
 import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import {
-  hasKitLinks,
-  hasMultiUnitAccessoryLink,
-} from "#db/stock/accessories.ts";
-import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
-import { checkExistingClaims, stockUseRefusalOn } from "#db/stock/holds.ts";
-import {
-  hasListingLinks,
-  hasMultiUnitListingLink,
-} from "#db/stock/item-listings.ts";
-import {
-  findMovementByIdempotencyKey,
-  recordMovement,
-} from "#db/stock/movement-writes.ts";
-import { loansFor, outQuantity } from "#db/stock/on-hand.ts";
-import {
-  clearStockRecordLinks,
-  deleteStoredRow,
-  firstRowOn,
-  type KeyedWrite,
-  keyedSave,
-  newScanTokenColumns,
-  type RevisionChecked,
-  readCheckedRowOn,
-  revisionWrites,
-  saveStockAttributesOn,
-  statusCommand,
-} from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -64,6 +36,28 @@ import {
   type StockMovementKind,
   stockKeyText,
 } from "#shared/stock/primitives.ts";
+import { hasKitLinks, hasMultiUnitAccessoryLink } from "./accessories.ts";
+import { stockSnapshotOn } from "./attribute-snapshot.ts";
+import { checkExistingClaims, stockUseRefusalOn } from "./holds.ts";
+import { hasListingLinks, hasMultiUnitListingLink } from "./item-listings.ts";
+import {
+  findMovementByIdempotencyKey,
+  recordMovement,
+} from "./movement-writes.ts";
+import { loansFor, outQuantity } from "./on-hand.ts";
+import {
+  clearStockRecordLinks,
+  deleteStoredRow,
+  firstRowOn,
+  type KeyedWrite,
+  keyedSave,
+  newScanTokenColumns,
+  type RevisionChecked,
+  readCheckedRowOn,
+  revisionWrites,
+  saveStockAttributesOn,
+  statusCommand,
+} from "./revision-writes.ts";
 
 const table = tables.stock_items;
 

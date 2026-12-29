@@ -3,10 +3,7 @@
  *  means that the machine refuses the event in that status. */
 
 import * as v from "valibot";
-import {
-  type StatusState,
-  statusMachine,
-} from "#shared/stock/status-machine.ts";
+import { type StatusState, statusMachine } from "./status-machine.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** The machine of a stock location. `retired` takes no event: a retired

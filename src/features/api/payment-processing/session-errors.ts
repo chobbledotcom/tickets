@@ -4,10 +4,10 @@
  * reads the same refusal on both.
  */
 
-import { staffPaymentDiagnostics } from "#features/api/payment-processing/staff-diagnostics.ts";
 import { paymentErrorResponse } from "#features/payment-response.ts";
 import { t } from "#i18n";
 import { ErrorCode, logError } from "#shared/logger.ts";
+import { staffPaymentDiagnostics } from "./staff-diagnostics.ts";
 
 /** Makes a logger that records a payment-session error, prefixed with the
  * payment step it happened on (for example "redirect", "cancel"). */

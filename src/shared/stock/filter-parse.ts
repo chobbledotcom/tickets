@@ -23,22 +23,22 @@ import {
   singleOr,
 } from "#shared/param-faults.ts";
 import {
+  NonNegativeIntSchema,
+  PositiveIntSchema,
+} from "#shared/validation/number.ts";
+import {
   EMPTY_STOCK_FILTERS,
   type StockItemFilterState,
   StockMeasuredFilterSchema,
   StockQuantityFilterSchema,
-} from "#shared/stock/filters.ts";
-import { KitReadinessKindSchema } from "#shared/stock/kit-rollup.ts";
-import { StockItemStatusSchema } from "#shared/stock/machines.ts";
+} from "./filters.ts";
+import { KitReadinessKindSchema } from "./kit-rollup.ts";
+import { StockItemStatusSchema } from "./machines.ts";
 import {
   MAX_WEIGHT_G,
   StockItemKindSchema,
   TrackingModeSchema,
-} from "#shared/stock/primitives.ts";
-import {
-  NonNegativeIntSchema,
-  PositiveIntSchema,
-} from "#shared/validation/number.ts";
+} from "./primitives.ts";
 
 /** The kind of fault in one filter parameter. A page writes its own sentence
  *  for each kind. */

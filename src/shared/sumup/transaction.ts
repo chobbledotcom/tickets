@@ -11,9 +11,9 @@ import {
   refuseUnless,
   refuseUnlessAll,
 } from "#payment/provider-resource-read.ts";
-import { sumupPaymentFields } from "#shared/sumup/wire.ts";
 import { optionalRecordList } from "#shared/validation/list.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
+import { sumupPaymentFields } from "./wire.ts";
 
 /** One SumUp transaction's charge and refund money in provider major units. */
 export type SumupTransactionMoney = {

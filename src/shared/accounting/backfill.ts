@@ -10,12 +10,6 @@
  * reference makes a re-run a no-op.
  */
 
-import { ATTENDEE } from "#accounting/accounts.ts";
-import { KIND } from "#accounting/kinds.ts";
-import { asOrderLegs, mapBooking, mapRefund } from "#accounting/mappers.ts";
-import { readMeasuresByAccount } from "#accounting/measure-reads.ts";
-import { countOf, oneAccount, touching } from "#accounting/projection-sql.ts";
-import { insertIfNewStatements } from "#accounting/rows.ts";
 import { executeBatch, queryAll, queryIdColumn } from "#db/client.ts";
 import {
   type Expr,
@@ -34,6 +28,12 @@ import type { TransferInput } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
 import { toCanonicalIso } from "#shared/payment-helpers.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
+import { ATTENDEE } from "./accounts.ts";
+import { KIND } from "./kinds.ts";
+import { asOrderLegs, mapBooking, mapRefund } from "./mappers.ts";
+import { readMeasuresByAccount } from "./measure-reads.ts";
+import { countOf, oneAccount, touching } from "./projection-sql.ts";
+import { insertIfNewStatements } from "./rows.ts";
 
 /** One paid `listing_attendees` row joined to its attendee's booking time. */
 type PaidRow = {

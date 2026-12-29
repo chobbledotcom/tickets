@@ -3,7 +3,6 @@
  * can hold several lines on one listing (two dates, two parents, two
  * packages). A count names tickets on the listing, never on each line. */
 
-import { remainingTickets } from "#booking/remaining-tickets.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { byId, filter, requiredMapValue, sumOf } from "#fp";
 import { mapWithState } from "#shared/fp-cells.ts";
@@ -11,6 +10,7 @@ import { mapMapValues } from "#shared/fp-records.ts";
 import { pairKey } from "#shared/keys.ts";
 import { safeIntegerAtLeast } from "#shared/validation/number.ts";
 import type { Attendee } from "#types";
+import { remainingTickets } from "./remaining-tickets.ts";
 
 /** Admitting fills lines up to their quantity, releasing empties them. */
 export type TicketDirection = "admit" | "release";

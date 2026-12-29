@@ -11,19 +11,16 @@ import {
   type StockKitLink,
   type StockMeasureItem,
   summarizeStockCollection,
-} from "#shared/stock/calculators.ts";
+} from "./calculators.ts";
 import {
   effectiveStockStatus,
   freeStockQuantity,
   type HeldStock,
   holdQuantity,
-} from "#shared/stock/holds.ts";
-import { kitPartsFor } from "#shared/stock/kit-counts.ts";
-import {
-  isStockItemReadyForKit,
-  isStockItemReserved,
-} from "#shared/stock/machines.ts";
-import { UNIT_QUANTITY } from "#shared/stock/primitives.ts";
+} from "./holds.ts";
+import { kitPartsFor } from "./kit-counts.ts";
+import { isStockItemReadyForKit, isStockItemReserved } from "./machines.ts";
+import { UNIT_QUANTITY } from "./primitives.ts";
 
 export const KitBlockerReasonSchema = v.picklist(["short_quantity", "status"]);
 

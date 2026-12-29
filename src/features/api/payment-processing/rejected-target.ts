@@ -15,27 +15,6 @@ import {
   prepareSessionFailure,
   releaseReservation,
 } from "#db/processed-payments.ts";
-import { attendeeBaseFields } from "#features/api/payment-processing/create.ts";
-import { extractIntent } from "#features/api/payment-processing/metadata.ts";
-import { loadRefundResume } from "#features/api/payment-processing/placeholder-resume.ts";
-import {
-  type RejectionHandler,
-  type RejectionOutcome,
-  type ReturnedRejectionReceipt,
-  refundRejectedCharge,
-} from "#features/api/payment-processing/refunds.ts";
-import {
-  completeRejectedMoney,
-  readRejectedAuthority,
-} from "#features/api/payment-processing/rejected-money.ts";
-import { withRejectedSession } from "#features/api/payment-processing/rejected-session.ts";
-import { settleRejectedSubscription } from "#features/api/payment-processing/rejected-subscription.ts";
-import { keepRejectedOrderReceipt } from "#features/api/payment-processing/settled-order.ts";
-import { staffPaymentDiagnostics } from "#features/api/payment-processing/staff-diagnostics.ts";
-import {
-  datelessGhostBookings,
-  storeClaimedPlaceholder,
-} from "#features/api/payment-processing/store-refund.ts";
 import { paymentErrorResponse } from "#features/payment-response.ts";
 import { requirePublicStatusId } from "#features/statuses/db.ts";
 import { t } from "#i18n";
@@ -48,6 +27,27 @@ import type {
 } from "#payment/validated-session.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { attendeeBaseFields } from "./create.ts";
+import { extractIntent } from "./metadata.ts";
+import { loadRefundResume } from "./placeholder-resume.ts";
+import {
+  type RejectionHandler,
+  type RejectionOutcome,
+  type ReturnedRejectionReceipt,
+  refundRejectedCharge,
+} from "./refunds.ts";
+import {
+  completeRejectedMoney,
+  readRejectedAuthority,
+} from "./rejected-money.ts";
+import { withRejectedSession } from "./rejected-session.ts";
+import { settleRejectedSubscription } from "./rejected-subscription.ts";
+import { keepRejectedOrderReceipt } from "./settled-order.ts";
+import { staffPaymentDiagnostics } from "./staff-diagnostics.ts";
+import {
+  datelessGhostBookings,
+  storeClaimedPlaceholder,
+} from "./store-refund.ts";
 
 /** What a later delivery reads back for this session. The buyer answer is
  * the refunded message below. The marker tells a replay to check that the

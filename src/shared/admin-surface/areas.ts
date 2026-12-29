@@ -12,9 +12,9 @@
  * without a page of its own, such as a POST-only endpoint.
  */
 
-import { AREAS_A_L } from "#shared/admin-surface/areas-a-l.ts";
-import { AREAS_M_Z } from "#shared/admin-surface/areas-m-z.ts";
-import type { AdminAreasSpec } from "#shared/admin-surface/definitions.ts";
+import { AREAS_A_L } from "./areas-a-l.ts";
+import { AREAS_M_Z } from "./areas-m-z.ts";
+import type { AdminAreasSpec } from "./definitions.ts";
 
 export const ADMIN_AREAS = {
   ...AREAS_A_L,

@@ -12,11 +12,6 @@ import { requireValue } from "#shared/required-value.ts";
 import { SEARCH_MIN_LENGTH } from "#shared/roster-option.ts";
 import type { Wording } from "#shared/scanner-words.ts";
 import {
-  findPeople,
-  type ManualOffline,
-  type Person,
-} from "#src/ui/client/admin/manual-search.ts";
-import {
   createElement,
   requiredById,
   requiredChild,
@@ -30,6 +25,11 @@ import {
   settleLiveScan,
 } from "#src/ui/client/scan-flow.ts";
 import { paintStatus, type Say } from "#src/ui/client/scanner-messages.ts";
+import {
+  findPeople,
+  type ManualOffline,
+  type Person,
+} from "./manual-search.ts";
 
 type OptionDirection = "up" | "down";
 

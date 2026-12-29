@@ -1,5 +1,5 @@
 // effects: pure
-import { definition } from "#shared/settings/definition.ts";
+import { definition } from "./definition.ts";
 
 export type StringStorage = "plaintext" | "encrypted";
 export type StringTag = "emailBody";

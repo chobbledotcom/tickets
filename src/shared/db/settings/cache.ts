@@ -15,12 +15,6 @@ import { settingsWithPageRevision } from "#db/public-page-revision.ts";
 import { type Condition, type Expr, valued } from "#db/select/expression.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  type CacheState,
-  getCacheState,
-  setCacheState,
-} from "#db/settings/cache-state.ts";
-import { VERSION_QUERY } from "#db/settings/version.ts";
 import { isSqlStatement, type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { insertInto, type Write } from "#db/write.ts";
 import { mapNotNullish } from "#fp";
@@ -33,6 +27,12 @@ import {
 } from "#shared/request-context.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import {
+  type CacheState,
+  getCacheState,
+  setCacheState,
+} from "./cache-state.ts";
+import { VERSION_QUERY } from "./version.ts";
 
 /** Keep the version and its setting values on the same primary-backed view. */
 export const settingsReadRefill = createPrimaryCacheRefill();

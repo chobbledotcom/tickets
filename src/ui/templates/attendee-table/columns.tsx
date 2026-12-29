@@ -14,15 +14,15 @@ import {
 } from "#shared/tables/configurable.ts";
 import { attachTableRenderers } from "#shared/tables/definition.ts";
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
-import { noQuantityIndicator } from "#templates/attendee-table/status.tsx";
-import type { AttendeeColumnOpts } from "#templates/attendee-table/types.ts";
+import { tableColumnText } from "#templates/components/table.tsx";
+import { hasTicketQuantity } from "#types";
+import { noQuantityIndicator } from "./status.tsx";
+import type { AttendeeColumnOpts } from "./types.ts";
 import {
   formatAddressInline,
   formatInstructionsInline,
   getAnswerDisplay,
-} from "#templates/attendee-table/values.ts";
-import { tableColumnText } from "#templates/components/table.tsx";
-import { hasTicketQuantity } from "#types";
+} from "./values.ts";
 
 type AttendeeRenderer = TableColumn<AttendeeTableRow, AttendeeColumnOpts>;
 

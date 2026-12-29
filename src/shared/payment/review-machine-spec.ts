@@ -8,17 +8,17 @@
  * holds the declared moves table: a cell it does not name must refuse. */
 
 import {
+  type MachineEvent,
+  type MachineNode,
+  machineRep,
+} from "#shared/schema-atlas/machine-spec.ts";
+import {
   acknowledgePaymentReview,
   openPaymentReview,
   PAYMENT_REVIEW_RETIREMENT,
   type PaymentReviewCase,
   type PaymentReviewReason,
-} from "#payment/review.ts";
-import {
-  type MachineEvent,
-  type MachineNode,
-  machineRep,
-} from "#shared/schema-atlas/machine-spec.ts";
+} from "./review.ts";
 
 /** The review slot of one payment row: undefined means no review is held. */
 export type ReviewSlot = PaymentReviewCase | undefined;

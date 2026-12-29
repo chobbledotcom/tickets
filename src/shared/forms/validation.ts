@@ -2,32 +2,22 @@
 import { isMaskSentinel } from "#db/settings/mask.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
-  invalidFieldMessage,
-  outOfRangeError,
-} from "#shared/forms/constraints.ts";
-import {
-  type ChoiceField,
-  cappedBoxText,
-  type Field,
-} from "#shared/forms/field.ts";
-import { stripSensitiveSavedFields } from "#shared/forms/saved-data.ts";
-import {
-  processSecretField,
-  type SecretFieldResult,
-} from "#shared/forms/secret.ts";
-import {
-  DATETIME_PARTIAL_ERROR,
-  readSubmittedFieldValue,
-  readSubmittedText,
-} from "#shared/forms/submitted-value.ts";
-import { type CappedText, tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
-import type { FieldValues } from "#shared/forms/values.ts";
-import {
   errorResult,
   okResult,
   parseEach,
   type Result,
 } from "#shared/result.ts";
+import { invalidFieldMessage, outOfRangeError } from "./constraints.ts";
+import { type ChoiceField, cappedBoxText, type Field } from "./field.ts";
+import { stripSensitiveSavedFields } from "./saved-data.ts";
+import { processSecretField, type SecretFieldResult } from "./secret.ts";
+import {
+  DATETIME_PARTIAL_ERROR,
+  readSubmittedFieldValue,
+  readSubmittedText,
+} from "./submitted-value.ts";
+import { type CappedText, tooLongErrorOrNull } from "./text-cap.ts";
+import type { FieldValues } from "./values.ts";
 
 export type ValidationResult<T = FieldValues> =
   | { valid: true; values: T }

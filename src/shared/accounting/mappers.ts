@@ -6,20 +6,6 @@
  */
 
 import * as v from "valibot";
-import {
-  attendeeAccount,
-  BOOKING_FEE_INCOME,
-  modifierAccount,
-  revenueAccount,
-  TAX_VAT,
-  WORLD,
-} from "#accounting/accounts.ts";
-import { KIND } from "#accounting/kinds.ts";
-import {
-  MANUAL_ATTENDEE_CHARGE,
-  MANUAL_ATTENDEE_WRITEOFF,
-} from "#accounting/manual-entries.ts";
-import { eventGroup, legReference, type RefPart } from "#accounting/refs.ts";
 import { compact, sum, sumByKey, sumOf } from "#fp";
 import {
   type AccountRef,
@@ -29,6 +15,20 @@ import {
 } from "#shared/ledger/types.ts";
 import { assessTax, taxBasisLines } from "#shared/tax/assessment.ts";
 import { NO_TAX, type TaxPolicy, TaxPolicySchema } from "#shared/tax/types.ts";
+import {
+  attendeeAccount,
+  BOOKING_FEE_INCOME,
+  modifierAccount,
+  revenueAccount,
+  TAX_VAT,
+  WORLD,
+} from "./accounts.ts";
+import { KIND } from "./kinds.ts";
+import {
+  MANUAL_ATTENDEE_CHARGE,
+  MANUAL_ATTENDEE_WRITEOFF,
+} from "./manual-entries.ts";
+import { eventGroup, legReference, type RefPart } from "./refs.ts";
 
 const BOOKING = "booking";
 const REFUND = "refund";

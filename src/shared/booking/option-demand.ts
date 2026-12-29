@@ -13,30 +13,6 @@
 
 import { maxBy } from "@std/collections/max-by";
 import * as v from "valibot";
-import {
-  type ChildChoices,
-  EMPTY_CHILD_CHOICES,
-} from "#booking/child-choices.ts";
-import {
-  childSelectableForSpan,
-  foldChild,
-  resolveChildSelections,
-} from "#booking/fold-tree.ts";
-import {
-  type ChildrenByParent,
-  childDateOk,
-  pageDayCounts,
-  parentResolvedDuration,
-  type TicketListing,
-} from "#booking/model.ts";
-import {
-  noSpanReason,
-  type OptionRefusal,
-  OptionRefusalSchema,
-  reasonOfFailures,
-  type SpanFailure,
-  whyNoChildServes,
-} from "#booking/option-refusal.ts";
 import type { Holiday } from "#features/holidays/db.ts";
 import { requiredMapValue, sumByKey } from "#fp";
 import { isBookingRangeValid } from "#shared/dates.ts";
@@ -49,6 +25,27 @@ import {
   type Result,
   refuse,
 } from "#shared/result.ts";
+import { type ChildChoices, EMPTY_CHILD_CHOICES } from "./child-choices.ts";
+import {
+  childSelectableForSpan,
+  foldChild,
+  resolveChildSelections,
+} from "./fold-tree.ts";
+import {
+  type ChildrenByParent,
+  childDateOk,
+  pageDayCounts,
+  parentResolvedDuration,
+  type TicketListing,
+} from "./model.ts";
+import {
+  noSpanReason,
+  type OptionRefusal,
+  OptionRefusalSchema,
+  reasonOfFailures,
+  type SpanFailure,
+  whyNoChildServes,
+} from "./option-refusal.ts";
 
 /** The units one booking takes per listing, as the schema sees it. */
 const UnitsMapSchema = v.map(v.number(), v.number());

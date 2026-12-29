@@ -9,7 +9,7 @@ import type {
   RecordActor,
   RecordShape,
   RecordSpec,
-} from "#shared/rest/record-contract.ts";
+} from "./record-contract.ts";
 
 /** Read one row by its key from the primary when a write must see its row. */
 const defaultPrimaryLoad =

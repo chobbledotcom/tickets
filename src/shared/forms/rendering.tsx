@@ -3,7 +3,10 @@ import { isNotNullish, joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { datetimePartNames } from "#shared/forms/datetime-parts.ts";
+import { commaParts } from "#shared/split.ts";
+import { PriceInput } from "#templates/components/price-input.tsx";
+import { RequiredMark } from "#templates/components/required-mark.tsx";
+import { datetimePartNames } from "./datetime-parts.ts";
 import {
   type ChoiceField,
   effectiveMaxLength,
@@ -11,12 +14,9 @@ import {
   type InputField,
   requireCheckboxOptions,
   type TextareaField,
-} from "#shared/forms/field.ts";
-import { getSavedFieldValue } from "#shared/forms/saved-data.ts";
-import type { FieldValues } from "#shared/forms/values.ts";
-import { commaParts } from "#shared/split.ts";
-import { PriceInput } from "#templates/components/price-input.tsx";
-import { RequiredMark } from "#templates/components/required-mark.tsx";
+} from "./field.ts";
+import { getSavedFieldValue } from "./saved-data.ts";
+import type { FieldValues } from "./values.ts";
 
 export type SelectOption = {
   value: string;

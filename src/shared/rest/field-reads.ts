@@ -8,16 +8,26 @@ import { definedValuesBy } from "#shared/defined-values.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import {
+  type AsyncResult,
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
+import { commaParts } from "#shared/split.ts";
+import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
+import {
   optionalDateString,
   requireDateString,
   writeRequiredText,
-} from "#shared/rest/crud-parsers.ts";
+} from "./crud-parsers.ts";
 import {
   type BodyReadName,
   FIELD_KINDS,
   type FormReadName,
   textClean,
-} from "#shared/rest/field-kinds.ts";
+} from "./field-kinds.ts";
 import {
   apiClosedFields,
   byFieldKey,
@@ -29,18 +39,8 @@ import {
   type FieldSpecs,
   type FieldsInput,
   type FieldsStored,
-} from "#shared/rest/field-specs.ts";
-import { apiRefusal, fieldValueSchema } from "#shared/rest/field-values.ts";
-import {
-  type AsyncResult,
-  errorResult,
-  okResult,
-  parseEach,
-  type Result,
-} from "#shared/result.ts";
-import { commaParts } from "#shared/split.ts";
-import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
-import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
+} from "./field-specs.ts";
+import { apiRefusal, fieldValueSchema } from "./field-values.ts";
 
 /** Read the value one JSON write stores. A create reads the supplied value.
  *  An update without a supplied value keeps the stored one. */

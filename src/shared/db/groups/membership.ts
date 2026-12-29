@@ -3,11 +3,6 @@
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import {
-  checkGroupListingSettings,
-  type GroupListingSettings,
-} from "#db/groups/homogeneity.ts";
-import { groupListings } from "#db/groups/table.ts";
 import { sql, sqlList } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import type { PackageMemberInput } from "#features/groups/fields.ts";
@@ -29,6 +24,11 @@ import {
 } from "#shared/package-membership.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ListingType } from "#types";
+import {
+  checkGroupListingSettings,
+  type GroupListingSettings,
+} from "./homogeneity.ts";
+import { groupListings } from "./table.ts";
 
 type GroupStateRow = {
   group_id: number;

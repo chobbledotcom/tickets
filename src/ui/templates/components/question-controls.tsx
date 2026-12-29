@@ -13,10 +13,7 @@ import type {
   QuestionWithAnswers,
 } from "#db/question-types.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import {
-  questionFieldset,
-  questionWrapper,
-} from "#templates/components/question-text.tsx";
+import { questionFieldset, questionWrapper } from "./question-text.tsx";
 
 /** Everything one question control needs to draw itself filled in. */
 export type QuestionControlView = {

@@ -20,7 +20,6 @@ import type {
   EncryptedAttendeeData,
   EncryptInput,
 } from "#db/attendee-types.ts";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import type { DayRange } from "#db/capacity.ts";
 import { queryAll } from "#db/client.ts";
 import {
@@ -54,6 +53,7 @@ import {
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
+import { ATTENDEE_KIND } from "./kind.ts";
 
 /** Current PII blob schema version */
 export const PII_BLOB_VERSION = 1;

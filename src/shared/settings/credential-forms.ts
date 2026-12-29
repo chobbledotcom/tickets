@@ -7,7 +7,7 @@
 import { SMS_PASSPHRASE_MIN_LENGTH } from "#features/sms/e2e.ts";
 import { t } from "#i18n";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
+import type { SettingsFormConfig } from "./form-schema.ts";
 
 const textInput = <
   const Name extends string,

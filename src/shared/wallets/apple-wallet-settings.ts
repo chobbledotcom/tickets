@@ -6,7 +6,7 @@
  */
 
 import type { SigningCredentials } from "#shared/apple-wallet.ts";
-import { createWalletSettingsKit } from "#shared/wallets/wallet-settings-types.ts";
+import { createWalletSettingsKit } from "./wallet-settings-types.ts";
 
 /* jscpd:ignore-start -- declarative wallet field mapping data, not code */
 export const appleWallet = createWalletSettingsKit<

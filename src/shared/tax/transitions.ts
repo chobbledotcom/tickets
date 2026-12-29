@@ -1,7 +1,7 @@
 // effects: pure
 import { sameOrder } from "#fp";
-import { assessTax } from "#shared/tax/assessment.ts";
-import type { TaxAssessment, TaxPolicy } from "#shared/tax/types.ts";
+import { assessTax } from "./assessment.ts";
+import type { TaxAssessment, TaxPolicy } from "./types.ts";
 
 /** The two states of a booking's tax assessment. */
 export const TAX_STATE_KINDS = ["active", "refunded"] as const;

@@ -9,24 +9,6 @@ import {
   type ListingAttendeeRow,
   SUBSCRIPTION_PLAN_COLUMNS,
 } from "#db/attendee-types.ts";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { decryptAttendeeFields, decryptPiiBlob } from "#db/attendees/pii.ts";
-import { attendeeIdOfToken, sealedContactsOf } from "#db/attendees/reads.ts";
-import {
-  ATTENDEE_FIELDS,
-  type AttendeeField,
-  type AttendeeKindFilter,
-  type AttendeeRowFor,
-  type AttendeeWhere,
-  attendeeBatchStatement,
-  bookingRow,
-  type GetAttendeesQuery,
-  getAttendees,
-  IS_ATTENDEE_KIND,
-  pricePaidFromLedger,
-  refundedFromLedger,
-  refundedRowOf,
-} from "#db/attendees/select.ts";
 import {
   knownPart,
   type PagePart,
@@ -61,6 +43,24 @@ import type { AttendeeSort } from "#shared/attendee-list-controls.ts";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import type { PagedRows } from "#shared/paged-read.ts";
 import type { Attendee } from "#types";
+import { ATTENDEE_KIND } from "./kind.ts";
+import { decryptAttendeeFields, decryptPiiBlob } from "./pii.ts";
+import { attendeeIdOfToken, sealedContactsOf } from "./reads.ts";
+import {
+  ATTENDEE_FIELDS,
+  type AttendeeField,
+  type AttendeeKindFilter,
+  type AttendeeRowFor,
+  type AttendeeWhere,
+  attendeeBatchStatement,
+  bookingRow,
+  type GetAttendeesQuery,
+  getAttendees,
+  IS_ATTENDEE_KIND,
+  pricePaidFromLedger,
+  refundedFromLedger,
+  refundedRowOf,
+} from "./select.ts";
 
 /**
  * Columns for a `ListingAttendeeRow` read straight from one `listing_attendees`

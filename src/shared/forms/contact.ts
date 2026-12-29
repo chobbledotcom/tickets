@@ -1,9 +1,9 @@
 // effects: pure
 import { t } from "#i18n";
-import { defineFieldsForm } from "#shared/forms/definition.ts";
-import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { parseEmail } from "#shared/validation/email.ts";
+import { defineFieldsForm } from "./definition.ts";
+import { tooLongErrorOrNull } from "./text-cap.ts";
 
 const contactEmailField = () => {
   const invalidEmail = `${t("fields.validation.email")}.`;

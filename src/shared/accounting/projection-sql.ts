@@ -9,9 +9,6 @@
  * figure inside another statement hides no table of that statement.
  */
 
-import { ATTENDEE, MODIFIER, REVENUE, WORLD } from "#accounting/accounts.ts";
-import { KIND } from "#accounting/kinds.ts";
-import { MANUAL_ATTENDEE_CHARGE } from "#accounting/manual-entries.ts";
 import {
   among,
   amongConstants,
@@ -34,6 +31,9 @@ import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import { ATTENDEE, MODIFIER, REVENUE, WORLD } from "./accounts.ts";
+import { KIND } from "./kinds.ts";
+import { MANUAL_ATTENDEE_CHARGE } from "./manual-entries.ts";
 
 /** One row of the ledger, as a test or a figure reads it. */
 export type Leg = Node<"transfers">;

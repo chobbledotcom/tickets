@@ -16,8 +16,6 @@ import {
   onAccount,
   saleLeg,
 } from "#accounting/projection-sql.ts";
-import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
-import { emailOwedColumn } from "#db/attendees/notification-flags.ts";
 import { readRows } from "#db/read.ts";
 import {
   among,
@@ -55,6 +53,8 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import type { Attendee, ListingType } from "#types";
+import { ATTENDEE_KIND, SERVICING_KIND } from "./kind.ts";
+import { emailOwedColumn } from "./notification-flags.ts";
 
 export type RefundedRowExprs = {
   attendeeId: Expr<number>;

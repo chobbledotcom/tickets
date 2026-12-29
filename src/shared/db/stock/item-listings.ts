@@ -12,25 +12,6 @@ import { recordsOf } from "#db/record-table.ts";
 import { among, not, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import {
-  packedKitLinksQuery,
-  STOCK_MEASURE_COLUMNS,
-} from "#db/stock/accessories.ts";
-import { stockHeld } from "#db/stock/attribute-snapshot.ts";
-import {
-  hasLinksFor,
-  itemSummaryQuery,
-  multiUnitLinkCheck,
-  pairLinkOps,
-  type StockMemberSummary,
-} from "#db/stock/link-writes.ts";
-import {
-  listingKeys,
-  listingLinkCommands,
-  listingPair,
-  namedListings,
-} from "#db/stock/listing-links.ts";
-import { listingPoolReads, totalsByPool } from "#db/stock/pool-listings.ts";
 import { insertInto } from "#db/write.ts";
 import { summarizeStockCollection } from "#shared/stock/calculators.ts";
 import { effectiveStockStatus } from "#shared/stock/holds.ts";
@@ -39,6 +20,22 @@ import {
   updateItemListingRefusalOrNull,
 } from "#shared/stock/item-listings.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
+import { packedKitLinksQuery, STOCK_MEASURE_COLUMNS } from "./accessories.ts";
+import { stockHeld } from "./attribute-snapshot.ts";
+import {
+  hasLinksFor,
+  itemSummaryQuery,
+  multiUnitLinkCheck,
+  pairLinkOps,
+  type StockMemberSummary,
+} from "./link-writes.ts";
+import {
+  listingKeys,
+  listingLinkCommands,
+  listingPair,
+  namedListings,
+} from "./listing-links.ts";
+import { listingPoolReads, totalsByPool } from "./pool-listings.ts";
 
 const linksTable = tables.stock_item_listings;
 const itemsTable = tables.stock_items;

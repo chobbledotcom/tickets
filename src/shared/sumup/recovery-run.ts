@@ -18,8 +18,8 @@ import { errorMessage } from "#shared/error-message.ts";
 import { SUMUP_RECOVERY_BATCH } from "#shared/limits.ts";
 import { ErrorCode, logDebug, tryOrLogError } from "#shared/logger.ts";
 import { dueBatchRunner } from "#shared/maintenance/definition.ts";
-import { resolveSumupCheckoutById } from "#shared/sumup/checkout-resolution.ts";
-import { sumupRecoveryOutcome } from "#shared/sumup/recovery.ts";
+import { resolveSumupCheckoutById } from "./checkout-resolution.ts";
+import { sumupRecoveryOutcome } from "./recovery.ts";
 
 const checkRecoveryEvent = (
   checkout: DueSumupCheckout,

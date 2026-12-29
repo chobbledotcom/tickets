@@ -1,12 +1,12 @@
-import { effectivePrice } from "#booking/price-tree.ts";
+import { requiredMapValue, sumQuantityBy, uniqueBy } from "#fp";
+import { type CheckoutItem, checkoutItem } from "#shared/payments.ts";
+import type { PurchaseContext } from "#shared/purchase-unit.ts";
+import { effectivePrice } from "./price-tree.ts";
 import {
   type BookingNode,
   type BookingTree,
   nodeFixedQuantity,
-} from "#booking/tree.ts";
-import { requiredMapValue, sumQuantityBy, uniqueBy } from "#fp";
-import { type CheckoutItem, checkoutItem } from "#shared/payments.ts";
-import type { PurchaseContext } from "#shared/purchase-unit.ts";
+} from "./tree.ts";
 
 /**
  * Build an order's checkout lines from the booking tree: one line per booked

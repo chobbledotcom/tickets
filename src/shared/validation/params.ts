@@ -11,8 +11,8 @@ import * as v from "valibot";
 import { t } from "#i18n";
 import { SingleTextParamSchema } from "#shared/param-faults.ts";
 import type { Result } from "#shared/result.ts";
-import { PositiveIntSchema } from "#shared/validation/number.ts";
-import { parseResult } from "#shared/validation/parse.ts";
+import { PositiveIntSchema } from "./number.ts";
+import { parseResult } from "./parse.ts";
 
 type StringSchema<Out> = v.GenericSchema<string, Out>;
 type ParamFieldSchema<Out> = v.GenericSchema<string[] | undefined, Out>;

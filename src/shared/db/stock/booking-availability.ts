@@ -12,11 +12,6 @@ import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sql, typedSql } from "#db/sql.ts";
-import { HOLD_COLUMNS, liveHoldRows } from "#db/stock/hold-reads.ts";
-import { itemAtLocation, locatedItems } from "#db/stock/item-choices.ts";
-import { inKit, kitIds, kitLinks, listingKit } from "#db/stock/kit-reads.ts";
-import { linkedPoolIds } from "#db/stock/pool-listings.ts";
-import { reservationFacts } from "#db/stock/reservations.ts";
 import {
   STOCK_PAGE_SIZE,
   type StockCheck,
@@ -25,6 +20,11 @@ import {
 } from "#shared/stock/booking-availability.ts";
 import { stockKeyText } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
+import { HOLD_COLUMNS, liveHoldRows } from "./hold-reads.ts";
+import { itemAtLocation, locatedItems } from "./item-choices.ts";
+import { inKit, kitIds, kitLinks, listingKit } from "./kit-reads.ts";
+import { linkedPoolIds } from "./pool-listings.ts";
+import { reservationFacts } from "./reservations.ts";
 
 const neededFor = (listingId: number) => {
   const needed = inKit(listingKit(listingId).ids);

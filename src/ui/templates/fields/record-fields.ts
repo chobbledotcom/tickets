@@ -23,6 +23,7 @@ import {
 } from "#shared/rest/field-specs.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
+import { ContactFieldSchema, ListingTypeSchema } from "#types";
 import {
   type AnyFieldBox,
   BOX_RULES,
@@ -35,19 +36,18 @@ import {
   OPTIONAL_TEXT_KINDS,
   type TextBox,
   type TextKind,
-} from "#templates/fields/box-types.ts";
+} from "./box-types.ts";
 import {
   blankThenPicklistOptions,
   catalogLabel,
   picklistOptions,
-} from "#templates/fields/picklist-options.ts";
+} from "./picklist-options.ts";
 import {
   getSlugField,
   validateBookableDays,
   validateListingFields,
   wholeNumberFieldShape,
-} from "#templates/fields/validators.ts";
-import { ContactFieldSchema, ListingTypeSchema } from "#types";
+} from "./validators.ts";
 
 type FormFieldOf<Kind extends FormFieldKind> = Extract<
   FormField,

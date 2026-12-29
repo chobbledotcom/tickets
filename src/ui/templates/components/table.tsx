@@ -25,12 +25,9 @@ import {
   type TableDefinition,
 } from "#shared/tables/definition.ts";
 import type { TableLayoutSelection } from "#shared/tables/layout.ts";
-import {
-  neighbourAnchors,
-  ReorderArrows,
-} from "#templates/components/reorder.tsx";
-import { colClass } from "#templates/components/table-columns.ts";
-import { renderFilteredValue } from "#templates/components/table-filters.ts";
+import { neighbourAnchors, ReorderArrows } from "./reorder.tsx";
+import { colClass } from "./table-columns.ts";
+import { renderFilteredValue } from "./table-filters.ts";
 
 type TableRenderShell<TRow, TContext> = {
   /** Empty-state body rendered in a single `<td colspan>` when rows is

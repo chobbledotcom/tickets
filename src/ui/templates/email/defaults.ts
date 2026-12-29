@@ -5,8 +5,8 @@
  */
 
 import { t } from "#i18n";
-import type { EmailContent } from "#templates/email/shared.ts";
 import type { EmailTemplateType } from "#types";
+import type { EmailContent } from "./shared.ts";
 
 const tableHeaderRow = (): string =>
   `<tr style="border-bottom:1px solid #ddd"><th style="text-align:left;padding:8px">${t(

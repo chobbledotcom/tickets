@@ -1,6 +1,6 @@
 // effects: pure
 import { TransactionValidationError } from "#db/transaction-error.ts";
-import type { Refused } from "#shared/rest/record-contract.ts";
+import type { Refused } from "./record-contract.ts";
 
 export const transactionValidationMessageOrRethrow = (
   error: unknown,

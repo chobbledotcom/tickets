@@ -21,23 +21,20 @@ import {
 import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { okResult, type Result } from "#shared/result.ts";
 import type {
   CrudChildHandlers,
   ParentRowResponder,
   TextChildMutations,
-} from "#shared/rest/crud-api-types.ts";
+} from "./crud-api-types.ts";
 import {
   answerParsed,
   type EntityHandler,
   parseApiBody,
   withApiEntity,
-} from "#shared/rest/crud-parsers.ts";
-import type {
-  LoadAfterWriteCommand,
-  RecordSurface,
-} from "#shared/rest/record.ts";
-import { recordJsonPolicy } from "#shared/rest/record-api.ts";
-import { okResult, type Result } from "#shared/result.ts";
+} from "./crud-parsers.ts";
+import type { LoadAfterWriteCommand, RecordSurface } from "./record.ts";
+import { recordJsonPolicy } from "./record-api.ts";
 
 /** One declared child surface whose create and update bodies have schemas. */
 type SchemaChild = AdminApiChild & {

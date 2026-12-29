@@ -10,8 +10,8 @@ import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { mapSequential } from "#fp";
-import { refundTax, type TaxState } from "#shared/tax/transitions.ts";
-import type { TaxAssessment } from "#shared/tax/types.ts";
+import { refundTax, type TaxState } from "./transitions.ts";
+import type { TaxAssessment } from "./types.ts";
 
 export type StoredTaxAssessment = {
   bookingGroup: string;

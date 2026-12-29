@@ -6,25 +6,31 @@ import { dailyBookingSpan } from "#shared/dates.ts";
 import { mapDefinedBy } from "#shared/fp-records.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { itemAt } from "#shared/required-value.ts";
-import type { StockMeasureItem } from "#shared/stock/calculators.ts";
+import { utcToLocalInput } from "#shared/timezone.ts";
+import {
+  type DateString,
+  parseDateStringOrThrow,
+} from "#shared/validation/date-string.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import type { StockMeasureItem } from "./calculators.ts";
 import {
   effectiveStockStatus,
   freeStockQuantity,
   type StockHold,
-} from "#shared/stock/holds.ts";
+} from "./holds.ts";
 import {
   type BookingNeeds,
   kitPartsFor,
   type NeededItem,
   type NeededPool,
   requiredLinks,
-} from "#shared/stock/kit-counts.ts";
-import { STOCK_ALLOCATION_MACHINE } from "#shared/stock/machines.ts";
+} from "./kit-counts.ts";
+import { STOCK_ALLOCATION_MACHINE } from "./machines.ts";
 import {
   MAX_STOCK_QUANTITY,
   MAX_STOCK_SKU_LENGTH,
   PositiveWholeNumber,
-} from "#shared/stock/primitives.ts";
+} from "./primitives.ts";
 import {
   HandoverActionSchema,
   type HandoverTarget,
@@ -32,14 +38,8 @@ import {
   hasReturnDestinations,
   ReservationReviewKey,
   ReturnDestination,
-} from "#shared/stock/reservation-wire.ts";
-import { RevisionSchema } from "#shared/stock/revision.ts";
-import { utcToLocalInput } from "#shared/timezone.ts";
-import {
-  type DateString,
-  parseDateStringOrThrow,
-} from "#shared/validation/date-string.ts";
-import { PositiveIntSchema } from "#shared/validation/number.ts";
+} from "./reservation-wire.ts";
+import { RevisionSchema } from "./revision.ts";
 
 export const fixedDay = (date: string, timezone: string) =>
   parseDateStringOrThrow(

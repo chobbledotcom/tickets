@@ -17,16 +17,16 @@ import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { firstOf } from "#shared/required-value.ts";
-import { newPasswordPair } from "#templates/fields/new-password.ts";
-import { blankThenPicklistOptions } from "#templates/fields/picklist-options.ts";
-import { fieldsForm } from "#templates/fields/record-fields.ts";
+import { AdminLevelSchema } from "#types";
+import { newPasswordPair } from "./new-password.ts";
+import { blankThenPicklistOptions } from "./picklist-options.ts";
+import { fieldsForm } from "./record-fields.ts";
 import {
   getUsernameFieldBase,
   validateHttpsDomainUrl,
   validateUpdateTier,
   validateUsername,
-} from "#templates/fields/validators.ts";
-import { AdminLevelSchema } from "#types";
+} from "./validators.ts";
 
 /**
  * Login form field definitions (per-request builder)

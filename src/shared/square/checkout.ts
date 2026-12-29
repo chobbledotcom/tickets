@@ -19,15 +19,12 @@ import type { CheckoutIntent } from "#shared/payments.ts";
 import { normalizePhone } from "#shared/phone.ts";
 import { buildProviderLineItems } from "#shared/provider-line-items.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type {
-  CreatePaymentLinkInput,
-  GetSquareClient,
-} from "#shared/square/client.ts";
-import type { SquarePaymentLink } from "#shared/square/wire.ts";
 import {
   epochMsToIso,
   instantToEpochMs,
 } from "#shared/validation/timestamp.ts";
+import type { CreatePaymentLinkInput, GetSquareClient } from "./client.ts";
+import type { SquarePaymentLink } from "./wire.ts";
 
 type SquareLineItem = CreatePaymentLinkInput["order"]["lineItems"][number];
 

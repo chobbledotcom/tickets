@@ -6,13 +6,13 @@ import {
   type SessionGuard,
 } from "#features/auth.ts";
 import { getFlash } from "#shared/flash-context.ts";
+import type { AdminSession } from "#types";
 import type {
   AdminRecord,
   ListRowOf,
   RecordActor,
   RecordShape,
-} from "#shared/rest/record.ts";
-import type { AdminSession } from "#types";
+} from "./record.ts";
 
 type RenderList<Data, Extra extends unknown[] = []> = (
   data: Data,

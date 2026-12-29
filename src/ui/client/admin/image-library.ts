@@ -3,16 +3,16 @@
 /// <reference lib="dom.iterable" />
 
 import {
-  allowAdminModalLeave,
-  closeAdminModal,
-  openAdminModal,
-} from "#src/ui/client/admin/modal.ts";
-import {
   forEachMatch,
   requiredAttribute,
   requiredChild,
   textElement,
 } from "#src/ui/client/dom.ts";
+import {
+  allowAdminModalLeave,
+  closeAdminModal,
+  openAdminModal,
+} from "./modal.ts";
 
 const isPlainClick = (event: MouseEvent): boolean =>
   event.button === 0 &&

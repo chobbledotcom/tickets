@@ -8,10 +8,6 @@ import { errorMessage } from "#shared/error-message.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
 import type { SetupWebhookEndpoint } from "#shared/payments.ts";
-import {
-  STRIPE_CHECKOUT_EVENTS,
-  SUBSCRIPTION_WEBHOOK_EVENTS,
-} from "#shared/stripe/webhook-events.ts";
 import type { StripeClient } from "./client.ts";
 import { STRIPE_API_VERSION } from "./request.ts";
 import { sanitizeStripeError, stripeClientRuntime } from "./runtime.ts";
@@ -20,6 +16,10 @@ import type {
   StripeWebhookEndpoint,
   StripeWebhookEndpointList,
 } from "./schemas.ts";
+import {
+  STRIPE_CHECKOUT_EVENTS,
+  SUBSCRIPTION_WEBHOOK_EVENTS,
+} from "./webhook-events.ts";
 
 const nextPageCursor = (page: StripeWebhookEndpointList): string => {
   const lastEndpoint = page.data.at(-1);

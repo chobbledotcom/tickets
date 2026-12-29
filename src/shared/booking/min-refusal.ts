@@ -1,6 +1,6 @@
 // effects: pure
-import { bookingError } from "#booking/form.ts";
-import { quantityBelowMin } from "#booking/model.ts";
+import { bookingError } from "./form.ts";
+import { quantityBelowMin } from "./model.ts";
 
 /** The below-minimum error for one submitted quantity: the caller's message
  *  when the quantity refuses the stored minimum, else null. Each surface

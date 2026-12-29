@@ -27,7 +27,6 @@ import {
 } from "#db/select/expression.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
-import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import {
   clearAttributeLinksStatement,
   saveEntityAttributeOptionsTx,
@@ -49,6 +48,7 @@ import type {
   STOCK_TARGET_TABLES,
   StockTargetKind,
 } from "#shared/stock/targets.ts";
+import { stockSnapshotOn } from "./attribute-snapshot.ts";
 
 /** The stock tables that carry a revision and a status machine. */
 type StockTableName = (typeof STOCK_TARGET_TABLES)[StockTargetKind];

@@ -2,30 +2,6 @@
 /** Executable state-machine declaration for provider refund authority.
  * Missing cells in EXPECTED_MOVES are declared refusals verified by tests. */
 
-import type { Money } from "#payment/money.ts";
-import {
-  armRefundSend,
-  markRefundCompleted,
-  markRefundLocalRecorded,
-  markRefundObservationDue,
-  readyRefund,
-  rearmKeyedRefund,
-  returnRefundToReady,
-} from "#payment/refund-authority.ts";
-import {
-  markRefundOwnerChoiceNeeded,
-  markRefundProviderConflict,
-  mayReplaceRefundWithFreshEvidence,
-  type RefundOwnerChoice,
-  type RefundOwnerChoiceName,
-  resolveRefundOwnerChoice,
-} from "#payment/refund-authority-choice.ts";
-import type {
-  RefundAuthorityState,
-  RefundRequestGeneration,
-} from "#payment/refund-authority-state.ts";
-import type { RefundConflictDecision } from "#payment/refund-conflict-decision.ts";
-import { refundReplayUntil } from "#payment/refund-replay-window.ts";
 import {
   derivedNodeIds,
   type ExpectedMove,
@@ -37,6 +13,30 @@ import {
   machineRep,
   movesIn,
 } from "#shared/schema-atlas/machine-spec.ts";
+import type { Money } from "./money.ts";
+import {
+  armRefundSend,
+  markRefundCompleted,
+  markRefundLocalRecorded,
+  markRefundObservationDue,
+  readyRefund,
+  rearmKeyedRefund,
+  returnRefundToReady,
+} from "./refund-authority.ts";
+import {
+  markRefundOwnerChoiceNeeded,
+  markRefundProviderConflict,
+  mayReplaceRefundWithFreshEvidence,
+  type RefundOwnerChoice,
+  type RefundOwnerChoiceName,
+  resolveRefundOwnerChoice,
+} from "./refund-authority-choice.ts";
+import type {
+  RefundAuthorityState,
+  RefundRequestGeneration,
+} from "./refund-authority-state.ts";
+import type { RefundConflictDecision } from "./refund-conflict-decision.ts";
+import { refundReplayUntil } from "./refund-replay-window.ts";
 
 const NOW = 1_750_000_000_000;
 const NEXT = NOW + 60_000;

@@ -17,8 +17,8 @@ import {
   atlasMachineFrom,
   factsFromNode,
   type MachineLayouts,
-} from "#shared/schema-atlas/machine-spec.ts";
-import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
+} from "./machine-spec.ts";
+import type { AtlasMachine } from "./types.ts";
 
 /** Where each node sits on the map. The row's life runs from left to right,
  * with the lease in the middle. Both ways a row leaves on the right. */

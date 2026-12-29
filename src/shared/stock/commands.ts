@@ -3,13 +3,13 @@
  *  type and the one table of the reasons that a command writes nothing. */
 
 import type * as v from "valibot";
-import type { PlacementError } from "#shared/stock/hierarchy.ts";
-import type { STOCK_LOCATION_MACHINE } from "#shared/stock/machines.ts";
+import type { PlacementError } from "./hierarchy.ts";
+import type { STOCK_LOCATION_MACHINE } from "./machines.ts";
 import {
   SHARED_STOCK_FAILURE_STATUS,
   type StatusDeleteFailure,
   type StatusTransitionFailure,
-} from "#shared/stock/status-machine.ts";
+} from "./status-machine.ts";
 
 export type StockLocationTransition = v.InferOutput<
   typeof STOCK_LOCATION_MACHINE.TransitionSchema

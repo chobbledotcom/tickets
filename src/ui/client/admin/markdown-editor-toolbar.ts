@@ -21,13 +21,13 @@ import type { EditorView, NodeViewConstructor } from "prosemirror-view";
 import { range } from "#fp";
 import { stateCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { isAdminModalOpen } from "#src/ui/client/admin/modal.ts";
 import {
   createElement,
   labeledButton,
   setDomProps,
 } from "#src/ui/client/dom.ts";
 import { markdownMarks, markdownNodes } from "./markdown-editor-setup.ts";
+import { isAdminModalOpen } from "./modal.ts";
 
 /** True when `type` is active across the selection (or stored for an empty
  * selection, so a just-clicked Bold button lights up before typing). */

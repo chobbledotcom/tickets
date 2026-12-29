@@ -11,19 +11,13 @@
 import { map } from "#fp";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import {
-  type AdminSurfaceContext,
-  featureVisible,
-} from "#shared/admin-surface/definitions.ts";
-import type {
-  AdminDestinationId,
-  AdminRecordDestinationId,
-} from "#shared/admin-surface/ids.ts";
-import {
   SETTINGS_PAGES,
   type SettingsPageKey,
   settingsDestinationId,
 } from "#shared/settings/pages.ts";
 import type { AdminLevel } from "#types";
+import { type AdminSurfaceContext, featureVisible } from "./definitions.ts";
+import type { AdminDestinationId, AdminRecordDestinationId } from "./ids.ts";
 
 export type AdminNavEntry = {
   readonly children: readonly AdminNavEntry[];

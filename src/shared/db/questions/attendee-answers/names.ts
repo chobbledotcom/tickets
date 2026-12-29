@@ -6,10 +6,6 @@ import {
 } from "#db/fill-together.ts";
 import type { LineSlot } from "#db/question-types.ts";
 import {
-  type ComparedLineRow,
-  openBookedLineAnswers,
-} from "#db/questions/attendee-answers/at-booking.ts";
-import {
   type LineNames,
   lineSlotOfRow,
   namesWithMissing,
@@ -17,6 +13,7 @@ import {
 import { nameRows } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { fieldById, unique } from "#fp";
+import { type ComparedLineRow, openBookedLineAnswers } from "./at-booking.ts";
 
 const answerNames = (
   table: typeof tables.listings | typeof tables.groups,

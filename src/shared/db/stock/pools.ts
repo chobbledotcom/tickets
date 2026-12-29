@@ -13,22 +13,6 @@ import { orderedNameRows, recordsOf } from "#db/record-table.ts";
 import { or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { stockHeld } from "#db/stock/attribute-snapshot.ts";
-import {
-  itemAtLocation,
-  listingChoices,
-  listingChoicesQuery,
-  locatedItems,
-  type StockItemSummary,
-} from "#db/stock/item-choices.ts";
-import type { LinkOptionChoice } from "#db/stock/link-writes.ts";
-import {
-  poolListingsQuery,
-  poolSupplyQuery,
-  type StockPoolListingMember,
-  totalsByPool,
-} from "#db/stock/pool-listings.ts";
-import { keyedSave, writtenRowOn } from "#db/stock/revision-writes.ts";
 import { deleteFrom } from "#db/write.ts";
 import { okResult, type Result, refuse } from "#shared/result.ts";
 import type { StockPoolFieldsInput } from "#shared/stock/fields.ts";
@@ -39,6 +23,22 @@ import {
   type StockPoolRow,
 } from "#shared/stock/pools.ts";
 import { stockKeyText } from "#shared/stock/primitives.ts";
+import { stockHeld } from "./attribute-snapshot.ts";
+import {
+  itemAtLocation,
+  listingChoices,
+  listingChoicesQuery,
+  locatedItems,
+  type StockItemSummary,
+} from "./item-choices.ts";
+import type { LinkOptionChoice } from "./link-writes.ts";
+import {
+  poolListingsQuery,
+  poolSupplyQuery,
+  type StockPoolListingMember,
+  totalsByPool,
+} from "./pool-listings.ts";
+import { keyedSave, writtenRowOn } from "./revision-writes.ts";
 
 const table = tables.stock_pools;
 const rows = recordsOf(table);

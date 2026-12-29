@@ -8,7 +8,6 @@
  */
 
 import type { ResultSet } from "@libsql/client";
-import { ATTENDEE } from "#accounting/accounts.ts";
 import { type BatchExecutor, resultRows } from "#db/client.ts";
 import { projectPageRows } from "#db/fill-together.ts";
 import {
@@ -40,6 +39,7 @@ import {
   epochMsToIso,
   instantToEpochMs,
 } from "#shared/validation/timestamp.ts";
+import { ATTENDEE } from "./accounts.ts";
 
 /** The two account endpoints of a stored transfers row: the account the money
  * left (`source_*`) and the account it entered (`dest_*`). Shared with the

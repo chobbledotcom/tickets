@@ -7,7 +7,6 @@
  * than completed.
  */
 
-import type { ValidatedItem } from "#features/api/payment-processing/package-pricing.ts";
 import { sumByKey, sumOf } from "#fp";
 import {
   type PlaceholderRefund,
@@ -26,6 +25,7 @@ import {
 import { requireValue } from "#shared/required-value.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import type { ListingWithCount } from "#types";
+import type { ValidatedItem } from "./package-pricing.ts";
 
 /** Check if the amount charged matches the current listing price (including booking fee).
  * Pay-more amounts must sit between the expected minimum price and the max cap.

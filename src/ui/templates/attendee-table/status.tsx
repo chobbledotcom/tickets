@@ -8,10 +8,10 @@ import { t } from "#i18n";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
-import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { type DisplayAttendee, hasTicketQuantity } from "#types";
+import type { AttendeeTableOptions } from "./types.ts";
 
 /** A no-quantity row has no live customer ticket and cannot be checked in. */
 export const noQuantityIndicator = (): JSX.Element => (

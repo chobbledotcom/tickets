@@ -6,12 +6,9 @@
  * never disagree with the reading it claims to come from.
  */
 
-import type { PaymentConflict } from "#payment/conflict.ts";
-import { resolveRefund } from "#payment/refund.ts";
-import {
-  type ChargeMoney,
-  refundMoneyMatchesCapture,
-} from "#payment/resources.ts";
+import type { PaymentConflict } from "./conflict.ts";
+import { resolveRefund } from "./refund.ts";
+import { type ChargeMoney, refundMoneyMatchesCapture } from "./resources.ts";
 
 /** What a reading comes to once it is looked at. Only "conflict" is a
  *  problem for the owner. The rest are where the payment stands. */

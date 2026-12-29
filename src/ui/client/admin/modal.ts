@@ -18,23 +18,23 @@ import { type RecordCell, recordCell } from "#shared/fp-cells.ts";
 import { mapMapValues } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
+  cloneContent,
+  requiredChild,
+  setDomProps,
+} from "#src/ui/client/dom.ts";
+import {
   dimmingFor,
   EMPTY_SCREEN,
   type ModalScreen,
   type ScreenEvent,
   transitionScreen,
-} from "#src/ui/client/admin/modal-focus.ts";
+} from "./modal-focus.ts";
 import {
   centredPosition,
   type ModalSize,
   type Point,
-} from "#src/ui/client/admin/modal-position.ts";
-import type { ModalState } from "#src/ui/client/admin/modal-state.ts";
-import {
-  cloneContent,
-  requiredChild,
-  setDomProps,
-} from "#src/ui/client/dom.ts";
+} from "./modal-position.ts";
+import type { ModalState } from "./modal-state.ts";
 import "#src/ui/client/window-globals.ts";
 
 // The stylesheet uses the same query.

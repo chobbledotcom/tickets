@@ -7,12 +7,8 @@
  * it returned then.
  */
 
-import {
-  type SettingsData,
-  type StringSettingKey,
-  snap,
-} from "#db/settings/snapshot.ts";
 import { memoizeLast } from "#shared/remembered.ts";
+import { type SettingsData, type StringSettingKey, snap } from "./snapshot.ts";
 
 /** Copy `props` onto `target`, so that a getter stays a getter. */
 export const withProperties = <T extends object, P extends object>(

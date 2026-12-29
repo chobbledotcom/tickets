@@ -18,8 +18,8 @@ import {
   atlasMachineFrom,
   factsFromNode,
   type MachineLayouts,
-} from "#shared/schema-atlas/machine-spec.ts";
-import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
+} from "./machine-spec.ts";
+import type { AtlasMachine } from "./types.ts";
 
 /** Where each node sits on the map. Creation sits on the left, the two closed
  * answers on the right, and the state that still owes money below. */

@@ -1,11 +1,11 @@
 // effects: pure
 /** Minimal DER TLV codec for the RSA, X.509, and CMS shapes used here. */
 
-import { concatBytes } from "#crypto/utils.ts";
 import { range } from "#fp";
 import { unfold } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { safeIntegerAtLeast } from "#shared/validation/number.ts";
+import { concatBytes } from "./utils.ts";
 
 export interface DerValue {
   contents: Uint8Array;

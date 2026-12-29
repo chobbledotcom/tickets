@@ -8,13 +8,6 @@ import {
   type StoredTicketLine,
   type TicketPair,
 } from "#booking/ticket-moves.ts";
-import {
-  BOOKING_ROW,
-  type BookingRow,
-  IS_ATTENDEE_KIND,
-  refundedForBooking,
-  refundedRowOf,
-} from "#db/attendees/select.ts";
 import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
 import {
   and,
@@ -28,6 +21,13 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
 import { unique } from "#fp";
+import {
+  BOOKING_ROW,
+  type BookingRow,
+  IS_ATTENDEE_KIND,
+  refundedForBooking,
+  refundedRowOf,
+} from "./select.ts";
 
 /** Group rosters include zero lines. Ticket links add a quantity check. */
 export const customerBookings = () =>

@@ -4,7 +4,7 @@
  */
 
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { LabelledBlock } from "#templates/components/labelled-block.tsx";
+import { LabelledBlock } from "./labelled-block.tsx";
 
 /** A `<pre><code>…</code></pre>` block shared by guide examples. */
 export const CodeBlock = ({ code }: { code: string }): JSX.Element => (

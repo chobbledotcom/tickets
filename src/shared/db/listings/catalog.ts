@@ -10,8 +10,6 @@ import {
   readPart,
 } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
-import { listingReadsNeedPrimary } from "#db/listings/records.ts";
-import { LISTING_ORDER_SQL, LISTING_ROW } from "#db/listings/select.ts";
 import { readOneRow } from "#db/read.ts";
 import {
   and,
@@ -34,6 +32,8 @@ import {
   resolveListingDefaults,
 } from "#shared/listing-defaults.ts";
 import type { Listing } from "#types";
+import { listingReadsNeedPrimary } from "./records.ts";
+import { LISTING_ORDER_SQL, LISTING_ROW } from "./select.ts";
 
 /** The narrow listing shape used by listing and attribute pickers. */
 export type ListingOption = Pick<

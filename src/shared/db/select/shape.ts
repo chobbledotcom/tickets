@@ -4,13 +4,14 @@
  * steps of a query. `query.ts` holds the code that builds the statement.
  */
 
+import type { RowsStatement, SqlStatement } from "#db/sql.ts";
 import type {
   Condition,
   Counted,
   Expr,
   Operand,
   ValuesStatement,
-} from "#db/select/expression.ts";
+} from "./expression.ts";
 import type {
   DecodedRowOf,
   IsOptional,
@@ -20,8 +21,7 @@ import type {
   TableHandle,
   TableName,
   TargetOf,
-} from "#db/select/tables.ts";
-import type { RowsStatement, SqlStatement } from "#db/sql.ts";
+} from "./tables.ts";
 
 export type None = Readonly<Record<never, never>>;
 type Or<A extends boolean, B extends boolean> = A extends true ? true : B;

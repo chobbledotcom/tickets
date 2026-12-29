@@ -22,7 +22,6 @@ import {
 } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
-import { invalidAllocations } from "#db/stock/allocation-checks.ts";
 import type {
   SchemaAnomaly,
   SchemaAnomalyKey,
@@ -39,6 +38,7 @@ import {
 } from "#shared/stock/machines.ts";
 import { UNIT_QUANTITY, UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
+import { invalidAllocations } from "./allocation-checks.ts";
 
 type IdStatusRow = { readonly id: number; readonly status: string };
 type EdgeIdsRow = { readonly left: number; readonly right: number };

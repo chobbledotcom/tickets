@@ -6,8 +6,8 @@ import {
   type SquareRequestOptions,
   squareFetch,
   squareFetchAnswer,
-} from "#shared/square/transport.ts";
-import { type SquareMoney, squareAnswer } from "#shared/square/wire.ts";
+} from "./transport.ts";
+import { type SquareMoney, squareAnswer } from "./wire.ts";
 
 /** One line sent to Square's payment-link endpoint. */
 type SquareLineItem = {

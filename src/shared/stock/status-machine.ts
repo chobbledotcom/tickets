@@ -25,7 +25,7 @@ import {
   REVISION_FIELD,
   RevisionSchema,
   revisionIsStale,
-} from "#shared/stock/revision.ts";
+} from "./revision.ts";
 
 /** The stored column that decides which node a row sits on. */
 export type StatusState<Status extends string> = { readonly status: Status };

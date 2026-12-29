@@ -23,11 +23,6 @@ import {
   LINE_ANSWER_LEVELS,
   type QuestionWithAnswers,
 } from "#db/question-types.ts";
-import { changedAnswersPart } from "#db/questions/attendee-answers/at-booking.ts";
-import {
-  type OwnerKeyReader,
-  openOwnerAnswerRowsWith,
-} from "#db/questions/attendee-answers/owner-text.ts";
 import {
   asksEachLine,
   type StoredLineAnswer,
@@ -56,6 +51,8 @@ import {
 } from "#db/sql.ts";
 import { groupToMap, mapParallel } from "#fp";
 import { groupToNestedMap } from "#shared/nested-map.ts";
+import { changedAnswersPart } from "./at-booking.ts";
+import { type OwnerKeyReader, openOwnerAnswerRowsWith } from "./owner-text.ts";
 
 /** Group `(attendee_id, answer_id)` rows into an attendee → answer-ids map. */
 export const choiceAnswerMapFromRows = groupToMap(

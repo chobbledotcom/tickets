@@ -8,15 +8,15 @@
  * them is here, so every provider waits, counts, and gives up the same way.
  */
 
+import { type FetchResult, fetchText } from "#shared/fetch.ts";
+import { delay } from "#shared/now.ts";
+import { parseJsonWith } from "#shared/read-json.ts";
 import {
   connectionReasonOf,
   type ProviderConnectionReason,
   type ProviderErrorDetail,
   transportError,
-} from "#payment/transport-error.ts";
-import { type FetchResult, fetchText } from "#shared/fetch.ts";
-import { delay } from "#shared/now.ts";
-import { parseJsonWith } from "#shared/read-json.ts";
+} from "./transport-error.ts";
 
 /** How long one provider HTTP call can wait before it gives up. A refund
  * send is armed before its POST, so a stuck call must become a timeout the

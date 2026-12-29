@@ -12,14 +12,6 @@ import {
   lineGroupId,
   standaloneLineListingIds,
 } from "#booking/signed-metadata.ts";
-import {
-  anyPackageBundleMismatch,
-  expectedItemPrice,
-  hasStaleStandaloneChildFromFacts,
-  orderEdgeDriftedFromFacts,
-  type ValidatedItem,
-} from "#features/api/payment-processing/package-pricing.ts";
-import { validationFailure } from "#features/api/payment-processing/refunds.ts";
 import type { PaidOrderSnapshot } from "#features/api/payment-processing/snapshot/types.ts";
 import type {
   ListingValidation,
@@ -36,6 +28,14 @@ import {
 import { hasNamedBookingPath } from "#shared/package-privacy.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import type { ListingWithCount } from "#types";
+import {
+  anyPackageBundleMismatch,
+  expectedItemPrice,
+  hasStaleStandaloneChildFromFacts,
+  orderEdgeDriftedFromFacts,
+  type ValidatedItem,
+} from "./package-pricing.ts";
+import { validationFailure } from "./refunds.ts";
 
 /** Judge one already-loaded line against the current listing: gone, closed,
  * below a minimum the owner raised after checkout started, or good to

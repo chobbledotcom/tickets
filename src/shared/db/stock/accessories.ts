@@ -24,23 +24,6 @@ import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sql } from "#db/sql.ts";
-import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
-import { kitIds } from "#db/stock/kit-reads.ts";
-import {
-  commitLinkWrite,
-  hasLinksFor,
-  itemSummaryQuery,
-  type LocationPathRow,
-  multiUnitLinkCheck,
-  neededUnits,
-  pairLinkOps,
-  requireAttachPair,
-  type StockChoiceItem,
-  type StockMemberSummary,
-  stockMemberResolver,
-} from "#db/stock/link-writes.ts";
-import { onHandQuantity } from "#db/stock/on-hand.ts";
-import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { insertInto } from "#db/write.ts";
 import { byId } from "#fp";
 import {
@@ -57,6 +40,23 @@ import {
 } from "#shared/stock/kit-rollup.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import { activeHoldsQuery } from "./hold-reads.ts";
+import { kitIds } from "./kit-reads.ts";
+import {
+  commitLinkWrite,
+  hasLinksFor,
+  itemSummaryQuery,
+  type LocationPathRow,
+  multiUnitLinkCheck,
+  neededUnits,
+  pairLinkOps,
+  requireAttachPair,
+  type StockChoiceItem,
+  type StockMemberSummary,
+  stockMemberResolver,
+} from "./link-writes.ts";
+import { onHandQuantity } from "./on-hand.ts";
+import { firstRowOn } from "./revision-writes.ts";
 
 const linksTable = tables.stock_item_accessories;
 const itemsTable = tables.stock_items;

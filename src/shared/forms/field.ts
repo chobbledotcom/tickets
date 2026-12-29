@@ -1,8 +1,8 @@
 // effects: pure
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
-import type { CappedText } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { firstOf } from "#shared/required-value.ts";
+import type { CappedText } from "./text-cap.ts";
 
 /** One value offered by a select or checkbox group. */
 export interface FieldOption<TValue extends string = string> {

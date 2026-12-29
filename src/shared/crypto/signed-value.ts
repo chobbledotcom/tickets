@@ -7,9 +7,9 @@
  * caller supplies only what differs: its window and how it builds the message.
  */
 
-import { hmacHash } from "#crypto/hashing.ts";
-import { base64ToBase64Url, constantTimeEqual } from "#crypto/utils.ts";
 import { nowSeconds } from "#shared/now.ts";
+import { hmacHash } from "./hashing.ts";
+import { base64ToBase64Url, constantTimeEqual } from "./utils.ts";
 
 export const verifySignedValue = async (
   timeField: string,

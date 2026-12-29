@@ -1,17 +1,5 @@
 // effects: pure
-import type { ChildChoices } from "#booking/child-choices.ts";
-import { formatAtomicError } from "#booking/form.ts";
-import {
-  childCanBeBooked,
-  childDateOk,
-  childPassesAllChecks,
-  childSupportsDays,
-  parentResolvedDuration,
-  type TicketListing,
-} from "#booking/model.ts";
-import { nodesDeepestFirst } from "#booking/node-order.ts";
-import type { OrderSpan } from "#booking/order-span.ts";
-import type { BookingNode, BookingTree } from "#booking/tree.ts";
+
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import type { Holiday } from "#features/holidays/db.ts";
 import { compact, requiredMapValue, sumOf, uniqueBy } from "#fp";
@@ -19,6 +7,19 @@ import { t } from "#i18n";
 import { mapMapValues } from "#shared/fp-records.ts";
 import type { StandInName } from "#shared/package-privacy.ts";
 import { validatePrice } from "#shared/validation/money.ts";
+import type { ChildChoices } from "./child-choices.ts";
+import { formatAtomicError } from "./form.ts";
+import {
+  childCanBeBooked,
+  childDateOk,
+  childPassesAllChecks,
+  childSupportsDays,
+  parentResolvedDuration,
+  type TicketListing,
+} from "./model.ts";
+import { nodesDeepestFirst } from "./node-order.ts";
+import type { OrderSpan } from "./order-span.ts";
+import type { BookingNode, BookingTree } from "./tree.ts";
 
 /**
  * The **unified fold** walks {@link BookingTree} to turn a submitted form into

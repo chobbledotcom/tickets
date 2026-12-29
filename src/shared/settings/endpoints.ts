@@ -18,7 +18,7 @@ import {
   settingsDestinationMap,
   settingsPagePath,
   settingsSlugPath,
-} from "#shared/settings/pages.ts";
+} from "./pages.ts";
 
 type SettingsEndpointSpec = {
   /** Set only where the page uses an id that the slug cannot give. */

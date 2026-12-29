@@ -7,9 +7,6 @@ import {
 } from "#db/processed-payments.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
-import { sessionSuccess } from "#features/api/payment-processing/create.ts";
-import type { ValidatedItem } from "#features/api/payment-processing/package-pricing.ts";
-import { decideUnexpectedCreate } from "#features/api/payment-processing/recovery-decision.ts";
 import type {
   PaymentResult,
   ValidatedSession,
@@ -18,6 +15,9 @@ import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 import { committedEntries } from "./committed-entries.ts";
+import { sessionSuccess } from "./create.ts";
+import type { ValidatedItem } from "./package-pricing.ts";
+import { decideUnexpectedCreate } from "./recovery-decision.ts";
 
 type UnexpectedCreateRecovery = {
   error: unknown;

@@ -9,10 +9,8 @@ import { camelCaseKeys } from "#shared/column-names.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { reachableFrom } from "#shared/graph.ts";
 import { okResult, type Result } from "#shared/result.ts";
-import {
-  STOCK_ITEM_MACHINE,
-  type StockItemStatus,
-} from "#shared/stock/machines.ts";
+import { parseSignedInt } from "#shared/validation/number.ts";
+import { STOCK_ITEM_MACHINE, type StockItemStatus } from "./machines.ts";
 import {
   AttachLinkQuantitySchema,
   PositiveWholeNumber,
@@ -21,9 +19,8 @@ import {
   readOptionalQuantityField,
   StockLinkQuantitySchema,
   type TrackingMode,
-} from "#shared/stock/primitives.ts";
-import type { StatusState } from "#shared/stock/status-machine.ts";
-import { parseSignedInt } from "#shared/validation/number.ts";
+} from "./primitives.ts";
+import type { StatusState } from "./status-machine.ts";
 
 /** One stored edge in the kit graph, as its two item ids. */
 export type KitEdge = {

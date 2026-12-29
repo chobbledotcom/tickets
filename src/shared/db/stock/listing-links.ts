@@ -4,8 +4,8 @@ import { from } from "#db/select/query.ts";
 import type { Node, Query, Selection } from "#db/select/shape.ts";
 import { type TableHandle, tables } from "#db/select/tables.ts";
 import type { RowsStatement, SqlStatement } from "#db/sql.ts";
-import { commitLinkWrite, requireAttachPair } from "#db/stock/link-writes.ts";
 import type { LinkResult } from "#shared/stock/catalogue-impact.ts";
+import { commitLinkWrite, requireAttachPair } from "./link-writes.ts";
 
 type Names = { readonly itemName: string; readonly targetName: string };
 type LinkTable = "stock_item_listings" | "stock_pool_listings";
