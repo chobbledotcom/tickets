@@ -7,7 +7,12 @@ import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { ADMIN_API } from "#features/auth.ts";
 import { paramFault } from "#shared/param-faults.ts";
-import { dateField, textField } from "#shared/rest/api-body-fields.ts";
+import {
+  apiBodyPair,
+  dateField,
+  textField,
+  UPDATE_SLUG_FIELD,
+} from "#shared/rest/api-body-fields.ts";
 import {
   answerParsed,
   optionalDateString,
@@ -161,10 +166,71 @@ it("parseApiBody passes a schema that has no object entries", () => {
   });
 });
 
-it("dateField names a missing date", () => {
-  const schema = v.object({ start_date: dateField("start_date").create });
-  expect(parseApiBody(schema, {})).toEqual({
+it("dateField names a missing date and rejects invalid calendar dates", () => {
+  const pair = apiBodyPair({ start_date: dateField("start_date") });
+  expect(parseApiBody(pair.create, {})).toEqual({
     error: "start_date is required",
+    ok: false,
+  });
+  expect(parseApiBody(pair.create, { start_date: "   " })).toEqual({
+    error: "start_date is required",
+    ok: false,
+  });
+  expect(parseApiBody(pair.create, { start_date: 42 })).toEqual({
+    error: "start_date has an invalid value",
+    ok: false,
+  });
+  expect(parseApiBody(pair.create, { start_date: "2027-02-30" })).toEqual({
+    error: "start_date has an invalid value",
+    ok: false,
+  });
+  expect(parseApiBody(pair.create, { start_date: " 2027-06-01 " })).toEqual({
+    ok: true,
+    value: { start_date: "2027-06-01" },
+  });
+  expect(parseApiBody(pair.update, {})).toEqual({ ok: true, value: {} });
+  expect(parseApiBody(pair.update, { start_date: "" })).toEqual({
+    error: "start_date has an invalid value",
+    ok: false,
+  });
+  expect(parseApiBody(pair.update, { start_date: "2027-02-30" })).toEqual({
+    error: "start_date has an invalid value",
+    ok: false,
+  });
+  expect(parseApiBody(pair.update, { start_date: " 2027-06-01 " })).toEqual({
+    ok: true,
+    value: { start_date: "2027-06-01" },
+  });
+});
+
+it("textField cleans and rejects blank values on create and checks type on update", () => {
+  const defaultPair = apiBodyPair({ name: textField("name") });
+  expect(parseApiBody(defaultPair.create, { name: "  " })).toEqual({
+    error: "name is required",
+    ok: false,
+  });
+  expect(parseApiBody(defaultPair.update, { name: "  " })).toEqual({
+    ok: true,
+    value: { name: "  " },
+  });
+  expect(parseApiBody(defaultPair.update, { name: 42 })).toEqual({
+    error: "name must be a string",
+    ok: false,
+  });
+  expect(parseApiBody(defaultPair.update, { name: " New " })).toEqual({
+    ok: true,
+    value: { name: " New " },
+  });
+});
+
+it("UPDATE_SLUG_FIELD normalizes and validates slugs", () => {
+  const updateOnly = apiBodyPair({}, { updateOnly: UPDATE_SLUG_FIELD });
+  expect(parseApiBody(updateOnly.update, { slug: " Drama Club " })).toEqual({
+    ok: true,
+    value: { slug: "drama-club" },
+  });
+  expect(parseApiBody(updateOnly.update, { slug: "" })).toEqual({
+    error: "Slug is required",
     ok: false,
   });
 });

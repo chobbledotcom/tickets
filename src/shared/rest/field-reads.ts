@@ -26,7 +26,6 @@ import {
   type BodyReadName,
   FIELD_KINDS,
   type FormReadName,
-  textClean,
 } from "./field-kinds.ts";
 import {
   apiClosedFields,
@@ -41,6 +40,7 @@ import {
   type FieldsStored,
 } from "./field-specs.ts";
 import { apiRefusal, fieldValueSchema } from "./field-values.ts";
+import { textClean } from "./kind-schemas.ts";
 
 /** Read the value one JSON write stores. A create reads the supplied value.
  *  An update without a supplied value keeps the stored one. */

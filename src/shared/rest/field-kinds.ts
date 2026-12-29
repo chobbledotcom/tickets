@@ -19,7 +19,6 @@ import {
 } from "#db/question-types.ts";
 import {
   type RecurringIntervalChoice,
-  RecurringIntervalChoiceSchema,
   RecurringIntervalSchema,
 } from "#features/subscriptions/plan.ts";
 import type { ValueForm } from "#shared/admin-api-example/field-docs.ts";
@@ -29,7 +28,6 @@ import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { bindFirst, constant } from "#shared/fp-bind.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { firstOf } from "#shared/required-value.ts";
-import { commaParts } from "#shared/split.ts";
 import {
   IsoDateSchema,
   isUtcInstantOfRealDay,
@@ -41,7 +39,6 @@ import { isWebAddress } from "#shared/validation/web-address.ts";
 import {
   type DayPrices,
   dayPricesRecord,
-  isContactField,
   type ListingFields,
   type ListingType,
   ListingTypeSchema,
@@ -49,50 +46,30 @@ import {
 } from "#types";
 import {
   dateField,
-  optionalTextField,
+  type FieldMessage,
   picklistField,
   sameViews,
-  switchField,
   textField,
-  trimText,
 } from "./api-body-fields.ts";
 import {
   declaredDefault,
   type FieldKind,
   type FieldSpec,
 } from "./field-specs.ts";
-
-/** The `fields` column: a comma-separated list of valid contact-field names,
- * so a typo ("fax") is a field error rather than a silently-dropped entry.
- * The parse matches the booking form's own read of the same string. */
-const ContactFieldsSchema = v.pipe(
-  v.string(),
-  v.transform(commaParts),
-  v.array(v.custom<string>(isContactField)),
-  v.transform((parts) => parts.join(",")),
-);
-
-const contactFieldsSchema = (
-  message = "must be a known contact field",
-): v.GenericSchema<string> => v.message(ContactFieldsSchema, message);
-
-/** The same rule for an update, where the caller can leave the column alone. */
-export const optionalFieldsSchema = v.optional(contactFieldsSchema());
-
-const UTC_INSTANT_MESSAGE = "must be a UTC instant of a real calendar day";
-
-/** No value, or a value of the base rule that passes the check. */
-const noneOr = <Value>(
-  base: v.GenericSchema<Value>,
-  check: (value: Value) => boolean,
-  message: string | undefined,
-): v.GenericSchema<Value | null> =>
-  v.nullable(v.pipe(base, v.check(check, message)));
-
-/** The clean one text field takes. Markdown keeps the indentation of its
- *  first line, because four spaces start a code block. */
-export const textClean = (field: FieldSpec): ((text: string) => string) =>
-  "markdown" in field && field.markdown === true ? markdownSource : trimText;
+import {
+  contactFieldsSchema,
+  countBounds,
+  datetimeValue,
+  datetimeViews,
+  type FieldOf,
+  noneOr,
+  optionalCountRange,
+  RECURRING_INTERVAL_CHOICES,
+  textClean,
+  UTC_INSTANT_MESSAGE,
+  utcInstantRefusal,
+  wholeCount,
+} from "./kind-schemas.ts";
 
 /** The reads that take a value from a JSON body. */
 export type BodyReadName = "checked" | "date" | "requiredText";
@@ -132,7 +109,7 @@ type KindSpec = {
   readonly stored: unknown;
   readonly transferSkip: (value: unknown) => boolean;
   readonly value: (
-    message: string | undefined,
+    message: FieldMessage | undefined,
     field: FieldSpec,
   ) => v.GenericSchema;
   readonly view: (field: FieldSpec, kind: KindSpec) => unknown;
@@ -143,22 +120,10 @@ const stores = <Value>(): Value | undefined => undefined;
 
 const noValue = constant(undefined);
 
-type FieldOf<Kind extends FieldKind> = Extract<
-  FieldSpec,
-  { readonly kind: Kind }
->;
-
-const countBounds = (field: FieldSpec) => {
-  const { min = 0, max } = field as FieldOf<"count" | "optionalCount">;
-  return { max, min };
-};
-
 /** The value that the field keeps. */
 const keptAsIs = (kept: unknown): unknown => kept;
 
-/** Both views of a field that the API reads as an optional value. The field's
- *  own refusal names it, so a bad value answers the same message the server's
- *  field read answers. */
+/** Both views of a field that the API reads as an optional value. */
 const optionalViews = (field: FieldSpec, kind: KindSpec) =>
   sameViews(v.optional(kind.value(kind.refusal(columnName(field.key)), field)));
 
@@ -184,15 +149,6 @@ const choiceValues = (field: FieldSpec): [string, ...string[]] =>
     (field as FieldOf<"select">).choices.map(({ value }) => value),
     `The select field ${field.key} declares no choices`,
   );
-
-/** The form, API and field guide use the same count limits. */
-export const optionalCountRange = (field: FieldSpec) => {
-  const { min, max } = countBounds(field);
-  return { max: max ?? Number.MAX_SAFE_INTEGER, min };
-};
-
-/** The refusal of a time that is not a UTC instant of a real day. */
-const utcInstantRefusal = (key: string) => `${key} ${UTC_INSTANT_MESSAGE}`;
 
 const TIME: ValueForm = { form: "time" };
 
@@ -231,11 +187,6 @@ const ABSENT_OR_VALUE = {
   nullValue: constant(null),
 } as const;
 
-const wholeCount = (min: number, max: number | undefined, message?: string) => {
-  const count = integerAtLeast(min, message);
-  return max === undefined ? count : v.pipe(count, v.maxValue(max, message));
-};
-
 /** A whole number that a field can leave out. `range` gives the smallest
  *  and the largest number that the docs name. */
 const optionalWholeNumber = (
@@ -251,11 +202,17 @@ const optionalWholeNumber = (
     stored: stores<number | null>(),
   }) as const;
 
-/** A text with no rule of its own, shown as text on the docs page. */
+/** A text with no rule of its own, cleaning Markdown indentation when declared. */
 const ANY_TEXT = {
   docs: () => TEXT,
   stored: stores<string>(),
-  value: (message: string | undefined) => v.string(message),
+  value: (
+    message: FieldMessage | undefined,
+    field: FieldSpec,
+  ): v.GenericSchema<string> =>
+    "markdown" in field && field.markdown === true
+      ? v.pipe(v.string(message), v.transform(markdownSource))
+      : v.string(message),
 } as const;
 
 /** A text that can be absent. */
@@ -320,14 +277,8 @@ export const FIELD_KINDS = {
     refusal: utcInstantRefusal,
     stored: stores<string>(),
     // An undated listing stores "".
-    value: (message = UTC_INSTANT_MESSAGE) =>
-      v.pipe(
-        v.string(message),
-        v.check(
-          (value) => value === "" || isUtcInstantOfRealDay(value),
-          message,
-        ),
-      ),
+    value: datetimeValue,
+    view: datetimeViews,
   },
   dayPrices: {
     ...PLAIN_VALUE,
@@ -375,8 +326,10 @@ export const FIELD_KINDS = {
     docs: () => ({ form: "or_null", of: TIME }),
     formRead: "optionalLocalTime",
     refusal: utcInstantRefusal,
-    value: (message = UTC_INSTANT_MESSAGE) =>
-      noneOr(v.string(message), isUtcInstantOfRealDay, message),
+    value: (message) => {
+      const refusal = message ?? UTC_INSTANT_MESSAGE;
+      return noneOr(v.string(refusal), isUtcInstantOfRealDay, refusal);
+    },
   },
   optionalUrl: {
     ...ABSENT_OR_VALUE,
@@ -421,7 +374,8 @@ export const FIELD_KINDS = {
       of: { form: "one_of", names: RecurringIntervalSchema.options },
     }),
     stored: stores<RecurringIntervalChoice>(),
-    value: (message) => v.union(RecurringIntervalChoiceSchema.options, message),
+    value: (message): v.GenericSchema<RecurringIntervalChoice> =>
+      v.picklist(RECURRING_INTERVAL_CHOICES, message),
   },
   sealedText: REQUIRED_TEXT,
   select: {
@@ -436,15 +390,15 @@ export const FIELD_KINDS = {
     docs: () => ({ form: "switch" }),
     formRead: "switch",
     newRow: (field) => declaredDefault(field) === true,
+    refusal: (key) => `${key} must be a boolean`,
     stored: stores<boolean>(),
     value: (message) => v.boolean(message),
-    view: atApiKey(switchField),
   },
   text: {
     ...EMPTIED_BY_NULL,
     ...ANY_TEXT,
     createValue: constant(""),
-    view: atApiKey(optionalTextField),
+    refusal: (key) => `${key} must be a string`,
   },
   weekdays: {
     ...PLAIN_VALUE,

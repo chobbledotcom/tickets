@@ -310,7 +310,7 @@ describe("field reads", () => {
       listingCreate({ date: "2026-06-01T10:00" }),
       listingCreate({ closes_at: "" }),
     ]).toEqual([
-      { error: "hidden has an invalid value", ok: false },
+      { error: "hidden must be a boolean", ok: false },
       { error: "max_attendees has an invalid value", ok: false },
       {
         error: "date must be a UTC instant of a real calendar day",
