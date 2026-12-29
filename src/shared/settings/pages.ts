@@ -4,23 +4,70 @@
  * One table gives each page its slug, route destination id, and menu label.
  */
 
+type SettingsPageSpec = {
+  readonly labelKey: string;
+  readonly slug: string;
+  readonly summaryKey: string;
+};
+
 /* jscpd:ignore-start -- static data, not code */
 export const SETTINGS_PAGES = {
-  account: { labelKey: "nav.sub.account", slug: "account" },
-  advanced: { labelKey: "nav.sub.advanced", slug: "advanced" },
-  appearance: { labelKey: "nav.sub.appearance", slug: "appearance" },
-  domains: { labelKey: "nav.sub.domains", slug: "domains" },
-  emails: { labelKey: "nav.sub.emails", slug: "emails" },
-  embeds: { labelKey: "nav.sub.embeds", slug: "embeds" },
-  features: { labelKey: "nav.sub.features", slug: "features" },
-  payment: { labelKey: "nav.sub.payment", slug: "payment" },
+  account: {
+    labelKey: "nav.sub.account",
+    slug: "account",
+    summaryKey: "settings.summary.account",
+  },
+  advanced: {
+    labelKey: "nav.sub.advanced",
+    slug: "advanced",
+    summaryKey: "settings.summary.advanced",
+  },
+  appearance: {
+    labelKey: "nav.sub.appearance",
+    slug: "appearance",
+    summaryKey: "settings.summary.appearance",
+  },
+  domains: {
+    labelKey: "nav.sub.domains",
+    slug: "domains",
+    summaryKey: "settings.summary.domains",
+  },
+  emails: {
+    labelKey: "nav.sub.emails",
+    slug: "emails",
+    summaryKey: "settings.summary.emails",
+  },
+  embeds: {
+    labelKey: "nav.sub.embeds",
+    slug: "embeds",
+    summaryKey: "settings.summary.embeds",
+  },
+  features: {
+    labelKey: "nav.sub.features",
+    slug: "features",
+    summaryKey: "settings.summary.features",
+  },
+  payment: {
+    labelKey: "nav.sub.payment",
+    slug: "payment",
+    summaryKey: "settings.summary.payment",
+  },
   promoteChobbleTickets: {
     labelKey: "nav.sub.promote",
     slug: "promote-chobble-tickets",
+    summaryKey: "settings.summary.promote",
   },
-  terms: { labelKey: "nav.sub.terms", slug: "terms" },
-  warehouse: { labelKey: "nav.warehouse", slug: "warehouse" },
-} as const;
+  terms: {
+    labelKey: "nav.sub.terms",
+    slug: "terms",
+    summaryKey: "settings.summary.terms",
+  },
+  warehouse: {
+    labelKey: "nav.warehouse",
+    slug: "warehouse",
+    summaryKey: "settings.summary.warehouse",
+  },
+} as const satisfies Record<string, SettingsPageSpec>;
 /* jscpd:ignore-end */
 
 export type SettingsPageKey = keyof typeof SETTINGS_PAGES;
