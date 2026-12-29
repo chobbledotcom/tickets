@@ -1,5 +1,6 @@
 // effects: pure
 import * as v from "valibot";
+import { isValidEmail } from "#shared/validation/email.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 
 export const EMAIL_PROVIDER_LABELS = {
@@ -17,3 +18,9 @@ export const EmailProviderSchema = v.picklist(
 );
 
 export const isEmailProvider = guardFor(EmailProviderSchema);
+
+/** A disconnect discards the sender. A blank sender uses the business email. */
+export const acceptsSender = (
+  provider: string | null,
+  address: string,
+): boolean => !provider || !address.trim() || isValidEmail(address);
