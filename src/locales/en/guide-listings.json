@@ -27,6 +27,8 @@
   "guide.q.add_file_attachment": "How do I add a file to a listing?",
   "guide.q.listing_qr_code": "Where can I find the listing QR code?",
   "guide.a.listing_qr_code": "<p>On the listing's page, click the <strong>QR code</strong> link next to the public address. It opens a picture of the QR code that links to your listing page. Save it or print it for posters and flyers.</p>",
+  "guide.q.duplicate_group": "How do I copy a group?",
+  "guide.a.duplicate_group": "<p>Open the group. Under <strong>Actions</strong>, choose <strong>Duplicate Group</strong>. Give the group a new name.</p><p>In <strong>Find in listing names</strong>, type text that all the names share. In <strong>Replace with</strong>, type the new text. Spaces count, even at the start or end. Check each name in <strong>Preview</strong>. If any name is blank or already in use, the site copies nothing.</p><p>To move the dates and closing times, enter a <strong>Reference date</strong> and a <strong>Target date</strong>. Use four digits for each year. All dates move by the same number of days.</p>",
   "guide.q.duplicate_listing": "How do I copy a listing?",
   "guide.a.duplicate_listing": "<p>Open the listing and click <strong>Duplicate</strong>. This makes a new listing with the same people limit, price, fields, group, and other settings, so you change only what you need. The name is left blank for you to fill in. The image, attachment, and assigned questions are not copied.</p>",
   "guide.q.deactivate_listing": "How do I switch a listing off?",
