@@ -33,7 +33,6 @@ import {
   DELIVERY_ADMIN_LEVELS,
   DOOR_ADMIN_LEVELS,
   isStaffRole,
-  SITE_ADMIN_LEVELS,
 } from "#types";
 
 /** Session with wrapped data key for private key derivation, and user role. */
@@ -87,11 +86,6 @@ export const CONTENT_FORM: AuthPolicy<"form"> = {
 export const CONTENT_MULTIPART: AuthPolicy<"multipart"> = {
   body: "multipart",
   roles: CONTENT_ADMIN_LEVELS,
-};
-/** Public-site content form gate: owner + editor only. */
-export const SITE_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: SITE_ADMIN_LEVELS,
 };
 /** Delivery run-sheet form gate: staff + agent, not editor. */
 export const DELIVERY_FORM: AuthPolicy<"form"> = {
@@ -182,9 +176,6 @@ const requireRolesOr =
 /** Require a content-editing session (staff or editor). */
 export const requireContentOr = requireRolesOr(CONTENT_ADMIN_LEVELS);
 
-/** Require a site-editing session (owner or editor). */
-export const requireSiteOr = requireRolesOr(SITE_ADMIN_LEVELS);
-
 /** Require a delivery-run-sheet session (staff or agent). */
 export const requireDeliveryOr = requireRolesOr(DELIVERY_ADMIN_LEVELS);
 
@@ -271,9 +262,6 @@ export const contentResponsePage: ResponsePageFactory =
 
 /** Content-editing GET page (staff or editor). */
 export const contentPage = authPage(requireContentOr);
-
-/** Site-editing GET page (owner or editor). */
-export const sitePage = authPage(requireSiteOr);
 
 /** Delivery-run-sheet GET page (staff or agent). */
 export const deliveryPage = authPage(requireDeliveryOr);
