@@ -1,8 +1,8 @@
 // effects: pure
 import * as v from "valibot";
-import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
-import { serializeWire } from "#shared/stock/wire.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
+import { PositiveWholeNumber } from "./primitives.ts";
+import { serializeWire } from "./wire.ts";
 
 export const IMPACT_CODE = "impact_confirmation_required";
 

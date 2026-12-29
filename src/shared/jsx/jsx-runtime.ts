@@ -4,7 +4,7 @@
  * No React required - just compiles JSX to string concatenation
  */
 
-import { escapeHtml } from "#jsx/escape-html.ts";
+import { escapeHtml } from "./escape-html.ts";
 
 /**
  * Wrapper for HTML that must not be escaped.

@@ -2,15 +2,15 @@
 import * as v from "valibot";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { textField } from "#shared/rest/api-body-fields.ts";
-import { StockHoldOutcomeSchema } from "#shared/stock/holds.ts";
+import { IsoDateSchema, isIsoDate } from "#shared/validation/date-string.ts";
+import { positiveIntegerSchema } from "#shared/validation/number.ts";
+import { StockHoldOutcomeSchema } from "./holds.ts";
 import {
   IdempotencyKeySchema,
   MAX_STOCK_QUANTITY,
   PositiveWholeNumber,
-} from "#shared/stock/primitives.ts";
-import { RevisionSchema } from "#shared/stock/revision.ts";
-import { IsoDateSchema, isIsoDate } from "#shared/validation/date-string.ts";
-import { positiveIntegerSchema } from "#shared/validation/number.ts";
+} from "./primitives.ts";
+import { RevisionSchema } from "./revision.ts";
 
 /** The first free day must still fit in YYYY-MM-DD. */
 export const LAST_HOLD_DAY = "9999-12-30";

@@ -7,14 +7,11 @@ import {
 } from "#db/attendees/select.ts";
 import { queryAllPrimary } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import {
-  type CreatedEntry,
-  pairEntriesByListing,
-} from "#features/api/payment-processing/create.ts";
-import type { ValidatedItem } from "#features/api/payment-processing/package-pricing.ts";
 import type { ValidatedSession } from "#features/api/webhook-types.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { pickContactInfo } from "#shared/contact-info.ts";
+import { type CreatedEntry, pairEntriesByListing } from "./create.ts";
+import type { ValidatedItem } from "./package-pricing.ts";
 
 type CommittedBookingRow = {
   created: string;

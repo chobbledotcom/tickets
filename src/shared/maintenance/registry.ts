@@ -13,18 +13,18 @@ import {
   SUMUP_RECOVERY_BATCH,
   SUMUP_RECOVERY_INTERVAL_MS,
 } from "#shared/limits.ts";
-import {
-  defineMaintenanceTasks,
-  type MaintenanceTaskCheck,
-  type MaintenanceTaskContext,
-  type MaintenanceTaskDeclaration,
-} from "#shared/maintenance/definition.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
 import {
   SQUARE_LINK_EXPIRY_BATCH,
   SQUARE_LINK_EXPIRY_INTERVAL_MS,
 } from "#shared/square/limits.ts";
+import {
+  defineMaintenanceTasks,
+  type MaintenanceTaskCheck,
+  type MaintenanceTaskContext,
+  type MaintenanceTaskDeclaration,
+} from "./definition.ts";
 
 const FAILURE_RETRY_MS = 5 * 60 * 1000;
 

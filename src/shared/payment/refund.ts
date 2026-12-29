@@ -1,12 +1,12 @@
 // effects: pure
-import type { Money } from "#payment/money.ts";
+import type { Money } from "./money.ts";
 import {
   type ChargeMoney,
   type RefundObservation,
   type RefundResolution,
   refundMoneyMatchesCapture,
   refundMoneyReturned,
-} from "#payment/resources.ts";
+} from "./resources.ts";
 
 const observedRefund = (
   refunds: RefundObservation[],

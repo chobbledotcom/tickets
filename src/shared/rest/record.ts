@@ -15,8 +15,9 @@ import { refusingTheWriteOn } from "#db/transaction.ts";
 import { compact } from "#fp";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
-import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
-import { withPreparedPlan } from "#shared/rest/record-command.ts";
+import { okResult } from "#shared/result.ts";
+import { fieldsTooLongErrorOrNull } from "./field-caps.ts";
+import { withPreparedPlan } from "./record-command.ts";
 import {
   type AdminRecord,
   type AnswersOf,
@@ -40,17 +41,16 @@ import {
   type UpdateCommand,
   type WritePlan,
   type WriteVerdict,
-} from "#shared/rest/record-contract.ts";
-import { resolveRecordReads } from "#shared/rest/record-reads.ts";
+} from "./record-contract.ts";
+import { resolveRecordReads } from "./record-reads.ts";
 import {
   type JoinWrite,
   refusingCheckTx,
   writeEntity,
-} from "#shared/rest/write-entity.ts";
-import { catchValidationRefusal } from "#shared/rest/write-error.ts";
-import { okResult } from "#shared/result.ts";
+} from "./write-entity.ts";
+import { catchValidationRefusal } from "./write-error.ts";
 
-export * from "#shared/rest/record-contract.ts";
+export * from "./record-contract.ts";
 
 export const nameActivity = (
   activityName: string,

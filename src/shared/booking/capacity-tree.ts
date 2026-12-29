@@ -1,11 +1,12 @@
 // effects: pure
-import { type TicketListing, ticketsThatFitInPool } from "#booking/model.ts";
+
+import { requiredMapValue, sumByKey } from "#fp";
+import { type TicketListing, ticketsThatFitInPool } from "./model.ts";
 import {
   type BookingNode,
   type BookingTree,
   nodeFixedQuantity,
-} from "#booking/tree.ts";
-import { requiredMapValue, sumByKey } from "#fp";
+} from "./tree.ts";
 
 /**
  * Computes package limits from the booking tree.

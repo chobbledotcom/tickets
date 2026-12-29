@@ -2,12 +2,12 @@
 /** The slot locates the control. The database id identifies the row in it. */
 import * as v from "valibot";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { NullableUtcInstantSchema } from "#db/attendees/booking-slot.ts";
 import { sameOn } from "#fp";
 import {
   NonNegativeIntSchema,
   PositiveIntSchema,
 } from "#shared/validation/number.ts";
+import { NullableUtcInstantSchema } from "./booking-slot.ts";
 
 /** The AUTOINCREMENT id survives a date change but never a delete and re-add. */
 export type StoredBooking = ListingAttendeeRow & { readonly id: number };

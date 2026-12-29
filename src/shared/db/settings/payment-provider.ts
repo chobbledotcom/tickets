@@ -13,17 +13,6 @@ import * as v from "valibot";
 
 import { encrypt } from "#crypto/encryption.ts";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
-import { boolUpdate } from "#db/settings/accessors.ts";
-import {
-  deleteRaw,
-  encryptedUpdate,
-  plaintextUpdate,
-  publishStoredSetting,
-  syncStoredSetting,
-  writeRawBatch,
-} from "#db/settings/raw-writes.ts";
-import { setSnapshotField } from "#db/settings/snapshot.ts";
-import { STORED_VERSION } from "#db/settings/version.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import {
   PAYMENT_PROVIDER_IDS,
@@ -36,6 +25,17 @@ import {
   PaymentProviderSettingSchema,
   type PaymentProviderType,
 } from "#types";
+import { boolUpdate } from "./accessors.ts";
+import {
+  deleteRaw,
+  encryptedUpdate,
+  plaintextUpdate,
+  publishStoredSetting,
+  syncStoredSetting,
+  writeRawBatch,
+} from "./raw-writes.ts";
+import { setSnapshotField } from "./snapshot.ts";
+import { STORED_VERSION } from "./version.ts";
 
 /** Store the new-sales choice and the provider for existing payments together. */
 const setPaymentProviderSnapshot = (active: PaymentProviderSetting): void => {

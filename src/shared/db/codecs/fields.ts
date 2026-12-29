@@ -6,17 +6,6 @@
 import * as v from "valibot";
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
-import {
-  asItself,
-  blankAsItself,
-  type Codec,
-  json,
-  nullable,
-  type Typed,
-  tidied,
-  typed,
-  yesNo,
-} from "#db/codecs/kinds.ts";
 import type {
   QuestionAnswerLevel,
   QuestionDisplayType,
@@ -36,6 +25,17 @@ import {
   type ListingFields,
   type ListingType,
 } from "#types";
+import {
+  asItself,
+  blankAsItself,
+  type Codec,
+  json,
+  nullable,
+  type Typed,
+  tidied,
+  typed,
+  yesNo,
+} from "./kinds.ts";
 
 /** Text sealed under the env key. */
 export const sealed: Codec<EnvKeyEncrypted, string> = {

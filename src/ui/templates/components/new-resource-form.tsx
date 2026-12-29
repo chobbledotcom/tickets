@@ -1,8 +1,8 @@
 // effects: pure
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import type { IconName } from "#templates/components/actions.tsx";
-import { AdminSaveForm } from "#templates/components/admin-form.tsx";
-import { HeadedContent } from "#templates/components/prose-heading.tsx";
+import type { IconName } from "./actions.tsx";
+import { AdminSaveForm } from "./admin-form.tsx";
+import { HeadedContent } from "./prose-heading.tsx";
 
 export const NewResourceForm = ({
   action,

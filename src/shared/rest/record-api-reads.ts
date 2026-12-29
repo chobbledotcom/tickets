@@ -13,13 +13,10 @@ import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn } from "#features/router.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type {
-  HydratedRows,
-  RecordHydration,
-} from "#shared/rest/crud-api-types.ts";
-import type { GetAllCommand } from "#shared/rest/record.ts";
-import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { AdminSession } from "#types";
+import type { HydratedRows, RecordHydration } from "./crud-api-types.ts";
+import type { GetAllCommand } from "./record.ts";
+import { apiFailureResponse } from "./record-failure.ts";
 
 type ReadSetup<Row extends { id: number }, Extra> = {
   readonly allPart?: (() => PagePart<Row[]>) | undefined;

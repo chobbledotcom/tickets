@@ -10,16 +10,6 @@ import type { Node, Selection } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
-import { reservationReads } from "#db/stock/booking-availability.ts";
-import { liveHoldRows } from "#db/stock/hold-reads.ts";
-import { warehouseReads } from "#db/stock/holds.ts";
-import { type CustodyItem, unitWrites } from "#db/stock/movement-writes.ts";
-import {
-  activeStockOrders,
-  canCheckOut,
-  claimState,
-} from "#db/stock/reservations.ts";
-import { writtenRowOn } from "#db/stock/revision-writes.ts";
 import { insertInto, update, type Write } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 import { nowIso } from "#shared/now.ts";
@@ -43,6 +33,12 @@ import {
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
+import { reservationReads } from "./booking-availability.ts";
+import { liveHoldRows } from "./hold-reads.ts";
+import { warehouseReads } from "./holds.ts";
+import { type CustodyItem, unitWrites } from "./movement-writes.ts";
+import { activeStockOrders, canCheckOut, claimState } from "./reservations.ts";
+import { writtenRowOn } from "./revision-writes.ts";
 
 type Slot = ReservationLine & { window: StockWindow };
 type Target = { id: number; revision: number; quantity: number };

@@ -22,12 +22,6 @@ import {
   validateMediaEmbed,
 } from "#shared/media-embed.ts";
 import {
-  createPickerToolbarItem,
-  insertBlockAtom,
-  type PickerToolbarItem,
-} from "#src/ui/client/admin/markdown-editor-toolbar.ts";
-import { closeAdminModal, openAdminModal } from "#src/ui/client/admin/modal.ts";
-import {
   cloneContent,
   createElement,
   onEnterKey,
@@ -36,6 +30,12 @@ import {
 } from "#src/ui/client/dom.ts";
 import { templateById } from "./image-picker-template.ts";
 import { markdownNodes } from "./markdown-editor-setup.ts";
+import {
+  createPickerToolbarItem,
+  insertBlockAtom,
+  type PickerToolbarItem,
+} from "./markdown-editor-toolbar.ts";
+import { closeAdminModal, openAdminModal } from "./modal.ts";
 
 const pickerCount = makeCounter(1);
 

@@ -3,7 +3,6 @@
 import { attendeeBatchStatement } from "#db/attendees/select.ts";
 import { customerBookings } from "#db/attendees/ticket-lines.ts";
 import { pageRows } from "#db/fill-together.ts";
-import { groupListingIdsQuery } from "#db/groups/table.ts";
 import { groupListingsPart, groupPackagePriceRows } from "#db/groups.ts";
 import { groupDayPricesPart } from "#db/listing-prices.ts";
 import { listingChoicesPart } from "#db/listings/catalog.ts";
@@ -37,6 +36,7 @@ import {
   type LinkableItem,
   type ListingWithCount,
 } from "#types";
+import { groupListingIdsQuery } from "./table.ts";
 
 export const groupPriceParts = (id: number, prices = pageRows) => ({
   dayPrices: groupDayPricesPart(id),

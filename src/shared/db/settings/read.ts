@@ -7,16 +7,6 @@
  * so they carry no database or clock effect.
  */
 
-import { getCacheState, getRawCached } from "#db/settings/cache-state.ts";
-import { keyModeOf } from "#db/settings/constants.ts";
-import {
-  isSet,
-  parsed,
-  snapGetters,
-  withProperties,
-} from "#db/settings/namespace.ts";
-import { type SettingsData, snap } from "#db/settings/snapshot.ts";
-import { parseTaxPolicy } from "#db/settings/tax-codec.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { type CamelWord, fieldName } from "#shared/column-names.ts";
 import { parseListingDefaults } from "#shared/listing-defaults.ts";
@@ -42,6 +32,11 @@ import {
   isPaymentProvider,
   type PaymentProviderType,
 } from "#types";
+import { getCacheState, getRawCached } from "./cache-state.ts";
+import { keyModeOf } from "./constants.ts";
+import { isSet, parsed, snapGetters, withProperties } from "./namespace.ts";
+import { type SettingsData, snap } from "./snapshot.ts";
+import { parseTaxPolicy } from "./tax-codec.ts";
 
 /** Template type:format -> config key. */
 type TemplateKeyMap = `${EmailTemplateType}:${EmailTemplateFormat}`;

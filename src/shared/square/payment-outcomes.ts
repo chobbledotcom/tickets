@@ -11,13 +11,10 @@ import {
 import { loggedRefundFailure } from "#payment/refund-failure-log.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
 import { ErrorCode } from "#shared/logger.ts";
-import type { SquareClient } from "#shared/square/client.ts";
-import {
-  readSquareById,
-  squareRefundFailure,
-} from "#shared/square/outcomes.ts";
-import type { SquarePayment, SquareRefund } from "#shared/square/wire.ts";
 import { guardFor } from "#shared/validation/guard.ts";
+import type { SquareClient } from "./client.ts";
+import { readSquareById, squareRefundFailure } from "./outcomes.ts";
+import type { SquarePayment, SquareRefund } from "./wire.ts";
 
 /** The two client methods payment reads and refunds need. */
 export type SquarePaymentClient = Pick<SquareClient, "payments" | "refunds">;

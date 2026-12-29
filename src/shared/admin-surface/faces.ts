@@ -7,19 +7,13 @@
  */
 
 import type { GuideSectionId } from "#features/guide/anchors.ts";
-import type {
-  AdminAreaId,
-  AdminDestinationId,
-} from "#shared/admin-surface/ids.ts";
-import {
-  type AdminNavEntry,
-  navPathOrNull,
-} from "#shared/admin-surface/sections.ts";
 import {
   adminDestination,
   adminDestinationAtOrNull,
   adminPattern,
 } from "#shared/admin-surface.ts";
+import type { AdminAreaId, AdminDestinationId } from "./ids.ts";
+import { type AdminNavEntry, navPathOrNull } from "./sections.ts";
 
 /**
  * What the admin nav marks for a page. A plain route string means the page IS

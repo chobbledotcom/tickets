@@ -11,12 +11,12 @@ import type {
 } from "#shared/forms/field.ts";
 import type { FormField, FormFieldKind } from "#shared/rest/field-specs.ts";
 import { MAX_RATING } from "#shared/validation/rating.ts";
+import { type ListingType, MAX_DURATION_DAYS } from "#types";
 import {
   validateDate,
   validateDatetime,
   wholeNumberCheck,
-} from "#templates/fields/validators.ts";
-import { type ListingType, MAX_DURATION_DAYS } from "#types";
+} from "./validators.ts";
 
 /** Interpolation parameters passed to `t(...)` when building boxes. */
 export type CopyParams = Record<string, unknown>;

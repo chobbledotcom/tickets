@@ -3,26 +3,20 @@ import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
 import type { FetchResult } from "#shared/fetch.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
-import {
-  createSquarePaymentLink,
-  type PaymentLinkResult,
-} from "#shared/square/checkout.ts";
+import { createSquarePaymentLink, type PaymentLinkResult } from "./checkout.ts";
 import {
   getSquareClient,
   resetSquareClient,
   type SquareClient,
-} from "#shared/square/client.ts";
+} from "./client.ts";
 import {
   type SquareConnectionTestResult,
   testSquareConnection,
-} from "#shared/square/connection.ts";
-import { endSquareLink } from "#shared/square/link-end.ts";
-import { readSquareOrder } from "#shared/square/order.ts";
-import {
-  readSquarePayment,
-  refundSquareCharge,
-} from "#shared/square/payment-outcomes.ts";
-import type { SquareOrder, SquarePayment } from "#shared/square/wire.ts";
+} from "./connection.ts";
+import { endSquareLink } from "./link-end.ts";
+import { readSquareOrder } from "./order.ts";
+import { readSquarePayment, refundSquareCharge } from "./payment-outcomes.ts";
+import type { SquareOrder, SquarePayment } from "./wire.ts";
 
 type SquareApi = {
   endLink(linkId: string): Promise<FetchResult>;

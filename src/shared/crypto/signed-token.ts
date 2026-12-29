@@ -7,16 +7,16 @@
  * can never collide across token types. Payloads are base64url-encoded JSON.
  */
 
-import { hmacHash } from "#crypto/hashing.ts";
+import { nowSeconds } from "#shared/now.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
+import { splitPrefixedPair } from "#shared/split.ts";
+import { hmacHash } from "./hashing.ts";
 import {
   base64ToBase64Url,
   constantTimeEqual,
   fromBase64Url,
   toBase64Url,
-} from "#crypto/utils.ts";
-import { nowSeconds } from "#shared/now.ts";
-import { parseJsonOrNull } from "#shared/read-json.ts";
-import { splitPrefixedPair } from "#shared/split.ts";
+} from "./utils.ts";
 
 /** Encode a JSON-serializable payload as a base64url string. */
 export const encodeTokenPayload = (payload: unknown): string =>

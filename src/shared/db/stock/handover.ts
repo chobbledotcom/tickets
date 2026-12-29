@@ -2,14 +2,14 @@ import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { capacitySnapshotOn } from "#db/stock/query.ts";
-import { planClaims, recordChange } from "#db/stock/reservation-command.ts";
 import { byId, requiredMapValue, sumQuantityBy, uniqueBy } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import type { HandoverCommand } from "#shared/stock/booking-availability.ts";
 import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import type { HandoverTarget } from "#shared/stock/reservation-wire.ts";
 import { destinationLoads } from "#shared/stock/scanner.ts";
+import { capacitySnapshotOn } from "./query.ts";
+import { planClaims, recordChange } from "./reservation-command.ts";
 
 const destination = ({ target }: { target: HandoverTarget }) =>
   requireValue(target.destination, "A return needs a destination");

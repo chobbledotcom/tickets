@@ -11,7 +11,7 @@ import {
 } from "#db/row-write.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { refusingTheWriteOn } from "#db/transaction.ts";
-import type { CheckTxHook } from "#shared/rest/crud-api-types.ts";
+import type { CheckTxHook } from "./crud-api-types.ts";
 
 /** One join-table write that must commit atomically with the row it belongs to,
  *  given the open transaction, row id, and narrow pre-update state. */

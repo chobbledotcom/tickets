@@ -15,16 +15,6 @@ import type {
   OwnerKeyEncrypted,
   WrappedKey,
 } from "#crypto/sealed.ts";
-import { fieldCodecs, sealed } from "#db/codecs/fields.ts";
-import {
-  blankAsItself,
-  type Codec,
-  type ColumnCodec,
-  json,
-  nullable,
-  typed,
-  yesNo,
-} from "#db/codecs/kinds.ts";
 import type { DeclaredRow, TableName } from "#db/select/tables.ts";
 import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
 import type { AttributeScope } from "#features/attributes/target.ts";
@@ -60,6 +50,16 @@ import { TaxAssessmentSchema } from "#shared/tax/types.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import type { NonEmptyString } from "#shared/validation/string.ts";
 import type { SitePageItemType } from "#types";
+import { fieldCodecs, sealed } from "./fields.ts";
+import {
+  blankAsItself,
+  type Codec,
+  type ColumnCodec,
+  json,
+  nullable,
+  typed,
+  yesNo,
+} from "./kinds.ts";
 
 /** Text that an admin typed, sealed under the owner key. Only an admin
  *  request can read it. The sealing helpers read the settings, which read

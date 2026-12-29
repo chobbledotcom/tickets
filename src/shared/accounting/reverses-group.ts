@@ -11,7 +11,6 @@
  * settings after each page, so a stopped run resumes rather than re-walking.
  */
 
-import { refundEventGroup } from "#accounting/mappers.ts";
 import { executeBatch, queryAllPrimary, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList, sqlRows } from "#db/sql.ts";
@@ -20,6 +19,7 @@ import { collectPages } from "#fp";
 import { followAsync } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
+import { refundEventGroup } from "./mappers.ts";
 
 /** One (refund group → booking group) attribution. */
 type ReversesPair = readonly [refundGroup: string, bookingGroup: string];

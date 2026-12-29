@@ -2,12 +2,20 @@
  * set of accounts. A per-listing report and a whole-ledger report read the
  * same definition, so the two cannot disagree. */
 
-import { REVENUE, WRITEOFF_TYPE } from "#accounting/accounts.ts";
-import { KIND } from "#accounting/kinds.ts";
+import {
+  amongConstants,
+  type Counted,
+  type Expr,
+  equal,
+  literal,
+  not,
+} from "#db/select/expression.ts";
+import { REVENUE, WRITEOFF_TYPE } from "./accounts.ts";
+import { KIND } from "./kinds.ts";
 import {
   MANUAL_LISTING_COST,
   MANUAL_LISTING_INCOME,
-} from "#accounting/manual-entries.ts";
+} from "./manual-entries.ts";
 import {
   type AccountId,
   type Accounts,
@@ -22,15 +30,7 @@ import {
   oneAccount,
   type Role,
   some,
-} from "#accounting/projection-sql.ts";
-import {
-  amongConstants,
-  type Counted,
-  type Expr,
-  equal,
-  literal,
-  not,
-} from "#db/select/expression.ts";
+} from "./projection-sql.ts";
 
 /** Rows of these kinds with one of the accounts on `role`. `writeoff` names
  * the side of the row that holds the write-off account. */

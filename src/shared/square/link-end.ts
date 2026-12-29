@@ -15,8 +15,8 @@ import * as v from "valibot";
 import type { SquareLinkEndEventId } from "#payment/square-link-end-machine-spec.ts";
 import type { FetchResult } from "#shared/fetch.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
-import type { SquareClient } from "#shared/square/client.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
+import type { SquareClient } from "./client.ts";
 
 /** The one Square client method ending a payment link asks for, named through
  * the real client type so the field stays a read. */

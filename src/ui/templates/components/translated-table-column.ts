@@ -4,7 +4,7 @@ import { formatCurrency } from "#shared/currency.ts";
 import { datetimeDayLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
-import type { ColumnKind } from "#templates/components/table-columns.ts";
+import type { ColumnKind } from "./table-columns.ts";
 
 /** Read one translated table heading in the active request. */
 export const translatedTableHeader =

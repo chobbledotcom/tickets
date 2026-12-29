@@ -9,15 +9,15 @@ import {
   PAYMENT_PROVIDER_IDS,
   PAYMENT_PROVIDERS,
 } from "#shared/payment-providers.ts";
-import { definition } from "#shared/settings/definition.ts";
+import { definition } from "./definition.ts";
 import {
   emailTemplateSettingsFields,
   runSheetTemplateSettingsFields,
-} from "#shared/settings/fields.ts";
+} from "./fields.ts";
 import {
   type CustomLayoutSettingsFormConfig,
   strictChoice,
-} from "#shared/settings/form-schema.ts";
+} from "./form-schema.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 export const CUSTOM_LAYOUT_FORM_DEFINITIONS = [

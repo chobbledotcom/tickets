@@ -6,14 +6,14 @@
  * record can omit the name cap.
  */
 
-import { NAME_FIELD } from "#shared/rest/field-caps.ts";
+import { NAME_FIELD } from "./field-caps.ts";
 import {
   buildRecord,
   type RecordDefiner,
   type RecordShape,
   type RecordSpecInput,
   recordFieldsOrNull,
-} from "#shared/rest/record.ts";
+} from "./record.ts";
 
 /** A record whose row and input both carry its display name. */
 type NamedShape = RecordShape & {

@@ -1,8 +1,8 @@
 // effects: pure
 import * as v from "valibot";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { guardFor } from "#shared/validation/guard.ts";
-import { parseOrNull } from "#shared/validation/parse.ts";
+import { guardFor } from "./guard.ts";
+import { parseOrNull } from "./parse.ts";
 
 /**
  * Shared string value types.

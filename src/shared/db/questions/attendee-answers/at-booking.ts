@@ -23,19 +23,6 @@ import {
   type QuestionAnswerLevel,
   TICKET_ANSWER_LEVELS,
 } from "#db/question-types.ts";
-import {
-  type OwnerKeyReader,
-  openOwnerAnswerRowsWith,
-  type ownerAnswerText,
-} from "#db/questions/attendee-answers/owner-text.ts";
-import {
-  type AttendeeAnswerSet,
-  bindPreparedSaveToAttendee,
-  bookedAnswerSaveStatements,
-  type PreparedAnswerSave,
-  prepareAttendeeAnswerSave,
-  saveAttendeeAnswersTx,
-} from "#db/questions/attendee-answers/save.ts";
 import { lineSlotOfRow } from "#db/questions/line-answers.ts";
 import {
   hasIdsToRead,
@@ -54,6 +41,19 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { idSet } from "#shared/fp-records.ts";
+import {
+  type OwnerKeyReader,
+  openOwnerAnswerRowsWith,
+  type ownerAnswerText,
+} from "./owner-text.ts";
+import {
+  type AttendeeAnswerSet,
+  bindPreparedSaveToAttendee,
+  bookedAnswerSaveStatements,
+  type PreparedAnswerSave,
+  prepareAttendeeAnswerSave,
+  saveAttendeeAnswersTx,
+} from "./save.ts";
 
 /** Save the booking's questions and the answers on its lines. `attendee` is
  * a known attendee id or the token subquery of the booking batch. */

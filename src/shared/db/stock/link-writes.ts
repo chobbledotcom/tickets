@@ -6,8 +6,6 @@ import { and, type Expr, equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Joins, Node, Query, Selection, Spec } from "#db/select/shape.ts";
 import { type TableHandle, tables } from "#db/select/tables.ts";
-import { checkImpactOn } from "#db/stock/catalogue-impact.ts";
-import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { deleteFrom, update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
@@ -21,6 +19,8 @@ import {
 } from "#shared/stock/primitives.ts";
 import type { StatusState } from "#shared/stock/status-machine.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
+import { checkImpactOn } from "./catalogue-impact.ts";
+import { firstRowOn } from "./revision-writes.ts";
 
 export const hasLinksFor =
   (links: (id: number) => Query<unknown, never>) =>

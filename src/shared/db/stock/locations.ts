@@ -14,27 +14,6 @@ import { readBatch } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import {
-  stockSnapshotOn,
-  stockSnapshotsPart,
-} from "#db/stock/attribute-snapshot.ts";
-import {
-  capacityItemReads,
-  LOCATION_CAPACITY_COLUMNS,
-  locationCapacityDataPart,
-} from "#db/stock/query.ts";
-import {
-  clearStockRecordLinks,
-  deleteStoredRow,
-  type KeyedWrite,
-  keyedSave,
-  newScanTokenColumns,
-  type RevisionChecked,
-  readCheckedRowOn,
-  revisionWrites,
-  saveStockAttributesOn,
-  statusCommand,
-} from "#db/stock/revision-writes.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 import { andThen, okResult, type Result } from "#shared/result.ts";
@@ -64,6 +43,24 @@ import {
   type StockLocationKind,
   StockLocationKindSchema,
 } from "#shared/stock/primitives.ts";
+import { stockSnapshotOn, stockSnapshotsPart } from "./attribute-snapshot.ts";
+import {
+  capacityItemReads,
+  LOCATION_CAPACITY_COLUMNS,
+  locationCapacityDataPart,
+} from "./query.ts";
+import {
+  clearStockRecordLinks,
+  deleteStoredRow,
+  type KeyedWrite,
+  keyedSave,
+  newScanTokenColumns,
+  type RevisionChecked,
+  readCheckedRowOn,
+  revisionWrites,
+  saveStockAttributesOn,
+  statusCommand,
+} from "./revision-writes.ts";
 
 const table = tables.stock_locations;
 

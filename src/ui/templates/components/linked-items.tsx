@@ -4,9 +4,9 @@
 import { partition, sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
-import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import type { LinkableItem, NamedRecord } from "#types";
+import { AdminFieldset } from "./admin-fieldset.tsx";
+import { CheckboxLabel } from "./aggregate-sections.tsx";
 
 export type LinkedItemOption = {
   /** The refusal that blocks this item from joining, or null/absent when it

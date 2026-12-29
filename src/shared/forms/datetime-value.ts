@@ -3,8 +3,8 @@
  *  merger sees it exercised from one isolate. */
 
 import type { FormParams } from "#shared/form-data.ts";
-import { datetimePartNames } from "#shared/forms/datetime-parts.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
+import { datetimePartNames } from "./datetime-parts.ts";
 
 /** Read one datetime field's submitted date and time parts.
  *

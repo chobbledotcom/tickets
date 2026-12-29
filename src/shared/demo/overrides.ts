@@ -4,7 +4,8 @@
  * that swap submitted values for samples when demo mode is on.
  */
 
-import { isDemoMode } from "#shared/demo/mode.ts";
+import type { FormParams } from "#shared/form-data.ts";
+import { isDemoMode } from "./mode.ts";
 import {
   DEMO_ADDRESSES,
   DEMO_EMAILS,
@@ -22,8 +23,7 @@ import {
   DEMO_TERMS,
   DEMO_WEBSITE_TITLES,
   randomChoice,
-} from "#shared/demo/samples.ts";
-import type { FormParams } from "#shared/form-data.ts";
+} from "./samples.ts";
 
 /** Maps form field names to arrays of possible demo values */
 export type DemoFieldMap = Record<string, readonly string[]>;

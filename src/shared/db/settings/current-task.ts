@@ -12,15 +12,12 @@ import {
 } from "#db/client.ts";
 import { equal, equalIf } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  plaintextUpdate,
-  publishStoredSetting,
-} from "#db/settings/raw-writes.ts";
-import { STORED_VERSION } from "#db/settings/version.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { t } from "#i18n";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { plaintextUpdate, publishStoredSetting } from "./raw-writes.ts";
+import { STORED_VERSION } from "./version.ts";
 
 /* jscpd:ignore-start -- simple error result literal coincidence */
 const staleTask = (): { error: string; ok: false } => ({

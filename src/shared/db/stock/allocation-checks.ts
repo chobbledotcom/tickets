@@ -16,11 +16,11 @@ import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { lostQuantity, outQuantity } from "#db/stock/on-hand.ts";
-import { allocationOwners, peakQuantity } from "#db/stock/reservations.ts";
 import { ACTIVE_ALLOCATION_STATUSES } from "#shared/stock/machines.ts";
 import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import { lostQuantity, outQuantity } from "./on-hand.ts";
+import { allocationOwners, peakQuantity } from "./reservations.ts";
 
 type Allocation = Node<"stock_allocations">;
 

@@ -10,14 +10,14 @@ import { from } from "#db/select/query.ts";
 import type { CountRow, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { BookingStock } from "#db/stock/booking-stock.ts";
-import { liveHoldRows } from "#db/stock/hold-reads.ts";
-import { allocationOwners, reserved } from "#db/stock/reservations.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
+import type { BookingStock } from "./booking-stock.ts";
+import { liveHoldRows } from "./hold-reads.ts";
+import { allocationOwners, reserved } from "./reservations.ts";
 
 const ORDER_LIMIT = 25;
 

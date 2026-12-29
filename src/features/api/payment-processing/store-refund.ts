@@ -20,23 +20,6 @@ import {
   prepareSessionFailure,
 } from "#db/processed-payments.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import {
-  type AttendeeBaseFields,
-  attendeeBaseFields,
-  bookingSlot,
-  type HonourResult,
-  sessionSuccess,
-} from "#features/api/payment-processing/create.ts";
-import { businessTime } from "#features/api/payment-processing/metadata.ts";
-import type { ValidatedItem } from "#features/api/payment-processing/package-pricing.ts";
-import {
-  finishPlaceholderRefund,
-  storedPlaceholderOutcome,
-} from "#features/api/payment-processing/placeholder-resume.ts";
-import {
-  prepareSessionRefundAuthority,
-  refundAndFail,
-} from "#features/api/payment-processing/refunds.ts";
 import type {
   PaymentFailureResult,
   PaymentResult,
@@ -58,6 +41,20 @@ import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
+import {
+  type AttendeeBaseFields,
+  attendeeBaseFields,
+  bookingSlot,
+  type HonourResult,
+  sessionSuccess,
+} from "./create.ts";
+import { businessTime } from "./metadata.ts";
+import type { ValidatedItem } from "./package-pricing.ts";
+import {
+  finishPlaceholderRefund,
+  storedPlaceholderOutcome,
+} from "./placeholder-resume.ts";
+import { prepareSessionRefundAuthority, refundAndFail } from "./refunds.ts";
 
 /** User-facing message when the outstanding balance changed mid-payment. */
 const BALANCE_CHANGED_MESSAGE =

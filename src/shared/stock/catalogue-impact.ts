@@ -13,14 +13,14 @@ import type { CamelCasedDeep } from "#shared/column-names.ts";
 import { collectItemsWith } from "#shared/fp-cells.ts";
 import type { Result } from "#shared/result.ts";
 import { sha256Hex } from "#shared/sha256.ts";
-import type { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
+import type { ImpactConflictSchema } from "./impact-wire.ts";
 import {
   bookingCoverageFor,
   type Claim,
   type NeededItem,
   type NeededPool,
-} from "#shared/stock/kit-counts.ts";
-import { stockOptionLabel } from "#shared/stock/targets.ts";
+} from "./kit-counts.ts";
+import { stockOptionLabel } from "./targets.ts";
 
 export type CatalogueEdit = {
   readonly table:

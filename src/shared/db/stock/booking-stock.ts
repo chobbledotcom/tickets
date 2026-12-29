@@ -8,15 +8,6 @@ import { primaryBatchPart, readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { availabilityReads } from "#db/stock/booking-availability.ts";
-import { liveHoldRows } from "#db/stock/hold-reads.ts";
-import { bookingCoverageReads } from "#db/stock/kit-reads.ts";
-import type { LocationPathRow } from "#db/stock/link-writes.ts";
-import { reviewedChoices } from "#db/stock/reservation-command.ts";
-import {
-  bookingReservations,
-  competingClaimsFor,
-} from "#db/stock/reservations.ts";
 import { groupToMap, mapNotNullish, requiredMapValue, unique } from "#fp";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
@@ -48,6 +39,12 @@ import {
 import { ActiveAllocationStatusSchema } from "#shared/stock/machines.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import { availabilityReads } from "./booking-availability.ts";
+import { liveHoldRows } from "./hold-reads.ts";
+import { bookingCoverageReads } from "./kit-reads.ts";
+import type { LocationPathRow } from "./link-writes.ts";
+import { reviewedChoices } from "./reservation-command.ts";
+import { bookingReservations, competingClaimsFor } from "./reservations.ts";
 
 type Order = Pick<
   AttendeeCoreBundle,

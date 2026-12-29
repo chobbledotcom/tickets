@@ -7,10 +7,10 @@
  * SumUp has no idempotency key, so a second call pays twice.
  */
 
-import type { PaymentConflict } from "#payment/conflict.ts";
-import { type ObservationOutcome, refundOutcomeOf } from "#payment/diagnose.ts";
-import type { ProviderRead } from "#payment/provider-read.ts";
-import type { ChargeMoney } from "#payment/resources.ts";
+import type { PaymentConflict } from "./conflict.ts";
+import { type ObservationOutcome, refundOutcomeOf } from "./diagnose.ts";
+import type { ProviderRead } from "./provider-read.ts";
+import type { ChargeMoney } from "./resources.ts";
 
 /** What to do about a refund somebody asked for. Only `send` reaches a
  *  provider. The rest are answers we already have. */

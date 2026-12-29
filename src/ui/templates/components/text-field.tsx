@@ -6,7 +6,7 @@
 
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { RequiredMark } from "#templates/components/required-mark.tsx";
+import { RequiredMark } from "./required-mark.tsx";
 
 export const TextField = ({
   label,

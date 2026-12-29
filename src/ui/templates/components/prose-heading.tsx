@@ -7,7 +7,7 @@
  */
 
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { divWithClass } from "#templates/components/div-with-class.tsx";
+import { divWithClass } from "./div-with-class.tsx";
 
 /** A `<div class="prose">` block — the standard prose styling wrapper the
  * components below share. */

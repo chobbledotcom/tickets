@@ -10,7 +10,7 @@ import { byId, mapNotNullish, partition, requiredMapValue, unique } from "#fp";
 import { parentChain } from "#shared/graph.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { defineWordTable, labelWords } from "#shared/scanner-words.ts";
-import { type KitEdge, kitDescendantIds } from "#shared/stock/accessories.ts";
+import { type KitEdge, kitDescendantIds } from "./accessories.ts";
 import {
   type LocationCapacity,
   locationCapacity,
@@ -19,20 +19,20 @@ import {
   type StockKitLink,
   type StockMeasureItem,
   type StockPhysicalItem,
-} from "#shared/stock/calculators.ts";
-import { itemIsMovable, locationTakes } from "#shared/stock/items.ts";
+} from "./calculators.ts";
+import { itemIsMovable, locationTakes } from "./items.ts";
 import {
   STOCK_ITEM_MACHINE,
   StockItemStatusSchema,
   type StockLocationState,
   StockLocationStatusSchema,
-} from "#shared/stock/machines.ts";
-import type { SkippedAccessoryReason } from "#shared/stock/primitives.ts";
+} from "./machines.ts";
+import type { SkippedAccessoryReason } from "./primitives.ts";
 import type {
   AuditItemSummary,
   SkippedAccessory,
   StockLocationOverload,
-} from "#shared/stock/wire.ts";
+} from "./wire.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** The four declared operating modes of `/admin/stock/scanner`. */

@@ -13,7 +13,7 @@ import {
   type LinkedItemGroup,
   LinkedItemsGrid,
   type LinkedItemsGridLabels,
-} from "#templates/components/linked-items.tsx";
+} from "./linked-items.tsx";
 
 /* jscpd:ignore-start -- static data, not code */
 const linkKinds: Record<ItemLinkType, { label: string; gridOrder: number }> = {

@@ -1,4 +1,8 @@
 // effects: pure
+
+import { sameOrder } from "#fp";
+import { firstOf, requireValue } from "#shared/required-value.ts";
+import { tryOrNull } from "#shared/validation/succeeds.ts";
 import {
   encodeDer,
   encodeInteger,
@@ -7,11 +11,8 @@ import {
   encodeSequence,
   readDerSequence,
   requireDerTag,
-} from "#crypto/der.ts";
-import { readPem } from "#crypto/pem.ts";
-import { sameOrder } from "#fp";
-import { firstOf, requireValue } from "#shared/required-value.ts";
-import { tryOrNull } from "#shared/validation/succeeds.ts";
+} from "./der.ts";
+import { readPem } from "./pem.ts";
 
 // PKCS #1 rsaEncryption. PKCS #8 requires this OID followed by DER NULL.
 const RSA_ENCRYPTION_OID = "1.2.840.113549.1.1.1";

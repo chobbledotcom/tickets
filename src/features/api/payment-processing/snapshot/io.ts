@@ -19,16 +19,16 @@ import {
   sqlName,
   typedSql,
 } from "#db/sql.ts";
-import { buildPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/build.ts";
-import type {
-  PaidOrderSnapshot,
-  SnapshotDayPriceRow,
-  SnapshotRows,
-} from "#features/api/payment-processing/snapshot/types.ts";
 import { unique } from "#fp";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { GroupListing, ListingWithCount } from "#types";
+import { buildPaidOrderSnapshot } from "./build.ts";
+import type {
+  PaidOrderSnapshot,
+  SnapshotDayPriceRow,
+  SnapshotRows,
+} from "./types.ts";
 
 const selectIn = (
   column: string,

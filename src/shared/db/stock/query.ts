@@ -32,22 +32,6 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import {
-  allKitLinksQuery,
-  kitAccessoryStatusQuery,
-  kitHoldsQuery,
-  packedKitLinksQuery,
-  STOCK_MEASURE_COLUMNS,
-  STOCK_PHYSICAL_COLUMNS,
-} from "#db/stock/accessories.ts";
-import { activeHoldsQuery, liveHoldRows } from "#db/stock/hold-reads.ts";
-import { listingChoicesQuery } from "#db/stock/item-choices.ts";
-import { allItemListingLinksQuery } from "#db/stock/item-listings.ts";
-import type {
-  LinkOptionChoice,
-  LocationPathRow,
-} from "#db/stock/link-writes.ts";
-import { onHandQuantity, outQuantity } from "#db/stock/on-hand.ts";
-import {
   ATTRIBUTE_OPTION_LINKS,
   selectableAttributesPart,
   selectedAttributesPart,
@@ -90,6 +74,19 @@ import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
 import { wireLocationCapacity } from "#shared/stock/wire.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import {
+  allKitLinksQuery,
+  kitAccessoryStatusQuery,
+  kitHoldsQuery,
+  packedKitLinksQuery,
+  STOCK_MEASURE_COLUMNS,
+  STOCK_PHYSICAL_COLUMNS,
+} from "./accessories.ts";
+import { activeHoldsQuery, liveHoldRows } from "./hold-reads.ts";
+import { listingChoicesQuery } from "./item-choices.ts";
+import { allItemListingLinksQuery } from "./item-listings.ts";
+import type { LinkOptionChoice, LocationPathRow } from "./link-writes.ts";
+import { onHandQuantity, outQuantity } from "./on-hand.ts";
 
 /** Parse stock item filter query params using the site's current Attributes flag. */
 export const parseStockRequestFilters = (request: Request) =>

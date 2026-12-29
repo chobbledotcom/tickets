@@ -4,7 +4,8 @@
 import { mapNotNullish, partition, sumOf, unique } from "#fp";
 import { idSet } from "#shared/fp-records.ts";
 import { itemAt } from "#shared/required-value.ts";
-import type { StockHold } from "#shared/stock/holds.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
+import type { StockHold } from "./holds.ts";
 import {
   allocationSpan,
   isPastUnresolvedReservation,
@@ -12,13 +13,9 @@ import {
   liveHoldSpan,
   spanDeltas,
   sumDeltas,
-} from "#shared/stock/loss-impact.ts";
-import type { StockItemStatus } from "#shared/stock/machines.ts";
-import {
-  type TrackingMode,
-  UNIT_TRACKING_MODE,
-} from "#shared/stock/primitives.ts";
-import type { DateString } from "#shared/validation/date-string.ts";
+} from "./loss-impact.ts";
+import type { StockItemStatus } from "./machines.ts";
+import { type TrackingMode, UNIT_TRACKING_MODE } from "./primitives.ts";
 
 /** Maximum external customer links shown per blocker on the Stock tab. */
 export const MAX_BLOCKER_LINKS = 5;

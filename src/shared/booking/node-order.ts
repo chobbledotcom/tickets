@@ -1,6 +1,7 @@
 // effects: pure
-import type { BookingNode, BookingTree } from "#booking/tree.ts";
+
 import { unfold } from "#shared/fp-cells.ts";
+import type { BookingNode, BookingTree } from "./tree.ts";
 
 /**
  * Every node in the tree with the deepest children first and the top-level

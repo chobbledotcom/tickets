@@ -11,7 +11,7 @@ import {
   type StockItemStatus,
   type StockLocationState,
   stockLocationAcceptsPutaway,
-} from "#shared/stock/machines.ts";
+} from "./machines.ts";
 import {
   STOCK_ITEM_DEFAULTS,
   StockItemKindSchema,
@@ -20,12 +20,12 @@ import {
   TrackingModeSchema,
   UNIT_QUANTITY,
   UNIT_TRACKING_MODE,
-} from "#shared/stock/primitives.ts";
+} from "./primitives.ts";
 import {
   SHARED_STOCK_FAILURE_STATUS,
   type StatusDeleteFailure,
   type StatusTransitionFailure,
-} from "#shared/stock/status-machine.ts";
+} from "./status-machine.ts";
 
 /** Why the rules refuse a save. */
 export type StockItemRuleFailure =

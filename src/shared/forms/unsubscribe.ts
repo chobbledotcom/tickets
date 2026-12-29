@@ -3,8 +3,8 @@ import { t } from "#i18n";
 import {
   type UnsubscribeAction,
   unsubscribeActionOrNull,
-} from "#shared/forms/unsubscribe-action.ts";
-import type { ValidationResult } from "#shared/forms/validation.ts";
+} from "./unsubscribe-action.ts";
+import type { ValidationResult } from "./validation.ts";
 
 /** A contact hash has 32 bytes. Its last base64 digit has two zero pad bits. */
 export const contactHashOrNull = (params: URLSearchParams): string | null => {

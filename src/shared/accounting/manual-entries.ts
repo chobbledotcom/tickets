@@ -8,10 +8,6 @@
  */
 
 import * as v from "valibot";
-import { WORLD, WRITEOFF } from "#accounting/accounts.ts";
-import { eventGroup, legReference } from "#accounting/refs.ts";
-import { selectById } from "#accounting/rows.ts";
-import { postTransfers } from "#accounting/store.ts";
 import { queryBatchPrimary } from "#db/client.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -25,6 +21,10 @@ import type {
 import { assertValidTransfer } from "#shared/ledger/validate.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 import { instantToEpochMs } from "#shared/validation/timestamp.ts";
+import { WORLD, WRITEOFF } from "./accounts.ts";
+import { eventGroup, legReference } from "./refs.ts";
+import { selectById } from "./rows.ts";
+import { postTransfers } from "./store.ts";
 
 export const MANUAL_ATTENDEE_PAYMENT = "manual_attendee_payment";
 export const MANUAL_ATTENDEE_CHARGE = "manual_attendee_charge";

@@ -13,8 +13,6 @@ import { recordCell } from "#shared/fp-cells.ts";
 import type { ChosenImage, ImageOption } from "#shared/images/picker.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
-import { closeAdminModal } from "#src/ui/client/admin/modal.ts";
-import { SORTABLE_MOVED } from "#src/ui/client/admin/sortable.ts";
 import {
   cloneContent,
   createElement,
@@ -35,6 +33,8 @@ import {
   showPicker,
   wireUploadForm,
 } from "./image-picker-template.ts";
+import { closeAdminModal } from "./modal.ts";
+import { SORTABLE_MOVED } from "./sortable.ts";
 
 /** The stored image id, or a loud failure when the server value is wrong. */
 const storedId = (value: string): number =>

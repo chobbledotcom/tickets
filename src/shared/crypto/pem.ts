@@ -1,6 +1,7 @@
 // effects: pure
-import { fromBase64 } from "#crypto/utils.ts";
+
 import { firstOf, requireValue } from "#shared/required-value.ts";
+import { fromBase64 } from "./utils.ts";
 
 export interface PemValue {
   bytes: Uint8Array;

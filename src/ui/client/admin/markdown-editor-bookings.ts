@@ -25,17 +25,6 @@ import {
 import { makeCounter } from "#shared/counter.ts";
 import { stateCell } from "#shared/fp-cells.ts";
 import {
-  createPickerToolbarItem,
-  insertBlockAtom,
-  openModalPickerLoad,
-  type PickerToolbarItem,
-} from "#src/ui/client/admin/markdown-editor-toolbar.ts";
-import {
-  closeAdminModal,
-  isAdminModalOpen,
-  openAdminModal,
-} from "#src/ui/client/admin/modal.ts";
-import {
   cloneContent,
   createButton,
   createElement,
@@ -44,6 +33,13 @@ import {
 import { createOptionLibrary, type OptionLibrary } from "./image-options.ts";
 import { templateById } from "./image-picker-template.ts";
 import { markdownNodes } from "./markdown-editor-setup.ts";
+import {
+  createPickerToolbarItem,
+  insertBlockAtom,
+  openModalPickerLoad,
+  type PickerToolbarItem,
+} from "./markdown-editor-toolbar.ts";
+import { closeAdminModal, isAdminModalOpen, openAdminModal } from "./modal.ts";
 
 const pickerCount = makeCounter(1);
 

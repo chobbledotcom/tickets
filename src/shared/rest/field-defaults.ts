@@ -5,11 +5,8 @@
  * where the table has a different default or none.
  */
 
-import { FIELD_KINDS } from "#shared/rest/field-kinds.ts";
-import {
-  definedByFieldKey,
-  type FieldSpecs,
-} from "#shared/rest/field-specs.ts";
+import { FIELD_KINDS } from "./field-kinds.ts";
+import { definedByFieldKey, type FieldSpecs } from "./field-specs.ts";
 
 /** The starting value of each field of a new row, by field name. A kind that
  *  a new row must give, or that the table does not store, gives undefined. */

@@ -5,7 +5,7 @@
  * keeps every state-changing action a CSRF-checked POST, never a bare link.
  */
 
-import { AdminPostForm } from "#templates/components/admin-form.tsx";
+import { AdminPostForm } from "./admin-form.tsx";
 
 export const InlineFormButton = ({
   action,

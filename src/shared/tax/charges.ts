@@ -18,14 +18,14 @@ import {
 import type { SqlStatement } from "#db/sql.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
-import { reassessmentStatements } from "#shared/tax/corrections.ts";
+import { reassessmentStatements } from "./corrections.ts";
 import {
   type StoredTaxAssessment,
   taxAssessmentsPart,
   taxRevisionFence,
   taxRevisionGroup,
-} from "#shared/tax/store.ts";
-import { setTaxCharges, type TaxTransition } from "#shared/tax/transitions.ts";
+} from "./store.ts";
+import { setTaxCharges, type TaxTransition } from "./transitions.ts";
 
 /** The reference parts of the charge at `position` in a booking's tax. */
 export const taxedChargeReferenceParts = (

@@ -7,11 +7,8 @@ import { mapDefinedBy, mapMapValues } from "#shared/fp-records.ts";
 import { addToTotal } from "#shared/fp-totals.ts";
 import { finishOrder } from "#shared/graph.ts";
 import { errorResult, okResult, parseEach } from "#shared/result.ts";
-import type {
-  StockKitLink,
-  StockMeasureItem,
-} from "#shared/stock/calculators.ts";
-import type { StockPoolRow } from "#shared/stock/pools.ts";
+import type { StockKitLink, StockMeasureItem } from "./calculators.ts";
+import type { StockPoolRow } from "./pools.ts";
 
 type Part = Omit<StockKitLink, "packedInsideParent">;
 type Demand = {

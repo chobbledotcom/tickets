@@ -7,14 +7,14 @@ import { pick } from "@std/collections/pick";
 import { lazyRef, partition, requiredMapValue, sumByKey, sumOf } from "#fp";
 import { addDays } from "#shared/dates.ts";
 import { firstOf } from "#shared/required-value.ts";
-import type { StockHold } from "#shared/stock/holds.ts";
-import type { ActiveAllocationStatus } from "#shared/stock/machines.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
+import type { StockHold } from "./holds.ts";
+import type { ActiveAllocationStatus } from "./machines.ts";
 import {
   type TrackingMode,
   UNIT_QUANTITY,
   UNIT_TRACKING_MODE,
-} from "#shared/stock/primitives.ts";
-import type { DateString } from "#shared/validation/date-string.ts";
+} from "./primitives.ts";
 
 export const LOSS_WARNING_KINDS = [
   "bulk_future_shortage",

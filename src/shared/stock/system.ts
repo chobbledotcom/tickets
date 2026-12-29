@@ -7,17 +7,14 @@ import {
   STOCK_ITEM_FIELDS,
   STOCK_LOCATION_FIELDS,
   STOCK_POOL_FIELDS,
-} from "#shared/stock/fields.ts";
+} from "./fields.ts";
 import {
   STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
-} from "#shared/stock/machines.ts";
-import {
-  STOCK_LOCATION_KINDS,
-  STOCK_LOCATION_RANK,
-} from "#shared/stock/primitives.ts";
-import { STOCK_TARGETS } from "#shared/stock/targets.ts";
+} from "./machines.ts";
+import { STOCK_LOCATION_KINDS, STOCK_LOCATION_RANK } from "./primitives.ts";
+import { STOCK_TARGETS } from "./targets.ts";
 
 export const STOCK_SYSTEM = {
   /** The admin feature that shows the warehouse. */

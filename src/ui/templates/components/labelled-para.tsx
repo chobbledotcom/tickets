@@ -8,7 +8,7 @@
  */
 
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { mappedItems } from "#templates/components/item-list.tsx";
+import { mappedItems } from "./item-list.tsx";
 
 /** One "bold label, then value" line. */
 export type LabelledLine = {

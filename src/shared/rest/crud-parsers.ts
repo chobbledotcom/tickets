@@ -12,7 +12,6 @@ import {
   refusalText,
 } from "#shared/param-faults.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
 import {
   type AsyncResult,
   errorResult,
@@ -24,6 +23,7 @@ import {
   parseDateString,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
+import { objectEntries, trimText } from "./api-body-fields.ts";
 
 /**
  * JSON body for confirmed delete endpoints

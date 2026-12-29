@@ -30,6 +30,7 @@ import {
 } from "#shared/result.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { renderAddressLookupPanel } from "#templates/components/address-lookup.tsx";
+import type { ContactField, ContactInfo, ListingFields } from "#types";
 import {
   CONTACT_TEXTAREA_LIMIT,
   PHONE_FIELD_LENGTH,
@@ -38,8 +39,7 @@ import {
   validateName,
   validatePhone,
   validateSpecialInstructions,
-} from "#templates/fields/validators.ts";
-import type { ContactField, ContactInfo, ListingFields } from "#types";
+} from "./validators.ts";
 
 /** Typed values from the public ticket form (field presence varies by listing config).
  *

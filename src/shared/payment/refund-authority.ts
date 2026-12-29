@@ -12,7 +12,7 @@ import {
   validateObservingRefundState,
   validateReadyRefundState,
   validateSendArmedRefundState,
-} from "#payment/refund-authority-state.ts";
+} from "./refund-authority-state.ts";
 
 type ActiveSentRefundState = SendArmedRefundState | ObservingRefundState;
 type AutomaticRefundState = ReadyRefundState | ActiveSentRefundState;

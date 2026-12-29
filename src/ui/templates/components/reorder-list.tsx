@@ -9,10 +9,10 @@ import type {
 } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { AdminSaveForm } from "#templates/components/admin-form.tsx";
-import { linkCell } from "#templates/components/link-cell.tsx";
-import { renderTable } from "#templates/components/table.tsx";
 import type { AdminSession } from "#types";
+import { AdminSaveForm } from "./admin-form.tsx";
+import { linkCell } from "./link-cell.tsx";
+import { renderTable } from "./table.tsx";
 
 /** Show the table (or whatever `whenPresent` builds) for a non-empty list, or
  * the supplied note content in a paragraph when the list is empty. */

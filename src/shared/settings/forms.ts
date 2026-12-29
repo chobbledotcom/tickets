@@ -10,27 +10,20 @@ import {
 import { ownNameOf } from "#shared/fp-records.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
-import { CREDENTIAL_FORM_DEFINITIONS } from "#shared/settings/credential-forms.ts";
-import { CUSTOM_LAYOUT_FORM_DEFINITIONS } from "#shared/settings/custom-forms.ts";
-import { definition } from "#shared/settings/definition.ts";
-import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
-import {
-  CUSTOM_SETTINGS_FIELDS,
-  settingsFieldAttributes,
-} from "#shared/settings/fields.ts";
+import { configurableTableLayouts } from "#shared/tables/configurable.ts";
+import { formattingHint } from "#templates/components/formatting-hint.ts";
+import { CREDENTIAL_FORM_DEFINITIONS } from "./credential-forms.ts";
+import { CUSTOM_LAYOUT_FORM_DEFINITIONS } from "./custom-forms.ts";
+import { definition } from "./definition.ts";
+import type { SettingsEndpointName } from "./endpoints.ts";
+import { CUSTOM_SETTINGS_FIELDS, settingsFieldAttributes } from "./fields.ts";
 import {
   type SettingsFormConfig,
   type SingleSettingsFormConfig,
   strictChoice,
-} from "#shared/settings/form-schema.ts";
-import { CONFIG_KEYS } from "#shared/settings/keys.ts";
-import {
-  choiceOrDefault,
-  choiceValues,
-  type SettingChoice,
-} from "#shared/settings/values.ts";
-import { configurableTableLayouts } from "#shared/tables/configurable.ts";
-import { formattingHint } from "#templates/components/formatting-hint.ts";
+} from "./form-schema.ts";
+import { CONFIG_KEYS } from "./keys.ts";
+import { choiceOrDefault, choiceValues, type SettingChoice } from "./values.ts";
 
 /** The "Available tags: …" note under a column-order field, listing every
  *  Liquid tag the table understands. */

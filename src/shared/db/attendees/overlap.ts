@@ -7,7 +7,6 @@
  * capacity checks use (`end_at` is the exclusive end of the booked range).
  */
 
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { pageRows } from "#db/fill-together.ts";
 import type { ValuesStatement } from "#db/select/expression.ts";
 import {
@@ -18,6 +17,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import type { AssignmentRow } from "#features/logistics/db.ts";
+import { ATTENDEE_KIND } from "./kind.ts";
 
 /** One overlapping booking line: the logistics leg columns plus when and
  * how many. */

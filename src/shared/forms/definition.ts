@@ -5,14 +5,11 @@ import {
   type Field,
   requireCheckboxOptions,
   requireChoiceOptions,
-} from "#shared/forms/field.ts";
-import { renderField, renderFields } from "#shared/forms/rendering.tsx";
-import type { SecretFieldResult } from "#shared/forms/secret.ts";
-import {
-  type ValidationResult,
-  validateForm,
-} from "#shared/forms/validation.ts";
-import type { FieldValues } from "#shared/forms/values.ts";
+} from "./field.ts";
+import { renderField, renderFields } from "./rendering.tsx";
+import type { SecretFieldResult } from "./secret.ts";
+import { type ValidationResult, validateForm } from "./validation.ts";
+import type { FieldValues } from "./values.ts";
 
 export type FormFieldDefinition = Readonly<Field>;
 export type FormFieldDefinitions = readonly FormFieldDefinition[];

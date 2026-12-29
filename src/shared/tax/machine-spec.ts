@@ -4,19 +4,15 @@ import {
   type MachineNode,
   machineRep,
 } from "#shared/schema-atlas/machine-spec.ts";
-import { assessTax } from "#shared/tax/assessment.ts";
+import { assessTax } from "./assessment.ts";
 import {
   reassessTax,
   refundTax,
   setTaxCharges,
   TAX_STATE_KINDS,
   type TaxState,
-} from "#shared/tax/transitions.ts";
-import {
-  NO_TAX,
-  type TaxBasisInput,
-  type TaxPolicy,
-} from "#shared/tax/types.ts";
+} from "./transitions.ts";
+import { NO_TAX, type TaxBasisInput, type TaxPolicy } from "./types.ts";
 
 /** Settings are not booking state: changing them never rewrites an assessment. */
 type TaxMachineState = { booking: TaxState; setting: TaxPolicy };

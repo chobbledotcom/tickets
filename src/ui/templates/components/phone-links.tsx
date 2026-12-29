@@ -2,7 +2,7 @@
 
 import { t } from "#i18n";
 import { phoneLinks } from "#shared/phone.ts";
-import { NewTabLink } from "#templates/components/new-tab-link.tsx";
+import { NewTabLink } from "./new-tab-link.tsx";
 
 export const PhoneLinks = ({
   phone,

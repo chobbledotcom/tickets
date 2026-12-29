@@ -3,7 +3,6 @@
  */
 
 import { subscriptionCheckoutError } from "#features/subscriptions/checkout-rules.ts";
-import { checkoutFailure } from "#payment/checkout-failure.ts";
 import type { PricedOrder } from "#shared/checkout-pricing.ts";
 import {
   assembleCheckoutMetadata,
@@ -14,6 +13,7 @@ import type {
   CheckoutSessionResult,
 } from "#shared/payments.ts";
 import type { PaymentProviderType } from "#types";
+import { checkoutFailure } from "./checkout-failure.ts";
 
 /** The signed metadata every provider carries. The tax policy is frozen at
  * pricing time, so later settings changes cannot move a checkout on its way. */

@@ -2,7 +2,6 @@
 
 import { sealedContactsOf } from "#db/attendees/reads.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
-import { claimRequestFor } from "#db/payment-claim/scope.ts";
 import {
   asPaymentRowRecord,
   type PaymentRowRecord,
@@ -22,6 +21,7 @@ import type { RefundClaimPhase } from "#payment/row-state.ts";
 import { checkingClaimFor, grantClaim } from "#payment/row-transitions.ts";
 import { STALE_RESERVATION_MS } from "#shared/limits.ts";
 import { isoBefore, nowIso } from "#shared/now.ts";
+import { claimRequestFor } from "./scope.ts";
 
 /** Most sharing rows one claim accepts before refusing the payment history. */
 const MAX_SHARED_PAYMENT_ROWS_PER_CLAIM = 100;

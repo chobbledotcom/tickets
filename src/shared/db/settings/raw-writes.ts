@@ -17,21 +17,18 @@ import {
   executeWithoutCacheInvalidation,
 } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  bumpSettingsVersion,
-  mergeCacheEntries,
-  settingsVersionIncrement,
-} from "#db/settings/cache.ts";
-import {
-  type StringSettingKey,
-  setSnapshotField,
-} from "#db/settings/snapshot.ts";
 import { recordSettingsLoaded } from "#db/settings-audit.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import type { PlaintextSettingKey } from "#shared/settings/registry.ts";
 import type { EncryptedUpdateFn } from "#shared/wallets/wallet-settings-types.ts";
+import {
+  bumpSettingsVersion,
+  mergeCacheEntries,
+  settingsVersionIncrement,
+} from "./cache.ts";
+import { type StringSettingKey, setSnapshotField } from "./snapshot.ts";
 
 /** One settings (key, value) pair. */
 type SettingEntry = readonly [key: string, value: string];

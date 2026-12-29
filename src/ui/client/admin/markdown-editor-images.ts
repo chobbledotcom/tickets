@@ -14,14 +14,6 @@
 import type { EditorView } from "prosemirror-view";
 import type { ImageChoice } from "#shared/images/picker.ts";
 import { shortFormImageAddress } from "#shared/images/short-form.ts";
-import { imageNodeView } from "#src/ui/client/admin/markdown-editor-image-view.ts";
-import { markdownNodes } from "#src/ui/client/admin/markdown-editor-setup.ts";
-import {
-  createPickerToolbarItem,
-  openModalPickerLoad,
-  type PickerToolbarItem,
-} from "#src/ui/client/admin/markdown-editor-toolbar.ts";
-import { closeAdminModal } from "#src/ui/client/admin/modal.ts";
 import { createImageLibrary, type ImageLibrary } from "./image-options.ts";
 import {
   clonePicker,
@@ -34,6 +26,14 @@ import {
   showPicker,
   wireUploadForm,
 } from "./image-picker-template.ts";
+import { imageNodeView } from "./markdown-editor-image-view.ts";
+import { markdownNodes } from "./markdown-editor-setup.ts";
+import {
+  createPickerToolbarItem,
+  openModalPickerLoad,
+  type PickerToolbarItem,
+} from "./markdown-editor-toolbar.ts";
+import { closeAdminModal } from "./modal.ts";
 
 /** One editor's picker: the cloned picker's parts and the library its grid
  *  shows. */

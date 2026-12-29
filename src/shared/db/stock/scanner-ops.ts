@@ -9,13 +9,6 @@ import { recordsOf } from "#db/record-table.ts";
 import { and, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
-import { replayStockItemByKeyOn, type StockItem } from "#db/stock/items.ts";
-import { kitIds, kitItems, kitLinks } from "#db/stock/kit-reads.ts";
-import { recordMovement } from "#db/stock/movement-writes.ts";
-import { outQuantity } from "#db/stock/on-hand.ts";
-import { capacitySnapshotOn, getLocationCapacityMap } from "#db/stock/query.ts";
-import { firstRowOn, writtenRowOn } from "#db/stock/revision-writes.ts";
 import { byId, mapNotNullish, mapSequential, requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -35,6 +28,13 @@ import type {
   SkippedAccessory,
   StockLocationOverload,
 } from "#shared/stock/wire.ts";
+import { stockSnapshotOn } from "./attribute-snapshot.ts";
+import { replayStockItemByKeyOn, type StockItem } from "./items.ts";
+import { kitIds, kitItems, kitLinks } from "./kit-reads.ts";
+import { recordMovement } from "./movement-writes.ts";
+import { outQuantity } from "./on-hand.ts";
+import { capacitySnapshotOn, getLocationCapacityMap } from "./query.ts";
+import { firstRowOn, writtenRowOn } from "./revision-writes.ts";
 
 type StockLocationRow = DecodedRowOf<"stock_locations">;
 

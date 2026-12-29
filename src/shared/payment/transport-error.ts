@@ -12,9 +12,9 @@
  * nothing of its own carries only its name.
  */
 
-import type { ProviderFailureFacts } from "#payment/provider-failures.ts";
 import { isAbortOrTimeoutError, namedError } from "#shared/named-error.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
+import type { ProviderFailureFacts } from "./provider-failures.ts";
 
 /** A buyer field a provider can reject with a message safe to show them. */
 export type RejectedBuyerField = "email" | "phone";

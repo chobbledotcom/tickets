@@ -4,15 +4,15 @@
  * rests under the HMAC of the token, so only the token opens the record.
  */
 
-import { decryptWithKey, encryptWithKey } from "#crypto/encryption.ts";
-import { hmacHash } from "#crypto/hashing.ts";
+import { stringRecordJson } from "#shared/validation/stored-json.ts";
+import { decryptWithKey, encryptWithKey } from "./encryption.ts";
+import { hmacHash } from "./hashing.ts";
 import {
   generateDataKey,
   unwrapKeyWithToken,
   wrapKeyWithToken,
-} from "#crypto/keys.ts";
-import type { KeyEncrypted, WrappedKey } from "#crypto/sealed.ts";
-import { stringRecordJson } from "#shared/validation/stored-json.ts";
+} from "./keys.ts";
+import type { KeyEncrypted, WrappedKey } from "./sealed.ts";
 
 type StringRecord = Record<string, string>;
 

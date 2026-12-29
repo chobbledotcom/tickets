@@ -1,7 +1,10 @@
 // effects: pure
-import type { TicketListing } from "#booking/model.ts";
-import type { TreePackage } from "#booking/page-packages.ts";
-import { selectPriceRule } from "#booking/price-tree.ts";
+
+import { map } from "#fp";
+import type { ListingWithCount } from "#types";
+import type { TicketListing } from "./model.ts";
+import type { TreePackage } from "./page-packages.ts";
+import { selectPriceRule } from "./price-tree.ts";
 import {
   type BookingNode,
   type BookingTree,
@@ -12,9 +15,7 @@ import {
   packageMemberNodeKey,
   type QuantityRule,
   type Visibility,
-} from "#booking/tree.ts";
-import { map } from "#fp";
-import type { ListingWithCount } from "#types";
+} from "./tree.ts";
 
 /**
  * Pure, DB-free builder that turns resolved page data (listings, package

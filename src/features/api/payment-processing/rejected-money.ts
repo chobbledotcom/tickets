@@ -4,12 +4,12 @@ import {
   loadRefundAuthorityById,
   type RefundAuthorityRow,
 } from "#db/provider-refund-authority.ts";
-import { completePlaceholderMoney } from "#features/api/payment-processing/placeholder-completion.ts";
-import type { ReturnedRejectionReceipt } from "#features/api/payment-processing/refunds.ts";
 import type { PlaceholderRefund } from "#payment/placeholder-refund.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { completePlaceholderMoney } from "./placeholder-completion.ts";
+import type { ReturnedRejectionReceipt } from "./refunds.ts";
 
 export const readRejectedAuthority = async (
   returned: ReturnedRejectionReceipt,

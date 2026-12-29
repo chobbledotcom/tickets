@@ -5,7 +5,6 @@ import type {
   EncryptedAttendeeData,
   ListingBooking,
 } from "#db/attendee-types.ts";
-import { attendeeIdOfToken } from "#db/attendees/reads.ts";
 import {
   type BatchExecutor,
   executeBatchWithResults,
@@ -31,6 +30,7 @@ import { namedError } from "#shared/named-error.ts";
 import { nowIso } from "#shared/now.ts";
 import { initialTaxAssessmentStatement } from "#shared/tax/store.ts";
 import type { TaxAssessment } from "#shared/tax/types.ts";
+import { attendeeIdOfToken } from "./reads.ts";
 
 export type PreparedWrite = {
   enc: EncryptedAttendeeData;

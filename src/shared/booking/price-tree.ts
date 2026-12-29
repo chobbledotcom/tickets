@@ -1,13 +1,14 @@
 // effects: pure
-import { childDaysFromParent, childSupportsDays } from "#booking/model.ts";
+
+import { requireValue } from "#shared/required-value.ts";
+import { type DayPricedListing, dayPriceFor } from "#types";
+import { childDaysFromParent, childSupportsDays } from "./model.ts";
 import {
   type BookingNode,
   type BookingTree,
   nodeFixedQuantity,
   type PriceRule,
-} from "#booking/tree.ts";
-import { requireValue } from "#shared/required-value.ts";
-import { type DayPricedListing, dayPriceFor } from "#types";
+} from "./tree.ts";
 
 /** The discriminant of {@link PriceRule} — the set of price tiers. Their
  * precedence is NOT this type's business (a union has no order). Precedence

@@ -8,12 +8,9 @@
  * rather than one more arm.
  */
 
-import { askProvider } from "#payment/provider-call.ts";
-import { malformedProviderRead } from "#payment/provider-failures.ts";
-import type {
-  ProviderInvalidReason,
-  ProviderRead,
-} from "#payment/provider-read.ts";
+import { askProvider } from "./provider-call.ts";
+import { malformedProviderRead } from "./provider-failures.ts";
+import type { ProviderInvalidReason, ProviderRead } from "./provider-read.ts";
 
 const MISSING: ProviderRead<never> = {
   reason: "missing_documented_resource",

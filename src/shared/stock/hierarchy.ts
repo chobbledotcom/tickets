@@ -5,16 +5,16 @@
 
 import { requiredMapValue } from "#fp";
 import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
+import { childrenByIds, subtreeIds } from "#shared/tree.ts";
 import {
   STOCK_LOCATION_EMPTY_STATUSES,
   type StockLocationStatus,
-} from "#shared/stock/machines.ts";
+} from "./machines.ts";
 import {
   STOCK_LOCATION_RANK,
   type StockLocationKind,
   stockKeyText,
-} from "#shared/stock/primitives.ts";
-import { childrenByIds, subtreeIds } from "#shared/tree.ts";
+} from "./primitives.ts";
 
 /** The facts of one stored location that the tree rules read. */
 export type TreeLocation = {

@@ -6,8 +6,8 @@
  * `adminPath` names an existing route and fills its real parameters.
  */
 
-import type { ADMIN_AREAS } from "#shared/admin-surface/areas.ts";
 import type { RouteParamNames } from "#shared/route-pattern.ts";
+import type { ADMIN_AREAS } from "./areas.ts";
 
 type Areas = typeof ADMIN_AREAS;
 

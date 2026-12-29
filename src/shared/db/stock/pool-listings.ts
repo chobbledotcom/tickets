@@ -2,19 +2,19 @@ import { orderedNameRows, recordsOf } from "#db/record-table.ts";
 import { inQuery, notEqual, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { poolsForListings } from "#db/stock/kit-reads.ts";
-import { pairLinkOps } from "#db/stock/link-writes.ts";
-import {
-  listingKeys,
-  listingLinkCommands,
-  listingPair,
-  namedListings,
-} from "#db/stock/listing-links.ts";
 import { insertInto } from "#db/write.ts";
 import {
   type PoolSupplyCounts,
   poolSupplyCounts,
 } from "#shared/stock/pools.ts";
+import { poolsForListings } from "./kit-reads.ts";
+import { pairLinkOps } from "./link-writes.ts";
+import {
+  listingKeys,
+  listingLinkCommands,
+  listingPair,
+  namedListings,
+} from "./listing-links.ts";
 
 const table = tables.stock_pool_listings;
 const pools = recordsOf(tables.stock_pools);

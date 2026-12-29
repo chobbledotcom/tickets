@@ -1,7 +1,7 @@
 // effects: pure
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
-import { type IconName, SubmitButton } from "#templates/components/actions.tsx";
+import { type IconName, SubmitButton } from "./actions.tsx";
 
 export const SaveForm = ({
   submitLabel,

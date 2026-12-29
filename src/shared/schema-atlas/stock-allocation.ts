@@ -1,6 +1,7 @@
 // effects: pure
-import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
+
 import { STOCK_ALLOCATION_MACHINE } from "#shared/stock/machines.ts";
+import type { AtlasMachine } from "./types.ts";
 
 export const stockAllocationAtlas: AtlasMachine =
   STOCK_ALLOCATION_MACHINE.atlas({

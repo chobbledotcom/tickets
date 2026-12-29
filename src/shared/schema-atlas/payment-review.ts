@@ -17,8 +17,8 @@ import {
   atlasMachineFrom,
   factsFromNode,
   type MachineLayouts,
-} from "#shared/schema-atlas/machine-spec.ts";
-import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
+} from "./machine-spec.ts";
+import type { AtlasMachine } from "./types.ts";
 
 /** Where each node sits on the map. */
 const LAYOUTS: MachineLayouts<ReviewNodeId> = {

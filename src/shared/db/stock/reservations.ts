@@ -23,8 +23,6 @@ import type { Node, Query, Selection } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
-import { heldUnits, liveHoldRows } from "#db/stock/hold-reads.ts";
-import { loansFor } from "#db/stock/on-hand.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { StockWindow } from "#shared/stock/booking-availability.ts";
 import type { StockPeak } from "#shared/stock/holds.ts";
@@ -35,6 +33,8 @@ import {
 } from "#shared/stock/machines.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import { heldUnits, liveHoldRows } from "./hold-reads.ts";
+import { loansFor } from "./on-hand.ts";
 
 export const activeStockOrders = () =>
   from(tables.listing_attendees, { attendee: {}, listing: {} })

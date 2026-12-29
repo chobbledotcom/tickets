@@ -15,12 +15,13 @@ import type {
   AdminDestinationId,
   RecordAreaId,
 } from "#shared/admin-surface/ids.ts";
+import type { AsyncResult } from "#shared/result.ts";
 import type {
   AfterCommitConfig,
   CheckTxHook,
   PersistStep,
-} from "#shared/rest/crud-api-types.ts";
-import type { FieldSpecs } from "#shared/rest/field-specs.ts";
+} from "./crud-api-types.ts";
+import type { FieldSpecs } from "./field-specs.ts";
 import type {
   FullRowOf,
   InputOf,
@@ -29,9 +30,8 @@ import type {
   RecordShapeSource,
   RowOf,
   StateOf,
-} from "#shared/rest/record-shape.ts";
-import type { RecordSurface } from "#shared/rest/record-surface.ts";
-import type { AsyncResult } from "#shared/result.ts";
+} from "./record-shape.ts";
+import type { RecordSurface } from "./record-surface.ts";
 
 export type {
   FullRowOf,
@@ -43,13 +43,13 @@ export type {
   RowOf,
   StateOf,
   TableFitsRecord,
-} from "#shared/rest/record-shape.ts";
+} from "./record-shape.ts";
 export {
   jsonAudienceFor,
   type RecordSurface,
   recordPageIds,
   recordSurfaceOf,
-} from "#shared/rest/record-surface.ts";
+} from "./record-surface.ts";
 
 /** The request actor a door hands a record whose read or write needs it. A
  * per-user row or a secret read uses the session at its boundary. */

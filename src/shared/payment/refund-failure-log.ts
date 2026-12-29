@@ -1,6 +1,6 @@
-import { providerFailureOf } from "#payment/provider-failures.ts";
-import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import { type ErrorCodeType, logError } from "#shared/logger.ts";
+import { providerFailureOf } from "./provider-failures.ts";
+import type { RefundAttemptResult } from "./refund-attempt.ts";
 
 type FailedRefundOutcome = Extract<
   RefundAttemptResult,

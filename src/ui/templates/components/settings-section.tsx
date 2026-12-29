@@ -4,8 +4,8 @@ import {
   type SettingsEndpointName,
   settingsFormTarget,
 } from "#shared/settings/endpoints.ts";
-import { AdminSaveForm } from "#templates/components/admin-form.tsx";
-import type { TitledBlock } from "#templates/components/titled-block.ts";
+import { AdminSaveForm } from "./admin-form.tsx";
+import type { TitledBlock } from "./titled-block.ts";
 
 /** Where a section posts: a settings endpoint, or the action and id of the
  *  password form, which posts to the settings page itself. */

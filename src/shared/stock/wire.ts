@@ -9,25 +9,27 @@ import {
   snakeCaseKeys,
   type WireInput,
 } from "#shared/column-names.ts";
+import { integerAtLeast } from "#shared/validation/number.ts";
+import { NonEmptyTextSchema, stringFields } from "#shared/validation/string.ts";
 import type {
   LocationCapacity,
   StockCollectionSummary,
-} from "#shared/stock/calculators.ts";
+} from "./calculators.ts";
 import {
   KitBlockerReasonSchema,
   KitReadinessKindSchema,
   type KitRollup,
-} from "#shared/stock/kit-rollup.ts";
+} from "./kit-rollup.ts";
 import type {
   ResolvedWarehouseScan,
   StockLabelPage,
-} from "#shared/stock/labels-and-scans.ts";
+} from "./labels-and-scans.ts";
 import {
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
   StockItemStatusSchema,
   StockLocationStatusSchema,
-} from "#shared/stock/machines.ts";
+} from "./machines.ts";
 import {
   IdempotencyKeySchema,
   NonNegativeWholeNumber,
@@ -36,10 +38,8 @@ import {
   StockLabelPresetIdSchema,
   StockLocationKindSchema,
   StockScanTokenSchema,
-} from "#shared/stock/primitives.ts";
-import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
-import { integerAtLeast } from "#shared/validation/number.ts";
-import { NonEmptyTextSchema, stringFields } from "#shared/validation/string.ts";
+} from "./primitives.ts";
+import { REVISION_FIELD, RevisionSchema } from "./revision.ts";
 
 const SignedWholeNumber = integerAtLeast(Number.MIN_SAFE_INTEGER);
 

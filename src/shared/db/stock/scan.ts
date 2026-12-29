@@ -12,7 +12,6 @@ import { type Expr, equal, notEqual } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { type TableHandle, tables } from "#db/select/tables.ts";
-import { stockHeld } from "#db/stock/attribute-snapshot.ts";
 import { compact, isNullish } from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { locationPathKey } from "#shared/stock/hierarchy.ts";
@@ -25,6 +24,7 @@ import {
 } from "#shared/stock/labels-and-scans.ts";
 import { stockKeyText } from "#shared/stock/primitives.ts";
 import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
+import { stockHeld } from "./attribute-snapshot.ts";
 
 const BLANK_SCAN_TOKEN_INDEX = "" as BlindIndex;
 

@@ -20,11 +20,6 @@ import {
 } from "#shared/images/picker.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
-  isAdminModalOpen,
-  type ModalHooks,
-  openAdminModal,
-} from "#src/ui/client/admin/modal.ts";
-import {
   cloneContent,
   createButton,
   createThumbnail,
@@ -32,6 +27,7 @@ import {
   setButtonBusy,
   setDomProps,
 } from "#src/ui/client/dom.ts";
+import { isAdminModalOpen, type ModalHooks, openAdminModal } from "./modal.ts";
 
 /** The grid's states, as `data-state` names them. */
 type GridState = "loading" | "ready";

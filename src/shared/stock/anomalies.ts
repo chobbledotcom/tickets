@@ -7,9 +7,9 @@ import type {
   SchemaAnomalyKey,
   SchemaScanReport,
 } from "#shared/schema-atlas/types.ts";
-import type { KitEdge } from "#shared/stock/accessories.ts";
-import { parentPathOf, type TreeLocation } from "#shared/stock/hierarchy.ts";
-import { STOCK_LOCATION_RANK } from "#shared/stock/primitives.ts";
+import type { KitEdge } from "./accessories.ts";
+import { parentPathOf, type TreeLocation } from "./hierarchy.ts";
+import { STOCK_LOCATION_RANK } from "./primitives.ts";
 
 type Endpoint<Row> = (row: Row) => number | null;
 type EdgeEnds<Row> = readonly [from: Endpoint<Row>, to: Endpoint<Row>];

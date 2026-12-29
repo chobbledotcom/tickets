@@ -9,13 +9,13 @@ import {
   sqlLiteral,
   sqlName,
 } from "#db/sql.ts";
-import type { RowMove } from "#payment/admit-move.ts";
+import { constant } from "#shared/fp-bind.ts";
+import type { RowMove } from "./admit-move.ts";
 import type {
   NeedsProviderCheckRefundState,
   RefundAuthorityState,
   RefundAuthorityStateName,
-} from "#payment/refund-authority-state.ts";
-import { constant } from "#shared/fp-bind.ts";
+} from "./refund-authority-state.ts";
 
 type LifecycleExit =
   | {

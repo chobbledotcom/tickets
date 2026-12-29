@@ -8,15 +8,15 @@ import { orderedNameRows } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { inTreeOrder } from "#shared/stock/hierarchy.ts";
+import { attachableListingChoices } from "#shared/stock/item-listings.ts";
 import type {
   LinkOptionChoice,
   LocationPathRow,
   StockMemberSummary,
-} from "#db/stock/link-writes.ts";
-import { onHandQuantity } from "#db/stock/on-hand.ts";
-import { requireValue } from "#shared/required-value.ts";
-import { inTreeOrder } from "#shared/stock/hierarchy.ts";
-import { attachableListingChoices } from "#shared/stock/item-listings.ts";
+} from "./link-writes.ts";
+import { onHandQuantity } from "./on-hand.ts";
 
 export type StockItemSummary = Pick<
   DecodedRowOf<"stock_items">,

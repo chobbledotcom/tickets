@@ -7,7 +7,7 @@
 
 import { t } from "#i18n";
 import type { Field } from "#shared/forms/field.ts";
-import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
+import type { SettingsEndpointName } from "./endpoints.ts";
 
 /** Common strict-choice constraints for required radio and select fields. */
 export const strictChoice = (invalidKey: string) => {

@@ -11,7 +11,7 @@
 
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
-import { LabelledRow } from "#templates/components/labelled-row.tsx";
+import { LabelledRow } from "./labelled-row.tsx";
 
 export type DetailTableProps = {
   rows?: DetailRow[];

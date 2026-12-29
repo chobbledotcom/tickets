@@ -1,5 +1,5 @@
 // effects: pure
-import type { MessageGroup } from "#locales/message-groups.generated.ts";
+import type { MessageGroup } from "./message-groups.generated.ts";
 
 /** Copy used by the public layout and navigation. */
 export const PUBLIC_SHELL_MESSAGE_GROUPS = [

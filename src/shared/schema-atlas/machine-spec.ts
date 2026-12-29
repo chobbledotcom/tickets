@@ -17,7 +17,7 @@ import {
   type AtlasTrigger,
   atlasState,
   edgesFromTriggers,
-} from "#shared/schema-atlas/types.ts";
+} from "./types.ts";
 
 /** One stored shape standing for a whole family the machine must treat the
  * same way (keyed and keyless, say). */

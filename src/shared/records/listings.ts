@@ -26,15 +26,12 @@ import {
   refuseUndatedListingSwitch,
   validateListingInput,
 } from "#shared/listings-actions.ts";
-import {
-  LISTING_FIELDS,
-  type ListingInput,
-} from "#shared/records/listing-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordRule, RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
 import type { Listing, ListingWithCount } from "#types";
+import { LISTING_FIELDS, type ListingInput } from "./listing-fields.ts";
 
 /** The recurring plan that the saved row will hold. A save with
  *  Subscriptions off leaves the plan out, and the row keeps the stored one. */

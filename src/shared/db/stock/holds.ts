@@ -7,18 +7,6 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import {
-  activeHoldsQuery,
-  HOLD_COLUMNS,
-  liveHoldsQuery,
-} from "#db/stock/hold-reads.ts";
-import {
-  itemReservations,
-  peakQuantity,
-  readPeak,
-  stockPeak,
-} from "#db/stock/reservations.ts";
-import { writtenRowOn } from "#db/stock/revision-writes.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
@@ -34,6 +22,18 @@ import {
 import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import {
+  activeHoldsQuery,
+  HOLD_COLUMNS,
+  liveHoldsQuery,
+} from "./hold-reads.ts";
+import {
+  itemReservations,
+  peakQuantity,
+  readPeak,
+  stockPeak,
+} from "./reservations.ts";
+import { writtenRowOn } from "./revision-writes.ts";
 
 const table = tables.stock_holds;
 const holds = recordsOf(table);

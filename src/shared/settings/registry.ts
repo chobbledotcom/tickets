@@ -4,8 +4,8 @@ import {
   SETTING_CATALOGUE,
   type StringStorage,
   type StringTag,
-} from "#shared/settings/catalogue.ts";
-import { CONFIG_KEYS, type ConfigKey } from "#shared/settings/keys.ts";
+} from "./catalogue.ts";
+import { CONFIG_KEYS, type ConfigKey } from "./keys.ts";
 
 export type { ConfigKey };
 export { CONFIG_KEYS };

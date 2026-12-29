@@ -11,19 +11,16 @@
  */
 
 import type { CallbackOutcome } from "#features/api/payment-callback.ts";
-import { formatPaymentError } from "#features/api/payment-processing/index.ts";
-import {
-  type LostOrderReason,
-  reportLostOrder,
-} from "#features/api/payment-processing/lost-order.ts";
-import { requireSignedListingId } from "#features/api/payment-processing/metadata.ts";
-import type { SessionStanding } from "#features/api/payment-processing/session-standing.ts";
 import type { PaymentFailureResult } from "#features/api/webhook-types.ts";
 import { paymentErrorResponse } from "#features/payment-response.ts";
 import { publicPageResponse } from "#features/response.ts";
 import { t } from "#i18n";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { successPage } from "#templates/payment.tsx";
+import { formatPaymentError } from "./index.ts";
+import { type LostOrderReason, reportLostOrder } from "./lost-order.ts";
+import { requireSignedListingId } from "./metadata.ts";
+import type { SessionStanding } from "./session-standing.ts";
 
 type StandingKind = SessionStanding["kind"];
 

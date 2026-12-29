@@ -1,8 +1,6 @@
 import type { TxScope } from "#db/client.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import type { StockItem } from "#db/stock/items.ts";
-import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { insertInto, update } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -12,6 +10,8 @@ import {
   statusChangeOf,
 } from "#shared/stock/items.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
+import type { StockItem } from "./items.ts";
+import { firstRowOn } from "./revision-writes.ts";
 
 export const movementWrite = (
   item: Pick<StockItem, "id" | "status">,

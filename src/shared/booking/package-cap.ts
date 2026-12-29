@@ -1,19 +1,5 @@
 // effects: pure
-import { packageQuantityLimit } from "#booking/capacity-tree.ts";
-import {
-  type ChildrenByParent,
-  childCanBeBooked,
-  type MemberWithChildren,
-  membersWithChildren,
-  type TicketListing,
-  ticketsThatFitInPool,
-} from "#booking/model.ts";
-import type { TreePackage } from "#booking/page-packages.ts";
-import {
-  type BookingTree,
-  fixedQuantitiesByListingId,
-  packageSubTree,
-} from "#booking/tree.ts";
+
 import { requiredMapValue, sumByKey, sumOf } from "#fp";
 import {
   childCapacityPartsFor,
@@ -25,6 +11,21 @@ import {
   sharedGroupRemaining,
 } from "#shared/group-capacity.ts";
 import { firstOf } from "#shared/required-value.ts";
+import { packageQuantityLimit } from "./capacity-tree.ts";
+import {
+  type ChildrenByParent,
+  childCanBeBooked,
+  type MemberWithChildren,
+  membersWithChildren,
+  type TicketListing,
+  ticketsThatFitInPool,
+} from "./model.ts";
+import type { TreePackage } from "./page-packages.ts";
+import {
+  type BookingTree,
+  fixedQuantitiesByListingId,
+  packageSubTree,
+} from "./tree.ts";
 
 /** Spots still free in each capacity group, keyed by group id. */
 type GroupRemaining = ReadonlyMap<number, number>;

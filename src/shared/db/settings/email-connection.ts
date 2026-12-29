@@ -2,18 +2,15 @@ import { encrypt } from "#crypto/encryption.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { queryOneOn } from "#db/on-tx.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  invalidateVersionProbe,
-  settingsVersionIncrement,
-} from "#db/settings/cache.ts";
-import { settingUpsert, syncStoredSettings } from "#db/settings/raw-writes.ts";
-import { setSnapshotField } from "#db/settings/snapshot.ts";
-import { STORED_VERSION } from "#db/settings/version.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 import type { EmailProvider } from "#shared/email/providers.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { invalidateVersionProbe, settingsVersionIncrement } from "./cache.ts";
+import { settingUpsert, syncStoredSettings } from "./raw-writes.ts";
+import { setSnapshotField } from "./snapshot.ts";
+import { STORED_VERSION } from "./version.ts";
 
 const { EMAIL_PROVIDER, EMAIL_API_KEY, EMAIL_FROM_ADDRESS } = CONFIG_KEYS;
 const CONNECTION_KEYS = [EMAIL_PROVIDER, EMAIL_API_KEY, EMAIL_FROM_ADDRESS];

@@ -4,8 +4,8 @@
  * plain-text outputs read away from the site (bulk emails and syndication feeds).
  */
 
-import { shortFormImageId } from "#shared/images/short-form.ts";
 import { rewriteImageDestinations } from "#shared/markdown.ts";
+import { shortFormImageId } from "./short-form.ts";
 
 /** Prefix every root-relative image path with the site origin. External
  * readers (email clients, RSS readers, calendar apps) cannot resolve

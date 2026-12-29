@@ -4,4 +4,4 @@
  * Used by TypeScript in development mode
  */
 
-export { Fragment, jsx, jsxDEV, jsxs, Raw } from "#jsx/jsx-runtime.ts";
+export { Fragment, jsx, jsxDEV, jsxs, Raw } from "./jsx-runtime.ts";

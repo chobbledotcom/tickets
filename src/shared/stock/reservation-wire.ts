@@ -1,19 +1,19 @@
 // effects: pure
 import * as v from "valibot";
 import type { CamelCased } from "#shared/column-names.ts";
-import { StockHoldRowSchema } from "#shared/stock/hold-wire.ts";
-import { LOSS_WARNING_KINDS } from "#shared/stock/loss-impact.ts";
+import { IsoDateSchema } from "#shared/validation/date-string.ts";
+import { StockHoldRowSchema } from "./hold-wire.ts";
+import { LOSS_WARNING_KINDS } from "./loss-impact.ts";
 import {
   ACTIVE_ALLOCATION_STATUSES,
   StockAllocationStatusSchema,
-} from "#shared/stock/machines.ts";
+} from "./machines.ts";
 import {
   MAX_STOCK_QUANTITY,
   NonNegativeWholeNumber,
   PositiveWholeNumber,
-} from "#shared/stock/primitives.ts";
-import { RevisionSchema } from "#shared/stock/revision.ts";
-import { IsoDateSchema } from "#shared/validation/date-string.ts";
+} from "./primitives.ts";
+import { RevisionSchema } from "./revision.ts";
 
 const owner = {
   attendee_id: PositiveWholeNumber,

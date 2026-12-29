@@ -3,7 +3,7 @@ import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, typedSql } from "#db/sql.ts";
-import { reservedUnits } from "#db/stock/reservations.ts";
+import { reservedUnits } from "./reservations.ts";
 
 /** The roots and every item that their kits reach in one direction. */
 export const kitIds = (
