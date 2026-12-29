@@ -7,6 +7,8 @@
 import { listingRecipientEmailPart } from "#db/attendees/pii.ts";
 import { knownPart } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { listingNoteFeature } from "#features/admin/catalog-notes.ts";
+import { catalogTabs, staffOnly } from "#features/admin/catalog-tabs.ts";
 import {
   type ActionDef,
   actionSection,
@@ -28,15 +30,13 @@ import {
   isOwnerRole,
   isPaidListing,
 } from "#types";
-import { listingNoteFeature } from "./catalog-notes.ts";
-import { catalogTabs, staffOnly } from "./catalog-tabs.ts";
 import {
   type LoadedListing,
   listingBannerPart,
   listingOverviewPanel,
   listingPageEntityPart,
   listingRosterPanel,
-} from "./listing-page-data.ts";
+} from "./page-data.ts";
 import {
   listingActivity,
   listingAttributes,
@@ -45,7 +45,7 @@ import {
   listingQr,
   listingQuestions,
   listingStock,
-} from "./listing-page-management-panels.ts";
+} from "./page-management-panels.ts";
 
 type ActionListing = LoadedListing & {
   readonly hasEmailableAttendees: boolean;

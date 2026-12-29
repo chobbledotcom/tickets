@@ -6,9 +6,9 @@
  * changes nothing.
  */
 
-import type { AssignCard } from "#features/admin/listings-switch.ts";
 import { t } from "#i18n";
 import { formatDateLabel } from "#shared/date-labels.ts";
+import type { AssignCard } from "./switch.ts";
 
 /** The date box the save reads the move's day from. The card renders it and
  * the plan's POST reads it — one name, owned here at the markup. */

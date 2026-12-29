@@ -4,7 +4,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { bodyToUpdateInput } from "#features/admin/api-listing-body.ts";
+import { bodyToUpdateInput } from "#features/listings/api-body.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { describeWithAttributes } from "#test-utils/feature-suites.ts";
 

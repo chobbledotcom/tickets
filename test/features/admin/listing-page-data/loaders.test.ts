@@ -12,7 +12,7 @@ import { sql } from "#db/sql.ts";
 import {
   listingActivityPreviewPart,
   listingPageEntityPart,
-} from "#features/admin/listing-page-data.ts";
+} from "#features/listings/page-data.ts";
 import {
   getListingActivityLog,
   logActivity,

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { bodyToUpdateInput } from "#features/admin/api-listing-body.ts";
+import { bodyToUpdateInput } from "#features/listings/api-body.ts";
 import { recurringPlanError } from "#features/subscriptions/listing-rules.ts";
 import { t } from "#i18n";
 import { requireSuccess } from "#shared/result.ts";

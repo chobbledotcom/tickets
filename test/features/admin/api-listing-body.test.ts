@@ -5,7 +5,7 @@ import { settings } from "#db/settings.ts";
 import {
   bodyToCreateInput,
   bodyToUpdateInput,
-} from "#features/admin/api-listing-body.ts";
+} from "#features/listings/api-body.ts";
 import { requireSuccess } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

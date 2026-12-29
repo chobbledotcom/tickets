@@ -4,7 +4,7 @@ import type { SqlStatement } from "#db/sql.ts";
 import {
   createListingFromForm,
   parseListingUpdateForm,
-} from "#features/admin/listings-form.ts";
+} from "#features/listings/form.ts";
 import { t } from "#i18n";
 import { listingRecord } from "#shared/records/listings.ts";
 import { listingFormView } from "#templates/fields/listing.ts";

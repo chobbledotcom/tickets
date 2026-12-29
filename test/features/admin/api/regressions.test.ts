@@ -4,7 +4,7 @@ import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { bodyToCreateInput } from "#features/admin/api-listing-body.ts";
+import { bodyToCreateInput } from "#features/listings/api-body.ts";
 import { t } from "#i18n";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
 import { assertJson, expectApiError } from "#test-utils/assertions.ts";

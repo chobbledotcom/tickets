@@ -19,6 +19,8 @@ import {
   getStoredListingWithCount,
   requireListingWithCount,
 } from "#db/listings/records.ts";
+import { withEntityFromParam } from "#features/admin/entity-handlers.ts";
+import { makeMoneyAdjustHandler } from "#features/admin/money-adjust.ts";
 import {
   type AuthSession,
   CONTENT_MULTIPART,
@@ -47,36 +49,34 @@ import {
   type ListingTemplate,
   submissionRequiresDate,
 } from "#shared/listing-templates.ts";
-import {
-  adminDuplicateListingPage,
-  adminListingNewPage,
-  adminListingPickerPage,
-} from "#templates/admin/listings/form-pages.tsx";
 import { listingFormView } from "#templates/fields/listing.ts";
 import {
   type AdminSession,
   isListingType,
   type ListingWithCount,
 } from "#types";
-import { withEntityFromParam } from "./entity-handlers.ts";
-import { getListingAndGroups } from "./listing-page-data.ts";
 import {
   handleListingEditSuccess,
   parseAggregatesForRole,
   renderListingEditError,
-} from "./listings-edit-save.ts";
+} from "./edit-save.ts";
 import {
   createListingFromForm,
   parseListingForm,
   updateListingFromForm,
-} from "./listings-form.ts";
-import { copyDuplicatedChildEdges } from "./listings-parents.ts";
+} from "./form.ts";
+import {
+  adminDuplicateListingPage,
+  adminListingNewPage,
+  adminListingPickerPage,
+} from "./form-pages.tsx";
+import { getListingAndGroups } from "./page-data.ts";
+import { copyDuplicatedChildEdges } from "./parents.ts";
 import {
   planListingTypeSwitch,
   renderListingSwitchAssignPage,
-} from "./listings-switch.ts";
-import { processUploadsAndRedirect } from "./listings-uploads.ts";
-import { makeMoneyAdjustHandler } from "./money-adjust.ts";
+} from "./switch.ts";
+import { processUploadsAndRedirect } from "./uploads.ts";
 
 /**
  * No ?template param → show the type-picker card page.

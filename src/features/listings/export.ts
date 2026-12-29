@@ -19,11 +19,8 @@ import { pageGuardAt } from "#features/route-gates.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { attendeeListOrder } from "#shared/attendee-list-controls.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import {
-  completePaymentAttendees,
-  filterAttendees,
-} from "#templates/admin/listings/attendees.tsx";
-import { openRosterDay, rosterSelection } from "./listings-view.ts";
+import { completePaymentAttendees, filterAttendees } from "./attendees.tsx";
+import { openRosterDay, rosterSelection } from "./view.ts";
 
 export const handleAdminListingExport: TypedRouteHandler<
   "GET /admin/listing/:id/export"

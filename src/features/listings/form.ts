@@ -75,10 +75,7 @@ import {
   type ListingWithCount,
   parseDayPrices,
 } from "#types";
-import {
-  persistListingJoins,
-  prepareListingJoins,
-} from "./api-listing-joins.ts";
+import { persistListingJoins, prepareListingJoins } from "./api-joins.ts";
 
 type ListingWriteMode = "create" | "update";
 type EmptyBookableDaysPolicy = "defaultAllDays" | "preserveEmpty";

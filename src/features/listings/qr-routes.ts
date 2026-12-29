@@ -47,16 +47,16 @@ import {
 } from "#shared/validation/money.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
-  type AdminListingQrResult,
-  type AdminListingQrValues,
-  adminListingQrPage,
-} from "#templates/admin/listing-qr.tsx";
-import {
   checkUnlessBlank,
   validateName,
 } from "#templates/fields/validators.ts";
 import type { AdminSession, ListingWithCount } from "#types";
-import { loadListingOr } from "./load-listing.ts";
+import { loadListingOr } from "./load.ts";
+import {
+  type AdminListingQrResult,
+  type AdminListingQrValues,
+  adminListingQrPage,
+} from "./qr-templates.tsx";
 
 export const EMPTY_QR_VALUES: AdminListingQrValues = {
   customerName: "",

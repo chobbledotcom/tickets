@@ -28,12 +28,12 @@ import {
 import { listingRecord } from "#shared/records/listings.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
+import type { AdminSession, ListingWithCount } from "#types";
 import {
   adminDeactivateListingPage,
   adminListingDeletePage,
   adminReactivateListingPage,
-} from "#templates/admin/listings/lifecycle.tsx";
-import type { AdminSession, ListingWithCount } from "#types";
+} from "./lifecycle.tsx";
 
 /** Factory for listing toggle routes (deactivate and reactivate). */
 const listingToggleRoutes = (opts: {

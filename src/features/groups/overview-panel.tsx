@@ -2,6 +2,7 @@
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import type { GroupListingCandidate } from "#db/groups/candidates.ts";
 import type { ListingAggregateRecalculation } from "#db/listings/aggregates.ts";
+import { MoneySummaryBlock } from "#features/listings/ledger-section.tsx";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import { isReadOnly } from "#shared/read-only-mode.ts";
@@ -16,7 +17,6 @@ import {
   sumQuantity,
 } from "#templates/admin/detail-rows.tsx";
 import { HiddenDetailRow } from "#templates/admin/hidden-row.tsx";
-import { MoneySummaryBlock } from "#templates/admin/listings/ledger-section.tsx";
 import {
   availablePublicUrl,
   PublicUrlRows,

@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { isIncompletePayment } from "#shared/incomplete-payment.ts";
 import {
   attendeeStatsForListing,
   completePaymentAttendees,
-} from "#templates/admin/listings/attendees.tsx";
+} from "#features/listings/attendees.tsx";
+import { isIncompletePayment } from "#shared/incomplete-payment.ts";
 import { getListingForm } from "#templates/fields/listing.ts";
 import { registerListingTemplateHooks } from "#test/ui/templates/admin/listings/helpers.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";

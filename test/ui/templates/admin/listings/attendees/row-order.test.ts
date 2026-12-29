@@ -6,8 +6,8 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { AttendeesSection } from "#features/listings/attendees.tsx";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
-import { AttendeesSection } from "#templates/admin/listings/attendees.tsx";
 import { testRosterListSetup } from "#test-utils/attendee-list.ts";
 import { bookedLineRow } from "#test-utils/attendees/pair-bookings.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";

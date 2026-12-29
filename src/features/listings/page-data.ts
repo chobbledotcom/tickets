@@ -36,10 +36,12 @@ import { listingChoiceAnswersPart } from "#db/questions/attendee-answers/reads.t
 import { listingQuestionsPart } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { loadAttendeeListDetails } from "#features/admin/attendee-warnings.ts";
+import { listingNoteFeature } from "#features/admin/catalog-notes.ts";
 import {
   type EntityBannerPart,
   panelPart,
 } from "#features/admin/entity-pages.ts";
+import { staffNotesPart } from "#features/admin/record-notes.ts";
 import { categoryListingLinks } from "#features/categories/db.ts";
 import {
   type ListingPublicPageState,
@@ -51,25 +53,19 @@ import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { resolveListingDate } from "#shared/listing-defaults.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
-  ListingBanner,
-  ListingOverviewPanel,
-  overviewStatsFromDbStats,
-} from "#templates/admin/listings/overview.tsx";
-import { ListingRosterPanel } from "#templates/admin/listings/roster.tsx";
-import {
   type Category,
   type Group,
   isOwnerRole,
   isPaidListing,
   type ListingWithCount,
 } from "#types";
-import { listingNoteFeature } from "./catalog-notes.ts";
 import {
-  dateOptionsFor,
-  openRosterDay,
-  rosterSelection,
-} from "./listings-view.ts";
-import { staffNotesPart } from "./record-notes.ts";
+  ListingBanner,
+  ListingOverviewPanel,
+  overviewStatsFromDbStats,
+} from "./overview.tsx";
+import { ListingRosterPanel } from "./roster.tsx";
+import { dateOptionsFor, openRosterDay, rosterSelection } from "./view.ts";
 
 export const listingEditFields = (
   listing: ListingWithCount,

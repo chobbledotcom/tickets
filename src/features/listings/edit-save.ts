@@ -29,9 +29,9 @@ import { entityReturnPath } from "#shared/admin-pages.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { getListingAggregateFields } from "#templates/fields/aggregate.ts";
 import type { AdminSession, Listing, ListingWithCount } from "#types";
-import { listingPage } from "./listing-page.ts";
-import { listingEditPanel } from "./listing-page-management-panels.ts";
-import { processUploadsAndRedirect } from "./listings-uploads.ts";
+import { listingPage } from "./page.ts";
+import { listingEditPanel } from "./page-management-panels.ts";
+import { processUploadsAndRedirect } from "./uploads.ts";
 
 /** The earliest over-capacity day across every group the listing belongs to,
  * or null when all groups fit. The listing save already updated the ranges. */

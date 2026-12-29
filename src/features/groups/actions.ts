@@ -27,7 +27,6 @@ import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
 import { freshSlugs } from "#db/slug-registry.ts";
 import { createVerifiedFormRoute } from "#features/admin/confirmation.ts";
-import { remapDuplicatedGroupEdges } from "#features/admin/listings-parents.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { listingAttributeOptions } from "#features/attributes/db.ts";
 import { formPolicyFor, pageGuardFor } from "#features/auth.ts";
@@ -35,6 +34,7 @@ import {
   categoryGroupLinks,
   categoryListingLinks,
 } from "#features/categories/db.ts";
+import { remapDuplicatedGroupEdges } from "#features/listings/parents.ts";
 import { deactivationOrphanedAddOnError } from "#features/modifiers/add-on-reachability.ts";
 import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
 import type { TypedRouteHandler } from "#features/router.ts";

@@ -13,7 +13,7 @@ import {
   filterByDate,
   rosterListSetup,
   rosterSelection,
-} from "#features/admin/listings-view.ts";
+} from "#features/listings/view.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createDailyTestAttendee } from "#test-utils/db-helpers/attendees.ts";

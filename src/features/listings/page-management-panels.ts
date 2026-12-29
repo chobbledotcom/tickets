@@ -19,14 +19,14 @@ import { itemLinkTargets } from "#shared/item-links/target.ts";
 import { parseListingFields } from "#shared/listing-fields.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
 import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
-import { ListingQrPanel } from "#templates/admin/listing-qr.tsx";
-import { ListingEditPanel } from "#templates/admin/listings/edit-panel.tsx";
-import { ListingImagesPanel } from "#templates/admin/listings/listing-images.tsx";
-import type { ListingEditPanelOptions } from "#templates/admin/listings/types.ts";
 import type { ListingWithCount } from "#types";
-import type { LoadedListing } from "./listing-page-data.ts";
-import { EMPTY_QR_VALUES, qrFormParts } from "./listing-qr.ts";
-import { listingEditPart } from "./listings-parents.ts";
+import { ListingEditPanel } from "./edit-panel.tsx";
+import { ListingImagesPanel } from "./images-panel.tsx";
+import type { LoadedListing } from "./page-data.ts";
+import { listingEditPart } from "./parents.ts";
+import { EMPTY_QR_VALUES, qrFormParts } from "./qr-routes.ts";
+import { ListingQrPanel } from "./qr-templates.tsx";
+import type { ListingEditPanelOptions } from "./types.ts";
 
 /** The Edit tab uses stored values, batched in Stage 1. On a rejected save
  * re-render the submitted selections instead of the stored ones. */

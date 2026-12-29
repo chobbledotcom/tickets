@@ -8,7 +8,7 @@
 
 import * as v from "valibot";
 import type { AdminApiAttendee } from "#features/admin/api-attendees.ts";
-import { toAdminListing } from "#features/admin/api-listings.ts";
+import { toAdminListing } from "#features/listings/api-routes.ts";
 import { reviewListExtras } from "#features/reviews/api-schema.ts";
 import {
   ADMIN_API_RESOURCES,

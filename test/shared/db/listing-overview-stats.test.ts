@@ -13,11 +13,11 @@ import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { reserveSession } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
-import type { AccountRef } from "#shared/ledger/types.ts";
 import {
   overviewStatsFromAttendees,
   overviewStatsFromDbStats,
-} from "#templates/admin/listings/overview.tsx";
+} from "#features/listings/overview.tsx";
+import type { AccountRef } from "#shared/ledger/types.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

@@ -5,7 +5,6 @@ import type { ActivityLogEntry } from "#db/activity-log.ts";
 import type { ListingAggregateRecalculation } from "#db/listings/aggregates.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import type { WarningsByAttendee } from "#features/admin/attendee-warnings.ts";
-import type { AssignPageContext } from "#features/admin/listings-switch.ts";
 import type { ListingPublicPageState } from "#features/public/page-listings.ts";
 import type {
   AttendeeListSetup,
@@ -20,6 +19,7 @@ import type {
   Group,
   ListingWithCount,
 } from "#types";
+import type { AssignPageContext } from "./switch.ts";
 
 export type GroupContext = {
   group: Pick<Group, "id" | "name" | "maxAttendees">;

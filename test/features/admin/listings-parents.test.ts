@@ -9,7 +9,7 @@ import {
   listingEditPart,
   remapDuplicatedGroupEdges,
   validateChildEdges,
-} from "#features/admin/listings-parents.ts";
+} from "#features/listings/parents.ts";
 import { t } from "#i18n";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
