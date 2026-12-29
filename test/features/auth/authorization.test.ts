@@ -10,7 +10,6 @@ import {
   pageGuardFor,
   requireContentOr,
   requireDeliveryOr,
-  requireSiteOr,
   withAuth,
   withSession,
 } from "#features/auth.ts";
@@ -38,7 +37,7 @@ const EVERY_GUARD: Guard[] = [
   pageGuardFor(adminDestinationAt("/admin/backup")),
   pageGuardFor(adminDestinationAt("/admin/calendar")),
   requireContentOr,
-  requireSiteOr,
+  pageGuardFor(adminDestinationAt("/admin/site")),
   requireDeliveryOr,
 ];
 
@@ -122,8 +121,12 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     ]);
   });
 
-  it("requireSiteOr admits site editors (owner, editor), not managers or agents", async () => {
-    await expectAdmits(requireSiteOr, await roleCookies(), ["owner", "editor"]);
+  it("a site-declared page guard admits site editors (owner, editor), not managers or agents", async () => {
+    await expectAdmits(
+      pageGuardFor(adminDestinationAt("/admin/site")),
+      await roleCookies(),
+      ["owner", "editor"],
+    );
   });
 
   it("requireDeliveryOr admits delivery roles (owner, manager, agent), not editors", async () => {
