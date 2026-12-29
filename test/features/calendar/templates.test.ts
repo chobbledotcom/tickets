@@ -18,7 +18,7 @@ import {
   calendarAttendee,
   calendarDate,
   calendarHtml,
-} from "./calendar/helpers.ts";
+} from "./templates-helpers.ts";
 
 describe("adminCalendarPage", () => {
   beforeAll(setupAdminPageTest);

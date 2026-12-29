@@ -10,7 +10,7 @@ import {
   type Shop,
 } from "#test/blackbox/seed.ts";
 import { followTo, idFromRedirect } from "#test/blackbox/settings.ts";
-import { previewedBody } from "#test/features/admin/invoice-helpers.ts";
+import { previewedBody } from "#test/features/invoices/helpers.ts";
 import { postAttendeePayment } from "#test/integration/server/ledger/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

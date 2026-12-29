@@ -8,11 +8,7 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import {
-  bookDailyTicket,
-  fetchCalendarHtml,
-  tomorrow,
-} from "./calendar-test-helpers.ts";
+import { bookDailyTicket, fetchCalendarHtml, tomorrow } from "./helpers.ts";
 
 describeWithEnv(
   "admin calendar availability checker",

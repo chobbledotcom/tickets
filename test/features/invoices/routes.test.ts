@@ -30,7 +30,7 @@ import {
   pageText,
   previewedBody,
   previewInvoice,
-} from "./invoice-helpers.ts";
+} from "./helpers.ts";
 
 const CREATED = "2026-11-03T09:00:00.000Z";
 
