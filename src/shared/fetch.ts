@@ -5,6 +5,7 @@
 
 import { extendedBy, mapNotNullish } from "#fp";
 import { formattedError } from "#shared/named-error.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { errorResult, type Result } from "#shared/result.ts";
 import { collectStreamBytes } from "#shared/stream-chunks.ts";
@@ -91,7 +92,13 @@ export const parseApiError = (
   keys?: string[],
 ): Result<never> & { ok: false } =>
   errorResult(
-    `${label} failed (${response.status}): ${apiErrorMessage(response.text, keys)}`,
+    apiFaultText(
+      paramFault(
+        "failure",
+        label,
+        `failed (${response.status}): ${apiErrorMessage(response.text, keys)}`,
+      ),
+    ),
   );
 
 /** Eagerly read a raw Response into the shared FetchResult shape, preventing

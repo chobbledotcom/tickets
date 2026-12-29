@@ -11,6 +11,7 @@ import {
   bunnyInit,
   bunnySend,
 } from "#shared/bunny-api.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { Result } from "#shared/result.ts";
 
 /** POST/PUT to /compute/script/{id}/{action} with a JSON body. */
@@ -87,7 +88,13 @@ export const createEdgeScriptImpl = async (
   const [linkedPullZone] = LinkedPullZones;
   if (linkedPullZone === undefined) {
     return {
-      error: "Create edge script returned an invalid response",
+      error: apiFaultText(
+        paramFault(
+          "unreadable",
+          "Create edge script",
+          "returned an invalid response",
+        ),
+      ),
       ok: false,
     };
   }
