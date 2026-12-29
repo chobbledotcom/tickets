@@ -85,16 +85,21 @@ export const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
 interface AdminNavProps {
   active: NavActive;
   session: AdminSession;
+  surface?: AdminSurfaceContext | undefined;
 }
 
 /**
  * The admin navigation derives the menu from the route that the page names.
  */
-export const AdminNav = ({ active, session }: AdminNavProps): JSX.Element => {
+export const AdminNav = ({
+  active,
+  session,
+  surface,
+}: AdminNavProps): JSX.Element => {
   // Flag this render as an admin page so the Layout emits the admin footer
   // (Chobble link, optional debug menu, and the logout button).
   markAdminFooter(session.adminLevel);
-  const ctx = navCtx(session.adminLevel);
+  const ctx = surface ?? navCtx(session.adminLevel);
   const { levels, root } = adminNavigation(active, ctx, t);
   return (
     <>

@@ -15,6 +15,12 @@ import { upcomingServicingSection } from "#features/servicing/events-template.ts
 import { filter, joinStrings, map, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import type { AdminStaticDestinationId } from "#shared/admin-surface/ids.ts";
+import {
+  adminDestinationAllowed,
+  adminPattern,
+} from "#shared/admin-surface.ts";
 import { groupAttendeeRows } from "#shared/attendee-table-rows.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { formatCurrency } from "#shared/currency.ts";
@@ -26,10 +32,12 @@ import {
   typeFilterOptions,
 } from "#shared/listing-filter.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { ListingColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import {
+  renderAdminPageSpec,
+  type SurfaceBody,
+} from "#templates/admin/admin-page-spec.tsx";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
 import {
   attributeFilterHref,
@@ -46,7 +54,7 @@ import {
   renderListingsTableSection,
 } from "#templates/admin/listing-table.tsx";
 import { WelcomeBanner } from "#templates/admin/welcome-banner.tsx";
-import { ActionButton } from "#templates/components/actions.tsx";
+import { ActionButton, type IconName } from "#templates/components/actions.tsx";
 import {
   AttributeFilterBars,
   FilterBar,
@@ -82,16 +90,44 @@ const attributeBars =
     />
   );
 
-export const DashboardQuickActions = (): JSX.Element => (
-  <p class="actions">
-    <ActionButton href="/admin/listing/new" icon="plus">
-      {t("admin.dashboard.add_listing")}
-    </ActionButton>
-    <ActionButton href="/admin/attendees/new" icon="user-plus">
-      {t("admin.listings.add_attendee")}
-    </ActionButton>
-  </p>
-);
+type QuickAction = {
+  readonly destination: AdminStaticDestinationId;
+  readonly icon: IconName;
+  readonly labelKey: string;
+};
+
+const DASHBOARD_QUICK_ACTIONS: readonly QuickAction[] = [
+  {
+    destination: "listingNew",
+    icon: "plus",
+    labelKey: "admin.dashboard.add_listing",
+  },
+  {
+    destination: "attendeeNew",
+    icon: "user-plus",
+    labelKey: "admin.listings.add_attendee",
+  },
+];
+
+const DashboardQuickActions = ({
+  surface,
+}: {
+  surface: AdminSurfaceContext;
+}): JSX.Element | null => {
+  const allowed = DASHBOARD_QUICK_ACTIONS.filter(({ destination }) =>
+    adminDestinationAllowed(destination, surface.adminLevel, surface.mode),
+  );
+  if (allowed.length === 0) return null;
+  return (
+    <p class="actions">
+      {allowed.map(({ destination, icon, labelKey }) => (
+        <ActionButton href={adminPattern(destination)} icon={icon}>
+          {t(labelKey)}
+        </ActionButton>
+      ))}
+    </p>
+  );
+};
 
 /** Checkbox item for multi-booking link builder */
 const MultiBookingCheckbox = ({ e }: { e: ListingWithCount }): string =>
@@ -249,7 +285,7 @@ export const pendingNotificationsSection = (count: number): string =>
 
 /** Open the admin dashboard at `/admin/` under the Listings title. */
 const renderDashboard = (
-  body: JSX.Element,
+  body: SurfaceBody,
   flash: { error?: string | undefined; success?: string | undefined },
   session: AdminSession,
 ): string =>
@@ -318,32 +354,36 @@ export const adminDashboardPage = (
   );
 
   return renderDashboard(
-    <>
-      {showWelcome && !isReadOnly() && <WelcomeBanner />}
+    (surface) => (
+      <>
+        {showWelcome && surface.mode === "normal" && (
+          <WelcomeBanner surface={surface} />
+        )}
 
-      {!isReadOnly() && <DashboardQuickActions />}
+        <DashboardQuickActions surface={surface} />
 
-      <ListingsTableBlock
-        columnKeys={columnKeys}
-        filters={filters}
-        header={filterHeader}
-        listings={shownListings}
-      />
+        <ListingsTableBlock
+          columnKeys={columnKeys}
+          filters={filters}
+          header={filterHeader}
+          listings={shownListings}
+        />
 
-      {stats && <Raw html={activeListingStatsSection(stats)} />}
+        {stats && <Raw html={activeListingStatsSection(stats)} />}
 
-      <Raw html={pendingNotificationsSection(pendingNotifications)} />
+        <Raw html={pendingNotificationsSection(pendingNotifications)} />
 
-      {upcomingHolidays.length > 0 && (
-        <Raw html={upcomingHolidaysSection(upcomingHolidays)} />
-      )}
+        {upcomingHolidays.length > 0 && (
+          <Raw html={upcomingHolidaysSection(upcomingHolidays)} />
+        )}
 
-      {upcomingServicingEvents.length > 0 && (
-        <Raw html={upcomingServicingSection(upcomingServicingEvents)} />
-      )}
+        {upcomingServicingEvents.length > 0 && (
+          <Raw html={upcomingServicingSection(upcomingServicingEvents)} />
+        )}
 
-      <Raw html={newestAttendeesSection(newestAttendees, listings)} />
-    </>,
+        <Raw html={newestAttendeesSection(newestAttendees, listings)} />
+      </>
+    ),
     { error: imageError, success: successMessage },
     session,
   );
