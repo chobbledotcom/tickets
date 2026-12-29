@@ -7,6 +7,7 @@ import {
   ledgerEntryAddHref,
   ledgerEntryEditHref,
   listingLedgerHref,
+  serviceCostLedgerHref,
 } from "#shared/ledger-links.ts";
 
 describe("ledger links", () => {
@@ -26,5 +27,13 @@ describe("ledger links", () => {
 
   it("the full-ledger href scopes to one listing", () => {
     expect(listingLedgerHref(5)).toBe("/admin/ledger?listing=5");
+  });
+
+  it("the service cost ledger href follows the listing state", () => {
+    expect(serviceCostLedgerHref(11, null, false)).toBe(
+      "/admin/ledger/business_cost/11",
+    );
+    expect(serviceCostLedgerHref(11, 5, true)).toBe("/admin/ledger?listing=5");
+    expect(serviceCostLedgerHref(11, 5, false)).toBe("/admin/ledger/cost/5");
   });
 });
