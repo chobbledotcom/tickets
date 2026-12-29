@@ -1,6 +1,6 @@
 /** The listing form, as the owner's page draws and checks it. */
 
-import { getListingForm, listingFormView } from "#templates/fields/listing.ts";
+import { getListingForm, listingFormView } from "#features/listings/fields.ts";
 import { baseListingForm } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 

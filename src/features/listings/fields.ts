@@ -22,10 +22,6 @@ import {
 } from "#shared/rest/field-specs.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { moneyPattern } from "#templates/components/price-input.tsx";
-import {
-  type ListingCopy,
-  listingCopy,
-} from "#templates/fields/listing-copy.ts";
 import { fieldsToBoxes } from "#templates/fields/record-fields.ts";
 import {
   getSlugField,
@@ -34,6 +30,7 @@ import {
   validateNonNegativePrice,
 } from "#templates/fields/validators.ts";
 import type { AdminLevel } from "#types";
+import { type ListingCopy, listingCopy } from "./fields-copy.ts";
 
 export interface ListingFormView {
   /** The fields this writer cannot set. The page hides their boxes. */

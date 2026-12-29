@@ -19,16 +19,13 @@ import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlashFormId } from "#shared/flash-context.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { Flash } from "#shared/forms/flash.tsx";
-import { getPrivacyOrphansForm, PURGE_ACTION } from "#shared/forms/privacy.ts";
-import {
-  getPrivacyEraseForm,
-  PRIVACY_ERASE_FORM_ID,
-} from "#shared/forms/privacy-erase.ts";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseHtml } from "#templates/components/prose-html.tsx";
+import { getPrivacyEraseForm, PRIVACY_ERASE_FORM_ID } from "./erase-form.ts";
+import { getPrivacyOrphansForm, PURGE_ACTION } from "./forms.ts";
 import { ProviderRefundCaseQueue } from "./provider-refund-cases.tsx";
 
 export type PrivacyPageData = {

@@ -17,8 +17,8 @@ import {
 import type { ListingTemplate } from "#shared/listing-templates.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import { moneyPattern } from "#templates/components/price-input.tsx";
-import { getListingForm } from "#templates/fields/listing.ts";
 import { clampDurationDays, type ListingWithCount } from "#types";
+import { getListingForm } from "./fields.ts";
 import { formatBookableDays } from "./helpers.ts";
 
 const formatDatetimeLocal = (iso: string | null): string | null =>

@@ -12,7 +12,7 @@ import {
   clearTokenAttempts,
   isTokenRateLimited,
   recordTokenFailure,
-} from "#db/token-attempts.ts";
+} from "#features/tickets/token-attempts.ts";
 import {
   lookupSingleTokenPassData,
   resolveEntries,

@@ -16,6 +16,8 @@ import {
   type ContactInfoKey,
 } from "#shared/contact-info.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { droppedSubscriptionErrors } from "./merge-subscription-rows.ts";
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
@@ -26,9 +28,7 @@ import type {
   BookingConflictClass,
   BuildAttendeeMergeDiffInput,
   MergeBookingChoice,
-} from "#shared/merge/attendee-merge-types.ts";
-import { droppedSubscriptionErrors } from "#shared/merge/subscription-rows.ts";
-import { requireValue } from "#shared/required-value.ts";
+} from "./merge-types.ts";
 
 /** Attendee answer map keyed by question ID. */
 export type AnswerMap = Map<number, { answerId: number; answerText: string }>;

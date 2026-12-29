@@ -8,12 +8,6 @@ import {
   ExternalSourceIdSchema,
   RequiredExternalIdSchema,
 } from "#features/external-sources/api-schema.ts";
-import {
-  AdjustmentItemSchema,
-  LinePriceSchema,
-  PaymentItemSchema,
-  UpdateAdjustmentItemSchema,
-} from "#shared/booking-inputs.ts";
 import type { CreateAdjustment } from "#shared/checkout-complete.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { issueMessage } from "#shared/rest/api-body-fields.ts";
@@ -25,6 +19,12 @@ import {
   isInstant,
 } from "#shared/validation/timestamp.ts";
 import { MAX_DURATION_DAYS } from "#types";
+import {
+  AdjustmentItemSchema,
+  LinePriceSchema,
+  PaymentItemSchema,
+  UpdateAdjustmentItemSchema,
+} from "./booking-inputs.ts";
 
 const LINE_ERROR = `{at} needs a positive listingId and quantity, and a whole durationDays from 1 to ${MAX_DURATION_DAYS}`;
 const CREATED_ERROR = "created must be a valid instant as 2026-09-01T09:00:00Z";

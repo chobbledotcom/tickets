@@ -16,11 +16,6 @@ import {
 } from "#db/attendees/tokens.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import {
-  clearTokenAttempts,
-  isTokenRateLimited,
-  recordTokenFailure,
-} from "#db/token-attempts.ts";
 import { notFoundResponse, publicPageResponse } from "#features/response.ts";
 import type { PathMethodRoute } from "#features/types.ts";
 import { byId, compact, unique } from "#fp";
@@ -40,6 +35,11 @@ import {
   hasTicketQuantity,
   type ListingWithCount,
 } from "#types";
+import {
+  clearTokenAttempts,
+  isTokenRateLimited,
+  recordTokenFailure,
+} from "./token-attempts.ts";
 
 export type { WalletPassData };
 

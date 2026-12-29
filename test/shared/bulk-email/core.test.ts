@@ -6,7 +6,7 @@ import {
   parseDraft,
   serializeDraft,
   validateDraftInput,
-} from "#shared/bulk-email.ts";
+} from "#features/bulk-email/domain.ts";
 import {
   targetComposeControl,
   targetQuery,

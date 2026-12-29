@@ -7,7 +7,7 @@ import { sql } from "#db/sql.ts";
 import {
   type EmailTemplateInput,
   emailTemplateRecord,
-} from "#shared/records/email-templates.ts";
+} from "#features/bulk-email/template-record.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { writtenRow } from "#test-utils/record-commands.ts";
 import { describeRecord } from "#test-utils/record-labels.ts";

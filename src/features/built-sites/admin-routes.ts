@@ -9,14 +9,9 @@ import type { RouteHandlerFn } from "#features/router.ts";
 import { t } from "#i18n";
 import { isBuilderEnabled } from "#shared/config.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
-import { isProvisioned, isReservedRenewal } from "#shared/renewal-helpers.ts";
 import { getQualifyingTierListings } from "#shared/renewal-tier.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { rotateRenewalToken } from "#shared/site-renewal.ts";
-import {
-  provisionSiteScheduler,
-  type SchedulerFault,
-} from "#shared/site-scheduler.ts";
 import { addMissingSiteSecrets } from "#shared/site-secrets.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { getBuiltSiteForm } from "#templates/fields/admin.ts";
@@ -32,6 +27,8 @@ import {
   handleProvisionRenewal,
   handleReSyncDeadline,
 } from "./renewal-actions.ts";
+import { isProvisioned, isReservedRenewal } from "./renewal-helpers.ts";
+import { provisionSiteScheduler, type SchedulerFault } from "./scheduler.ts";
 import { handleSaveSiteSupportMessage } from "./support-message.ts";
 import { answerTab, refuseTab } from "./tab.ts";
 import {

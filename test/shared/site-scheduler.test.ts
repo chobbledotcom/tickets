@@ -9,9 +9,9 @@ import {
   insertBuiltSite,
   updateBuiltSite,
 } from "#features/built-sites/db.ts";
+import { provisionSiteScheduler } from "#features/built-sites/scheduler.ts";
 import { ensureBuiltSiteSchedulerKey } from "#features/built-sites/scheduler-db.ts";
 import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
-import { provisionSiteScheduler } from "#shared/site-scheduler.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { restoreStubsAfterEach } from "#test-utils/mocks.ts";

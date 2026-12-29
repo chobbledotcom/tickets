@@ -37,13 +37,13 @@ import {
   type SettingsPageKey,
   settingsPagePath,
 } from "#shared/settings/pages.ts";
-import { squareFields } from "#shared/square-validation.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { getSuperuserState, type SuperuserState } from "#shared/superuser.ts";
 import { taxRatePercent } from "#shared/tax/types.ts";
 import type { PaymentProviderType } from "#types";
 import { adminSettingsIndexPage } from "./index-page.tsx";
 import { adminSettingsPage } from "./pages.tsx";
+import { squareFields } from "./square-validation.ts";
 import type { ShownPaymentProvider } from "./state.ts";
 
 const NO_SUPERUSER: SuperuserState = { available: false };

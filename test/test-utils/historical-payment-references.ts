@@ -5,15 +5,15 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { encryptWithOwnerKey } from "#crypto/hybrid.ts";
 
 import { execute, queryOne } from "#db/client.ts";
-import {
-  legacyPaymentReferencePage,
-  type RebuiltLegacyReferences,
-  rebuildLegacyPaymentReferences,
-} from "#db/payment-reference-rebuild.ts";
 import type { StoredPaymentReference } from "#db/payment-reference-store.ts";
 import { reserveSession } from "#db/processed-payments.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import {
+  legacyPaymentReferencePage,
+  type RebuiltLegacyReferences,
+  rebuildLegacyPaymentReferences,
+} from "#features/migrate/db.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import {
   bookAttendee,

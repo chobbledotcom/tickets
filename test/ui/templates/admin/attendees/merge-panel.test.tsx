@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { AttendeeMergePanel } from "#features/attendees/merge-panel.tsx";
-import type { AttendeeMergeDiff } from "#shared/merge/attendee-merge-types.ts";
+import type { AttendeeMergeDiff } from "#features/attendees/merge-types.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee } from "#test-utils/factories.ts";

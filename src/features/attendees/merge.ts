@@ -20,21 +20,21 @@ import { filter, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { contactInfoFrom } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { applyAttendeeMerge } from "#shared/merge/attendee-merge.ts";
-import type {
-  AttendeeMergeDecisionInput,
-  AttendeeMergeDiff,
-} from "#shared/merge/attendee-merge-types.ts";
-import { validateAttendeeMergeDecision } from "#shared/merge/diff-rules.ts";
 import type { ParamsRoute } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { Attendee } from "#types";
+import { validateAttendeeMergeDecision } from "./merge-diff-rules.ts";
+import { applyAttendeeMerge } from "./merge-engine.ts";
 import {
   buildMergeDiffFor,
   type MergeSourceLookup,
   mergeSourcePart,
   parseMergeDecisionForm,
 } from "./merge-preview.ts";
+import type {
+  AttendeeMergeDecisionInput,
+  AttendeeMergeDiff,
+} from "./merge-types.ts";
 
 /** Load and decrypt a target attendee by ID for merge operations */
 const loadMergeTarget = async (

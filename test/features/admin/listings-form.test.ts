@@ -14,6 +14,7 @@ import {
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { listingAttributeOptions } from "#features/attributes/db.ts";
+import { listingFormView } from "#features/listings/fields.ts";
 import {
   checkedDurationDays,
   createListingFromForm,
@@ -22,7 +23,6 @@ import {
 import { t } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { listingRecord } from "#shared/records/listings.ts";
-import { listingFormView } from "#templates/fields/listing.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

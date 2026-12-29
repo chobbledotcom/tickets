@@ -6,7 +6,7 @@ import {
   bookingKey,
   hasBookingConflicts,
   nonConflictAnswerLabel,
-} from "#shared/merge/diff-rules.ts";
+} from "#features/attendees/merge-diff-rules.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("attendee merge service", { db: true }, () => {

@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { summarizeProviderResponse } from "#shared/bulk-email.ts";
+import { summarizeProviderResponse } from "#features/bulk-email/domain.ts";
 import type {
   BatchMessageOutcome,
   BulkBatchResponse,

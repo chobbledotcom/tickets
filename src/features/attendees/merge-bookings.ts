@@ -8,8 +8,8 @@ import {
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
-import type { AttendeeMergeDiffBookingItem } from "#shared/merge/attendee-merge-types.ts";
-import { copiedBookingColumns } from "#shared/merge/booking-copy.ts";
+import { copiedBookingColumns } from "./merge-booking-copy.ts";
+import type { AttendeeMergeDiffBookingItem } from "./merge-types.ts";
 
 /** Build an INSERT that copies a source booking to the target. `refunded` is
  *  projected from the ledger, whose repoint moves the refund legs. */

@@ -95,14 +95,6 @@ src/shared/db/activity-log.ts::globalActivityReads.activity~09n095m  1 → 2 aud
 
 src/shared/db/payment-claim.ts::paymentClaimRowsSql~1oy3usg  charge.→ "" audited:04nqizz # the work test reads refund_state_name and refund_local_state, which only payment_charges carries in this join, so the bare names resolve to the same columns
 
-# refund-all-candidates.ts — table aliases the reader needs and SQLite does
-# not: each column below is on exactly one table in its query, so dropping the
-# alias resolves to the same column.
-src/shared/db/refund-all-candidates.ts::providerRefundWork~1oy3usg  charge.→ "" audited:0488fap # only payment_charges carries refund_state_name and refund_local_state in that query
-src/shared/db/refund-all-candidates.ts::refundCandidateCtes~195soyi  payment.→ "" audited:0488fap # only processed_payments carries protected_state in that query
-src/shared/db/refund-all-candidates.ts::refundCandidateCtes~0uj3b4g  payment.→ "" audited:0488fap # only processed_payments carries protected_state in that query
-src/shared/db/refund-all-candidates.ts::refundCandidateCtes~1unwmuv  payment.→ "" audited:0488fap # only processed_payments carries protected_state in that query
-
 # backup dump (features/backups/snapshot.ts) — exportTable internals whose
 # intermediate values are type-guaranteed before any read.
 src/features/backups/snapshot.ts::exportTable.inserts.rows~16rqwz7  ?? → || audited:1nbciqb # suppliedPage is BackupRow[] | undefined: an array (even an empty one) is truthy and undefined is falsy, so ?? and || pick the same side for every possible value
@@ -203,5 +195,4 @@ src/shared/db/select/expression.ts::and.tagged~0es27cz  1 → 0 audited:1dyvgs8 
 src/features/attributes/db.ts::attributeFromRows~0ce2746  ?? → || audited:0x62jrh # the first grouped attribute is an object or undefined, and an object is never falsy
 src/features/statuses/db.ts::writtenStatus~18ifnw3  The status write gave back no row → "" audited:0jdka1w # The insert and the update of an existing row both return the row in the same transaction.
 src/shared/db/notes/queries.ts::createSystemNote~09ifz39  ?? → || audited:0vku3hx # name: SystemNoteName|undefined — a SystemNoteName is an object, always truthy, so only undefined reaches null either way
-src/shared/db/listing-edge-copy.ts::copyGroupChildSetsTx.warning~147llcm  ?? → || audited:0rss1dp # childSelectionError returns null or a nonempty catalogue message. Both operators select the package check only for null.
 src/shared/db/listing-edge-write.ts::guardEdgeWriteTx.state~0n1ua00  Edge state query returned no row → "" audited:0tpjclx # the outer SELECT has no FROM or WHERE clause. Its EXISTS and COUNT subqueries give values even for empty sets, so success always returns one row. A query error throws before requireValue reads the result.

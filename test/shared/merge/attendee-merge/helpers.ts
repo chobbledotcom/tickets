@@ -11,11 +11,11 @@ import { records } from "#db/record-table.ts";
 import {
   applyAttendeeMerge,
   buildAttendeeMergeDiff,
-} from "#shared/merge/attendee-merge.ts";
+} from "#features/attendees/merge-engine.ts";
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
-} from "#shared/merge/attendee-merge-types.ts";
+} from "#features/attendees/merge-types.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";

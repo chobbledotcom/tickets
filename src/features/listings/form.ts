@@ -64,18 +64,18 @@ import { commaParts } from "#shared/split.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
 import { parseParams, pickListIdsParam } from "#shared/validation/params.ts";
 import {
-  getListingEditForm,
-  getListingForm,
-  type ListingFormValues,
-  type ListingFormView,
-} from "#templates/fields/listing.ts";
-import {
   type DayPrices,
   type ListingType,
   type ListingWithCount,
   parseDayPrices,
 } from "#types";
 import { persistListingJoins, prepareListingJoins } from "./api-joins.ts";
+import {
+  getListingEditForm,
+  getListingForm,
+  type ListingFormValues,
+  type ListingFormView,
+} from "./fields.ts";
 
 type ListingWriteMode = "create" | "update";
 type EmptyBookableDaysPolicy = "defaultAllDays" | "preserveEmpty";

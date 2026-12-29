@@ -13,7 +13,6 @@ import {
 import { formatCurrency } from "#shared/currency.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { Flash } from "#shared/forms/flash.tsx";
-import { getPrivacyRefundCaseForm } from "#shared/forms/privacy.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import {
   REFUND_OWNER_CHOICES,
@@ -27,6 +26,7 @@ import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
 import type { AdminSession } from "#types";
+import { getPrivacyRefundCaseForm } from "./forms.ts";
 
 const CASE_PATH = "/admin/privacy/refunds";
 

@@ -7,15 +7,15 @@
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { squareApi } from "#shared/square/api.ts";
+import { connectionTest, squareConnectionAnswer } from "./connection-lines.ts";
+import { settingsSecret } from "./helpers.ts";
+import { defineProviderCredentialsRoute } from "./provider-credentials.ts";
 import {
   squareFields,
   validateSquareAccessToken,
   validateSquareLocationId,
   validateSquareWebhookSignatureKey,
-} from "#shared/square-validation.ts";
-import { connectionTest, squareConnectionAnswer } from "./connection-lines.ts";
-import { settingsSecret } from "./helpers.ts";
-import { defineProviderCredentialsRoute } from "./provider-credentials.ts";
+} from "./square-validation.ts";
 
 export const squareRoutes = defineProviderCredentialsRoute({
   extraFields: squareFields,

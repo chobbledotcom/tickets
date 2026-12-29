@@ -31,15 +31,6 @@ import {
 import { authResponsePageRoute, gatedPostAt } from "#features/route-gates.ts";
 import { t } from "#i18n";
 import {
-  buildBulkPayload,
-  buildMailtoLink,
-  contactFrequencySummary,
-  parseDraft,
-  resolveRecipientEmails,
-  serializeDraft,
-  summarizeProviderResponse,
-} from "#shared/bulk-email.ts";
-import {
   composeSummaryPart,
   describeTarget,
   targetComposeControl,
@@ -64,6 +55,15 @@ import { requireValue } from "#shared/required-value.ts";
 import { fail, ok } from "#shared/response.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
+import {
+  buildBulkPayload,
+  buildMailtoLink,
+  contactFrequencySummary,
+  parseDraft,
+  resolveRecipientEmails,
+  serializeDraft,
+  summarizeProviderResponse,
+} from "./domain.ts";
 import { COMPOSE_PATH, validatedEmailPost } from "./form.ts";
 import {
   handleTemplateSavePost,

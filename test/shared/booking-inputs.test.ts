@@ -9,7 +9,7 @@ import {
   PaymentItemSchema,
   quantityOverCap,
   UpdateAdjustmentItemSchema,
-} from "#shared/booking-inputs.ts";
+} from "#features/attendees/booking-inputs.ts";
 
 const parseField = <Schema extends v.GenericSchema>(
   key: string,

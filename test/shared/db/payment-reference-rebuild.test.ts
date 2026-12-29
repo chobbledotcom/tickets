@@ -2,13 +2,13 @@ import { expect } from "@std/expect";
 import { test } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { execute, queryOne } from "#db/client.ts";
+import { getRefundPaymentReferences } from "#db/payment-references.ts";
+import { sql } from "#db/sql.ts";
 import {
   countLegacyPaymentReferences,
   legacyPaymentReferencePage,
   rebuildLegacyPaymentReferences,
-} from "#db/payment-reference-rebuild.ts";
-import { getRefundPaymentReferences } from "#db/payment-references.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/migrate/db.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
