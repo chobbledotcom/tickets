@@ -2,7 +2,11 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { calendarAttendee, calendarDate, calendarHtml } from "./helpers.ts";
+import {
+  calendarAttendee,
+  calendarDate,
+  calendarHtml,
+} from "./templates-helpers.ts";
 
 describe("adminCalendarPage filters", () => {
   beforeAll(setupAdminPageTest);

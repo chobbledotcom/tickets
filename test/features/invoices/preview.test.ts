@@ -11,12 +11,6 @@ import { INVOICE_BODY_TEMPLATE } from "#features/invoices/defaults.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
-import {
-  createOwing,
-  pageText,
-  previewedBody,
-  previewInvoice,
-} from "#test/features/admin/invoice-helpers.ts";
 import { createMixedConcealedAttendee } from "#test/integration/balance-helpers.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -26,6 +20,12 @@ import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { settingsAsStored } from "#test-utils/settings.ts";
 import { pageRegion } from "#test-utils/test-browser/parsing.ts";
+import {
+  createOwing,
+  pageText,
+  previewedBody,
+  previewInvoice,
+} from "./helpers.ts";
 
 describeWithEnv("server (admin invoice preview)", { db: true }, () => {
   it("the preview shows the rendered invoice and the template it uses", async () => {

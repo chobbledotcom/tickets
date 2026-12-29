@@ -16,6 +16,7 @@ import { settings } from "#db/settings.ts";
 import { getNewsPostSummaries } from "#features/news/db.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { createOwing } from "#test/features/invoices/helpers.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -26,7 +27,6 @@ import {
   MARKDOWN_CODE,
 } from "#test-utils/markdown-writes.ts";
 import { adminFormPost, adminGet, apiRequest } from "#test-utils/session.ts";
-import { createOwing } from "./invoice-helpers.ts";
 
 /** Read one stored site page by slug through the admin API. */
 const findPage = async (slug: string) => {

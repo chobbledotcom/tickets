@@ -23,16 +23,16 @@ import { makeVan } from "#test-utils/deliveries.ts";
 import { assignBookingToAgent } from "#test-utils/logistics.ts";
 import { featureSetting, withSetting } from "#test-utils/settings.ts";
 import {
-  setupDailyBooking,
-  setupMixedBookings,
-  setupTwoDailyBookings,
-} from "./calendar/shared.ts";
-import {
   bookDailyTicket,
   fetchCalendarHtml,
   fetchCalendarResponse,
   tomorrow,
-} from "./calendar-test-helpers.ts";
+} from "./helpers.ts";
+import {
+  setupDailyBooking,
+  setupMixedBookings,
+  setupTwoDailyBookings,
+} from "./shared.ts";
 
 /** Create the canonical "Concert" standard listing booked by "Concert Fan".
  *  Shared by the "shows attendees when date is selected" and "does not show

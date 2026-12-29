@@ -6,11 +6,6 @@ import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
-import {
-  bookDailyTicket,
-  fetchCalendarResponse,
-  tomorrow,
-} from "#test/features/admin/calendar-test-helpers.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectCsvDownloadHeaders,
@@ -26,6 +21,7 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { assignBookingToAgent } from "#test-utils/logistics.ts";
 import { featureSetting, withSetting } from "#test-utils/settings.ts";
+import { bookDailyTicket, fetchCalendarResponse, tomorrow } from "./helpers.ts";
 import {
   setupDailyBooking,
   setupMixedBookings,
