@@ -7,11 +7,11 @@ import {
   ownerMismatch,
   RunningTotalsSection,
 } from "#templates/admin/aggregate-owners.tsx";
+import { registerListingTemplateHooks } from "#test/features/listings/templates/helpers.ts";
 import {
   resetFeaturePageTest,
   setupFeaturePageTest,
 } from "#test/ui/templates/admin/feature-page-test.ts";
-import { registerListingTemplateHooks } from "#test/ui/templates/admin/listings/helpers.ts";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";

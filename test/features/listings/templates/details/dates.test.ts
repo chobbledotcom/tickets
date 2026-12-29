@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   registerListingTemplateHooks,
   renderListingDetail,
-} from "#test/ui/templates/admin/listings/helpers.ts";
+} from "#test/features/listings/templates/helpers.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 describe("listing details table date rows", () => {

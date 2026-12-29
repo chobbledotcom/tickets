@@ -5,7 +5,7 @@ import { overviewStatsFromDbStats } from "#features/listings/overview.tsx";
 import {
   registerListingTemplateHooks,
   renderListingDetail,
-} from "#test/ui/templates/admin/listings/helpers.ts";
+} from "#test/features/listings/templates/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
