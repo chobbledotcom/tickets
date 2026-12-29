@@ -17,6 +17,7 @@ import {
   UpdateAttendeeBodySchema,
 } from "#shared/admin-api-attendees.ts";
 import type { CreateReceipts } from "#shared/checkout-complete.ts";
+import type { Refusal } from "#shared/param-faults.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { Attendee, ContactInfo } from "#types";
 import { withApiAnswers } from "./api-attendee-answers.ts";
@@ -61,7 +62,7 @@ const parseDesiredLines = async (
 export const parseUpdateBody = (
   body: Record<string, unknown>,
   { attendee, existing }: AttendeeToUpdate,
-): Promise<Result<ParsedApiUpdate>> =>
+): Promise<Result<ParsedApiUpdate, Refusal>> =>
   withAttendeeHeader(
     UpdateAttendeeBodySchema,
     body,

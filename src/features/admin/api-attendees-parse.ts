@@ -24,6 +24,7 @@ import {
   type ContactInfoKey,
   contactInfoFrom,
 } from "#shared/contact-info.ts";
+import type { Refusal } from "#shared/param-faults.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import {
   errorResult,
@@ -165,6 +166,7 @@ export const withAttendeeHeader = async <
   } & { status?: string | undefined },
   Fallback extends number | null,
   T,
+  E = string,
 >(
   schema: v.GenericSchema<Input, Output>,
   body: Record<string, unknown>,
@@ -174,8 +176,8 @@ export const withAttendeeHeader = async <
     contact: ContactInfo;
     data: Output;
     statusId: number | Fallback;
-  }) => Promise<Result<T>>,
-): Promise<Result<T>> => {
+  }) => Promise<Result<T, E>>,
+): Promise<Result<T, Refusal | E>> => {
   const wire = parseApiBody(schema, body, formatIndexedIssue);
   if (!wire.ok) return wire;
   const data = wire.value;
@@ -211,7 +213,7 @@ export const parseCheckedLines = async (
  *  unknown listing, or an unknown status is refused before anything writes. */
 export const parseCreateBody = (
   body: Record<string, unknown>,
-): Promise<Result<ParsedApiCreate>> =>
+): Promise<Result<ParsedApiCreate, Refusal>> =>
   withAttendeeHeader(
     CreateAttendeeBodySchema,
     body,

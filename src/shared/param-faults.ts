@@ -19,7 +19,7 @@ import {
 import { blankOr } from "#shared/validation/string.ts";
 
 /** One refused query parameter. */
-export type ParamFault<Code extends string> = {
+export type ParamFault<Code extends string = string> = {
   readonly apiRule: string;
   readonly code: Code;
   readonly param: string;
@@ -31,9 +31,19 @@ export const paramFault = <Code extends string>(
   apiRule: string,
 ): ParamFault<Code> => ({ apiRule, code, param });
 
-/** The sentence for an API caller, in the names of the query parameters. */
-export const apiFaultText = (fault: ParamFault<string>): string =>
-  `${fault.param} ${fault.apiRule}`;
+/** The sentence for an API caller, in the names of the query parameters. A fault
+ *  with no parameter names no subject, so its rule is the whole sentence. */
+export const apiFaultText = (fault: ParamFault): string =>
+  [fault.param, fault.apiRule].filter((part) => part !== "").join(" ");
+
+/** What a parser refuses with: a fault that its reader words, or words that
+ *  are already right for a person (a catalog message). The reader decides
+ *  which sentence to write. */
+export type Refusal<Code extends string = string> = ParamFault<Code> | string;
+
+/** The sentence an API caller reads for either kind of refusal. */
+export const refusalText = (refusal: Refusal): string =>
+  typeof refusal === "string" ? refusal : apiFaultText(refusal);
 
 /** The words of a page for the faults of one set of parameters. `messageKeys`
  *  names a catalog sentence for every code. Each sentence takes `{field}`,

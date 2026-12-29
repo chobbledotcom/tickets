@@ -5,6 +5,7 @@ import * as v from "valibot";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
 import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+import { type Refusal, refusalText } from "#shared/param-faults.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
 import {
@@ -41,11 +42,13 @@ export const apiBodyRoute =
 
 /** Answer one parsed JSON body: run the handler, or its error response. */
 export const answerParsed = async <T>(
-  parsed: AsyncResult<T>,
+  parsed: AsyncResult<T, Refusal>,
   run: ResponseHandler<[value: T]>,
 ): Promise<Response> => {
   const result = await parsed;
-  return result.ok ? run(result.value) : apiErrorResponse(result.error);
+  return result.ok
+    ? run(result.value)
+    : apiErrorResponse(refusalText(result.error));
 };
 
 /** Parse one cleaned-or-refused date value, naming the field. */
