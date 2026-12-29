@@ -6,17 +6,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { scopeAttendees } from "#features/scanner/answer.ts";
-import {
-  deliverDigest,
-  doorDigest,
-  expectDeliveredTwoTier,
-  partyOfThree,
-  queuedBody,
-  sendTwice,
-  sendTwiceLanding,
-  twoTierDoor,
-} from "#test/features/admin/scan-answer/support.ts";
-import { groupDoor, scanAtDoor } from "#test/features/admin/scanner/support.ts";
+import { groupDoor, scanAtDoor } from "#test/features/scanner/support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import {
@@ -31,6 +21,16 @@ import {
   strangerAtAnotherDoor,
 } from "#test-utils/door-scan.ts";
 import { withTestSession } from "#test-utils/session.ts";
+import {
+  deliverDigest,
+  doorDigest,
+  expectDeliveredTwoTier,
+  partyOfThree,
+  queuedBody,
+  sendTwice,
+  sendTwiceLanding,
+  twoTierDoor,
+} from "./support.ts";
 
 describeWithEnv(
   "a queued check-in replaying by token digest",

@@ -15,7 +15,7 @@ import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { todayInTz } from "#shared/timezone.ts";
-import { groupDoor, scanAtDoor } from "#test/features/admin/scanner/support.ts";
+import { groupDoor, scanAtDoor } from "#test/features/scanner/support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { orphanAttendeeBooking } from "#test-utils/db-fault.ts";
 import {

@@ -3,7 +3,7 @@
  * POST /admin/groups/:id/scan - the same JSON check-in API over the group's
  * members
  *
- * The scan rule itself has exact tests in test/features/admin/scan-decision;
+ * The scan rule itself has exact tests in test/features/scanner/decision.test.ts;
  * this suite proves the route: the scope from the group's membership, the
  * walk, the stored every-listing rule, and the guards.
  */
@@ -18,7 +18,7 @@ import {
   groupDoor,
   scanAtDoor,
   ticketFromItsOwnGroup,
-} from "#test/features/admin/scanner/support.ts";
+} from "#test/features/scanner/support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import {

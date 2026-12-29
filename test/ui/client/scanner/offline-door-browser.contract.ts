@@ -19,7 +19,7 @@ import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { t } from "#i18n";
 import type { Page } from "#scripts/playwright.ts";
-import { scanAtDoor } from "#test/features/admin/scanner/support.ts";
+import { scanAtDoor } from "#test/features/scanner/support.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import {

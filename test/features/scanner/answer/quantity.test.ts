@@ -7,12 +7,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getNoteRows } from "#db/notes/queries.ts";
 import { openNotes } from "#db/notes/sealing.ts";
-import {
-  deliverDigest,
-  doorDigest,
-  partyOfThree,
-  sendTwiceLanding,
-} from "#test/features/admin/scan-answer/support.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withConcurrentDoorDrain } from "#test-utils/db-fault.ts";
@@ -20,6 +14,12 @@ import { createMultiBookingAttendee } from "#test-utils/db-helpers/attendees.ts"
 import { storedCheckinRows } from "#test-utils/db-helpers/checkin-rows.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  deliverDigest,
+  doorDigest,
+  partyOfThree,
+  sendTwiceLanding,
+} from "./support.ts";
 
 describeWithEnv(
   "a queued delivery that names its quantity",

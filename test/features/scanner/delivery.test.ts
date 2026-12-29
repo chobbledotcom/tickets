@@ -14,10 +14,10 @@ import {
   queuedDelivery,
 } from "#features/scanner/delivery.ts";
 import { hmacHex } from "#shared/sha256.ts";
-import { groupDoor } from "#test/features/admin/scanner/support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { withTestSession } from "#test-utils/session.ts";
+import { groupDoor } from "./support.ts";
 
 /** The digest one door's key makes of one token, the construction the
  * device runs. */

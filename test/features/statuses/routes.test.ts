@@ -15,7 +15,7 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
-import { arrangeBusy, create, statusIdOf } from "./settings-statuses/held.ts";
+import { arrangeBusy, create, statusIdOf } from "./held.ts";
 
 const PATH = "/admin/settings/statuses";
 
