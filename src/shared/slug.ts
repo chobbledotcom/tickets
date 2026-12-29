@@ -11,6 +11,7 @@ import * as v from "valibot";
 import { range } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { validatorFor } from "#shared/validation/parse.ts";
+import { transformedStringSchema } from "#shared/validation/string.ts";
 
 const DIGITS = "0123456789";
 const LETTERS = "abcdefgh";
@@ -59,18 +60,25 @@ export const slugify = (text: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+const SLUG_INVALID_MESSAGE =
+  "Slug must be lowercase letters and numbers separated by single hyphens or underscores";
+
 /**
  * Valid slug schema: non-empty, lowercase alphanumeric segments joined by
  * single hyphens or underscores (valibot's canonical slug form). The same
  * shape gates URL routing (router.ts) and embeddable paths (middleware.ts).
  */
-export const SlugSchema = v.pipe(
+const SlugSchema = v.pipe(
   v.string(),
   v.nonEmpty("Slug is required"),
-  v.slug(
-    "Slug must be lowercase letters and numbers separated by single hyphens or underscores",
-  ),
+  v.slug(SLUG_INVALID_MESSAGE),
 );
+
+/** Normalize user-supplied text into a valid URL slug at the API boundary. */
+export const normalizedSlugSchema = (
+  message: v.ErrorMessage<v.BaseIssue<unknown>>,
+): v.GenericSchema<string> =>
+  transformedStringSchema(message, normalizeSlug, SlugSchema);
 
 /** Validate a normalized slug. Returns error message or null. */
 export const validateSlug = validatorFor(SlugSchema);

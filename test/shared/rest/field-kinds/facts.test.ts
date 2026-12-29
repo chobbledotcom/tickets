@@ -169,9 +169,14 @@ describe("FIELD_KINDS", () => {
           create: [false, true],
           formRead: "switch",
           newRow: [false, true, false],
+          refusal: "box_name must be a boolean",
         },
       ),
-      text: plain(TEXT, { create: ["", ""], nullValue: "" }),
+      text: plain(TEXT, {
+        create: ["", ""],
+        nullValue: "",
+        refusal: "box_name must be a string",
+      }),
       weekdays: plain(
         {
           form: "list_of",

@@ -3,8 +3,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { textClean } from "#shared/rest/field-kinds.ts";
 import type { FieldKind } from "#shared/rest/field-specs.ts";
+import { textClean } from "#shared/rest/kind-schemas.ts";
 import { MAX_DURATION_DAYS } from "#types";
 import { boxOf, ENTRIES, type Entry } from "./entries.ts";
 
@@ -139,7 +139,7 @@ describe("FIELD_KINDS rules", () => {
       rating: [5, "Invalid input: Received 6", true],
       recurringInterval: [
         "",
-        'Invalid type: Expected ("" | ("week" | "month" | "year")) but received "fortnight"',
+        'Invalid type: Expected ("" | "week" | "month" | "year") but received "fortnight"',
         true,
       ],
       sealedText: [

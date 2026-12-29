@@ -53,8 +53,8 @@ import {
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { optionalFieldsSchema } from "#shared/rest/field-kinds.ts";
 import { transferValues } from "#shared/rest/field-reads.ts";
+import { optionalFieldsSchema } from "#shared/rest/kind-schemas.ts";
 import { generateUniqueSlug, type SlugWithIndex } from "#shared/slug.ts";
 import { deleteListingAttachmentFile } from "#shared/storage-cleanup.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";

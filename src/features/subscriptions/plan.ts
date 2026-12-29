@@ -14,7 +14,7 @@ import type { TaxPolicy } from "#shared/tax/types.ts";
 export const RecurringIntervalSchema = v.picklist(["week", "month", "year"]);
 export type RecurringInterval = v.InferOutput<typeof RecurringIntervalSchema>;
 /** A listing's frequency: an interval, or blank for an ordinary ticket. */
-export const RecurringIntervalChoiceSchema = v.union([
+const RecurringIntervalChoiceSchema = v.union([
   v.literal(""),
   RecurringIntervalSchema,
 ]);

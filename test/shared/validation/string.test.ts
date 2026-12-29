@@ -2,11 +2,13 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
+  cleanedTextSchema,
   isNonEmptyString,
   type NonEmptyString,
   NonEmptyTextSchema,
   nonEmptyString,
   parseNonEmptyString,
+  requiredTextSchema,
   requiredTrimmedText,
   stringFields,
 } from "#shared/validation/string.ts";
@@ -52,6 +54,16 @@ describe("validation/string", () => {
       error: "ticket-token is required",
       ok: false,
     });
+    const cleaned = cleanedTextSchema(
+      "must be text",
+      (text) => text.trim().toLowerCase(),
+      "cannot be empty",
+    );
+    expect(v.parse(cleaned, "  Hello  ")).toBe("hello");
+    expect(v.safeParse(cleaned, "   ").issues?.[0]?.message).toBe(
+      "cannot be empty",
+    );
+    expect(v.parse(requiredTextSchema("needed"), " ok ")).toBe("ok");
   });
 
   it("makes one text field for each name, and no others", () => {

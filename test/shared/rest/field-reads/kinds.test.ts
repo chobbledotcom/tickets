@@ -201,7 +201,7 @@ describe("the reads of each field kind", () => {
         readBody([notes], { notes: value }, null, NONE),
       ),
     ).toEqual([
-      { error: "notes has an invalid value", ok: false },
+      { error: "notes must be a string", ok: false },
       { ok: true, value: { notes: "    code" } },
     ]);
   });
