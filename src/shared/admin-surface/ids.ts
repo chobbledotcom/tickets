@@ -80,6 +80,11 @@ export type AdminRecordDestinationId = {
     : never;
 }[AdminDestinationId];
 
+/** A route whose path carries no parameters, so its pattern is its URL. */
+export type AdminStaticDestinationId = {
+  [Id in AdminDestinationId]: [ParamNamesOf<Id>] extends [never] ? Id : never;
+}[AdminDestinationId];
+
 export type AdminPathParams<Id extends AdminDestinationId> = Record<
   RouteParamNames<AdminPatternFor<Id> & string>,
   string | number
