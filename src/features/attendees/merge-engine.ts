@@ -4,6 +4,8 @@ import { KIND } from "#accounting/kinds.ts";
 import { ofKind, sideAmong } from "#accounting/projection-sql.ts";
 import { orderLegs } from "#accounting/queries.ts";
 import { repointAttendeeStatements } from "#accounting/repoint.ts";
+import { decrypt } from "#crypto/encryption.ts";
+import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import {
   attendeesRemoval,
@@ -11,11 +13,14 @@ import {
   repointAttendeeDependents,
 } from "#db/attendees/delete.ts";
 import { withTransaction } from "#db/client.ts";
-import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
+import {
+  primaryPageRows,
+  projectPageRows,
+  projectPart,
+  readPage,
+} from "#db/fill-together.ts";
 import { assertRowsFreeToMove } from "#db/payment-admit-move.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
-import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { attendeeAnswersByQuestionPart } from "#db/questions/attendee-answers/reads.ts";
 import {
   prepareAttendeeAnswerSave,
   saveAttendeeAnswersTx,
@@ -23,9 +28,9 @@ import {
 import { equal, literal, sum } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
-import { unique } from "#fp";
+import { mapParallel, unique } from "#fp";
 import { CONTACT_INFO_KEYS } from "#shared/contact-info.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import { nowIso } from "#shared/now.ts";
@@ -36,12 +41,12 @@ import {
 import { mergeBookingWrites } from "./merge-bookings.ts";
 import { applyAnswerDecisions } from "./merge-decisions.ts";
 import {
-  type AnswerMap,
   buildAnswerDiffItems,
   classifyBooking,
   computeVersion,
   contactFieldDiff,
   copiesSourceBooking,
+  type MergeChoiceRow,
   moneyReversalLegs,
   rowBookingKey,
 } from "./merge-diff-rules.ts";
@@ -131,15 +136,45 @@ const bookingDiff = (
   }));
 };
 
+type StoredChoice = Omit<MergeChoiceRow, "answerText" | "questionText"> & {
+  answerText: EnvKeyEncrypted;
+  questionText: EnvKeyEncrypted | null;
+};
+
+const openChoices = mapParallel(
+  async (row: StoredChoice): Promise<MergeChoiceRow> => ({
+    ...row,
+    answerText: await decrypt(row.answerText),
+    questionText:
+      row.questionText === null ? null : await decrypt(row.questionText),
+  }),
+);
+
+const mergeChoicesPart = (targetId: number, sourceId: number) => {
+  const ids = sql`(${targetId}, ${sourceId})`;
+  return projectPart(
+    primaryPageRows(
+      typedSql<RowsStatement<StoredChoice>>(sql`
+        SELECT given.attendee_id AS attendeeId, answer.question_id AS questionId,
+               question.text AS questionText, answer.id AS answerId, answer.text AS answerText
+          FROM attendee_answers AS given
+          JOIN answers AS answer ON answer.id = given.answer_id
+          LEFT JOIN questions AS question ON question.id = answer.question_id
+            AND (question.assign_all = 1 OR EXISTS (
+              SELECT 1 FROM listing_questions AS assignment
+              JOIN listing_attendees AS line ON line.listing_id = assignment.listing_id
+              WHERE assignment.question_id = question.id AND line.attendee_id IN ${ids}))
+         WHERE given.attendee_id IN ${ids}
+         ORDER BY answer.question_id, given.attendee_id, answer.id`),
+    ),
+    openChoices,
+  );
+};
+
 /** The reads and answers behind one merge diff. */
-export const mergeDiffParts = (
-  input: BuildAttendeeMergeDiffInput,
-  assigned: PagePart<QuestionWithAnswers[]>,
-) => ({
+export const mergeDiffParts = (input: BuildAttendeeMergeDiffInput) => ({
   bookingItems: bookingDiffPart(input),
-  questions: assigned,
-  sourceAnswers: attendeeAnswersByQuestionPart(input.sourceId),
-  targetAnswers: attendeeAnswersByQuestionPart(input.targetId),
+  choices: mergeChoicesPart(input.targetId, input.sourceId),
 });
 
 /** Build the diff from parts that a caller loaded with its own page batch. */
@@ -147,27 +182,18 @@ export const mergeDiffFromParts = (
   input: BuildAttendeeMergeDiffInput,
   {
     bookingItems,
-    questions,
-    sourceAnswers,
-    targetAnswers,
+    choices,
   }: {
     bookingItems: AttendeeMergeDiffBookingItem[];
-    questions: QuestionWithAnswers[];
-    sourceAnswers: AnswerMap;
-    targetAnswers: AnswerMap;
+    choices: MergeChoiceRow[];
   },
 ): AttendeeMergeDiff => {
   const piiFields = CONTACT_INFO_KEYS.map(bindFirst(contactFieldDiff)(input));
-  const answerItems = buildAnswerDiffItems(
-    questions,
-    targetAnswers,
-    sourceAnswers,
-  );
+  const answerItems = buildAnswerDiffItems(choices, input.targetId);
   const version = computeVersion(
     input.targetId,
     input.sourceId,
-    targetAnswers,
-    sourceAnswers,
+    answerItems,
     input.targetBookings,
     input.sourceBookings,
   );
@@ -177,10 +203,9 @@ export const mergeDiffFromParts = (
 /** Build a merge diff between target and source attendees. */
 export const buildAttendeeMergeDiff = async (
   input: BuildAttendeeMergeDiffInput,
-  assigned: PagePart<QuestionWithAnswers[]>,
 ): Promise<AttendeeMergeDiff> => {
   const values = await runWithPrimaryReads(() =>
-    readPage(mergeDiffParts(input, assigned)),
+    readPage(mergeDiffParts(input)),
   );
   return mergeDiffFromParts(input, values);
 };
@@ -191,8 +216,8 @@ export const applyAttendeeMerge = async (
 ): Promise<AttendeeMergeApplyResult> => {
   const { targetId, sourceId, diff, decision, privateKey } = input;
 
-  const { finalAnswers, answersTakenFromSource, answersCleared } =
-    await applyAnswerDecisions(targetId, diff, decision);
+  const { answerIds, answersTakenFromSource, answersCleared } =
+    applyAnswerDecisions(diff, decision);
 
   const {
     rowStatements,
@@ -247,7 +272,7 @@ export const applyAttendeeMerge = async (
     nowIso(),
   );
   const mergedAnswerSet = {
-    answerIds: [...finalAnswers.values()],
+    answerIds,
     ...freeTexts,
   };
   // Re-encrypt answers before opening the transaction to keep the lock short.

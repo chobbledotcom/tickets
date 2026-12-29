@@ -10,43 +10,25 @@ import {
   bookingKey,
   itemBookingKey,
 } from "#features/attendees/merge-diff-rules.ts";
-import type { AttendeeMergeDiffBookingItem } from "#features/attendees/merge-types.ts";
+import type {
+  AttendeeMergeDiff,
+  AttendeeMergeDiffBookingItem,
+} from "#features/attendees/merge-types.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import { expectSoleRow } from "#test-utils/assertions/sole-row.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import {
   buildMergeDiff,
   createMergePair,
   createQuestionWithAnswers,
-  oneQuestion,
   saveChoice,
 } from "./helpers.ts";
 
-/** A created question paired with its answer rows. */
-type QuestionSetup = Awaited<ReturnType<typeof createQuestionWithAnswers>>;
-
-/** Build the diff for a pair that share a single choice question. */
-const diffForQuestion = (
-  source: Awaited<ReturnType<typeof createMergePair>>["source"],
-  target: Awaited<ReturnType<typeof createMergePair>>["target"],
-  question: QuestionSetup["question"],
-  answers: QuestionSetup["answers"],
-) =>
-  buildMergeDiff({ questions: oneQuestion(question, answers), source, target });
-
-/** Have the source attendee pick the second answer, then build the diff —
- *  the shared arrange behind the answer-conflict cases. */
-const diffAfterSourceChoice = async (
-  ...[source, target, question, answers]: Parameters<typeof diffForQuestion>
-) => {
-  await saveChoice(source.id, answers[1]!.id);
-  return diffForQuestion(source, target, question, answers);
-};
-
 /** Assert the diff produced exactly one answer item and return it. */
-const soleAnswerItem = (diff: Awaited<ReturnType<typeof diffForQuestion>>) => {
+const soleAnswerItem = (diff: AttendeeMergeDiff) => {
   expect(diff.answerItems.length).toBe(1);
   return diff.answerItems[0]!;
 };
@@ -154,20 +136,15 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       const { listing, source, target } = await createMergePair({
         sameListing: true,
       });
-      const { question, answers } = await createQuestionWithAnswers(
+      const { answers } = await createQuestionWithAnswers(
         listing.id,
         "Favourite colour?",
         ["Red", "Blue"],
       );
 
       await saveChoice(target.id, answers[0]!.id); // Red
-
-      const diff = await diffAfterSourceChoice(
-        source,
-        target,
-        question,
-        answers,
-      ); // source: Blue
+      await saveChoice(source.id, answers[1]!.id); // Blue
+      const diff = await buildMergeDiff({ source, target });
 
       const item = soleAnswerItem(diff);
       expect(item.conflict).toBe(true);
@@ -180,22 +157,18 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       const { listing, source, target } = await createMergePair({
         sameListing: true,
       });
-      const { question, answers } = await createQuestionWithAnswers(
-        listing.id,
-        "Size?",
-        ["Small", "Large"],
-      );
+      const { answers } = await createQuestionWithAnswers(listing.id, "Size?", [
+        "Small",
+        "Large",
+      ]);
 
       // Only source has an answer
-      const diff = await diffAfterSourceChoice(
-        source,
-        target,
-        question,
-        answers,
-      );
+      await saveChoice(source.id, answers[1]!.id);
+      const diff = await buildMergeDiff({ source, target });
 
       const item = soleAnswerItem(diff);
       expect(item.conflict).toBe(false);
+      expect(item.questionText).toBe("Size?");
       expect(item.targetAnswerId).toBeNull();
       expect(item.sourceAnswerId).toBe(answers[1]!.id);
     });
@@ -263,14 +236,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
         new Map([[target.id, [answers[0]!.id, second.answers[0]!.id]]]),
       );
 
-      const diff = await buildMergeDiff({
-        questions: [
-          ...oneQuestion(question, answers),
-          ...oneQuestion(second.question, second.answers),
-        ],
-        source,
-        target,
-      });
+      const diff = await buildMergeDiff({ source, target });
 
       const booking = bookingKey(listing.id, null, 0, 0);
       expect(diff.version).toBe(
@@ -325,19 +291,23 @@ describeWithEnv("attendee merge service", { db: true }, () => {
   });
 
   it("uses fallback question text for orphaned answers", async () => {
-    const { listing, source, target } = await createMergePair({
-      sameListing: true,
-    });
+    const { source, target } = await createMergePair();
     const {
       answers: [a1],
       question: q,
-    } = await createQuestionWithAnswers(listing.id, "Hidden Q", ["Yes"]);
+    } = await seedQuestion({ answers: ["Yes"], text: "Hidden Q" });
+    const {
+      answers: [a2],
+      question: q2,
+    } = await seedQuestion({ answers: ["No"], text: "Hidden Q2" });
     await saveChoice(source.id, a1.id);
+    await saveChoice(target.id, a2.id);
 
-    // Pass no questions — question text won't be found.
     const diff = await buildMergeDiff({ source, target });
 
-    const answerItem = diff.answerItems.find((a) => a.questionId === q.id);
-    expect(answerItem?.questionText).toBe(`Question #${q.id}`);
+    const sourceItem = diff.answerItems.find((a) => a.questionId === q.id);
+    expect(sourceItem?.questionText).toBe(`Question #${q.id}`);
+    const targetItem = diff.answerItems.find((a) => a.questionId === q2.id);
+    expect(targetItem?.questionText).toBe(`Question #${q2.id}`);
   });
 });
