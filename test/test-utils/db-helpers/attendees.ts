@@ -284,7 +284,7 @@ export const buildAttendeeEditForm = async (
   },
 ): Promise<Record<string, string>> => {
   const { resolveSharedDates } = await import(
-    "#features/admin/attendee-form-dates.ts"
+    "#features/attendees/form-dates.ts"
   );
   const { loadExistingLines } = await import("#db/attendees/atomic-update.ts");
   const [existing, { rows }] = await Promise.all([

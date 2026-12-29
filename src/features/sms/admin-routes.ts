@@ -14,7 +14,7 @@ import * as v from "valibot";
 import { getAttendeeActivityLog, logActivity } from "#db/activity-log.ts";
 import { countRows } from "#db/client.ts";
 import { hashPhone, recordContacts } from "#db/contact-preferences.ts";
-import { withAttendee } from "#features/admin/attendees-route-helpers.ts";
+import { withAttendee } from "#features/attendees/route-helpers.ts";
 import { type AuthSession, withAuth } from "#features/auth.ts";
 import { htmlResponse, redirect } from "#features/response.ts";
 import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";

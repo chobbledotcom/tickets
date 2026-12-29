@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { bookingDurationDays } from "#features/admin/attendee-form-dates.ts";
-import { attendeeBalanceNotice } from "#features/admin/attendee-form-validation.ts";
+import { bookingDurationDays } from "#features/attendees/form-dates.ts";
+import { attendeeBalanceNotice } from "#features/attendees/form-validation.ts";
 import { bookingRow } from "#test-utils/factories.ts";
 
 describe("bookingDurationDays", () => {

@@ -1,11 +1,11 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import {
   AttendeeFormPanel,
   attendeeFormPage,
-} from "#templates/admin/attendee-form.tsx";
+} from "#features/attendees/form.tsx";
+import type { AttendeeFormTemplateData } from "#features/attendees/form-types.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

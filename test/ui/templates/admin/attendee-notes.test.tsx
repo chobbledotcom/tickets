@@ -8,7 +8,7 @@ import {
   AttendeeNotesSummary,
   adminNoteDeletePage,
   adminNoteNewPage,
-} from "#templates/admin/attendee-notes.tsx";
+} from "#features/attendees/notes.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

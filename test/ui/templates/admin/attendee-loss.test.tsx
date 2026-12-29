@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { LossPagePreview } from "#db/stock/loss.ts";
+import { lossReview } from "#features/attendees/loss.tsx";
 import { t } from "#i18n";
 import type { DateString } from "#shared/validation/date-string.ts";
-import { lossReview } from "#templates/admin/attendee-loss.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 
 const d = (value: string) => value as DateString;

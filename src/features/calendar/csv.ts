@@ -9,7 +9,7 @@ import {
   csvDateRange,
   listingInfoColumns,
   standardAttendeeColumns,
-} from "#features/admin/attendees-csv.ts";
+} from "#features/attendees/csv.ts";
 import {
   bookingAssignmentKey,
   type LogisticsAssignment,

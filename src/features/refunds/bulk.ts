@@ -11,9 +11,10 @@ import {
   loadRefundAllBatch,
   type RefundAllSummary,
 } from "#db/refund-all-candidates.ts";
-import type { ListingRouteParams } from "#features/admin/attendees-route-helpers.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import type { ListingRouteParams } from "#features/attendees/route-helpers.ts";
+import { adminRefundAllAttendeesPage } from "#features/attendees/templates.tsx";
 import { applyFlash } from "#features/csrf.ts";
 import { entityFormById } from "#features/entity.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
@@ -23,7 +24,6 @@ import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { fail, ok } from "#shared/response.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { adminRefundAllAttendeesPage } from "#templates/admin/attendees.tsx";
 import type { ListingWithCount } from "#types";
 import { getRefundCandidates } from "./candidates.ts";
 import {

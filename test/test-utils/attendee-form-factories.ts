@@ -1,6 +1,6 @@
 /** Factories for the attendee form's lines. */
 
-import type { AttendeeFormLine } from "#features/admin/attendee-form-model.ts";
+import type { AttendeeFormLine } from "#features/attendees/form-model.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 /** One attendee-form line booking listing 1, overridable per test. */

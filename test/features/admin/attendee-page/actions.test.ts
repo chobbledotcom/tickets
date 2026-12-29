@@ -3,7 +3,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { deleteListing } from "#db/listings/delete.ts";
-import { attendeePage } from "#features/admin/attendee-page.ts";
+import { attendeePage } from "#features/attendees/page.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";

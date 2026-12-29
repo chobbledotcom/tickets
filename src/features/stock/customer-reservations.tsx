@@ -1,8 +1,8 @@
-import type { CustomerReservation } from "#features/admin/attendee-reservation-data.ts";
+import { bookingDateLabelOrNull } from "#features/attendees/detail.tsx";
+import type { CustomerReservation } from "#features/attendees/reservation-data.ts";
 import { t } from "#i18n";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { bookingDateLabelOrNull } from "#templates/admin/attendee-detail.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { renderStackedTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";

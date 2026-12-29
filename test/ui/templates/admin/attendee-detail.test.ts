@@ -1,12 +1,12 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { InvoiceSummary } from "#features/invoices/db.ts";
 import {
   BookingStatusBadges,
   InactiveNote,
-} from "#templates/admin/attendee-detail.tsx";
-import { attendeeSummaryRows } from "#templates/admin/attendee-page.tsx";
+} from "#features/attendees/detail.tsx";
+import { attendeeSummaryRows } from "#features/attendees/page.tsx";
+import type { InvoiceSummary } from "#features/invoices/db.ts";
 import { renderSection } from "#templates/admin/entity-pages.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";

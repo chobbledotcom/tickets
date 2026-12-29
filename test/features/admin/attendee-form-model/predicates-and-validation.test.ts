@@ -6,8 +6,8 @@ import {
   isNoQuantityLine,
   isRetainedLine,
   resolveStatusId,
-} from "#features/admin/attendee-form-model.ts";
-import { validateParsedForm } from "#features/admin/attendee-form-validation.ts";
+} from "#features/attendees/form-model.ts";
+import { validateParsedForm } from "#features/attendees/form-validation.ts";
 import type { AttendeeStatus } from "#features/statuses/db.ts";
 import {
   line,

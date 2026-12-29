@@ -7,8 +7,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { attendeePage } from "#features/admin/attendee-page.ts";
-import { paymentRecoveryAction } from "#features/admin/attendees-route-helpers.ts";
+import { attendeePage } from "#features/attendees/page.ts";
+import { paymentRecoveryAction } from "#features/attendees/route-helpers.ts";
 import { takePooledSiteForBuyer } from "#features/built-sites/claims.ts";
 import {
   getAssignableBuiltSites,

@@ -2,12 +2,9 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { SystemNote } from "#db/notes/types.ts";
+import { attendeeBanner, ContactHistory } from "#features/attendees/page.tsx";
+import { PaymentDetails } from "#features/attendees/templates.tsx";
 import type { AttendeeStatus } from "#features/statuses/db.ts";
-import {
-  attendeeBanner,
-  ContactHistory,
-} from "#templates/admin/attendee-page.tsx";
-import { PaymentDetails } from "#templates/admin/attendees.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { testAttendee } from "#test-utils/factories.ts";

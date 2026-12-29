@@ -11,11 +11,11 @@ import {
   hashPhone,
 } from "#db/contact-preferences.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { compact } from "#fp";
 import type {
   ContactChannelData,
   ContactRecordsByChannel,
-} from "#templates/admin/attendee-page.tsx";
+} from "#features/attendees/page.tsx";
+import { compact } from "#fp";
 import type { Attendee } from "#types";
 
 /** The hashed email and phone keys of an attendee (null when a channel is blank). */

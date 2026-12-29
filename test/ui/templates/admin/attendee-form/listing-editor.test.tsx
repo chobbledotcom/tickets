@@ -1,13 +1,13 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { ListingEditor } from "#features/attendees/form-listing-editor.tsx";
 import type {
   AttendeeFormLine,
   ParsedAttendeeForm,
-} from "#features/admin/attendee-form-model.ts";
+} from "#features/attendees/form-model.ts";
+import type { AttendeeFormTemplateData } from "#features/attendees/form-types.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
-import { ListingEditor } from "#templates/admin/attendee-form/listing-editor.tsx";
-import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";

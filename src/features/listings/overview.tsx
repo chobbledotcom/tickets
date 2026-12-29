@@ -1,6 +1,10 @@
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import type { ListingOverviewStats } from "#db/listing-overview-stats.ts";
 import type { SystemNote } from "#db/notes/types.ts";
+import {
+  AttendeeNotesSummary,
+  NotesSection,
+} from "#features/attendees/notes.tsx";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
@@ -9,10 +13,6 @@ import {
   AggregateMismatchRow,
   ownerMismatch,
 } from "#templates/admin/aggregate-owners.tsx";
-import {
-  AttendeeNotesSummary,
-  NotesSection,
-} from "#templates/admin/attendee-notes.tsx";
 import {
   buildCheckedInRows,
   calculateTotalRevenue,

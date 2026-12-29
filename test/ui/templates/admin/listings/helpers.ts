@@ -1,6 +1,6 @@
 import { beforeAll } from "@std/testing/bdd";
 import type { PairBookings } from "#booking/ticket-moves.ts";
-import type { WarningsByAttendee } from "#features/admin/attendee-warnings.ts";
+import type { WarningsByAttendee } from "#features/attendees/warnings.ts";
 import { ListingEditPanel } from "#features/listings/edit-panel.tsx";
 import {
   ListingOverviewPanel,

@@ -1,4 +1,6 @@
 // effects: pure
+
+import { StockBookingSection } from "#features/attendees/detail.tsx";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface.ts";
@@ -13,7 +15,6 @@ import {
   FormHeader,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
-import { StockBookingSection } from "#templates/admin/attendee-detail.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";

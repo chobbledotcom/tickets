@@ -28,7 +28,7 @@ export const ADMIN_API_LOADERS: Record<AdminApiResourceName, ApiLoader> = {
   "attendee-statuses": apiModule(
     () => import("#features/statuses/api-routes.ts"),
   ),
-  attendees: apiModule(() => import("./api-attendees-routes.ts")),
+  attendees: apiModule(() => import("#features/attendees/api-routes.ts")),
   attributes: apiModule(() => import("#features/attributes/api-routes.ts")),
   categories: apiModule(() => import("#features/categories/api-routes.ts")),
   "external-sources": apiModule(

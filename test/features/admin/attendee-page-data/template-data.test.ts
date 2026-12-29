@@ -5,7 +5,7 @@ import {
   buildCreateForm,
   buildTemplateData,
   loadPackagePaths,
-} from "#features/admin/attendee-page-data.ts";
+} from "#features/attendees/page-data.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {

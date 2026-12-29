@@ -21,12 +21,12 @@ import type { DayRange } from "#db/capacity.ts";
 import { combinePageParts, knownPart } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import type { CustomerRecord } from "#features/admin/attendee-overview-data.ts";
+import type { CustomerRecord } from "#features/attendees/overview-data.ts";
 import {
   type LoadedAttendee,
   storedFormLines,
-} from "#features/admin/attendee-page-data.ts";
-import { customerReservationsPart } from "#features/admin/attendee-reservation-data.ts";
+} from "#features/attendees/page-data.ts";
+import { customerReservationsPart } from "#features/attendees/reservation-data.ts";
 import { requiredMapValue } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
 import { idSet } from "#shared/fp-records.ts";

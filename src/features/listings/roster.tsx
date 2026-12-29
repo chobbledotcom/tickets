@@ -1,3 +1,5 @@
+import { AttendeeNotesSummary } from "#features/attendees/notes.tsx";
+import { AttendeeWarningsSummary } from "#features/attendees/warnings.tsx";
 import { fieldById, map, pipe } from "#fp";
 import { t } from "#i18n";
 import {
@@ -10,8 +12,6 @@ import {
   withPairBookings,
 } from "#shared/attendee-table-rows.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import { AttendeeNotesSummary } from "#templates/admin/attendee-notes.tsx";
-import { AttendeeWarningsSummary } from "#templates/admin/attendee-warnings.tsx";
 import {
   buildStatDetailRows,
   calculateTotalRevenue,

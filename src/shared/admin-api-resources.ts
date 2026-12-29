@@ -11,6 +11,10 @@
  */
 
 import * as v from "valibot";
+import {
+  CreateAttendeeBodySchema,
+  UpdateAttendeeBodySchema,
+} from "#features/attendees/api-schema.ts";
 import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
 import {
   CategoryRowSchema,
@@ -49,10 +53,6 @@ import { settingsApiResource } from "#features/settings/api-schema.ts";
 import { sitePagesApiResource } from "#features/site-pages/api-schema.ts";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
 import { stockApiResources } from "#features/stock/api-schema.ts";
-import {
-  CreateAttendeeBodySchema,
-  UpdateAttendeeBodySchema,
-} from "#shared/admin-api-attendees.ts";
 import type { DeleteBodySchema } from "#shared/admin-api-delete.ts";
 import {
   ItemLinkOptionSchema,

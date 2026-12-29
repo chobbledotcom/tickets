@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
-import type { AttendeeFormLine } from "#features/admin/attendee-form-model.ts";
+import type { AttendeeFormLine } from "#features/attendees/form-model.ts";
 import {
   buildAttendeeLogisticsData,
   endAgentField,
