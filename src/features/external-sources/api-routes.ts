@@ -21,6 +21,8 @@ import { snakeCaseKeys } from "#shared/column-names.ts";
 import {
   apiFaultText,
   oneOfRule,
+  paramFault,
+  type Refusal,
   readParam,
   readParams,
   requiredSingle,
@@ -77,32 +79,40 @@ const readExternalId = (params: URLSearchParams) =>
 /** The one record a links read asks for. Both parts are required. */
 const parseRecordSearch = (
   params: URLSearchParams,
-): Result<ExternalLinkTarget> => {
+): Result<ExternalLinkTarget, Refusal> => {
   if (params.get("link_type") === null || params.get("link_id") === null) {
-    return errorResult("link_type and link_id go together");
+    return errorResult(
+      paramFault("link", "", "link_type and link_id go together"),
+    );
   }
   const parsed = readParams(params, RECORD_SEARCH_PARAMS);
   return parsed.ok
     ? okResult(
         externalLinkTargets.of(parsed.value.link_type)(parsed.value.link_id),
       )
-    : errorResult(apiFaultText(parsed.error));
+    : parsed;
 };
 
 /** The filter a links read keeps: by external id, by the record a link points
  *  at, or no filter at all. */
 const parseLinkFilter = (
   params: URLSearchParams,
-): Result<ExternalLinkFilter> => {
+): Result<ExternalLinkFilter, Refusal> => {
   const byRecord = params.has("link_type") || params.has("link_id");
   if (params.has("external_id")) {
     if (byRecord) {
-      return errorResult("Use external_id or link_type and link_id, not both.");
+      return errorResult(
+        paramFault(
+          "link",
+          "",
+          "Use external_id or link_type and link_id, not both.",
+        ),
+      );
     }
     const externalId = readExternalId(params);
     return externalId.ok
       ? okResult({ externalId: externalId.value, kind: "external" })
-      : errorResult(apiFaultText(externalId.error));
+      : externalId;
   }
   if (!byRecord) return okResult({ kind: "all" });
   const target = parseRecordSearch(params);

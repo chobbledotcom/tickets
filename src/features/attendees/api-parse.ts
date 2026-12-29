@@ -19,7 +19,7 @@ import {
   type ContactInfoKey,
   contactInfoFrom,
 } from "#shared/contact-info.ts";
-import type { Refusal } from "#shared/param-faults.ts";
+import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import {
   errorResult,
@@ -35,7 +35,7 @@ import {
   type ListingWithCount,
 } from "#types";
 import { answerSlotOf } from "./answer-slots.ts";
-import { withApiAnswers } from "./api-answers.ts";
+import { type AnswerFaultCode, withApiAnswers } from "./api-answers.ts";
 import { type ApiExternalLink, resolveExternalLink } from "./api-external.ts";
 import {
   type AttendeeLineInput,
@@ -84,17 +84,32 @@ const validateContact = (contact: ContactInfo): Result<ContactInfo> => {
   return okResult(contact);
 };
 
+type CreateFaultCode =
+  | AnswerFaultCode
+  | "date"
+  | "line"
+  | "link"
+  | "listing"
+  | "quantity"
+  | "status";
+
+export type CreateRefusal = Refusal<CreateFaultCode>;
+
 /** The standard-line refusal, or null when the line carries none of the
  *  daily-only fields. */
 const standardLineRefusal = (
   line: AttendeeLineInput,
   at: string,
-): string | null => {
+): CreateRefusal | null => {
   if (line.date !== undefined) {
-    return `${at}.date only applies to daily listings`;
+    return paramFault("date", `${at}.date`, "only applies to daily listings");
   }
   if (line.durationDays !== undefined) {
-    return `${at}.durationDays only applies to daily listings`;
+    return paramFault(
+      "date",
+      `${at}.durationDays`,
+      "only applies to daily listings",
+    );
   }
   return null;
 };
@@ -104,10 +119,12 @@ const resolveLineDate = (
   isDaily: boolean,
   line: AttendeeLineInput,
   at: string,
-): Result<string | null> => {
+): Result<string | null, CreateRefusal> => {
   const date = line.date ?? null;
   if (isDaily && (typeof date !== "string" || !isIsoDate(date))) {
-    return errorResult(`${at}.date must be a booking day as YYYY-MM-DD`);
+    return errorResult(
+      paramFault("date", `${at}.date`, "must be a booking day as YYYY-MM-DD"),
+    );
   }
   return okResult(date);
 };
@@ -117,12 +134,22 @@ const parseLine = (
   line: AttendeeLineInput,
   listingsById: Map<number, ListingWithCount>,
   index: number,
-): Result<ApiLine> => {
+): Result<ApiLine, CreateRefusal> => {
   const at = `lines[${index}]`;
   const listing = listingsById.get(line.listingId);
-  if (!listing) return errorResult(`${at} references an unknown listing`);
+  if (!listing) {
+    return errorResult(
+      paramFault("listing", at, "references an unknown listing"),
+    );
+  }
   if (quantityOverCap(line.quantity, listing.maxQuantity)) {
-    return errorResult(`${at}.quantity is more than the listing allows`);
+    return errorResult(
+      paramFault(
+        "quantity",
+        `${at}.quantity`,
+        "is more than the listing allows",
+      ),
+    );
   }
   const isDaily = countsPerDate(listing.listingType);
   if (!isDaily) {
@@ -145,12 +172,12 @@ const parseLine = (
 const resolveStatusId = async <Fallback extends number | null>(
   name: string | undefined,
   fallback: () => Fallback | Promise<Fallback>,
-): Promise<Result<number | Fallback>> => {
+): Promise<Result<number | Fallback, CreateRefusal>> => {
   if (name === undefined) return okResult(await fallback());
   const statuses = await attendeeStatuses.getAll();
   const status = statuses.find((candidate) => candidate.name === name);
   return status === undefined
-    ? errorResult(`Unknown status '${name}'`)
+    ? errorResult(paramFault("status", "", `Unknown status '${name}'`))
     : okResult(status.id);
 };
 
@@ -190,7 +217,7 @@ export const withAttendeeHeader = async <
 /** Validate parsed lines against stored listings and reject duplicate slots. */
 export const parseCheckedLines = async (
   linesRaw: readonly AttendeeLineInput[],
-): Promise<Result<ApiLine[]>> => {
+): Promise<Result<ApiLine[], CreateRefusal>> => {
   const listingsById = await getListingsById();
   const linesResult = parseEach((line: AttendeeLineInput, index) =>
     parseLine(line, listingsById, index),
@@ -202,7 +229,7 @@ export const parseCheckedLines = async (
       listingId: line.listing.id,
     })),
   )
-    ? errorResult("Two lines book the same slot")
+    ? errorResult(paramFault("line", "", "Two lines book the same slot"))
     : linesResult;
 };
 

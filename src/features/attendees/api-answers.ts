@@ -40,7 +40,7 @@ import type { AttendeeAnswerItem } from "./api-schema.ts";
 
 /** The kinds of fault in one answer. A page writes its own sentence for each
  *  kind. */
-type AnswerFaultCode =
+export type AnswerFaultCode =
   | "answer"
   | "answer_id"
   | "duplicate"

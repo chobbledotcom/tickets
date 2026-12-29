@@ -19,7 +19,11 @@ import type { Attendee, ContactInfo } from "#types";
 import { answerSlotOf } from "./answer-slots.ts";
 import { withApiAnswers } from "./api-answers.ts";
 import { namedLines } from "./api-lines.ts";
-import { parseCheckedLines, withAttendeeHeader } from "./api-parse.ts";
+import {
+  type CreateRefusal,
+  parseCheckedLines,
+  withAttendeeHeader,
+} from "./api-parse.ts";
 import {
   type AttendeeLineInput,
   UpdateAttendeeBodySchema,
@@ -48,7 +52,7 @@ export type ParsedApiUpdate = {
 const parseDesiredLines = async (
   raw: readonly AttendeeLineInput[] | undefined,
   existing: ExistingLine[],
-): Promise<Result<DesiredListingLine[]>> => {
+): Promise<Result<DesiredListingLine[], CreateRefusal>> => {
   if (raw === undefined) return okResult(desiredLinesFromExisting(existing));
   const lines = await parseCheckedLines(raw);
   return lines.ok ? okResult(namedLines(lines.value, existing)) : lines;

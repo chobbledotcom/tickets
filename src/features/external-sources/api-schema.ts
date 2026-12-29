@@ -12,7 +12,11 @@
 
 import * as v from "valibot";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { oneOfRule } from "#shared/param-faults.ts";
+import {
+  oneOfRule,
+  type ParamFault,
+  paramFault,
+} from "#shared/param-faults.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
 import {
@@ -118,13 +122,18 @@ const ExternalLinkReferenceSchema = v.object({
 export const externalLinkReference = (body: {
   readonly external_id?: unknown;
   readonly external_source_id?: unknown;
-}): Result<{ externalId: string; sourceId: number } | undefined> => {
+}): Result<
+  { externalId: string; sourceId: number } | undefined,
+  ParamFault<"link">
+> => {
   const { external_id: externalId, external_source_id: sourceId } = body;
   if (externalId === undefined && sourceId === undefined) {
     return okResult(undefined);
   }
   if (externalId === undefined || sourceId === undefined) {
-    return errorResult("external_source_id and external_id go together");
+    return errorResult(
+      paramFault("link", "", "external_source_id and external_id go together"),
+    );
   }
   const parsed = v.safeParse(ExternalLinkReferenceSchema, {
     external_id: externalId,
@@ -135,7 +144,7 @@ export const externalLinkReference = (body: {
         externalId: parsed.output.external_id,
         sourceId: parsed.output.external_source_id,
       })
-    : errorResult(parsed.issues[0].message);
+    : errorResult(paramFault("link", "", parsed.issues[0].message));
 };
 
 const ExclusiveExternalTargetSchema = v.optional(
