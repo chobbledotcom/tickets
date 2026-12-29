@@ -34,14 +34,14 @@ describe("check-copy runner", () => {
     return { code, errors, out };
   };
 
-  it("reads string values from every .json file, sorted, skipping the rest", () => {
+  it("reads string values from every .json file, sorted, ignoring other files", () => {
     Deno.writeTextFileSync(
       `${dir.path}/b.json`,
       JSON.stringify({ "b.one": "first", "b.two": "second" }),
     );
     Deno.writeTextFileSync(
       `${dir.path}/a.json`,
-      JSON.stringify({ "a.count": 3, "a.text": "hello" }),
+      JSON.stringify({ "a.text": "hello" }),
     );
     Deno.writeTextFileSync(`${dir.path}/notes.txt`, "ignored");
 
@@ -50,6 +50,20 @@ describe("check-copy runner", () => {
       { file: "b.json", key: "b.one", value: "first" },
       { file: "b.json", key: "b.two", value: "second" },
     ]);
+  });
+
+  it("rejects non-string values in a catalog file", () => {
+    Deno.writeTextFileSync(
+      `${dir.path}/nested.json`,
+      JSON.stringify({ "a.nested": { inner: "hello" } }),
+    );
+    expect(() => readCatalog(dir.path)).toThrow("Expected string");
+
+    Deno.writeTextFileSync(
+      `${dir.path}/nested.json`,
+      JSON.stringify({ "a.count": 3 }),
+    );
+    expect(() => readCatalog(dir.path)).toThrow("Expected string");
   });
 
   it("orders catalog entries with localeCompare rather than UTF-16 code units", () => {

@@ -7,17 +7,14 @@
  * functions are the complete set of moves. The database layer only wraps them
  * in the compare-and-swap statement that makes them stick. */
 
-import type { ClaimRequest } from "#payment/claim.ts";
-import {
-  openPaymentReview,
-  type PaymentReviewReason,
-} from "#payment/review.ts";
+import type { ClaimRequest } from "./claim.ts";
+import { openPaymentReview, type PaymentReviewReason } from "./review.ts";
 import type {
   PaymentRowState,
   RefundClaim,
   RefundClaimPhase,
   StoredPaymentFailure,
-} from "#payment/row-state.ts";
+} from "./row-state.ts";
 
 export type PaymentReviewChange =
   | { readonly kind: "review"; readonly reason: PaymentReviewReason }

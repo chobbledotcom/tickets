@@ -46,7 +46,10 @@ export const PREFIXES_M_Z = {
   // published-date display reads the country for its timezone.
   [PUBLIC_PAGES.news.prefix]: {
     ...publicSiteGetRoute(
-      routeFromModule(() => import("#routes/public/news.ts"), "routeNews"),
+      routeFromModule(
+        () => import("#features/news/public-routes.ts"),
+        "routeNews",
+      ),
     ),
     messageGroups: publicMessageGroups("news", "public-site"),
     settings: [
@@ -58,7 +61,7 @@ export const PREFIXES_M_Z = {
   [PUBLIC_PAGES.order.prefix]: {
     getOnly: true,
     handler: routeFromModule(
-      () => import("#routes/public/order.ts"),
+      () => import("#features/public/order.ts"),
       "routeOrder",
     ),
     messageGroups: publicMessageGroups(
@@ -94,7 +97,7 @@ export const PREFIXES_M_Z = {
   [PUBLIC_PAGES.sitePage.prefix]: {
     ...publicSiteGetRoute(
       routeFromModule(
-        () => import("#routes/public/site-page.ts"),
+        () => import("#features/site-pages/public-routes.ts"),
         "routeSitePage",
       ),
     ),
@@ -104,7 +107,7 @@ export const PREFIXES_M_Z = {
   // Checkout and payment (bare layout, no public nav).
   pay: {
     handler: routeFromModule(
-      () => import("#routes/public/balance.ts"),
+      () => import("#features/public/balance.ts"),
       "routeBalance",
     ),
     messageGroups: publicMessageGroups(
@@ -117,7 +120,7 @@ export const PREFIXES_M_Z = {
   },
   payment: {
     handler: routeFromModule(
-      () => import("#routes/api/webhooks.ts"),
+      () => import("#features/api/webhooks.ts"),
       "routePayment",
     ),
     messageGroups: PAYMENT_CALLBACK_MESSAGE_GROUPS,
@@ -132,7 +135,7 @@ export const PREFIXES_M_Z = {
   // the address-lookup provider.
   renew: {
     handler: getPostRoute(
-      () => import("#routes/public/renewal.ts"),
+      () => import("#features/public/renewal.ts"),
       "handleRenewal",
       "handleRenewal",
       "/renew",
@@ -153,7 +156,7 @@ export const PREFIXES_M_Z = {
   [PUBLIC_PAGES.reviews.prefix]: {
     ...publicSiteGetRoute(
       routeFromModule(
-        () => import("#routes/public/reviews.ts"),
+        () => import("#features/reviews/public-routes.ts"),
         "routeReviews",
       ),
     ),
@@ -168,7 +171,7 @@ export const PREFIXES_M_Z = {
   // Inbound SMS webhook (JSON only).
   sms: {
     handler: routeFromModule(
-      () => import("#routes/api/sms-webhook.ts"),
+      () => import("#features/sms/webhook.ts"),
       "routeSmsWebhook",
     ),
     settings: [
@@ -180,7 +183,7 @@ export const PREFIXES_M_Z = {
   t: {
     getOnly: true,
     handler: routeFromModule(
-      () => import("#routes/tickets/index.ts"),
+      () => import("#features/tickets/index.ts"),
       "routeTicketView",
     ),
     messageGroups: publicMessageGroups("listing-qr", "payment", "tickets"),
@@ -221,7 +224,7 @@ export const PREFIXES_M_Z = {
   // Unsubscribe page (bare layout + page title).
   unsubscribe: {
     handler: getPostRoute(
-      () => import("#routes/public/unsubscribe.ts"),
+      () => import("#features/public/unsubscribe.ts"),
       "handleUnsubscribeGet",
       "handleUnsubscribePost",
       "/unsubscribe",
@@ -231,7 +234,7 @@ export const PREFIXES_M_Z = {
   },
   v1: {
     handler: routeFromModule(
-      () => import("#routes/wallet/webservice.ts"),
+      () => import("#features/wallet/webservice.ts"),
       "routeWalletWebservice",
     ),
     messageGroups: ["tickets"],
@@ -240,7 +243,7 @@ export const PREFIXES_M_Z = {
   wallet: {
     getOnly: true,
     handler: routeFromModule(
-      () => import("#routes/wallet/index.ts"),
+      () => import("#features/wallet/index.ts"),
       "routeWallet",
     ),
     messageGroups: publicMessageGroups("tickets"),

@@ -118,7 +118,7 @@ describePublicApi(() => {
 });
 
 describeWithEnv("Quantity refusal table", { db: true }, () => {
-  it("the QR checkout skip refuses min-1 and max+1, and leaves capacity to the webhook", async () => {
+  it("the QR checkout skip refuses min-1, max+1, and fewer places than the request", async () => {
     // The drain booking below goes through the booking API, so the site
     // needs it on; the QR scan itself reads no API setting.
     await settings.update.showPublicApi(true);
@@ -146,12 +146,9 @@ describeWithEnv("Quantity refusal table", { db: true }, () => {
       );
     }
 
-    // Fewer places left than the minimum: the drain booking (valid at 3,
-    // the listing's minimum) leaves two, and the skip's own guards pass (the
-    // token quantity sits between the stored minimum and maximum), so the
-    // checkout starts. What the webhook then does with a quantity the
-    // remaining cannot serve is the next test's subject; this one pins only
-    // that the skip hands the buyer to checkout.
+    // Fewer places left than the request: the drain booking (valid at 3, the
+    // listing's minimum) leaves two, so direct checkout refuses before a call
+    // to the payment provider.
     const tight = await makeListing("Code Door Tight", 5);
     await bookListing(tight.slug, { quantity: 3 });
     const drained = await getAttendeesRaw(tight.id);
@@ -160,8 +157,9 @@ describeWithEnv("Quantity refusal table", { db: true }, () => {
     await scanWithStripe(
       tight,
       async ({ response, stripe }) => {
-        expect(stripe.calls()).toBe(1);
-        expect(response.status).toBe(302);
+        expect(stripe.calls()).toBe(0);
+        expect(response.status).toBe(400);
+        assertStringIncludes(await response.text(), "Sold Out");
       },
       { name: "Ada", quantity: 3, value: 500 },
     );

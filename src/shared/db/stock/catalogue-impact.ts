@@ -6,16 +6,20 @@ import { existsOn } from "#db/record-table.ts";
 import { equal, inQuery, inStatement } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { bookingItemReads, kitIds } from "#db/stock/kit-reads.ts";
-import { activeStockOrders, itemReservations } from "#db/stock/reservations.ts";
 import {
   affectedBookings,
   type CatalogueEdit,
   type ImpactBlock,
   type ImpactRefusal,
-  itemChangesFor,
   reviewImpact,
 } from "#shared/stock/catalogue-impact.ts";
+import { bookingCoverageReads, kitIds } from "./kit-reads.ts";
+import {
+  activeStockOrders,
+  bookingClaims,
+  reserved,
+  reservedUnits,
+} from "./reservations.ts";
 
 const listingsThatUse = (parentId: number) =>
   from(tables.stock_item_listings)
@@ -41,21 +45,32 @@ const ordersFor = (edit: CatalogueEdit) =>
       startAt: line.startAt,
     }));
 
-/** A reserved unit needs its direct link and cannot require a kit. */
+/** A change to a required part affects every reserved parent above it. */
 const blocksReservation = (tx: TxScope, edit: CatalogueEdit) => {
   const { table, parentId, childId, quantityRequired } = edit;
-  if (table === "stock_item_accessories" && quantityRequired > 0)
-    return existsOn(tx, itemReservations(parentId));
-  if (table !== "stock_item_listings" || quantityRequired !== 0) return false;
-  const claims = itemReservations(parentId).join(
-    "line",
-    tables.listing_attendees,
-    (row) => equal(row.line.id, row.listingAttendeeId),
-  );
-  return existsOn(
-    tx,
-    claims.where((row) => equal(row.line.listingId, childId)),
-  );
+  if (table === "stock_item_accessories") {
+    const parents = kitIds(parentId, "requiredParents");
+    return existsOn(
+      tx,
+      reservedUnits().where((row) => inStatement(row.stockItemId, parents)),
+    );
+  }
+  if (quantityRequired !== 0) return false;
+  const claims = from(tables.stock_allocations, {
+    listingAttendee: {},
+    stockItem: {},
+  })
+    .where(reserved)
+    .where((row) => [
+      equal(row.listingAttendee.listingId, childId),
+      equal(
+        table === "stock_item_listings"
+          ? row.stockItemId
+          : row.stockItem.poolId,
+        parentId,
+      ),
+    ]);
+  return existsOn(tx, claims);
 };
 
 /** The write lock keeps the preview current until the transaction ends. */
@@ -71,30 +86,17 @@ export const checkImpactOn = async (
   const bookings = await queryAllOn(ordersFor(edit), tx);
   if (!bookings.length) return null;
   const listingIds = uniqueListingIds(bookings);
-  const changes =
-    edit.table === "stock_pool_listings"
-      ? () => [
-          {
-            afterRequired: edit.quantityRequired,
-            beforeRequired: previous,
-            resourceId: edit.parentId,
-            resourceKind: "pool" as const,
-            resourceName: itemName,
-          },
-        ]
-      : itemChangesFor(
-          edit,
-          await readBatchOn(
-            tx,
-            bookingItemReads(
-              listingIds,
-              edit.table === "stock_item_listings"
-                ? edit.parentId
-                : edit.childId,
-            ),
-          ),
-        );
-  const orders = affectedBookings(bookings, listingIds, changes);
+  const bookingIds = bookings.map((row) => row.listingAttendeeId);
+  const proposed = {
+    stock_item_accessories: edit.childId,
+    stock_item_listings: edit.parentId,
+    stock_pool_listings: undefined,
+  }[edit.table];
+  const [claims, ...catalogue] = await readBatchOn(tx, [
+    bookingClaims(bookingIds),
+    ...bookingCoverageReads(listingIds, bookingIds, proposed),
+  ]);
+  const orders = affectedBookings(edit, itemName, catalogue, bookings, claims);
   return orders === "count_overflow"
     ? orders
     : reviewImpact(edit, orders, confirmation);

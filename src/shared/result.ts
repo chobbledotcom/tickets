@@ -26,6 +26,22 @@ export const errorResult = <E = string>(error: E): { error: E; ok: false } => ({
   ok: false,
 });
 
+/** Refuse with one code of a closed set. The reader of the code writes the
+ *  words, so a result never holds a sentence. `paramFault` is the shape for a
+ *  refusal that names a parameter. */
+export const refuse = <Code extends string>(
+  code: Code,
+): Result<never, Code> => ({
+  error: code,
+  ok: false,
+});
+
+/** Continue a successful result with `run`, or answer the same refusal. */
+export const andThen = <Value, Output, Error>(
+  result: Result<Value, Error>,
+  run: (value: Value) => Output,
+): Result<Output, Error> => (result.ok ? okResult(run(result.value)) : result);
+
 type AsyncTask<T> = () => Promise<T>;
 
 /** Run an async boundary call and return its value or thrown error as a Result. */

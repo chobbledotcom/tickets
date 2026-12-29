@@ -13,20 +13,16 @@ import {
   knownPart,
   type PagePart,
   projectPageRows,
-  projectPart,
   readPart,
 } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { ListsByIds } from "#db/query.ts";
-import type {
-  AnswerBookingColumns,
-  QuestionWithAnswers,
-} from "#db/question-types.ts";
-import { changedAnswersPart } from "#db/questions/attendee-answers/at-booking.ts";
 import {
-  type OwnerKeyReader,
-  openOwnerAnswerRowsWith,
-} from "#db/questions/attendee-answers/owner-text.ts";
+  type AnswerBookingColumns,
+  BOOKING_ANSWER_LEVELS,
+  LINE_ANSWER_LEVELS,
+  type QuestionWithAnswers,
+} from "#db/question-types.ts";
 import {
   asksEachLine,
   type StoredLineAnswer,
@@ -35,24 +31,28 @@ import {
 import {
   assignedQuestionsPart,
   listingChoiceIds,
+  listingFreeTextQuestionIds,
+  listingQuestionAnswerIds,
 } from "#db/questions/queries.ts";
-import { readRows } from "#db/read.ts";
-import { equal } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
+import {
+  hasIdsToRead,
+  type IdFilter,
+  idFilterSql,
+} from "#db/select/expression.ts";
 import {
   type RowsStatement,
   type SqlStatement,
   sql,
-  sqlList,
   sqlName,
   typedSql,
 } from "#db/sql.ts";
 import { groupToMap, mapParallel } from "#fp";
 import { groupToNestedMap } from "#shared/nested-map.ts";
+import { changedAnswersPart } from "./at-booking.ts";
+import { type OwnerKeyReader, openOwnerAnswerRowsWith } from "./owner-text.ts";
 
 /** Group `(attendee_id, answer_id)` rows into an attendee → answer-ids map. */
-const choiceAnswerMapFromRows = groupToMap(
+export const choiceAnswerMapFromRows = groupToMap(
   (r: { attendee_id: number; answer_id: number }) => r.attendee_id,
   (r) => r.answer_id,
 );
@@ -61,31 +61,65 @@ const choiceAnswerMapFromRows = groupToMap(
  * `column` is set (non-null). The two batch readers (choice ids, decrypted
  * free-text) share this one query. */
 const selectAttendeeAnswerRows = <R>(
-  attendeeIds: number[],
-  column: string,
+  attendeeIds: IdFilter,
+  column: "answer_id" | "question_id",
+  allowedIds: IdFilter | undefined,
   selectColumns: SqlStatement,
   join: SqlStatement = sql``,
-) =>
-  attendeeIds.length
-    ? typedSql<RowsStatement<R>>(
-        sql`SELECT ${selectColumns}
+) => {
+  if (
+    !hasIdsToRead(attendeeIds) ||
+    (allowedIds !== undefined && !hasIdsToRead(allowedIds))
+  ) {
+    return null;
+  }
+  const field = sqlName(`attendee_answer.${column}`);
+  const selected = allowedIds
+    ? sql`${field} IN (${idFilterSql(allowedIds)})`
+    : sql`${field} IS NOT NULL`;
+  return typedSql<RowsStatement<R>>(
+    sql`SELECT ${selectColumns}
        FROM attendee_answers AS attendee_answer
        ${join}
-      WHERE ${sqlName(`attendee_answer.${column}`)} IS NOT NULL
+      WHERE ${selected}
         AND attendee_answer.booking_row_id IS NULL
-        AND attendee_answer.attendee_id IN (${sqlList(attendeeIds)})`,
-      )
-    : null;
+        AND attendee_answer.attendee_id IN (${idFilterSql(attendeeIds)})`,
+  );
+};
 
-export const choiceAnswersPart = (attendeeIds: number[]) =>
+/** The chosen answers for these attendees and answer options. */
+export const choiceAnswersForIdsPart = (
+  attendeeIds: IdFilter,
+  answerIds: IdFilter,
+) =>
   projectPageRows(
     selectAttendeeAnswerRows<{ attendee_id: number; answer_id: number }>(
       attendeeIds,
       "answer_id",
+      answerIds,
       sql`attendee_answer.attendee_id, attendee_answer.answer_id`,
     ),
     choiceAnswerMapFromRows,
   );
+
+export const choiceAnswersPart = (
+  attendeeIds: IdFilter,
+  questions?: QuestionWithAnswers[],
+) =>
+  questions === undefined
+    ? projectPageRows(
+        selectAttendeeAnswerRows<{ attendee_id: number; answer_id: number }>(
+          attendeeIds,
+          "answer_id",
+          undefined,
+          sql`attendee_answer.attendee_id, attendee_answer.answer_id`,
+        ),
+        choiceAnswerMapFromRows,
+      )
+    : choiceAnswersForIdsPart(
+        attendeeIds,
+        questions.flatMap(({ answers }) => answers.map(({ id }) => id)),
+      );
 
 /** Registration emails need the answers that this request just saved. */
 export const choiceAnswerIdsPrimary: ListsByIds = (ids) =>
@@ -112,11 +146,16 @@ type TextAnswerRow = {
 
 /** Decrypted free-text answers for several attendees: attendeeId → (questionId
  * → text). Needs the owner private key, so callers must opt in deliberately. */
-export const textAnswersPart = (attendeeIds: number[], privateKey: CryptoKey) =>
+export const textAnswersPart = (
+  attendeeIds: IdFilter,
+  privateKey: CryptoKey,
+  questionIds?: IdFilter,
+) =>
   projectPageRows(
     selectAttendeeAnswerRows<TextAnswerRow>(
       attendeeIds,
       "question_id",
+      questionIds,
       sql`attendee_answer.attendee_id, attendee_answer.question_id, string.encrypted_text`,
       sql`JOIN strings AS string ON string.id = attendee_answer.string_id`,
     ),
@@ -161,8 +200,8 @@ export type AttendeeQuestionData = {
 /** Loads the questions of these listings with the answers of these
  * attendees, or gives `undefined` when there is nothing to show. */
 type QuestionDataLoader = (
-  listingIds: number[],
-  attendeeIds: number[],
+  listingIds: IdFilter,
+  attendeeIds: IdFilter,
   privateKey?: CryptoKey,
 ) => Promise<AttendeeQuestionData | undefined>;
 
@@ -176,31 +215,51 @@ type QuestionRead<Result> = (
   ...scope: Parameters<QuestionDataLoader>
 ) => Result;
 
+const answerParts = (
+  attendeeIds: IdFilter,
+  listingIds: IdFilter,
+  privateKey: CryptoKey | undefined,
+  attendeeAnswerMap: PagePart<Map<number, number[]>>,
+  lineQuestionIds: IdFilter,
+  textQuestionIds: IdFilter,
+) => ({
+  attendeeAnswerMap,
+  changedAttendeeIds: changedAnswersPart(attendeeIds),
+  ...(privateKey
+    ? {
+        lineAnswerMap: lineAnswersPart(
+          attendeeIds,
+          listingIds,
+          lineQuestionIds,
+          privateKey,
+        ),
+        textAnswerMap: textAnswersPart(
+          attendeeIds,
+          privateKey,
+          textQuestionIds,
+        ),
+      }
+    : {}),
+});
+
 /** The table marks changes even when it does not show the answer text. */
 export const questionDataPart: QuestionRead<
   PagePart<AttendeeQuestionData | undefined>
 > = (assigned, listingIds, attendeeIds, privateKey) => {
-  if (!assigned.questions.length) return knownPart(undefined);
-  const parts = {
-    attendeeAnswerMap: choiceAnswersPart(attendeeIds),
-    changedAttendeeIds: changedAnswersPart(attendeeIds),
-    ...(privateKey
-      ? {
-          lineAnswerMap: lineAnswersPart(
-            assigned.questions.some(asksEachLine) ? attendeeIds : [],
-            listingIds,
-            privateKey,
-          ),
-          textAnswerMap: textAnswersPart(attendeeIds, privateKey),
-        }
-      : {}),
-  };
+  const { questions } = assigned;
+  if (!questions.length) return knownPart(undefined);
+  const parts = answerParts(
+    attendeeIds,
+    listingIds,
+    privateKey,
+    choiceAnswersPart(attendeeIds, questions),
+    questions.filter(asksEachLine).map(({ id }) => id),
+    questions.flatMap((q) =>
+      q.displayType === "free_text" && !asksEachLine(q) ? [q.id] : [],
+    ),
+  );
   return combinePageParts(parts, (answers) => ({ ...assigned, ...answers }));
 };
-
-export const answeredQuestionData: QuestionRead<
-  ReturnType<QuestionDataLoader>
-> = (...args) => readPart(questionDataPart(...args));
 
 /**
  * Load the questions for a set of listings together with each attendee's chosen
@@ -211,10 +270,25 @@ export const answeredQuestionData: QuestionRead<
 export const attendeeQuestionDataPart = (
   ...[listingIds, attendeeIds, privateKey]: Parameters<QuestionDataLoader>
 ): PagePart<AttendeeQuestionData | undefined> => {
-  if (attendeeIds.length === 0 || listingIds.length === 0)
+  if (!hasIdsToRead(attendeeIds) || !hasIdsToRead(listingIds))
     return knownPart(undefined);
-  return projectPart(assignedQuestionsPart(listingIds), (assigned) =>
-    answeredQuestionData(assigned, listingIds, attendeeIds, privateKey),
+  return combinePageParts(
+    {
+      assigned: assignedQuestionsPart(listingIds),
+      ...answerParts(
+        attendeeIds,
+        listingIds,
+        privateKey,
+        choiceAnswersForIdsPart(
+          attendeeIds,
+          listingQuestionAnswerIds(listingIds),
+        ),
+        listingFreeTextQuestionIds(listingIds, LINE_ANSWER_LEVELS),
+        listingFreeTextQuestionIds(listingIds, BOOKING_ANSWER_LEVELS),
+      ),
+    },
+    ({ assigned, ...answers }) =>
+      assigned.questions.length ? { ...assigned, ...answers } : undefined,
   );
 };
 
@@ -291,16 +365,18 @@ export const getAttendeeLineAnswers = (
   privateKey: OwnerKeyReader,
 ) => readPart(attendeeLineAnswersPart(attendeeId, privateKey));
 
-const lineAnswersPart = (
-  attendeeIds: number[],
-  listingIds: number[],
+export const lineAnswersPart = (
+  attendeeIds: IdFilter,
+  listingIds: IdFilter,
+  questionIds: IdFilter,
   privateKey: CryptoKey,
 ) =>
   projectPageRows(
-    attendeeIds.length
+    hasIdsToRead(attendeeIds) && hasIdsToRead(questionIds)
       ? lineAnswersStatement(
-          sql`attendee_answer.attendee_id IN (${sqlList(attendeeIds)})
-           AND line.listing_id IN (${sqlList(listingIds)})`,
+          sql`attendee_answer.attendee_id IN (${idFilterSql(attendeeIds)})
+           AND attendee_answer.question_id IN (${idFilterSql(questionIds)})
+           AND line.listing_id IN (${idFilterSql(listingIds)})`,
         )
       : null,
     async (rows) =>
@@ -309,28 +385,3 @@ const lineAnswersPart = (
         ({ attendeeId }) => attendeeId,
       ),
   );
-
-/** Get attendee answers mapped by question ID.
- * Returns Map<questionId, { answerId, answerText }> for a single attendee. */
-export const getAttendeeAnswersByQuestion = async (
-  attendeeId: number,
-): Promise<Map<number, { answerId: number; answerText: string }>> => {
-  const rows = await readRows(
-    from(tables.attendee_answers)
-      .join("choice", tables.answers, (given) =>
-        equal(given.choice.id, given.answerId),
-      )
-      .where({ attendeeId })
-      .select((given) => ({
-        answerId: given.choice.id,
-        answerText: given.choice.text,
-        questionId: given.choice.questionId,
-      })),
-  );
-  return new Map(
-    rows.map(({ answerId, answerText, questionId }) => [
-      questionId,
-      { answerId, answerText },
-    ]),
-  );
-};

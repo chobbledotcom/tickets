@@ -1,12 +1,11 @@
 # Known-equivalent mutants — see README.txt in this directory.
 
 # Attendee phone blind-index (attendee-phone-index.ts).
-src/shared/db/attendee-phone-index.ts::findAttendeeIdByPhoneIndex~0yjm3h8  ?? → || audited:0j3knz5 # row?.id is undefined or an AUTOINCREMENT id (≥1, never 0), so ?? and || agree
+src/features/sms/attendee-phone-index.ts::findAttendeeIdByPhoneIndex~0yjm3h8  ?? → || audited:12i7ebc # row?.id is undefined or an AUTOINCREMENT id (≥1, never 0), so ?? and || agree
 
-# Attendee group-capacity lookups: Map values are arrays (always truthy), and
-# duration normalization clamps both a default of 0 and 1 to one day.
-src/shared/db/attendees/capacity/snapshot.ts::loadCapacitySnapshot.membership~0tc0opa  ?? → || audited:02fyfle # knownMembership is a Map or undefined; every Map, including an empty one, is truthy
-src/shared/db/attendees/capacity/remaining.ts::getListingRemainingForRange.durationDays~18guaiu  1 → 0 audited:0cs062o # daysOfSpan clamps the span back to one day, so a default of 0 reads the same single day
+# Attendee group-capacity lookups: duration normalization clamps both a default
+# of 0 and 1 to one day.
+src/shared/db/attendees/capacity/remaining.ts::getListingRemainingForRange.durationDays~18guaiu  1 → 0 audited:17yscyt # expandDailyRange clamps 0 to one day. A supplied snapshot uses its own span.
 
 # Listing relationship day prices are stored as plain objects. Existing objects
 # are truthy, while a missing Map entry is undefined, so `?? {}` and `|| {}` agree.
@@ -18,8 +17,7 @@ src/shared/db/attendees/capacity/remaining.ts::getListingRemainingForRange.durat
 # attendees/tokens.ts — `?? → ||` sites where the operand is a Map#get() whose
 # value is always a truthy object or array (never a falsy-but-non-null value),
 # so ?? and || agree for every possible value.
-src/shared/db/attendees/tokens.ts::resultsInTokenOrder.tokenToResult~0hb0h7o  ?? → || audited:0pz7php # resultsInTokenOrder: byTokenIndex.get() is Result|undefined; Result is AttendeeWithBookings or AttendeeBookingRows (always a truthy object), so ?? and || agree
-src/shared/db/attendees/tokens.ts::resultsInTokenOrder~0uhrwgz  ?? → || audited:1blv7jv # resultsInTokenOrder: tokenToResult.get() is Result|undefined; Result is always a truthy object (see 159), so ?? and || agree
+src/shared/db/attendees/tokens.ts::getAttendeesByTokens~1l0ridy  ?? → || audited:1qp21hp # orders.get(index) returns an AttendeeWithBookings object or undefined. Every object is truthy. Only a missing token selects null.
 
 # db/capacity.ts — duration defaults that clampDurationDays clamps: a
 # `durationDays` of 0 (the mutant) and 1 (the default) both normalize to a
@@ -63,8 +61,8 @@ src/shared/db/images.ts::imageUseOrder.key~0srejmf  image_id → "" audited:1xm7
 
 # Group readers return truthy records and arrays. Their batch methods also make
 # an entry for each requested key before they read rows.
-src/shared/db/groups.ts::getGroupById~1ydaoy4  ?? → || audited:1ph51t0 # Map.get returns a Group object or undefined, and each Group object is truthy
-src/shared/db/groups.ts::packageMembersError~17n4dy8  ?? → || audited:1ph51t0 # blocked contains non-empty translated error strings, so both operators return the first error or null
+src/shared/db/groups.ts::getGroupById~1ydaoy4  ?? → || audited:0u3awgh # Map.get returns a Group object or undefined, and each Group object is truthy
+src/shared/db/groups.ts::packageMembersError~17n4dy8  ?? → || audited:0u3awgh # blocked contains non-empty translated error strings, so both operators return the first error or null
 src/shared/db/groups/membership/package-writes.ts::packageGroupMembersErrorTx~1ngldaa  ?? → || audited:1211t0x # both guards return a non-empty translated error string or null, so either operator returns the first error or null
 
 # Accounting batch reads return arrays. An empty listing filter skips its SQL
@@ -74,11 +72,11 @@ src/shared/db/groups/membership/package-writes.ts::packageGroupMembersErrorTx~1n
 # the shared create resolver. The seed inserts a public default and the status
 # save and delete refuse to remove the last one, so no write path can make the
 # state the message names.
-src/shared/db/attendee-statuses.ts::publicDefaultStatusOf~134bvb3 No public default status is configured→""  audited:1vaxsum   # The seed inserts a public default status. Neither a save nor a delete can remove the last one.
+src/features/statuses/db.ts::publicDefaultStatusOf~134bvb3 No public default status is configured→""  audited:0jdka1w   # The seed inserts a public default status. Neither a save nor a delete can remove the last one.
 
 # Attendee PII (db/attendees/pii.ts) — provably-equivalent survivors.
-src/shared/db/attendees/pii.ts::buildPiiBlob~06cnp7l  attendees.pii_blob → "" audited:04hqesq # buildPiiBlob receives AttendeePii: every field is already a string, and it supplies the only literal/version fields itself, so the stored-JSON writer cannot reject any contract input; its error label is never observed
-src/shared/db/attendees/pii.ts::encryptAttendeeFields.created~0cgi26p  ?? → || audited:04hqesq # created is undefined or the business time that only the admin API create passes, which its parse builds with epochMsToIso, never an empty string, so `??` and `||` agree on every input
+src/shared/db/attendees/pii.ts::buildPiiBlob~06cnp7l  attendees.pii_blob → "" audited:08zxlj3 # Each AttendeePii field is a string. buildPiiBlob supplies the version itself. The writer accepts every valid input and never uses this error label.
+src/shared/db/attendees/pii.ts::encryptAttendeeFields.created~0cgi26p  ?? → || audited:08zxlj3 # Only the admin API supplies created. It uses epochMsToIso, never an empty string. Both operators select the default only for undefined.
 
 # getAttendees filter/query builder (src/shared/db/attendees/select.ts) — the
 # defaulted `kind`/`join`/`owedScope` operands are string unions that never
@@ -87,28 +85,19 @@ src/shared/db/attendees/select.ts::whereConditions~0zb4tlc  ?? → || audited:0u
 src/shared/db/attendees/select.ts::attendeeStatement.join~02qy6z7  ?? → || audited:0unvoy7 # Both "inner" and "left" are non-empty. Only undefined selects the default.
 src/shared/db/attendees/select.ts::attendeeStatement~16aknr8  ?? → || audited:0unvoy7 # Both "attendee" and "booking" are non-empty. Only undefined selects the default.
 
-src/features/admin/api-keys.ts::apiKeyPage.load~0lkrqs4  ?? → || audited:069hc64 # entity-page load: find() returns a key row object or undefined — a row object is always truthy, so `?? null` and `|| null` agree on every input
-
-src/shared/db/activity-log.ts::logActivity~078kit2  Activity log row missing → "" audited:1938nnu # logActivities returns one row per activity it was given, so the single-activity call always has its row and requireValue never raises this message
+src/shared/db/activity-log.ts::logActivity~078kit2  Activity log row missing → "" audited:17dpc2v # logActivities returns one row per activity. The single-activity call always has its row, so requireValue never raises this message.
+src/shared/db/activity-log.ts::globalActivityReads.activity~09n095m  1 → 2 audited:17dpc2v # One or two extra rows give the same visible entries and the same overflow flag.
 
 # Refund-authority creation uses one SQLite INSERT ... ON CONFLICT DO UPDATE
 # ... RETURNING statement. SQLite either returns the inserted/existing row or
 # throws; successful execution cannot yield zero rows, so the last-resort error
 # label cannot be observed through any database state.
 
-src/shared/db/payment-claim.ts::paymentClaimRowsSql~1oy3usg  charge.→ "" audited:087nen1 # the work test reads refund_state_name and refund_local_state, which only payment_charges carries in this join, so the bare names resolve to the same columns
+src/shared/db/payment-claim.ts::paymentClaimRowsSql~1oy3usg  charge.→ "" audited:04nqizz # the work test reads refund_state_name and refund_local_state, which only payment_charges carries in this join, so the bare names resolve to the same columns
 
-# refund-all-candidates.ts — table aliases the reader needs and SQLite does
-# not: each column below is on exactly one table in its query, so dropping the
-# alias resolves to the same column.
-src/shared/db/refund-all-candidates.ts::providerRefundWork~1oy3usg  charge.→ "" audited:0488fap # only payment_charges carries refund_state_name and refund_local_state in that query
-src/shared/db/refund-all-candidates.ts::refundCandidateCtes~195soyi  payment.→ "" audited:0488fap # only processed_payments carries protected_state in that query
-src/shared/db/refund-all-candidates.ts::refundCandidateCtes~0uj3b4g  payment.→ "" audited:0488fap # only processed_payments carries protected_state in that query
-src/shared/db/refund-all-candidates.ts::refundCandidateCtes~1unwmuv  payment.→ "" audited:0488fap # only processed_payments carries protected_state in that query
-
-# backup dump (shared/db/backup-snapshot.ts) — exportTable internals whose
+# backup dump (features/backups/snapshot.ts) — exportTable internals whose
 # intermediate values are type-guaranteed before any read.
-src/shared/db/backup-snapshot.ts::exportTable.inserts.rows~16rqwz7  ?? → || audited:0x655xv # suppliedPage is BackupRow[] | undefined: an array (even an empty one) is truthy and undefined is falsy, so ?? and || pick the same side for every possible value
+src/features/backups/snapshot.ts::exportTable.inserts.rows~16rqwz7  ?? → || audited:1nbciqb # suppliedPage is BackupRow[] | undefined: an array (even an empty one) is truthy and undefined is falsy, so ?? and || pick the same side for every possible value
 
 # settings/payment-provider.ts — `changePaymentProvider` binds `chosen` for all
 # four kinds, but only three of them can read it. The guard above it throws
@@ -158,20 +147,13 @@ src/shared/db/attendees/create.ts::capacityFailure.listingIds.date~1ifkn3h  ?? �
 src/shared/db/attendees/create.ts::capacityFailure.listingIds.durationDays~04izj82  ?? → || audited:052sxay # a 0 duration clamps to 1 day, the same as the default
 src/shared/db/attendees/create.ts::capacityFailure.listingIds.durationDays~04izj82  1→0 audited:052sxay # a 0 default clamps to 1 day inside expandDailyRange
 
-# sumup-recovery.ts: libsql's batch returns exactly one ResultSet per
-# statement, and COUNT(*) always returns one row, so these requireValue
-# messages name states only the index types demand handling. The text is
-# diagnostic and the paths are unreachable.
-src/shared/db/sumup-recovery.ts::listUnansweredSumupMoney.counted~06tpdj3  The unanswered SumUp count returned no result→ "" audited:0i8easa # unreachable: one ResultSet per batch statement
-src/shared/db/sumup-recovery.ts::listUnansweredSumupMoney.total~06i495w  The unanswered SumUp count returned no row→ "" audited:0i8easa # unreachable: COUNT(*) always returns one row
-src/shared/db/sumup-recovery.ts::listUnansweredSumupMoney.listed~1ympdrn  The unanswered SumUp listing returned no result→ "" audited:0i8easa # unreachable: one ResultSet per batch statement
 src/shared/db/listings/records.ts::withDayPrices~12esd4i  ?? → || audited:111fbze # DayPrices is a record. Only undefined selects the fetch.
-src/shared/db/listings/records.ts::withDayPrices~0jasiuh  ?? → || audited:111fbze # An image projection is an object. Only undefined selects the fetch.
+src/shared/db/listings/records.ts::withDayPrices~0bvguyx  ?? → || audited:0w2a4ze # An image projection is an object. Only undefined selects the fetch.
 src/shared/db/listings/records.ts::getStoredListingWithCount~0s7oh7g  ?? → || audited:111fbze # The array element is a listing object or undefined. Every listing object is truthy.
 
-src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:0o3esml # readOneRow returns a row object or null. Each row object is truthy.
+src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:0tbuehr # readOneRow returns a row object or null. Each row object is truthy.
 
-src/shared/db/attendees/queries.ts::getAttendeeRaw~10a7m9s  ?? → || audited:0k9zk9p # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
+src/shared/db/attendees/queries.ts::rawAttendeePart~003jwqk  ?? → || audited:0p7b1s7 # The first result is a row object or undefined. Only undefined selects the fallback.
 
 # A booking event posts its legs once, together: the store rejects adding a
 # leg to an already-posted group (replay conflict), and mapBooking always
@@ -208,10 +190,9 @@ src/shared/db/capacity.ts::buildCapacityCondition.conditionFor.excludeAttendeeId
 src/shared/db/groups/statements.ts::memberQuantityStatement.quantity~0ajbifl ??→||  audited:1qszyws   # validated package quantities are positive integers, so zero never reaches this default
 src/shared/db/prune.ts::paymentStatement~1oy3usg  charge.→ "" audited:09a3gem # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
 src/shared/db/prune.ts::paymentStatement~0tukn2g  charge.→ "" audited:09a3gem # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
-src/shared/db/attendees/queries.ts::getAttendeeRawByToken~101nq7k  ?? → || audited:0k9zk9p # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
-src/shared/db/select/expression.ts::and.tagged~0es27cz  1 → 0 audited:0ldiljv # With one needed condition, joinedBy returns that condition itself. The mutant records it as a list of itself, and the flatMap gives the same list for an unrecorded condition.
-src/shared/db/attributes.ts::attributeFromRows~0ce2746  ?? → || audited:0cgmug1 # the first grouped attribute is an object or undefined, and an object is never falsy
-src/shared/db/attendee-statuses.ts::writtenStatus~18ifnw3  The status write gave back no row → "" audited:1vaxsum # The insert and the update of an existing row both return the row in the same transaction.
+src/shared/db/attendees/queries.ts::getAttendeeRawByToken~101nq7k  ?? → || audited:0p7b1s7 # loadAttendeeRows gives an Attendee row object or undefined. Only undefined selects the fallback.
+src/shared/db/select/expression.ts::and.tagged~0es27cz  1 → 0 audited:1dyvgs8 # With one needed condition, joinedBy returns that condition itself. The mutant records it as a list of itself, and the flatMap gives the same list for an unrecorded condition.
+src/features/attributes/db.ts::attributeFromRows~0ce2746  ?? → || audited:0x62jrh # the first grouped attribute is an object or undefined, and an object is never falsy
+src/features/statuses/db.ts::writtenStatus~18ifnw3  The status write gave back no row → "" audited:0jdka1w # The insert and the update of an existing row both return the row in the same transaction.
 src/shared/db/notes/queries.ts::createSystemNote~09ifz39  ?? → || audited:0vku3hx # name: SystemNoteName|undefined — a SystemNoteName is an object, always truthy, so only undefined reaches null either way
-src/shared/db/listing-edge-copy.ts::copyGroupChildSetsTx.warning~147llcm  ?? → || audited:0rss1dp # childSelectionError returns null or a nonempty catalogue message. Both operators select the package check only for null.
 src/shared/db/listing-edge-write.ts::guardEdgeWriteTx.state~0n1ua00  Edge state query returned no row → "" audited:0tpjclx # the outer SELECT has no FROM or WHERE clause. Its EXISTS and COUNT subqueries give values even for empty sets, so success always returns one row. A query error throws before requireValue reads the result.

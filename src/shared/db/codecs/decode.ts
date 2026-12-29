@@ -4,8 +4,6 @@
  */
 
 import type { InStatement, ResultSet, Row } from "@libsql/client";
-import { CODECS } from "#db/codecs/columns.ts";
-import { type ColumnCodec, converts } from "#db/codecs/kinds.ts";
 import { sourcesOf } from "#db/select/sources.ts";
 import type {
   DecodedRowOf,
@@ -16,6 +14,8 @@ import type {
 import { compact } from "#fp";
 import { columnName } from "#shared/column-names.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { CODECS } from "./columns.ts";
+import { type ColumnCodec, converts } from "./kinds.ts";
 
 /** A codec as the runner holds it, whatever its types. */
 type Converter = Readonly<{

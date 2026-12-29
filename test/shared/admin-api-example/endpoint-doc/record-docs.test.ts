@@ -5,7 +5,32 @@ import { describe, it } from "@std/testing/bdd";
 import { recordDocsFor } from "#shared/admin-api-example/endpoint-doc.ts";
 import { OPEN_ACCESS } from "#test/shared/admin-api-example/helpers.ts";
 
-const PARTS = { createBody: {}, example: { name: "Item" }, updateBody: {} };
+const HOLIDAY_PARTS = {
+  createBody: {
+    end_date: "2026-12-26",
+    name: "Item",
+    start_date: "2026-12-24",
+  },
+  example: {
+    end_date: "2026-12-26",
+    id: 1,
+    name: "Item",
+    start_date: "2026-12-24",
+  },
+  updateBody: {},
+};
+
+const STATUS_PARTS = {
+  createBody: { name: "Item" },
+  example: { id: 1, name: "Item" },
+  updateBody: {},
+};
+
+const GROUP_PARTS = {
+  createBody: { name: "Item" },
+  example: { id: 1, is_package: false, name: "Item" },
+  updateBody: {},
+};
 
 const descriptionsOf = (
   ...args: Parameters<ReturnType<typeof recordDocsFor>>
@@ -14,7 +39,7 @@ const descriptionsOf = (
 
 describe("record docs", () => {
   it("a record every admin can call names no caller", () => {
-    expect(descriptionsOf("holidays", "a holiday", PARTS)).toEqual([
+    expect(descriptionsOf("holidays", "a holiday", HOLIDAY_PARTS)).toEqual([
       "List all holidays",
       "Get a holiday by ID",
       "Create a holiday",
@@ -25,7 +50,12 @@ describe("record docs", () => {
 
   it("an owner-only record names the owner, and a path of two words reads as two words", () => {
     expect(
-      descriptionsOf("attendee-statuses", "an attendee status", PARTS, "owner"),
+      descriptionsOf(
+        "attendee-statuses",
+        "an attendee status",
+        STATUS_PARTS,
+        "owner",
+      ),
     ).toEqual([
       "List all attendee statuses (owner only)",
       "Get an attendee status by ID (owner only)",
@@ -36,9 +66,11 @@ describe("record docs", () => {
   });
 
   it("the routes are the routes of the resource the path names", () => {
-    const routes = recordDocsFor(OPEN_ACCESS)("groups", "a group", PARTS).map(
-      (endpoint) => `${endpoint.method} ${endpoint.path}`,
-    );
+    const routes = recordDocsFor(OPEN_ACCESS)(
+      "groups",
+      "a group",
+      GROUP_PARTS,
+    ).map((endpoint) => `${endpoint.method} ${endpoint.path}`);
 
     expect(routes).toEqual([
       "GET /api/admin/groups",

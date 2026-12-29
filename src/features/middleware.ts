@@ -3,9 +3,11 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
+import { guideVideoOrigins } from "#features/guide/video.ts";
+import { currentGuideVideos } from "#features/guide/videos.ts";
+import { BUNNY_FONTS_ORIGIN } from "#features/public/bunny-fonts.ts";
+import { encodeBody } from "#features/response.ts";
 import { compact } from "#fp";
-import { BUNNY_FONTS_ORIGIN } from "#routes/public/bunny-fonts.ts";
-import { encodeBody } from "#routes/response.ts";
 import { ASSET_CDN_ORIGIN } from "#shared/asset-paths.ts";
 import { SLUG_PATTERN } from "#shared/booking-embed.ts";
 import { PRIVATE_NO_STORE } from "#shared/cache-headers.ts";
@@ -15,8 +17,6 @@ import {
   isSecureMode,
 } from "#shared/config.ts";
 import { buildFrameAncestors } from "#shared/embed-hosts.ts";
-import { guideVideoOrigins } from "#shared/guide-video.ts";
-import { currentGuideVideos } from "#shared/guide-videos.ts";
 import { paymentProviderUsesSandbox } from "#shared/payment-provider-status.ts";
 import { providerCheckoutFormOrigins } from "#shared/payment-providers.ts";
 import { getEmbedFrameOrigins } from "#shared/request-context.ts";
@@ -246,4 +246,14 @@ export const applySecurityHeaders = async (
   }
 
   return response;
+};
+
+/** A handler's cache policy cannot make an admin API response cacheable. */
+export const applyAdminApiCacheHeaders = (
+  response: Response,
+  path: string,
+): void => {
+  if (!path.startsWith("/api/admin/")) return;
+  response.headers.set("cache-control", PRIVATE_NO_STORE);
+  response.headers.set("cdn-cache-control", "no-store");
 };

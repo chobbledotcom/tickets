@@ -5,11 +5,11 @@
  * disagree with the server about them.
  */
 
+import * as v from "valibot";
 import type {
   CreateSitePageBody,
   UpdateSitePageBody,
-} from "#routes/admin/api-site-pages-input.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "#features/site-pages/admin-api-input.ts";
 import {
   type AdminApiSitePage,
   FIXED_PAGE_REFUSALS,
@@ -19,7 +19,8 @@ import {
   fixedPageRouteTable,
   ListingsPageBodySchema,
   ListingsPageWithoutCategoriesBodySchema,
-} from "#shared/admin-api-site-pages.ts";
+} from "#features/site-pages/api-schema.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import { crudDocs, type EndpointDoc, json } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";
@@ -133,6 +134,12 @@ const fixedPageDoc =
           ? ListingsPageBodySchema
           : ListingsPageWithoutCategoriesBodySchema
         : FixedPageBodySchema;
+    const route =
+      ADMIN_API_RESOURCES["site-pages"].custom[
+        `${page.name}-${method.toLowerCase()}` as keyof (typeof ADMIN_API_RESOURCES)["site-pages"]["custom"]
+      ];
+    if (request !== undefined) v.parse(bodySchema, request);
+    v.parse(route.responseSchema, response);
     return {
       description,
       method,

@@ -1,8 +1,8 @@
 // effects: pure
 /** Required owner decisions for refund outcomes evidence cannot settle. */
 
-import { markRefundCompleted, readyRefund } from "#payment/refund-authority.ts";
-import { refundEvidenceActionAllowed } from "#payment/refund-authority-lifecycle.ts";
+import { markRefundCompleted, readyRefund } from "./refund-authority.ts";
+import { refundEvidenceActionAllowed } from "./refund-authority-lifecycle.ts";
 import {
   type CompletedRefundState,
   type NeedsOwnerChoiceRefundState,
@@ -16,12 +16,12 @@ import {
   validateNeedsProviderCheckRefundState,
   validateOwnerChoiceRefundState,
   validateProviderConflictRefundState,
-} from "#payment/refund-authority-state.ts";
+} from "./refund-authority-state.ts";
 import {
   type RefundConflictDecision,
   type RefundOwnerDecision,
   refundConflictNeedsProviderCheck,
-} from "#payment/refund-conflict-decision.ts";
+} from "./refund-conflict-decision.ts";
 
 const OWNER_CHOICE_FROM = {
   possibly_sent: ["send_armed", "observing"],

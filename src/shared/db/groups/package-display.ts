@@ -4,12 +4,17 @@
  */
 
 import type { TxScope } from "#db/client.ts";
-import { groupsAmong } from "#db/groups/table.ts";
-import { readExists, readRows } from "#db/read.ts";
+import {
+  type PagePart,
+  pageExists,
+  projectPageRows,
+  readPart,
+} from "#db/fill-together.ts";
 import { existsOn } from "#db/record-table.ts";
 import { equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
+import { groupsAmong } from "./table.ts";
 
 /** Package-group display info for grouping a booking's lines under the package
  * name on tickets/emails. */
@@ -22,8 +27,8 @@ const soldPackageLines = (groupId: number) =>
     .where((line) => greaterThan(line.quantity, 0));
 
 /** Whether any sold booking still holds this group's package id. */
-export const hasPackageBookings = (groupId: number): Promise<boolean> =>
-  readExists(soldPackageLines(groupId));
+export const hasPackageBookingsPart = (groupId: number): PagePart<boolean> =>
+  pageExists(soldPackageLines(groupId).probe());
 
 /** The same check on the open write transaction of the group. A checkout can
  *  commit after the first check. This second check then rolls the change
@@ -37,30 +42,34 @@ export const hasPackageBookingsTx = (
  * be 0. One read gives every display. The ticket view uses them to show the
  * rows of one package as one card. An attendee with a package booking and a
  * plain booking, for example after a merge, then shows no hidden member. */
-export const getPackageDisplaysByIds = async (
+export const packageDisplaysPart = (
   groupIds: readonly number[],
-): Promise<Map<number, PackageDisplay>> => {
-  const packageGroups = await readRows(
-    groupsAmong(
-      [...new Set(groupIds)].filter((groupId) => groupId > 0),
-      (group) => equal(group.isPackage, 1),
-    ).pick("id", "hidePackageListings", "name"),
-  );
-  return new Map(
-    packageGroups.map((group) => [
-      group.id,
-      {
-        hideListings: group.hidePackageListings,
-        name: group.name,
-      },
-    ]),
+): PagePart<Map<number, PackageDisplay>> => {
+  const ids = [...new Set(groupIds)].filter((id) => id > 0);
+  return projectPageRows(
+    ids.length
+      ? groupsAmong(ids, (group) => equal(group.isPackage, 1)).pick(
+          "id",
+          "hidePackageListings",
+          "name",
+        )
+      : null,
+    (rows) =>
+      new Map(
+        rows.map(({ id, hidePackageListings, name }) => [
+          id,
+          { hideListings: hidePackageListings, name },
+        ]),
+      ),
   );
 };
 
+export const getPackageDisplaysByIds = (groupIds: readonly number[]) =>
+  readPart(packageDisplaysPart(groupIds));
+
 /** The package displays behind a set of booked rows — each row's attendee names
  * its persisted `package_group_id` (0 on a plain row, matching no package).
- * Shared by the ticket view, the wallet lookup, and the email renderer, which
- * all carry `{ attendee, listing }` row shapes. */
+ * The email renderer can supply rows from several orders. */
 export const packageDisplaysForRows = (
   rows: ReadonlyArray<{ attendee: { package_group_id: number } }>,
 ): Promise<Map<number, PackageDisplay>> =>

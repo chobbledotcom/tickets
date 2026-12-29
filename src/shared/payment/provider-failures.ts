@@ -1,16 +1,16 @@
 // effects: pure
 import * as v from "valibot";
-import { type Money, money, sameMoney } from "#payment/money.ts";
+import { type Money, money, sameMoney } from "./money.ts";
 import type {
   ProviderRead,
   ProviderUnavailableReason,
-} from "#payment/provider-read.ts";
+} from "./provider-read.ts";
 import {
   type RefundAttemptResult,
   type RefundRequest,
   uncertainRefund,
-} from "#payment/refund-attempt.ts";
-import { transportFactsOf } from "#payment/transport-error.ts";
+} from "./refund-attempt.ts";
+import { transportFactsOf } from "./transport-error.ts";
 
 type UnavailableReason = Exclude<
   ProviderUnavailableReason,

@@ -2,12 +2,16 @@
 /** A hold sets stock aside without a change of physical location or custody. */
 import * as v from "valibot";
 import { sumOf } from "#fp";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { StockItemStatus } from "#shared/stock/machines.ts";
+import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import type { ItemStock } from "./machines.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-export const StockHoldOutcomeSchema = v.picklist(["open", "released"]);
+export const StockHoldOutcomeSchema = v.picklist([
+  "open",
+  "released",
+  "transferred",
+]);
 export const StockHoldRefusalSchema = v.picklist([
   "hold_invalid",
   "hold_missing",
@@ -40,6 +44,7 @@ export type StockHold = {
   readonly lastDay: DateString;
   readonly revision: number;
   readonly outcome: v.InferOutput<typeof StockHoldOutcomeSchema>;
+  readonly allocationId: number | null;
 };
 
 export const holdState = (
@@ -48,11 +53,9 @@ export const holdState = (
 ) =>
   hold.outcome === "open" && hold.lastDay < today ? "expired" : hold.outcome;
 
-type Supply = { readonly status: StockItemStatus; readonly quantity: number };
-
-export const freeStockQuantity = (item: Supply, held: number) =>
+export const freeStockQuantity = (item: ItemStock, held: number) =>
   item.status === "available" || item.status === "reserved"
-    ? item.quantity - held
+    ? Math.max(0, item.quantity - held)
     : 0;
 
 /** A database sum can be a bigint. The item quantity bounds the total. */
@@ -61,29 +64,17 @@ export type HeldStock = Pick<StockHold, "stockItemId"> & {
 };
 
 export const holdQuantity = (hold: HeldStock) => Number(hold.quantity);
-const heldUnits = sumOf(holdQuantity);
+export const heldUnits = sumOf(holdQuantity);
 
-type HoldCalendar = [
-  live: readonly HeldStock[],
-  today: DateString,
-  reservedFrom: DateString | null | undefined,
-];
+export type StockPeak = {
+  readonly day: DateString;
+  readonly quantity: number | bigint;
+};
 
-/** Holds start today. Their total can only fall. A booking can take the
- * full unit on a later day. Null means all dates, undefined means no booking. */
-export const holdAvailability = (
-  item: Supply,
-  ...[live, today, reservedFrom]: HoldCalendar
-) => {
-  const held = heldUnits(live);
-  const free = freeStockQuantity(item, held);
-  const conflictDay =
-    free && reservedFrom && reservedFrom > today ? reservedFrom : today;
-  return {
-    available: reservedFrom === undefined ? free : 0,
-    conflictDay,
-    held,
-  };
+export type HoldReview = {
+  readonly available: number;
+  readonly conflictDay: DateString;
+  readonly firstDay: DateString;
 };
 
 export type HoldRequest = {
@@ -96,22 +87,22 @@ export type HoldRequest = {
 
 export const checkStockHold = (
   request: HoldRequest,
-  item: Supply & { readonly revision: number },
-  ...calendar: HoldCalendar
-): Result<ReturnType<typeof holdAvailability>, StockHoldFailure> => {
-  if (item.revision !== request.revision) return errorResult("stale");
-  const [, today] = calendar;
-  if (request.lastDay < today) return errorResult("hold_invalid");
-  const supply = holdAvailability(item, ...calendar);
-  if (request.quantity > supply.available) {
-    const { available, conflictDay } = supply;
+  item: ItemStock & { readonly revision: number },
+  firstDay: DateString,
+  peak: StockPeak,
+): Result<HoldReview, StockHoldFailure> => {
+  if (item.revision !== request.revision) return refuse("stale");
+  if (request.lastDay < firstDay) return refuse("hold_invalid");
+  const available = freeStockQuantity(item, Number(peak.quantity));
+  const conflictDay = freeStockQuantity(item, 0) ? peak.day : firstDay;
+  if (request.quantity > available) {
     return errorResult({
       available,
       code: "hold_unavailable",
       conflictDay,
     } as const);
   }
-  return okResult(supply);
+  return okResult({ available, conflictDay, firstDay });
 };
 
 /** A hold must not hide damage, loss or repair. */

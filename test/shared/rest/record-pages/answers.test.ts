@@ -5,7 +5,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { RouteTable } from "#routes/admin/route-tables.ts";
+import type { RouteTable } from "#features/admin/route-tables.ts";
 import { setFlashContext } from "#shared/flash-context.ts";
 import { runWithRequestContext } from "#shared/request-context.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -197,7 +197,7 @@ describeWithEnv("the record page answers", { db: true }, () => {
 
   it("deletePreValidate and deleteOnNotFound answer before and after loading", async () => {
     const pages = pagesForRecord(
-      { load: () => Promise.resolve(null) },
+      { onePart: () => ({ reads: [], rows: () => null }) },
       {
         deleteOnNotFound: () => new Response("custom missing", { status: 404 }),
         deletePreValidate: (id) =>

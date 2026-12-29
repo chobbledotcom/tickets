@@ -3,11 +3,11 @@ import type {
   RefundPaymentReference,
   TaggedRefundPaymentReference,
 } from "#db/payment-references.ts";
+import type { RefundCandidate } from "#features/refunds/candidates.ts";
+import type { HeldRefundClaim } from "#features/refunds/claim.ts";
+import type { RefundReadinessDependencies } from "#features/refunds/readiness.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
-import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
-import type { HeldRefundClaim } from "#routes/admin/refunds/claim.ts";
-import type { RefundReadinessDependencies } from "#routes/admin/refunds/readiness.ts";
 import type { RefundProviderCapability } from "#shared/payment-providers.ts";
 import * as providerHelpers from "#test/features/admin/refunds/provider/helpers.ts";
 import type { PaymentProviderType } from "#types";

@@ -5,13 +5,13 @@
  */
 
 import type { SubmittedValueProps } from "#shared/form-data.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   type AdminRecord,
   type FullRowOf,
   type RecordShape,
   recordPageIds,
 } from "#shared/rest/record.ts";
-import { loadWithSession } from "#shared/rest/record-pages.ts";
 import { deleteLabelKeyOf } from "#templates/admin/delete-page.tsx";
 import {
   defineEditEntityPage,
@@ -32,23 +32,25 @@ type RecordEditPageConfig<Shape extends NamedShape> = Omit<
   | "deleteLabelKey"
   | "deleteVisible"
   | "destination"
-  | "load"
+  | "entityPart"
 > & { deleteLabelKey?: string };
 
 export const recordEditPage = <Shape extends NamedShape>(
   record: AdminRecord<Shape>,
   config: RecordEditPageConfig<Shape>,
-): EditEntityPage<FullRowOf<Shape>> =>
-  defineEditEntityPage({
+): EditEntityPage<FullRowOf<Shape>> => {
+  const onePart = requireValue(record.onePart, `${record.list} lacks onePart`);
+  return defineEditEntityPage({
     deleteLabelKey: deleteLabelKeyOf(record),
     ...(record.deleteBlock === undefined
       ? {}
       : { deleteVisible: (row) => record.deleteBlock?.(row) === null }),
     ...config,
     ...recordPageIds(record),
-    load: loadWithSession(record.load),
+    entityPart: (id: number) => onePart(id),
     navRoute: config.navRoute ?? record.list,
   });
+};
 
 /** The standard page of a record whose Edit tab is one panel. The panel
  *  reads the row and the values of a rejected save. */

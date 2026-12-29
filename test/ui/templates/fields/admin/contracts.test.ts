@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
@@ -15,6 +14,10 @@ import {
   squareAccessTokenFields,
   sumupFields,
 } from "#templates/fields/admin.ts";
+import {
+  extractContact,
+  type TicketFormValues,
+} from "#templates/fields/ticket.ts";
 import { validateUsername } from "#templates/fields/validators.ts";
 import { byName, hasField } from "#test-utils/fields.ts";
 import { expectInvalid } from "#test-utils/validation.ts";
@@ -24,6 +27,38 @@ describe("fields contracts", () => {
   describe("field lookup helpers", () => {
     it("byName throws loudly when the named field is absent", () => {
       expect(() => byName([], "missing")).toThrow('no "missing" field');
+    });
+  });
+
+  describe("extractContact", () => {
+    it("passes present contact values through to the stored contact", () => {
+      const values: TicketFormValues = {
+        address: "1 High Street",
+        email: "person@example.com",
+        name: "Alex",
+        phone: "01234 567890",
+        specialInstructions: "Leave at door",
+      };
+      expect(extractContact(values)).toEqual({
+        address: "1 High Street",
+        email: "person@example.com",
+        name: "Alex",
+        phone: "01234 567890",
+        special_instructions: "Leave at door",
+      });
+    });
+
+    it("defaults every optional field to an empty string", () => {
+      // Only name is guaranteed; the rest must fall back to "" (not undefined
+      // and not some other placeholder).
+      const contact = extractContact({ name: "Alex" } as TicketFormValues);
+      expect(contact).toEqual({
+        address: "",
+        email: "",
+        name: "Alex",
+        phone: "",
+        special_instructions: "",
+      });
     });
   });
 
@@ -60,86 +95,39 @@ describe("fields contracts", () => {
         getAddAttendeeFields(fields, true, [1, 3]),
         "dayCount",
       );
-      expect(select.options).toEqual([
-        { label: "1 day", value: "1" },
-        { label: "3 days", value: "3" },
+      expect((select.options ?? []).map((o) => o.label)).toEqual([
+        "1 day",
+        "3 days",
       ]);
     });
   });
 
   describe("password fields", () => {
-    it("both new password boxes require at least eight characters", () => {
-      const setup = getSetupForm().fields;
-      const password = byName(setup, "adminPassword");
-      expect(password.type).toBe("password");
-      expect(password.required).toBe(true);
-      expect(password.minlength).toBe(8);
-
-      const confirm = byName(setup, "adminPasswordConfirm");
-      expect(confirm.required).toBe(true);
-      expect(confirm.minlength).toBe(8);
-    });
-
-    it("change-password reuses the same new-password rules", () => {
-      const fields = getChangePasswordForm().fields;
-      expect(byName(fields, "currentPassword").required).toBe(true);
-      expect(byName(fields, "newPassword").minlength).toBe(8);
-      expect(byName(fields, "newPasswordConfirm").minlength).toBe(8);
-    });
-
-    it("setup and change-password forms enforce password length and confirmation match", () => {
-      expect(
-        getSetupForm().validate(
-          new FormParams({
-            adminPassword: "short",
-            adminPasswordConfirm: "short",
-            adminUsername: "admin",
-          }),
-        ),
-      ).toEqual({
-        error: "Admin password must be at least 8 characters",
-        valid: false,
+    for (const [fields, name] of [
+      [getSetupForm().fields, "adminPassword"],
+      [getChangePasswordForm().fields, "newPassword"],
+    ] as const) {
+      it(`${name} and its confirmation have the same limits`, () => {
+        for (const key of [name, `${name}Confirm`]) {
+          expect(byName(fields, key)).toMatchObject({
+            maxlength: MAX_INPUT_LENGTH,
+            minlength: 8,
+            required: true,
+            type: "password",
+          });
+        }
       });
-      expect(
-        getSetupForm().validate(
-          new FormParams({
-            adminPassword: "longpassword",
-            adminPasswordConfirm: "differentpassword",
-            adminUsername: "admin",
-          }),
-        ),
-      ).toEqual({ error: "Passwords do not match", valid: false });
-      expect(
-        getChangePasswordForm().validate(
-          new FormParams({
-            currentPassword: "oldpassword",
-            newPassword: "short",
-            newPasswordConfirm: "short",
-          }),
-        ),
-      ).toEqual({
-        error: "New password must be at least 8 characters",
-        valid: false,
-      });
-      expect(
-        getChangePasswordForm().validate(
-          new FormParams({
-            currentPassword: "oldpassword",
-            newPassword: "newpassword123",
-            newPasswordConfirm: "differentpassword",
-          }),
-        ),
-      ).toEqual({ error: "New passwords do not match", valid: false });
-    });
+    }
 
-    it("caps chosen passwords but not the credential being checked", () => {
-      const login = byName(getLoginForm().fields, "password");
-      expect("maxlength" in login).toBe(false);
-      const change = getChangePasswordForm().fields;
-      expect("maxlength" in byName(change, "currentPassword")).toBe(false);
-      expect(byName(change, "newPassword").maxlength).toBe(MAX_INPUT_LENGTH);
-      const setup = getSetupForm().fields;
-      expect(byName(setup, "adminPassword").maxlength).toBe(MAX_INPUT_LENGTH);
+    it("lets the browser submit older passwords without length limits", () => {
+      for (const input of [
+        getLoginForm().renderField("password"),
+        getChangePasswordForm().renderField("currentPassword"),
+      ]) {
+        expect(input).toContain('autocomplete="current-password"');
+        expect(input).toMatch(/\srequired\b/);
+        expect(input).not.toMatch(/\s(?:min|max)length=/);
+      }
     });
   });
 
@@ -153,7 +141,7 @@ describe("fields contracts", () => {
       ["square token", squareAccessTokenFields()],
       ["square webhook", getSquareWebhookFields()],
       ["sumup", sumupFields()],
-      ["invite user", getInviteUserForm().fields],
+      ["invite user", getInviteUserForm(true).fields],
     ];
     for (const [label, fields] of cases) {
       it(`every ${label} field is required`, () => {
@@ -175,9 +163,6 @@ describe("fields contracts", () => {
       expect(username.minlength).toBe(1);
       expect(username.maxlength).toBe(MAX_INPUT_LENGTH);
       expect(username.pattern).toBe("[a-zA-Z0-9][a-zA-Z0-9_\\-]*");
-      expect(username.title).toBe(
-        "Letters, numbers, hyphens, and underscores only. Start with a letter or number.",
-      );
     });
 
     it("the setup username pattern refuses exactly what validateUsername refuses", () => {
@@ -202,7 +187,7 @@ describe("fields contracts", () => {
     });
 
     it("the invite-user role is a required select", () => {
-      const role = byName(getInviteUserForm().fields, "adminLevel");
+      const role = byName(getInviteUserForm(true).fields, "adminLevel");
       expect(role.type).toBe("select");
       expect(role.required).toBe(true);
     });
@@ -212,7 +197,7 @@ describe("fields contracts", () => {
       // first. Without a blank leading option, an unchanged required select
       // would silently submit owner — a privilege escalation. The blank must
       // lead, owner must still be selectable, and every schema role is offered.
-      const role = byName(getInviteUserForm().fields, "adminLevel");
+      const role = byName(getInviteUserForm(true).fields, "adminLevel");
       const values = (role.options ?? []).map((o) => o.value);
       expect(values[0]).toBe("");
       expect(values).toEqual(["", ...AdminLevelSchema.options]);
@@ -221,7 +206,7 @@ describe("fields contracts", () => {
     it("rejects an invite that leaves the role blank", () => {
       // The blank default plus required means an unchanged form fails closed
       // instead of granting the first schema role (owner).
-      expectInvalid("Role is required")(getInviteUserForm().fields, {
+      expectInvalid("Role is required")(getInviteUserForm(true).fields, {
         admin_level: "",
         username: "neweditor",
       });

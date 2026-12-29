@@ -12,8 +12,8 @@ import { requiredMapValue } from "#fp";
 import { columnName, type SnakeWord } from "#shared/column-names.ts";
 import { definedValuesBy } from "#shared/defined-values.ts";
 import type { ChoiceOptions } from "#shared/forms/field.ts";
-import type { StoredValue } from "#shared/rest/field-kinds.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import type { StoredValue } from "./field-kinds.ts";
 
 /** The kinds of field a record can declare. */
 /* jscpd:ignore-start -- declarative field kind union */
@@ -42,14 +42,19 @@ export type FieldKind =
   | "weekdays";
 /* jscpd:ignore-end */
 
+/* jscpd:ignore-start -- static data, not code */
 /** The site features that a field can need. With the feature off, every
  *  write refuses the field. */
-export type Feature =
-  | "attributes"
-  | "builder"
-  | "categories"
-  | "logistics"
-  | "subscriptions";
+export const FIELD_FEATURES = [
+  "attributes",
+  "builder",
+  "categories",
+  "logistics",
+  "subscriptions",
+] as const;
+/* jscpd:ignore-end */
+
+export type Feature = (typeof FIELD_FEATURES)[number];
 
 /** The writers that a field can be locked against. `nonOwner` is every
  *  writer below the owner. */
@@ -103,7 +108,7 @@ type BaseFieldSpec = {
   readonly title?: string;
   /** The check of the form box, for a value that is not the kind's own. */
   readonly validate?: (value: string) => string | null;
-  /** A false value omits the box from the form and its validated values. */
+  /** Excludes the box from rendering without removing it from validation. */
   readonly visible?: boolean;
 };
 

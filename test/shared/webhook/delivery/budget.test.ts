@@ -138,7 +138,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
           logAndNotifyRegistration(entries, { source: "public" }),
         ),
       ),
-    ).toBe(4);
+    ).toBe(3);
   });
 
   it("shares one package fact load between webhook and email", async () => {
@@ -153,7 +153,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
           logAndNotifyRegistration(entries, { source: "public" }),
         ),
       ),
-    ).toBe(6);
+    ).toBe(5);
   });
 
   it("reads package facts before an oversized webhook list refuses the send", async () => {
@@ -178,7 +178,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
           logAndNotifyRegistration(groups.flat(), { source: "public" }),
         ),
       ),
-    ).toBe(5);
+    ).toBe(4);
   });
 
   it("uses supplied package facts without reading the database", async () => {

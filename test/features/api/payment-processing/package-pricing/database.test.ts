@@ -6,8 +6,8 @@ import {
   hasStaleStandaloneChildFromFacts,
   orderEdgeDriftedFromFacts,
   type ValidatedItem,
-} from "#routes/api/payment-processing/package-pricing.ts";
-import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
+} from "#features/api/payment-processing/package-pricing.ts";
+import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
 import type { BookingIntent, BookingItem } from "#shared/booking-intent.ts";
 import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";
 import {

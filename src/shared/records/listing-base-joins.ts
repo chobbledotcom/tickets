@@ -2,14 +2,14 @@
  *  membership, and per-day prices. The admin form and the JSON API both run
  *  this code inside the row's transaction. */
 
-import { saveEntityAttributeOptionsTx } from "#db/attributes.ts";
-import { categoryListingLinks } from "#db/categories.ts";
 import type { TxScope } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroupsTx } from "#db/groups.ts";
 import { writeListingDayCounts } from "#db/listing-prices.ts";
-import type { ListingInput } from "#shared/records/listing-fields.ts";
+import { saveEntityAttributeOptionsTx } from "#features/attributes/db.ts";
+import { categoryListingLinks } from "#features/categories/db.ts";
 import type { DayPrices } from "#types";
+import type { ListingInput } from "./listing-fields.ts";
 
 /** A listing write's related data, prepared before the row write so it commits
  *  in the same transaction. */

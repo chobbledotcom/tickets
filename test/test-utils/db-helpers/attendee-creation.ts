@@ -75,7 +75,6 @@ export const surcharge = (
   modifierId,
   name: "Add-on",
   quantity: 1,
-  scopedSubtotal: delta,
 });
 
 export const paidInput = (

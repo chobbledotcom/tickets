@@ -59,7 +59,7 @@ const resizeWhenReady = async (
       }
     }
   } catch {
-    // The iframe stays usable at its CSS fallback height.
+    // The iframe stays usable at its default height.
   }
 };
 

@@ -12,15 +12,15 @@
  */
 
 import { constantTimeEqual } from "#crypto/utils.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { builtSites } from "#features/built-sites/db.ts";
 import {
   DEFAULT_UPDATE_TIER,
   isUpdateTier,
   siteAcceptsDeployTier,
-} from "#db/built-sites/types.ts";
-import { builtSites } from "#db/built-sites.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { jsonResponse } from "#routes/response.ts";
-import { defineRoutes } from "#routes/router.ts";
+} from "#features/built-sites/types.ts";
+import { jsonResponse } from "#features/response.ts";
+import { defineRoutes } from "#features/router.ts";
 import { getMainInstanceKey, isInstanceApiEnabled } from "#shared/config.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 

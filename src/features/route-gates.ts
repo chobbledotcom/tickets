@@ -7,10 +7,24 @@
  * with its declaration.
  */
 
+import {
+  type DestinationHandlers,
+  destinationRoutes,
+  type RouteTable,
+} from "#features/admin/route-tables.ts";
+import { notFoundResponse } from "#features/response.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import type { AdminDestinationDef } from "#shared/admin-surface/definitions.ts";
+import type {
+  AdminDestinationId,
+  AdminPatternFor,
+} from "#shared/admin-surface/ids.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { Flash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
+import { gateRoutesByFeature } from "#shared/rest/resource-feature.ts";
 import {
   type AuthPolicy,
   type AuthSession,
@@ -20,23 +34,115 @@ import {
   formPolicyFor,
   type Guard,
   gatedPost,
+  jsonPolicyFor,
+  multipartPolicyFor,
   pageGuardFor,
   type SessionGuard,
 } from "./auth.ts";
+
+const policyAt =
+  <T extends "form" | "multipart">(
+    build: (route: AdminDestinationDef) => AuthPolicy<T>,
+  ) =>
+  (route: string): AuthPolicy<T> =>
+    build(adminDestinationAt(route));
 
 /** A GET page's gate at a declared route. */
 export const pageGuardAt = (route: string): SessionGuard<AuthSession> =>
   pageGuardFor(adminDestinationAt(route));
 
 /** A form POST's policy at a declared route. */
-export const formPolicyAt = (route: string): AuthPolicy<"form"> =>
-  formPolicyFor(adminDestinationAt(route));
+export const formPolicyAt = policyAt(formPolicyFor);
 
 /** A form POST's gate at a declared route. */
 export const formGuardAt = (
   route: string,
 ): Guard<[session: AuthSession, form: FormParams]> =>
   formGuard(formPolicyAt(route));
+
+/** A multipart POST's policy at a declared route. */
+const multipartPolicyAt = policyAt(multipartPolicyFor);
+
+/** A JSON route's policy at a declared route, with an optional CSRF max-age
+ *  override. */
+export const jsonPolicyAt = (
+  route: string,
+  csrfMaxAge?: number,
+): AuthPolicy<"json"> => jsonPolicyFor(adminDestinationAt(route), csrfMaxAge);
+
+/** Guards and policies derived from one declared admin destination id. */
+export type DestinationGates = {
+  readonly formGuard: Guard<[session: AuthSession, form: FormParams]>;
+  readonly jsonPolicy: (csrfMaxAge?: number) => AuthPolicy<"json">;
+  readonly multipart: (
+    handle: ResponseHandler<[session: AuthSession, formData: FormData]>,
+  ) => RequestRoute;
+  readonly page: ReturnType<typeof authPage<AuthSession>>;
+  readonly pageGuard: SessionGuard<AuthSession>;
+  readonly responsePage: ReturnType<typeof authResponsePage<AuthSession>>;
+};
+
+const gatesFor = (id: AdminDestinationId): DestinationGates => {
+  const pageGuard = pageGuardAt(id);
+  return {
+    formGuard: formGuardAt(id),
+    jsonPolicy: (csrfMaxAge) => jsonPolicyAt(id, csrfMaxAge),
+    multipart: gatedPost(multipartPolicyAt(id)),
+    page: authPage(pageGuard),
+    pageGuard,
+    responsePage: authResponsePage(pageGuard),
+  };
+};
+
+type GuardedMethod<Pattern extends string> = (
+  gates: DestinationGates,
+) => TypedRouteHandler<Pattern>;
+
+type GuardedMethodHandlers<Pattern extends string> = {
+  readonly delete?: GuardedMethod<Pattern>;
+  readonly get?: GuardedMethod<Pattern>;
+  readonly post?: GuardedMethod<Pattern>;
+};
+
+const bindGuardedMethods = (
+  id: AdminDestinationId,
+  methods: GuardedMethodHandlers<never>,
+) => {
+  const gates = gatesFor(id);
+  return Object.fromEntries(
+    Object.entries(methods).map(([method, build]) => [method, build(gates)]),
+  );
+};
+
+type GuardedDestinationHandlers = {
+  readonly [Id in AdminDestinationId]?: GuardedMethodHandlers<
+    AdminPatternFor<Id> & string
+  >;
+};
+
+/** Bind declared destinations, deriving every route guard from each id. */
+export const guardedDestinationRoutes = (
+  destinations: GuardedDestinationHandlers,
+): RouteTable =>
+  destinationRoutes(
+    Object.fromEntries(
+      Object.entries(destinations).map(([id, methods]) => [
+        id,
+        bindGuardedMethods(
+          id as AdminDestinationId,
+          methods as GuardedMethodHandlers<never>,
+        ),
+      ]),
+    ) as DestinationHandlers,
+  );
+
+/** Bind one declared destination whose id is chosen dynamically, deriving its
+ *  guards from `id`. */
+export const guardedDestinationRoute = <Id extends AdminDestinationId>(
+  id: Id,
+  methods: GuardedMethodHandlers<AdminPatternFor<Id> & string>,
+): RouteTable =>
+  guardedDestinationRoutes({ [id]: methods } as GuardedDestinationHandlers);
 
 /** A POST route at a declared route whose handler returns the full Response.
  * The roles come from the route's declaration. */
@@ -47,7 +153,7 @@ export const gatedPostAt = (route: string) => gatedPost(formPolicyAt(route));
 export const pageGuardRun = (
   route: string,
   request: Request,
-  run: (session: AuthSession) => Promise<Response>,
+  run: ResponseHandler<[session: AuthSession]>,
 ): Promise<Response> => pageGuardAt(route)(request, run);
 
 /** A GET page at a declared route, guarded by the roles that route
@@ -75,3 +181,19 @@ export const authResponsePageRoute =
     ({
       [`GET ${pattern}`]: authResponsePage(pageGuardAt(pattern))(build),
     }) as AuthResponsePageRoutes<Pattern>;
+
+const routePath = (route: string): string => {
+  const path = route.slice(route.indexOf(" ") + 1);
+  return path.endsWith("/:tab") ? path.slice(0, -"/:tab".length) : path;
+};
+
+/** Refuse every route in `routes` with 404 while `feature` is off. Run the
+ *  route's role gate first so outsiders keep 403 or login redirects. */
+export const featureRoutes = (
+  feature: AdminFeatureKey,
+  routes: RouteTable,
+): RouteTable =>
+  gateRoutesByFeature(feature, routes, (route) => {
+    const guard = pageGuardAt(routePath(route));
+    return (request) => guard(request, () => notFoundResponse());
+  });

@@ -1,4 +1,4 @@
-import { applyFlash } from "#routes/csrf.ts";
+import { applyFlash } from "#features/csrf.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 
 /** Read this request's flash message and refresh its CSRF token, ready to

@@ -51,7 +51,7 @@ const sendCustomRoute = async (
   id: number | undefined,
   query?: Record<string, string>,
 ) => {
-  const { calls, transport } = stubTransport({});
+  const { calls, transport } = stubTransport({ links: [] });
   await adminApiCustomRoute(transport, entry, routeKey, id, query);
   return calls;
 };

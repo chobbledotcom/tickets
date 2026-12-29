@@ -71,13 +71,13 @@ export const resolveProjectImportOrNull = (
  * them buries single-source findings under dozens of incidental imports.
  *
  * The walk still reads them, because a helper that drives the app (it imports
- * the `#routes` entry, or a route module under `#routes/…`) says the test is
+ * the `#routes` entry, or a route module under `#features/…`) says the test is
  * an integration suite however it reaches the pages. `loadsApp` carries that
  * out; the misplaced-test list refuses to move such a test (issue #2312).
  */
 export type TestSubjects = {
   /** True when a helper the test reaches imports the `#routes` app entry or a
-   * route module under `#routes/…`. The test drives real pages, so it is an
+   * route module under `#features/…`. The test drives real pages, so it is an
    * integration suite, never a single-source unit. */
   loadsApp: boolean;
   /** Every `src/` file the test exercises: the ones it imports itself, plus
@@ -105,9 +105,12 @@ export const collectTestSubjects = async (
       // The shared helpers under test/test-utils/ are plumbing nearly every test
       // needs, so their imports name no subject (see `TestSubjects`).
       const namesSubjects = file === testFile || !underTestUtils(file);
-      // `#routes` names the app entry point; `#routes/…` are its route modules.
+      // `#routes` names the app entry point; `#features/…` are its route modules.
       const loadsApp =
-        file !== testFile && specs.some((spec) => /^#routes(\/|$)/.test(spec));
+        file !== testFile &&
+        specs.some(
+          (spec) => spec === "#routes" || spec.startsWith("#features/"),
+        );
       const resolved = mapNotNullish((spec: string) =>
         resolveProjectImportOrNull(spec, importMap, file),
       )(specs);

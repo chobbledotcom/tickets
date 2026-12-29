@@ -5,16 +5,19 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { ADMIN_API } from "#routes/auth.ts";
-import { dateField, textField } from "#shared/rest/api-body-fields.ts";
+import { ADMIN_API } from "#features/auth.ts";
+import { paramFault } from "#shared/param-faults.ts";
+import {
+  apiBodyPair,
+  dateField,
+  textField,
+  UPDATE_SLUG_FIELD,
+} from "#shared/rest/api-body-fields.ts";
 import {
   answerParsed,
   optionalDateString,
   parseApiBody,
-  parseArray,
-  parseUpdateSlug,
   requireDateString,
-  requireStrings,
   withApiEntity,
   writeRequiredText,
 } from "#shared/rest/crud-parsers.ts";
@@ -22,45 +25,31 @@ import { errorResult, okResult } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestApiKeyToken, requestAsApiKey } from "#test-utils/session.ts";
 
-it("requireStrings trims and extracts the named keys", () => {
-  expect(requireStrings({ name: " mutated " }, ["name"])).toEqual({
-    ok: true,
-    value: { name: "mutated" },
-  });
-});
-
-it("requireStrings names the first missing key", () => {
-  expect(requireStrings({}, ["name", "start_date"])).toEqual({
-    error: "name is required",
-    ok: false,
-  });
-});
-
 it("requireDateString trims and validates a real calendar day", () => {
   expect(
     requireDateString({ start_date: " 2027-06-01 " }, "start_date"),
   ).toEqual({ ok: true, value: "2027-06-01" });
   expect(requireDateString({ start_date: "2027-6-1" }, "start_date")).toEqual({
-    error: "start_date has an invalid value",
+    error: paramFault("date", "start_date", "has an invalid value"),
     ok: false,
   });
   expect(requireDateString({ start_date: 42 }, "start_date")).toEqual({
-    error: "start_date has an invalid value",
+    error: paramFault("date", "start_date", "has an invalid value"),
     ok: false,
   });
   expect(requireDateString({}, "start_date")).toEqual({
-    error: "start_date is required",
+    error: paramFault("required", "start_date", "is required"),
     ok: false,
   });
 });
 
 it("requireDateString answers a blank text as required, not invalid", () => {
   expect(requireDateString({ start_date: "" }, "start_date")).toEqual({
-    error: "start_date is required",
+    error: paramFault("required", "start_date", "is required"),
     ok: false,
   });
   expect(requireDateString({ start_date: "   " }, "start_date")).toEqual({
-    error: "start_date is required",
+    error: paramFault("required", "start_date", "is required"),
     ok: false,
   });
 });
@@ -72,7 +61,10 @@ it("optionalDateString keeps the fallback when the key is absent", () => {
   });
   expect(
     optionalDateString({ start_date: 42 }, "start_date", "2026-01-01"),
-  ).toEqual({ error: "start_date has an invalid value", ok: false });
+  ).toEqual({
+    error: paramFault("date", "start_date", "has an invalid value"),
+    ok: false,
+  });
   expect(
     optionalDateString({ start_date: " 2027-06-01 " }, "start_date", "x"),
   ).toEqual({ ok: true, value: "2027-06-01" });
@@ -92,17 +84,6 @@ it("optionalDateString stops loudly on an unusable stored fallback", () => {
   expect(() => optionalDateString({}, "start_date", "not-a-date")).toThrow(
     "fallback does not hold a usable date: not-a-date",
   );
-});
-
-it("parseArray refuses an absent or non-array value", () => {
-  const parse = (raw: unknown) =>
-    parseArray("lines", (item) => okResult(item))(raw);
-  expect(parse(undefined)).toEqual({
-    error: "lines must be an array",
-    ok: false,
-  });
-  expect(parse("a")).toEqual({ error: "lines must be an array", ok: false });
-  expect(parse([1])).toEqual({ ok: true, value: [1] });
 });
 
 /** One body schema, so every parseApiBody case reads one shape. */
@@ -145,28 +126,6 @@ it("answerParsed runs the handler for ok input and answers 400 for a refusal", a
   expect(await refused.json()).toEqual({ error: "That name is taken" });
 });
 
-it("parseUpdateSlug trims and lowercases the slug, deriving its index", async () => {
-  expect(
-    await parseUpdateSlug(
-      { slug: " New Slug " },
-      "old-slug",
-      (slug) => slug.trim().toLowerCase().replaceAll(" ", "-"),
-      (slug) => Promise.resolve(`index:${slug}`),
-    ),
-  ).toEqual({ slug: "new-slug", slugIndex: "index:new-slug" });
-});
-
-it("parseUpdateSlug keeps the existing slug when none is submitted", async () => {
-  expect(
-    await parseUpdateSlug(
-      {},
-      "old-slug",
-      (slug) => slug,
-      (slug) => Promise.resolve(`index:${slug}`),
-    ),
-  ).toEqual({ slug: "old-slug", slugIndex: "index:old-slug" });
-});
-
 describeWithEnv("withApiEntity", { db: true }, () => {
   it("returns 404 when the lookup finds no row", async () => {
     const apiKey = await createTestApiKeyToken();
@@ -207,10 +166,71 @@ it("parseApiBody passes a schema that has no object entries", () => {
   });
 });
 
-it("dateField names a missing date", () => {
-  const schema = v.object({ start_date: dateField("start_date").create });
-  expect(parseApiBody(schema, {})).toEqual({
+it("dateField names a missing date and rejects invalid calendar dates", () => {
+  const pair = apiBodyPair({ start_date: dateField("start_date") });
+  expect(parseApiBody(pair.create, {})).toEqual({
     error: "start_date is required",
+    ok: false,
+  });
+  expect(parseApiBody(pair.create, { start_date: "   " })).toEqual({
+    error: "start_date is required",
+    ok: false,
+  });
+  expect(parseApiBody(pair.create, { start_date: 42 })).toEqual({
+    error: "start_date has an invalid value",
+    ok: false,
+  });
+  expect(parseApiBody(pair.create, { start_date: "2027-02-30" })).toEqual({
+    error: "start_date has an invalid value",
+    ok: false,
+  });
+  expect(parseApiBody(pair.create, { start_date: " 2027-06-01 " })).toEqual({
+    ok: true,
+    value: { start_date: "2027-06-01" },
+  });
+  expect(parseApiBody(pair.update, {})).toEqual({ ok: true, value: {} });
+  expect(parseApiBody(pair.update, { start_date: "" })).toEqual({
+    error: "start_date has an invalid value",
+    ok: false,
+  });
+  expect(parseApiBody(pair.update, { start_date: "2027-02-30" })).toEqual({
+    error: "start_date has an invalid value",
+    ok: false,
+  });
+  expect(parseApiBody(pair.update, { start_date: " 2027-06-01 " })).toEqual({
+    ok: true,
+    value: { start_date: "2027-06-01" },
+  });
+});
+
+it("textField cleans and rejects blank values on create and checks type on update", () => {
+  const defaultPair = apiBodyPair({ name: textField("name") });
+  expect(parseApiBody(defaultPair.create, { name: "  " })).toEqual({
+    error: "name is required",
+    ok: false,
+  });
+  expect(parseApiBody(defaultPair.update, { name: "  " })).toEqual({
+    ok: true,
+    value: { name: "  " },
+  });
+  expect(parseApiBody(defaultPair.update, { name: 42 })).toEqual({
+    error: "name must be a string",
+    ok: false,
+  });
+  expect(parseApiBody(defaultPair.update, { name: " New " })).toEqual({
+    ok: true,
+    value: { name: " New " },
+  });
+});
+
+it("UPDATE_SLUG_FIELD normalizes and validates slugs", () => {
+  const updateOnly = apiBodyPair({}, { updateOnly: UPDATE_SLUG_FIELD });
+  expect(parseApiBody(updateOnly.update, { slug: " Drama Club " })).toEqual({
+    ok: true,
+    value: { slug: "drama-club" },
+  });
+  expect(parseApiBody(updateOnly.update, { slug: "" })).toEqual({
+    error: "Slug is required",
     ok: false,
   });
 });
@@ -225,15 +245,15 @@ it("writeRequiredText reads the supplied or stored text", () => {
     value: "Stored",
   });
   expect(writeRequiredText("name", "  ", "Stored")).toEqual({
-    error: "name cannot be empty",
+    error: paramFault("text", "name", "cannot be empty"),
     ok: false,
   });
   expect(writeRequiredText("name", undefined, null)).toEqual({
-    error: "name cannot be empty",
+    error: paramFault("text", "name", "cannot be empty"),
     ok: false,
   });
   expect(writeRequiredText("name", undefined, "")).toEqual({
-    error: "name cannot be empty",
+    error: paramFault("text", "name", "cannot be empty"),
     ok: false,
   });
 });

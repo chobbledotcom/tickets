@@ -9,7 +9,7 @@
  */
 
 import * as v from "valibot";
-import { isUpdateTier } from "#db/built-sites/types.ts";
+import { isUpdateTier } from "#features/built-sites/types.ts";
 import { t } from "#i18n";
 import type { ContactInfoKey } from "#shared/contact-info.ts";
 import { isValidDayName, VALID_DAY_NAMES } from "#shared/day-names.ts";
@@ -150,17 +150,18 @@ const UsernameSchema = v.pipe(
 export const validateUsername = validatorFor(UsernameSchema);
 
 /** Base username field shared across login and invite forms */
-export const getUsernameFieldBase = () =>
-  ({
-    label: t("common.username"),
-    maxlength: MAX_INPUT_LENGTH,
-    minlength: 1,
-    name: "username",
-    pattern: "[a-zA-Z0-9][a-zA-Z0-9_\\-]*",
-    required: true,
-    title: t("fields.login.username_title"),
-    type: "text",
-  }) as const satisfies InputField<"username">;
+export const getUsernameFieldBase = (): InputField<"username"> & {
+  required: true;
+} => ({
+  label: t("common.username"),
+  maxlength: MAX_INPUT_LENGTH,
+  minlength: 1,
+  name: "username",
+  pattern: "[a-zA-Z0-9][a-zA-Z0-9_\\-]*",
+  required: true,
+  title: t("fields.login.username_title"),
+  type: "text",
+});
 
 /** Validate listing fields setting (comma-separated contact field names) */
 export const validateListingFields = (value: string): string | null => {
@@ -222,7 +223,7 @@ export const slugFieldBase = () =>
   }) as const satisfies Field;
 
 /** Slug field for listing/group edit pages */
-export const getSlugField = () => ({
+export const getSlugField = (): InputField<"slug"> => ({
   ...slugFieldBase(),
   hint: t("fields.listing.slug_hint_field"),
 });

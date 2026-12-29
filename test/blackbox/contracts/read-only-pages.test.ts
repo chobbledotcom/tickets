@@ -31,12 +31,6 @@ const READ_ONLY_ACTIONS_PATTERN = /^\/admin\/(listing|groups)\/\d+\/actions$/;
 /** Bare `/:id` links that open write-only edit pages (holidays have no read-only detail view). */
 const BARE_WRITE_ID_PATTERN = /^\/admin\/holidays\/\d+$/;
 
-/** Two pre-existing read-only leaks tracked in #3449; remove when fixed. */
-const KNOWN_READ_ONLY_LEAKS = new Set([
-  "/admin/invoices links to write route /admin/invoices/new",
-  "/admin/site/reviews has POST form /admin/site/reviews/toggle",
-]);
-
 interface ReadOnlyPageCheck {
   /** Expected seeded content strings that must still appear in read-only mode. */
   contains?: readonly string[];
@@ -78,7 +72,7 @@ const pageViolations = (
     ...(sortables > 0
       ? [`${path} renders ${sortables} reorder element(s)`]
       : []),
-  ].filter((violation) => !KNOWN_READ_ONLY_LEAKS.has(violation));
+  ];
 };
 
 describeWithEnv(
@@ -129,7 +123,7 @@ describeWithEnv(
         { contains: ["Ann Lee"], path: "/admin/attendees" },
         { contains: ["Ann Lee"], path: `/admin/attendees/${s.attendeeId}` },
         {
-          contains: ["Stock needed", "Big Show", "No stock needed."],
+          contains: ["Packing list", "Big Show", "No stock needed."],
           path: `/admin/attendees/${s.attendeeId}/stock`,
         },
         {
@@ -158,7 +152,7 @@ describeWithEnv(
           path: "/admin/site/pages",
         },
         { contains: ["Launch Day"], path: "/admin/site/news" },
-        { path: "/admin/site/reviews" },
+        { contains: ["Pat Reader"], path: "/admin/site/reviews" },
         { contains: ["Early bird"], path: "/admin/modifiers" },
         { contains: ["sam"], path: "/admin/users" },
         { contains: ["Robot key"], path: "/admin/api-keys" },
@@ -178,10 +172,19 @@ describeWithEnv(
           path: `/admin/stock/pools/${s.stockPoolId}`,
         },
         { path: "/admin/settings" },
+        { path: "/admin/settings/account" },
+        { path: "/admin/settings/advanced" },
+        { path: "/admin/settings/appearance" },
+        { path: "/admin/settings/emails" },
+        { path: "/admin/settings/embeds" },
+        { path: "/admin/settings/features" },
+        { path: "/admin/settings/payment" },
+        { path: "/admin/settings/terms" },
+        { path: "/admin/privacy" },
         { path: "/admin/ledger" },
         { path: "/admin/calendar" },
         { path: "/admin/servicing" },
-        { path: "/admin/invoices" },
+        { contains: ["No invoices yet."], path: "/admin/invoices" },
         { path: "/admin/subscriptions" },
       ];
 

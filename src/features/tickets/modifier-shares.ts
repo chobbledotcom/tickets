@@ -9,9 +9,9 @@
  */
 
 import { requiredMapValue, sum } from "#fp";
-import type { TokenEntry } from "#routes/tickets/token-utils.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
 import { requireValue } from "#shared/required-value.ts";
+import type { TokenEntry } from "./token-utils.ts";
 
 /** One modifier's name and its signed change to a price. */
 export type ModifierLine = { amount: number; name: string };

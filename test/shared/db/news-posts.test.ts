@@ -9,13 +9,13 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getDb, queryAll } from "#db/client.ts";
 import { appendImageToItem, getImagesForItem } from "#db/images.ts";
-import {
-  deleteNewsPostWithImages,
-  hasNewsPosts,
-  newsLinkRows,
-} from "#db/news-posts.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
+import {
+  deleteNewsPostWithImages,
+  hasNewsPostsPart,
+  newsLinkRows,
+} from "#features/news/db.ts";
 import { BROKEN_IMAGE_FILENAME } from "#shared/images/broken.ts";
 import { insertBrokenImage, makeImage } from "#test-utils/admin-images.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
@@ -24,6 +24,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { withExpectedError } from "#test-utils/mocks.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
@@ -77,7 +78,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
         createTestNewsPost("Bad date", { created: bad }),
       ).rejects.toThrow("News post created is not a real timestamp");
     }
-    expect(await hasNewsPosts()).toBe(false);
+    expect(await readTestPart(hasNewsPostsPart())).toBe(false);
 
     const created = "2026-07-06T12:00:00.000Z";
     const first = await createTestNewsPost("Update", { created });
@@ -115,9 +116,9 @@ describeWithEnv("db > news-posts", { db: true }, () => {
 
   it("lists post names, invalidates the existence cache mid-request, and keeps images on delete", async () => {
     await withRequestContext(async () => {
-      expect(await hasNewsPosts()).toBe(false);
+      expect(await readTestPart(hasNewsPostsPart())).toBe(false);
       const post = await createTestNewsPost("Doomed");
-      expect(await hasNewsPosts()).toBe(true);
+      expect(await readTestPart(hasNewsPostsPart())).toBe(true);
       expect(await queryAll(newsLinkRows)).toEqual([
         { id: post.id, name: "Doomed" },
       ]);
@@ -127,7 +128,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
       await deleteNewsPostWithImages(post.id);
 
       expect(await records.news_posts.find(post.id)).toBeNull();
-      expect(await hasNewsPosts()).toBe(false);
+      expect(await readTestPart(hasNewsPostsPart())).toBe(false);
       expect(await getImagesForItem("news", post.id)).toHaveLength(0);
       expect(
         await queryAll<{ id: number }>(
@@ -151,6 +152,6 @@ describeWithEnv("db > news-posts", { db: true }, () => {
     );
 
     expect(response.status).toBe(503);
-    expect(await hasNewsPosts()).toBe(false);
+    expect(await readTestPart(hasNewsPostsPart())).toBe(false);
   });
 });

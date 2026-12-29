@@ -5,9 +5,9 @@
  * PNG. The ticket contains no PII: only listing details and booking metadata.
  */
 
+import type { WalletPassData } from "#features/tickets/token-utils.ts";
 import { compact } from "#fp";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import type { WalletPassData } from "#routes/tickets/token-utils.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { formatDatetimeLabel } from "#shared/dates.ts";

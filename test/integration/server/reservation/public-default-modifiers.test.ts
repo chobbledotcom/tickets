@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { modifierUsedQuantities } from "#db/modifier-usage.ts";
+import { modifierUsedQuantities } from "#features/modifiers/usage-db.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { captureCheckoutIntent } from "#test-utils/checkout.ts";
 import { seedOrderActivity } from "#test-utils/contact-tokens.ts";

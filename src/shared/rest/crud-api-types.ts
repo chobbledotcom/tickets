@@ -3,18 +3,28 @@
 
 import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
+import type { PagePart } from "#db/fill-together.ts";
+import type { IdFilter } from "#db/select/expression.ts";
+import type { AuthSession } from "#features/auth.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import type {
   AdminApiChild,
   AdminApiCustomRoute,
   AdminApiResource,
 } from "#shared/admin-api-resources.ts";
+import type { Refusal } from "#shared/param-faults.ts";
 import type { AsyncResult, Result } from "#shared/result.ts";
 import type { AdminSession } from "#types";
 
 /** Extra response fields a record's batched hydration adds, keyed by row id. */
 export type HydratedRows = ReadonlyMap<number, Record<string, unknown>>;
+
+/** Batched hydration that joins the record's own read in one round trip. */
+export type RecordHydration<Row, Extra> = {
+  part: (ids: IdFilter) => PagePart<Extra>;
+  listPart?: () => PagePart<Extra>;
+  extras: (rows: readonly Row[], extra: NoInfer<Extra>) => HydratedRows;
+};
 
 /** One side-effect call: the parsed wire body, the post-save `input`, and the
  *  stored `existing` full row on update (null on create). */
@@ -81,7 +91,7 @@ export type WriteMapper<Input, Body, Existing> = (
   body: Body,
   existing: Existing,
   session?: AdminSession,
-) => Result<Input> | Promise<Result<Input>>;
+) => Result<Input, Refusal> | Promise<Result<Input, Refusal>>;
 
 /** The handlers a record supplies for one declared child surface. Every
  *  declared verb is required: a child without all three is a compile error. */
@@ -91,14 +101,10 @@ export interface CrudChildHandlers {
   update: RouteHandlerFn;
 }
 
-/** The parent facts and writes that both child editors use. */
+/** The three core domain writes every text-named child resource shares. */
 export type TextChildMutations<Parent, Child extends { id: number }> = {
-  /** A refusal leaves the child list unchanged. */
-  add: (parent: Parent, text: string) => Promise<string | null>;
-  loadForAdd: (id: number) => Promise<Parent | null>;
-  noun: string;
-  remove: (parent: Parent, child: Child) => Promise<void>;
-  /** False if a delete won the race. */
+  add: (parent: Parent, text: string) => Promise<unknown>;
+  remove: (parent: Parent, child: Child) => Promise<boolean>;
   rename: (parent: Parent, child: Child, text: string) => Promise<boolean>;
 };
 

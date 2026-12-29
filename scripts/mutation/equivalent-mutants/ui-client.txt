@@ -86,9 +86,6 @@ src/ui/client/cart-dom.ts::buildButton~1qifrgi  0→"0 mutated"  audited:0tfmaos
 src/ui/client/embed.ts::initEmbed.iframe%2estyle%2eborder~0jzb6gh  =→+= audited:0tske0z # a fresh element's style declaration is empty, so "" + "none" === "none"
 src/ui/client/embed.ts::initEmbed.iframe%2estyle%2ewidth~1dq2brj  =→+= audited:0tske0z # a fresh element's style declaration is empty, so "" + "100%" === "100%"
 
-# --- Admin attendee merge additions ---------------------------------------------
-src/features/admin/attendees-merge.ts::oneChoiceOf~16ss0cv  ??→|| audited:1w04616 # find returns a member of a non-empty known list or undefined; both fallbacks agree
-
 # --- Drag to reorder (src/ui/client/admin/sortable.ts) --------------------------
 # The sender and the listener both read SORTABLE_MOVED, so any name carries the event.
 src/ui/client/admin/sortable.ts::SORTABLE_MOVED~16v1pck  sortable-moved → ""  audited:1233jp6   # the dispatch and every listener read the same constant, so an empty name still reaches each listener

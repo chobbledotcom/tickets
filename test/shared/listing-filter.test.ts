@@ -6,7 +6,6 @@ import {
   filterListingsByType,
   groupFilterOptions,
   groupIdFromRequest,
-  intersectListingIds,
   isListingFilter,
   LISTING_FILTERS,
   type ListingFilter,
@@ -244,30 +243,6 @@ describe("groupIdFromRequest", () => {
 
   it("answers all groups for a deleted group id", () => {
     expect(groupIdFromRequest(requestForGroup("7"), GROUPS)).toBe(null);
-  });
-});
-
-describe("intersectListingIds", () => {
-  const members = new Set([1, 2]);
-
-  it("stays open when neither side restricts", () => {
-    expect(intersectListingIds(null, null)).toBe(null);
-  });
-
-  it("keeps the member ids when only the group restricts", () => {
-    expect(intersectListingIds(null, members)).toEqual([1, 2]);
-  });
-
-  it("keeps the chosen listings when only they restrict", () => {
-    expect(intersectListingIds([3], null)).toEqual([3]);
-  });
-
-  it("keeps only the chosen listings inside the group", () => {
-    expect(intersectListingIds([2, 3], members)).toEqual([2]);
-  });
-
-  it("keeps nothing when the chosen listings sit outside the group", () => {
-    expect(intersectListingIds([3], new Set())).toEqual([]);
   });
 });
 

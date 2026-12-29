@@ -1,17 +1,17 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { ensureBuiltSiteSchedulerKey } from "#db/built-site-scheduler.ts";
+import { getDb } from "#db/client.ts";
 import {
   assignedSiteListingsPart,
   takePooledSiteForBuyer,
-} from "#db/built-sites/claims.ts";
+} from "#features/built-sites/claims.ts";
 import {
   findBuiltSiteById,
   getAssignableBuiltSites,
   insertBuiltSite,
   updateBuiltSite,
-} from "#db/built-sites.ts";
-import { getDb } from "#db/client.ts";
+} from "#features/built-sites/db.ts";
+import { ensureBuiltSiteSchedulerKey } from "#features/built-sites/scheduler-db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { queryPlanOfSent } from "#test-utils/db-helpers/subscriptions.ts";
 import {

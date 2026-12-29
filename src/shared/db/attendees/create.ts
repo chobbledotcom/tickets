@@ -8,9 +8,22 @@ import type {
   EncryptedAttendeeData,
   ListingBooking,
 } from "#db/attendee-types.ts";
-import { hasDuplicateBookingSlot } from "#db/attendees/booking-slot.ts";
 import { buildCapacityCheckedInsert } from "#db/attendees/capacity/checks.ts";
 import { refusedOrderUnfitListingIds } from "#db/attendees/capacity/refusal-diagnosis.ts";
+import { orderActivityStatements } from "#db/contact-tokens.ts";
+import { tables } from "#db/select/tables.ts";
+import type { SqlStatement } from "#db/sql.ts";
+import { insertInto } from "#db/write.ts";
+import { anyModifierSoldOut } from "#features/modifiers/usage-db.ts";
+import {
+  PENDING_NOTIFICATION,
+  type PendingNotificationFlag,
+} from "#shared/attendees/notification-flags.ts";
+import { contactInfoFrom, pickContactInfo } from "#shared/contact-info.ts";
+import { addDays } from "#shared/dates.ts";
+import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import { type Attendee, type ContactInfo, clampDurationDays } from "#types";
+import { hasDuplicateBookingSlot } from "./booking-slot.ts";
 import {
   type AttendeeCreationWork,
   attendeeByToken,
@@ -22,27 +35,10 @@ import {
   writeAsBatch,
   writeAsLedgerBatch,
   writeWithCreationWork,
-} from "#db/attendees/create-batch.ts";
-import {
-  ATTENDEE_KIND,
-  type AttendeeKind,
-  SERVICING_KIND,
-} from "#db/attendees/kind.ts";
-import { annotateOrderParents } from "#db/attendees/order-parents.ts";
-import { encryptAttendeeFields } from "#db/attendees/pii.ts";
-import { orderActivityStatements } from "#db/contact-tokens.ts";
-import { anyModifierSoldOut } from "#db/modifier-usage.ts";
-import { tables } from "#db/select/tables.ts";
-import type { SqlStatement } from "#db/sql.ts";
-import { insertInto } from "#db/write.ts";
-import {
-  PENDING_NOTIFICATION,
-  type PendingNotificationFlag,
-} from "#shared/attendees/notification-flags.ts";
-import { contactInfoFrom, pickContactInfo } from "#shared/contact-info.ts";
-import { addDays } from "#shared/dates.ts";
-import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
-import { type Attendee, type ContactInfo, clampDurationDays } from "#types";
+} from "./create-batch.ts";
+import { ATTENDEE_KIND, type AttendeeKind, SERVICING_KIND } from "./kind.ts";
+import { annotateOrderParents } from "./order-parents.ts";
+import { encryptAttendeeFields } from "./pii.ts";
 
 type AttendeeOrderFields = {
   emailPending?: PendingNotificationFlag | undefined;

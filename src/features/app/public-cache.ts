@@ -2,7 +2,7 @@ import { readPublicPageRevisionOrNull } from "#db/public-page-revision.ts";
 import {
   canCheckPublicMaintenance,
   claimOrganicMaintenanceWake,
-} from "#routes/app/rules.ts";
+} from "#features/app/rules.ts";
 import {
   PRIVATE_NO_STORE,
   PUBLIC_PAGE_HEADERS,
@@ -79,21 +79,29 @@ const shareableRevisionOrNull = (response: Response): string | null => {
 const tagContext = (variant: string, revision: string) =>
   publicPageTagContext(variant, getLocale(), revision);
 
+/** An idle check consumes the same throttle interval as a full wake. */
+const maintenanceAfterCheck = (due: number) => {
+  if (due === 1) return true;
+  claimOrganicMaintenanceWake();
+  return false;
+};
+
 /** A tag match needs no settings. Without a safe revision the page stays private. */
 const checkTagOrNull = async (
   variant: string,
   path: string,
   condition: string,
 ): Promise<PipelineResult | { context: string; revision: string } | null> => {
-  const state = await readPublicPageRevisionOrNull(
-    canCheckPublicMaintenance(path),
-  );
+  const checkMaintenance = canCheckPublicMaintenance(path);
+  const state = await readPublicPageRevisionOrNull(checkMaintenance);
   if (state === null) return null;
   const context = tagContext(variant, state.revision);
   const matched = matchingPublicPageTagOrNull(condition, context, nowMs());
-  return matched
-    ? notModified(matched, state.maintain === 1)
-    : { context, revision: state.revision };
+  if (!matched) return { context, revision: state.revision };
+  return notModified(
+    matched,
+    checkMaintenance && maintenanceAfterCheck(state.maintain),
+  );
 };
 
 export const servePublicPage = async (
@@ -102,6 +110,8 @@ export const servePublicPage = async (
   condition: string | null,
   render: () => Promise<PipelineResult>,
 ): Promise<PipelineResult> => {
+  // A conditional request can resolve the site mode before the page renders.
+  const clock = beginPublicPageDeadline();
   const check =
     condition === null
       ? "pending"
@@ -110,7 +120,6 @@ export const servePublicPage = async (
   if (check !== "pending" && "response" in check) return check;
   writeRequestField("publicPageOpening", check);
 
-  const clock = beginPublicPageDeadline();
   const result = await render();
   const { response } = result;
   const revision = shareableRevisionOrNull(response);
@@ -121,10 +130,9 @@ export const servePublicPage = async (
   // A concurrent write can mix two revisions in one page.
   if (revision !== after?.revision) return result;
 
-  const idle = checkMaintenance && after.maintain === 0;
-  // An idle check consumes the same throttle interval as a full wake.
-  if (idle) claimOrganicMaintenanceWake();
-  const maintain = result.maintain && !idle;
+  const maintain = checkMaintenance
+    ? maintenanceAfterCheck(after.maintain)
+    : result.maintain;
   const deadline = clock.until;
   const context =
     check === "pending" ? tagContext(variant, revision) : check.context;

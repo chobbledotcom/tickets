@@ -2,9 +2,13 @@ import { join, relative } from "node:path";
 import * as v from "valibot";
 import { mapSequential, range } from "#fp";
 import type { CapturedOutput } from "#scripts/process.ts";
+import {
+  type SourceLocation,
+  type TlaToken,
+  tokenizeTla,
+} from "#scripts/tla/lex.ts";
 import { parseJsonResult } from "#shared/read-json.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
-import { type SourceLocation, type TlaToken, tokenizeTla } from "./lex.ts";
 
 export type PreparedSource = {
   name: string;

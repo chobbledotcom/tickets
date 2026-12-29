@@ -5,8 +5,8 @@ import { attendeesApi } from "#db/attendees/api.ts";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { routeBalance } from "#features/public/balance.ts";
 import { handleRequest } from "#routes";
-import { routeBalance } from "#routes/public/balance.ts";
 import {
   createMixedConcealedAttendee,
   createNonReservation,
@@ -21,6 +21,7 @@ import { bookedAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv("server (public balance page) > GET", { db: true }, () => {
@@ -82,8 +83,9 @@ describeWithEnv("server (public balance page) > GET", { db: true }, () => {
     const group = await createHiddenPackageGroup("Mystery Box");
     const { attendeeId } = await createMixedConcealedAttendee(group);
 
-    const html = await getPayPage(attendeeId);
-
+    const read = () => getPayPage(attendeeId);
+    const { calls, result: html } = await measureWarmRequest(read, read);
+    expect(calls).toBeLessThanOrEqual(3);
     assert(!html.includes("Secret Contents"));
     expectIncludesAll(html, ["Mystery Box", "Workshop Ticket", "Balance due"]);
   });

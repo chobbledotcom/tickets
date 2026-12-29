@@ -1,7 +1,7 @@
 import { pageImageUrls } from "#db/image-urls.ts";
 import { itemGallery } from "#db/images.ts";
-import { itemReviews } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { itemReviews } from "#features/reviews/db.ts";
 import {
   itemLinkTargets,
   type ReviewItemLinkType,

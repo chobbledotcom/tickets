@@ -6,33 +6,14 @@
  */
 
 import {
-  type ExistingLine,
-  lineKeyFromBooking,
-} from "#db/attendees/atomic-update.ts";
-import type { StoredBooking } from "#db/attendees/booking-review.ts";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { emailOwedColumn } from "#db/attendees/notification-flags.ts";
-import { decryptAttendeeFields } from "#db/attendees/pii.ts";
-import { listingAttendeeRowColumnsFrom } from "#db/attendees/queries.ts";
-import {
-  ATTENDEE_IDENTITY_COLUMNS,
-  ATTENDEE_ROW,
-  type AttendeeRowFor,
-  remainingBalanceFromLedger,
-} from "#db/attendees/select.ts";
-import {
   combinePageParts,
   type PagePart,
   pageRows,
 } from "#db/fill-together.ts";
 import {
-  attendeeInvoicesStatement,
-  type InvoiceSummary,
-} from "#db/invoices.ts";
-import { selectedPaymentReferenceRowsStatement } from "#db/payment-reference-rows.ts";
-import {
+  customerPaymentRowsPart,
+  openCustomerReferences,
   type RefundPaymentReferenceSet,
-  resolveRefundPaymentReferences,
 } from "#db/payment-references.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import { tableNode } from "#db/select/query.ts";
@@ -44,8 +25,24 @@ import {
   sqlLiteral,
   typedSql,
 } from "#db/sql.ts";
-import { requiredMapValue, sumOf } from "#fp";
+import {
+  attendeeInvoicesStatement,
+  type InvoiceSummary,
+} from "#features/invoices/db.ts";
+import { sumOf } from "#fp";
 import type { Attendee } from "#types";
+import { type ExistingLine, lineKeyFromBooking } from "./atomic-update.ts";
+import type { StoredBooking } from "./booking-review.ts";
+import { ATTENDEE_KIND } from "./kind.ts";
+import { emailOwedColumn } from "./notification-flags.ts";
+import { decryptAttendeeFields } from "./pii.ts";
+import { listingAttendeeRowColumnsFrom } from "./queries.ts";
+import {
+  ATTENDEE_IDENTITY_COLUMNS,
+  ATTENDEE_ROW,
+  type AttendeeRowFor,
+  remainingBalanceFromLedger,
+} from "./select.ts";
 
 /** Lightweight metadata for one listing an attendee already books. */
 export type BookedListingMeta = {
@@ -219,7 +216,7 @@ const attendeeRecordParts = (attendeeId: number) => ({
       ),
     ),
   ),
-  paymentRows: pageRows(selectedPaymentReferenceRowsStatement([attendeeId])),
+  paymentRows: customerPaymentRowsPart(attendeeId),
 });
 
 /** A missing customer or a service event has no customer page. */
@@ -241,11 +238,6 @@ export const attendeeCorePart = (
         synthesizeRawAttendee(core, existing),
         privateKey,
       )) as Attendee;
-      const referenceMap = await resolveRefundPaymentReferences(
-        [{ currentPaymentId: attendee.payment_id, id: attendee.id }],
-        paymentRows,
-        privateKey,
-      );
       return {
         attendee,
         bookedListings: bookedListingsMapOf(lineRows),
@@ -254,7 +246,11 @@ export const attendeeCorePart = (
           attendee.payment_id !== "" ||
           paymentRows.some((row) => row.payment_reference_index !== ""),
         invoices,
-        paymentReferences: requiredMapValue(referenceMap, attendee.id),
+        paymentReferences: await openCustomerReferences(
+          attendee,
+          paymentRows,
+          privateKey,
+        ),
       };
     },
   );

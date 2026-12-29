@@ -18,7 +18,6 @@ import {
 import { refundRequestIdentityIndex } from "#payment/refund-request-identity.ts";
 import { type ChargeMoney, returnedRefundMoney } from "#payment/resources.ts";
 import { refundIdempotencyKey } from "#shared/payment-idempotency.ts";
-import { REFUND_RESULT_DATABASE_RESERVE } from "#shared/provider-refunds/budget.ts";
 import type {
   ProviderRefundResult,
   ProviderRefundStep,
@@ -26,6 +25,7 @@ import type {
   RefundEngineProvider,
 } from "#shared/provider-refunds.ts";
 import { withSubrequestReserve } from "#shared/subrequest-budget.ts";
+import { REFUND_RESULT_DATABASE_RESERVE } from "./budget.ts";
 import {
   completeRefundFromEvidence,
   moveRefundToOwner,

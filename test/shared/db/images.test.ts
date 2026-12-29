@@ -11,10 +11,10 @@ import {
   appendImageToItem,
   deleteImageRecord,
   getAllImages,
-  getImageFilenamesForItem,
   getImagesByIds,
   getImagesForItem,
   getImageUsesForImage,
+  getListingImage,
   imageLinks,
   insertImageRecord,
   setImagesForItem,
@@ -214,7 +214,7 @@ describeWithEnv("db > images", { db: true }, () => {
     });
 
     it("returns empty image fields for an item without an image", async () => {
-      expect(await getImageFilenamesForItem("listing", 9999)).toEqual({
+      expect(await getListingImage(9999)).toEqual({
         imageAltText: "",
         imageThumbUrl: "",
         imageUrl: "",

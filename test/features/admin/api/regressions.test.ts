@@ -4,9 +4,10 @@ import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { bodyToCreateInput } from "#features/listings/api-body.ts";
 import { t } from "#i18n";
-import { bodyToCreateInput } from "#routes/admin/api-listing-body.ts";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
+import { paramFault } from "#shared/param-faults.ts";
 import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -60,7 +61,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     [
       "requires a create name",
       { max_attendees: 10, name: " " },
-      "name cannot be empty",
+      paramFault("text", "name", "cannot be empty"),
     ],
     [
       "requires at least one attendee on create",

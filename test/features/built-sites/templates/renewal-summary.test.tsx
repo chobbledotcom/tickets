@@ -1,0 +1,47 @@
+import { assert } from "@std/assert";
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import { RenewalTierSummary } from "#features/built-sites/renewal-summary.tsx";
+import { formatCurrency } from "#shared/currency.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { testListingWithCount } from "#test-utils/factories.ts";
+
+describe("RenewalTierSummary", () => {
+  it("renders the complete empty-tier warning without a table", () => {
+    const html = String(<RenewalTierSummary tiers={[]} />);
+
+    expect(html).toBe(
+      '<section><h2>Renewal tiers</h2><div class="error">No renewal tier listing is configured. Customers won\'t be able to renew their sites until you create one (a no-check-in, hidden listing with &lt;em&gt;Months per unit&lt;/em&gt; &gt; 0).</div></section>',
+    );
+  });
+
+  it("renders each populated and zero tier value", () => {
+    const html = String(
+      <RenewalTierSummary
+        tiers={[
+          testListingWithCount({
+            attendeeCount: 7,
+            id: 41,
+            monthsPerUnit: 3,
+            name: "Starter <Tier>",
+            unitPrice: 1250,
+          }),
+          testListingWithCount({
+            attendeeCount: 0,
+            id: 42,
+            monthsPerUnit: 12,
+            name: "Free tier",
+            unitPrice: 0,
+          }),
+        ]}
+      />,
+    );
+
+    expectIncludesAll(html, [
+      '<th>Tier</th><th class="col-quantity">Months per unit</th><th class="col-amount">Unit price</th><th class="col-quantity">Units sold</th>',
+      `<tr><td><a href="/admin/listing/41">Starter &lt;Tier&gt;</a></td><td class="col-quantity">3</td><td class="col-amount">${formatCurrency(1250)}</td><td class="col-quantity">7</td></tr>`,
+      `<tr><td><a href="/admin/listing/42">Free tier</a></td><td class="col-quantity">12</td><td class="col-amount">${formatCurrency(0)}</td><td class="col-quantity">0</td></tr>`,
+    ]);
+    assert(!html.includes("No renewal tier listing is configured."));
+  });
+});

@@ -33,7 +33,10 @@ import { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
-import { expectPreviewStock } from "#test/blackbox/site/preview-stock.ts";
+import {
+  expectPreviewStock,
+  releasePreviewStock,
+} from "#test/blackbox/site/preview-stock.ts";
 import { seedLines } from "#test/scripts/preview/seed-lines.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
@@ -61,6 +64,12 @@ const PLAN: SitePlan = {
       id: "square",
     },
   ],
+};
+
+const previewOwner = async () => {
+  const owner = createApp(inProcess);
+  await owner.logIn(PLAN.owner.username, PLAN.owner.password);
+  return owner;
 };
 
 const PACE: Pace = {
@@ -141,8 +150,7 @@ describeWithEnv(
       ).html;
       expectIncludesAll(workshops, [PREVIEW_CATEGORIES[1].description]);
 
-      const owner = createApp(inProcess);
-      await owner.logIn(PLAN.owner.username, PLAN.owner.password);
+      const owner = await previewOwner();
       await expectPreviewStock(owner);
 
       const [linked, unlinked] = serviceExamples(2);
@@ -170,6 +178,8 @@ describeWithEnv(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
       ).toEqual({ ok: true, value: seedLines("kept") });
 
+      const expectCancelled = await releasePreviewStock(owner);
+
       // Deleting an example service event and reseeding creates a fresh event
       // and records its cost without colliding on the deleted transfer key.
       const listHtml = (await owner.get("/admin/servicing")).html;
@@ -186,6 +196,7 @@ describeWithEnv(
         PACE,
       );
       expect(thirdPass.ok).toBe(true);
+      await expectCancelled();
       const thirdLines = thirdPass.ok ? thirdPass.value : [];
       expect(thirdLines).toContain("Service event Venue insurance created.");
       expect(thirdLines).toContain(
@@ -210,6 +221,8 @@ describeWithEnv(
         PACE,
       );
       expect(firstRun.ok).toBe(true);
+      // The kit and pool links cannot change while the order still needs them.
+      await releasePreviewStock(await previewOwner());
 
       const client = createSiteClient(ORIGIN, inProcess);
       await client.submit("/admin/", PLAN.owner, "/admin/login");
@@ -343,6 +356,7 @@ describeWithEnv(
       ).toEqual([
         ["MIC-02", "available"],
         ["MIC-03", "damaged"],
+        ["MIC-04", "available"],
       ]);
       expect(
         after["stock-items"].filter((row) => row.status === "reserved"),

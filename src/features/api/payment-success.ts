@@ -1,49 +1,49 @@
 import { bookedPathGroupIds } from "#booking/signed-metadata.ts";
+import { readPart } from "#db/fill-together.ts";
 import { getPackageDisplaysByIds } from "#db/groups/package-display.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { getListingWithCount } from "#db/listings/records.ts";
+import { listingThankYouPart } from "#db/listings/catalog.ts";
 import { clearSessionTokens } from "#db/processed-payments.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { unique } from "#fp";
-import { t } from "#i18n";
 import {
   type RedirectOutcome,
   settleSessionById,
-} from "#routes/api/payment-callback.ts";
-import { cancelPageResponse } from "#routes/api/payment-processing/cancel.ts";
-import { formatPaymentError } from "#routes/api/payment-processing/index.ts";
-import { missingOrderReturnPage } from "#routes/api/payment-processing/missing-order.ts";
-import { failureDetail } from "#routes/api/payment-processing/refunds.ts";
+} from "#features/api/payment-callback.ts";
+import { cancelPageResponse } from "#features/api/payment-processing/cancel.ts";
+import { formatPaymentError } from "#features/api/payment-processing/index.ts";
+import { missingOrderReturnPage } from "#features/api/payment-processing/missing-order.ts";
+import { failureDetail } from "#features/api/payment-processing/refunds.ts";
 import {
   answerRejectedSession,
   type RejectedCharge,
-} from "#routes/api/payment-processing/rejected-target.ts";
+} from "#features/api/payment-processing/rejected-target.ts";
 import {
   paymentSessionErrorLogger,
   sessionNotFoundPage,
-} from "#routes/api/payment-processing/session-errors.ts";
+} from "#features/api/payment-processing/session-errors.ts";
 import {
   type StaffPaymentFacts,
   staffPaymentDiagnostics,
-} from "#routes/api/payment-processing/staff-diagnostics.ts";
-import { paymentErrorResponse } from "#routes/payment-response.ts";
-import { getFromEmailIfConfigured } from "#routes/public/ticket-routes.ts";
+} from "#features/api/payment-processing/staff-diagnostics.ts";
+import { paymentErrorResponse } from "#features/payment-response.ts";
+import { getFromEmailIfConfigured } from "#features/public/ticket-routes.ts";
 import {
   htmlResponse,
   publicPageResponse,
   redirectResponse,
-} from "#routes/response.ts";
+} from "#features/response.ts";
 import {
   parseTokens,
-  verifyTokensWithRealLine,
-} from "#routes/tickets/token-utils.ts";
-import { getSearchParam } from "#routes/url.ts";
+  withTokenLookupRateLimit,
+} from "#features/tickets/token-utils.ts";
+import { getSearchParam } from "#features/url.ts";
+import { unique } from "#fp";
+import { t } from "#i18n";
 import { encodedAfter } from "#shared/encoded-after.ts";
 import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
 import { hasNamedBookingPath } from "#shared/package-privacy.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
-import { firstOf } from "#shared/required-value.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import {
   paymentWaitingPage,
@@ -89,8 +89,7 @@ const singleListingThankYou = async (
   bookingGroupIds: readonly number[],
 ): Promise<string> => {
   if (!(await pathsShowListings(bookingGroupIds))) return "";
-  const listing = await getListingWithCount(listingId);
-  return listing?.thankYouUrl.trim() ?? "";
+  return readPart(listingThankYouPart(listingId));
 };
 
 /** The success page for a booked session. The ticket token is finalized
@@ -314,33 +313,25 @@ const processSessionAndRedirect = async (
 };
 
 /** Render the success page from a verified tokens query parameter. */
-const renderSuccessFromTokens = async (
-  tokensParam: string,
-): Promise<Response> => {
+const renderSuccessFromTokens = (tokensParam: string): Promise<Response> => {
   const tokens = parseTokens(tokensParam);
-  // Only tokens with a real (quantity > 0) line are valid. An all-ghost token's
-  // /t link returns 404, and a ghost line must not inflate the single-listing
-  // thank-you check.
-  const { verifiedTokens, listingIds, bookingGroupIds } =
-    await verifyTokensWithRealLine(tokens);
+  return withTokenLookupRateLimit(
+    tokens,
+    "paid",
+    async ({ verifiedTokens, thankYouUrl }) => {
+      // Only tokens with a real (quantity > 0) line are valid. An all-ghost
+      // token's /t link returns 404, and a ghost line must not inflate the
+      // single-listing thank-you check.
+      if (verifiedTokens.length === 0) {
+        return paymentErrorResponse("Invalid payment callback");
+      }
 
-  if (verifiedTokens.length === 0) {
-    return paymentErrorResponse("Invalid payment callback");
-  }
-
-  const ticketUrl = `/t/${verifiedTokens.join("+")}`;
-
-  // Only use thank_you_url for one listing on paths that show listing names.
-  const [firstListingId, ...otherListingIds] = firstOf(
-    unique(listingIds),
-    "Verified tokens have no listings",
+      return renderPaidSuccessPage(
+        thankYouUrl,
+        `/t/${verifiedTokens.join("+")}`,
+      );
+    },
   );
-  const thankYouUrl =
-    otherListingIds.length === 0
-      ? await singleListingThankYou(firstListingId, bookingGroupIds)
-      : "";
-
-  return renderPaidSuccessPage(thankYouUrl, ticketUrl);
 };
 
 /** Handle GET /payment/success after a successful payment. */

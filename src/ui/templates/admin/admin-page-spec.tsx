@@ -5,8 +5,12 @@
  * page opens through `renderAdminPageSpec`.
  */
 
+import type { GuideSectionId } from "#features/guide/anchors.ts";
+import { guideFooter } from "#features/guide/footer.tsx";
+import { MarkdownPreviewTemplate } from "#features/markdown-preview/templates.tsx";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import {
   guideOf,
   type NavActive,
@@ -16,20 +20,16 @@ import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { flashNotice } from "#shared/forms/flash.tsx";
 import { addEmbedFrameOrigin } from "#shared/request-context.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,
 } from "#shared/tables/column.ts";
 import { AgentHeader } from "#templates/admin/agent-header.tsx";
 import { BookingPickerTemplate } from "#templates/admin/booking-picker.tsx";
-import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
-import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
-import { MarkdownPreviewTemplate } from "#templates/admin/markdown-preview.tsx";
 import { MediaEmbedPickerTemplate } from "#templates/admin/media-embed-picker.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
-import { AdminNav, StaffAdminNav } from "#templates/admin/nav.tsx";
+import { AdminNav, navCtx, StaffAdminNav } from "#templates/admin/nav.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { HeadedContent } from "#templates/components/prose-heading.tsx";
 import {
@@ -42,6 +42,7 @@ import type { AdminSession, Theme } from "#types";
 export type AdminPageProps = {
   title: string;
   session: AdminSession;
+  surface?: AdminSurfaceContext | undefined;
   active: NavActive;
   bodyClass?: string;
   /** Page identity/custom-CSS hook. Defaults to admin-page. */
@@ -69,6 +70,7 @@ export type AdminPageProps = {
 export const AdminPage = ({
   title,
   session,
+  surface,
   active,
   bodyClass,
   contentClassName = "admin-page",
@@ -81,14 +83,17 @@ export const AdminPage = ({
   // Admin pages host the Markdown Preview modal, which can preview any HTTPS
   // media embed before the page is saved.
   addEmbedFrameOrigin("https:");
+  const resolvedSurface = surface ?? navCtx(session.adminLevel);
   return (
     <Layout
-      beforeContent={<AdminNav active={active} session={session} />}
+      beforeContent={
+        <AdminNav active={active} session={session} surface={resolvedSurface} />
+      }
       {...(bodyClass !== undefined ? { bodyClass } : {})}
       contentClassName={contentClassName}
       family="admin"
       headExtra={headExtra}
-      imageStorageOff={!isStorageEnabled()}
+      imageStorageOff={!resolvedSurface.storage}
       {...(theme !== undefined ? { theme } : {})}
       title={title}
     >
@@ -97,7 +102,7 @@ export const AdminPage = ({
       {children}
       {/* The markdown editor hides its image control on a page without the
           picker, so a page without storage offers no picker. */}
-      {isStorageEnabled() && <ImagePickerTemplate />}
+      {resolvedSurface.storage && <ImagePickerTemplate />}
       <BookingPickerTemplate />
       <MediaEmbedPickerTemplate />
       <AdminModalTemplate />
@@ -163,6 +168,15 @@ export type AdminPageFormPart = {
   fields: Child;
 };
 
+/** Page body markup, or a builder that reads the page's resolved surface. */
+export type SurfaceBody = Child | ((surface: AdminSurfaceContext) => Child);
+
+/** Resolve a static child or a per-render surface callback. */
+export const resolveSurfaceBody = (
+  body: SurfaceBody,
+  surface: AdminSurfaceContext,
+): Child => (typeof body === "function" ? body(surface) : body);
+
 /** What it takes to open an admin page: the shell fields every page sets,
  *  plus at most one of `list`, `form`, or `body`. Staff pages (the run
  *  sheet, the logout page) set `staff` instead. Staff pages render through
@@ -192,7 +206,7 @@ export type AdminPageSpec<TItem = never, TContext = undefined> = {
   guide?: GuideSectionId | true | undefined;
   list?: AdminPageListPart<TItem, TContext>;
   form?: AdminPageFormPart;
-  body?: Child;
+  body?: SurfaceBody;
   staff?: { heading?: Child };
 };
 
@@ -273,6 +287,7 @@ export const dataPageRenderer =
 export const renderAdminPageSpec = <TItem, TContext = undefined>(
   spec: AdminPageSpec<TItem, TContext>,
 ): string => {
+  const surface = navCtx(spec.session.adminLevel);
   if (spec.staff !== undefined) {
     return String(
       <Layout
@@ -290,7 +305,7 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
         ) : (
           spec.staff.heading
         )}
-        {spec.body}
+        {resolveSurfaceBody(spec.body, surface)}
         {pageGuideFooter(spec)}
       </Layout>,
     );
@@ -311,13 +326,14 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
     ) : spec.list !== undefined ? (
       listBody(spec.list)
     ) : (
-      spec.body
+      resolveSurfaceBody(spec.body, surface)
     );
   /* jscpd:ignore-start -- conditional optional AdminPage props forwarding */
   return String(
     <AdminPage
       active={navActiveOf(spec.route)}
       session={spec.session}
+      surface={surface}
       title={spec.title}
       {...(spec.theme !== undefined ? { theme: spec.theme } : {})}
       {...(spec.contentClassName !== undefined

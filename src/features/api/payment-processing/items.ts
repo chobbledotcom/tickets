@@ -12,30 +12,31 @@ import {
   lineGroupId,
   standaloneLineListingIds,
 } from "#booking/signed-metadata.ts";
-import { requiredMapValue, sumByKey } from "#fp";
-import { t } from "#i18n";
-import {
-  anyPackageBundleMismatch,
-  expectedItemPrice,
-  hasStaleStandaloneChildFromFacts,
-  orderEdgeDriftedFromFacts,
-  type ValidatedItem,
-} from "#routes/api/payment-processing/package-pricing.ts";
-import { validationFailure } from "#routes/api/payment-processing/refunds.ts";
-import type { PaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/types.ts";
+import type { PaidOrderSnapshot } from "#features/api/payment-processing/snapshot/types.ts";
 import type {
   ListingValidation,
   PaymentFailureResult,
-} from "#routes/api/webhook-types.ts";
-import { isRegistrationClosed } from "#routes/format.ts";
+} from "#features/api/webhook-types.ts";
+import { isRegistrationClosed } from "#features/format.ts";
+import { requiredMapValue, sumByKey } from "#fp";
+import { t } from "#i18n";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import {
   allocatedChildIds,
   allocatedQuantityByChildId,
 } from "#shared/child-parents.ts";
 import { hasNamedBookingPath } from "#shared/package-privacy.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import type { ListingWithCount } from "#types";
+import {
+  anyPackageBundleMismatch,
+  expectedItemPrice,
+  hasStaleStandaloneChildFromFacts,
+  orderEdgeDriftedFromFacts,
+  type ValidatedItem,
+} from "./package-pricing.ts";
+import { validationFailure } from "./refunds.ts";
 
 /** Judge one already-loaded line against the current listing: gone, closed,
  * below a minimum the owner raised after checkout started, or good to
@@ -272,7 +273,12 @@ export const validateAllItems = async (
       } => {
     const listing = listingsById.get(item.e);
     if (!listing) {
-      return { error: "Listing not found", item, ok: false, status: 404 };
+      return {
+        error: apiFaultText(paramFault("not_found", "", "Listing not found")),
+        item,
+        ok: false,
+        status: 404,
+      };
     }
     const name = nameFor(item, listing);
     const vp = validateListingForPayment(listing, name, item.q);

@@ -6,10 +6,7 @@
  */
 
 import type { ChoiceOption } from "#shared/choice.ts";
-import {
-  type SettingDefinition,
-  settingsOfKind,
-} from "#shared/settings/registry.ts";
+import { type SettingDefinition, settingsOfKind } from "./registry.ts";
 
 /** A switch or a choice: the snapshot holds its value, not a string. */
 export type ValueSettingDefinition = Extract<

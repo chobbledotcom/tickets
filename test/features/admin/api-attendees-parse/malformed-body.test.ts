@@ -90,6 +90,16 @@ describeWithEnv(
       );
       await assertJson(
         createBooking(listing.id, {
+          lines: [{ durationDays: 0, listingId: listing.id, quantity: 1 }],
+        }),
+        400,
+        (parsed) =>
+          expect(parsed.error).toBe(
+            "lines[0] needs a positive listingId and quantity, and a whole durationDays from 1 to 90",
+          ),
+      );
+      await assertJson(
+        createBooking(listing.id, {
           lines: [{ listingId: listing.id, quantity: 0 }],
         }),
         400,

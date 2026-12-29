@@ -5,7 +5,7 @@ import { execute, queryAll, queryOne } from "#db/client.ts";
 import { createSystemNote, getNotesFor } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
 import { sql } from "#db/sql.ts";
-import { confirmRefund } from "#routes/admin/refunds/confirmation.ts";
+import { confirmRefund } from "#features/refunds/confirmation.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { releaseClaimRows } from "#test-utils/payment-claim.ts";

@@ -5,8 +5,8 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import type { RouteTable } from "#features/admin/route-tables.ts";
 import { t } from "#i18n";
-import type { RouteTable } from "#routes/admin/route-tables.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -138,9 +138,9 @@ describeWithEnv("the record delete pages", { db: true }, () => {
   it("a delete guard refuses the delete before it runs", async () => {
     const guarded: number[] = [];
     const pages = pagesFor({
-      deleteGuard: (_row, id) => {
+      deleteGuardPart: (id) => {
         guarded.push(id);
-        return Promise.resolve("Still booked");
+        return { reads: [], rows: () => "Still booked" };
       },
     });
 

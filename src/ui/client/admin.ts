@@ -47,6 +47,7 @@ import { initPaymentResultNotifier } from "./admin/payment-result.ts";
 import { initPaymentTestButtons } from "./admin/payment-test-buttons.ts";
 import { initPrintTriggers } from "./admin/print-trigger.ts";
 import { initQrRefresh } from "./admin/qr-refresh.ts";
+import { initRenewalDefaults } from "./admin/renewal-defaults.ts";
 import { initRunningTotal } from "./admin/running-total.ts";
 import { initSchemaAtlas } from "./admin/schema-atlas.ts";
 import { initSelectOnClick } from "./admin/select-on-click.ts";
@@ -77,6 +78,7 @@ const ADMIN_INITS: readonly (() => void)[] = [
   initPaymentTestButtons,
   initQrRefresh,
   initRunningTotal,
+  initRenewalDefaults,
   initCharCounters,
   initAdminModalShell,
   initAttendeeCheckins,

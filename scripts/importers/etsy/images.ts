@@ -7,6 +7,7 @@
  */
 
 import type * as v from "valibot";
+import type { CreateImageBodySchema } from "#features/images/api-schema.ts";
 import { mapSequential } from "#fp";
 import { attempt } from "#scripts/importers/command.ts";
 import { cleanListingName } from "#scripts/importers/etsy/match.ts";
@@ -17,7 +18,6 @@ import {
   type AdminApiTransport,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
-import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { isSafeServerFetchUrl } from "#shared/url-safety.ts";

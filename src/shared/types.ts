@@ -23,17 +23,11 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /** One labeled link shown in admin navigation or setup banners. */
 export type LabeledLink = {
-  label: string;
-  href: string;
+  readonly label: string;
+  readonly href: string;
 };
 
-export const SuperuserChoiceSchema = v.picklist([
-  "",
-  "self-managed",
-  "enabled",
-]);
-export type SuperuserChoice = v.InferOutput<typeof SuperuserChoiceSchema>;
-export const isSuperuserChoice = guardFor(SuperuserChoiceSchema);
+export type SuperuserChoice = SettingChoice<"superuser_choice">;
 
 /** Schema for an individual contact field name. */
 export const ContactFieldSchema = v.picklist([
@@ -132,7 +126,7 @@ export type DayPrices = Record<number, number>;
  * bookable range and whole minor-unit amounts. */
 export const dayPricesRecord = (
   keys: "canonical" | "padded",
-  message?: string,
+  message?: v.ErrorMessage<v.BaseIssue<unknown>>,
   dayMessage = message,
   priceMessage = message,
 ): v.GenericSchema<Record<string, unknown>, Record<string, number>> => {
@@ -218,9 +212,9 @@ export const dayPriceFor = (
 };
 
 export type ItemImageColumns = {
-  imageUrl: string;
-  imageThumbUrl: string;
-  imageAltText: string;
+  readonly imageUrl: string;
+  readonly imageThumbUrl: string;
+  readonly imageAltText: string;
 };
 
 /** Stored listing row with projected first image and per-day prices. */
@@ -229,7 +223,7 @@ export type Listing = Omit<DecodedRowOf<"listings">, "bookedQuantity"> &
 
 export type Image = DecodedRowOf<"images">;
 export type LogisticsAgent = DecodedRowOf<"logistics_agents">;
-export interface Attendee extends ContactInfo {
+export type Attendee = ContactInfo & {
   /** @unread-fields dynamic-read: The tickets page, token views, and merge
    * tables read this field off the structurally identical ListingAttendeeRow. */
   attachment_downloads: number;
@@ -267,7 +261,7 @@ export interface Attendee extends ContactInfo {
   ticket_token_index: BlindIndex;
   /** Registration webhooks still owed. */
   webhooks_pending: number;
-}
+};
 
 export type Session = Omit<
   DecodedRowOf<"sessions">,
@@ -348,10 +342,10 @@ export type Group = DecodedRowOf<"groups">;
 export type Category = DecodedRowOf<"categories">;
 
 /** A group paired with the active member listings used to decide and render it. */
-export interface GroupWithMembers {
-  group: Group;
+export type GroupWithMembers = {
+  readonly group: Group;
   members: ListingWithCount[];
-}
+};
 
 /** Listing membership in a group, with optional package price override. */
 export type GroupListing = DecodedRowOf<"group_listings"> & {
@@ -429,7 +423,7 @@ export type NamedRecord = {
 };
 
 /** A linkable record with its active flag (deactivated records render muted). */
-export type LinkableItem = NamedRecord & { active: boolean };
+export type LinkableItem = NamedRecord & { readonly active: boolean };
 
 /** Attendee fields read by the shared attendee table and column registry. */
 export type DisplayAttendee = Pick<

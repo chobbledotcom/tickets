@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { bookingsFromExisting } from "#routes/admin/attendee-form-dates.ts";
+import { bookingsFromExisting } from "#features/attendees/form-dates.ts";
 import {
   ATTENDEE_FORM_ID,
   parseAttendeeForm,
   toLedgerOrder,
-} from "#routes/admin/attendee-form-model.ts";
+} from "#features/attendees/form-model.ts";
 import { FormParams } from "#shared/form-data.ts";
 import {
   line,

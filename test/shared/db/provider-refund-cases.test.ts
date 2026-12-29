@@ -7,10 +7,10 @@ import {
   resolveProviderRefundCase,
 } from "#db/provider-refund-case-resolution.ts";
 import {
-  listProviderRefundCases,
   loadProviderRefundCase,
   type ProviderRefundCase,
   type ProviderRefundCasePage,
+  providerRefundCasesPart,
 } from "#db/provider-refund-cases.ts";
 import { sql } from "#db/sql.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
@@ -36,7 +36,7 @@ import {
   readyRefundTestState,
 } from "#test-utils/provider-refund-cases.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
-import { recordQueries } from "#test-utils/record-queries.ts";
+import { readTestPart, recordQueries } from "#test-utils/record-queries.ts";
 import type { PaymentProviderType } from "#types";
 
 const taggedReference = (
@@ -130,7 +130,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
       readyRefundTestState("ready-owner-request"),
     );
 
-    expect(await listProviderRefundCases()).toMatchObject({
+    expect(await readTestPart(providerRefundCasesPart())).toMatchObject({
       cases: [{ id, state: "ready" }],
     });
     expect(
@@ -149,7 +149,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     const restore = recordQueries(queries);
     let first: ProviderRefundCasePage;
     try {
-      first = await listProviderRefundCases();
+      first = await readTestPart(providerRefundCasesPart());
     } finally {
       restore();
     }
@@ -173,14 +173,14 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
 
     const after = await readProviderRefundCursor(first.nextCursor!);
     expect(after).not.toBeNull();
-    const second = await listProviderRefundCases(after!);
+    const second = await readTestPart(providerRefundCasesPart(after!));
     expect(second.cases.map(({ id }) => id)).toEqual([sortedIds[20]]);
     expect(second.nextCursor).toBeNull();
   });
 
   it("refuses a malformed opaque cursor", async () => {
     expect(await readProviderRefundCursor("20")).toBeNull();
-    await expect(listProviderRefundCases(0)).rejects.toThrow(
+    expect(() => providerRefundCasesPart(0)).toThrow(
       "Refund-case boundary must be a positive safe integer",
     );
   });

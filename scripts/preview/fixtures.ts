@@ -4,10 +4,10 @@
  */
 
 import type * as v from "valibot";
-import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
-import type { CreateReviewBody } from "#shared/admin-api-reviews.ts";
-import type { CreateSitePageBodySchema } from "#shared/admin-api-site-pages.ts";
-import type { CreateGroupBody } from "#shared/records/group-body.ts";
+import type { CreateGroupBody } from "#features/groups/api-schema.ts";
+import type { CreateImageBodySchema } from "#features/images/api-schema.ts";
+import type { CreateReviewBody } from "#features/reviews/api-schema.ts";
+import type { CreateSitePageBodySchema } from "#features/site-pages/api-schema.ts";
 import type { CreateListingBody } from "#shared/records/listing-body.ts";
 
 export const PREVIEW_GROUP = {

@@ -14,12 +14,14 @@ import {
   type DueSquareLinkEnd,
   forgetSquareLinkEnd,
   getDueSquareLinkEnds,
-  stageSquareLinkEnd,
 } from "#db/square-link-ends.ts";
 import {
   backdateAttempt,
+  claimDueLink,
   expectBackToQueue,
+  expectRetryScheduled,
   PAST,
+  seedSquareLink,
   stageDue,
   storedRow,
   WINDOW_END,
@@ -28,7 +30,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("square link ends", { db: true }, () => {
   it("stages the handle sealed, keyed by the session hash, first due at the window", async () => {
-    await stageSquareLinkEnd("sq_stage", "link_sq_stage", WINDOW_END);
+    await seedSquareLink("sq_stage", "link_sq_stage", WINDOW_END);
 
     const row = await storedRow("sq_stage");
     expect(row?.state).toBe("pending");
@@ -59,11 +61,10 @@ describeWithEnv("square link ends", { db: true }, () => {
 
   it("a delete that proved cancellation takes the row away", async () => {
     await stageDue("sq_cancelled");
-    const [due] = await getDueSquareLinkEnds();
-    const lease = await claimSquareLinkEnd(due!);
+    const claimed = await claimDueLink();
 
     const wrote = await applySquareLinkEndEvent(
-      { ...due!, claimedAt: lease!, state: "ending" },
+      claimed,
       "delete_answered_cancelled",
     );
 
@@ -73,26 +74,17 @@ describeWithEnv("square link ends", { db: true }, () => {
 
   it("an answer that proved nothing waits out the failure retry", async () => {
     await stageDue("sq_inconclusive");
-    const [due] = await getDueSquareLinkEnds();
-    const lease = await claimSquareLinkEnd(due!);
+    const claimed = await claimDueLink();
 
-    const wrote = await applySquareLinkEndEvent(
-      { ...due!, claimedAt: lease!, state: "ending" },
-      "delete_inconclusive",
-    );
+    const wrote = await applySquareLinkEndEvent(claimed, "delete_inconclusive");
 
     expect(wrote).toBe(true);
-    const stored = await storedRow("sq_inconclusive");
-    expect(stored?.state).toBe("pending");
-    expect(new Date(stored!.next_attempt_at).getTime()).toBeGreaterThan(
-      Date.now(),
-    );
+    await expectRetryScheduled("sq_inconclusive");
   });
 
   it("an expired lease returns the row to the front of the queue", async () => {
     await stageDue("sq_lease");
-    const [due] = await getDueSquareLinkEnds();
-    await claimSquareLinkEnd(due!);
+    await claimDueLink();
 
     // The lease passes without an answer.
     await backdateAttempt("sq_lease");
@@ -108,19 +100,15 @@ describeWithEnv("square link ends", { db: true }, () => {
 
   it("an apply fenced on a read the row has left loses", async () => {
     await stageDue("sq_stale");
-    const [due] = await getDueSquareLinkEnds();
-    const lease = await claimSquareLinkEnd(due!);
+    const claimed = await claimDueLink();
 
-    const first = await applySquareLinkEndEvent(
-      { ...due!, claimedAt: lease!, state: "ending" },
-      "delete_inconclusive",
-    );
+    const first = await applySquareLinkEndEvent(claimed, "delete_inconclusive");
     expect(first).toBe(true);
 
     // The row already moved on past this read, so the same answer again
     // finds no row: one runner's outcome stands.
     const second = await applySquareLinkEndEvent(
-      { ...due!, claimedAt: lease!, state: "ending" },
+      claimed,
       "delete_inconclusive",
     );
     expect(second).toBe(false);
@@ -128,38 +116,28 @@ describeWithEnv("square link ends", { db: true }, () => {
 
   it("an end fenced on a lease the row no longer holds loses", async () => {
     await stageDue("sq_stale_lease");
-    const [due] = await getDueSquareLinkEnds();
-    const firstLease = await claimSquareLinkEnd(due!);
+    const first = await claimDueLink();
 
     // The first lease expires, the row returns to the queue, and another
     // runner claims it under a fresh lease.
-    await applySquareLinkEndEvent(
-      { ...due!, claimedAt: firstLease!, state: "ending" },
-      "lease_expired",
-    );
-    const [requeued] = await getDueSquareLinkEnds();
-    const secondLease = await claimSquareLinkEnd(requeued!);
+    await applySquareLinkEndEvent(first, "lease_expired");
+    const second = await claimDueLink();
 
     // The first runner's refusal names a paid order on its own, now stale,
     // lease: the fence is the attempt time, not the state alone.
-    const stale = {
-      ...requeued!,
-      claimedAt: PAST,
-      state: "ending" as const,
-    };
+    const stale = { ...second, claimedAt: PAST };
     expect(await applySquareLinkEndEvent(stale, "delete_refused_paid")).toBe(
       false,
     );
     const stored = await storedRow("sq_stale_lease");
     expect(stored?.state).toBe("ending");
-    expect(stored?.next_attempt_at).toBe(secondLease);
-    expect(secondLease).not.toBe(PAST);
+    expect(stored?.next_attempt_at).toBe(second.claimedAt);
+    expect(second.claimedAt).not.toBe(PAST);
   });
 
   it("the completion takes only a row still pending", async () => {
     await stageDue("sq_paid");
-    const [due] = await getDueSquareLinkEnds();
-    await claimSquareLinkEnd(due!);
+    await claimDueLink();
 
     // The task already claimed this row, so the completion leaves it: the
     // task's own delete refusal will name the paid order.
@@ -173,7 +151,7 @@ describeWithEnv("square link ends", { db: true }, () => {
   });
 
   it("a row whose window has not closed is not due", async () => {
-    await stageSquareLinkEnd("sq_future", "link_future", WINDOW_END);
+    await seedSquareLink("sq_future", "link_future", WINDOW_END);
     const futureIndex = await hmacHash("sq_future");
 
     const due: DueSquareLinkEnd[] = await getDueSquareLinkEnds();

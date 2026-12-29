@@ -1,5 +1,4 @@
 import { bookingEventGroup } from "#accounting/mappers.ts";
-import { requirePublicStatusId } from "#db/attendee-statuses.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { queryOnePrimary } from "#db/client.ts";
 import {
@@ -11,6 +10,9 @@ import {
   releaseReservation,
 } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
+import { requirePublicStatusId } from "#features/statuses/db.ts";
+import { withSubscriptionPlan } from "#features/subscriptions/booking-plan.ts";
+import { endFailedCheckoutSubscription } from "#features/subscriptions/cancellation.ts";
 import {
   type PlaceholderRefund,
   placeholderRefund,
@@ -20,34 +22,32 @@ import {
   taggedPaymentReference,
 } from "#payment/provider-reference.ts";
 import type { MalformedRejection } from "#payment/validated-session.ts";
-import { attendeeBaseFields } from "#routes/api/payment-processing/create.ts";
-import { extractIntent } from "#routes/api/payment-processing/metadata.ts";
+import type { BookingIntent } from "#shared/booking-intent.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { attendeeBaseFields } from "./create.ts";
+import { extractIntent } from "./metadata.ts";
 import {
   type HeldRefundTarget,
   loadRefundResume,
   requireRefundClaim,
   storedPlaceholderOutcome,
-} from "#routes/api/payment-processing/placeholder-resume.ts";
+} from "./placeholder-resume.ts";
 import {
   NOTHING_TO_REFUND,
   ownedRejection,
   type RejectionHandler,
   type RejectionOutcome,
   refundRejectedCharge,
-} from "#routes/api/payment-processing/refunds.ts";
+} from "./refunds.ts";
 import {
   completeRejectedMoney,
   readRejectedAuthority,
-} from "#routes/api/payment-processing/rejected-money.ts";
-import { withRejectedSession } from "#routes/api/payment-processing/rejected-session.ts";
+} from "./rejected-money.ts";
+import { withRejectedSession } from "./rejected-session.ts";
 import {
   datelessGhostBookings,
   storeClaimedPlaceholder,
-} from "#routes/api/payment-processing/store-refund.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
-import { requireValue } from "#shared/required-value.ts";
-import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";
-import { endFailedCheckoutSubscription } from "#shared/subscriptions/cancellation.ts";
+} from "./store-refund.ts";
 
 type RefundTarget = HeldRefundTarget & {
   reference: TaggedPaymentReference;

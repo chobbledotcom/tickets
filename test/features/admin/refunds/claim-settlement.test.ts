@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { REFUND_SETTLEMENT_SUBREQUEST_RESERVE } from "#routes/admin/refunds/budget.ts";
-import { underAttendeeClaim } from "#routes/admin/refunds/claim.ts";
+import { REFUND_SETTLEMENT_SUBREQUEST_RESERVE } from "#features/refunds/budget.ts";
+import { underAttendeeClaim } from "#features/refunds/claim.ts";
 import {
   BUNNY_SUBREQUEST_LIMIT,
   countSubrequest,

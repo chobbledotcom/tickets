@@ -10,12 +10,13 @@ import {
   readPart,
 } from "#db/fill-together.ts";
 import { groupChoicesPart } from "#db/groups.ts";
-import { activeHolidaysPart } from "#db/holidays.ts";
-import { listingLinkRows } from "#db/listings/catalog.ts";
-import { newsLinkRows } from "#db/news-posts.ts";
-import { pageLinkRows } from "#db/site-pages.ts";
+import { listingLinkPart } from "#db/listings/catalog.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { stockItemLinkRows } from "#db/stock/items.ts";
 import { stockLocationLinkPart } from "#db/stock/locations.ts";
+import { activeHolidaysPart } from "#features/holidays/db.ts";
+import { newsLinkRows } from "#features/news/db.ts";
+import { pageLinkRows } from "#features/site-pages/db.ts";
 import { mapNotNullish } from "#fp";
 import { itemLinkKindRefusal } from "#shared/images/library.ts";
 import { sortListings } from "#shared/sort-listings.ts";
@@ -57,7 +58,7 @@ const optionParts: Record<ItemLinkType, () => PagePart<ItemLinkOption[]>> = {
   ),
   listing: () =>
     combinePageParts(
-      { holidays: activeHolidaysPart(), listings: pageRows(listingLinkRows) },
+      { holidays: activeHolidaysPart(), listings: listingLinkPart() },
       ({ holidays, listings }) =>
         sortListings(listings, holidays).map(({ active, id, name }) => ({
           active,
@@ -93,8 +94,9 @@ export const itemLinkOptionsPart = (
   adminLevel: AdminLevel,
   kinds: readonly ItemLinkType[] = ItemLinkTypeSchema.options,
 ): PagePart<ItemLinkOption[]> => {
+  const features = settingsRead.features;
   const parts = mapNotNullish((kind: ItemLinkType) =>
-    itemLinkKindRefusal(adminLevel, kind) === null
+    itemLinkKindRefusal(adminLevel, features, kind) === null
       ? ([kind, optionParts[kind]()] as const)
       : null,
   )(kinds);

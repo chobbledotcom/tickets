@@ -4,9 +4,10 @@
 import * as v from "valibot";
 import type { FormParams } from "#shared/form-data.ts";
 import { okResult, type Result } from "#shared/result.ts";
-import type { KitItemSummary } from "#shared/stock/accessories.ts";
-import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
-import { STOCK_POOL_LISTING_FAILURE_STATUS } from "#shared/stock/pools.ts";
+import { parseSignedInt } from "#shared/validation/number.ts";
+import type { KitItemSummary } from "./accessories.ts";
+import { STOCK_ITEM_MACHINE } from "./machines.ts";
+import { STOCK_POOL_LISTING_FAILURE_STATUS } from "./pools.ts";
 import {
   AttachLinkQuantitySchema,
   PositiveWholeNumber,
@@ -14,8 +15,7 @@ import {
   quantityExceedsUnit,
   readOptionalQuantityField,
   StockLinkQuantitySchema,
-} from "#shared/stock/primitives.ts";
-import { parseSignedInt } from "#shared/validation/number.ts";
+} from "./primitives.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** The HTTP status of each reason that a listing link command writes nothing. */

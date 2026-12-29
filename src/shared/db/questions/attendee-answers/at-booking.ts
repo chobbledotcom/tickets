@@ -23,21 +23,12 @@ import {
   type QuestionAnswerLevel,
   TICKET_ANSWER_LEVELS,
 } from "#db/question-types.ts";
-import {
-  type OwnerKeyReader,
-  openOwnerAnswerRowsWith,
-  type ownerAnswerText,
-  readOwnerAnswers,
-} from "#db/questions/attendee-answers/owner-text.ts";
-import {
-  type AttendeeAnswerSet,
-  bindPreparedSaveToAttendee,
-  bookedAnswerSaveStatements,
-  type PreparedAnswerSave,
-  prepareAttendeeAnswerSave,
-  saveAttendeeAnswersTx,
-} from "#db/questions/attendee-answers/save.ts";
 import { lineSlotOfRow } from "#db/questions/line-answers.ts";
+import {
+  hasIdsToRead,
+  type IdFilter,
+  idFilterSql,
+} from "#db/select/expression.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -50,6 +41,19 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { idSet } from "#shared/fp-records.ts";
+import {
+  type OwnerKeyReader,
+  openOwnerAnswerRowsWith,
+  type ownerAnswerText,
+} from "./owner-text.ts";
+import {
+  type AttendeeAnswerSet,
+  bindPreparedSaveToAttendee,
+  bookedAnswerSaveStatements,
+  type PreparedAnswerSave,
+  prepareAttendeeAnswerSave,
+  saveAttendeeAnswersTx,
+} from "./save.ts";
 
 /** Save the booking's questions and the answers on its lines. `attendee` is
  * a known attendee id or the token subquery of the booking batch. */
@@ -216,17 +220,17 @@ export const moveRemovedLineAnswerHistory = (
  * to both answers. Pre-snapshot bookings are backfilled by migration, so every
  * booking reads through this single comparison. */
 const comparedAnswers = (
-  attendeeIds: readonly number[],
+  attendeeIds: IdFilter,
   columns: SqlStatement,
   where: SqlStatement,
 ): SqlStatement =>
   sql`WITH pair AS (
       SELECT booked.attendee_id, booked.question_id FROM answers_at_booking AS booked
-      WHERE booked.attendee_id IN (${sqlList(attendeeIds)})
+      WHERE booked.attendee_id IN (${idFilterSql(attendeeIds)})
         AND booked.booking_row_id IS NULL
       UNION
       SELECT given.attendee_id, given.question_id FROM attendee_answers AS given
-      WHERE given.attendee_id IN (${sqlList(attendeeIds)})
+      WHERE given.attendee_id IN (${idFilterSql(attendeeIds)})
         AND given.booking_row_id IS NULL
     )
     SELECT ${columns}
@@ -252,9 +256,9 @@ const CHANGED = sql`(question.id IS NOT NULL AND (
 /** The attendees with at least one booking or listing answer changed since
  * booking. A listing answer counts on a booked row only: a removed row keeps
  * its original answer, which is no change. */
-export const changedAnswersPart = (attendeeIds: number[]) =>
+export const changedAnswersPart = (attendeeIds: IdFilter) =>
   projectPageRows(
-    attendeeIds.length
+    hasIdsToRead(attendeeIds)
       ? typedSql<RowsStatement<{ id: number }>>(
           sql`${comparedAnswers(
             attendeeIds,
@@ -273,7 +277,7 @@ export const changedAnswersPart = (attendeeIds: number[]) =>
             AND given.question_id = booked.question_id
             AND given.unit_index = booked.unit_index
           LEFT JOIN strings AS givenString ON givenString.id = given.string_id
-          WHERE booked.attendee_id IN (${sqlList(attendeeIds)})
+          WHERE booked.attendee_id IN (${idFilterSql(attendeeIds)})
             AND booked.free_text_index IS NOT givenString.text_index`,
         )
       : null,
@@ -395,7 +399,7 @@ export type ComparedLineRow = ComparedTextRow &
 
 const COMPARED_LINE_TEXTS = pickedColumns(COMPARED_TEXT_COLUMNS);
 
-export type LineAnswerScope = "all" | "booked" | "hidden";
+type LineAnswerScope = "all" | "hidden";
 
 const HAS_TEXT = sql`(booked.free_text IS NOT NULL OR given.string_id IS NOT NULL)`;
 
@@ -403,7 +407,6 @@ const HAS_TEXT = sql`(booked.free_text IS NOT NULL OR given.string_id IS NOT NUL
  * before the ticket stopped being booked. */
 const LINE_SCOPE: Record<LineAnswerScope, SqlStatement> = {
   all: HAS_TEXT,
-  booked: sql`(line.id IS NULL OR pair.unit_index < line.quantity) AND ${HAS_TEXT}`,
   hidden: sql`pair.unit_index >= line.quantity AND ${HAS_TEXT}`,
 };
 
@@ -462,7 +465,7 @@ const toBookedLineAnswer = async (
   unit: row.unit_index,
 });
 
-/** Keep the answer text sealed until the tab passes its access check. */
+/** Keep the answer text sealed until the page passes its access check. */
 export const sealedLineAnswersPart = (
   attendeeId: number,
   scope: LineAnswerScope,
@@ -470,15 +473,3 @@ export const sealedLineAnswersPart = (
 
 export const openBookedLineAnswers =
   openOwnerAnswerRowsWith(toBookedLineAnswer);
-
-/** Line or ticket answers for the attendee detail page. */
-export const getBookedLineAnswers = (
-  attendeeId: number,
-  privateKey: OwnerKeyReader,
-  scope: LineAnswerScope,
-): Promise<BookedLineAnswer[]> =>
-  readOwnerAnswers(
-    comparedLineAnswersStatement(attendeeId, scope),
-    privateKey,
-    toBookedLineAnswer,
-  );

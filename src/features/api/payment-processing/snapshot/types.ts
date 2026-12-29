@@ -1,6 +1,7 @@
 // effects: pure
+
+import type { ModifierCalc } from "#features/modifiers/price.ts";
 import type { ModifierSpec } from "#shared/payments.ts";
-import type { ModifierCalc } from "#shared/price-modifier.ts";
 import type { RegistrationPackageFacts } from "#shared/registration-package-facts.ts";
 import type { BookingLedgerDisposition } from "#shared/session-ledger.ts";
 import type { GroupListing, ListingWithCount } from "#types";

@@ -1,0 +1,288 @@
+import { assert, assertStringIncludes } from "@std/assert";
+import { beforeAll, describe, it } from "@std/testing/bdd";
+import {
+  MaintenancePanel,
+  SecretsPanel,
+} from "#features/built-sites/panels.tsx";
+import { signCsrfToken } from "#shared/csrf.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { setupTestEncryptionKey } from "#test-utils/env.ts";
+import { testBuiltSite } from "#test-utils/factories.ts";
+import { TEST_SCHEDULED_KEY } from "#test-utils/scheduled.ts";
+
+describe("built site maintenance panel", () => {
+  beforeAll(async () => {
+    setupTestEncryptionKey();
+    await signCsrfToken();
+  });
+
+  it("offers provisioning when the site has no scheduled key", () => {
+    const html = String(
+      MaintenancePanel({
+        monitor: { kind: "unconfigured" },
+        site: testBuiltSite({ id: 42, scheduledTaskKey: null }),
+      }),
+    );
+
+    expectIncludesAll(html, [
+      "/admin/built-sites/42/provision-scheduler",
+      "Set up scheduled maintenance",
+      "on the builder",
+      '<div class="prose">',
+    ]);
+    assert(!html.includes("stage-scheduler"));
+    assert(!html.includes("Site key"));
+  });
+
+  it("shows the site key with a resend action", () => {
+    const html = String(
+      MaintenancePanel({
+        monitor: { kind: "missing" },
+        site: testBuiltSite({
+          id: 42,
+          scheduledTaskKey: TEST_SCHEDULED_KEY,
+        }),
+      }),
+    );
+
+    expectIncludesAll(html, [
+      `<code>${TEST_SCHEDULED_KEY}</code>`,
+      `<strong>Site key</strong> <code>${TEST_SCHEDULED_KEY}</code>`,
+      "/admin/built-sites/42/provision-scheduler",
+      "Send key to site again",
+    ]);
+    assert(!html.includes("stage-scheduler"));
+    assert(!html.includes("promote-scheduler"));
+    expectIncludesAll(html, [
+      "No Uptime Kuma monitor exists for this site",
+      "/admin/built-sites/42/add-uptime-monitor",
+    ]);
+  });
+
+  it("shows monitor details without exposing its request headers", () => {
+    const html = String(
+      MaintenancePanel({
+        monitor: {
+          kind: "found",
+          monitor: {
+            active: true,
+            group: "Chobble Tickets",
+            id: 17,
+            intervalSeconds: 900,
+            method: "POST",
+            name: "A child",
+            url: "https://child.example.test/scheduled",
+          },
+        },
+        site: testBuiltSite({ scheduledTaskKey: TEST_SCHEDULED_KEY }),
+      }),
+    );
+
+    expectIncludesAll(html, [
+      "A child",
+      "Chobble Tickets",
+      "Every 15 minutes",
+      "POST",
+      "Active",
+    ]);
+    assert(!html.includes("Authorization"));
+    assert(!html.includes("add-uptime-monitor"));
+  });
+
+  it("shows Kuma connection errors", () => {
+    const html = String(
+      MaintenancePanel({
+        monitor: { error: "connection refused", kind: "error" },
+        site: testBuiltSite({ scheduledTaskKey: TEST_SCHEDULED_KEY }),
+      }),
+    );
+
+    expectIncludesAll(html, [
+      "Uptime Kuma could not be checked",
+      "connection refused",
+    ]);
+    assert(!html.includes("add-uptime-monitor"));
+  });
+
+  it("asks for the site key before offering a missing monitor", () => {
+    const html = String(
+      MaintenancePanel({
+        monitor: { kind: "missing" },
+        site: testBuiltSite({ scheduledTaskKey: null }),
+      }),
+    );
+
+    assertStringIncludes(
+      html,
+      "Set up scheduled maintenance before you add the monitor",
+    );
+    assert(!html.includes("add-uptime-monitor"));
+  });
+
+  it("shows paused monitors with a seconds interval", () => {
+    const html = String(
+      MaintenancePanel({
+        monitor: {
+          kind: "found",
+          monitor: {
+            active: false,
+            group: "Chobble Tickets",
+            id: 18,
+            intervalSeconds: 45,
+            method: "POST",
+            name: "Paused child",
+            url: "https://paused.example.test/scheduled",
+          },
+        },
+        site: testBuiltSite({ scheduledTaskKey: TEST_SCHEDULED_KEY }),
+      }),
+    );
+
+    expectIncludesAll(html, ["Paused", "Every 45 seconds"]);
+  });
+});
+
+describe("secrets panel", () => {
+  const site = testBuiltSite({ id: 9, name: "Sec" });
+
+  it("lists missing, infrastructure, and present secrets", () => {
+    const html = String(
+      SecretsPanel({
+        site,
+        view: {
+          expected: ["DB_URL", "NTFY_URL", "STORAGE_ZONE_KEY"],
+          missing: ["NTFY_URL", "STORAGE_ZONE_KEY"],
+          ok: true,
+          pairConflicts: [],
+          present: ["DB_URL", "DB_ENCRYPTION_KEY"],
+        },
+      }),
+    );
+    expectIncludesAll(html, [
+      "/admin/built-sites/9/add-secrets",
+      "<code>NTFY_URL</code>",
+      "<code>STORAGE_ZONE_KEY</code>",
+      "Set 2 missing secret(s)",
+      "host-level infrastructure credentials",
+      "Secrets currently on this site",
+      "<code>DB_ENCRYPTION_KEY</code>",
+      '<div class="prose">',
+    ]);
+  });
+
+  it("omits empty present and infrastructure sections", () => {
+    const html = String(
+      SecretsPanel({
+        site,
+        view: {
+          expected: ["NTFY_URL"],
+          missing: ["NTFY_URL"],
+          ok: true,
+          pairConflicts: [],
+          present: [],
+        },
+      }),
+    );
+    assert(!html.includes("Secrets currently on this site"));
+    assert(!html.includes("host-level infrastructure credentials"));
+  });
+
+  it("confirms when every expected secret is present", () => {
+    const html = String(
+      SecretsPanel({
+        site,
+        view: {
+          expected: ["DB_URL", "NTFY_URL"],
+          missing: [],
+          ok: true,
+          pairConflicts: [],
+          present: ["DB_URL", "NTFY_URL"],
+        },
+      }),
+    );
+    assertStringIncludes(
+      html,
+      '<output class="success">All expected secrets are present',
+    );
+    assert(!html.includes("add-secrets"));
+  });
+
+  it("shows provider errors", () => {
+    const html = String(
+      SecretsPanel({
+        site,
+        view: { error: "provider failed", ok: false },
+      }),
+    );
+    expectIncludesAll(html, ["provider failed", '<div class="prose">']);
+    assert(!html.includes("add-secrets"));
+  });
+
+  it("shows when secret status is unavailable", () => {
+    assertStringIncludes(
+      String(SecretsPanel({ site })),
+      '<p class="prose">Secrets status is unavailable',
+    );
+  });
+
+  it("asks the operator before completing a half-held pair", () => {
+    const html = String(
+      SecretsPanel({
+        site,
+        view: {
+          expected: ["BOTPOISON_PUBLIC_KEY", "BOTPOISON_SECRET_KEY"],
+          missing: ["BOTPOISON_SECRET_KEY"],
+          ok: true,
+          pairConflicts: ["BOTPOISON_SECRET_KEY"],
+          present: ["BOTPOISON_PUBLIC_KEY"],
+        },
+      }),
+    );
+    expectIncludesAll(html, [
+      "Pair warning",
+      "rejects every contact form submission",
+      'name="confirmPairSecrets"',
+      "required",
+    ]);
+  });
+
+  it("separates multiple missing infrastructure secrets", () => {
+    const html = String(
+      SecretsPanel({
+        site,
+        view: {
+          expected: ["STORAGE_ZONE_NAME", "STORAGE_ZONE_KEY"],
+          missing: ["STORAGE_ZONE_NAME", "STORAGE_ZONE_KEY"],
+          ok: true,
+          pairConflicts: [],
+          present: [],
+        },
+      }),
+    );
+
+    expectIncludesAll(html, [
+      "Heads up:</strong> some of these",
+      "STORAGE_ZONE_NAME, STORAGE_ZONE_KEY",
+    ]);
+  });
+
+  it("shows a single present secret", () => {
+    const html = String(
+      SecretsPanel({
+        site,
+        view: {
+          expected: ["DB_URL"],
+          missing: [],
+          ok: true,
+          pairConflicts: [],
+          present: ["DB_URL"],
+        },
+      }),
+    );
+
+    expectIncludesAll(html, [
+      "Secrets currently on this site",
+      "<code>DB_URL</code>",
+    ]);
+  });
+});

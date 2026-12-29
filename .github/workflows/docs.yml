@@ -12,11 +12,11 @@ permissions:
 
 defaults:
   run:
-    shell: devenv --profile ci shell bash -- -e {0}
+    shell: bash
 
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -27,11 +27,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up devenv
-        uses: $/.github/actions/setup-devenv
-        with:
-          install_dependencies: "true"
-          profile: ci
+      - name: Set up Deno
+        uses: $/.github/actions/setup-deno
 
       - name: Generate docs
         run: >-
@@ -76,7 +73,7 @@ jobs:
             <h1>Chobble Tickets Documentation</h1>
             <ul>
               <li><a href="doc.ts/index.html">API reference</a> — every source module.</li>
-              <li><a href="models/index.html">Model walkthroughs</a> — each TLA model in everyday words.</li>
+              <li><a href="models/index.html">Model walkthroughs</a> — each safety model in everyday words.</li>
             </ul>
           </body>
           </html>

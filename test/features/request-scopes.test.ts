@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   requestScopedHandler,
   runWithRequestScopes,
-} from "#routes/request-scopes.ts";
+} from "#features/request-scopes.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { getLocale, getRequestClientIp } from "#shared/request-context.ts";
 import {

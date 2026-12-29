@@ -2,11 +2,6 @@ import { toBase64 } from "#crypto/utils.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { compact } from "#fp";
 import {
-  type FreeTextAnswers,
-  loadOrderAnswerLines,
-} from "#shared/email/answers.ts";
-import { appendEmailHtml } from "#shared/email/footer.ts";
-import {
   deliverRegistrationEmail,
   type EmailAttachment,
   type EmailConfig,
@@ -37,6 +32,8 @@ import {
 } from "#shared/svg-ticket.ts";
 import { buildCheckinUrl, buildTicketUrl } from "#shared/ticket-url.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
+import { type FreeTextAnswers, loadOrderAnswerLines } from "./answers.ts";
+import { appendEmailHtml } from "./footer.ts";
 
 interface RegistrationEmailDelivery {
   attendeeEmail: ValidEmail | null;

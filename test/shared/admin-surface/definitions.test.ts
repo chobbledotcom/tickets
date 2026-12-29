@@ -207,6 +207,22 @@ describe("a table that declares one route twice", () => {
 });
 
 describe("a table that declares one path twice", () => {
+  it("rejects a second audience even when the parameter names differ", () => {
+    expect(() =>
+      foldAdminAreas({
+        holidays: {
+          audience: ["owner"],
+          view: { report: "/admin/holidays/:id" },
+        },
+        ledger: {
+          audience: ["manager"],
+          view: { summary: "/admin/holidays/:holidayId" },
+        },
+      }),
+    ).toThrow(
+      'Admin path "/admin/holidays/:holidayId" is declared by both "report" and "summary"',
+    );
+  });
   it("refuses to fold, naming both routes", () => {
     // Two ids at one path would give the page two audiences, and the gate a
     // handler looks up by its own path would take whichever won the race.

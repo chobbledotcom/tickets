@@ -196,14 +196,14 @@ describeWithEnv("Apple Wallet web service (/v1)", { db: true }, () => {
       // every booking, not just the first.
       await configureAppleWallet();
       const group = await createHiddenPackageGroup("Bundle2");
+      const standalone = await createTestListing({
+        maxAttendees: 10,
+        name: "Plain Ticket",
+      });
       const member = await createTestListing({
         groupId: group.id,
         maxAttendees: 10,
         name: "Hidden Member 2",
-      });
-      const standalone = await createTestListing({
-        maxAttendees: 10,
-        name: "Plain Ticket",
       });
       const result = await attendeesApi.createAttendeeAtomic({
         bookings: [

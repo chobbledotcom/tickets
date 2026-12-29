@@ -7,6 +7,7 @@ import {
   PLAINTEXT_KEYS,
   STRING_ACCESSORS,
   STRING_SETTING_DEFINITIONS,
+  settingsOfKind,
 } from "#shared/settings/registry.ts";
 
 type ExpectedSettingFlag = "emailBody" | "readOnly";
@@ -118,10 +119,7 @@ const EXPECTED_SETTING_ROWS = [
   ["TERMS_AND_CONDITIONS", "plaintext", "terms"],
   ["BULK_EMAIL_DRAFT", "plaintext", "bulkEmailDraft"],
   ["EMAIL_PROVIDER", "plaintext", null],
-  ["ADDRESS_LOOKUP_PROVIDER", "plaintext", null],
   ["ADDRESS_LOOKUP_API_KEY", "encrypted", null],
-  ["ENABLED_FEATURES", "plaintext", null],
-  ["TAX", "plaintext", null],
   ["CUSTOM_CSS", "plaintext", "customCss"],
   ["CUSTOM_DOMAIN", "plaintext", "customDomain"],
   [
@@ -139,7 +137,6 @@ const EXPECTED_SETTING_ROWS = [
   ["STRIPE_WEBHOOK_ENDPOINT_ID", "plaintext", null],
   ["SUMUP_MERCHANT_CODE", "plaintext", null],
   ["LAST_ACTIVE_PAYMENT_PROVIDER", "plaintext", null],
-  ["SUPERUSER_CHOICE", "plaintext", null],
   [
     "SUPPORT_FORM_LAST_SUBMITTED",
     "plaintext",
@@ -188,7 +185,6 @@ const EXPECTED_SETTING_ROWS = [
   ["SMS_GATEWAY_USERNAME", "encrypted", "smsGatewayUsername"],
   ["SMS_GATEWAY_PASSWORD", "encrypted", "smsGatewayPassword"],
   ["SMS_GATEWAY_WEBHOOK_SECRET", "encrypted", "smsGatewayWebhookSecret"],
-  ["LISTING_DEFAULTS", "encrypted", null],
 ] satisfies readonly ExpectedSettingRow[];
 
 const sorted = (values: readonly string[]): string[] => [...values].sort();
@@ -275,12 +271,25 @@ describe("settings registry", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
+  it("declares the JSON-backed settings with their storage modes", () => {
+    expect(
+      settingsOfKind("json").map(({ key, storage }) => [key, storage]),
+    ).toEqual([
+      [CONFIG_KEYS.ENABLED_FEATURES, "plaintext"],
+      [CONFIG_KEYS.TAX, "plaintext"],
+      [CONFIG_KEYS.LISTING_DEFAULTS, "encrypted"],
+    ]);
+  });
+
   it("uses plaintext and encrypted buckets as a full partition", () => {
-    const allKeys = STRING_SETTING_DEFINITIONS.map(
+    const allKeys = settingsOfKind("string", "json").map(
       (definition) => definition.key,
     );
-    const storageKeys = [...PLAINTEXT_KEYS, ...ENCRYPTED_KEYS];
-    const encrypted = new Set(ENCRYPTED_KEYS);
+    const storageKeys: readonly string[] = [
+      ...PLAINTEXT_KEYS,
+      ...ENCRYPTED_KEYS,
+    ];
+    const encrypted = new Set<string>(ENCRYPTED_KEYS);
 
     expect(sorted(storageKeys)).toEqual(sorted(allKeys));
     expect(PLAINTEXT_KEYS.filter((key) => encrypted.has(key))).toEqual([]);

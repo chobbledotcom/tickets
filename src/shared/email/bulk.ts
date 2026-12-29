@@ -1,7 +1,6 @@
 import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
 import { chunk, mapSequential, partition, range, sumOf } from "#fp";
-import { withPromotionFooter } from "#shared/email/footer.ts";
 import {
   bearerAuth,
   type EmailConfig,
@@ -14,6 +13,7 @@ import { ErrorCode, logError } from "#shared/logger.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { itemAt } from "#shared/required-value.ts";
 import { emailHost, type ValidEmail } from "#shared/validation/email.ts";
+import { withPromotionFooter } from "./footer.ts";
 
 export const BULK_UNSUBSCRIBE_PLACEHOLDER = "%%bulk_unsubscribe_url%%";
 

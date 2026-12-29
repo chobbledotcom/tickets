@@ -7,7 +7,7 @@
 import type {
   CreateAttributeBody,
   UpdateAttributeBody,
-} from "#routes/admin/api-attributes.ts";
+} from "#features/attributes/api-routes.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { WriteAccess } from "#shared/rest/field-specs.ts";
 import {

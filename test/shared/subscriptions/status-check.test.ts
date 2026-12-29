@@ -6,10 +6,10 @@ import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { SUBSCRIPTION_CHECK_BATCH } from "#features/subscriptions/limits.ts";
+import { runSubscriptionCheck } from "#features/subscriptions/status-check.ts";
 import type { MaintenanceTaskContext } from "#shared/maintenance/definition.ts";
 import { stripeApi } from "#shared/stripe.ts";
-import { SUBSCRIPTION_CHECK_BATCH } from "#shared/subscriptions/limits.ts";
-import { runSubscriptionCheck } from "#shared/subscriptions/status-check.ts";
 import {
   createMergePair,
   runMerge,

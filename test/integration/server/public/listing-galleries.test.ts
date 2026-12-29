@@ -78,7 +78,14 @@ describeWithEnv(
       await twoPictures("group", group.id);
 
       const html = await assertPublicHtml(`/ticket/${group.slug}`);
-      expectIncludesAll(html, ['class="news-gallery"', "gallery-one.webp"]);
+      expectIncludesAll(html, [
+        'class="news-gallery"',
+        "gallery-two.webp",
+        'property="og:image:alt" content="First alt"',
+      ]);
+      expect(html).toMatch(
+        /property="og:image" content="[^"]+\/image\/gallery-one\.webp"/,
+      );
     });
   },
 );

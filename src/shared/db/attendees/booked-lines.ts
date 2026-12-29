@@ -1,6 +1,6 @@
 import type { TicketPair } from "#booking/ticket-moves.ts";
-import { peopleWithLinesOn } from "#db/attendees/queries.ts";
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
+import { peopleWithLinesOn } from "./queries.ts";
 
 /** Use inside IN so that several lines for one person match only once. */
 export const attendeeIdsOnListing = (listingId: number) =>

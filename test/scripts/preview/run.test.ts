@@ -297,7 +297,7 @@ describe("runPreview", () => {
 
       expect(await runPreview(io)).toBe(1);
       expect(err).toEqual([
-        "The site gave no answer after 18 tries (status 503).",
+        "GET /setup/ failed. The site answered 503. The check stopped after 18 attempts.",
       ]);
     });
   });

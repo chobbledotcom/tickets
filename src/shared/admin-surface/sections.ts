@@ -11,22 +11,31 @@
 import { map } from "#fp";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import {
-  type AdminSurfaceContext,
-  featureVisible,
-} from "#shared/admin-surface/definitions.ts";
-import type {
-  AdminDestinationId,
-  AdminRecordDestinationId,
-} from "#shared/admin-surface/ids.ts";
+  SETTINGS_PAGES,
+  type SettingsPageKey,
+  settingsDestinationId,
+} from "#shared/settings/pages.ts";
 import type { AdminLevel } from "#types";
+import { type AdminSurfaceContext, featureVisible } from "./definitions.ts";
+import type { AdminDestinationId, AdminRecordDestinationId } from "./ids.ts";
 
 export type AdminNavEntry = {
   readonly children: readonly AdminNavEntry[];
   readonly id: AdminDestinationId;
   readonly labelKey: string;
-  readonly summaryKey?: string;
   readonly visible?: (ctx: AdminSurfaceContext) => boolean;
 };
+
+/** A settings page link, with the summary that `/admin/settings` and the guide
+ *  show, and the feature or host service that turns its page on. */
+export type SettingsNavEntry = AdminNavEntry & {
+  readonly availableWhen?: AdminFeatureKey | "host";
+  readonly summaryKey: string;
+};
+
+type SettingsLinkOptions = Partial<
+  Pick<SettingsNavEntry, "availableWhen" | "children" | "visible">
+>;
 
 export interface AdminSectionDef extends AdminNavEntry {
   /** The page for one of this section's records, where a link from the list
@@ -42,9 +51,7 @@ export interface AdminSectionDef extends AdminNavEntry {
 const navLink = (
   id: AdminDestinationId,
   labelKey: string,
-  options: Partial<
-    Pick<AdminNavEntry, "children" | "summaryKey" | "visible">
-  > = {},
+  options: Partial<Pick<AdminNavEntry, "children" | "visible">> = {},
 ): AdminNavEntry => ({ children: [], id, labelKey, ...options });
 
 const navLinks = map(([id, labelKey]: readonly [AdminDestinationId, string]) =>
@@ -64,8 +71,28 @@ const settingsLink = (
   id: AdminDestinationId,
   labelKey: string,
   summaryKey: string,
-  options: Partial<Pick<AdminNavEntry, "children" | "visible">> = {},
-): AdminNavEntry => navLink(id, labelKey, { ...options, summaryKey });
+  options: SettingsLinkOptions = {},
+): SettingsNavEntry => {
+  const { availableWhen, ...navOptions } = options;
+  return {
+    ...navLink(id, labelKey, navOptions),
+    ...(availableWhen === undefined ? {} : { availableWhen }),
+    summaryKey,
+  };
+};
+
+const settingsPageLink = (
+  key: SettingsPageKey,
+  options: SettingsLinkOptions = {},
+): SettingsNavEntry => {
+  const { labelKey, summaryKey } = SETTINGS_PAGES[key];
+  return settingsLink(
+    settingsDestinationId(key),
+    labelKey,
+    summaryKey,
+    options,
+  );
+};
 
 const settingsFeatureLink = (
   id: AdminDestinationId,
@@ -73,9 +100,10 @@ const settingsFeatureLink = (
   summaryKey: string,
   feature: AdminFeatureKey,
   add?: AdminDestinationId,
-): AdminNavEntry =>
+): SettingsNavEntry =>
   settingsLink(id, labelKey, summaryKey, {
     ...(add === undefined ? {} : { children: [addLink(add)] }),
+    availableWhen: feature,
     visible: featureVisible(feature),
   });
 
@@ -102,6 +130,68 @@ export const SETTINGS_FOOTER_LINKS: readonly AdminNavEntry[] = [
   navLink("debug", "nav.sub.debug"),
   navLink("schemaAtlas", "nav.sub.schema"),
 ];
+
+/** Flat alphabetical list of settings pages, with Advanced pinned at the end.
+ *  The sidebar, `/admin/settings`, and the guide overview all read this list. */
+/* jscpd:ignore-start -- declarative settings navigation list */
+export const SETTINGS_NAV_ENTRIES: readonly SettingsNavEntry[] = [
+  settingsPageLink("account"),
+  settingsPageLink("appearance"),
+  settingsFeatureLink(
+    "attributes",
+    "nav.sub.attributes",
+    "settings.summary.attributes",
+    "attributes",
+    "attributeNew",
+  ),
+  settingsLink("backup", "nav.sub.backups", "settings.summary.backups"),
+  settingsPageLink("domains", {
+    availableWhen: "host",
+    visible: (ctx) => ctx.domains,
+  }),
+  settingsPageLink("emails"),
+  settingsPageLink("embeds"),
+  settingsFeatureLink(
+    "externalSources",
+    "nav.sub.external_sources",
+    "settings.summary.external_sources",
+    "externalSources",
+  ),
+  settingsPageLink("features"),
+  settingsLink("holidays", "nav.sub.holidays", "settings.summary.holidays"),
+  settingsLink(
+    "listingDefaults",
+    "nav.sub.listing_defaults",
+    "settings.summary.listing_defaults",
+  ),
+  settingsFeatureLink(
+    "logistics",
+    "terms.logistics",
+    "settings.summary.logistics",
+    "logistics",
+  ),
+  settingsPageLink("payment"),
+  settingsLink("privacy", "nav.sub.privacy", "settings.summary.privacy"),
+  settingsPageLink("promoteChobbleTickets"),
+  settingsFeatureLink(
+    "questions",
+    "nav.sub.questions",
+    "settings.summary.questions",
+    "questions",
+    "questionNew",
+  ),
+  settingsLink("redirects", "nav.sub.redirects", "settings.summary.redirects", {
+    children: [addLink("redirectNew")],
+  }),
+  settingsLink("statuses", "nav.sub.statuses", "settings.summary.statuses"),
+  settingsPageLink("terms"),
+  settingsPageLink("warehouse", {
+    availableWhen: "warehouse",
+    visible: featureVisible("warehouse"),
+  }),
+  settingsPageLink("advanced"),
+];
+/* jscpd:ignore-end */
 
 export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
   section("home", "nav.public.home"),
@@ -178,99 +268,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     detail: "builtSite",
     visible: (ctx) => ctx.builder,
   }),
-  // Flat alphabetical list of settings pages, with Advanced pinned at the end.
-  /* jscpd:ignore-start -- declarative settings navigation list */
-  section("settings", "nav.settings", [
-    settingsLink(
-      "settingsAccount",
-      "nav.sub.account",
-      "settings.summary.account",
-    ),
-    settingsLink(
-      "settingsAppearance",
-      "nav.sub.appearance",
-      "settings.summary.appearance",
-    ),
-    settingsFeatureLink(
-      "attributes",
-      "nav.sub.attributes",
-      "settings.summary.attributes",
-      "attributes",
-      "attributeNew",
-    ),
-    settingsLink("backup", "nav.sub.backups", "settings.summary.backups"),
-    settingsLink(
-      "settingsDomains",
-      "nav.sub.domains",
-      "settings.summary.domains",
-      { visible: (ctx) => ctx.domains },
-    ),
-    settingsLink("settingsEmails", "nav.sub.emails", "settings.summary.emails"),
-    settingsLink("settingsEmbeds", "nav.sub.embeds", "settings.summary.embeds"),
-    settingsFeatureLink(
-      "externalSources",
-      "nav.sub.external_sources",
-      "settings.summary.external_sources",
-      "externalSources",
-    ),
-    settingsLink(
-      "settingsFeatures",
-      "nav.sub.features",
-      "settings.summary.features",
-    ),
-    settingsLink("holidays", "nav.sub.holidays", "settings.summary.holidays"),
-    settingsLink(
-      "listingDefaults",
-      "nav.sub.listing_defaults",
-      "settings.summary.listing_defaults",
-    ),
-    settingsFeatureLink(
-      "logistics",
-      "terms.logistics",
-      "settings.summary.logistics",
-      "logistics",
-    ),
-    settingsLink(
-      "settingsPayment",
-      "nav.sub.payment",
-      "settings.summary.payment",
-    ),
-    settingsLink("privacy", "nav.sub.privacy", "settings.summary.privacy"),
-    settingsLink(
-      "settingsPromoteChobbleTickets",
-      "nav.sub.promote",
-      "settings.summary.promote",
-    ),
-    settingsFeatureLink(
-      "questions",
-      "nav.sub.questions",
-      "settings.summary.questions",
-      "questions",
-      "questionNew",
-    ),
-    settingsLink(
-      "redirects",
-      "nav.sub.redirects",
-      "settings.summary.redirects",
-      {
-        children: [addLink("redirectNew")],
-      },
-    ),
-    settingsLink("statuses", "nav.sub.statuses", "settings.summary.statuses"),
-    settingsLink("settingsTerms", "nav.sub.terms", "settings.summary.terms"),
-    settingsFeatureLink(
-      "settingsWarehouse",
-      "nav.warehouse",
-      "settings.summary.warehouse",
-      "warehouse",
-    ),
-    settingsLink(
-      "settingsAdvanced",
-      "nav.sub.advanced",
-      "settings.summary.advanced",
-    ),
-  ]),
-  /* jscpd:ignore-end */
+  section("settings", "nav.settings", SETTINGS_NAV_ENTRIES),
   section("guide", "nav.guide", [
     navLink("support", "nav.support", { visible: (ctx) => ctx.support }),
   ]),

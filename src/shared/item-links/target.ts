@@ -17,6 +17,7 @@ import {
   type RecordTargets,
 } from "#db/record-target.ts";
 import type { TableWithId } from "#db/select/tables.ts";
+import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import {
   STOCK_TARGET_TABLES,
   StockTargetKindSchema,
@@ -77,14 +78,16 @@ export type ItemLinkOption = {
   type: ItemLinkType;
 };
 
-const isLinkKindIn =
-  (kinds: readonly ItemLinkType[]) =>
-  (type: ItemLinkType): boolean =>
-    kinds.includes(type);
+/** A null entry needs no feature beyond access to the image library. */
+export const itemLinkFeature = {
+  group: null,
+  listing: null,
+  news: "site",
+  page: "site",
+  stock_item: "warehouse",
+  stock_location: "warehouse",
+} as const satisfies Readonly<Record<ItemLinkType, AdminFeatureKey | null>>;
 
-/** The link kinds that are public Site content: news posts and pages. */
-export const isSiteContentItemLinkType = isLinkKindIn(["news", "page"]);
-
-/** The link kinds that belong to the internal warehouse: stock items and
- *  locations. Staff-only and gated by the warehouse feature. */
-export const isWarehouseItemLinkType = guardFor(StockTargetKindSchema);
+export type ItemLinkFeature = NonNullable<
+  (typeof itemLinkFeature)[ItemLinkType]
+>;

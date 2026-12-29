@@ -9,13 +9,13 @@ import * as v from "valibot";
 import {
   ApiQuantitySchema,
   PACKAGE_BOOKING_FIELDS,
-} from "#routes/api/request-schemas.ts";
+} from "#features/api/request-schemas.ts";
+import { GROUP_FIELDS } from "#features/groups/fields.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import {
   mergeListingFields,
   storedListingFields,
 } from "#shared/listing-fields.ts";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { byFieldKey } from "#shared/rest/field-specs.ts";
 import { fieldValueSchema } from "#shared/rest/field-values.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";
@@ -26,7 +26,7 @@ import { DayPricesSchema, MAX_DURATION_DAYS } from "#types";
 
 /**
  * Shape of a public listing as returned by the JSON API (mirrors the production
- * `PublicListing` type from `#routes/api/public-listing.ts`). `strictObject` rejects any
+ * `PublicListing` type from `#features/api/public-listing.ts`). `strictObject` rejects any
  * unexpected key, so a leaked internal field (id, max_attendees, hidden, …)
  * fails the parse. JSON object keys are strings, so `dayPrices` is keyed by
  * string here. `entriesFromList` groups same-typed fields to keep it compact.
@@ -400,6 +400,7 @@ export const PackageBookRequestSchema: v.GenericSchema = v.strictObject({
  *  shape cannot fall behind the field list. */
 const groupEntries = {
   ...snakeCaseKeys(byFieldKey(GROUP_FIELDS, fieldValueSchema)),
+  category_ids: v.optional(v.array(AtLeastOne)),
   id: AtLeastOne,
   slug: Slug,
 };

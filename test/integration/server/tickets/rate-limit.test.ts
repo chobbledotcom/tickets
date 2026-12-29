@@ -11,9 +11,10 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { clearTokenAttempts } from "#db/token-attempts.ts";
+import { clearTokenAttempts } from "#features/tickets/token-attempts.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { configureAppleWallet } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 
@@ -42,26 +43,65 @@ describeWithEnv("ticket view rate limit", { db: true }, () => {
 
   // Any URL that records a miss counts towards the same lockout, so each case
   // guesses distinct codes on its own kind of request.
-  for (const [what, pathFor, lockedPath] of [
+  for (const [what, pathFor, missStatus, lockedPath] of [
     [
       "locks out after MAX_TOKEN_404S distinct misses",
       (index: number) => `/t/bad-token-${index}`,
+      404,
       "/t/any-token",
     ],
     [
       "counts misses on the QR image towards the same lockout",
       (index: number) => `/t/bad-svg-${index}/svg`,
+      404,
       "/t/some-token/svg",
+    ],
+    [
+      "locks out after MAX_TOKEN_404S distinct misses on the payment success page",
+      (index: number) => `/payment/success?tokens=bad-pay-${index}`,
+      400,
+      "/payment/success?tokens=any-token",
+    ],
+    [
+      "locks out after MAX_TOKEN_404S distinct misses on the reserved page",
+      (index: number) => `/ticket/reserved?tokens=bad-res-${index}`,
+      200,
+      "/ticket/reserved?tokens=any-token",
     ],
   ] as const) {
     it(what, async () => {
       await startClean();
 
-      await expectEachStatus(pathFor, MAX_TOKEN_404S, 404);
+      await expectEachStatus(pathFor, MAX_TOKEN_404S, missStatus);
 
       await expectStatus(lockedPath, 429);
     });
   }
+
+  it("locks out after MAX_TOKEN_404S distinct misses on the wallet pass service", async () => {
+    await configureAppleWallet();
+    await startClean();
+
+    await expectEachStatus(
+      (index) => `/v1/passes/pass.com.test.tickets/missing-pass-${index}`,
+      MAX_TOKEN_404S,
+      404,
+    );
+    await expectStatus("/v1/passes/pass.com.test.tickets/one-more", 429);
+  });
+
+  it("shares the token lockout with the query-string pages", async () => {
+    await startClean();
+
+    await expectEachStatus(
+      (index) => `/t/bad-shared-${index}`,
+      MAX_TOKEN_404S,
+      404,
+    );
+
+    await expectStatus("/payment/success?tokens=any-token", 429);
+    await expectStatus("/ticket/reserved?tokens=any-token", 429);
+  });
 
   it("never locks out on repeated tries of one wrong code", async () => {
     // Somebody following a stale link hits the same wrong code over and over;
@@ -77,6 +117,39 @@ describeWithEnv("ticket view rate limit", { db: true }, () => {
     await expectStatus("/t/other-invalid", 404);
   });
 
+  it("refuses more than MAX_TOKEN_404S distinct tokens in one request", async () => {
+    await startClean();
+    const batch = Array.from(
+      { length: MAX_TOKEN_404S + 1 },
+      (_, index) => `bad-batch-${index}`,
+    ).join("+");
+
+    for (const path of [
+      `/t/${batch}`,
+      `/payment/success?tokens=${encodeURIComponent(batch)}`,
+      `/ticket/reserved?tokens=${encodeURIComponent(batch)}`,
+    ]) {
+      await expectStatus(path, 429);
+    }
+
+    // The refused batches did not look up tokens, so the IP is not locked.
+    await expectStatus("/t/after-batch", 404);
+  });
+
+  it("counts wrong tokens beside a valid token toward the lockout", async () => {
+    const { token } = await createTestAttendeeWithToken("Sam", "sam@test.com");
+
+    for (const pathFor of [
+      (index: number) => `/t/${token}+bad-beside-${index}`,
+      (index: number) =>
+        `/payment/success?tokens=${encodeURIComponent(`${token}+bad-query-${index}`)}`,
+    ]) {
+      await startClean();
+      await expectEachStatus(pathFor, MAX_TOKEN_404S, 200);
+      await expectStatus("/t/after-mixed", 429);
+    }
+  });
+
   it("never counts a ticket that was found", async () => {
     await startClean();
     const { token } = await createTestAttendeeWithToken("Hal", "hal@test.com");
@@ -84,6 +157,37 @@ describeWithEnv("ticket view rate limit", { db: true }, () => {
     await expectEachStatus(() => `/t/${token}`, MAX_TOKEN_404S * 2, 200);
 
     await expectStatus(`/t/${token}`, 200);
+  });
+
+  it("clears earlier misses when either query-string page finds a ticket", async () => {
+    await startClean();
+    const { token } = await createTestAttendeeWithToken(
+      "Quin",
+      "quin@test.com",
+    );
+
+    for (const [pathFor, missStatus, hitPath] of [
+      [
+        (index: number) => `/ticket/reserved?tokens=bad-res-${index}`,
+        200,
+        `/ticket/reserved?tokens=${token}`,
+      ],
+      [
+        (index: number) => `/payment/success?tokens=bad-pay-${index}`,
+        400,
+        `/payment/success?tokens=${token}`,
+      ],
+    ] as const) {
+      await expectEachStatus(pathFor, MAX_TOKEN_404S - 1, missStatus);
+      await expectStatus(hitPath, 200);
+    }
+
+    await expectEachStatus(
+      (index) => `/ticket/reserved?tokens=after-${index}`,
+      MAX_TOKEN_404S - 1,
+      200,
+    );
+    await expectStatus("/ticket/reserved?tokens=probe", 200);
   });
 
   it("clears earlier misses once a ticket is found", async () => {

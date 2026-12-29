@@ -150,7 +150,7 @@ jobs:
       # keeps its database and its secrets, and the next step deploys the build.
       - name: Create or complete the preview
         id: preview
-        shell: devenv --profile ci shell bash -- -e {0}
+        shell: bash
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
           BUNNY_ACCESS_KEY: ${{ secrets.BUNNY_STAGING_ACCOUNT_KEY }}
@@ -183,7 +183,7 @@ jobs:
       # features on. A site that is already set up is left as it is. The step
       # may reach the preview only.
       - name: Set up the preview and add the example records
-        shell: devenv --profile ci shell bash -- -e {0}
+        shell: bash
         env:
           SITE_URL: ${{ steps.preview.outputs.site_url }}
           PREVIEW_OWNER_USERNAME: ${{ secrets.PREVIEW_OWNER_USERNAME }}
@@ -241,13 +241,11 @@ jobs:
           scripts/ci/require-env.sh BUNNY_ACCESS_KEY STRIPE_SECRET_KEY
           scripts/ci/check-credentials.sh bunny
 
-      - name: Set up devenv
-        uses: $/.github/actions/setup-devenv
-        with:
-          profile: ci
+      - name: Set up Deno
+        uses: $/.github/actions/setup-deno
 
       - name: Delete the preview
-        shell: devenv --profile ci shell bash -- -e {0}
+        shell: bash
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
           BUNNY_ACCESS_KEY: ${{ secrets.BUNNY_STAGING_ACCOUNT_KEY }}
@@ -284,13 +282,11 @@ jobs:
           scripts/ci/require-env.sh BUNNY_ACCESS_KEY STRIPE_SECRET_KEY
           scripts/ci/check-credentials.sh bunny
 
-      - name: Set up devenv
-        uses: $/.github/actions/setup-devenv
-        with:
-          profile: ci
+      - name: Set up Deno
+        uses: $/.github/actions/setup-deno
 
       - name: Delete the preview
-        shell: devenv --profile ci shell bash -- -e {0}
+        shell: bash
         env:
           BRANCH: ${{ inputs.branch }}
           BUNNY_ACCESS_KEY: ${{ secrets.BUNNY_STAGING_ACCOUNT_KEY }}

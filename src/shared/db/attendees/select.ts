@@ -16,8 +16,6 @@ import {
   onAccount,
   saleLeg,
 } from "#accounting/projection-sql.ts";
-import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
-import { emailOwedColumn } from "#db/attendees/notification-flags.ts";
 import { readRows } from "#db/read.ts";
 import {
   among,
@@ -29,7 +27,7 @@ import {
   equal,
   given,
   greaterThan,
-  inQuery,
+  idsOrQuery,
   inStatement,
   lessThan,
   literal,
@@ -39,6 +37,7 @@ import {
   orZero,
   sum,
   type ValuesStatement,
+  valued,
   when,
   wholeCondition,
 } from "#db/select/expression.ts";
@@ -54,6 +53,8 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import type { Attendee, ListingType } from "#types";
+import { ATTENDEE_KIND, SERVICING_KIND } from "./kind.ts";
+import { emailOwedColumn } from "./notification-flags.ts";
 
 export type RefundedRowExprs = {
   attendeeId: Expr<number>;
@@ -181,17 +182,15 @@ export const refundedForBooking = (row: RefundedRowExprs): Expr<boolean> => {
 export const refundedFromLedger = (row: RefundedRowExprs): SqlStatement =>
   sql`${refundedForBooking(row)} AS refunded`;
 
-/**
- * One booking's ticket income, including its tax corrections, split between
- * rows in quantity proportion by row id. The shares telescope to the full
- * amount without losing a penny.
- */
-export const pricePaidFromLedger = (row: BookingRow): SqlStatement => {
-  const attendeeId = row.attendeeId;
-  const listingId = row.listingId;
-  const eventGroup = row.ledgerEventGroup;
-  const rowId = row.id;
-  const saleTotal = bookingSaleTotalSubquery(attendeeId, listingId, eventGroup);
+/** Split the income and tax corrections by quantity in row order.
+ * The difference between successive totals preserves every penny. */
+export const bookingPricePaid = (row: BookingRow): Expr<number> => {
+  const { attendeeId, listingId, ledgerEventGroup, id } = row;
+  const saleTotal = bookingSaleTotalSubquery(
+    attendeeId,
+    listingId,
+    ledgerEventGroup,
+  );
   const siblingQuantity = (
     upTo: (sibling: Node<"listing_attendees">) => Condition,
   ) =>
@@ -200,23 +199,24 @@ export const pricePaidFromLedger = (row: BookingRow): SqlStatement => {
       .where((sibling) => [
         equal(sibling.attendeeId, attendeeId),
         equal(sibling.listingId, listingId),
-        equal(sibling.ledgerEventGroup, eventGroup),
+        equal(sibling.ledgerEventGroup, ledgerEventGroup),
         upTo(sibling),
       ])
       .aggregate((sibling) => orZero(sum(sibling.quantity)));
-  const through = siblingQuantity((sibling) => atMost(sibling.id, rowId));
-  const before = siblingQuantity((sibling) => lessThan(sibling.id, rowId));
-  // NULLIF avoids dividing by zero when no sibling has quantity. The COALESCE
-  // turns the resulting NULL back into 0.
+  const through = siblingQuantity((sibling) => atMost(sibling.id, id));
+  const before = siblingQuantity((sibling) => lessThan(sibling.id, id));
+  // A zero total gives every sibling a zero share.
   const totalQty = sql`NULLIF(${siblingQuantity(() => true)}, 0)`;
-  return sql`COALESCE(CAST(${saleTotal} * ${through} / ${totalQty} AS INTEGER) - CAST(${saleTotal} * ${before} / ${totalQty} AS INTEGER), 0) AS price_paid`;
+  return valued(
+    sql`COALESCE(CAST(${saleTotal} * ${through} / ${totalQty} AS INTEGER) - CAST(${saleTotal} * ${before} / ${totalQty} AS INTEGER), 0)`,
+  );
 };
 
-/** What the attendee still owes, read from the ledger: their account balance,
- *  negated. 0 for a fully paid booking and for one with no legs at all. */
-export const remainingBalanceFromLedger = (
-  attendeeId: AccountId,
-): SqlStatement =>
+export const pricePaidFromLedger = (row: BookingRow): SqlStatement =>
+  sql`${bookingPricePaid(row)} AS price_paid`;
+
+/** The negative account balance is the amount due. */
+export const remainingBalanceFromLedger = (attendeeId: AccountId) =>
   sql`${attendeeOwedSubquery(attendeeId)} AS remaining_balance`;
 
 /** Callers MUST pass the join their own FROM clause uses: `left` COALESCEs the
@@ -350,8 +350,13 @@ export type AttendeeKindFilter =
   | "servicing"
   | "attendee-or-servicing";
 
+export const IS_ATTENDEE_KIND = equal(
+  ATTENDEE_ROW.kind,
+  literal(ATTENDEE_KIND),
+);
+
 const KIND_CONDITION: Record<AttendeeKindFilter, Expr<boolean>> = {
-  attendee: equal(ATTENDEE_ROW.kind, literal(ATTENDEE_KIND)),
+  attendee: IS_ATTENDEE_KIND,
   "attendee-or-servicing": amongConstants(ATTENDEE_ROW.kind, [
     ATTENDEE_KIND,
     SERVICING_KIND,
@@ -409,7 +414,7 @@ const realLinesCondition = (join: AttendeeJoin): Condition =>
 const lastServiceDay = sql`COALESCE((SELECT DATE(MAX(hold.end_at), '-1 day') FROM listing_attendees AS hold WHERE hold.attendee_id = attendee.id AND hold.quantity > 0), attendee.service_date)`;
 
 const whereConditions = (
-  where: AttendeeWhere,
+  { listingIds, listingIdsSubquery, ...where }: AttendeeWhere,
   join: AttendeeJoin,
 ): Condition[] => [
   KIND_CONDITION[where.kind ?? "attendee"],
@@ -417,8 +422,7 @@ const whereConditions = (
   given(where.attendeeIdsSubquery, (chosen) =>
     inStatement(ATTENDEE_ROW.id, chosen),
   ),
-  given(where.listingIds, (ids) => among(BOOKING_ROW.listingId, ids)),
-  given(where.listingIdsSubquery, (ids) => inQuery(BOOKING_ROW.listingId, ids)),
+  ...idsOrQuery(BOOKING_ROW.listingId, listingIds, listingIdsSubquery),
   where.realLinesOnly ? realLinesCondition(join) : true,
   given(where.upcomingFrom, (day) =>
     wholeCondition(sql`COALESCE(${lastServiceDay} >= ${day}, 1)`),
@@ -457,11 +461,8 @@ const attendeesWithBookings = (
 export type GetAttendeesQuery<F extends AttendeeField> = {
   fields: readonly F[];
   where: AttendeeWhere;
-  /** Whose booking the read's `email_owed` asks about. It defaults to the
-   *  attendee-wide rule, the reach the read always had. A read whose rows
-   *  stand for one booking — a roster row — must opt in with `booking`.
-   *  That row's badge then asks about its own booking's listing alone.
-   *  The grouped person rows keep the default. */
+  /** Roster rows use `booking` for the badge of one listing.
+   * Grouped rows use the default rule for the whole order. */
   owedScope?: AttendeeOwedScope;
   /** Omit only for a single-row read. A list read always passes one, so its
    *  rows come back in the same order every time. */

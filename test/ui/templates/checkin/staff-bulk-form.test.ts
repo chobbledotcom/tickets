@@ -5,8 +5,8 @@
 
 import { assert } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
+import { checkinAdminPage } from "#features/checkin/templates.tsx";
 import { pairKey } from "#shared/keys.ts";
-import { checkinAdminPage } from "#templates/checkin.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withCsrfRequest } from "#test-utils/csrf-request.ts";
 import { testTokenEntry } from "#test-utils/factories.ts";

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
-import { listProviderRefundCases } from "#db/provider-refund-cases.ts";
+import { providerRefundCasesPart } from "#db/provider-refund-cases.ts";
 import {
   createPaidListing,
   createRefundableAttendee,
@@ -10,6 +10,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { partlyRefundedCharge } from "#test-utils/payment-state.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   postRefundAll,
   refundCompletes,
@@ -73,7 +74,7 @@ describeWithEnv("server (admin refund provider logging)", { db: true }, () => {
           await postRefundAll(listing);
         },
       );
-      expect((await listProviderRefundCases()).cases).toEqual([
+      expect((await readTestPart(providerRefundCasesPart())).cases).toEqual([
         expect.objectContaining({ state: "observing" }),
       ]);
     });

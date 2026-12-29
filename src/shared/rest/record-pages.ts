@@ -7,46 +7,55 @@
  * roles are written once, in `admin-surface/areas.ts`.
  */
 
-import { t } from "#i18n";
+import type { PagePart } from "#db/fill-together.ts";
 import {
   confirmedDeleteRoutes,
   createConfirmedHandlers,
   type FormGuard,
-} from "#routes/admin/confirmation.ts";
-import type { EditErrorRenderer } from "#routes/admin/entity-write-tab.ts";
+} from "#features/admin/confirmation.ts";
+import type { EditErrorRenderer } from "#features/admin/entity-write-tab.ts";
 import {
   declaredPathOrNull,
   type PagePaths,
   pageRoutes,
   type RouteTable,
-} from "#routes/admin/route-tables.ts";
-import { type AuthSession, authPage, type SessionGuard } from "#routes/auth.ts";
-import type { IdRouteHandler } from "#routes/entity.ts";
-import { errorRedirect, notFoundResponse, redirect } from "#routes/response.ts";
-import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
+} from "#features/admin/route-tables.ts";
+import {
+  type AuthSession,
+  authPage,
+  type SessionGuard,
+} from "#features/auth.ts";
+import type { IdRouteHandler } from "#features/entity.ts";
+import {
+  errorRedirect,
+  notFoundResponse,
+  redirect,
+} from "#features/response.ts";
+import { formGuardAt, pageGuardAt } from "#features/route-gates.ts";
+import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestination, afterSavePath } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
+import type { AdminSession } from "#types";
 import type {
   AdminRecord,
   DeleteVerdict,
   FullRowOf,
   InputOf,
-  ListRowOf,
-  LoadCommand,
   RecordShape,
   RecordSurface,
   StateOf,
   WritePlan,
   WriteVerdict,
-} from "#shared/rest/record.ts";
-import { pageFailureResponse } from "#shared/rest/record-failure.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { AdminSession } from "#types";
+} from "./record.ts";
+import { pageFailureResponse } from "./record-failure.ts";
+import { listRouteFor, type RecordListConfig } from "./record-list.ts";
 
 /** The form facts a page config carries, split out so the parser does not
  *  depend on the renderers. */
@@ -81,14 +90,6 @@ type RenderDelete<Shape extends RecordShape> = (
   blocked?: boolean,
 ) => string | Promise<string>;
 
-/** One record's list-page render. */
-type RenderList<Shape extends RecordShape, Extra extends unknown[] = []> = (
-  rows: ListRowOf<Shape>[],
-  session: AdminSession,
-  successMessage?: string,
-  ...extra: Extra
-) => string | Promise<string>;
-
 /** The override for the page where a save lands. */
 type PagePathConfig = {
   /** The page a save lands on, when the destination table cannot name it (a
@@ -105,11 +106,9 @@ export type RecordPagesConfig<
   EditValues = CreateValues,
   DeleteInput = undefined,
 > = FormInputConfig<CreateValues, EditValues, InputOf<Shape>> &
+  RecordListConfig<Shape> &
   PagePathConfig & {
     renderDelete?: RenderDelete<Shape>;
-    renderList?: RenderList<Shape>;
-    /** List-page render when the page also reads the incoming request. */
-    renderListRequest?: RenderList<Shape, [request: Request]>;
     renderNew?: (
       session: AdminSession,
       error?: string,
@@ -140,8 +139,8 @@ export type RecordPagesConfig<
     identifier?: (row: FullRowOf<Shape>) => string;
     /** The page an update lands on, when it differs from the create landing. */
     updateSavePath?: (id: number) => string;
-    /** A pre-render delete guard, shown on the confirmation page. */
-    deleteGuard?: (row: FullRowOf<Shape>, id: number) => Promise<string | null>;
+    /** An id-keyed delete guard part batched with `record.onePart`. */
+    deleteGuardPart?: (id: number) => PagePart<string | null>;
     /** Skip the pre-POST guard run when the delete command re-checks inside its
      *  own write transaction. */
     deleteGuardInTx?: true;
@@ -271,42 +270,11 @@ const resolvePagePaths = (
 const confirmLabelOf = (key: string | undefined): string | (() => string) =>
   key === undefined ? "" : () => t(key);
 
-/** Bind a record read to the session the page route hands it. */
-export const loadWithSession =
-  <FullRow>(load: LoadCommand<FullRow>) =>
-  (id: number, session: AuthSession): Promise<FullRow | null> =>
-    load(id, { session });
-
-/** Build the list GET handler when a page config supplies a list renderer. */
-const listRouteFor = <Shape extends RecordShape>(
-  record: AdminRecord<Shape>,
-  guard: SessionGuard<AuthSession>,
-  renderList?: RenderList<Shape>,
-  renderListRequest?: RenderList<Shape, [request: Request]>,
-): ((request: Request) => Promise<Response>) | null => {
-  if (renderListRequest) {
-    return authPage(guard)(async (session, request) =>
-      renderListRequest(
-        await record.getAll({ session }),
-        session,
-        getFlash().success,
-        request,
-      ),
-    );
-  }
-  if (renderList) {
-    return authPage(guard)(async (session) =>
-      renderList(await record.getAll({ session }), session, getFlash().success),
-    );
-  }
-  return null;
-};
-
 /** The delete-page options `deleteHandlersFor` reads from a page config. */
 type DeletePageConfig<Shape extends RecordShape, DeleteInput> = Pick<
   RecordPagesConfig<Shape, never, never, DeleteInput>,
-  | "deleteGuard"
   | "deleteGuardInTx"
+  | "deleteGuardPart"
   | "deleteInput"
   | "deleteOnNotFound"
   | "deletePreValidate"
@@ -323,18 +291,23 @@ const deleteHandlersFor = <Shape extends RecordShape, DeleteInput>(
   auth: RecordGates,
   paths: Pick<ResolvedPaths, "deletePath" | "listPath">,
   singular: string,
-) =>
-  createConfirmedHandlers<FullRowOf<Shape>, AuthSession>({
+) => {
+  const onePart = requireValue(record.onePart, `${record.list} lacks onePart`);
+  const { deleteBlock } = record;
+  return createConfirmedHandlers<FullRowOf<Shape>, AuthSession>({
     auth: { requireSession: auth.delete, withForm: auth.deleteForm },
-    guardError: async (row: FullRowOf<Shape>, id: number) =>
-      record.deleteBlock?.(row) ??
-      (await config.deleteGuard?.(row, id)) ??
-      null,
+    ...(deleteBlock !== undefined
+      ? {
+          guardError: (row: FullRowOf<Shape>) =>
+            Promise.resolve(deleteBlock(row)),
+        }
+      : {}),
+    ...(config.deleteGuardPart ? { guardPart: config.deleteGuardPart } : {}),
     ...(config.deleteGuardInTx ? { guardInTx: true } : {}),
+    entityPart: (id: number, session: AuthSession) => onePart(id, { session }),
     identifier: (row: FullRowOf<Shape>) =>
       config.identifier ? config.identifier(row) : record.nameOf(row),
     identifierLabel: confirmLabelOf(record.nameLabel),
-    load: loadWithSession(record.load),
     onConfirm: async (_row, id, session, form) => {
       const verdict = await record.remove(
         id,
@@ -362,6 +335,7 @@ const deleteHandlersFor = <Shape extends RecordShape, DeleteInput>(
     successMessage: config.deleteSuccessMessage ?? `${singular} deleted`,
     successRedirect: config.deleteSuccessPath ?? paths.listPath,
   });
+};
 
 /** Build the standard HTML routes for one record, keyed by the paths its
  * surface declares. A route is served when its page exists and the config
@@ -386,12 +360,7 @@ export const recordPages = <
     paths;
   const auth = recordGates(listPath, newPath, editPath, deletePath);
 
-  const listGet = listRouteFor(
-    record,
-    auth.list,
-    config.renderList,
-    config.renderListRequest,
-  );
+  const listGet = listRouteFor(record, auth.list, config);
 
   const { renderNew } = config;
   const newGet =

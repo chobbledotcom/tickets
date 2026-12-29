@@ -1,25 +1,30 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { STRIPE_MOCK_VERSION } from "#scripts/stripe-mock/install.ts";
+import { codeLines, workflowFiles, yamlFile } from "./workflow-yaml.ts";
 
-/** Every workflow that runs the test harness and caches `.bin`. */
-const WORKFLOWS = [
-  ".github/workflows/test.yml",
-  ".github/workflows/production-suite.yml",
-];
+const VERSION_NAME = "STRIPE_MOCK_VERSION";
+const cacheKey = (version: string) => `key: stripe-mock-${version}-linux-amd64`;
+
+const linesOf = (text: string) => codeLines(text).map((line) => line.trim());
 
 describe("workflow stripe-mock version", () => {
-  it("names the release the harness pins", async () => {
-    // A workflow caches `.bin` under the version its env names. When the
-    // harness pin moves and a workflow env lags, the cache restores the old
-    // binary and the harness uses it as-is, so the suite quietly runs the
-    // wrong stripe-mock. Each workflow must name the pinned release.
-    for (const path of WORKFLOWS) {
-      const workflow = await Deno.readTextFile(path);
-      expect(
-        workflow,
-        `${path} must set STRIPE_MOCK_VERSION: "${STRIPE_MOCK_VERSION}"`,
-      ).toContain(`STRIPE_MOCK_VERSION: "${STRIPE_MOCK_VERSION}"`);
+  it("keys every workflow cache by the release the harness pins", () => {
+    for (const { path, text } of workflowFiles()) {
+      const lines = linesOf(text);
+      if (!lines.includes("path: .bin")) continue;
+      expect(lines, path).toContain(
+        `${VERSION_NAME}: "${STRIPE_MOCK_VERSION}"`,
+      );
+      const keys = lines.filter((line) => line.startsWith("key: stripe-mock-"));
+      expect(new Set(keys), path).toEqual(
+        new Set([cacheKey(`\${{ env.${VERSION_NAME} }}`)]),
+      );
     }
+  });
+
+  it("uses the pinned release in the guide video action", () => {
+    const action = yamlFile(".github/actions/publish-guide-videos/action.yml");
+    expect(linesOf(action.text)).toContain(cacheKey(STRIPE_MOCK_VERSION));
   });
 });

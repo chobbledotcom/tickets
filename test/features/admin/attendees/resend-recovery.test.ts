@@ -12,7 +12,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
-import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import {
@@ -29,6 +28,7 @@ import {
 } from "#test-utils/db-helpers/attendees.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { stubFetchEachTest } from "#test-utils/fetch-stub.ts";
+import { seedEmailSettings } from "#test-utils/settings.ts";
 import {
   addWebhook,
   bookWebhookBuyer,
@@ -398,7 +398,7 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
     // both sides.
     await configureTestEmail();
     const { attendee } = await bookWebhookBuyer("Provider Fault Buyer", 2, 1);
-    await settings.update.email.provider("unknown-provider");
+    await seedEmailSettings({ provider: "unknown-provider" });
     const before = fetch.calls.length;
 
     const { response } = await resend(

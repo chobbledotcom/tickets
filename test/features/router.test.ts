@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { createRouter } from "#routes/router.ts";
+import { createRouter } from "#features/router.ts";
 
 describe("route matching", () => {
   it("extracts slug and generic parameters", async () => {
@@ -53,7 +53,7 @@ describe("route matching", () => {
       () => new Response("head-end"),
     ];
     const xTail: [string, () => Response] = [
-      "GET /x/:tail",
+      "GET /x/:longParameterName",
       () => new Response("x-tail"),
     ];
     for (const entries of [

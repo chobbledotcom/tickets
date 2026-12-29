@@ -20,12 +20,12 @@ describeWithEnv("site management reads", { db: true, triggers: true }, () => {
     expect(list).not.toContain("No pages yet.");
     await check(
       `${ADMIN_SITE_PAGES}/${page.id}/items`,
-      4,
+      2,
       "Summer events",
       "Day ticket",
       "Exhibition",
     );
     await seedCategory(api, "Seasonal tickets");
-    await check("/admin/categories", 3, "Seasonal tickets");
+    await check("/admin/categories", 2, "Seasonal tickets");
   });
 });

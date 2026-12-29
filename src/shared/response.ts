@@ -3,7 +3,7 @@
  * Wraps redirect with a consistent API.
  */
 
-import { redirect } from "#routes/response.ts";
+import { redirect } from "#features/response.ts";
 
 /** Options for ok/fail response helpers */
 export type ActionOutcomeOpts = {

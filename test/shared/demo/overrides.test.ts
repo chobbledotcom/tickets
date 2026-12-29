@@ -10,6 +10,7 @@ import { afterEach, it } from "@std/testing/bdd";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import {
   applyDemoOverrides,
+  demoOverrideValue,
   LOGISTICS_DEMO_FIELDS,
   loadAfterDemoOverrides,
 } from "#shared/demo/overrides.ts";
@@ -99,5 +100,12 @@ describeWithEnv("demo overrides", { db: true }, () => {
     );
 
     expect(loaded).toBeNull();
+  });
+
+  it("demoOverrideValue replaces only non-empty strings while demo mode is active", () => {
+    expect(demoOverrideValue("Real Job", ["Demo Job"])).toBe("Real Job");
+    setDemoModeForTest(true);
+    expect(demoOverrideValue("", ["Demo Job"])).toBe("");
+    expect(demoOverrideValue("Real Job", ["Demo Job"])).toBe("Demo Job");
   });
 });

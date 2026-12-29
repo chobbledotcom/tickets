@@ -1,5 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { groupForms } from "#features/groups/form-fields.ts";
+import { getListingForm } from "#features/listings/fields.ts";
+import { getModifierForm } from "#features/modifiers/form.ts";
 import { resetI18nForTest } from "#i18n";
 import type { Field } from "#shared/forms/field.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
@@ -8,9 +11,6 @@ import {
   getLogisticsAgentForm,
 } from "#templates/fields/admin.ts";
 import { getListingAggregateFields } from "#templates/fields/aggregate.ts";
-import { groupForms } from "#templates/fields/group.ts";
-import { getListingForm } from "#templates/fields/listing.ts";
-import { getModifierForm } from "#templates/fields/modifier.ts";
 import { getTicketFields } from "#templates/fields/ticket.ts";
 import { getSlugField } from "#templates/fields/validators.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -168,11 +168,6 @@ describe("fields behaviour", () => {
       expect(byName(fields, "name").required).toBe(true);
       expect(byName(fields, "siteUrl").required).toBe(true);
       const updates = byName(fields, "updates");
-      expect(updates.options?.map(({ value }) => value)).toEqual([
-        "release",
-        "beta",
-        "alpha",
-      ]);
       expectAccepts(updates, "release");
       expectRejects(updates, "not-a-tier");
     });

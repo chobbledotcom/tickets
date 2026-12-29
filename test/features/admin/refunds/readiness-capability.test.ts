@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { prepareRefundReadiness } from "#routes/admin/refunds/readiness.ts";
+import { prepareRefundReadiness } from "#features/refunds/readiness.ts";
 import {
   candidate,
   charge,

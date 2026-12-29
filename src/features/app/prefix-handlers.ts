@@ -5,19 +5,19 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
+import { publicPageResponse, redirectResponse } from "#features/response.ts";
+import {
+  createRouter,
+  defineRoutes,
+  type RouteHandlerFn,
+} from "#features/router.ts";
+import type { PathMethodRoute } from "#features/types.ts";
 import { once } from "#fp";
 import { withMessageGroups } from "#i18n";
 import {
   ADMIN_API_MESSAGE_GROUPS,
   PUBLIC_API_MESSAGE_GROUPS,
 } from "#locales/groups.ts";
-import { publicPageResponse, redirectResponse } from "#routes/response.ts";
-import {
-  createRouter,
-  defineRoutes,
-  type RouteHandlerFn,
-} from "#routes/router.ts";
-import type { PathMethodRoute } from "#routes/types.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { readOnlyPage } from "#templates/public/errors.tsx";
@@ -67,33 +67,34 @@ export const getPostRoute = <
 
 // The public page handlers load on first match. The custom prefix handlers
 // below call them directly.
-const loadPublicPages = once(() => import("#routes/public/pages.ts"));
+const loadPublicPages = once(() => import("#features/public/pages.ts"));
 
 type PublicPagesModule = Awaited<ReturnType<typeof loadPublicPages>>;
 
-const loadAdminApiRoutes = routerFromModule(
-  () => import("#routes/admin/api.ts"),
-  ({ adminApiRoutes }) => adminApiRoutes,
+const loadAdminApiRoutes = routeFromModule(
+  () => import("#features/admin/api.ts"),
+  "routeAdminApi",
 );
 
 const handlerLoaders = {
   customCss: once(
-    async () => (await import("#routes/public/custom-css.ts")).handleCustomCss,
+    async () =>
+      (await import("#features/public/custom-css.ts")).handleCustomCss,
   ),
   orderJs: once(
-    async () => (await import("#routes/public/order-js.ts")).handleOrderJs,
+    async () => (await import("#features/public/order-js.ts")).handleOrderJs,
   ),
 };
 
 // Loaders shared by more than one prefix. Each prefix that serves one names
 // it in the declaration.
 export const feedRoutes = routeFromModule(
-  () => import("#routes/feeds.ts"),
+  () => import("#features/feeds/routes.ts"),
   "routeFeed",
 );
 
 export const ticketRoutes = routeFromModule(
-  () => import("#routes/public/ticket-routes.ts"),
+  () => import("#features/public/ticket-routes.ts"),
   "routeTicket",
 );
 
@@ -179,7 +180,7 @@ export const apiPrefixHandler: PathMethodRoute = async (
     // unauthenticated request is refused before any resource copy loads. The
     // resource modules translate form schemas while they evaluate, so they
     // load inside the API's message groups, after the gate passes.
-    const { requireAdminApiOr } = await import("#routes/admin/api-mount.ts");
+    const { requireAdminApiOr } = await import("#features/admin/api-mount.ts");
     return await requireAdminApiOr(request, () =>
       withMessageGroups(ADMIN_API_MESSAGE_GROUPS, () =>
         loadAdminApiRoutes(request, path, method),
@@ -188,7 +189,11 @@ export const apiPrefixHandler: PathMethodRoute = async (
   }
   return settingsRead.showPublicApi
     ? withMessageGroups(PUBLIC_API_MESSAGE_GROUPS, async () =>
-        (await import("#routes/api/index.ts")).routeApi(request, path, method),
+        (await import("#features/api/index.ts")).routeApi(
+          request,
+          path,
+          method,
+        ),
       )
     : null;
 };

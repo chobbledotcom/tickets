@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getListingsByGroupIds } from "#db/groups.ts";
+import { buildTicketListingsWithGroupCapacity } from "#features/public/ticket-listings.ts";
 import { requiredMapValue } from "#fp";
-import { buildTicketListingsWithGroupCapacity } from "#routes/public/ticket-listings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";

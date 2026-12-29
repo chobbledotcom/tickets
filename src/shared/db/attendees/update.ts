@@ -12,8 +12,6 @@ import {
   type TicketMoveAnswer,
 } from "#booking/ticket-moves.ts";
 import type { AttendeePii } from "#db/attendee-types.ts";
-import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
-import { ticketLinesQuery } from "#db/attendees/ticket-lines.ts";
 import {
   execute,
   queryAll,
@@ -40,6 +38,8 @@ import {
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { mapMapValues } from "#shared/fp-records.ts";
 import { clampDurationDays, type ListingType } from "#types";
+import { attendeePiiWriteStatements } from "./pii-write.ts";
+import { ticketLinesQuery } from "./ticket-lines.ts";
 
 /**
  * Move tickets for each (person, listing) and answer what really moved. The

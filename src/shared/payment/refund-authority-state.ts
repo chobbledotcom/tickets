@@ -2,14 +2,14 @@
 /** The validated, stored shapes for one provider refund authority. */
 
 import * as v from "valibot";
+import { integerAtLeast } from "#shared/validation/number.ts";
+import { defineStoredJson } from "#shared/validation/stored-json.ts";
+import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 import {
   RefundConflictDecisionSchema,
   ReturnedOrNotSentDecisionSchema,
   refundConflictNeedsProviderCheck,
-} from "#payment/refund-conflict-decision.ts";
-import { integerAtLeast } from "#shared/validation/number.ts";
-import { defineStoredJson } from "#shared/validation/stored-json.ts";
-import { NonEmptyTextSchema } from "#shared/validation/string.ts";
+} from "./refund-conflict-decision.ts";
 
 const TimeSchema = integerAtLeast(0);
 
@@ -70,6 +70,10 @@ const ReadyRefundStateSchema = v.strictObject({
 });
 const SendArmedRefundStateSchema = v.strictObject({
   ...activeFields,
+  /**
+   * @unread-fields persisted-format: readRefundAuthorityState validates
+   * payment_charges.refund_state through SendArmedRefundStateSchema.
+   */
   armedAt: TimeSchema,
   kind: v.literal("send_armed"),
 });

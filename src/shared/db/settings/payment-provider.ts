@@ -13,16 +13,6 @@ import * as v from "valibot";
 
 import { encrypt } from "#crypto/encryption.ts";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
-import { boolUpdate, rawUpdate } from "#db/settings/accessors.ts";
-import {
-  deleteRaw,
-  encryptedUpdate,
-  plaintextUpdate,
-  publishStoredSetting,
-  syncStoredSetting,
-  writeRawBatch,
-} from "#db/settings/raw-writes.ts";
-import { setSnapshotField } from "#db/settings/snapshot.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import {
   PAYMENT_PROVIDER_IDS,
@@ -35,6 +25,17 @@ import {
   PaymentProviderSettingSchema,
   type PaymentProviderType,
 } from "#types";
+import { boolUpdate } from "./accessors.ts";
+import {
+  deleteRaw,
+  encryptedUpdate,
+  plaintextUpdate,
+  publishStoredSetting,
+  syncStoredSetting,
+  writeRawBatch,
+} from "./raw-writes.ts";
+import { setSnapshotField } from "./snapshot.ts";
+import { STORED_VERSION } from "./version.ts";
 
 /** Store the new-sales choice and the provider for existing payments together. */
 const setPaymentProviderSnapshot = (active: PaymentProviderSetting): void => {
@@ -61,12 +62,6 @@ const CURRENT_LAST_ACTIVE = sql`COALESCE(${STORED_LAST_ACTIVE}, '')`;
  * already exist. Both recovery and activation turn on this state. */
 const NOTHING_CHOSEN_YET = sql`${CURRENT_PROVIDER} = 'none'
       AND ${CURRENT_LAST_ACTIVE} = ''`;
-
-/** Every settings write bumps the version, which is what invalidates the
- * per-request snapshot. */
-const NEXT_VERSION = sql`CAST(
-      COALESCE((SELECT value FROM settings WHERE key = 'settings_version'), '0') AS INTEGER
-    ) + 1`;
 
 /** The facts one provider change binds. */
 type ProviderChange = {
@@ -143,7 +138,7 @@ const changeProviderStatement = ({
   SELECT key, value FROM (
     SELECT 'payment_provider' AS key, ${newProvider} AS value
     UNION ALL SELECT 'last_active_payment_provider', ${newLastActive}
-    UNION ALL SELECT 'settings_version', ${NEXT_VERSION}
+    UNION ALL SELECT ${CONFIG_KEYS.SETTINGS_VERSION}, ${STORED_VERSION} + 1
   )
   WHERE (${recoveryAllowed})
   AND (${activationAllowed})
@@ -220,7 +215,7 @@ export const paymentProviderUpdaters = {
   // --- Square writes ---
   square: {
     accessToken: encryptedUpdate(CONFIG_KEYS.SQUARE_ACCESS_TOKEN),
-    locationId: rawUpdate(CONFIG_KEYS.SQUARE_LOCATION_ID),
+    locationId: plaintextUpdate(CONFIG_KEYS.SQUARE_LOCATION_ID),
     sandbox: boolUpdate(CONFIG_KEYS.SQUARE_SANDBOX),
     webhookSignatureKey: encryptedUpdate(
       CONFIG_KEYS.SQUARE_WEBHOOK_SIGNATURE_KEY,

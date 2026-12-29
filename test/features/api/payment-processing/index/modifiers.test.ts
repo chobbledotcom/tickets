@@ -1,7 +1,7 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { processPaymentSession } from "#routes/api/payment-processing/index.ts";
+import { processPaymentSession } from "#features/api/payment-processing/index.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

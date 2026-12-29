@@ -1,100 +1,83 @@
-// test-groups: run-alone
-import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { describeCommandEvidence } from "#test/scripts/verify-models/stock-command-evidence.ts";
+import { MAX_STOCK_QUANTITY } from "#shared/stock/primitives.ts";
+import { observeSupply } from "#test/blackbox/stock/supply.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { expectStepChanges } from "#test-utils/observed-steps.ts";
 
-/* jscpd:ignore-start -- static data, not code */
-const first = { action: "claim", beforeOwner: "", capacity: 2, name: "Ada" };
-const stillHeld = { afterCount: 1, afterHeld: 2, afterOwner: "Ben" };
-const controls = [
-  [
-    { action: "claim", beforeOwner: "Ada", capacity: 2, name: "Ben" },
-    { afterCount: 2, afterHeld: 4, afterOwner: "Ada,Ben", outcome: "written" },
-  ],
-  [first, { afterHeld: 1 }],
-  [first, { afterQuantity: 0 }],
-  [
-    { action: "release", capacity: 2 },
-    { ...stillHeld, afterOwner: "Ada", outcome: "stale" },
-  ],
-  [
-    { action: "lastDay", capacity: 2 },
-    { afterCount: 0, afterHeld: 0, afterOwner: "", outcome: "expired" },
-  ],
-  [
-    { action: "expire", capacity: 2 },
-    { ...stillHeld, outcome: "open" },
-  ],
-  [first, { beforeHeld: -1 }],
-] as const;
-const sizes = [2, 1, 1_000_000];
-const steps = [
-  ["claim", "Ada", "", "Ada", "written"],
-  ["claim", "Ben", "Ada", "Ada", "hold_unavailable"],
-  ["release", "Ada", "Ada", "", "written"],
-  ["claim", "Ben", "", "Ben", "written"],
-  ["lastDay", "Ben", "Ben", "Ben", "open"],
-  ["claim", "Ada", "Ben", "Ben", "hold_unavailable"],
-  ["expire", "Ben", "Ben", "", "expired"],
-  ["claim", "Cara", "", "Cara", "written"],
-] as const;
-/* jscpd:ignore-end */
+const available = (quantity: number) => ({
+  free: quantity,
+  live: [],
+  quantity,
+  revision: 1,
+  status: "available" as const,
+});
 
-const expected = [
-  ...sizes.flatMap((size) => steps.map((step) => [size, ...step])),
-  [5, "claim", "Ada", "", "Ada", "written"],
-  [5, "claim", "Ben", "Ada", "Ada,Ben", "written"],
-  [5, "claim", "Cara", "Ada,Ben", "Ada,Ben", "hold_unavailable"],
-  [5, "release", "Ada", "Ada,Ben", "Ben", "written"],
-  [5, "lastDay", "Ben", "Ben", "Ben", "open"],
-  [5, "expire", "Ben", "Ben", "", "expired"],
-  [0, "claim", "Ada", "", "", "hold_unavailable"],
-];
+const held = (
+  free: number,
+  ...live: { heldFor: string; quantity: number; revision: number }[]
+) => ({
+  free,
+  live,
+  status: "reserved" as const,
+});
 
-describeCommandEvidence(
-  "whole and partial holds",
-  "StockSupplyConservation",
-  {
-    caseOf: (fact) =>
-      [
-        fact.capacity,
-        fact.action,
-        fact.name,
-        fact.beforeOwner,
-        fact.afterOwner,
-        fact.outcome,
-      ].join(":"),
-    controls,
-    outcomes: { expired: 4, hold_unavailable: 8, open: 4, written: 15 },
-    wanted: expected.map((step) => step.join(":")),
-  },
-  (clean) => {
-    it("keeps each unit on hand through each hold, refusal, release and expiry", () => {
-      for (const fact of clean()) {
-        for (const side of ["before", "after"]) {
-          const owner = fact[`${side}Owner`];
-          const count = owner === "" ? 0 : String(owner).split(",").length;
-          const held =
-            fact.capacity === 5
-              ? { "": 0, Ada: 2, "Ada,Ben": 3, Ben: 1 }[String(owner)]
-              : count * Number(fact.capacity);
-          expect([
-            fact[`${side}Quantity`],
-            fact[`${side}Status`],
-            fact[`${side}Revision`],
-            fact[`${side}Count`],
-            fact[`${side}Held`],
-            fact.eligible,
-          ]).toEqual([
-            fact.capacity,
-            "available",
-            1,
-            count,
-            held,
-            Number(fact.beforeHeld) < Number(fact.capacity),
-          ]);
-        }
-      }
+describeWithEnv("Stock on hand and live holds", { db: true }, () => {
+  for (const quantity of [1, 2, MAX_STOCK_QUANTITY]) {
+    it(`keeps all ${quantity} units on hand until release and through the last day`, async () => {
+      const ada = { heldFor: "Ada", quantity, revision: 1 };
+      const ben = { ...ada, heldFor: "Ben" };
+      const cara = { ...ada, heldFor: "Cara" };
+      const full = held(0, ada);
+      const free = available(quantity);
+      await expectStepChanges(observeSupply(quantity), free, [
+        [["claim", "Ada", quantity, "a"], "written", full],
+        [["claim", "Ada", quantity, "a"], "replayed"],
+        [["claim", "Ben", quantity, "a"], "idempotency_conflict"],
+        [["claim", "Ben", quantity, "b"], "hold_unavailable"],
+        [["staleRelease", "Ada"], "stale"],
+        [["release", "Ada"], "written", free],
+        [["claim", "Ada", quantity, "a"], "replayed"],
+        [["claim", "Ben", quantity, "c"], "written", held(0, ben)],
+        [["claim", "Ada", quantity, "a"], "replayed"],
+        [["nextDay", "Ben"], "open"],
+        [["claim", "Ada", quantity, "d"], "hold_unavailable"],
+        [["nextDay", "Ben"], "expired", free],
+        [["claim", "Cara", quantity, "e"], "written", held(0, cara)],
+      ]);
     });
-  },
-);
+  }
+
+  it("keeps the other person's exact quantity when a partial hold ends", async () => {
+    const ada = { heldFor: "Ada", quantity: 2, revision: 1 };
+    const ben = { heldFor: "Ben", quantity: 1, revision: 1 };
+    const shared = held(2, ada, ben);
+    await expectStepChanges(observeSupply(5), available(5), [
+      [["claim", "Ada", 2, "a"], "written", held(3, ada)],
+      [["claim", "Ben", 1, "b"], "written", shared],
+      [["claim", "Cara", 3, "c"], "hold_unavailable"],
+      [["release", "Ada"], "written", held(4, ben)],
+      [["nextDay", "Ben"], "open"],
+      [["nextDay", "Ben"], "expired", available(5)],
+    ]);
+  });
+
+  it("fills the last free unit and releases it without a change to the larger hold", async () => {
+    const ada = { heldFor: "Ada", quantity: 999_999, revision: 1 };
+    const ben = { heldFor: "Ben", quantity: 1, revision: 1 };
+    const partial = held(1, ada);
+    await expectStepChanges(observeSupply(1_000_000), available(1_000_000), [
+      [["claim", "Ada", 999_999, "a"], "written", partial],
+      [["claim", "Ben", 2, "b"], "hold_unavailable"],
+      [["claim", "Ben", 1, "b"], "written", held(0, ada, ben)],
+      [["release", "Ben"], "written", partial],
+      [["nextDay", "Ada"], "open"],
+      [["nextDay", "Ada"], "expired", available(1_000_000)],
+    ]);
+  });
+
+  it("refuses the first unit of an empty batch", async () => {
+    await expectStepChanges(observeSupply(0), available(0), [
+      [["claim", "Ada", 1, "a"], "hold_unavailable"],
+    ]);
+  });
+});

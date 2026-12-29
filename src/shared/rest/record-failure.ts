@@ -1,9 +1,9 @@
 /** The answer of each door for a command that wrote nothing. A record write
  *  and a custom command of the same record both answer through these. */
 
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { errorRedirect, notFoundResponse } from "#routes/response.ts";
-import type { Missing, Refused } from "#shared/rest/record-contract.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { errorRedirect, notFoundResponse } from "#features/response.ts";
+import type { Missing, Refused } from "./record-contract.ts";
 
 /** The answer of the JSON API. `singular` is the label of the record. */
 export const apiFailureResponse = (

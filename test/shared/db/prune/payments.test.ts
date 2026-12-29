@@ -64,9 +64,10 @@ const insertOldReferencedPayment = async (
   return attendeeId;
 };
 
-const finishRefundFor = async (
+const returnCashFor = async (
   sessionId: string,
   attendeeId: number,
+  local: "due" | "recorded",
 ): Promise<void> => {
   await postRefundCash(attendeeId);
   const returned = markRefundCompleted(
@@ -76,7 +77,7 @@ const finishRefundFor = async (
   );
   await addProviderRefundTestCase(
     `pi_${sessionId}`,
-    markRefundLocalRecorded(returned, 31),
+    local === "recorded" ? markRefundLocalRecorded(returned, 31) : returned,
     "stripe",
   );
 };
@@ -112,7 +113,7 @@ describeWithEnv("db > prunePayments", { db: true }, () => {
     const stillPaidSession = "sess_still_paid_charge";
     const attendeeId = await insertOldReferencedPayment(returnedSession);
     await insertOldReferencedPayment(stillPaidSession, attendeeId);
-    await finishRefundFor(returnedSession, attendeeId);
+    await returnCashFor(returnedSession, attendeeId, "recorded");
 
     await runDatabasePruning();
 
@@ -126,11 +127,21 @@ describeWithEnv("db > prunePayments", { db: true }, () => {
     await runWrite(
       sql`UPDATE attendees SET pii_payment_session_id = ${sessionId} WHERE id = ${attendeeId}`,
     );
-    await finishRefundFor(sessionId, attendeeId);
+    await returnCashFor(sessionId, attendeeId, "recorded");
 
     await runDatabasePruning();
 
     expect(await paymentExists(sessionId)).toBe(true);
+  });
+
+  it("keeps the payment after the provider returns cash while local records remain due", async () => {
+    const session = "sess_local_record_due";
+    const attendee = await insertOldReferencedPayment(session);
+    await returnCashFor(session, attendee, "due");
+
+    await runDatabasePruning();
+
+    expect(await paymentExists(session)).toBe(true);
   });
 
   it("keeps old payment links while canonical refund work is active", async () => {

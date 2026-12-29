@@ -1,0 +1,168 @@
+/** Admin backup routes. Restores run out of band through `deno task restore`. */
+
+import { getEncryptionKeyString } from "#crypto/encryption.ts";
+import { createActionHandler } from "#features/admin/actions.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import {
+  downloadResponse,
+  errorRedirect,
+  htmlResponse,
+  redirect,
+} from "#features/response.ts";
+import { authPageAt, pageGuardRun } from "#features/route-gates.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { t } from "#i18n";
+import { adminPattern } from "#shared/admin-surface.ts";
+import { formatDatetimeLabel } from "#shared/dates.ts";
+import { formatBytes } from "#shared/format-units.ts";
+import { MAX_BACKUPS } from "#shared/limits.ts";
+import { ErrorCode, logError, logErrorLocal } from "#shared/logger.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { getStorageBackend } from "#shared/storage/config.ts";
+import {
+  downloadRaw,
+  getBasename,
+  listFilesWithMeta,
+  type StorageFileMeta,
+} from "#shared/storage.ts";
+import {
+  BackupStorageError,
+  backupBudget,
+  createAndUploadBackup,
+} from "./db.ts";
+import {
+  backupDir,
+  backupTimestamp,
+  isBackupLeaf,
+  isBackupPath,
+  isRemoteDatabase,
+  parseBackupTime,
+} from "./storage.ts";
+import {
+  adminBackupPage,
+  type BackupEntry,
+  type BackupPageState,
+} from "./templates.tsx";
+
+const parseBackupEntry = (file: StorageFileMeta): BackupEntry => {
+  const takenAt = new Date(
+    requireValue(parseBackupTime(file.name), "Backup path has a timestamp"),
+  );
+  return {
+    filename: getBasename(file.name),
+    label: formatDatetimeLabel(takenAt.toISOString()),
+    sizeLabel: formatBytes(file.size),
+    timestamp: backupTimestamp(takenAt),
+  };
+};
+
+/** Pick this database's backups out of a folder listing, newest first. */
+const toBackupEntries = (files: StorageFileMeta[]): BackupEntry[] =>
+  files
+    .filter((file) => isBackupPath(file.name))
+    .toReversed()
+    .map(parseBackupEntry);
+
+/** Read folder metadata, or report the raw error and return null on failure. */
+const loadBackupFilesOrNull = async (): Promise<StorageFileMeta[] | null> => {
+  try {
+    return await listFilesWithMeta(backupDir());
+  } catch (error) {
+    // Keep the original error (with URL and folder path) for Sentry while the
+    // page renders a plain message with no internal paths.
+    logError({ code: ErrorCode.STORAGE_LIST, detail: "backup listing", error });
+    return null;
+  }
+};
+
+const getBackupPageState = async (): Promise<BackupPageState> => {
+  const storageBackend = getStorageBackend();
+  const base = {
+    encryptionKey: getEncryptionKeyString(),
+    isRemote: isRemoteDatabase(),
+    listingFailed: false,
+    maxBackups: MAX_BACKUPS,
+    storageBackend,
+  };
+  if (storageBackend === "none") {
+    return { ...base, backups: [], createBlocked: null };
+  }
+
+  const budget = await backupBudget();
+  const createBlocked = budget.fits
+    ? null
+    : { available: budget.available, needed: budget.needed };
+  const files = await loadBackupFilesOrNull();
+  return files === null
+    ? { ...base, backups: [], createBlocked, listingFailed: true }
+    : { ...base, backups: toBackupEntries(files), createBlocked };
+};
+
+const handleBackupGet: TypedRouteHandler<"GET /admin/backup"> = authPageAt(
+  "/admin/backup",
+)(async (session, _request, flash) =>
+  adminBackupPage(
+    session,
+    await getBackupPageState(),
+    flash.error,
+    flash.success,
+  ),
+);
+
+const backupPage = adminPattern("backup");
+
+const handleBackupCreate: TypedRouteHandler<"POST /admin/backup/create"> =
+  createActionHandler({
+    execute: async () => {
+      if (getStorageBackend() === "none") {
+        throw new Error(t("backup.storage_not_configured"));
+      }
+      // Refuse up front when the dump cannot fit the request's subrequest
+      // allowance, instead of crashing partway through the table reads.
+      const budget = await backupBudget();
+      if (!budget.fits) {
+        throw new Error(t("backup.create_too_large_error"));
+      }
+      await createAndUploadBackup();
+    },
+    message: "Database backup created",
+    onError: (error) => {
+      if (!(error instanceof BackupStorageError)) {
+        return errorRedirect(backupPage, error.message);
+      }
+      if (error.stage === "prune") {
+        logErrorLocal({ code: ErrorCode.STORAGE_LIST, detail: "backup prune" });
+        return redirect(backupPage, t("backup.prune_warning"), true, {
+          level: "error",
+        });
+      }
+      logErrorLocal({ code: ErrorCode.STORAGE_UPLOAD, detail: "backup" });
+      return errorRedirect(backupPage, t("backup.create_error"));
+    },
+    pattern: "/admin/backup/create",
+    successRedirect: backupPage,
+  });
+
+const handleBackupDownload: TypedRouteHandler<
+  "GET /admin/backup/download/:filename"
+> = (request, { filename }) =>
+  pageGuardRun("/admin/backup/download/:filename", request, async () => {
+    if (!isBackupLeaf(filename)) {
+      return htmlResponse("Invalid backup filename", 400);
+    }
+
+    const data = await downloadRaw(`${backupDir()}${filename}`);
+    if (!data) return htmlResponse("Backup file not found", 404);
+
+    const body = data.buffer.slice(
+      data.byteOffset,
+      data.byteOffset + data.byteLength,
+    ) as ArrayBuffer;
+    return downloadResponse(body, filename, "application/zip");
+  });
+
+export const adminHandlers = defineAdminRoutes({
+  "GET /admin/backup": handleBackupGet,
+  "GET /admin/backup/download/:filename": handleBackupDownload,
+  "POST /admin/backup/create": handleBackupCreate,
+});

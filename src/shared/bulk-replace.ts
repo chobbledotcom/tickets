@@ -10,7 +10,7 @@
 import { DAY_MS } from "#shared/time-constants.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 
-/** The preview reads these keys. Only the server needs the message catalog. */
+/** The preview reads these keys. Only the server needs the message catalogue. */
 /* jscpd:ignore-start -- static data, not code */
 const NAME_FIELDS = {
   nameFind: {
@@ -33,8 +33,8 @@ type DuplicateReplacements = Record<keyof typeof REPLACEMENT_FIELDS, string>;
 /** Preview of what a single listing becomes after replacements are applied */
 export interface DuplicatePreviewRow {
   id: number;
-  /** Shifted UTC ISO datetime, or empty string for listings with no date */
-  newDate: string;
+  /** An undated listing has no text. A shift outside the date range gives null. */
+  newDate: string | null;
   newName: string;
   /** Original UTC ISO datetime, or empty string for listings with no date */
   originalDate: string;
@@ -76,9 +76,11 @@ export const computeDayOffset = (find: string, replace: string): number => {
  * Shift a UTC ISO datetime by a number of days.
  * Empty input or zero offset returns the input unchanged.
  */
-export const shiftUtcIsoByDays = (iso: string, days: number): string => {
+export const shiftUtcIsoByDays = (iso: string, days: number): string | null => {
   if (!iso || days === 0) return iso;
-  return new Date(Date.parse(iso) + days * DAY_MS).toISOString();
+  const shifted = new Date(Date.parse(iso) + days * DAY_MS);
+  const year = shifted.getUTCFullYear();
+  return year >= 1 && year <= 9999 ? shifted.toISOString() : null;
 };
 
 /** Build preview rows for a list of listings using the shared replacement rules */
@@ -102,7 +104,7 @@ export const buildDuplicatePreview = (
  * Mirrors the output of `formatDatetimeShortInTz` so server-rendered rows
  * and client-updated rows display identical strings.
  */
-export const formatIsoForPreview = (iso: string, tz: string): string => {
+export const formatIsoForPreview = (iso: string | null, tz: string): string => {
   if (!iso) return "";
   const formatted = new Date(iso).toLocaleString("sv-SE", {
     day: "2-digit",

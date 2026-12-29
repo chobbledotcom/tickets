@@ -2,7 +2,7 @@
 /** Pure configurable-table schemas. UI modules attach cell renderers to these. */
 
 import * as v from "valibot";
-import { defineTableLayout } from "#shared/tables/layout.ts";
+import { defineTableLayout } from "./layout.ts";
 
 const AttendeeColumnKeySchema = v.picklist([
   "status",

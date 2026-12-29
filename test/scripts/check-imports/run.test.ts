@@ -142,4 +142,16 @@ describe("the checked trees", () => {
       "e2e-payments",
     ]);
   });
+
+  it("matches the deno.json task permissions in its shebang", () => {
+    const firstLine = Deno.readTextFileSync("scripts/check-imports.ts").split(
+      "\n",
+    )[0];
+    const task = JSON.parse(Deno.readTextFileSync("deno.json")).tasks[
+      "check:imports"
+    ];
+    expect(firstLine).toBe(
+      `#!/usr/bin/env -S ${task.replace(/ scripts\/check-imports\.ts$/, "")}`,
+    );
+  });
 });

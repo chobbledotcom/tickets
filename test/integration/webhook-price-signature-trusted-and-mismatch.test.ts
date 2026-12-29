@@ -3,10 +3,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
-import { execute } from "#db/client.ts";
 import { listingChildren } from "#db/listing-parents.ts";
-import { deleteListing } from "#db/listings/delete.ts";
-import { updateListing } from "#db/listings/records.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -26,13 +23,43 @@ import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import {
   createStripeTestListing,
   createTestListing,
+  deleteTestListing,
+  updateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { signMeta, singleItem, webhookMeta } from "#test-utils/factories.ts";
-import { getProcessedPayment } from "#test-utils/processed-payments.ts";
+import {
+  expectSessionFailed,
+  getProcessedPayment,
+  reservedPayment,
+} from "#test-utils/processed-payments.ts";
+import { runWrite } from "#test-utils/raw-db.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
+const replayOf = async (
+  session: Parameters<typeof runWebhook>[0],
+  listingId: number,
+) => {
+  const [original] = await getAttendeesRaw(listingId);
+  const attendeeId = original!.id;
+  const account = attendeeAccount(attendeeId);
+  const legs = await transfersByAccount(account);
+  expect(legs.map(({ kind }) => kind).toSorted()).toEqual(["payment", "sale"]);
+  expect(legs.map(({ amount }) => amount)).toEqual([1000, 1000]);
+  return async () => {
+    await expectReplayOutcome(session, { processed: true, refundCalls: 0 });
+    expect((await getProcessedPayment(session.id))?.attendeeId).toBe(
+      attendeeId,
+    );
+    const rows = await getAttendeesRaw(listingId);
+    expect(rows.map(({ id, quantity }) => ({ id, quantity }))).toEqual([
+      { id: attendeeId, quantity: 1 },
+    ]);
+    expect(await transfersByAccount(account)).toEqual(legs);
+  };
+};
+
 const pruneLegacyReplayRow = async (sessionId: string) => {
-  await execute(
+  await runWrite(
     sql`UPDATE attendees
         SET pii_payment_session_id = NULL
       WHERE id = (
@@ -41,7 +68,7 @@ const pruneLegacyReplayRow = async (sessionId: string) => {
          WHERE payment_session_id = ${sessionId}
       )`,
   );
-  await execute(
+  await runWrite(
     sql`UPDATE processed_payments
         SET processed_at = ${"2000-01-01T00:00:00.000Z"}, payment_reference = ''
       WHERE payment_session_id = ${sessionId}`,
@@ -92,33 +119,11 @@ describeWithEnv(
         await expectProcessed(listing.id);
         expect(refund.calls.length).toBe(0);
       });
-      const [original] = await getAttendeesRaw(listing.id);
-      const legsBefore = await transfersByAccount(
-        attendeeAccount(original!.id),
-      );
-
-      // An unqualified legacy idempotency row can be missing after old data
-      // cleanup. Demote this fixture to that shape before pruning it.
+      const replay = await replayOf(session, listing.id);
       await pruneLegacyReplayRow(session.id);
-
-      // Second delivery (the replay): the booking + ticket still exist, and there
-      // are still 49 free seats, so capacity is not the blocker — only the existing
-      // ledger legs are. It must recover the booking, never refund the live ticket
-      // nor keep a quantity-0 ghost.
-      await expectReplayOutcome(session, { processed: true, refundCalls: 0 });
-
-      // The original booking is intact: one attendee at full quantity, no new or
-      // reversing ledger legs, and the idempotency row re-finalized back to it.
-      const attendees = await getAttendeesRaw(listing.id);
-      expect(attendees.length).toBe(1);
-      expect(attendees[0]!.id).toBe(original!.id);
-      expect(attendees[0]!.quantity).toBe(1);
-      const legsAfter = await transfersByAccount(attendeeAccount(original!.id));
-      expect(legsAfter.length).toBe(legsBefore.length);
-      expect(legsAfter.some((leg) => leg.kind === "refund_cash")).toBe(false);
-      expect((await getProcessedPayment(session.id))!.attendeeId).toBe(
-        original!.id,
-      );
+      // The first replay must repair the row. The next must reuse it.
+      await replay();
+      await replay();
     });
 
     it("a pruned replay whose listing price changed is recovered, not refunded", async () => {
@@ -128,20 +133,29 @@ describeWithEnv(
         metadata: signedMeta(1000, { items: singleItem(listing.id, 1, 1000) }),
       };
       await runWebhook(session, () => expectProcessed(listing.id));
-      const [original] = await getAttendeesRaw(listing.id);
-
-      // Prune the idempotency row; the permanent ledger legs remain.
+      const replay = await replayOf(session, listing.id);
       await pruneLegacyReplayRow(session.id);
-      // The listing price is edited after the booking — exactly the mid-checkout
-      // change that makes a late replay re-price differently. Without the ledger
-      // preflight this hit paidPricingRefund and refunded the live ticket (P1).
-      await updateListing(listing.id, { unitPrice: 1500 });
+      // A new price must not trigger a refund of an existing sale.
+      const edited = await updateTestListing(listing.id, { unitPrice: 1500 });
+      expect(edited.unitPrice).toBe(1500);
+      await replay();
 
-      await expectReplayOutcome(session, { processed: true, refundCalls: 0 });
-      // The original booking is recovered — no refund, no duplicate.
-      expect((await getAttendeesRaw(listing.id)).map((a) => a.id)).toEqual([
-        original!.id,
-      ]);
+      // A later delivery holds the row but stops before the ledger check.
+      await pruneLegacyReplayRow(session.id);
+      await reservedPayment(session.id);
+      const held = await getProcessedPayment(session.id);
+      expect(held).toMatchObject({ attendeeId: null, failureData: "" });
+      await runWebhook(session, async (refund) => {
+        const response = await webhookRequest();
+        expect(response.status).toBe(409);
+        expect(refund.calls).toHaveLength(0);
+      });
+      expect(await getProcessedPayment(session.id)).toEqual(held);
+      await runWrite(
+        sql`UPDATE processed_payments SET processed_at = ${"2000-01-01T00:00:00.000Z"}
+            WHERE payment_session_id = ${session.id}`,
+      );
+      await replay();
     });
 
     it("a pruned replay whose listing was deleted is acknowledged, not refunded", async () => {
@@ -158,7 +172,7 @@ describeWithEnv(
       // orphaned. Without the preflight this 404'd into a placeholder refund (P1);
       // now the ledger is recognised as already accounting for the money, so we
       // acknowledge without refunding or recreating a ghost.
-      await deleteListing(listing.id);
+      await deleteTestListing(listing);
 
       await runWebhook(session, async (refund) => {
         await assertJson(webhookRequest(), 200, (json) => {
@@ -167,6 +181,8 @@ describeWithEnv(
         });
         expect(refund.calls.length).toBe(0);
       });
+      await expectSessionFailed(session.id);
+      await expectReplayOutcome(session, { processed: false, refundCalls: 0 });
       // No placeholder ghost was created for the orphaned replay.
       expect((await getAttendeesRaw(listing.id)).length).toBe(0);
     });

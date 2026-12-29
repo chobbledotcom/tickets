@@ -5,16 +5,18 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
-import type { EntityPage } from "#routes/admin/entity-pages.ts";
-import { type RouteTable, recordRoutes } from "#routes/admin/route-tables.ts";
-import { SITE_FORM, SITE_MULTIPART } from "#routes/auth.ts";
-import { redirect } from "#routes/response.ts";
+import type { EntityPage } from "#features/admin/entity-pages.ts";
+import { type RouteTable, recordRoutes } from "#features/admin/route-tables.ts";
+import {
+  type ImagePanelRecord,
+  imagePanelRoutes,
+} from "#features/images/item-routes.ts";
+import { redirect } from "#features/response.ts";
 import { adminDestination, type RecordAreaId } from "#shared/admin-surface.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import type { RecordSurface } from "#shared/rest/record.ts";
 import { normalizeSlug } from "#shared/slug.ts";
-import { type ImagePanelRecord, imagePanelRoutes } from "./item-images.ts";
 
 type SavedContent = {
   flashMessage: string;
@@ -61,7 +63,7 @@ export const contentSlugInput = <const Fields extends FieldSpecs>(
 };
 
 /** The route entries a Site content record binds: its page routes, its
- *  record page and tabs, and its image panel behind the site gates. */
+ *  record page and tabs, and its image panel. */
 export const contentRecordRoutes = <Area extends RecordAreaId, T>(
   record: { readonly surface: Area },
   pages: RouteTable,
@@ -69,8 +71,5 @@ export const contentRecordRoutes = <Area extends RecordAreaId, T>(
   images: ImagePanelRecord<T>,
 ) => ({
   ...recordRoutes(record, pages, entityPage),
-  ...imagePanelRoutes({
-    auth: { form: SITE_FORM, multipart: SITE_MULTIPART },
-    ...images,
-  }),
+  ...imagePanelRoutes(images),
 });

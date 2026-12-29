@@ -3,6 +3,7 @@ import * as v from "valibot";
 import { sumByKey } from "#fp";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { integerAtLeast } from "#shared/validation/number.ts";
 import {
   type TaxAssessment,
   type TaxBasis,
@@ -10,8 +11,7 @@ import {
   TaxBasisSchema,
   type TaxPolicy,
   TaxPolicySchema,
-} from "#shared/tax/types.ts";
-import { integerAtLeast } from "#shared/validation/number.ts";
+} from "./types.ts";
 
 /** The basis lines for the gross amounts keyed by listing: one line each. */
 export const taxBasisLines = (

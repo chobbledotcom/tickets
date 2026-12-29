@@ -17,7 +17,7 @@
  * deployed artifact.
  */
 
-import { parseGuideVideoAssetsJson } from "#shared/guide-video.ts";
+import { parseGuideVideoAssetsJson } from "#features/guide/video.ts";
 import { buildEdgeBundle } from "./edge-bundle-lib.ts";
 import { nativeLibsqlGuard } from "./edge-bundle-modules.ts";
 

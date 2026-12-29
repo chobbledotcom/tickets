@@ -2,12 +2,12 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { formatCurrency } from "#shared/currency.ts";
 import {
   buildInvoiceBodyData,
   renderInvoiceBody,
   renderInvoiceText,
-} from "#shared/invoices/body.ts";
+} from "#features/invoices/body.ts";
+import { formatCurrency } from "#shared/currency.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const FACTS = {

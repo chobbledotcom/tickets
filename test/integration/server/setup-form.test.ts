@@ -1,12 +1,18 @@
 import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
-import { extractCsrfToken } from "#test-utils/csrf.ts";
+import { expectFormErrorPage, expectRedirect } from "#test-utils/assertions.ts";
+import {
+  extractCsrfToken,
+  extractInputValue,
+  hasCheckedInput,
+  hasSelectedOption,
+} from "#test-utils/csrf.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
 import {
@@ -117,6 +123,31 @@ describeWithEnv("server (setup form)", { db: true }, () => {
         "Admin password",
       ],
       [
+        "POST /setup/ rejects a short password even if both entries match",
+        { adminPassword: "1234567", adminPasswordConfirm: "1234567" },
+        "Password must be at least 8 characters",
+      ],
+      [
+        "POST /setup/ checks the minimum before a mismatch",
+        { adminPassword: "1234567" },
+        "Password must be at least 8 characters",
+      ],
+      [
+        "POST /setup/ checks consent before the minimum and a mismatch",
+        { acceptAgreement: "", adminPassword: "1234567" },
+        "must accept the Data controller agreement",
+      ],
+      [
+        "POST /setup/ checks a missing confirmation before consent",
+        { acceptAgreement: "", adminPasswordConfirm: "" },
+        "Confirm admin password * is required",
+      ],
+      [
+        "POST /setup/ checks a mismatch before the country",
+        { adminPasswordConfirm: "x", country: "XX" },
+        "Passwords do not match",
+      ],
+      [
         "POST /setup/ with invalid country shows error",
         { country: "XX" },
         "valid country",
@@ -130,13 +161,34 @@ describeWithEnv("server (setup form)", { db: true }, () => {
     for (const [label, overrides, message] of validationCases) {
       it(label, async () => {
         const response = await submitSetupFormWithDefaults(overrides);
-        await expectFlashRedirect(
-          "/setup/",
-          expect.stringContaining(message),
-          false,
-        )(response);
+        await expectFormErrorPage(response, message);
       });
     }
+
+    it("keeps the username and country but not passwords or consent on retry", async () => {
+      const app = createApp(inProcess);
+      const page = await app.submit("/setup/", {
+        acceptAgreement: "yes",
+        adminPassword: "first-secret",
+        adminPasswordConfirm: "second-secret",
+        adminUsername: "firstowner",
+        country: "us",
+      });
+      expect(page.status).toBe(400);
+      expect(page.html).toContain("Passwords do not match");
+      expect(extractInputValue(page.html, "adminUsername")).toBe("firstowner");
+      expect(hasSelectedOption(page.html, "US")).toBe(true);
+      expect(hasCheckedInput(page.html, "acceptAgreement", "yes")).toBe(false);
+      expect(page.html).not.toContain("first-secret");
+      expect(page.html).not.toContain("second-secret");
+
+      const retry = await app.submitPage(page, "/setup/", {
+        acceptAgreement: "yes",
+        adminPassword: "new-password",
+        adminPasswordConfirm: "new-password",
+      });
+      expect(retry.location).toBe("/setup/complete");
+    });
 
     it("POST /setup/ normalizes lowercase country to uppercase", async () => {
       const response = await submitSetupFormWithDefaults({ country: "us" });

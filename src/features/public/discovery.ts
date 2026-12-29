@@ -12,27 +12,32 @@
 
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
 import {
-  getGroupRemainingByListingId,
-  getSharedGroupCapacities,
+  type StockCapacityRows,
+  sharedGroupCapacitiesRowsPart,
+  stockFromCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
-import { listingGroups } from "#db/groups/table.ts";
-import { getActiveHolidays, type Holiday } from "#db/holidays.ts";
 import {
-  getNonStandaloneChildIds,
+  type CapacitySnapshot,
+  capacitySnapshotPart,
+} from "#db/attendees/capacity/snapshot.ts";
+import { knownPart, type PagePart, readPage } from "#db/fill-together.ts";
+import { listingGroups } from "#db/groups/table.ts";
+import {
   listingIdsWithLinks,
   loadParentAndChildLinks,
+  nonStandaloneChildIdsPart,
 } from "#db/listing-parents.ts";
+import { isRegistrationClosed } from "#features/format.ts";
 import {
-  identity,
-  mapById,
-  mapNotNullish,
-  requiredMapValue,
-  unique,
-  uniqueBy,
-} from "#fp";
-import { isRegistrationClosed } from "#routes/format.ts";
+  activeHolidaysPart,
+  getActiveHolidays,
+  type Holiday,
+} from "#features/holidays/db.ts";
+import { identity, mapById, mapNotNullish, requiredMapValue } from "#fp";
+import { countsPerDate } from "#shared/capacity-rules.ts";
 import { childIdsMatching } from "#shared/child-parents.ts";
-import type { ListingWithCount } from "#types";
+import { clampDurationDays, type ListingWithCount } from "#types";
+import type { PackageCapacity } from "./child-listings.ts";
 import {
   type ChildCapacityInfo,
   childCapacityInfo,
@@ -41,6 +46,7 @@ import {
   evaluateParentPairs,
   type ParentPairEvaluation,
 } from "./discovery/combined-capacity.ts";
+import { distinctListings, listingBatch } from "./ticket-listings.ts";
 
 /**
  * Four sets, because a child is treated differently by structure, by whether it
@@ -80,23 +86,92 @@ const parentBookable = (
   return !info.isSoldOut && !info.isClosed;
 };
 
-/**
- * Classify the given listings for a discovery surface (see
- * {@link DiscoveryClassification}).
- *
- * `soldOutParentIds` contains a parent only when it has at least one child edge
- * and *none* of its children are bookable for combined parent+child demand. A
- * parent with no edges is an ordinary listing and is never forced sold out here.
- */
-export const classifyForDiscovery = async (
+type DiscoveryCapacityRequest = {
+  all: ListingWithCount[];
+  blocked: ReadonlySet<number> | undefined;
+  date: string | null;
+  holidayPart: PagePart<Holiday[]>;
+  ids: readonly number[];
+  involved: readonly number[];
+  needsHolidays: boolean;
+  stockRowsPart: PagePart<StockCapacityRows>;
+  widestSpanDays: number;
+};
+
+const readDiscoveryLinks = <Parts extends Record<string, PagePart<unknown>>>(
+  involved: readonly number[],
+  ids: readonly number[],
+  holidayPart: PagePart<Holiday[]>,
+  extra: Parts,
+) =>
+  readPage({
+    holidays: holidayPart,
+    membership: listingGroups.idsByKeyPart(involved),
+    nonStandaloneChildIds: nonStandaloneChildIdsPart(ids),
+    ...extra,
+  });
+
+const readDiscoveryCapacity = async ({
+  all,
+  blocked,
+  date,
+  holidayPart,
+  ids,
+  involved,
+  needsHolidays,
+  stockRowsPart,
+  widestSpanDays,
+}: DiscoveryCapacityRequest): Promise<{
+  dateSnapshot: CapacitySnapshot | undefined;
+  holidays: Holiday[];
+  membership: ReadonlyMap<number, number[]>;
+  nonStandaloneChildIds: ReadonlySet<number>;
+  stockRows: StockCapacityRows;
+}> => {
+  if (!blocked && date === null) {
+    const measured = await readDiscoveryLinks(involved, ids, holidayPart, {
+      stockRows: stockRowsPart,
+    });
+    return {
+      dateSnapshot: undefined,
+      holidays: measured.holidays,
+      membership: measured.membership,
+      nonStandaloneChildIds: measured.nonStandaloneChildIds,
+      stockRows: measured.stockRows,
+    };
+  }
+  const gifts = blocked
+    ? {
+        holidays: needsHolidays ? await getActiveHolidays() : [],
+        nonStandaloneChildIds: blocked,
+      }
+    : await readDiscoveryLinks(involved, ids, holidayPart, {});
+  const membership = await listingGroups.getIdsByKeys(involved);
+  const snapshotPart =
+    date === null
+      ? knownPart<CapacitySnapshot | undefined>(undefined)
+      : capacitySnapshotPart(all, date, widestSpanDays, {
+          groupIdsByListingId: membership,
+        });
+  const measured = await readPage({
+    dateSnapshot: snapshotPart,
+    stockRows: stockRowsPart,
+  });
+  return { ...gifts, ...measured, membership };
+};
+
+/** Cards and detail need stock for the displayed listings too. A link
+ * check only needs stock for the parents and children it found. */
+export const loadDiscovery = async (
   listings: readonly ListingWithCount[],
-): Promise<DiscoveryClassification> => {
+  stockFor: "linked" | "displayed" | "order" = "linked",
+  blocked?: ReadonlySet<number>,
+  date: string | null = null,
+  preloaded?: { stockRows: StockCapacityRows },
+) => {
   const ids = listings.map((l) => l.id);
-  const [nonStandaloneChildIds, links] = await Promise.all([
-    getNonStandaloneChildIds(ids),
-    loadParentAndChildLinks(ids),
-  ]);
-  const { childrenByParent, parentIdsByChild, parentsByChild } = links;
+  const { childrenByParent, parentIdsByChild, parentsByChild } =
+    await loadParentAndChildLinks(ids);
   const childIds = listingIdsWithLinks(parentIdsByChild);
   const listingById = mapById(identity<ListingWithCount>)(listings);
   const everyChild = [...childrenByParent.values()].flat();
@@ -107,20 +182,54 @@ export const classifyForDiscovery = async (
   ]);
   const everyParent = [...parentsByChild.values()].flat();
   const allChildren = [...everyChild, ...displayedChildren];
-  const [childCaps, parentGroupRemaining, holidays, membership] =
-    await Promise.all([
-      getSharedGroupCapacities(allChildren),
-      getGroupRemainingByListingId(everyParent),
-      allChildren.length > 0 ? getActiveHolidays() : [],
-      listingGroups.getIdsByKeys(
-        unique([
-          ...listingById.keys(),
-          ...everyChild.map((c) => c.id),
-          ...everyParent.map((p) => p.id),
-        ]),
-      ),
-    ]);
-  const caps = childCapacityInfo(childCaps, membership);
+  const { all, ids: involved } = listingBatch([
+    ...listings,
+    ...everyChild,
+    ...everyParent,
+  ]);
+  const needsHolidays = allChildren.length > 0;
+  const stockListings =
+    stockFor === "linked"
+      ? distinctListings([...allChildren, ...everyParent])
+      : all;
+  const stockOptions = {
+    dailyChildren: allChildren.filter((child) =>
+      countsPerDate(child.listingType),
+    ),
+    includeDailyTotals: stockFor === "order",
+  };
+  const stockRowsPart = preloaded
+    ? knownPart<StockCapacityRows>(preloaded.stockRows)
+    : sharedGroupCapacitiesRowsPart(stockListings, stockOptions);
+  const widestSpanDays = Math.max(
+    1,
+    ...all
+      .filter((listing) => countsPerDate(listing.listingType))
+      .map((listing) => clampDurationDays(listing.durationDays)),
+  );
+  const stockResult = await readDiscoveryCapacity({
+    all,
+    blocked,
+    date,
+    holidayPart: needsHolidays
+      ? activeHolidaysPart()
+      : knownPart<Holiday[]>([]),
+    ids,
+    involved,
+    needsHolidays,
+    stockRowsPart,
+    widestSpanDays,
+  });
+  const { dateSnapshot, holidays, membership, nonStandaloneChildIds } =
+    stockResult;
+  const stock = stockFromCapacityRows(
+    stockResult.stockRows,
+    stockListings,
+    membership,
+    stockOptions,
+  );
+  const parentGroupRemaining = stock.ownRemaining;
+  const caps = childCapacityInfo(stock, membership);
   // A child is an add-on only when a bookable parent can offer it under
   // combined parent-child group demand. Checking only `parentBookable` can
   // mark a child available even when the parent reads sold out below. That
@@ -132,7 +241,7 @@ export const classifyForDiscovery = async (
     .flatMap(([, parents]) =>
       parents.filter((p) => parentBookable(p, parentGroupRemaining.get(p.id))),
     );
-  const evaluatedParents = uniqueBy((parent: ListingWithCount) => parent.id)([
+  const evaluatedParents = distinctListings([
     ...bookableParentsForNonStandalone,
     ...mapNotNullish((id: number) => listingById.get(id))([
       ...childrenByParent.keys(),
@@ -185,7 +294,37 @@ export const classifyForDiscovery = async (
       (parentId) => !parentReachesMinimum(listingById.get(parentId)),
     ),
   );
-  return { addOnChildIds, childIds, nonStandaloneChildIds, soldOutParentIds };
+  const classification: DiscoveryClassification = {
+    addOnChildIds,
+    childIds,
+    nonStandaloneChildIds,
+    soldOutParentIds,
+  };
+  return {
+    all,
+    childrenByParent,
+    classification,
+    dateSnapshot,
+    holidays,
+    membership,
+    stock,
+  };
+};
+
+/** Only cards with a standalone path can start an order or appear in the API. */
+export const selectableCards = ({
+  capacity,
+  classification,
+  listings,
+}: {
+  capacity: PackageCapacity;
+  classification: DiscoveryClassification;
+  listings: ListingWithCount[];
+}) => {
+  const offered = listings.filter(
+    (listing) => !classification.nonStandaloneChildIds.has(listing.id),
+  );
+  return applyParentSoldOut(capacity.ticketsFor(offered), classification);
 };
 
 const asSoldOut = (info: TicketListing): TicketListing => ({

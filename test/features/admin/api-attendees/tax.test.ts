@@ -6,7 +6,10 @@ import { settings } from "#db/settings.ts";
 import { account } from "#shared/ledger/account.ts";
 import { readTaxAssessments } from "#shared/tax/store.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
-import { postAttendeePayment } from "#test/integration/server/ledger/helpers.ts";
+import {
+  entryRevisionFor,
+  postAttendeePayment,
+} from "#test/integration/server/ledger/helpers.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
@@ -195,8 +198,9 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     `/admin/ledger/entries/${legId}/${action}`;
   const editPage = (legId: number) =>
     `${entry(legId, "edit")}?return_url=%2Fadmin%2Fledger`;
-  const editCharge = (legId: number, fields: Record<string, string>) =>
+  const editCharge = async (legId: number, fields: Record<string, string>) =>
     adminFormPost(entry(legId, "edit"), {
+      entryRevision: await entryRevisionFor(legId),
       occurredAt: "2026-06-23T10:15",
       returnUrl: "/admin/ledger",
       ...fields,
@@ -209,6 +213,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     fields: Record<string, string>,
   ) => {
     const { response } = await adminFormPost(entry(legId, action), {
+      entryRevision: await entryRevisionFor(legId),
       occurredAt: "2026-06-23T10:15",
       returnUrl: "/admin/ledger",
       taxRevision: "0",

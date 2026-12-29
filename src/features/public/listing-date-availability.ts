@@ -7,20 +7,23 @@
  */
 
 import { buildTicketListing, childSupportsDays } from "#booking/model.ts";
+import type { GroupCapacityInfo } from "#booking/package-cap.ts";
 import {
+  type CapacitySnapshot,
   groupRemainingForSpan,
   loadCapacitySnapshot,
   remainingFromSnapshot,
 } from "#db/attendees/capacity/snapshot.ts";
-import type { Holiday } from "#db/holidays.ts";
 import { loadParentAndChildLinks } from "#db/listing-parents.ts";
-import { requiredMapValue, uniqueBy } from "#fp";
-import { isRegistrationClosed } from "#routes/format.ts";
+import { isRegistrationClosed } from "#features/format.ts";
+import type { Holiday } from "#features/holidays/db.ts";
+import { requiredMapValue } from "#fp";
 import { minimumUnservable } from "#shared/capacity-fit.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
 import { clampDurationDays, type ListingWithCount } from "#types";
 import { childDateCapacityParts } from "./discovery/child-date-capacity.ts";
 import { dailyOfferedDayCounts } from "./discovery/child-offered.ts";
+import { distinctListings, listingBatch } from "./ticket-listings.ts";
 
 /** The booked span a daily listing's card availability is judged over. A
  *  customisable listing offers per-day starts, so the span is chosen later.
@@ -35,24 +38,26 @@ export const loadDailyDateAvailability = async (
   daily: readonly ListingWithCount[],
   date: string,
   holidays: readonly Holiday[],
+  groups?: GroupCapacityInfo,
+  preloaded?: CapacitySnapshot,
 ): Promise<ReadonlySet<number>> => {
-  const rows = uniqueBy((listing: ListingWithCount) => listing.id)([...daily]);
+  const { all: rows, ids } = listingBatch([...daily]);
   if (rows.length === 0) return new Set();
   // A parent with required children needs the children's combined capacity on
   // the date, not merely its own places. A minimum its children cannot serve
   // makes the date as unavailable as an empty row. A hidden or standard child
   // is no public card, so the links load it here and the snapshot reads its
   // capacity beside the cards.
-  const links = await loadParentAndChildLinks(rows.map((row) => row.id));
-  const linkedChildren = uniqueBy((listing: ListingWithCount) => listing.id)(
-    [...links.childrenByParent.values()].flat(),
-  );
-  const judged = uniqueBy((listing: ListingWithCount) => listing.id)([
+  const links = await loadParentAndChildLinks(ids);
+  const judged = distinctListings([
     ...rows,
-    ...linkedChildren,
+    ...[...links.childrenByParent.values()].flat(),
   ]);
-  const widestSpan = Math.max(...judged.map(cardSpanDays));
-  const snapshot = await loadCapacitySnapshot([...judged], date, widestSpan);
+  const widestSpan = Math.max(1, ...judged.map(cardSpanDays));
+  const snapshot =
+    preloaded && preloaded.days.length >= widestSpan
+      ? preloaded
+      : await loadCapacitySnapshot(judged, date, widestSpan, groups);
   const remaining = remainingFromSnapshot(snapshot, judged, cardSpanDays);
   // The snapshot's own membership: the same read the figures were built
   // from, so the allocation ledger and the capacity figures cannot disagree.

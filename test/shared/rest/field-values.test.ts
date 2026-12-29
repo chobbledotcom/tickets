@@ -186,13 +186,54 @@ describe("field values", () => {
       closesAt: "closes_at must be a UTC instant of a real calendar day",
       date: "date must be a UTC instant of a real calendar day",
       durationDays: `duration_days must be a whole number from 1 to ${MAX_DURATION_DAYS}`,
-      isPublic: "is_public has an invalid value",
+      isPublic: "is_public must be a boolean",
       name: "name has an invalid value",
-      note: "note has an invalid value",
+      note: "note must be a string",
       seats: "seats has an invalid value",
       startDate: "start_date has an invalid value",
       unitPrice: "unit_price has an invalid value",
     });
+  });
+
+  it("wire views forward field-named refusals, transform nullable datetimes, and clean Markdown", () => {
+    const views = apiFieldsOf([
+      { key: "fields", kind: "contactFields" },
+      { key: "date", kind: "datetime" },
+      { key: "closesAt", kind: "optionalDatetime" },
+      { key: "recurringInterval", kind: "recurringInterval" },
+      { key: "seats", kind: "count", min: 1 },
+      { key: "open", kind: "switch" },
+      { key: "notes", kind: "text", markdown: true },
+      { key: "description", kind: "privateText", markdown: true },
+    ] as const);
+
+    expect([
+      viewAnswer(views.fields.create, 123),
+      viewAnswer(views.date.create, 123),
+      viewAnswer(views.date.create, null),
+      viewAnswer(views.closes_at.create, 123),
+      viewAnswer(views.closes_at.create, null),
+      viewAnswer(views.recurring_interval.create, "quarterly"),
+      viewAnswer(views.seats.create, 0),
+      viewAnswer(views.seats.update, undefined),
+      viewAnswer(views.open.create, false),
+      viewAnswer(views.notes.create, "\n\n    code  \n"),
+      viewAnswer(views.notes.create, 5),
+      viewAnswer(views.description.create, "\n\n    block  \n"),
+    ]).toEqual([
+      refused("fields has an invalid value"),
+      refused("date must be a UTC instant of a real calendar day"),
+      accepted(""),
+      refused("closes_at must be a UTC instant of a real calendar day"),
+      accepted(null),
+      refused("recurring_interval has an invalid value"),
+      refused("seats has an invalid value"),
+      accepted(undefined),
+      accepted(false),
+      accepted("    code"),
+      refused("notes must be a string"),
+      accepted("    block"),
+    ]);
   });
 
   it("the transfer schema reads every field by input name, exactly", () => {

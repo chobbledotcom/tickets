@@ -2,8 +2,8 @@
 /** Public listing and group cards (prose list and gallery grid layouts). */
 
 import type { TicketListing } from "#booking/model.ts";
-import type { ListingAttributesById } from "#db/attributes.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import type { ListingAttributesById } from "#features/attributes/db.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";

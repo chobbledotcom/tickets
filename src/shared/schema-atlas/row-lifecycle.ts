@@ -19,8 +19,8 @@ import {
   atlasMachineFrom,
   factsAndStart,
   type MachineLayouts,
-} from "#shared/schema-atlas/machine-spec.ts";
-import type { AtlasMachine, AtlasState } from "#shared/schema-atlas/types.ts";
+} from "./machine-spec.ts";
+import type { AtlasMachine, AtlasState } from "./types.ts";
 
 /** Where each node sits on the map. Free nodes sit on the left. The held
  * column sits up top, the ownerless work below it, and the ended row at the

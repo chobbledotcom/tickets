@@ -16,6 +16,8 @@
   }
 
   .panel-footer form.inline:not(.actions),
+  .packing-list form.inline,
+  form.inline:has([name="destination"]),
   [data-stock-availability] form.inline {
     margin: 0;
     width: 100%;
@@ -73,34 +75,36 @@
   }
 }
 
-.stock-holds {
-  .stat-strip {
-    grid-template-columns: 1fr 1fr 3fr;
-  }
+.stock-holds .stat-strip {
+  grid-template-columns: 1fr 1fr 3fr;
+}
 
-  article {
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-s);
-    align-items: center;
-    border-top: 1px solid var(--color-bg-secondary);
-    padding-top: 0.75rem;
-  }
+.stock-holds .panel-footer label:has(input[name="heldFor"]) {
+  flex: 1 1 12rem;
 
-  .kv-list {
-    flex: 1 1 22rem;
+  input {
+    width: 100%;
+    min-width: 0;
   }
 }
 
 .stock-work {
+  summary {
+    cursor: pointer;
+    color: var(--color-link);
+    font-weight: 600;
+  }
+
+  details[open] > summary {
+    margin-bottom: 0.5rem;
+  }
+
   .panel-subsection:not(:first-child) {
     border-top: 1px solid var(--color-bg-secondary);
     padding-top: 1rem;
   }
 
-  .stock-booking-heading {
+  .stock-booking-heading, .packing-progress, .stock-tools {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
@@ -112,34 +116,15 @@
     }
 
     p {
+      width: auto;
+      margin-inline-end: auto;
       font-size: 0.9rem;
-    }
-  }
-
-  [data-stock-availability] {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-s);
-    margin-top: 0.5rem;
-
-    h5 {
-      font-size: 1rem;
-    }
-
-    p {
-      margin: 0;
-    }
-
-    th.col-quantity, td.col-quantity {
-      width: 1%;
-      white-space: nowrap;
     }
   }
 
   th.col-quantity, td.col-quantity {
     width: 7rem;
     white-space: normal;
-    text-align: right;
     font-variant-numeric: tabular-nums;
   }
 
@@ -170,8 +155,8 @@
   }
 }
 
-@container stock-panel (max-width: 45rem) {
-  .panel .stacked-table {
+@mixin stack-stock-rows {
+  .stacked-table {
     display: block;
     thead {
       position: absolute;
@@ -217,8 +202,29 @@
   }
 }
 
+@container stock-panel (max-width: 45rem) {
+  .panel:where(:not(.stock-holds)) {
+    @include stack-stock-rows;
+  }
+}
+
+@container stock-panel (max-width: 30rem) {
+  .stock-holds {
+    @include stack-stock-rows;
+
+    .stacked-table tr {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+    }
+
+    .stacked-table td:has(form)::before {
+      display: none;
+    }
+  }
+}
+
 @container stock-panel (max-width: 34rem) {
-  .stock-work .panel-subsection .stacked-table tr {
+  .stock-work .panel-subsection > .table-scroll tr {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -228,29 +234,5 @@
 
   .panel-body .stat-value {
     font-size: 1rem;
-  }
-}
-
-/* Keep the three counts together below the item details. */
-@container stock-panel (max-width: 45rem) {
-  .stock-work [data-stock-availability] .stacked-table tr {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: 0.4rem;
-
-    td {
-      grid-column: span 3;
-    }
-
-    td.col-quantity {
-      grid-column: span 4;
-      width: auto;
-      white-space: normal;
-    }
-  }
-}
-
-@container stock-panel (max-width: 34rem) {
-  .stock-work [data-stock-availability] .stacked-table tr td {
-    grid-column: span 6;
   }
 }

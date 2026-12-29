@@ -7,7 +7,7 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { ApiQuantitySchema } from "#routes/api/request-schemas.ts";
+import { ApiQuantitySchema } from "#features/api/request-schemas.ts";
 import { parseNonNegativeMinorUnits } from "#shared/validation/money.ts";
 import { tryValidateTicketContact } from "#templates/fields/ticket.ts";
 import {

@@ -11,8 +11,15 @@ import {
   resultRows,
   type TxScope,
 } from "#db/client.ts";
+import { primaryPageRows, projectPart } from "#db/fill-together.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  typedSql,
+} from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
 import { mirrorFor } from "#payment/admit-move.ts";
@@ -65,15 +72,17 @@ export type StoredPaymentClaimRow = {
 
 /** One place says which columns a claim needs, so no reader can build a
  *  `StoredRow` that is missing one. */
-export const paymentClaimRowsSql = (where: SqlStatement): SqlStatement =>
-  sql`SELECT payment_session_id, attendee_id, failure_data,
+export const paymentClaimRowsSql = (
+  where: SqlStatement,
+): RowsStatement<StoredPaymentClaimRow> =>
+  typedSql(sql`SELECT payment_session_id, attendee_id, failure_data,
           payment_reference_index, charge.refund_state_name,
           CASE WHEN ${refundAuthorityWorkSql("charge.")}
             THEN 1 ELSE 0 END AS provider_refund_work
      FROM processed_payments AS payment
      LEFT JOIN payment_charges AS charge
        ON charge.reference_index = payment.payment_reference_index
-    WHERE ${where}`;
+    WHERE ${where}`);
 
 export const readPaymentClaimRows = async (
   tx: TxScope,
@@ -121,15 +130,11 @@ export const readAttendeeRowStates = async (
     ),
   );
 
-/** Read payment-row work from the primary without opening a write transaction. */
-export const loadAttendeeRowStates = async (
-  attendeeIds: readonly number[],
-): Promise<PaymentRowRecord[]> =>
-  asPaymentRowRecords(
-    await queryAllPrimary<StoredPaymentClaimRow>(
-      paymentClaimRowsSql(sql`attendee_id IN (${sqlList(attendeeIds)})`),
-    ),
-  );
+/** Read the same payment work from the primary for a confirmation page. */
+export const attendeeRowStatesPart = (attendeeId: number) => {
+  const statement = paymentClaimRowsSql(sql`attendee_id = ${attendeeId}`);
+  return projectPart(primaryPageRows(statement), asPaymentRowRecords);
+};
 
 /** Fail when a confirmer no longer owns every payment row it started with. */
 export const assertRefundRowsHeld = async (

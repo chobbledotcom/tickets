@@ -1,4 +1,4 @@
-import type { AttendeeStatusWriteInput } from "#db/attendee-statuses.ts";
+import type { AttendeeStatusWriteInput } from "#features/statuses/db.ts";
 
 /** A plain status input: not paid, not public, not a reservation. */
 export const statusInput = (

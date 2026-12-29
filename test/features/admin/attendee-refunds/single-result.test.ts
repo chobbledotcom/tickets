@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { singleRefundResultError } from "#routes/admin/attendee-refunds/single-result.ts";
-import type { RefundBatchResult } from "#routes/admin/refunds/provider.ts";
+import type { RefundBatchResult } from "#features/refunds/provider.ts";
+import { singleRefundResultError } from "#features/refunds/single-result.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 
 const ATTENDEE_ID = 42;

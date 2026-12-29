@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   combineRefundOutcomes,
   packByReferenceCount,
-} from "#routes/admin/refunds/waves.ts";
+} from "#features/refunds/waves.ts";
 import { refs } from "./helpers.ts";
 
 /** Three candidates named a, b, c with the given reference counts. */

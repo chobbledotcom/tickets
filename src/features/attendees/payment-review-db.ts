@@ -1,0 +1,146 @@
+/** Acknowledging exact payment-review cases without resolving their evidence. */
+
+import { hmacHash } from "#crypto/hashing.ts";
+import { logActivity } from "#db/activity-log.ts";
+import { withTransaction } from "#db/client.ts";
+import { projectPart } from "#db/fill-together.ts";
+import {
+  attendeeRowStatesPart,
+  type PaymentRowRecord,
+  paymentRowStateStatement,
+  paymentRowsWith,
+  readAttendeeRowStates,
+} from "#db/payment-claim.ts";
+import { sortStrings } from "#fp";
+import { type PaymentWorkStatus, paymentWorkFor } from "#payment/admit-move.ts";
+import {
+  acknowledgePaymentReview,
+  type PaymentReviewCase,
+} from "#payment/review.ts";
+import type { PaymentRowState } from "#payment/row-state.ts";
+import type { KindOnly } from "#shared/kind-only.ts";
+import { nowIso } from "#shared/now.ts";
+
+export type AcknowledgePaymentReviewInput = {
+  readonly attendeeId: number;
+  readonly listingId: number | null;
+  readonly reviewIdentity: string;
+};
+
+export type AcknowledgePaymentReviewResult = KindOnly<
+  | "acknowledged"
+  | "already_acknowledged"
+  | "claim_in_progress"
+  | "nothing_to_review"
+  | "review_changed"
+>;
+
+type PaymentReviewState =
+  | {
+      readonly identity: string;
+      readonly status: "needs_review";
+    }
+  | {
+      readonly status: Exclude<PaymentWorkStatus, "needs_review">;
+    };
+
+const REVIEW_ACTIVITY = "Payment review acknowledged by owner";
+
+const paymentWorkStatus = (
+  rows: readonly PaymentRowRecord[],
+): PaymentWorkStatus =>
+  paymentWorkFor(
+    rows.map(({ state }) => state),
+    rows.some(({ providerRefundWork }) => providerRefundWork),
+  ).status;
+
+type ReviewRow = {
+  readonly review: PaymentReviewCase;
+  readonly row: PaymentRowRecord;
+};
+
+const reviewRows = (rows: readonly PaymentRowRecord[]): ReviewRow[] =>
+  paymentRowsWith(rows, ({ review }) => review).map(({ row, value }) => ({
+    review: value,
+    row,
+  }));
+
+/** The form names the complete exact review set, without exposing its facts. */
+const reviewIdentity = (reviews: readonly ReviewRow[]): Promise<string> => {
+  const facts = sortStrings(
+    reviews.map(({ review, row }) =>
+      JSON.stringify([row.sessionId, review.caseId, review.reason]),
+    ),
+  );
+  return hmacHash(`payment-review:1:${JSON.stringify(facts)}`);
+};
+
+const stateFromRows = async (
+  rows: readonly PaymentRowRecord[],
+): Promise<PaymentReviewState> => {
+  const status = paymentWorkStatus(rows);
+  if (status !== "needs_review") return { status };
+  const reviews = reviewRows(rows);
+  return {
+    identity: await reviewIdentity(reviews),
+    status,
+  };
+};
+
+/** The form and the transaction must identify the same set of reviews. */
+export const paymentReviewPart = (attendeeId: number) =>
+  projectPart(attendeeRowStatesPart(attendeeId), stateFromRows);
+
+const acknowledgedState = (
+  { review, row }: ReviewRow,
+  acknowledgedAt: string,
+): PaymentRowState => ({
+  ...row.state,
+  review: acknowledgePaymentReview(review, acknowledgedAt),
+});
+
+const assertEveryRowChanged = (
+  rows: readonly PaymentRowRecord[],
+  affected: readonly number[],
+): void => {
+  const missed = rows.find((_, index) => affected[index] !== 1);
+  if (missed !== undefined) {
+    throw new Error("Payment review no longer owns its payment row");
+  }
+};
+
+/** Acknowledge only the exact review set the owner saw, in one transaction. */
+export const acknowledgeCurrentPaymentReview = (
+  input: AcknowledgePaymentReviewInput,
+): Promise<AcknowledgePaymentReviewResult> =>
+  withTransaction(async (tx) => {
+    const rows = await readAttendeeRowStates(tx, [input.attendeeId]);
+    const state = await stateFromRows(rows);
+    if (state.status === "moving") return { kind: "claim_in_progress" };
+    if (state.status !== "needs_review") return { kind: "nothing_to_review" };
+    if (state.identity !== input.reviewIdentity) {
+      return { kind: "review_changed" };
+    }
+    const changing = reviewRows(rows).filter(
+      ({ review }) => review.acknowledgedAt === undefined,
+    );
+    if (changing.length === 0) return { kind: "already_acknowledged" };
+
+    const acknowledgedAt = nowIso();
+    const results = await tx.batch(
+      await Promise.all(
+        changing.map((review) =>
+          paymentRowStateStatement(
+            review.row,
+            acknowledgedState(review, acknowledgedAt),
+          ),
+        ),
+      ),
+    );
+    assertEveryRowChanged(
+      changing.map(({ row }) => row),
+      results.map((result) => result.rowsAffected),
+    );
+    await logActivity(REVIEW_ACTIVITY, input.listingId, input.attendeeId, tx);
+    return { kind: "acknowledged" };
+  });

@@ -10,7 +10,6 @@
  * backstop above the page content.
  */
 
-import type { ActivityLogEntry } from "#db/activity-log.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
@@ -19,7 +18,6 @@ import type { FlankingNav, TabLink } from "#shared/entity-pages/core.ts";
 import { getFlashFormId } from "#shared/flash-context.ts";
 import { requestFlash } from "#shared/forms/flash.tsx";
 import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
-import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
 import {
   type AdminPageSpec,
   renderAdminPageSpec,
@@ -58,11 +56,6 @@ export interface ResolvedAction {
 export type LoadedSection =
   | { kind: "summary"; rows: SummaryRow[] }
   | {
-      kind: "activity";
-      entries: ActivityLogEntry[];
-      viewAllHref: string | null;
-    }
-  | {
       kind: "actions";
       titleKey: string;
       plain: ResolvedAction[];
@@ -86,19 +79,6 @@ const SummarySection = ({ section }: SectionOf<"summary">): JSX.Element => (
       </tr>
     ))}
   </DetailTable>
-);
-
-/** The activity log (full, or a preview with a "view all" link into the
- * Activity tab). */
-const ActivitySection = ({ section }: SectionOf<"activity">): JSX.Element => (
-  <>
-    <ActivityLogTable entries={section.entries} />
-    {section.viewAllHref && (
-      <p>
-        <a href={section.viewAllHref}>{t("entity.view_all_activity")}</a>
-      </p>
-    )}
-  </>
 );
 
 /** One action button row. */
@@ -166,7 +146,6 @@ const ActionsSection = ({
  * error here until its arm exists. */
 const SECTION_RENDERERS: KindAnswers<LoadedSection, JSX.Element | null> = {
   actions: (section) => ActionsSection({ section }),
-  activity: (section) => ActivitySection({ section }),
   custom: (section) => section.html,
   summary: (section) => SummarySection({ section }),
 };

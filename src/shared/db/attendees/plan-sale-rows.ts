@@ -1,16 +1,16 @@
 /** The plan booking rows of a list of buyers, with the money facts that say
  * whether each sale completed. The read takes no encrypted column. */
 
+import { sql } from "#db/sql.ts";
+import { buyerPlanPart } from "#features/built-sites/claims.ts";
+import type { Attendee } from "#types";
 import {
   BOOKING_ROW,
   pricePaidFromLedger,
   refundedFromLedger,
   refundedRowOf,
   remainingBalanceFromLedger,
-} from "#db/attendees/select.ts";
-import { buyerPlanPart } from "#db/built-sites/claims.ts";
-import { sql } from "#db/sql.ts";
-import type { Attendee } from "#types";
+} from "./select.ts";
 
 /** One booking row of a buyer on a plan listing. `id` is the buyer. */
 export type PlanSaleRow = Pick<

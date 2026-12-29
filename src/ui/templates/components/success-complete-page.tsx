@@ -8,8 +8,8 @@
  * several (join) — see AGENTS.md "One path for one-or-many".
  */
 
-import { ActionButton } from "#templates/components/actions.tsx";
-import { headingLayoutPage } from "#templates/components/heading-layout.tsx";
+import { ActionButton } from "./actions.tsx";
+import { headingLayoutPage } from "./heading-layout.tsx";
 
 export const SuccessCompletePage = ({
   title,

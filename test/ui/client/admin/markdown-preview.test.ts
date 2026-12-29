@@ -8,9 +8,9 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { MarkdownPreviewTemplate } from "#features/markdown-preview/templates.tsx";
 import { initMarkdownPreview } from "#src/ui/client/admin/markdown-preview.ts";
 import { initAdminModalShell } from "#src/ui/client/admin/modal.ts";
-import { MarkdownPreviewTemplate } from "#templates/admin/markdown-preview.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
 import { type FetchReply, stubFetch } from "#test-utils/fetch-stub.ts";
 import {

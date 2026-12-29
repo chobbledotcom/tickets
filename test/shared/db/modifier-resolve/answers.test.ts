@@ -1,12 +1,12 @@
 import { assert, assertRejects } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import type { ModifierInput } from "#features/modifiers/db.ts";
 import {
   answerModifierQuantities,
   oversubscribedAnswerTiers,
   resolveModifiers,
-} from "#db/modifier-resolve.ts";
-import type { ModifierInput } from "#db/modifiers.ts";
+} from "#features/modifiers/resolve-db.ts";
 import { checkoutItem } from "#test-utils/checkout-items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { insertModifierUsage, patchModifier } from "#test-utils/modifiers.ts";

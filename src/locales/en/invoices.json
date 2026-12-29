@@ -31,6 +31,7 @@
   "invoices.error.number_required": "Enter the invoice number.",
   "invoices.error.number_taken": "That invoice number is already used. Choose another one.",
   "invoices.error.open_invoice_exists": "This customer has a new invoice. Cancel that invoice before you create another one.",
+  "invoices.error.out_of_date": "This invoice is out of date. Check the order and preview the invoice again.",
   "invoices.field.attendee": "Customer number",
   "invoices.field.number": "Invoice number",
   "invoices.new_hint": "Enter the customer number and the invoice number. The next page shows the invoice text so you can check it before the site sends it.",

@@ -1,9 +1,9 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { builderApi } from "#features/builder/build.ts";
+import { getSupportPageText } from "#features/support/messages.ts";
 import { withMessageGroups } from "#i18n";
-import { builderApi } from "#shared/builder.ts";
-import { getSupportPageText } from "#shared/support.ts";
 import {
   stubBuildSiteApis,
   stubDenoBuilderApis,

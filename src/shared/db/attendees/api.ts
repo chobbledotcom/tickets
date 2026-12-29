@@ -6,15 +6,12 @@
  * method from this object at call time so those replacements take effect.
  */
 
-import { applyAttendeeAtomicEdit } from "#db/attendees/atomic-update.ts";
 import {
   checkBatchAvailabilityImpl,
   checkListingAvailability,
 } from "#db/attendees/capacity/checks.ts";
-import {
-  createAttendeeAtomicImpl,
-  createBookingAtomic,
-} from "#db/attendees/create.ts";
+import { applyAttendeeAtomicEdit } from "./atomic-update.ts";
+import { createAttendeeAtomicImpl, createBookingAtomic } from "./create.ts";
 
 /** Stubbable API for testing atomic operations */
 export const attendeesApi = {

@@ -11,12 +11,9 @@
 
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import {
-  type ContactChannel,
-  contactHash,
-  getVisits,
-} from "#db/contact-preferences.ts";
+import { contactHash, getVisits } from "#db/contact-preferences.ts";
 import { t } from "#i18n";
+import type { ContactChannel } from "#shared/contact-channel.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { somebodyBooksThroughTheSite } from "#test/specs/support/booking-setup.ts";
 import {
@@ -239,7 +236,7 @@ const forgettingTheEmail =
 export const organiserForgetsAStranger =
   forgettingTheEmail("nobody@example.com");
 
-/** The organiser presses delete having typed only spaces. The box is not a
- * required one, so a real browser lets this send through, and trimming must
- * still reject it as blank. */
-export const organiserForgetsNobodyInParticular = forgettingTheEmail("   ");
+/** A required text box can still submit spaces. */
+export const organiserForgetsNobodyInParticular = (
+  world: TicketsWorld,
+): Promise<void> => sendsEraseForm(world, { by: "phone", typing: "   " });

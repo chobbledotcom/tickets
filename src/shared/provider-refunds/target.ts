@@ -9,18 +9,18 @@ import {
 } from "#db/provider-refund-authority.ts";
 import type { Money } from "#payment/money.ts";
 import { refundCallbackReplayIndex } from "#payment/refund-request-identity.ts";
+import type {
+  ProviderRefundResult,
+  ProviderRefundTarget,
+  RefundEngineProvider,
+} from "#shared/provider-refunds.ts";
 import {
   initialRefundState,
   moveRefundToOwner,
   ownerReasonWhenDue,
   REFUND_OBSERVATION_DELAY_MS,
   refundAnswerFrom,
-} from "#shared/provider-refunds/state.ts";
-import type {
-  ProviderRefundResult,
-  ProviderRefundTarget,
-  RefundEngineProvider,
-} from "#shared/provider-refunds.ts";
+} from "./state.ts";
 
 interface LoadedRefundTarget {
   readonly callbackReplayIndex: string | undefined;

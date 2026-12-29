@@ -10,24 +10,54 @@
  * on writes), so adding amounts up is always safe.
  */
 
+import { queryBatch, resultRows, type TxScope } from "#db/client.ts";
+import { type PagePart, projectPageRows, readPart } from "#db/fill-together.ts";
+import {
+  type Condition,
+  desc,
+  type Expr,
+  equal,
+  literal,
+  or,
+  type ValuesStatement,
+  valued,
+  wholeCondition,
+} from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  sqlLiteral,
+  typedSql,
+} from "#db/sql.ts";
+import { groupToMap, unique, uniqueBy } from "#fp";
+import { accountKey } from "#shared/ledger/account.ts";
+import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
+import type { TransferListScope } from "#shared/ledger-scope.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import {
   ATTENDEE,
   BUSINESS_COST,
   COST,
   EXTERNAL,
   FEE_INCOME,
+  isRowAccountType,
   MODIFIER,
   REVENUE,
+  type RowAccountType,
   SERVICE_COST_ACCOUNT_TYPES,
-} from "#accounting/accounts.ts";
+} from "./accounts.ts";
 import {
   figureOf,
   listingIncomeSubquery,
   owedBy,
   recognisedIncomeOf,
-} from "#accounting/figures.ts";
-import { KIND } from "#accounting/kinds.ts";
-import { measuresPart } from "#accounting/measure-reads.ts";
+} from "./figures.ts";
+import { KIND } from "./kinds.ts";
+import { measuresPart } from "./measure-reads.ts";
 import {
   accountBalanceSubquery,
   accountsAmong,
@@ -41,57 +71,21 @@ import {
   modifierLeg,
   ofKind,
   touching,
-} from "#accounting/projection-sql.ts";
+} from "./projection-sql.ts";
+import { LEDGER_ROW, type LedgerRange, occurredAtRange } from "./range.ts";
 import {
-  LEDGER_ROW,
-  type LedgerRange,
-  occurredAtRange,
-} from "#accounting/range.ts";
-import {
-  selectByEventGroup,
+  byColumnIn,
   selectTransfers,
+  type TransferRead,
+  transferStatement,
   transfersPart,
-} from "#accounting/rows.ts";
-import { queryAll, queryBatch, resultRows, type TxScope } from "#db/client.ts";
-import { type PagePart, projectPageRows, readPart } from "#db/fill-together.ts";
-import {
-  among,
-  type Condition,
-  desc,
-  type Expr,
-  literal,
-  or,
-  valued,
-  wholeCondition,
-} from "#db/select/expression.ts";
-import {
-  type RowsStatement,
-  type SqlStatement,
-  sql,
-  sqlLiteral,
-  typedSql,
-} from "#db/sql.ts";
-import { groupToMap, unique, uniqueBy } from "#fp";
-import { accountKey } from "#shared/ledger/account.ts";
-import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
-import type { TransferListScope } from "#shared/ledger-scope.ts";
-import { firstOf, requireValue } from "#shared/required-value.ts";
+} from "./rows.ts";
 
 /** Newest first by business time, ties broken by id so the order is stable. */
 const newestFirst = (leg: Leg): SqlStatement[] => [
   desc(leg.occurredAt),
   desc(leg.id),
 ];
-
-/** The newest legs that pass the conditions, capped at `limit`. The order and
- *  the limit run in SQL, so the whole ledger is never loaded. */
-const newestTransfers = (
-  limit: number,
-  conditions: (leg: Leg) => readonly Condition[],
-) =>
-  transfersPart((ledger) =>
-    ledger.where(conditions).orderBy(newestFirst).limit(limit),
-  );
 
 /** The WHERE scope for "every transfer touching any of these accounts".
  *  One group per account type. */
@@ -108,8 +102,13 @@ const accountsScope = (accounts: readonly AccountRef[]): Expr<boolean> =>
     ),
   );
 
+const accountTransfersRead =
+  (accounts: readonly AccountRef[]): TransferRead =>
+  (ledger) =>
+    ledger.where(() => accountsScope(accounts));
+
 const accountTransfersPart = (accounts: readonly AccountRef[]) =>
-  transfersPart((ledger) => ledger.where(() => accountsScope(accounts)));
+  transfersPart(accountTransfersRead(accounts));
 
 /** Every transfer touching any requested account, grouped by account key. */
 export const transfersByAccounts = async (
@@ -140,49 +139,86 @@ export const transfersByAccountPart = (account: AccountRef) =>
 export const transfersByAccount = (account: AccountRef): Promise<Transfer[]> =>
   readPart(transfersByAccountPart(account));
 
-/** Every leg of one business event (booking, refund, …). */
-export const transfersByEventGroup = (
-  eventGroup: string,
-): Promise<Transfer[]> => selectByEventGroup(queryBatch, eventGroup);
+const transferAccountIds = (
+  rows: ReturnType<typeof transferStatement>,
+  types: readonly RowAccountType[],
+  ownId?: number,
+): ValuesStatement<number> => {
+  const typeList = sqlList(types);
+  const base = sql`WITH visible AS (${rows})
+    SELECT CAST(source_id AS INTEGER) AS id FROM visible
+    WHERE source_type IN (${typeList})
+    UNION
+    SELECT CAST(dest_id AS INTEGER) AS id FROM visible
+    WHERE dest_type IN (${typeList})`;
+  return ownId === undefined
+    ? typedSql<ValuesStatement<number>>(base)
+    : typedSql<ValuesStatement<number>>(
+        sql`${base} UNION SELECT ${ownId} AS id`,
+      );
+};
 
-/** One modifier's signed effect on one booking order: a surcharge adds, and a
- *  discount reduces. */
-export type OrderModifierLine = { amount: number; modifierId: number };
+/** The account ids of these row-backed types that touch `account`, plus the
+ *  account itself when its type belongs to the asked table. */
+export const accountTransferAccountIds = (
+  account: AccountRef,
+  types: readonly RowAccountType[],
+): ValuesStatement<number> => {
+  const ownId =
+    isRowAccountType(account.type) && types.includes(account.type)
+      ? Number(account.id)
+      : undefined;
+  return transferAccountIds(
+    transferStatement(accountTransfersRead([account])(from(tables.transfers))),
+    types,
+    ownId,
+  );
+};
+
+/** Keep each sale and its price changes under the order that posted them. */
+export const orderLegs = (groups: readonly string[]) =>
+  byColumnIn("eventGroup", groups)(ledgerLegs());
 
 type OrderModifierRow = {
   amount: number | bigint;
   event_group: string;
-  modifier_id: number | bigint;
+  name: string | null;
 };
 
 /** The modifiers that changed the price of each booking order, keyed by the
  *  order's event group. It reads the order's `modifier` legs, so each figure is
  *  the one the sale posted, and a discount keeps its minus sign. */
-export const orderModifierLines = async (
-  eventGroups: readonly string[],
-): Promise<Map<string, OrderModifierLine[]>> => {
-  const groups = unique([...eventGroups]);
-  if (groups.length === 0) return new Map();
+export const orderModifierLinesPart = (
+  eventGroups: string[],
+  deletedName: string,
+) => {
+  const groups = unique(eventGroups);
   const modifierId = (leg: Leg): Expr<number> =>
     valued(sql`CAST(${modifierLeg.accountId(leg)} AS INTEGER)`);
-  const rows = await queryAll(
-    ledgerLegs()
-      .where((leg) => [modifierLeg.filter(leg), among(leg.eventGroup, groups)])
-      .groupBy((leg) => [leg.eventGroup, modifierId(leg)])
-      .orderBy((leg) => [leg.eventGroup, modifierId(leg)])
-      .select((leg) => ({
-        amount: modifierLeg.signedAmount(leg),
-        event_group: leg.eventGroup,
-        modifier_id: modifierId(leg),
-      })),
+  return projectPageRows(
+    groups.length
+      ? orderLegs(groups)
+          .where(modifierLeg.filter)
+          // A deleted modifier keeps its own amount, even if several names are gone.
+          .leftJoin("modifier", tables.modifiers, (leg) =>
+            equal(leg.modifier.id, modifierId(leg)),
+          )
+          .groupBy((leg) => [leg.eventGroup, modifierId(leg)])
+          .orderBy((leg) => [leg.eventGroup, modifierId(leg)])
+          .select((leg) => ({
+            amount: modifierLeg.signedAmount(leg),
+            event_group: leg.eventGroup,
+            name: leg.modifier.name,
+          }))
+      : null,
+    groupToMap(
+      (row: OrderModifierRow) => row.event_group,
+      (row: OrderModifierRow) => ({
+        amount: Number(row.amount),
+        name: row.name ?? deletedName,
+      }),
+    ),
   );
-  return groupToMap(
-    (row: OrderModifierRow) => row.event_group,
-    (row: OrderModifierRow): OrderModifierLine => ({
-      amount: Number(row.amount),
-      modifierId: Number(row.modifier_id),
-    }),
-  )(rows);
 };
 
 /** The whole ledger. For tests and small reports. Scoped reads are preferred on
@@ -225,16 +261,39 @@ const transferLegScope =
  * cost legs stay visible. Order and limit run in SQL so the whole ledger is
  * never loaded.
  */
+const visibleTransferRead =
+  (range: LedgerRange, scope: TransferListScope, limit: number): TransferRead =>
+  (ledger) =>
+    ledger
+      .where((leg) => [
+        VISIBLE_TRANSFER_SCOPE,
+        ...occurredAtRange(range),
+        transferLegScope(scope)(leg),
+      ])
+      .orderBy(newestFirst)
+      .limit(limit);
+
 export const visibleTransfersPart = (
   range: LedgerRange,
   scope: TransferListScope,
   limit: number,
-) =>
-  newestTransfers(limit, (leg) => [
-    VISIBLE_TRANSFER_SCOPE,
-    ...occurredAtRange(range),
-    transferLegScope(scope)(leg),
-  ]);
+) => transfersPart(visibleTransferRead(range, scope, limit));
+
+/** The account ids of these row-backed types that the visible transfers touch.
+ *  The subquery repeats the visible transfer read, so a page names its rows in
+ *  the same batch. */
+export const visibleTransferAccountIds = (
+  range: LedgerRange,
+  scope: TransferListScope,
+  limit: number,
+  types: readonly RowAccountType[],
+): ValuesStatement<number> =>
+  transferAccountIds(
+    transferStatement(
+      visibleTransferRead(range, scope, limit)(from(tables.transfers)),
+    ),
+    types,
+  );
 
 type ActivityBoundsRow = {
   min_ms: number | bigint | null;

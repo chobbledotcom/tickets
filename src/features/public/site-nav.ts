@@ -9,24 +9,44 @@
  * item keeps its link. Page targets are always live.
  */
 
-import { getAllCategories } from "#db/categories.ts";
-import { cachedPart, type PagePart, readPart } from "#db/fill-together.ts";
-import { groups } from "#db/groups.ts";
-import { getListingsWithCountsByIds } from "#db/listings/records.ts";
+import {
+  combinePageParts,
+  knownPart,
+  type PagePart,
+  projectPart,
+  whenPart,
+} from "#db/fill-together.ts";
+import { getGroupsInOrder } from "#db/groups.ts";
 import { rootCategories, rootPages } from "#db/nav-roots.ts";
-import { hasNewsPosts, newsExistenceRead } from "#db/news-posts.ts";
 import { publicPageCache } from "#db/public-page-reads.ts";
-import { hasReviews, reviewsExistenceRead } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { allPageItemsRead } from "#db/site-page-items.ts";
-import { sitePagesNavRead } from "#db/site-pages.ts";
-import { compact, filter, map, pipe, unique } from "#fp";
+import { allCategoriesPart } from "#features/categories/db.ts";
 import {
   categoryAncestorIds,
   categoryChildren,
   categoryTree,
   compareCategories,
-} from "#shared/category-tree.ts";
+} from "#features/categories/tree.ts";
+import { hasNewsPostsPart } from "#features/news/db.ts";
+import { hasReviewsPart } from "#features/reviews/db.ts";
+import {
+  buildForest,
+  buildNavModel,
+  navChainPageIds,
+  pageNavNode,
+} from "#features/site-pages/core.ts";
+import { sitePagesNavPart } from "#features/site-pages/db.ts";
+import { allPageItemsPart } from "#features/site-pages/items-db.ts";
+import { loadPageForest } from "#features/site-pages/load.ts";
+import { sitePageItemTargets } from "#features/site-pages/target.ts";
+import type {
+  NavModel,
+  NavNode,
+  ResolvedTarget,
+  TargetKey,
+  TargetMap,
+} from "#features/site-pages/types.ts";
+import { filter, map, pipe, unique } from "#fp";
 import { isStandaloneBookable } from "#shared/listing-visibility.ts";
 import {
   effectivePublicListingsMode,
@@ -35,28 +55,12 @@ import {
 import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import {
-  buildForest,
-  buildNavModel,
-  navChainPageIds,
-  pageNavNode,
-} from "#shared/site-pages/core.ts";
-import { loadPageForest } from "#shared/site-pages/load.ts";
-import { sitePageItemTargets } from "#shared/site-pages/target.ts";
-import type {
-  NavModel,
-  NavNode,
-  ResolvedTarget,
-  TargetKey,
-  TargetMap,
-} from "#shared/site-pages/types.ts";
-import {
   navFlags,
   type PublicListingsNav,
   type PublicNavProps,
 } from "#templates/public/shared.tsx";
 import type { Category, SitePageItem, SitePageItemType } from "#types";
-import { classifyForDiscovery } from "./discovery.ts";
-import { loadBookableGroupIds } from "./group-liveness.ts";
+import { loadCatalog, selectedCatalog } from "./group-liveness.ts";
 import type { TicketSharedContext } from "./types.ts";
 
 /** The distinct item ids of one leaf type among the loaded edges. */
@@ -88,43 +92,23 @@ const leafTargetEntry = (
 const resolveTargets = async (
   items: readonly SitePageItem[],
 ): Promise<TargetMap> => {
+  if (items.length === 0) return new Map();
   const listingIds = leafIds(items, "listing");
   const groupIds = leafIds(items, "group");
-  const [referencedRows, allGroups] = await Promise.all([
-    getListingsWithCountsByIds(listingIds),
-    // No group leaf renders, no group row is read: the all-groups read exists
-    // only to answer the group leaves' liveness.
-    groupIds.length > 0 ? groups.getAll() : Promise.resolve([]),
-  ]);
-  const referenced = compact(referencedRows);
-  const referencedGroups = allGroups.filter((group) =>
-    groupIds.includes(group.id),
+  const referencedGroups = await getGroupsInOrder(groupIds);
+  const rows = await selectedCatalog(referencedGroups, listingIds);
+  const { classification, groups } = await loadCatalog(
+    rows,
+    knownPart(null),
+    "linked",
   );
-  // A referenced listing is live iff its own booking page serves. It must be
-  // active, not a renewal tier, have a standalone public page, and not be a
-  // parent projected sold out. One classification over the referenced listings
-  // serves the whole set. It loads each parent's children itself, so the
-  // sold-out projection is complete.
-  const { nonStandaloneChildIds, soldOutParentIds } =
-    referenced.length > 0
-      ? await classifyForDiscovery(referenced)
-      : {
-          nonStandaloneChildIds: new Set<number>(),
-          soldOutParentIds: new Set<number>(),
-        };
   const bookableLeaf = isStandaloneBookable(
-    nonStandaloneChildIds,
-    soldOutParentIds,
+    classification.nonStandaloneChildIds,
+    classification.soldOutParentIds,
   );
-  // A group is live iff its /ticket/<group> page serves via the shared
-  // groupBookable gate. A regular group needs one standalone-bookable visible
-  // member, and a package needs the whole bundle to fit. This matches what the
-  // /listings group card and group QR advertise, so the nav cannot link to a
-  // dead page. Members and package booking facts are loaded in batches, so a
-  // page with many group leaves does not add one query per group.
-  const bookableGroupIds = await loadBookableGroupIds(referencedGroups);
+  const bookableGroupIds = new Set(groups.map(({ group }) => group.id));
   return new Map([
-    ...referenced.map((listing) =>
+    ...rows.listings.map((listing) =>
       leafTargetEntry(
         "listing",
         listing,
@@ -234,11 +218,11 @@ const loadPublicListingsNav = async (
 /** Category pages already hold the tree. Private requests reuse the isolate cache. */
 const categorySource = (
   mode: PublicListingsMode,
-  activeCategoryId: number | undefined,
+  activeCategorySlug: string | undefined,
   fresh: boolean,
 ) => {
   if (mode === "default" || mode === "hidden") return "none";
-  return fresh && activeCategoryId === undefined ? "roots" : "tree";
+  return fresh && activeCategorySlug === undefined ? "roots" : "tree";
 };
 
 type MenuSection = "news" | "reviews" | "page";
@@ -247,10 +231,10 @@ type MenuSection = "news" | "reviews" | "page";
 export const publicMenu = (
   current: TargetKey | null,
   {
-    activeCategoryId,
+    activeCategorySlug,
     section,
   }: {
-    activeCategoryId?: number;
+    activeCategorySlug?: string;
     section?: MenuSection;
   } = {},
 ): PagePart<PublicNavProps> => {
@@ -260,34 +244,42 @@ export const publicMenu = (
   );
   const showReviews = settingsRead.reviewsEnabled && !getIframeMode();
   const fresh = publicPageCache() !== undefined;
-  const source = categorySource(mode, activeCategoryId, fresh);
-  const categories = source === "tree" ? getAllCategories() : undefined;
-  // A news or reviews page already knows that its section has content.
-  const reads = [
-    ...(section === "news" ? [] : [newsExistenceRead]),
-    ...(showReviews && section !== "reviews" ? [reviewsExistenceRead] : []),
-    ...(current === null
-      ? [rootPages.read]
-      : [sitePagesNavRead, allPageItemsRead]),
-    ...(source === "roots" ? [rootCategories.read] : []),
-  ];
-  return cachedPart(
-    reads,
-    async () => ({
-      ...navFlags(),
-      hasNews: section === "news" || (await hasNewsPosts()),
-      hasReviews:
-        showReviews && (section === "reviews" || (await hasReviews())),
-      listingsNav: await loadPublicListingsNav(
-        mode,
-        activeCategoryId,
-        await categories,
+  const source = categorySource(mode, activeCategorySlug, fresh);
+  return combinePageParts(
+    {
+      categories: whenPart(source === "tree", allCategoriesPart, undefined),
+      hasNews: whenPart(section !== "news", hasNewsPostsPart, true),
+      hasReviews: whenPart(
+        showReviews && section !== "reviews",
+        hasReviewsPart,
+        showReviews,
       ),
-      pages: await publicNavModel(current),
-    }),
-    categories,
+      pages:
+        current === null
+          ? projectPart(rootPages.part(), () => publicNavModel(null))
+          : combinePageParts(
+              { items: allPageItemsPart(), pages: sitePagesNavPart() },
+              () => publicNavModel(current),
+            ),
+      roots: whenPart(source === "roots", rootCategories.part, undefined),
+    },
+    async ({ categories, hasNews, hasReviews, pages }) => {
+      const activeCategoryId =
+        activeCategorySlug === undefined
+          ? undefined
+          : categories?.find((category) => category.slug === activeCategorySlug)
+              ?.id;
+      return {
+        ...navFlags(),
+        hasNews,
+        hasReviews,
+        listingsNav: await loadPublicListingsNav(
+          mode,
+          activeCategoryId,
+          categories,
+        ),
+        pages,
+      };
+    },
   );
 };
-
-export const publicNavProps = async (...args: Parameters<typeof publicMenu>) =>
-  await readPart(publicMenu(...args));

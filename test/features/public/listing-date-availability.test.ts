@@ -12,8 +12,8 @@ import {
   listingChildren,
   setListingChildrenWithPackageCheckTx,
 } from "#db/listing-parents.ts";
+import { loadDailyDateAvailability } from "#features/public/listing-date-availability.ts";
 import { handleRequest } from "#routes";
-import { loadDailyDateAvailability } from "#routes/public/listing-date-availability.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
@@ -93,13 +93,9 @@ const dateFilterQueries = async (
   return queries;
 };
 
-/** The capacity reads that used to repeat per package: every statement the
- * page reads `listing_attendees` with (the per-listing day loads and the
- * per-group day loads). */
+/** Count each trip once, even if a batch reads both listings and groups. */
 const capacityReads = (queries: readonly string[]): number =>
-  queries.filter(
-    (sql) => /^SELECT/.test(sql) && sql.includes("listing_attendees"),
-  ).length;
+  queries.filter((sql) => sql.includes("listing_attendees")).length;
 
 describeWithEnv(
   "the date-filtered listings page",
@@ -117,8 +113,8 @@ describeWithEnv(
 
     it("adding daily packages does not add capacity reads or break the budget", async () => {
       await enablePublicSite();
-      const many = await dateFilterQueries(CAPPED_DAILY_PACKAGES);
-      const one = await dateFilterQueries(1, CAPPED_DAILY_PACKAGES);
+      const one = await dateFilterQueries(1);
+      const many = await dateFilterQueries(CAPPED_DAILY_PACKAGES - 1, 1);
 
       expect(capacityReads(many)).toBe(capacityReads(one));
       expect(many.length).toBeLessThanOrEqual(40);
@@ -339,6 +335,22 @@ describeWithEnv(
       const soldOut = await loadDailyDateAvailability([parent], date, []);
 
       expect(soldOut).toEqual(new Set());
+    });
+
+    it("falls back when a preloaded snapshot is shorter than the widest span", async () => {
+      const listing = await createDailyTestListing({ durationDays: 3 });
+      const date = (await bookableStartDates(listing.id))[0]!;
+      const short = {
+        bookedByDay: new Map<number, Map<string, number>>(),
+        datelessGroupRemaining: new Map<number, number>(),
+        days: [date],
+        groupByDay: new Map<number, Map<string, number>>(),
+        membership: new Map<number, number[]>(),
+      };
+
+      expect(
+        await loadDailyDateAvailability([listing], date, [], undefined, short),
+      ).toEqual(new Set());
     });
 
     it("a fully booked daily member makes only its package sold out", async () => {

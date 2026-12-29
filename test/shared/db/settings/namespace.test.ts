@@ -2,11 +2,12 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   isSet,
-  known,
+  parsed,
   snapGetters,
   withProperties,
 } from "#db/settings/namespace.ts";
 import { settings } from "#db/settings.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 
 describe("db > settings namespace", () => {
   it("adds every property of the part to the target", () => {
@@ -46,32 +47,37 @@ describe("db > settings namespace", () => {
   });
 
   it("reads an is-set getter from the snapshot", () => {
-    const getters = snapGetters({ hasKey: isSet("superuser_choice") });
+    const getters = snapGetters({ hasKey: isSet("email_api_key") });
 
-    settings.setForTest({ superuser_choice: "enabled" });
+    settings.setForTest({ email_api_key: "secret" });
     try {
       expect(getters.hasKey).toBe(true);
-      settings.setForTest({ superuser_choice: "" });
+      settings.setForTest({ email_api_key: "" });
       expect(getters.hasKey).toBe(false);
     } finally {
       settings.clearTestOverrides();
     }
   });
 
-  it("reads a known-value getter through its guard and fallback", () => {
+  it("memoizes a parsed getter by stored string value", () => {
+    const calls = stateCell(0);
     const getters = snapGetters({
-      country: known({
-        fallback: "US",
-        isKnown: (candidate): candidate is "US" => candidate === "US",
-        key: "country",
+      parsed: parsed("country", (stored) => {
+        calls.write(calls.get() + 1);
+        return { code: stored };
       }),
     });
 
-    settings.setForTest({ country: "US" });
+    settings.setForTest({ country: "GB" });
     try {
-      expect(getters.country).toBe("US");
-      settings.setForTest({ country: "Mars" });
-      expect(getters.country).toBe("US");
+      const first = getters.parsed;
+      const second = getters.parsed;
+      expect(first).toEqual({ code: "GB" });
+      expect(second).toBe(first);
+      expect(calls.get()).toBe(1);
+      settings.setForTest({ country: "US" });
+      expect(getters.parsed).toEqual({ code: "US" });
+      expect(calls.get()).toBe(2);
     } finally {
       settings.clearTestOverrides();
     }

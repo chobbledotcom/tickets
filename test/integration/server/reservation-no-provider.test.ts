@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { requirePublicDefaultStatus } from "#db/attendee-statuses.ts";
 import { settings } from "#db/settings.ts";
+import { requirePublicDefaultStatus } from "#features/statuses/db.ts";
 import { bookFreeOrder } from "#test/integration/server/_shared-setup.ts";
 import { stubWebhookFetch } from "#test/shared/webhook/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

@@ -3,11 +3,8 @@
 
 import * as v from "valibot";
 import { sumOf } from "#fp";
-import type { StockMeasureItem } from "#shared/stock/calculators.ts";
-import {
-  PositiveWholeNumber,
-  UNIT_TRACKING_MODE,
-} from "#shared/stock/primitives.ts";
+import type { StockMeasureItem } from "./calculators.ts";
+import { PositiveWholeNumber, UNIT_TRACKING_MODE } from "./primitives.ts";
 
 export const StockPoolRowSchema = v.object({
   id: PositiveWholeNumber,

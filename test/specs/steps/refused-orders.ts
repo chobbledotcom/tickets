@@ -9,8 +9,8 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { customPriceFieldName, quantityFieldName } from "#booking/tree.ts";
 import { settings } from "#db/settings.ts";
+import { TICKETS_UNAVAILABLE_MESSAGE } from "#features/public/ticket-submit/paths.ts";
 import { t } from "#i18n";
-import { TICKETS_UNAVAILABLE_MESSAGE } from "#routes/public/ticket-submit/paths.ts";
 import {
   addAnswer,
   assignQuestion,
@@ -403,10 +403,9 @@ Then(
   function (this: TicketsWorld): void {
     const attempt = sentOrder(this);
     expect(attempt.wasBooked).toBe(false);
-    // The site's exact words, from src/features/public/ticket-submit/prepare.ts.
     assertStringIncludes(
       attempt.browser.pageText,
-      "Please select at least one ticket",
+      t("public.ticket.select_one"),
     );
   },
 );

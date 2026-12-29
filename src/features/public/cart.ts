@@ -7,15 +7,23 @@
  * line and row. The cart never restricts what can be booked beyond stock.
  */
 
+import { zip } from "@std/collections/zip";
+import { buildPagePackage } from "#booking/page-packages.ts";
+import { hmacHash } from "#crypto/hashing.ts";
+import { groups } from "#db/groups.ts";
 import { getListingsBySlugs } from "#db/listings/records.ts";
-import { unique, uniqueBy } from "#fp";
-import { notFoundResponse } from "#routes/response.ts";
+import { notFoundResponse } from "#features/response.ts";
+import { compact, unique, uniqueBy } from "#fp";
 import { idSet } from "#shared/fp-records.ts";
-import type { Group, ListingWithCount } from "#types";
-import { type GroupWithListings, loadCartPackagesBySlugs } from "./groups.ts";
+import type { ListingWithCount } from "#types";
+import { loadPackageCapacity } from "./child-listings.ts";
+import {
+  type CartPackage,
+  loadCartPackagesBySlugs,
+  primeBookingLinks,
+} from "./groups.ts";
 import { dropChildListings } from "./page-listings.ts";
-import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
-import { getTicketContext, loadPagePackages } from "./ticket-payment.ts";
+import { distinctListings } from "./ticket-listings.ts";
 import {
   type BySlugsHandler,
   handleTicket,
@@ -25,38 +33,17 @@ import {
 /** One resolved cart item: a standalone listing or a whole package. */
 type CartItem =
   | { kind: "listing"; listing: ListingWithCount }
-  | { kind: "package"; group: Group; members: ListingWithCount[] };
-
-/** The complete package behind each slug that names no listing, keyed by slug.
- * Slugs are unique across listings and packages, so only leftovers can name a
- * package. They resolve in one batch instead of one lookup per slug. */
-const cartPackagesBySlug = async (
-  slugs: string[],
-  listings: (ListingWithCount | null)[],
-): Promise<Map<string, GroupWithListings>> => {
-  const packageSlugs = unique(
-    slugs.filter((_, index) => (listings[index] ?? null) === null),
-  );
-  const packages = await loadCartPackagesBySlugs(packageSlugs);
-  return new Map(
-    packageSlugs.flatMap((slug, index) => {
-      const pkg = packages[index];
-      return pkg ? [[slug, pkg] as const] : [];
-    }),
-  );
-};
+  | ({ kind: "package" } & CartPackage);
 
 /** One resolved cart item for a slug, or null when unbookable or missing. */
 const cartItemFor = (
-  listing: ListingWithCount | null,
-  pkg: GroupWithListings | undefined,
+  listing: ListingWithCount | null | undefined,
+  pkg: CartPackage | null | undefined,
 ): CartItem | null => {
-  if (listing !== null) {
+  if (listing !== null && listing !== undefined) {
     return listing.active ? { kind: "listing", listing } : null;
   }
-  return pkg === undefined
-    ? null
-    : { group: pkg.group, kind: "package", members: pkg.listings };
+  return pkg === null || pkg === undefined ? null : { ...pkg, kind: "package" };
 };
 
 /** Stable deduplication key that keeps standalone and package paths separate. */
@@ -70,10 +57,26 @@ const cartItemKey = (item: CartItem): string =>
 const resolveCartSlugs = async (
   slugs: string[],
 ): Promise<CartItem[] | null> => {
-  const listings = await getListingsBySlugs(slugs);
-  const packagesBySlug = await cartPackagesBySlug(slugs, listings);
-  const resolved = slugs.flatMap((slug, index) => {
-    const item = cartItemFor(listings[index] ?? null, packagesBySlug.get(slug));
+  const cachedPackages = await Promise.all(
+    slugs.map(async (slug) => {
+      const group = groups.peekByKey(await hmacHash(slug));
+      return group?.isPackage === true ? slug : null;
+    }),
+  );
+  const cachedPackageSlugs = new Set(compact(cachedPackages));
+  const listingSlugs = slugs.filter((slug) => !cachedPackageSlugs.has(slug));
+  const listings = await getListingsBySlugs(listingSlugs);
+  const listingBySlug = new Map(zip(listingSlugs, listings));
+  const missingSlugs = unique(
+    [...listingBySlug].flatMap(([slug, listing]) =>
+      listing === null ? [slug] : [],
+    ),
+  );
+  const packageSlugs = unique([...cachedPackageSlugs, ...missingSlugs]);
+  const packages = await loadCartPackagesBySlugs(packageSlugs);
+  const packageBySlug = new Map(zip(packageSlugs, packages));
+  const resolved = slugs.flatMap((slug) => {
+    const item = cartItemFor(listingBySlug.get(slug), packageBySlug.get(slug));
     return item === null ? [] : [item];
   });
   // Drop only an exact repeat of the same standalone listing or package. A
@@ -85,9 +88,9 @@ const resolveCartSlugs = async (
 /** The cart's listings in item order, with packages expanded to their members.
  * Each listing stays once. Its package and standalone paths remain separate. */
 const cartListings = (items: CartItem[]): ListingWithCount[] =>
-  uniqueBy((listing: ListingWithCount) => listing.id)(
+  distinctListings(
     items.flatMap((item) =>
-      item.kind === "listing" ? [item.listing] : item.members,
+      item.kind === "listing" ? [item.listing] : item.listings,
     ),
   );
 
@@ -115,49 +118,31 @@ export const handleCartBySlugs: BySlugsHandler<
     ),
   );
   const listings = cartListings(items);
-  const dropped = new Set(
-    (await dropChildListings(listings)).map((listing) => listing.id),
-  );
+  const groupRemaining = await primeBookingLinks(listings);
+  const topLevelIds = idSet(await dropChildListings(listings));
   const withoutChildren = listings.filter(
-    (listing) => dropped.has(listing.id) || soloChildIds.has(listing.id),
+    (listing) => topLevelIds.has(listing.id) || soloChildIds.has(listing.id),
   );
   if (withoutChildren.length === 0) return notFoundResponse();
   const survivingIds = idSet(withoutChildren);
-  const activeListings =
-    await buildTicketListingsWithGroupCapacity(withoutChildren);
-  const packages = await loadPagePackages(
-    items.flatMap((item) =>
-      item.kind === "package"
-        ? [
-            {
-              group: item.group,
-              memberListingIds: item.members
-                .map((member) => member.id)
-                .filter((id) => survivingIds.has(id)),
-            },
-          ]
-        : [],
-    ),
+  const capacity = await loadPackageCapacity(withoutChildren, groupRemaining);
+  const activeListings = capacity.ticketsFor(withoutChildren);
+  const packages = items.flatMap((item) => {
+    if (item.kind === "listing") return [];
+    const members = item.listings
+      .map((member) => member.id)
+      .filter((id) => survivingIds.has(id));
+    return [buildPagePackage(item.group, members, item.pricing)];
+  });
+  const roots = items.map((item) =>
+    item.kind === "package" ? item.group : item.listing,
   );
   return handleTicket({
-    // The page's robots policy follows the SELECTED roots: each package group
-    // and explicit standalone listing the visitor picked. It ignores the
-    // listings the packages expand into.
-    getContext: (listings) =>
-      getTicketContext(
-        listings,
-        undefined,
-        packages,
-        items.map((item) =>
-          item.kind === "package"
-            ? { hidden: item.group.hidden }
-            : { hidden: item.listing.hidden },
-        ),
-      ),
     listings: activeListings,
     mode,
     prefill: parseQuantityPrefill(request, activeListings),
     request,
+    selection: { capacity, packages, roots },
     slugs,
   });
 };

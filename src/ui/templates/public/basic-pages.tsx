@@ -5,6 +5,7 @@ import { CONTACT_JS_PATH } from "#shared/asset-paths.ts";
 import { getContactForm } from "#shared/forms/contact.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { MessageFields } from "#shared/forms/message-fields.tsx";
+import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { renderPageMarkdown } from "#shared/markdown.ts";
 import {
   feedDiscoveryTags,
@@ -57,13 +58,15 @@ const ContactForm = ({
 }: {
   botpoisonPublicKey: string;
 }): JSX.Element => {
+  const form = getContactForm();
   const botpoisonAttr: Record<`data-${string}`, string> = botpoisonPublicKey
     ? { "data-botpoison-public-key": botpoisonPublicKey }
     : {};
   return (
     <CsrfForm action="/contact" {...botpoisonAttr}>
       <h2>{t("public.send_us_a_message")}</h2>
-      <MessageFields fieldsHtml={getContactForm().render()} />
+      <Raw html={form.renderField("email", savedFormValue("email"))} />
+      <MessageFields form={form} />
     </CsrfForm>
   );
 };

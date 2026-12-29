@@ -7,20 +7,21 @@ import type {
   TokenBookingRow,
 } from "#db/attendee-types.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
-import { packageDisplaysForRows } from "#db/groups/package-display.ts";
-import { getListingWithCount } from "#db/listings/records.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import {
-  clearTokenAttempts,
-  isTokenRateLimited,
-  recordTokenFailure,
-} from "#db/token-attempts.ts";
-import { compact, unique } from "#fp";
-import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
-import type { PathMethodRoute } from "#routes/types.ts";
+  type ConfirmationPage,
+  getAttendeesByTokens,
+  getWalletTicketOrNull,
+  type TicketConfirmation,
+  ticketConfirmation,
+} from "#db/attendees/tokens.ts";
+import { getListingsWithCountsByIds } from "#db/listings/records.ts";
+import { settingsRead } from "#db/settings/read.ts";
+import { notFoundResponse, publicPageResponse } from "#features/response.ts";
+import type { PathMethodRoute } from "#features/types.ts";
+import { byId, compact, unique } from "#fp";
 import type { WalletPassData } from "#shared/apple-wallet.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
+import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { listingDetails } from "#shared/listing-details.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { getRequestClientIp } from "#shared/request-context.ts";
@@ -34,6 +35,11 @@ import {
   hasTicketQuantity,
   type ListingWithCount,
 } from "#types";
+import {
+  clearTokenAttempts,
+  isTokenRateLimited,
+  recordTokenFailure,
+} from "./token-attempts.ts";
 
 export type { WalletPassData };
 
@@ -55,65 +61,59 @@ export type TokenEntry = {
 /** Cache wallet responses for 1 hour on CDN, 5 minutes in browser */
 export const WALLET_CACHE_CONTROL = "public, max-age=300, s-maxage=3600";
 
-/** Build shared wallet pass data from a resolved token entry */
-export const buildWalletPassData = (
-  entry: TokenEntry,
-  token: string,
-): WalletPassData => {
-  const { listing, attendee } = entry;
-  const domain = getEffectiveDomain();
-  return {
-    ...listingDetails(listing),
-    attendeeDate: attendee.date,
-    checkinUrl: buildCheckinUrl(token),
-    currencyCode: settingsRead.currency,
-    organizationName: domain,
-    pricePaid: Number(attendee.price_paid),
-    quantity: attendee.quantity,
-    serialNumber: token,
-  };
-};
+/** Ticket dates use the calendar day on the stored booking. */
+const bookingDay = (start: string | null) =>
+  start ? start.slice(0, 10) : null;
 
-/** Result of looking up a single token's wallet pass data */
 export type SingleTokenResult =
   | { ok: true; passData: WalletPassData }
   | { ok: false; response: Response };
 
-/** Look up a single token and build wallet pass data, returning 404 on failure.
- * For multi-listing attendees, returns the first listing's pass data. */
+/** Apple and Google both issue one pass for the first eligible listing. */
 export const lookupSingleTokenPassData = async (
   tokens: string[],
 ): Promise<SingleTokenResult> => {
-  const token = tokens[0];
+  const [token] = tokens;
   if (!token || tokens.length > 1) {
     return { ok: false, response: await notFoundResponse() };
   }
-
-  const result = await lookupAttendees([token]);
-  if (!result.ok) return { ok: false, response: result.response };
-
-  const entries = await resolveEntries(result.attendees);
-  const entry = entries[0];
-  if (!entry) return { ok: false, response: await notFoundResponse() };
-  // A wallet pass uses one member listing, so it misrepresents a package
-  // bundle. For a HIDDEN package, it also leaks a member name and location
-  // to anyone with the token. The ticket page omits wallet links for package
-  // cards, and the direct pass endpoints return 404 to match. Check EVERY
-  // booking under the token, not only the first. A merge can leave standalone
-  // and package rows on one token, and the pass QR checks them all in. A
-  // single-listing pass is wrong whenever ANY row is a package member, even
-  // when it does not sort first.
-  const packageDisplays = await packageDisplaysForRows(entries);
-  if (packageDisplays.size > 0) {
-    return { ok: false, response: await notFoundResponse() };
-  }
-  return { ok: true, passData: buildWalletPassData(entry, token) };
+  const ticket = await getWalletTicketOrNull(token);
+  if (!ticket) return { ok: false, response: await notFoundResponse() };
+  return {
+    ok: true,
+    passData: {
+      ...listingDetails(ticket),
+      attendeeDate: bookingDay(ticket.startAt),
+      checkinUrl: buildCheckinUrl(token),
+      currencyCode: settingsRead.currency,
+      organizationName: getEffectiveDomain(),
+      pricePaid: Number(ticket.pricePaid),
+      quantity: ticket.quantity,
+      serialNumber: token,
+    },
+  };
 };
 
+/** A token lookup's response and the tokens that resolved no ticket. */
+export type TokenLookupOutcome = {
+  response: Response;
+  failedTokens: string[];
+};
+
+/** Build an outcome for a response whose 404 means every token failed. */
+export const tokenOutcomeFromResponse = (
+  tokens: string[],
+  response: Response,
+): TokenLookupOutcome => ({
+  failedTokens: response.status === 404 ? tokens : [],
+  response,
+});
+
 /** Handler type for token-based route methods */
-export type TokenMethodHandler = ResponseHandler<
-  [request: Request, tokens: string[]]
->;
+export type TokenMethodHandler = (
+  request: Request,
+  tokens: string[],
+) => Promise<TokenLookupOutcome>;
 
 /** Map of HTTP method to handler */
 type TokenMethodMap = Record<string, TokenMethodHandler>;
@@ -145,11 +145,11 @@ const buildAttendeeView = (
   attachment_downloads: booking.attachment_downloads,
   checked_in: booking.checked_in,
   created: base.created,
-  date: booking.start_at ? booking.start_at.slice(0, 10) : null,
+  date: bookingDay(booking.start_at),
   email: "",
   email_owed: booking.email_owed,
   email_pending: base.email_pending,
-  end_date: booking.end_at ? booking.end_at.slice(0, 10) : null,
+  end_date: bookingDay(booking.end_at),
   id: base.id,
   kind: base.kind,
   lat: "",
@@ -190,33 +190,15 @@ const entriesForAttendee =
         : [];
     });
 
-/**
- * Resolve attendees with bookings to token entries.
- * Expands each attendee × booking into a separate TokenEntry.
- * Listings are batch-fetched via cache (getListingWithCount).
- */
+/** Fetch all cache misses together. Keep each booking under its own token. */
 export const resolveEntries = async (
   attendeesWithBookings: AttendeeWithBookings[],
 ): Promise<TokenEntry[]> => {
-  // Collect all listing IDs and batch-fetch (getListingWithCount is cached)
-  const allListingIds = unique(
+  const ids = unique(
     attendeesWithBookings.flatMap((a) => a.bookings.map((b) => b.listing_id)),
   );
-  const fetchedListings = await Promise.all(
-    allListingIds.map(
-      async (id) => [id, await getListingWithCount(id)] as const,
-    ),
-  );
-  const listings = new Map<number, ListingWithCount>(
-    fetchedListings.flatMap(([id, listing]) =>
-      listing ? [[id, listing]] : [],
-    ),
-  );
-
-  // Expand each attendee × booking into a TokenEntry, dropping no-quantity
-  // sentinel lines (quantity 0) — they must not render, produce a wallet pass, or
-  // be checkable. Filtering here (not in the shared getAttendeesByTokens, which
-  // the webhook/merge flows also use) keeps entries[0] a real line, never a ghost.
+  const rows = await getListingsWithCountsByIds(ids);
+  const listings = byId(compact(rows));
   return attendeesWithBookings.flatMap(entriesForAttendee(listings));
 };
 
@@ -235,75 +217,36 @@ export const decryptTokenEntries = async (
   }));
 };
 
-/** Result of looking up attendees by tokens - either valid data or a 404 response */
-export type TokenLookupResult =
-  | { ok: true; attendees: AttendeeWithBookings[] }
-  | { ok: false; response: Response };
-
-/**
- * Keep only the tokens whose attendee has at least one real (quantity > 0) line,
- * plus those lines' listing and package IDs. A token resolving solely to
- * no-quantity sentinel lines is dropped, so the success pages never build a
- * `/t` CTA that returns 404.
- */
-export const verifyTokensWithRealLine = async (
+/** Resolve tokens to their real entries and report the tokens that found none. */
+export const resolveTokenEntries = async (
   tokens: string[],
-): Promise<{
-  verifiedTokens: string[];
-  listingIds: number[];
-  /** Group 0 retains the evidence of a standalone booking. */
-  bookingGroupIds: number[];
-}> => {
-  const attendees = tokens.length > 0 ? await getAttendeesByTokens(tokens) : [];
-  const verified = tokens
-    .map((token, i) => ({
-      realBookings: (attendees[i]?.bookings ?? []).filter(hasTicketQuantity),
-      token,
-    }))
-    .filter((entry) => entry.realBookings.length > 0);
-  return {
-    bookingGroupIds: verified.flatMap((e) =>
-      e.realBookings.map((booking) => booking.package_group_id),
-    ),
-    listingIds: verified.flatMap((e) =>
-      e.realBookings.map((b) => b.listing_id),
-    ),
-    verifiedTokens: verified.map((e) => e.token),
-  };
+): Promise<{ entries: TokenEntry[]; failedTokens: string[] }> => {
+  const attendees = await getAttendeesByTokens(tokens);
+  const entries = await resolveEntries(compact(attendees));
+  const resolvedAttendeeIds = new Set(
+    entries.map((entry) => entry.attendee.id),
+  );
+  const failedTokens = tokens.filter((_, index) => {
+    const attendee = attendees[index];
+    return !attendee || !resolvedAttendeeIds.has(attendee.id);
+  });
+  return { entries, failedTokens };
 };
 
-/** Look up attendees by tokens, returning 404 if none found */
-const lookupAttendees = async (
+/** Run a token lookup under the per-IP distinct-token limit. Returns 429 when
+ * the IP is locked out or the request tests more than the per-request
+ * allowance. Otherwise records the failed tokens or clears prior failures after
+ * an all-successful lookup. */
+const runWithTokenAttempts = async (
   tokens: string[],
-): Promise<TokenLookupResult> => {
-  const results = await getAttendeesByTokens(tokens);
-  const valid = compact(results);
-  return valid.length === 0
-    ? { ok: false, response: await notFoundResponse() }
-    : { attendees: valid, ok: true };
-};
-
-/** Look up tokens, resolve their real entries, or 404 when none remain. */
-export const withResolvedTokenEntries = async (
-  tokens: string[],
-  handler: ResponseHandler<[entries: TokenEntry[]]>,
+  lookup: () => Promise<TokenLookupOutcome>,
 ): Promise<Response> => {
-  const lookup = await lookupAttendees(tokens);
-  if (!lookup.ok) return lookup.response;
-  const entries = await resolveEntries(lookup.attendees);
-  return entries.length === 0 ? notFoundResponse() : handler(entries);
-};
+  // A larger batch can test every token before the failure write locks the
+  // IP, so refuse it before any lookup runs.
+  if (unique(tokens).length > MAX_TOKEN_404S) {
+    return publicPageResponse(rateLimitedPage, 429);
+  }
 
-/**
- * Run a token handler under rate-limit protection. Returns 429 when the IP is
- * locked out. Otherwise runs the handler, then records a failure on 404 or
- * clears prior failures on 2xx. Successful lookups do not count toward the
- * limit and clear the IP's mistake history.
- */
-export const withTokenRateLimit = async (
-  tokens: string[],
-  run: ResponseHandler,
-): Promise<Response> => {
   const ip = getRequestClientIp();
   // No Retry-After: exposing the lockout duration gives brute-force clients a
   // ready-made backoff schedule.
@@ -311,9 +254,9 @@ export const withTokenRateLimit = async (
     return publicPageResponse(rateLimitedPage, 429);
   }
 
-  const response = await run();
-  if (response.status === 404 && tokens.length > 0) {
-    addPendingWork(recordTokenFailure(ip, tokens));
+  const { failedTokens, response } = await lookup();
+  if (failedTokens.length > 0) {
+    addPendingWork(recordTokenFailure(ip, failedTokens));
   } else if (response.ok) {
     addPendingWork(clearTokenAttempts(ip));
   }
@@ -321,9 +264,55 @@ export const withTokenRateLimit = async (
 };
 
 /**
+ * Run a status-based token handler under rate-limit protection. Returns 429
+ * when the IP is locked out or the request tests too many tokens. Otherwise
+ * records a 404 failure or clears prior failures on a successful response.
+ */
+export const withTokenRateLimit = (
+  tokens: string[],
+  run: ResponseHandler,
+): Promise<Response> =>
+  runWithTokenAttempts(tokens, async () => {
+    const response = await run();
+    return {
+      failedTokens: response.status === 404 ? tokens : [],
+      response,
+    };
+  });
+
+/**
+ * Run a query-string token lookup under the same per-IP distinct-token limit
+ * as the /t routes. Failed tokens are recorded even when another token
+ * verifies. Only an all-successful response clears prior failures. With no
+ * tokens, the page renders without the limit check because the lookup cannot
+ * leak.
+ */
+export const withTokenLookupRateLimit = async (
+  tokens: string[],
+  page: ConfirmationPage,
+  render: (verification: TicketConfirmation) => Promise<Response>,
+): Promise<Response> => {
+  const attemptedTokens = unique(tokens);
+  if (attemptedTokens.length === 0) {
+    return render(await ticketConfirmation(attemptedTokens, page));
+  }
+
+  return runWithTokenAttempts(attemptedTokens, async () => {
+    const verification = await ticketConfirmation(attemptedTokens, page);
+    const verifiedTokens = new Set(verification.verifiedTokens);
+    return {
+      failedTokens: attemptedTokens.filter(
+        (token) => !verifiedTokens.has(token),
+      ),
+      response: await render(verification),
+    };
+  });
+};
+
+/**
  * Create a token-based route handler for a given URL prefix.
  * Extracts tokens from the path, dispatches to method handlers, and applies
- * 404-based rate limiting per client IP.
+ * the per-IP token limit.
  */
 export const createTokenRoute =
   (prefix: string, methods: TokenMethodMap): PathMethodRoute =>
@@ -335,5 +324,5 @@ export const createTokenRoute =
     if (!handler) return Promise.resolve(null);
 
     const tokens = parseTokens(tokensStr);
-    return withTokenRateLimit(tokens, () => handler(request, tokens));
+    return runWithTokenAttempts(tokens, () => handler(request, tokens));
   };

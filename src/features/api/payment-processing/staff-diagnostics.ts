@@ -2,9 +2,9 @@
  * rendered on the failure page for a logged-in owner only. Everyone else —
  * buyers above all — gets the page unchanged. */
 
+import { getAuthenticatedSession } from "#features/auth-session.ts";
+import type { StaffDiagnostics } from "#features/payment-response.ts";
 import { t } from "#i18n";
-import { getAuthenticatedSession } from "#routes/auth-session.ts";
-import type { StaffDiagnostics } from "#routes/payment-response.ts";
 
 /** Facts a failure branch knows about the checkout it refused. */
 export interface StaffPaymentFacts {

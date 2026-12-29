@@ -1,26 +1,16 @@
+import { ENABLED_FEATURES_ROW } from "#db/admin-feature-sql.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { and, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
+import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { SqlStatement } from "#db/sql.ts";
-import {
-  activeHoldsQuery,
-  HOLD_COLUMNS,
-  liveHoldsQuery,
-} from "#db/stock/hold-reads.ts";
-import {
-  itemReservations,
-  reservationConflicts,
-} from "#db/stock/reservations.ts";
-import { writtenRowOn } from "#db/stock/revision-writes.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { okResult, type Result, refuse } from "#shared/result.ts";
 import {
   checkStockHold,
   type HoldRequest,
@@ -31,18 +21,24 @@ import {
 } from "#shared/stock/holds.ts";
 import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
+import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import {
-  type DateString,
-  parseDateStringOrThrow,
-} from "#shared/validation/date-string.ts";
+  activeHoldsQuery,
+  HOLD_COLUMNS,
+  liveHoldsQuery,
+} from "./hold-reads.ts";
+import {
+  itemReservations,
+  peakQuantity,
+  readPeak,
+  stockPeak,
+} from "./reservations.ts";
+import { writtenRowOn } from "./revision-writes.ts";
 
 const table = tables.stock_holds;
 const holds = recordsOf(table);
 const logItem = logNameActivity(STOCK_ITEM_ACTIVITY_NAME);
 const today = () => todayDateInTz(settingsRead.timezone);
-const features = from(tables.settings)
-  .where({ key: CONFIG_KEYS.ENABLED_FEATURES })
-  .pick("value");
 
 /** Check the switch and the command's rows in one round trip under the write lock. */
 export const warehouseReads = async <
@@ -51,25 +47,57 @@ export const warehouseReads = async <
   tx: TxScope,
   reads: Reads,
 ) => {
-  const [[setting], ...rows] = await readBatchOn(tx, [features, ...reads]);
+  const [[setting], ...rows] = await readBatchOn(tx, [
+    ENABLED_FEATURES_ROW,
+    ...reads,
+  ]);
   const stored = requireValue(setting, "Missing enabled features");
   return parseEnabledFeatures(stored.value).warehouse
     ? okResult(rows)
-    : errorResult("warehouse_disabled" as const);
+    : refuse("warehouse_disabled");
 };
 
 /** A change of mode or custody leaves no units for existing claims. */
 export const stockUseRefusalOn = async (
   tx: TxScope,
   stockItemId: number,
-  remaining = 0,
+  remaining?: number,
+  poolChanged = false,
 ): Promise<"has_hold" | "has_reservation" | null> => {
+  const day = today();
+  const protectAll = remaining === undefined || poolChanged;
   const [reserved, [live]] = await readBatchOn(tx, [
-    itemReservations(stockItemId).probe(),
-    activeHoldsQuery(today(), [stockItemId]),
+    protectAll
+      ? itemReservations(stockItemId).probe()
+      : sql`SELECT 1 WHERE ${peakQuantity(stockItemId, day, null)} > ${remaining}`,
+    activeHoldsQuery(day, [stockItemId]),
   ]);
-  if (reserved.length) return "has_reservation";
-  return live && remaining < live.quantity ? "has_hold" : null;
+  if (protectAll && reserved.length) return "has_reservation";
+  if (live && (remaining ?? 0) < live.quantity) return "has_hold";
+  return reserved.length ? "has_reservation" : null;
+};
+
+type Supply = Pick<
+  DecodedRowOf<"stock_items">,
+  "poolId" | "quantity" | "trackingMode"
+>;
+
+export const checkExistingClaims = (
+  tx: TxScope,
+  id: number,
+  stored: Supply,
+  values: Supply,
+) => {
+  const poolChanged = stored.poolId !== values.poolId;
+  const sameMode = stored.trackingMode === values.trackingMode;
+  if (!poolChanged && sameMode && values.quantity >= stored.quantity)
+    return null;
+  return stockUseRefusalOn(
+    tx,
+    id,
+    sameMode ? values.quantity : undefined,
+    poolChanged,
+  );
 };
 
 const itemRecords = recordsOf(tables.stock_items);
@@ -85,35 +113,19 @@ export const getStockItemHolds = async (itemId: number) => {
 
 type Claim = HoldRequest & { readonly idempotencyKey: string };
 
-export const firstReservedDay = (
-  stockItemId: number,
-  day: DateString,
-  lastDay: DateString,
-) =>
-  reservationConflicts(stockItemId, day, lastDay)
-    .sortedBy("firstDay")
-    .limit(1)
-    .pick("firstDay");
-
-const holdReads = (stockItemId: number, day: DateString, lastDay: DateString) =>
-  [
-    activeHoldsQuery(day, [stockItemId]),
-    firstReservedDay(stockItemId, day, lastDay),
-  ] as const;
-
 /** A review makes no claim. Confirmation reads both facts again under the lock. */
 export const reviewStockHold = async (request: HoldRequest) => {
   const day = today();
   const lastDay = parseDateStringOrThrow(request.lastDay, "last_day");
-  const [[item], active, [booking]] = await readBatchPrimary([
+  const [[item], peaks] = await readBatchPrimary([
     itemRecords
       .byId(request.stockItemId)
       .pick("revision", "quantity", "status"),
-    ...holdReads(request.stockItemId, day, lastDay),
+    stockPeak(request.stockItemId, day, lastDay),
   ]);
   return item
-    ? checkStockHold(request, item, active, day, booking?.firstDay)
-    : errorResult("item_missing" as const);
+    ? checkStockHold(request, item, day, readPeak(peaks))
+    : refuse("item_missing");
 };
 
 /** Compare the original request, not the item's current revision or today's date. */
@@ -127,7 +139,7 @@ const replay = (
   prior.quantity === claim.quantity &&
   prior.lastDay === claim.lastDay
     ? okResult({ hold: prior, replayed: true })
-    : errorResult("idempotency_conflict");
+    : refuse("idempotency_conflict");
 
 type ClaimResult = Result<
   { hold: StockHold; replayed: boolean },
@@ -145,19 +157,13 @@ const placeOn = async (tx: TxScope, claim: Claim): Promise<ClaimResult> => {
     itemRecords
       .byId(stockItemId)
       .pick("name", "revision", "quantity", "status"),
-    ...holdReads(stockItemId, firstDay, lastDay),
+    stockPeak(stockItemId, firstDay, lastDay),
   ]);
   if (!result.ok) return result;
-  const [[prior], [item], active, [booking]] = result.value;
+  const [[prior], [item], peaks] = result.value;
   if (prior) return replay(prior, claim);
-  if (!item) return errorResult("item_missing");
-  const check = checkStockHold(
-    claim,
-    item,
-    active,
-    firstDay,
-    booking?.firstDay,
-  );
+  if (!item) return refuse("item_missing");
+  const check = checkStockHold(claim, item, firstDay, readPeak(peaks));
   if (!check.ok) return check;
   const insert = await holds.insertStatement({
     firstDay,
@@ -200,13 +206,13 @@ export const releaseStockHold = ({
     ]);
     if (!result.ok) return result;
     const [[hold]] = result.value;
-    if (!hold) return errorResult("hold_missing");
+    if (!hold) return refuse("hold_missing");
     if (
       hold.stockItemId !== stockItemId ||
       hold.revision !== revision ||
       holdState(hold, today()) !== "open"
     )
-      return errorResult("stale");
+      return refuse("stale");
     const release = await holds.updateStatement(
       holdId,
       { outcome: "released", revision: revision + 1 },

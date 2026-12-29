@@ -1,6 +1,6 @@
 /**
- * Non-HTTP technical invariants for `src/shared/records/questions.ts` and
- * `src/features/admin/api-questions.ts`: primary-read write-mode batching for
+ * Non-HTTP technical invariants for `src/features/questions/record.ts` and
+ * `src/features/questions/api-routes.ts`: primary-read write-mode batching for
  * answer creation and selection-total hydration under a lagging replica, plus
  * atomic SQLite transaction rollbacks when order writes, feature-enable writes,
  * or listing-link writes fail mid-request.

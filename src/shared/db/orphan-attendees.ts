@@ -12,9 +12,16 @@
 
 import { attendeesRemoval } from "#db/attendees/delete.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { executeBatchWithResults, queryAll, requireOne } from "#db/client.ts";
+import { executeBatchWithResults } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { hasRefundWork } from "#db/payment-admit-move.ts";
-import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlLiteral,
+  typedSql,
+} from "#db/sql.ts";
 import { refundAuthorityWorkSql } from "#payment/refund-authority-lifecycle.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -136,18 +143,9 @@ const PAGE_ORDER: Record<PaymentWorkPageDirection["kind"], SqlStatement> = {
   forward: sql`ASC`,
 };
 
-/**
- * Find one keyset page of protected orphans kept alive by refund or
- * payment-review work. Starts at the partial payment-work index and reads only
- * attendee ids and plaintext payment-state mirrors, never attendee PII. One
- * extra id is lookahead. Records stay visible regardless of age until their
- * work resolves and ordinary orphan cleanup can take them.
- */
-export const getOrphanPaymentWorkPage = async (
-  cursor: OrphanPaymentWorkCursor = {},
-): Promise<OrphanPaymentWorkPage> => {
-  const direction = paymentWorkPageDirection(cursor);
-  const rows = await queryAll<{ id: number }>(
+/** Protected work has no age limit. The queue must not read contact details. */
+const paymentWorkRows = (direction: PaymentWorkPageDirection) =>
+  typedSql<RowsStatement<{ id: number }>>(
     sql`SELECT DISTINCT payment.attendee_id AS id
        FROM processed_payments AS payment
        LEFT JOIN payment_charges AS charge
@@ -167,6 +165,11 @@ export const getOrphanPaymentWorkPage = async (
       ORDER BY payment.attendee_id ${PAGE_ORDER[direction.kind]}
       LIMIT ${ORPHAN_PAYMENT_WORK_PAGE_SIZE + 1}`,
   );
+
+const paymentWorkPage = (
+  direction: PaymentWorkPageDirection,
+  rows: { id: number }[],
+): OrphanPaymentWorkPage => {
   const hasLookahead = rows.length > ORPHAN_PAYMENT_WORK_PAGE_SIZE;
   const visible = rows.slice(0, ORPHAN_PAYMENT_WORK_PAGE_SIZE);
   const ordered =
@@ -178,6 +181,13 @@ export const getOrphanPaymentWorkPage = async (
     attendeeIds,
     ...paymentWorkPageCursors(direction, { firstId, hasLookahead, lastId }),
   };
+};
+
+export const orphanPaymentWorkPart = (cursor: OrphanPaymentWorkCursor) => {
+  const direction = paymentWorkPageDirection(cursor);
+  return projectPageRows(paymentWorkRows(direction), (rows) =>
+    paymentWorkPage(direction, rows),
+  );
 };
 
 /**
@@ -194,15 +204,13 @@ export const orphanIdsBatch = (
   sql`${orphanIds(cutoffIso)}\n ORDER BY attendee.id LIMIT ${limit}`;
 
 /** Count purgeable orphans whose `created` is before `cutoffIso`. */
-export const countPurgeableOrphanedAttendees = async (
-  cutoffIso: string,
-): Promise<number> => {
-  // COUNT(*) always returns exactly one row, so the result is never null.
-  const row = await requireOne<{ count: number }>(
-    sql`SELECT COUNT(*) AS count FROM (${orphanIds(cutoffIso)})`,
+export const purgeableOrphanCountPart = (cutoffIso: string) =>
+  projectPageRows(
+    typedSql<RowsStatement<{ count: number }>>(
+      sql`SELECT COUNT(*) AS count FROM (${orphanIds(cutoffIso)})`,
+    ),
+    ([row]) => requireValue(row, "Missing orphan count").count,
   );
-  return row.count;
-};
 
 /**
  * Delete orphaned attendees whose `created` is before `cutoffIso`, along with

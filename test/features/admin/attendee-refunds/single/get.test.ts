@@ -1,5 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   setBookingLineQuantity,
   setupRefundTest,
@@ -42,17 +44,18 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
 
     it("shows refund confirmation page for paid attendee", async () => {
       const ctx = await setupRefundTest("pi_test_123");
-      const response = await awaitTestRequest(refundUrl(ctx.attendee.id), {
-        cookie: ctx.cookie,
-      });
-      await expectHtmlResponse(
-        response,
-        200,
+      const check = checkAdminPage(createApp(inProcess, ctx.cookie));
+      const path = refundUrl(ctx.attendee.id);
+      const html = await check(
+        path,
+        2,
         "Refund Customer",
         "John Doe",
         "type their name",
         "£5",
+        'name="confirmIdentifier"',
       );
+      expect(html).toContain(`action="${path}"`);
     });
 
     it("shows no-payment error when the attendee has no active booking line", async () => {

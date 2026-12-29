@@ -4,6 +4,7 @@ import {
   RECOVERY_EVENTS,
   RECOVERY_MOVES,
   RECOVERY_NODES,
+  type RecoveryEventId,
   recoveryMoveTo,
   recoveryNodeOf,
   recoveryRowAfter,
@@ -28,6 +29,28 @@ const RECOVERY_TERMINAL = terminalNodeIds({
   nodes: RECOVERY_NODES,
 });
 
+/** A failed or pending answer cannot undo a payment that SumUp already reported. */
+const expectedAfterCheck = (
+  state: SumupRecoveryState,
+  event: Exclude<RecoveryEventId, "checkout_created">,
+): SumupRecoveryState | "refused" => {
+  switch (event) {
+    case "read_pending":
+    case "read_expired_or_failed":
+      if (state === "owed") return "refused";
+      return event === "read_pending" ? "waiting" : "unpaid";
+    case "read_paid_unreadable":
+    case "read_unavailable":
+      return state;
+    case "read_paid_unsettled":
+    case "read_paid_contradiction":
+      return "owed";
+    case "read_paid_booked":
+    case "read_paid_settled":
+      return "finished";
+  }
+};
+
 describe("sumup recovery machine graph", () => {
   it("every node is reachable from a freshly staged row", () => {
     const reached = graph.reachableFrom("staged");
@@ -41,6 +64,42 @@ describe("sumup recovery machine graph", () => {
       const reached = graph.reachableFrom(node.id);
       const closes = RECOVERY_TERMINAL.some((id) => reached.has(id));
       expect(closes, `${node.id} can never be closed`).toBe(true);
+    }
+  });
+
+  it("a paid row can only stay owed or finish, however many checks follow", () => {
+    expect(graph.reachableFrom("owed")).toEqual(new Set(["owed", "finished"]));
+  });
+
+  it("checks preserve the provider id and never discard earlier paid evidence", () => {
+    const sumupId = "chk_lost_callback";
+    const waiting = recoveryRowAfter(
+      { recoveryState: "staged", sumupId: "" },
+      "checkout_created",
+      sumupId,
+    );
+    const owed = graph.eventById("read_paid_unsettled").run({ ...waiting });
+    expect(waiting).toEqual({ recoveryState: "waiting", sumupId });
+    expect(owed).toEqual({ recoveryState: "owed", sumupId });
+
+    for (const event of RECOVERY_EVENTS) {
+      const { id, kind, run } = event;
+      if (id === "checkout_created") {
+        expect(kind).toBe("create");
+        continue;
+      }
+      expect(kind, id).toBe("check");
+      for (const source of [waiting, owed]) {
+        const row = { ...source };
+        const cell = `${source.recoveryState} × ${id}`;
+        const recoveryState = expectedAfterCheck(source.recoveryState, id);
+        if (recoveryState === "refused") {
+          expect(() => run(row), cell).toThrow(`refuses ${id}`);
+        } else {
+          expect(run(row), cell).toEqual({ recoveryState, sumupId });
+        }
+        expect(row, cell).toEqual(source);
+      }
     }
   });
 
@@ -64,18 +123,18 @@ describe("recoveryNodeOf", () => {
         state,
       );
     });
+
+    it(`refuses a ${state} row with no checkout id`, () => {
+      expect(() =>
+        recoveryNodeOf({ recoveryState: state, sumupId: "" }),
+      ).toThrow(`cannot be ${state} with no checkout id`);
+    });
   }
 
   it("refuses a staged row that already has a checkout id", () => {
     expect(() =>
       recoveryNodeOf({ recoveryState: "staged", sumupId: "chk_1" }),
     ).toThrow("cannot be staged with a checkout id");
-  });
-
-  it("refuses a checked row that has no checkout id", () => {
-    expect(() =>
-      recoveryNodeOf({ recoveryState: "owed", sumupId: "" }),
-    ).toThrow("cannot be owed with no checkout id");
   });
 });
 

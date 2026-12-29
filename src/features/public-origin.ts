@@ -3,9 +3,16 @@
  *  keys for themselves instead of trusting the snapshot. */
 
 import { settings } from "#db/settings.ts";
-import { encodeBody } from "#routes/response.ts";
+import { encodeBody } from "#features/response.ts";
 import { effectiveDomainFromSettings } from "#shared/config.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+
+/** The settings keys that decide the public absolute URL domain. */
+export const PUBLIC_DOMAIN_SETTINGS_KEYS = [
+  CONFIG_KEYS.CUSTOM_DOMAIN,
+  CONFIG_KEYS.CUSTOM_DOMAIN_LAST_VALIDATED,
+  CONFIG_KEYS.BUNNY_SUBDOMAIN,
+];
 
 /** A short cache for a public document that follows a site setting. */
 export const publicCacheResponse = (
@@ -24,11 +31,7 @@ export const publicCacheResponse = (
 export const loadPublicDomain = async (
   requestHost: string,
 ): Promise<string> => {
-  await settings.loadKeys([
-    CONFIG_KEYS.CUSTOM_DOMAIN,
-    CONFIG_KEYS.CUSTOM_DOMAIN_LAST_VALIDATED,
-    CONFIG_KEYS.BUNNY_SUBDOMAIN,
-  ]);
+  await settings.loadKeys(PUBLIC_DOMAIN_SETTINGS_KEYS);
   return effectiveDomainFromSettings(
     settings.customDomain,
     settings.bunnySubdomain,

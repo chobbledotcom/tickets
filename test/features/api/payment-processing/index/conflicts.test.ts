@@ -4,7 +4,7 @@ import { markSessionFailed, reserveSession } from "#db/processed-payments.ts";
 import {
   formatPaymentError,
   processPaymentSession,
-} from "#routes/api/payment-processing/index.ts";
+} from "#features/api/payment-processing/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

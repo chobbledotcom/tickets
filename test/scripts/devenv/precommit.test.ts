@@ -5,7 +5,7 @@ import { fakeCommand } from "#test-utils/stripe-mock/helpers.ts";
 
 const withFakeDeno = fakeCommand("deno");
 const probe = `
-printf '%s\\n' "$@" "setup=$HOOK_SETUP"
+printf '%s\\n' "$@"
 for fd in 0 1 2; do
   if [ -t "$fd" ]; then terminal=yes; else terminal=no; fi
   printf 'fd%s=%s\\n' "$fd" "$terminal"
@@ -19,8 +19,7 @@ describe("Git hook output", () => {
   // shell here stands in for prek, and its stdout says who is calling.
   const hookRun = 'bash -c "$HOOK" </dev/null';
   const captured = `bash -euo pipefail -c '${hookRun}' >"$CAPTURE_OUT" 2>"$CAPTURE_ERR"`;
-  const capturedLines =
-    "task\nprecommit\nsetup=ready\nfd0=no\nfd1=no\nfd2=no\n";
+  const capturedLines = "task\nprecommit\nfd0=no\nfd1=no\nfd2=no\n";
   // `script --command` runs the command under the caller's $SHELL. The three
   // script modes pin SHELL to bash, so the case does not depend on the shell
   // of the pane that runs the suite.
@@ -36,7 +35,7 @@ describe("Git hook output", () => {
       ],
       env: { SHELL: "bash" },
       err: "",
-      live: "task\nprecommit\nsetup=ready\nfd0=no\nfd1=yes\nfd2=yes\nerror output\n",
+      live: "task\nprecommit\nfd0=no\nfd1=yes\nfd2=yes\nerror output\n",
       name: "shows live terminal output to an interactive caller",
       out: "",
       program: "script",
@@ -93,11 +92,7 @@ describe("Git hook output", () => {
       it(`${mode.name} with exit status ${status}`, async () => {
         await withFakeDeno(probe, async (fake) => {
           const dir = dirname(fake);
-          const setup = `${dir}/setup.sh`;
-          await Deno.writeTextFile(setup, "export HOOK_SETUP=ready\n");
-          const hook = (
-            await Deno.readTextFile("scripts/devenv/precommit.sh")
-          ).replace("@runtimeSetup@", JSON.stringify(setup));
+          const hook = await Deno.readTextFile("scripts/devenv/precommit.sh");
           const result = await new Deno.Command(mode.program, {
             args: mode.args,
             env: {

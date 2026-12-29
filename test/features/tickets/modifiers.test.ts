@@ -15,6 +15,7 @@ import { decryptFirstAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleModifierMeta } from "#test-utils/factories.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import {
@@ -86,7 +87,9 @@ describeWithEnv("ticket view > modifiers", { db: true }, () => {
       eventId: "evt_ticket_charge",
       name: "Service charge",
     });
-    const html = await ticketPageHtml(attendee);
+    const read = () => ticketPageHtml(attendee);
+    const { calls, result: html } = await measureWarmRequest(read, read);
+    expect(calls).toBeLessThanOrEqual(6);
     expectIncludesAll(html, [
       `Price: ${formatCurrency(1000)}`,
       `Service charge <span class="ticket-card-modifier-amount">${formatSignedCurrency(100)}</span>`,

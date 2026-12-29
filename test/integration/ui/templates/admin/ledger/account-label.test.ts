@@ -17,7 +17,7 @@ import {
   names,
   renderLedger,
   transfer,
-} from "#test/ui/templates/admin/ledger/helpers.ts";
+} from "#test/features/ledger/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

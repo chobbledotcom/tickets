@@ -19,7 +19,7 @@ import {
   ListingBookingBodySchema,
   PACKAGE_BOOKING_FIELDS,
   PackageBookingBodySchema,
-} from "#routes/api/request-schemas.ts";
+} from "#features/api/request-schemas.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import { getTicketFields } from "#templates/fields/ticket.ts";
 import { CONTACT_FIELDS } from "#types";

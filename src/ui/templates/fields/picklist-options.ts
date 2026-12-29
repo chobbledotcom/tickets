@@ -12,6 +12,7 @@
  */
 
 import { t } from "#i18n";
+import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import type { ChoiceOptions } from "#shared/forms/field.ts";
 import { firstOf } from "#shared/required-value.ts";
 
@@ -24,9 +25,16 @@ type Picklist<TValue extends string> = {
 export const picklistOptions = <TValue extends string>(
   schema: Picklist<TValue>,
   labelOf: (value: TValue) => string,
+  featureOf?: (value: TValue) => AdminFeatureKey | undefined,
 ): ChoiceOptions<TValue> =>
   firstOf(
-    schema.options.map((value) => ({ label: labelOf(value), value })),
+    schema.options.map((value) => {
+      const label = labelOf(value);
+      const feature = featureOf?.(value);
+      return feature === undefined
+        ? { label, value }
+        : { feature, label, value };
+    }),
     "A picklist must declare at least one choice",
   );
 

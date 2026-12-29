@@ -1,9 +1,12 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import {
+  getDuplicateGroupForm,
+  groupForms,
+} from "#features/groups/form-fields.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { getDuplicateGroupForm, groupForms } from "#templates/fields/group.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 const en = await allEnglishMessages();
@@ -114,7 +117,7 @@ describe("group fields", () => {
     );
   });
 
-  it("duplicate group form requires newName and reads replacement fields", () => {
+  it("duplicate group form requires newName, keeps raw spaces, and validates dates", () => {
     const form = getDuplicateGroupForm();
     expect(
       form.fields.map(({ label, name, type }) => ({ label, name, type })),
@@ -146,7 +149,7 @@ describe("group fields", () => {
       },
     ]);
     expect(form.validate(new FormParams({ newName: "   " }))).toEqual({
-      error: "New group name is required",
+      error: en["group_actions.new_name_required"],
       valid: false,
     });
     expect(
@@ -163,10 +166,21 @@ describe("group fields", () => {
     expect(
       form.validate(
         new FormParams({
+          dateFind: "2026-02-30",
+          newName: "Copied Group",
+        }),
+      ),
+    ).toEqual({
+      error: en["fields.validation.date"],
+      valid: false,
+    });
+    expect(
+      form.validate(
+        new FormParams({
           dateFind: "2026-01-01",
           dateReplace: "2026-01-08",
-          nameFind: "Old",
-          nameReplace: "New",
+          nameFind: " Old ",
+          nameReplace: " New ",
           newName: "Copied Group",
         }),
       ),
@@ -175,8 +189,8 @@ describe("group fields", () => {
       values: {
         dateFind: "2026-01-01",
         dateReplace: "2026-01-08",
-        nameFind: "Old",
-        nameReplace: "New",
+        nameFind: " Old ",
+        nameReplace: " New ",
         newName: "Copied Group",
       },
     });

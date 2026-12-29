@@ -1,21 +1,34 @@
 // effects: pure
 /** Static form-box tables and derived box types for `record-fields.ts`. */
 
+import type { RecurringIntervalChoice } from "#features/subscriptions/plan.ts";
 import { t } from "#i18n";
+import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import type {
   ChoiceField,
   InputField,
   TextareaField,
 } from "#shared/forms/field.ts";
 import type { FormField, FormFieldKind } from "#shared/rest/field-specs.ts";
-import type { RecurringIntervalChoice } from "#shared/subscriptions/plan.ts";
 import { MAX_RATING } from "#shared/validation/rating.ts";
+import { type ListingType, MAX_DURATION_DAYS } from "#types";
 import {
   validateDate,
   validateDatetime,
   wholeNumberCheck,
-} from "#templates/fields/validators.ts";
-import { type ListingType, MAX_DURATION_DAYS } from "#types";
+} from "./validators.ts";
+
+/** Interpolation parameters passed to `t(...)` when building boxes. */
+export type CopyParams = Record<string, unknown>;
+
+/** Feature flags and current values used to hide feature-gated select choices
+ *  while preserving a stored choice on edits. */
+export type ChoiceFilter = {
+  readonly features?: Readonly<Partial<Record<AdminFeatureKey, boolean>>>;
+  readonly values?: Readonly<
+    Record<string, string | number | null | undefined>
+  >;
+};
 
 export type TextKind = Exclude<
   FormFieldKind,
@@ -91,8 +104,11 @@ type SectionOf<Spec> = Spec extends {
   ? S
   : string;
 
-type BoxLayout<Spec> = Pick<Spec, keyof Spec & "section"> &
-  ("visible" extends keyof Spec ? Pick<Spec, "visible"> : { visible?: never });
+type WithSection<Box, Spec> = Spec extends {
+  readonly section: infer S extends string;
+}
+  ? Box & { readonly section: S }
+  : Box;
 
 type CountRequired<Spec> = Spec extends { readonly required: false }
   ? unknown
@@ -130,8 +146,10 @@ type KindBoxMap<
 };
 
 export type FieldBox<Spec extends FormField> = Spec extends unknown
-  ? KindBoxMap<Spec["key"], SectionOf<Spec>, Spec>[Spec["kind"]] &
-      BoxLayout<Spec>
+  ? WithSection<
+      KindBoxMap<Spec["key"], SectionOf<Spec>, Spec>[Spec["kind"]],
+      Spec
+    >
   : never;
 
 export type AnyFieldBox =

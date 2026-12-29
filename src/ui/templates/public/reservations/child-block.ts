@@ -23,7 +23,7 @@ import {
   childPriceMinor,
 } from "./child-pricing.ts";
 import { renderPayMoreInput } from "./controls.ts";
-import { quantityOptions, restoredChildQty } from "./quantities.ts";
+import { quantitySelect, restoredChildQty } from "./quantities.ts";
 import { renderQuestion } from "./questions.tsx";
 import type { ChildRenderCtx } from "./types.ts";
 
@@ -119,10 +119,12 @@ const renderChildOption = (
     ? namedLabel
     : escapeHtml(t("public.ticket.child_unavailable", { name: listing.name }));
   const select = bookable
-    ? `<select name="${selectName}" data-child-qty="${listing.id}"${dateAttrs}>${quantityOptions(
+    ? quantitySelect(
+        selectName,
         childLimit,
         restoredChildQty(parentId, listing.id, childLimit),
-      )}</select>`
+        ` data-child-qty="${listing.id}"${dateAttrs}`,
+      )
     : `<select name="${selectName}" disabled><option value="0" selected>0</option></select>`;
   return `<label class="child-option">${select} ${label}</label>${priceHtml}${input.attributesHtml}`;
 };

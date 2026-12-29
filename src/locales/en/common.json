@@ -1,5 +1,6 @@
 {
   "error.stock_reserved": "This order has reserved stock. Cancel the stock reservation on the Stock tab first.",
+  "error.task_in_progress": "Another task is already in progress",
   "common.save": "Save",
   "common.save_changes": "Save Changes",
   "common.delete": "Delete",

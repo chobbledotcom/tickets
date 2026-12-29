@@ -8,17 +8,39 @@ import {
   type StoredTicketLine,
   type TicketPair,
 } from "#booking/ticket-moves.ts";
+import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
 import {
-  BOOKING_ROW,
-  refundedForBooking,
-  refundedRowOf,
-} from "#db/attendees/select.ts";
-import { projectPageRows, readPart } from "#db/fill-together.ts";
+  and,
+  greaterThan,
+  hasIdsToRead,
+  type IdFilter,
+  idFilterSql,
+  not,
+} from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
 import { unique } from "#fp";
+import {
+  BOOKING_ROW,
+  type BookingRow,
+  IS_ATTENDEE_KIND,
+  refundedForBooking,
+  refundedRowOf,
+} from "./select.ts";
 
-/** Read the pairs' ticket lines. A no-quantity (quantity 0) line and a
- * refunded line are not tickets, so they never appear. */
+/** Group rosters include zero lines. Ticket links add a quantity check. */
+export const customerBookings = () =>
+  from(tables.listing_attendees, { attendee: {} }).where(
+    () => IS_ATTENDEE_KIND,
+  );
+
+/** Neither a no-quantity line nor a refunded line holds tickets. */
+export const liveTicketLine = (line: BookingRow) => {
+  const refunded = refundedForBooking(refundedRowOf(line));
+  return and(greaterThan(line.quantity, 0), not(refunded));
+};
+
 export const ticketLinesQuery = (
   pairs: readonly TicketPair[],
 ): RowsStatement<StoredTicketLine> => {
@@ -28,8 +50,7 @@ export const ticketLinesQuery = (
           FROM listing_attendees AS listingAttendee
           WHERE listingAttendee.attendee_id IN (${sqlList(attendeeIds)})
             AND listingAttendee.listing_id IN (${sqlList(listingIds)})
-            AND listingAttendee.quantity > 0
-            AND NOT (${refundedForBooking(refundedRowOf(BOOKING_ROW))})
+            AND ${liveTicketLine(BOOKING_ROW)}
           ORDER BY listingAttendee.start_at, listingAttendee.id`);
 };
 
@@ -44,3 +65,17 @@ export const pairBookingsPart = (pairs: readonly TicketPair[]) =>
 export const getPairBookings = (
   pairs: readonly TicketPair[],
 ): Promise<PairBookings> => readPart(pairBookingsPart(pairs));
+
+/** Live ticket lines for attendees selected by another query in the same batch. */
+export const ticketLinesForAttendeeQueryPart = (attendeeIds: IdFilter) =>
+  pageRows(
+    hasIdsToRead(attendeeIds)
+      ? typedSql<RowsStatement<StoredTicketLine>>(
+          sql`SELECT id, attendee_id, listing_id, quantity, checked_in
+                FROM listing_attendees AS listingAttendee
+               WHERE listingAttendee.attendee_id IN (${idFilterSql(attendeeIds)})
+                 AND ${liveTicketLine(BOOKING_ROW)}
+               ORDER BY listingAttendee.start_at, listingAttendee.id`,
+        )
+      : null,
+  );

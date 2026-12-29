@@ -4,12 +4,12 @@
  *  and the catalogue transfer. The listing pages keep their own form. */
 
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
-import type { CatalogInput } from "#shared/records/catalog-input.ts";
 import type {
   FieldSpecs,
   KeyAccess,
   OptionalFieldsInput,
 } from "#shared/rest/field-specs.ts";
+import type { CatalogInput } from "./catalog-input.ts";
 
 /* jscpd:ignore-start -- a list of field records, not code */
 export const LISTING_FIELDS = [

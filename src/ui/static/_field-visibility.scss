@@ -53,9 +53,9 @@ $field-wrapper: "label, fieldset:not(.admin-form-section):has(> .checkboxes)";
 // marker class so only the fields that actually have a default set are hidden.
 // $class is the kebab-case field name (the marker class suffix); $field is the
 // camelCase form field name.
-@mixin hide-when-using-defaults($class, $field) {
+@mixin hide-when-using-defaults($class, $field, $condition: "") {
   @include hidden-in-form(
-    ".listing-form--default-#{$class}:has(#use-defaults:checked)",
+    ".listing-form--default-#{$class}:has(#use-defaults:checked)#{$condition}",
     ':is(#{$field-wrapper}):has([name="#{$field}"])',
   );
 }
@@ -147,7 +147,13 @@ form.listing-form--templated.listing-form--no-daily:not(
 @include hide-when-using-defaults("customisable-days", "customisableDays");
 @include hide-when-using-defaults("webhook-url", "webhookUrl");
 @include hide-when-using-defaults("thank-you-url", "thankYouUrl");
-@include hide-when-using-defaults("hidden", "hidden");
+// Renewal tiers never inherit Hidden listing. Keep the checkbox available
+// when the browser has not yet read the months field.
+@include hide-when-using-defaults(
+  "hidden",
+  "hidden",
+  ':not(:has(input[name="monthsPerUnit"]:not([data-zero-renewal-months])))',
+);
 
 // Hide the Daily Scheduling fieldset when defaults cover all three fields and
 // no child-listing note sits inside it, so no empty bordered box renders.

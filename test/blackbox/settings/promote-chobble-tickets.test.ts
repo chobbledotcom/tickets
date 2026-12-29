@@ -11,6 +11,7 @@ import {
   loggedIn,
   pageAfter,
   redirectOf,
+  testFormGuards,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { regionOutOf } from "#test-utils/test-browser/parsing.ts";
@@ -36,6 +37,9 @@ const choices = (html: string) => ({
   site: boxTicked(html, CHOBBLE_CREDIT_FORM.field),
 });
 
+const checked = async (owner: App) =>
+  choices((await owner.get(CHOBBLE_CREDIT_FORM.page)).html);
+
 const bookTicket = async (owner: App, visitor: App): Promise<string> => {
   const api = await openApi(owner);
   const { id, slug } = await addListing(api, {
@@ -57,6 +61,11 @@ const footer = (html: string): string =>
   regionOutOf(html, '<footer class="site-footer">', "</footer>", "site footer");
 
 describeWithEnv("Promote Chobble Tickets", { db: true }, () => {
+  testFormGuards(CHOBBLE_CREDIT_FORM, "true", checked, {
+    emails: false,
+    site: false,
+  });
+
   it("starts off and adds a direct footer link until the owner unticks it", async () => {
     const owner = await loggedIn();
     const visitor = createApp(inProcess);

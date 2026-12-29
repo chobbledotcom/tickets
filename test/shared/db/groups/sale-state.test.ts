@@ -8,12 +8,13 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getGroupSaleState } from "#db/groups/sale-state.ts";
+import { groupSaleStatePart } from "#db/groups/sale-state.ts";
 import { getListingsByGroupId } from "#db/groups.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** One group to build: the members it keeps on sale, the members it takes off
  *  sale, and the counts both reads must report for them. */
@@ -50,7 +51,7 @@ describeWithEnv("db > group sale state", { db: true }, () => {
         await updateListing(listing.id, { active: false });
       }
       const members = await getListingsByGroupId(group.id);
-      const saleState = await getGroupSaleState(group.id);
+      const saleState = await readTestPart(groupSaleStatePart(group.id));
 
       expect(saleState).toEqual(testCase.expected);
       // The confirmation pages count these same members, so the aggregate must
@@ -63,9 +64,7 @@ describeWithEnv("db > group sale state", { db: true }, () => {
   }
 
   it("an id that names no group counts none of either", async () => {
-    // The page loader reads this state beside the group row, before it knows
-    // the group exists, so the aggregate must answer for a missing id.
-    expect(await getGroupSaleState(999_999)).toEqual({
+    expect(await readTestPart(groupSaleStatePart(999_999))).toEqual({
       activeCount: 0,
       listingCount: 0,
     });

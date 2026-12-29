@@ -3,7 +3,7 @@ import { decryptAttendees } from "#db/attendees/pii.ts";
 import {
   getRefundCandidates,
   type RefundCandidate,
-} from "#routes/admin/refunds/candidates.ts";
+} from "#features/refunds/candidates.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 

@@ -6,7 +6,7 @@ import { executeBatch, queryOnePrimary, type TxScope } from "#db/client.ts";
 import { normalizeUtcDatetime } from "#db/codecs/fields.ts";
 import { json } from "#db/codecs/kinds.ts";
 import { projectPageRows } from "#db/fill-together.ts";
-import { getImageFilenamesForItem, openItemImages } from "#db/images.ts";
+import { getListingImage, imageColumns, openItemImages } from "#db/images.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
 import {
@@ -117,11 +117,20 @@ const listingById = (id: number) =>
     listingReader.statement({ where: { ids: [id] } }),
   );
 
+const listingPart =
+  (decrypt: (row: ListingRecordRow) => Promise<ListingWithCount>) =>
+  (id: number) =>
+    projectPageRows(
+      listingById(id),
+      ([row]) => (row ? decrypt(row) : null),
+      listingReadsNeedPrimary,
+    );
+
 /** The edit form needs stored values, not the defaults in the page header. */
-export const storedListingPart = (id: number) =>
-  projectPageRows(listingById(id), ([row]) =>
-    row ? decryptStoredListingWithCount(row) : null,
-  );
+export const storedListingPart = listingPart(decryptStoredListingWithCount);
+
+/** One listing with inherited defaults, for a page batch. */
+export const listingWithCountPart = listingPart(decryptListingWithCount);
 
 /** Read one listing's stored values without overlaying inherited defaults. */
 export const getStoredListingWithCount = async (
@@ -136,11 +145,19 @@ const getListingsWithCounts = (
 ): Promise<ListingWithCount[]> =>
   openedListingRows(decryptListingWithCount)({ order: "created_desc", where });
 
+const rawAllListingsPart = () =>
+  projectPageRows(
+    typedSql<RowsStatement<ListingRecordRow>>(
+      listingReader.statement({ order: "created_desc", where: {} }),
+    ),
+    (rows) => mapParallel(decryptListingWithCount)(rows),
+  );
+
 const LISTINGS_CACHE_TTL_MS = 30_000;
 const listingsCache = tableCache(
   tables.listings,
   createKeyedCache<ListingWithCount>({
-    fetchAll: () => getListingsWithCounts({}),
+    allPart: rawAllListingsPart,
     fetchByIds: (ids) => getListingsWithCounts({ ids: [...ids] }),
     // The cache keys each listing by its slug index.
     fetchByKeys: (slugIndexes) =>
@@ -160,11 +177,7 @@ const listingsCache = tableCache(
     { table: "images" },
   ],
 );
-const EMPTY_LISTING_IMAGE: ItemImageColumns = {
-  imageAltText: "",
-  imageThumbUrl: "",
-  imageUrl: "",
-};
+const EMPTY_LISTING_IMAGE = imageColumns(null);
 
 const withDayPrices = async (
   row: DecodedRowOf<"listings">,
@@ -173,7 +186,7 @@ const withDayPrices = async (
 ): Promise<Listing> => {
   const [dayPrices, imageFilenames] = await Promise.all([
     provided ?? getListingDayPrices(row.id),
-    projectedImage ?? getImageFilenamesForItem("listing", row.id),
+    projectedImage ?? getListingImage(row.id),
   ]);
   return { ...row, ...imageFilenames, dayPrices };
 };
@@ -236,6 +249,9 @@ export const listingReadsNeedPrimary = () => listingsCache.needsPrimary();
 
 /** Clear the listing entity cache. */
 export const invalidateListingsCache = (): void => listingsCache.invalidate();
+
+/** All listings for a public batch, decoded the same way as the cache load. */
+export const allListingsPart = () => listingsCache.allPart();
 
 /** Read every listing with effective defaults and aggregate projections. */
 /* jscpd:ignore-start -- one-line entity cache facade */

@@ -9,8 +9,12 @@
  * providers in lock-step and gives later pricing features one place to plug in.
  */
 
-import type { ModifierUsage } from "#db/modifier-usage.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import {
+  modifierCoversListing,
+  modifierDelta,
+} from "#features/modifiers/price.ts";
+import type { ModifierUsage } from "#features/modifiers/usage-db.ts";
 import { sum, sumByKey, sumOf } from "#fp";
 import { feeSubtotalFor, getBookingFeeAmount } from "#shared/booking-fee.ts";
 import { groupCartPrices } from "#shared/cart-price-lines.ts";
@@ -21,10 +25,6 @@ import type {
   CheckoutItem,
   ModifierSpec,
 } from "#shared/payments.ts";
-import {
-  modifierCoversListing,
-  modifierDelta,
-} from "#shared/price-modifier.ts";
 import { itemAt, requireValue } from "#shared/required-value.ts";
 import {
   allocateReservationDeposit,
@@ -67,7 +67,6 @@ export type ExtraLine = {
 export type ModifierApplication = ModifierUsage & {
   name: string;
   delta: number;
-  scopedSubtotal: number;
 };
 
 /** A fully-priced checkout: ticket lines, extra lines, and the resulting total. */
@@ -327,7 +326,6 @@ const applyOne = (pass: ModifierPass, spec: ModifierSpec): ModifierPass => {
         modifierId: spec.id,
         name: spec.name,
         quantity: spec.quantity,
-        scopedSubtotal,
       },
     ],
   });

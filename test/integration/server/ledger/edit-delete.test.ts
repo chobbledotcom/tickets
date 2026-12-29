@@ -5,11 +5,13 @@ import { MANUAL_ATTENDEE_CHARGE } from "#accounting/manual-entries.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import {
+  entryRevisionFor,
   postAttendeePayment,
   seededAttendee,
   seededSale,
 } from "#test/integration/server/ledger/helpers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -89,21 +91,18 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     expect(unchanged?.occurredAt).toBe(sale!.occurredAt);
   });
 
-  const seedAndPostEdit = async (amount: string, returnUrl: string) => {
+  it("updates a ledger entry amount and business timestamp", async () => {
     const { attendeeId } = await seededAttendee();
     await postAttendeePayment(attendeeId);
     const [entry] = await allTransfers();
     const { response } = await adminFormPost(
       `/admin/ledger/entries/${entry!.id}/edit`,
-      { amount, occurredAt: "2026-06-23T10:15", returnUrl },
-    );
-    return { entry: entry!, response };
-  };
-
-  it("updates a ledger entry amount and business timestamp", async () => {
-    const { entry, response } = await seedAndPostEdit(
-      "7.89",
-      "/admin/ledger?view=dual",
+      {
+        amount: "7.89",
+        entryRevision: await entryRevisionFor(entry!.id),
+        occurredAt: "2026-06-23T10:15",
+        returnUrl: "/admin/ledger?view=dual",
+      },
     );
     await expectFlashRedirect(
       "/admin/ledger?view=dual",
@@ -112,22 +111,36 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     const [updated] = await allTransfers();
     expect(updated?.amount).toBe(789);
     expect(updated?.occurredAt).toBe("2026-06-23T10:15:00.000Z");
-    expect(updated?.source).toEqual(entry.source);
-    expect(updated?.destination).toEqual(entry.destination);
+    expect(updated?.source).toEqual(entry?.source);
+    expect(updated?.destination).toEqual(entry?.destination);
     const [log] = await getAllActivityLog(1);
-    expect(log?.message).toBe(`Ledger entry #${entry.id} updated`);
+    expect(log?.message).toBe(`Ledger entry #${entry!.id} updated`);
   });
 
   it("rejects invalid edit-entry forms without changing the transfer", async () => {
-    const { entry, response } = await seedAndPostEdit("0", "/admin/ledger");
-    expect(response.status).toBe(302);
-    assertStringIncludes(
-      response.headers.get("location") ?? "",
-      `/admin/ledger/entries/${entry.id}/edit`,
-    );
-    const [unchanged] = await allTransfers();
-    expect(unchanged?.amount).toBe(entry.amount);
-    expect(unchanged?.occurredAt).toBe(entry.occurredAt);
+    const { attendeeId } = await seededAttendee();
+    await postAttendeePayment(attendeeId);
+    const [entry] = await allTransfers();
+    const entryRevision = await entryRevisionFor(entry!.id);
+    for (const amount of ["0", "12abc", "1,000", "1e2", "12.345"]) {
+      const { response } = await adminFormPost(
+        `/admin/ledger/entries/${entry!.id}/edit`,
+        {
+          amount,
+          entryRevision,
+          occurredAt: "2026-06-23T10:15",
+          returnUrl: "/admin/ledger",
+        },
+      );
+      expectRedirectWithFlash(
+        `/admin/ledger/entries/${entry!.id}/edit?return_url=%2Fadmin%2Fledger`,
+        "Enter a valid amount.",
+        false,
+      )(response);
+      const [unchanged] = await allTransfers();
+      expect(unchanged?.amount).toBe(entry?.amount);
+      expect(unchanged?.occurredAt).toBe(entry?.occurredAt);
+    }
   });
 
   it("404s edit and delete routes for a missing transfer", async () => {
@@ -156,19 +169,24 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     await postAttendeePayment(attendeeId);
     const [entry] = await allTransfers();
     const deletePath = `/admin/ledger/entries/${entry!.id}/delete`;
-    const wrong = await adminFormPost(deletePath, {
-      confirmIdentifier: "£0.01",
+    const fields = {
+      entryRevision: await entryRevisionFor(entry!.id),
       returnUrl: `/admin/attendees/${attendeeId}`,
+    };
+    const wrong = await adminFormPost(deletePath, {
+      ...fields,
+      confirmIdentifier: "£0.01",
     });
-    assertStringIncludes(
-      wrong.response.headers.get("location") ?? "",
-      `/admin/ledger/entries/${entry!.id}/edit`,
-    );
+    expectRedirectWithFlash(
+      `/admin/ledger/entries/${entry!.id}/edit?return_url=%2Fadmin%2Fattendees%2F${attendeeId}`,
+      "Amount does not match. Type the exact amount to confirm deletion.",
+      false,
+    )(wrong.response);
     expect(await allTransfers()).toHaveLength(1);
 
     const correct = await adminFormPost(deletePath, {
+      ...fields,
       confirmIdentifier: formatCurrency(entry!.amount),
-      returnUrl: `/admin/attendees/${attendeeId}`,
     });
     await expectFlashRedirect(
       `/admin/attendees/${attendeeId}`,

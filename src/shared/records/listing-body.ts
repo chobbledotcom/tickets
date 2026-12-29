@@ -5,7 +5,6 @@
  *  are the keys outside that list. */
 
 import * as v from "valibot";
-import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import {
   type ApiBody,
   apiBodyPair,
@@ -15,6 +14,7 @@ import {
   UPDATE_SLUG_FIELD,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
+import { LISTING_FIELDS } from "./listing-fields.ts";
 
 /** A listing date: a UTC instant text, or null to clear it. The field read
  *  checks the instant itself, so both surfaces keep one date rule. */
@@ -68,6 +68,6 @@ export const UpdateListingBodySchema = listingBodies.update;
 export type CreateListingBody = ApiBody<typeof CreateListingBodySchema>;
 /**
  * @unread-fields dynamic-read: withParsedJoinIds, readChildListingIds, readBody, and
- * parseUpdatedListingSlug read each field by key off the raw JSON body.
+ * bodyToUpdateInput read each field by key off the JSON body.
  */
 export type UpdateListingBody = ApiBody<typeof UpdateListingBodySchema>;

@@ -1,7 +1,7 @@
 import { type PagePart, readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
-import type { Review } from "#shared/reviews/types.ts";
+import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import type { Review } from "#features/reviews/types.ts";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
 import type { NewsPostCard } from "#types";
 import { pageLayout } from "./page-media.ts";

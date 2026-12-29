@@ -11,10 +11,10 @@
  * rows, so the updates are a harmless no-op.
  */
 
-import { attendeeAccount } from "#accounting/accounts.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
+import { attendeeAccount } from "./accounts.ts";
 
 export const repointAttendeeStatements = (
   fromAttendeeId: number,

@@ -2,18 +2,17 @@ import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
+import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
 import {
   adjustModifierRevenue,
   getActiveModifiers,
   getAllModifiers,
   getModifier,
   getModifierGroupListingIdsByModifierId,
-  getModifierNamesByIds,
   MODIFIER_AGGREGATE_FIELDS,
   modifierAggregates,
-} from "#db/modifiers.ts";
-import { records } from "#db/record-table.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/modifiers/db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { insertModifierWithUsages } from "#test-utils/db-helpers/modifier-usages.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
@@ -66,13 +65,6 @@ describeWithEnv("db modifiers table", { db: true }, () => {
       assertArrayIncludes(names, ["Live"]);
       assert(!names.includes("Off"));
       expect(await getModifier(active.id)).not.toBeNull();
-    });
-
-    it("getModifierNamesByIds maps ids to decrypted names", async () => {
-      const row = await insertModifier({ name: "Named" });
-      expect(await getModifierNamesByIds([row.id])).toEqual(
-        new Map([[row.id, "Named"]]),
-      );
     });
 
     it("group scopes resolve through each group's listings", async () => {

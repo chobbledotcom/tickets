@@ -17,9 +17,9 @@ import { isBuilderEnabled, isDomainsEnabled } from "#shared/config.ts";
 import {
   getReadOnlyCutoffIso,
   getRenewalUrl,
-  isReadOnly,
   isReadOnlyWarning,
-  isUpdateInProgress,
+  type SiteMode,
+  siteMode,
 } from "#shared/read-only-mode.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { markAdminFooter } from "#templates/admin/footer.tsx";
@@ -34,22 +34,21 @@ const renewalBannerLink = (renewalUrl: string | null): string =>
 
 /** Render read-only or warning banner with optional renewal URL */
 const renderReadOnlyBanner = (
-  updating: boolean,
-  readOnly: boolean,
+  mode: SiteMode,
   warning: boolean,
   cutoffIso: string | null,
   renewalUrl: string | null,
 ): JSX.Element | null => {
   // No renewal link while an update runs: the renewal form is a blocked
   // write during that window.
-  if (updating) {
+  if (mode === "updating") {
     return (
       <Raw
         html={`<div class="read-only-banner">${t("nav.readonly.updating")}</div>`}
       />
     );
   }
-  if (readOnly) {
+  if (mode === "read-only") {
     const link = renewalBannerLink(renewalUrl);
     return (
       <Raw
@@ -78,7 +77,7 @@ export const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
   builder: isBuilderEnabled(),
   domains: isDomainsEnabled(),
   enabledFeatures: settingsRead.features,
-  isReadOnly: isReadOnly(),
+  mode: siteMode(),
   storage: isStorageEnabled(),
   support: isSupportEnabled(),
 });
@@ -86,22 +85,26 @@ export const navCtx = (adminLevel: AdminLevel): AdminSurfaceContext => ({
 interface AdminNavProps {
   active: NavActive;
   session: AdminSession;
+  surface?: AdminSurfaceContext | undefined;
 }
 
 /**
  * The admin navigation derives the menu from the route that the page names.
  */
-export const AdminNav = ({ active, session }: AdminNavProps): JSX.Element => {
+export const AdminNav = ({
+  active,
+  session,
+  surface,
+}: AdminNavProps): JSX.Element => {
   // Flag this render as an admin page so the Layout emits the admin footer
   // (Chobble link, optional debug menu, and the logout button).
   markAdminFooter(session.adminLevel);
-  const ctx = navCtx(session.adminLevel);
+  const ctx = surface ?? navCtx(session.adminLevel);
   const { levels, root } = adminNavigation(active, ctx, t);
   return (
     <>
       {renderReadOnlyBanner(
-        isUpdateInProgress(),
-        ctx.isReadOnly,
+        ctx.mode,
         isReadOnlyWarning(),
         getReadOnlyCutoffIso(),
         getRenewalUrl(),

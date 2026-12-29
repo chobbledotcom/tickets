@@ -36,21 +36,17 @@ import { mapGroupedRows } from "#shared/fp-records.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
-import { assessTax } from "#shared/tax/assessment.ts";
-import { reassessmentStatements } from "#shared/tax/corrections.ts";
+import { assessTax } from "./assessment.ts";
+import { reassessmentStatements } from "./corrections.ts";
 import {
   type StoredTaxAssessment,
   taxAssessmentGuard,
   taxAssessmentsPart,
   taxRevisionFence,
   taxStateInsert,
-} from "#shared/tax/store.ts";
-import { reassessTax } from "#shared/tax/transitions.ts";
-import {
-  NO_TAX,
-  type TaxBasisInput,
-  type TaxPolicy,
-} from "#shared/tax/types.ts";
+} from "./store.ts";
+import { reassessTax } from "./transitions.ts";
+import { NO_TAX, type TaxBasisInput, type TaxPolicy } from "./types.ts";
 
 export type TaxSavePreview = {
   token: string;
@@ -129,13 +125,7 @@ const planAssessmentRecord = async (
   occurredAt: string,
 ): Promise<PlannedRecord> => {
   const isPersisted = persisted.has(record.bookingGroup);
-  const before = taxAssessmentGuard(
-    taxRevisionFence(
-      record.bookingGroup,
-      isPersisted ? record.state.revision : -1,
-      record.attendeeId,
-    ),
-  );
+  const before = taxRevisionFence(record, isPersisted);
   const seedAfter = isPersisted ? [] : [await taxStateInsert(record)];
   if (record.state.kind === "refunded") {
     return {

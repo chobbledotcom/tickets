@@ -1,20 +1,19 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { t } from "#i18n";
-import { requireAdminApiOr } from "#routes/admin/api-mount.ts";
+import { requireAdminApiOr } from "#features/admin/api-mount.ts";
 import {
   ADMIN_API,
   type AuthPolicy,
   type AuthSession,
-  anyUserPage,
+  authPage,
   pageGuardFor,
   requireContentOr,
   requireDeliveryOr,
-  requireSiteOr,
   withAuth,
   withSession,
-} from "#routes/auth.ts";
+} from "#features/auth.ts";
+import { t } from "#i18n";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -38,7 +37,7 @@ const EVERY_GUARD: Guard[] = [
   pageGuardFor(adminDestinationAt("/admin/backup")),
   pageGuardFor(adminDestinationAt("/admin/calendar")),
   requireContentOr,
-  requireSiteOr,
+  pageGuardFor(adminDestinationAt("/admin/site")),
   requireDeliveryOr,
 ];
 
@@ -73,7 +72,9 @@ const runGuard = (guard: Guard, cookie?: string): Promise<Response> =>
   );
 
 const runAnyUserPage = (cookie?: string): Promise<Response> =>
-  anyUserPage((session) => session.adminLevel)(
+  authPage(pageGuardFor(adminDestinationAt("logout")))(
+    (session) => session.adminLevel,
+  )(
     new Request(
       "http://localhost/admin/x",
       cookie ? { headers: { cookie } } : undefined,
@@ -120,8 +121,12 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     ]);
   });
 
-  it("requireSiteOr admits site editors (owner, editor), not managers or agents", async () => {
-    await expectAdmits(requireSiteOr, await roleCookies(), ["owner", "editor"]);
+  it("a site-declared page guard admits site editors (owner, editor), not managers or agents", async () => {
+    await expectAdmits(
+      pageGuardFor(adminDestinationAt("/admin/site")),
+      await roleCookies(),
+      ["owner", "editor"],
+    );
   });
 
   it("requireDeliveryOr admits delivery roles (owner, manager, agent), not editors", async () => {
@@ -132,7 +137,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     ]);
   });
 
-  it("anyUserPage renders for every authenticated role", async () => {
+  it("the logout authPage guard renders for every authenticated role", async () => {
     for (const [role, cookie] of Object.entries(await roleCookies())) {
       const response = await runAnyUserPage(cookie);
       expect(response.status).toBe(200);
@@ -140,7 +145,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     }
   });
 
-  it("anyUserPage redirects an unauthenticated request", async () => {
+  it("the logout authPage guard redirects an unauthenticated request", async () => {
     const response = await runAnyUserPage();
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe("/admin");

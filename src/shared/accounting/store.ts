@@ -11,17 +11,6 @@
  */
 
 import {
-  eventMatchConflict,
-  LedgerConflictError,
-  reversalConflict,
-} from "#accounting/conflicts.ts";
-import {
-  byColumnIn,
-  insertIfNewStatement,
-  insertStatement,
-  selectTransfersMany,
-} from "#accounting/rows.ts";
-import {
   type BatchExecutor,
   executeBatch,
   queryBatch,
@@ -40,6 +29,17 @@ import {
   parseEach,
   type Result,
 } from "#shared/result.ts";
+import {
+  eventMatchConflict,
+  LedgerConflictError,
+  reversalConflict,
+} from "./conflicts.ts";
+import {
+  byColumnIn,
+  insertIfNewStatement,
+  insertStatement,
+  selectTransfersMany,
+} from "./rows.ts";
 
 /** One independently postable set of event groups. */
 export type PostTransferBatchResult =

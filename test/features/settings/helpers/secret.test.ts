@@ -1,0 +1,152 @@
+import { expect } from "@std/expect";
+import { fn } from "@std/expect/fn";
+import { beforeEach, describe, it } from "@std/testing/bdd";
+import { MASK_SENTINEL } from "#db/settings/mask.ts";
+import {
+  type ErrorPageFn,
+  saveSecret,
+  secretFieldHandler,
+} from "#features/settings/helpers.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectRedirect } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { mockFn } from "#test-utils/mock-fn.ts";
+import {
+  lastLogMessage,
+  makeMockErrorPage,
+  runHandler,
+} from "#test-utils/settings-handlers.ts";
+
+/** A secretFieldHandler for the "api_key" field with a spy save, plus that spy. */
+const makeSecret = (
+  overrides: Partial<Parameters<typeof secretFieldHandler>[0]> = {},
+) => {
+  const saveFn = fn(() => Promise.resolve());
+  const handler = secretFieldHandler({
+    endpoint: "superuser",
+    field: "api_key",
+    label: "API key",
+    save: saveFn as (v: string) => Promise<void>,
+    ...overrides,
+  });
+  return { handler, saveFn };
+};
+
+describe("saveSecret", () => {
+  const updateSpy = () => mockFn((_value: string) => Promise.resolve());
+
+  it("saves a provided secret", async () => {
+    const update = updateSpy();
+    await saveSecret({ action: "provided", value: "new-secret" }, update);
+    expect(update).toHaveBeenCalledWith("new-secret");
+  });
+
+  it("does not save an unchanged secret even when clearing is allowed", async () => {
+    const update = updateSpy();
+    await saveSecret({ action: "unchanged" }, update, { clearable: true });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("clears an empty secret only when clearing is allowed", async () => {
+    const requiredUpdate = updateSpy();
+    await saveSecret({ action: "cleared" }, requiredUpdate);
+    expect(requiredUpdate).not.toHaveBeenCalled();
+
+    const clearableUpdate = updateSpy();
+    await saveSecret({ action: "cleared" }, clearableUpdate, {
+      clearable: true,
+    });
+    expect(clearableUpdate).toHaveBeenCalledWith("");
+  });
+});
+
+describeWithEnv("secretFieldHandler", { db: true }, () => {
+  let mockErrorPage: ErrorPageFn & ReturnType<typeof fn>;
+
+  beforeEach(() => {
+    mockErrorPage = makeMockErrorPage();
+  });
+
+  it("redirects with 'unchanged' flash and skips save for sentinel value", async () => {
+    const { handler, saveFn } = makeSecret();
+    const res = await runHandler(
+      handler,
+      { api_key: MASK_SENTINEL },
+      mockErrorPage,
+    );
+
+    expectRedirect(res, "/admin/settings");
+    expect(saveFn).not.toHaveBeenCalled();
+    expectFlash(res, "API key unchanged");
+  });
+
+  it("returns error when required field is cleared", async () => {
+    const { handler, saveFn } = makeSecret();
+    const res = await runHandler(handler, { api_key: "" }, mockErrorPage);
+
+    expect(res.status).toBe(400);
+    expect(saveFn).not.toHaveBeenCalled();
+    expect(mockErrorPage).toHaveBeenCalledWith(
+      "API key is required",
+      "settings-superuser",
+    );
+  });
+
+  it("saves, logs, and flashes 'updated successfully' for a new value", async () => {
+    const { handler, saveFn } = makeSecret();
+    const res = await runHandler(
+      handler,
+      { api_key: "new_secret_value" },
+      mockErrorPage,
+    );
+
+    expectRedirect(res, "/admin/settings");
+    expect(saveFn).toHaveBeenCalledWith("new_secret_value");
+    expect(await lastLogMessage()).toBe("API key configured");
+    expectFlash(res, "API key updated successfully");
+  });
+
+  it("calls errorPage and skips save when validation fails", async () => {
+    const { handler, saveFn } = makeSecret({
+      validate: (v) =>
+        !v.startsWith("sk_") ? "Key must start with sk_" : null,
+    });
+    const res = await runHandler(
+      handler,
+      { api_key: "bad_key" },
+      mockErrorPage,
+    );
+
+    expect(res.status).toBe(400);
+    expect(saveFn).not.toHaveBeenCalled();
+    expect(mockErrorPage).toHaveBeenCalledWith(
+      "Key must start with sk_",
+      "settings-superuser",
+    );
+  });
+
+  describe("advanced redirect", () => {
+    const ADVANCED_VALUES: { name: string; value: string }[] = [
+      {
+        name: "redirects to advanced page for an advanced endpoint",
+        value: "new_value",
+      },
+      {
+        name: "redirects to advanced page for an 'unchanged' action",
+        value: MASK_SENTINEL,
+      },
+    ];
+
+    for (const { name, value } of ADVANCED_VALUES) {
+      it(name, async () => {
+        const { handler } = makeSecret({ endpoint: "resetDatabase" });
+        const res = await runHandler(
+          handler,
+          { api_key: value },
+          mockErrorPage,
+        );
+        expectRedirect(res, "/admin/settings/advanced");
+      });
+    }
+  });
+});

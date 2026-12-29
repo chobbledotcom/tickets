@@ -3,8 +3,8 @@ import { describe, it } from "@std/testing/bdd";
 import {
   isPaymentLockedLine,
   parseAttendeeForm,
-} from "#routes/admin/attendee-form-model.ts";
-import { attendeeBalanceNotice } from "#routes/admin/attendee-form-validation.ts";
+} from "#features/attendees/form-model.ts";
+import { attendeeBalanceNotice } from "#features/attendees/form-validation.ts";
 import {
   line,
   makeForm,

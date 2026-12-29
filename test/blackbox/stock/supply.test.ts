@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { stockHoldApi } from "#shared/admin-api-stock.ts";
+import { stockHoldApi } from "#features/stock/api-schema.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import { HOLD_API, holdBody } from "#test/blackbox/stock/holds.ts";

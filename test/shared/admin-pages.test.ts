@@ -1,6 +1,7 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import type { NavNode } from "#features/site-pages/types.ts";
 import {
   parseEnabledFeatures,
   setFeatureEnabled,
@@ -19,7 +20,6 @@ import type {
 import type { NavActive } from "#shared/admin-surface/faces.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
 import { normalizePath } from "#shared/path.ts";
-import type { NavNode } from "#shared/site-pages/types.ts";
 import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 
 const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");
@@ -29,7 +29,7 @@ const baseContext = {
   builder: false,
   domains: false,
   enabledFeatures: DEFAULT_ENABLED_FEATURES,
-  isReadOnly: false,
+  mode: "normal" as const,
   storage: false,
   support: false,
 };
@@ -112,13 +112,13 @@ describe("admin navigation", () => {
 
   it("keeps only the declared writes open, by mode", () => {
     // Update mode keeps sign-in and sign-out, and nothing else.
-    expect(readOnlyWriteRoutePatterns(true)).toEqual([
+    expect(readOnlyWriteRoutePatterns("updating")).toEqual([
       "/admin/login",
       "/admin/logout",
     ]);
     // Ordinary read-only mode also keeps the operations a working site
     // cannot pause.
-    assertArrayIncludes(readOnlyWriteRoutePatterns(false), [
+    assertArrayIncludes(readOnlyWriteRoutePatterns("read-only"), [
       "/admin/login",
       "/admin/support",
       "/admin/listing/:id/scan",
@@ -153,7 +153,7 @@ describe("links a section hides", () => {
   });
 
   it("hides an add link while the site is read only, keeping the list link", () => {
-    const disabled = { ...ownerContext, isReadOnly: true };
+    const disabled = { ...ownerContext, mode: "read-only" as const };
     expect(submenuPaths("/admin/listings", ownerContext)).toContain(
       "/admin/listing/new",
     );
@@ -201,7 +201,7 @@ describe("Settings collections", () => {
   });
 
   it("hides the Add submenu when the site is read only", () => {
-    const disabled = { ...context, isReadOnly: true };
+    const disabled = { ...context, mode: "read-only" as const };
     const model = navigation(list, disabled);
     expect(model.levels.map(({ label }) => label)).toEqual(["nav.settings"]);
     expect(activePaths(list, disabled)).toEqual(["/admin/settings", list]);

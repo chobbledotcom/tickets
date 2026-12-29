@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { t } from "#i18n";
-import type { CheckoutIntent } from "#shared/payments.ts";
 import {
   subscriptionCheckoutError,
   subscriptionItemOrNull,
   subscriptionOrderError,
-} from "#shared/subscriptions/checkout-rules.ts";
+} from "#features/subscriptions/checkout-rules.ts";
+import { t } from "#i18n";
+import type { CheckoutIntent } from "#shared/payments.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 
 const monthly = checkoutItem({

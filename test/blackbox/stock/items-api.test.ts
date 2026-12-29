@@ -381,10 +381,19 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       ]);
     });
 
-    it("a location that holds an item cannot retire until the item leaves", async () => {
+    it("keeps a bin in use after one of two items leaves, until the last item moves", async () => {
       const room = await stockRoom();
+      const first = await addRetiredItem(
+        room.api,
+        itemBody(room, { name: "Old tent", sku: "OLD" }),
+      );
       const tent = await addItem(room.api, itemBody(room));
       const shelf = await addLocation(room.api, ["shelf", "S1"]);
+      const removed = await room.api.del(`${PATH}/${first.id}`, {
+        confirm_identifier: first.name,
+      });
+      expect(removed.status).toBe(200);
+      expect(await listedItems(room.api)).toEqual([tent]);
       const held = await moveLocation(room.api, room.bin.id, "retire", 1);
       await changeItem(room.api, tent.id, {
         location_id: shelf.id,

@@ -4,18 +4,18 @@ import { stub } from "@std/testing/mock";
 import { EMPTY_CHILD_CHOICES } from "#booking/child-choices.ts";
 import { buildTicketListing } from "#booking/model.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
-import { holidays } from "#db/holidays.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { holidays } from "#features/holidays/db.ts";
 import {
   parentRequiresChild,
   withActiveListings,
-} from "#routes/public/page-listings.ts";
+} from "#features/public/page-listings.ts";
 import {
   foldSelectedChildren,
   getTicketContext,
-} from "#routes/public/ticket-payment.ts";
-import type { TicketCtx } from "#routes/public/types.ts";
+} from "#features/public/ticket-payment.ts";
+import type { TicketCtx } from "#features/public/types.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,
@@ -24,6 +24,7 @@ import {
 import { allDays, createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { makeParent } from "#test-utils/parents.ts";
 import { withSetting } from "#test-utils/settings.ts";
+import { testTicketContext } from "#test-utils/ticket-ctx.ts";
 
 const ticketListing = async (listingId: number) =>
   buildTicketListing((await getListingWithCount(listingId))!, false, undefined);
@@ -105,7 +106,7 @@ const termsShownFor = async (termsCase: TermsCase): Promise<string> => {
 
   const ctx = await withSetting(
     { terms_and_conditions: termsCase.siteTerms },
-    async () => getTicketContext([await ticketListing(listing.id)], group),
+    async () => testTicketContext([await ticketListing(listing.id)], group),
   );
   return ctx.terms;
 };
@@ -188,7 +189,7 @@ describeWithEnv("ticket context branches", { db: true }, () => {
       name: "Hidden listing",
     });
 
-    const ctx = await getTicketContext(
+    const ctx = await testTicketContext(
       [await ticketListing(listing.id)],
       group,
     );
@@ -220,7 +221,7 @@ describeWithEnv("ticket context branches", { db: true }, () => {
       { listingId: companion.id, price: null },
     ]);
 
-    const ctx = await getTicketContext(
+    const ctx = await testTicketContext(
       [await ticketListing(parent.id), await ticketListing(companion.id)],
       group,
     );

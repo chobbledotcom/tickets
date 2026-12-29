@@ -4,18 +4,15 @@ import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
-import { attendeeTable } from "#templates/attendee-table/columns.tsx";
-import { createStatusRenderer } from "#templates/attendee-table/status.tsx";
-import type {
-  AttendeeColumnOpts,
-  AttendeeTableOptions,
-} from "#templates/attendee-table/types.ts";
+import { renderTable } from "#templates/components/table.tsx";
+import { attendeeTable } from "./columns.tsx";
+import { createStatusRenderer } from "./status.tsx";
+import type { AttendeeColumnOpts, AttendeeTableOptions } from "./types.ts";
 import {
   buildAnswerMaps,
   hiddenAttendeeColumnKeys,
   sortAttendeeRows,
-} from "#templates/attendee-table/values.ts";
-import { renderTable } from "#templates/components/table.tsx";
+} from "./values.ts";
 
 const buildColumnOptions = (
   options: AttendeeTableOptions,

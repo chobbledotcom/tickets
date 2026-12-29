@@ -8,11 +8,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { bookingError } from "#booking/form.ts";
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
-import { validateFormState } from "#routes/public/ticket-submit/parse.ts";
+import { validateFormState } from "#features/public/ticket-submit/parse.ts";
 import {
   REGISTRATION_CLOSED_SUBMIT_MESSAGE,
   type TicketCtx,
-} from "#routes/public/types.ts";
+} from "#features/public/types.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

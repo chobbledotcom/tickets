@@ -6,8 +6,8 @@
  * `adminPath` names an existing route and fills its real parameters.
  */
 
-import type { ADMIN_AREAS } from "#shared/admin-surface/areas.ts";
 import type { RouteParamNames } from "#shared/route-pattern.ts";
+import type { ADMIN_AREAS } from "./areas.ts";
 
 type Areas = typeof ADMIN_AREAS;
 
@@ -78,6 +78,11 @@ export type AdminRecordDestinationId = {
       ? Id
       : never
     : never;
+}[AdminDestinationId];
+
+/** A route whose path carries no parameters, so its pattern is its URL. */
+export type AdminStaticDestinationId = {
+  [Id in AdminDestinationId]: [ParamNamesOf<Id>] extends [never] ? Id : never;
 }[AdminDestinationId];
 
 export type AdminPathParams<Id extends AdminDestinationId> = Record<

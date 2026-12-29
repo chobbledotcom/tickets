@@ -6,7 +6,7 @@ import {
   buildBulkPayload,
   buildMailtoLink,
   resolveRecipientEmails,
-} from "#shared/bulk-email.ts";
+} from "#features/bulk-email/domain.ts";
 import {
   targetFromForm,
   targetFromQuery,

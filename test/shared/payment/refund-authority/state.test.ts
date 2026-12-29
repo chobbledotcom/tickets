@@ -27,17 +27,31 @@ describe("payment > refund authority transitions", () => {
     const armed = armRefundSend(readyRefundForTest("keyed"), 120, 150);
     const observing = markRefundObservationDue(armed, 130, 170);
 
-    expect(rearmKeyedRefund(observing, "request-one", 400, 430)).toMatchObject({
-      armedAt: 400,
-      kind: "send_armed",
-      request: { generation: 1, identityIndex: "request-one" },
-    });
-    expect(() =>
-      rearmKeyedRefund(observing, "another-request", 400, 430),
-    ).toThrow("only its exact request");
-    expect(() => rearmKeyedRefund(observing, "request-one", 501, 530)).toThrow(
-      "outside its replay window",
-    );
+    const before = rearmKeyedRefund(observing, "request-one", 499, 530);
+    const last = rearmKeyedRefund(before, "request-one", 500, 530);
+    for (const [state, armedAt] of [
+      [before, 499],
+      [last, 500],
+    ] as const) {
+      expect(state).toMatchObject({
+        armedAt,
+        kind: "send_armed",
+        request: {
+          capability: "keyed",
+          generation: 1,
+          identityIndex: "request-one",
+          replayUntil: 500,
+        },
+      });
+    }
+    for (const state of [observing, last]) {
+      expect(() =>
+        rearmKeyedRefund(state, "another-request", 500, 530),
+      ).toThrow("only its exact request");
+      expect(() => rearmKeyedRefund(state, "request-one", 501, 530)).toThrow(
+        "outside its replay window",
+      );
+    }
     expect(() =>
       readyRefund({
         evidenceRevision: 1,

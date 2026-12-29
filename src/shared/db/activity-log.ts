@@ -19,21 +19,27 @@ import {
 
 import type { EnvKeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { attendeeByToken } from "#db/attendees/create-batch.ts";
-import { requireOne, resultRows, type TxScope } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
-import { readRows } from "#db/read.ts";
+import {
+  executeBatchWithResults,
+  requireOne,
+  resultRows,
+  type TxScope,
+} from "#db/client.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { batchOnScope } from "#db/scope-batch.ts";
 import { desc, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { CONFIG_KEYS, settings } from "#db/settings.ts";
+import { loadKeys } from "#db/settings/load.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
-import { insertInto } from "#db/write.ts";
+import { type InsertOptions, insertInto } from "#db/write.ts";
 import { isNullish } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 /** A stored log message: owner-key ciphertext for rows written since the
  * keypair existed, env-key ciphertext for legacy rows not yet re-encrypted.
@@ -52,20 +58,21 @@ export interface ActivityLogEntry {
  * Its crypto cannot be a codec: the write key is resolved at runtime and the
  * read key is the per-request private key. {@link decryptLogRows} turns these
  * rows into plaintext {@link ActivityLogEntry}s. */
-type StoredActivityLogEntry = DecodedRowOf<"activity_log">;
+type StoredActivityLogEntry = Omit<DecodedRowOf<"activity_log">, "id">;
 
-/**
- * The newest entries that `where` keeps. Newest first, by id rather than by
- * created. Id is AUTOINCREMENT, so it rises with created (newest row = highest
- * id). Being the rowid, it is served straight from the primary key /
- * idx_activity_log_listing_id without a sort over the unbounded log table.
- */
-const newestEntries = (where: Matching<Node<"activity_log">>, limit: number) =>
-  from(tables.activity_log)
+/** The primary key orders entries even when their timestamps match. */
+const newestEntries = from(tables.activity_log).orderBy((entry) => [
+  desc(entry.id),
+]);
+
+const logRows = (
+  limit: number,
+  where: Matching<Node<"activity_log">> = {},
+): RowsStatement<StoredActivityLogEntry> =>
+  newestEntries
     .where(where)
-    .orderBy((entry) => [desc(entry.id)])
     .limit(limit)
-    .everyColumn();
+    .pick("attendeeId", "created", "listingId", "message");
 
 const decryptLogMessage = (
   message: StoredLogMessage,
@@ -85,9 +92,9 @@ const decryptLogMessage = (
  * throws, which the error logger swallows).
  */
 const ownerPublicKey = async (): Promise<string> => {
-  if (settings.publicKey) return settings.publicKey;
-  await settings.loadKeys([CONFIG_KEYS.PUBLIC_KEY]);
-  if (settings.publicKey) return settings.publicKey;
+  if (settingsRead.publicKey) return settingsRead.publicKey;
+  await loadKeys([CONFIG_KEYS.PUBLIC_KEY]);
+  if (settingsRead.publicKey) return settingsRead.publicKey;
   // A concurrent cache reset can blank the snapshot during loadKeys. Read the
   // stored row into a local binding so that reset cannot lose it.
   const row = await requireOne<{ value: string }>(
@@ -115,6 +122,42 @@ export type ActivityToLog = {
   attendeeId?: number | null | undefined;
 };
 
+const activityInsert = async (
+  activity: ActivityToLog,
+  publicKey: string,
+  options?: InsertOptions<"activity_log">,
+) => {
+  const line = await sealedLine(activity, publicKey);
+  return insertInto(
+    tables.activity_log,
+    {
+      attendeeId: activity.attendeeId ?? null,
+      created: nowIso(),
+      listingId: line.listingId,
+      message: line.message,
+    },
+    options,
+  );
+};
+
+/** Seal a log entry for the batch that owns the change. */
+export const activityStatement = async (
+  activity: ActivityToLog,
+  options?: InsertOptions<"activity_log">,
+) => activityInsert(activity, await ownerPublicKey(), options);
+
+/** The claim and log commit together. A replay changes no row. */
+export const logClaimedActivity = async (
+  claim: SqlStatement,
+  activity: ActivityToLog,
+): Promise<boolean> => {
+  const insert = await activityStatement(activity, {
+    when: valued<boolean>(sql`changes() = 1`),
+  });
+  const [, logged] = await executeBatchWithResults([claim, insert]);
+  return logged.rowsAffected > 0;
+};
+
 /**
  * Log several activities as ONE write. A booking with many lines records a
  * line apiece, and one insert per line eats the edge subrequest budget. A
@@ -131,13 +174,8 @@ export const logActivities = async (
   const publicKey = await ownerPublicKey();
   const statements = await Promise.all(
     activities.map(async (activity) => {
-      const line = await sealedLine(activity, publicKey);
-      return insertInto(tables.activity_log, {
-        attendeeId: activity.attendeeId ?? null,
-        created: nowIso(),
-        listingId: line.listingId,
-        message: line.message,
-      }).returning("id", "created", "attendeeId", "listingId");
+      const insert = await activityInsert(activity, publicKey);
+      return insert.returning("id", "created", "attendeeId", "listingId");
     }),
   );
   const results = await batchOnScope(statements, transaction);
@@ -236,22 +274,31 @@ const decryptLogRows = async (
   );
 };
 
-const readLog = async (statement: RowsStatement<StoredActivityLogEntry>) =>
-  decryptLogRows(await readRows(statement));
+const activityFor =
+  (where: (id: number) => Matching<Node<"activity_log">>) =>
+  (id: number, limit = 100) =>
+    projectPageRows(logRows(limit, where(id)), decryptLogRows);
 
-const activityFor = (
-  where: (id: number) => Matching<Node<"activity_log">>,
-) => ({
-  part: (id: number, limit: number) =>
-    projectPageRows(newestEntries(where(id), limit), decryptLogRows),
-  read: (id: number, limit = 100) => readLog(newestEntries(where(id), limit)),
-});
+export const listingActivityPart = activityFor((listingId) => ({ listingId }));
 
-export const { part: listingActivityPart, read: getListingActivityLog } =
-  activityFor((listingId) => ({ listingId }));
+export const attendeeActivityPart = activityFor((attendeeId) => ({
+  attendeeId,
+}));
 
-export const { part: attendeeActivityPart, read: getAttendeeActivityLog } =
-  activityFor((attendeeId) => ({ attendeeId }));
+export const getAttendeeActivityLog = (attendeeId: number, limit?: number) =>
+  readPart(attendeeActivityPart(attendeeId, limit));
 
-export const getAllActivityLog = (limit = 100) =>
-  readLog(newestEntries({}, limit));
+/** The extra row signals more history. Never open its message or look up its names. */
+export const globalActivityReads = (limit: number) => {
+  const visible = newestEntries.limit(limit);
+  const activity = projectPageRows(logRows(limit + 1), async (rows) => {
+    const hasNext = rows.length > limit;
+    const entries = await decryptLogRows(hasNext ? rows.slice(0, limit) : rows);
+    return { entries, hasNext };
+  });
+  return {
+    activity,
+    attendeeIds: visible.values((entry) => entry.attendeeId),
+    listingIds: visible.values((entry) => entry.listingId),
+  };
+};

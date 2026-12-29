@@ -2,7 +2,7 @@
 
 import type { TicketListing } from "#booking/model.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
-import type { AddOnOption } from "#db/modifier-resolve.ts";
+import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
 import type { Field } from "#shared/forms/field.ts";
 import {
   getTicketFieldsSetting,

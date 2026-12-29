@@ -6,7 +6,6 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { bookingEventGroup, refundEventGroup } from "#accounting/mappers.ts";
-import { transfersByEventGroup } from "#accounting/queries.ts";
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { execute, queryOne } from "#db/client.ts";
@@ -15,23 +14,24 @@ import { settleAttendeeRows } from "#db/payment-claim.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { parseSessionFailure } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
-import { placeholderRefund } from "#payment/placeholder-refund.ts";
-import { readRowState } from "#payment/row-state.ts";
-import { paidPaymentReferenceOf } from "#payment/validated-session.ts";
-import { processPaymentSession } from "#routes/api/payment-processing/index.ts";
-import { businessTime } from "#routes/api/payment-processing/metadata.ts";
-import { completePlaceholderMoney } from "#routes/api/payment-processing/placeholder-completion.ts";
+import { processPaymentSession } from "#features/api/payment-processing/index.ts";
+import { businessTime } from "#features/api/payment-processing/metadata.ts";
+import { completePlaceholderMoney } from "#features/api/payment-processing/placeholder-completion.ts";
 import {
   findHeldAnchor,
   replayHandledSession,
   settlementForHeldClaim,
-} from "#routes/api/payment-processing/placeholder-resume.ts";
-import { requestSessionRefund } from "#routes/api/payment-processing/refunds.ts";
+} from "#features/api/payment-processing/placeholder-resume.ts";
+import { requestSessionRefund } from "#features/api/payment-processing/refunds.ts";
+import { placeholderRefund } from "#payment/placeholder-refund.ts";
+import { readRowState } from "#payment/row-state.ts";
+import { paidPaymentReferenceOf } from "#payment/validated-session.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
+import { transfersByEventGroup } from "#test-utils/ledger.ts";
 import { checkPaymentSeam } from "#test-utils/payment-seam.ts";
 import {
   getProcessedPayment,

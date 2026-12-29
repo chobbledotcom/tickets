@@ -2,16 +2,16 @@ import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { ensureBuiltSiteSchedulerKey } from "#db/built-site-scheduler.ts";
+import { getDb } from "#db/client.ts";
+import type { SqlStatement } from "#db/sql.ts";
 import {
   findBuiltSiteById,
   insertBuiltSite,
   updateBuiltSite,
-} from "#db/built-sites.ts";
-import { getDb } from "#db/client.ts";
-import type { SqlStatement } from "#db/sql.ts";
+} from "#features/built-sites/db.ts";
+import { provisionSiteScheduler } from "#features/built-sites/scheduler.ts";
+import { ensureBuiltSiteSchedulerKey } from "#features/built-sites/scheduler-db.ts";
 import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
-import { provisionSiteScheduler } from "#shared/site-scheduler.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { restoreStubsAfterEach } from "#test-utils/mocks.ts";
@@ -73,8 +73,7 @@ describeWithEnv(
       const result = await provisionSiteScheduler(child.id);
 
       expect(result).toEqual({
-        error:
-          "The child already has a scheduled task key that this site cannot read.",
+        error: { code: "already_set" },
         ok: false,
       });
       expect((await findBuiltSiteById(child.id))?.scheduledTaskKey).toBeNull();
@@ -153,7 +152,7 @@ describeWithEnv(
       const result = await provisionSiteScheduler(child.id);
 
       expect(result).toEqual({
-        error: "The child did not accept the scheduled task key.",
+        error: { code: "not_accepted" },
         ok: false,
       });
       const [url, init] = fetchStub.calls[0]!.args as [string, RequestInit];
@@ -171,7 +170,7 @@ describeWithEnv(
       using _fetch = stubFetch(new Error("network down"));
 
       expect(await provisionSiteScheduler(child.id)).toEqual({
-        error: "The child could not verify the scheduled task key.",
+        error: { code: "not_verified" },
         ok: false,
       });
     });

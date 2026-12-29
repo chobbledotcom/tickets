@@ -14,14 +14,15 @@ export type CappedText = {
   readonly text: string;
 };
 
+export const maxLengthMessage = (label: string, max: number): string =>
+  t("fields.validation.max_length", { label, max });
+
 export const maxLengthError = (
   label: string,
   max: number | undefined,
   text: string,
 ): string | null =>
-  max !== undefined && text.length > max
-    ? t("fields.validation.max_length", { label, max })
-    : null;
+  max !== undefined && text.length > max ? maxLengthMessage(label, max) : null;
 
 /** The refusal of the first text past its cap. Null means each text fits. */
 export const tooLongErrorOrNull = (

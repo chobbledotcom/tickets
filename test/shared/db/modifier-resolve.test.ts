@@ -9,7 +9,7 @@ import {
   getBookingFields,
   reachablePageIds,
   resolveModifiers,
-} from "#db/modifier-resolve.ts";
+} from "#features/modifiers/resolve-db.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import { matchKey } from "#shared/keys.ts";
 import { checkoutItem } from "#test-utils/checkout-items.ts";

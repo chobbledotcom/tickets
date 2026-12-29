@@ -51,6 +51,12 @@ describeWithEnv(
         });
         expect(future.page.html).toContain('value="2099-06-15"');
         expect(future.page.html).toContain("Other business cost");
+        const refused = await recordCost(app, future.id, { amount: "0" });
+        expect(refused.status).toBe(422);
+        expect(refused.html).toContain("Enter a valid positive cost amount.");
+        expect(refused.html).not.toContain(
+          "Choose a listing or Other business cost.",
+        );
 
         await createServiceEvent(app, {
           name: "Annual insurance",

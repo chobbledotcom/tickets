@@ -1,8 +1,5 @@
 // effects: pure
-import {
-  type CatalogueEntry,
-  SETTING_CATALOGUE,
-} from "#shared/settings/catalogue.ts";
+import { type CatalogueEntry, SETTING_CATALOGUE } from "./catalogue.ts";
 
 export type ConfigKey = CatalogueEntry["key"];
 

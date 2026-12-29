@@ -7,10 +7,6 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
-import {
-  clearAttributeLinksStatement,
-  saveEntityAttributeOptionsTx,
-} from "#db/attributes.ts";
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
   queryOnePrimary,
@@ -31,13 +27,16 @@ import {
 } from "#db/select/expression.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
-import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
+import {
+  clearAttributeLinksStatement,
+  saveEntityAttributeOptionsTx,
+} from "#features/attributes/db.ts";
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
 import { revisionIsStale } from "#shared/stock/revision.ts";
 import type {
   StatusDeleteFailure,
@@ -49,6 +48,7 @@ import type {
   STOCK_TARGET_TABLES,
   StockTargetKind,
 } from "#shared/stock/targets.ts";
+import { stockSnapshotOn } from "./attribute-snapshot.ts";
 
 /** The stock tables that carry a revision and a status machine. */
 type StockTableName = (typeof STOCK_TARGET_TABLES)[StockTargetKind];
@@ -272,7 +272,7 @@ const onStoredStatus = <Status extends string, Value, Failure extends string>(
       tx,
       rows.byId(id).pick("revision", "status"),
     );
-    return stored === undefined ? errorResult("notFound") : work(tx, stored);
+    return stored === undefined ? refuse("notFound") : work(tx, stored);
   });
 
 /** The one row that a guarded write gives back. The write runs in the
@@ -305,7 +305,7 @@ export const deleteStoredRow =
   }) =>
   (id: number): Promise<Result<null, StatusDeleteFailure>> =>
     onStoredStatus(spec.rows, id, async (tx, row) => {
-      if (!spec.machine.deletable(row)) return errorResult("not_retired");
+      if (!spec.machine.deletable(row)) return refuse("not_retired");
       await tx.batch(spec.before(id));
       await writtenRowOn(
         tx,

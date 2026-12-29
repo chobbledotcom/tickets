@@ -8,6 +8,7 @@
  */
 
 import * as v from "valibot";
+import { parseOrNull } from "#shared/validation/parse.ts";
 import {
   buildSignedToken,
   decodeTokenPayload,
@@ -15,8 +16,7 @@ import {
   isExpiredNow,
   isTokenObject,
   verifySignedToken,
-} from "#crypto/signed-token.ts";
-import { parseOrNull } from "#shared/validation/parse.ts";
+} from "./signed-token.ts";
 
 /** Every signed-token payload carries its expiry as unix seconds. */
 export type ExpiringPayload = { e: number };

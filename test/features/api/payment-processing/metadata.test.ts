@@ -4,7 +4,7 @@ import { FakeTime } from "@std/testing/time";
 import {
   businessTime,
   extractIntent,
-} from "#routes/api/payment-processing/metadata.ts";
+} from "#features/api/payment-processing/metadata.ts";
 import type {
   SessionMetadata,
   ValidatedPaymentSession,

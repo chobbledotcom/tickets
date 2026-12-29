@@ -2,12 +2,14 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { App } from "#test/blackbox/driver.ts";
 import {
+  activityLog,
   boxTicked,
   followed,
   loggedIn,
   redirectOf,
   type SettingsForm,
   send,
+  testFormGuards,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -40,7 +42,7 @@ const shownNow = async (app: App): Promise<Shown> => {
 const save = async (
   app: App,
   enabled: boolean,
-  groupBy: string,
+  groupBy: string | null,
 ): Promise<string> => {
   const sent = await send(app, CALENDAR_FEEDS, {
     calendarFeedsEnabled: enabled ? "true" : null,
@@ -80,18 +82,33 @@ describeWithEnv(
       expect(await shownNow(app)).toEqual(START);
     });
 
-    for (const value of ["nonsense", ""]) {
+    for (const value of [null, ""]) {
       it(`saves and reports attendees for ${JSON.stringify(value)}`, async () => {
         const app = await loggedIn();
         await save(app, true, "listings");
-        expect(await save(app, true, value)).toContain(
-          "Calendar feeds enabled (attendees)",
-        );
+        const message = "Calendar feeds enabled (attendees)";
+        expect(await save(app, true, value)).toContain(message);
+        expect(await activityLog(app)).toContain(message);
         expect(await shownNow(app)).toEqual({
           enabled: true,
           groupBy: "attendees",
         });
       });
     }
+
+    it("refuses an unknown grouping without changing either setting", async () => {
+      const app = await loggedIn();
+      await save(app, true, "listings");
+      expect(await save(app, false, "nonsense")).toContain(
+        "Choose Customers or Listings.",
+      );
+      expect(await shownNow(app)).toEqual({
+        enabled: true,
+        groupBy: "listings",
+      });
+      expect(await activityLog(app)).not.toContain("Calendar feeds disabled");
+    });
+
+    testFormGuards(CALENDAR_FEEDS, "true", shownNow, START);
   },
 );

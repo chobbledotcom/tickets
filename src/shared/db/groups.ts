@@ -4,11 +4,12 @@
 
 import * as v from "valibot";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { execute, executeBatch, queryAll, type TxScope } from "#db/client.ts";
+import { execute, executeBatch, type TxScope } from "#db/client.ts";
 import {
   combinePageParts,
   pageRows,
   projectPageRows,
+  projectPart,
   readPart,
 } from "#db/fill-together.ts";
 import { validateListingGroupMembershipTx } from "#db/groups/membership.ts";
@@ -22,24 +23,43 @@ import {
   setGroupListingsActiveStatement,
   validMembers,
 } from "#db/groups/statements.ts";
-import { groupListings, listingGroups } from "#db/groups/table.ts";
+import {
+  groupListings,
+  groupMemberships,
+  listingGroups,
+} from "#db/groups/table.ts";
 import { linkIdsOf } from "#db/listing-parents.ts";
 import {
-  getGroupDayPricesByGroupIds,
   groupDayPriceStatements,
+  groupDayPricesByGroupPart,
   groupFlatPriceStatements,
   removeGroupPricesStatement,
 } from "#db/listing-prices.ts";
-import { decryptListingWithCount } from "#db/listings/records.ts";
+import {
+  decryptListingWithCount,
+  listingReadsNeedPrimary,
+} from "#db/listings/records.ts";
 import {
   LISTING_ORDER_SQL,
   type ListingRecordRow,
+  type ListingWhere,
   listingReader,
 } from "#db/listings/select.ts";
 import { executeOn } from "#db/on-tx.ts";
 import { readExists, readRows } from "#db/read.ts";
-import { allRowsById, type NewRecord, newRecordOf } from "#db/record-table.ts";
-import { among, equal } from "#db/select/expression.ts";
+import {
+  type NewRecord,
+  newRecordOf,
+  orderedNameRows,
+} from "#db/record-table.ts";
+import {
+  among,
+  equal,
+  hasIdsToRead,
+  type IdFilter,
+  idFilterSql,
+  type ValuesStatement,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { generateUniqueEntitySlug, slugTakenIn } from "#db/slug-registry.ts";
@@ -47,11 +67,19 @@ import {
   type RowsStatement,
   type SqlStatement,
   sql,
-  sqlList,
   typedSql,
 } from "#db/sql.ts";
 import { sluggedRowCache } from "#db/table-cache.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
+import {
+  type CategoryScope,
+  visibleCategoryGroupIds,
+} from "#features/categories/catalog-db.ts";
+import {
+  GROUP_FIELDS,
+  type GroupInput,
+  type PackageMemberInput,
+} from "#features/groups/fields.ts";
 import {
   byId,
   fieldById,
@@ -62,11 +90,6 @@ import {
 } from "#fp";
 import { groupToMapForKeys, loadByUniqueIds } from "#shared/fp-records.ts";
 import { packageMemberError } from "#shared/package-membership.ts";
-import {
-  GROUP_FIELDS,
-  type GroupInput,
-  type PackageMemberInput,
-} from "#shared/records/group-fields.ts";
 import type { SlugWithIndex } from "#shared/slug.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
@@ -75,9 +98,7 @@ import type { Group, GroupListing, ListingWithCount } from "#types";
 const groupIdsJson = defineStoredJson(v.array(integerAtLeast(1)));
 
 /** Every group, keyed by id and by slug index. */
-export const groups = sluggedRowCache(tables.groups, () =>
-  allRowsById(tables.groups),
-);
+export const groups = sluggedRowCache(tables.groups);
 
 /** The values of a new group from the form input. */
 export const newGroupValues: (input: GroupInput) => NewRecord<"groups"> =
@@ -88,14 +109,12 @@ export const getGroupsById = async (): Promise<Map<number, Group>> =>
   byId(await groups.getAll());
 
 /** The id and name that an admin form needs for each group. */
-const groupChoices = from(tables.groups).sortedBy("id").pick("id", "name");
-export const groupChoicesPart = () => pageRows(groupChoices);
+const groupChoices = orderedNameRows(from(tables.groups));
+export const groupChoicesPart = () =>
+  pageRows(groupChoices, groups.needsPrimary);
 
 export const groupNamesPart = () =>
-  projectPageRows(groupChoices, (rows) => fieldById("name")(rows));
-
-/** Narrow id to name map for every group without loading the full cache. */
-export const getAllGroupNames = () => readPart(groupNamesPart());
+  projectPart(groupChoicesPart(), (rows) => fieldById("name")(rows));
 
 /** Read groups by id straight from the table. */
 export const getGroupsByIds = (
@@ -121,6 +140,16 @@ export const getGroupsInOrder = async (
 export const getGroupById = async (id: number): Promise<Group | null> =>
   (await getGroupsByIds([id])).get(id) ?? null;
 
+/** One stored group row for a page batch, or null when no group has this id. */
+export const groupRowPart = (id: number) =>
+  projectPageRows(
+    from(tables.groups)
+      .where({ id: [id] })
+      .everyColumn(),
+    ([row]) => row ?? null,
+    groups.needsPrimary,
+  );
+
 /** Get a single group by slug_index from cache. */
 export const getGroupBySlugIndex = (slugIndex: string): Promise<Group | null> =>
   groups.getByKey(slugIndex);
@@ -134,38 +163,34 @@ export const generateUniqueGroupSlug = (): Promise<SlugWithIndex<BlindIndex>> =>
 
 type GroupListingRow = ListingRecordRow & { group_ids: string };
 
-const groupListingRows = (groupIds: readonly number[], activeOnly: boolean) =>
+const groupListingStatement = (where: ListingWhere) =>
   typedSql<RowsStatement<GroupListingRow>>(
-    listingReader.statement({
-      order: "created_desc",
-      where: { activeOnly, inGroups: [...groupIds] },
-    }),
+    listingReader.statement({ order: "created_desc", where }),
   );
+
+const groupListingRows = (groupIds: readonly number[], activeOnly: boolean) =>
+  groupListingStatement({ activeOnly, inGroups: [...groupIds] });
+
+const memberPolicies = [groupListings.needsPrimary, listingReadsNeedPrimary];
+
+export const groupMembersNeedPrimary = () =>
+  memberPolicies.some((check) => check());
 
 /** A single group's pages need no index of members by group. */
 export const groupListingsPart = (groupId: number) =>
   projectPageRows(
     groupListingRows([groupId], false),
     mapParallel(decryptListingWithCount),
+    groupMembersNeedPrimary,
   );
 
-/** Load members of several groups in one batched query, keyed by group id. */
-export const getListingsByGroupIds = async (
+export type ListingGroups = { groupIds: number[]; member: ListingWithCount };
+
+/** Both catalogue links and the scoped member query keep the listing order. */
+export const indexGroupMembers = (
   groupIds: readonly number[],
-  activeOnly = false,
-): Promise<Map<number, ListingWithCount[]>> => {
-  if (groupIds.length === 0) return new Map();
-  type ListingGroups = { groupIds: number[]; member: ListingWithCount };
-  const rows = await queryAll(groupListingRows(groupIds, activeOnly));
-  const listingsWithGroups: ListingGroups[] = await mapParallel(
-    async (row: GroupListingRow): Promise<ListingGroups> => ({
-      groupIds: groupIdsJson.read(
-        row.group_ids,
-        `group_listings.group_ids for listing ${row.id}`,
-      ),
-      member: await decryptListingWithCount(row),
-    }),
-  )(rows);
+  listingsWithGroups: ListingGroups[],
+) => {
   const entries: Array<readonly [number, ListingWithCount]> = flatMap(
     ({ groupIds, member }: ListingGroups) =>
       groupIds.map((groupId) => [groupId, member] as const),
@@ -177,19 +202,51 @@ export const getListingsByGroupIds = async (
   )(entries);
 };
 
-/** Read several groups' members alongside one extra group-keyed read. */
-export const readGroupMembersWith = async <Extra>(
-  groupList: readonly Group[],
-  readMore: (groupIds: number[]) => Promise<Extra>,
+const openGroupMembers = mapParallel(
+  async (row: GroupListingRow): Promise<ListingGroups> => ({
+    groupIds: groupIdsJson.read(
+      row.group_ids,
+      `group_listings.group_ids for listing ${row.id}`,
+    ),
+    member: await decryptListingWithCount(row),
+  }),
+);
+
+/** A shared member needs one decryption, even when several groups include it. */
+export const listingsByGroupPart = (
+  groupIds: readonly number[],
   activeOnly: boolean,
-): Promise<{ members: Map<number, ListingWithCount[]>; more: Extra }> => {
-  const groupIds = groupList.map((group) => group.id);
-  const [members, more] = await Promise.all([
-    getListingsByGroupIds(groupIds, activeOnly),
-    readMore(groupIds),
-  ]);
-  return { members, more };
-};
+) =>
+  projectPageRows(
+    groupIds.length ? groupListingRows(groupIds, activeOnly) : null,
+    async (rows) => {
+      const opened = await openGroupMembers(rows);
+      listingGroups.primeLinks(
+        new Map(opened.map(({ groupIds, member }) => [member.id, groupIds])),
+      );
+      return indexGroupMembers(groupIds, opened);
+    },
+    groupMembersNeedPrimary,
+  );
+
+/** Active members of the groups a query selects, with their group links. */
+export const activeGroupMembersPart = (
+  groupIdsQuery: ValuesStatement<number>,
+) =>
+  projectPageRows(
+    groupListingStatement({ activeOnly: true, inGroupIdsQuery: groupIdsQuery }),
+    openGroupMembers,
+    groupMembersNeedPrimary,
+  );
+
+/** Active members of the category's visible groups, with their group links. */
+export const categoryGroupListingsPart = (scope: CategoryScope) =>
+  activeGroupMembersPart(visibleCategoryGroupIds(scope));
+
+export const getListingsByGroupIds = (
+  groupIds: readonly number[],
+  activeOnly = false,
+) => readPart(listingsByGroupPart(groupIds, activeOnly));
 
 /** Load one group's members with attendee counts, including inactive rows. */
 export const getListingsByGroupId = async (
@@ -212,7 +269,7 @@ export const anyHiddenPackageGroup: AnyOf = (groupIds) =>
 /** True when any of `listingIds` belongs to a package group. */
 export const anyListingInPackageGroup: AnyOf = (listingIds) =>
   readExists(
-    from(tables.group_listings, { group: {} }).where((member) => [
+    groupMemberships((member) => [
       among(member.listingId, listingIds),
       equal(member.group.isPackage, 1),
     ]),
@@ -298,30 +355,7 @@ export const resetGroupListings = async (groupId: number): Promise<void> => {
 export const getGroupPackagePrices = async (
   groupId: number,
 ): Promise<GroupListing[]> =>
-  (await getGroupPackagePricesByGroupIds([groupId])).get(groupId) ?? [];
-
-/** Load full package pricing state for several groups in two queries. */
-export const loadPackageMemberPricingByGroupIds = async (
-  groupIds: number[],
-): Promise<Map<number, PackageMemberPricing>> => {
-  const [rowsByGroup, dayPricesByGroup] = await Promise.all([
-    getGroupPackagePricesByGroupIds(groupIds),
-    getGroupDayPricesByGroupIds(groupIds),
-  ]);
-  return new Map(
-    groupIds.map((groupId) => {
-      const rows = rowsByGroup.get(groupId) ?? [];
-      return [
-        groupId,
-        {
-          ...packageMemberMaps(rows),
-          dayPrices: requiredMapValue(dayPricesByGroup, groupId),
-          rows,
-        },
-      ];
-    }),
-  );
-};
+  (await readPart(groupPackagePricesPart([groupId]))).get(groupId) ?? [];
 
 const memberPrices = (scope: SqlStatement) =>
   typedSql<RowsStatement<GroupListing>>(
@@ -331,8 +365,8 @@ const memberPrices = (scope: SqlStatement) =>
        FROM group_listings AS groupListing ${scope}`,
   );
 
-export const groupPackagePriceRows = (groupIds: readonly number[]) =>
-  memberPrices(sql`WHERE groupListing.group_id IN (${sqlList(groupIds)})
+export const groupPackagePriceRows = (groupIds: IdFilter) =>
+  memberPrices(sql`WHERE groupListing.group_id IN (${idFilterSql(groupIds)})
    ORDER BY groupListing.listing_id ASC`);
 
 /** Keep empty packages for the labels of old lines. Members include inactive
@@ -348,10 +382,7 @@ export const packagePathsPart = () =>
        ORDER BY ${LISTING_ORDER_SQL.created_desc}`),
       ),
       packages: pageRows(
-        from(tables.groups)
-          .where({ isPackage: 1 })
-          .sortedBy("id")
-          .pick("id", "name"),
+        orderedNameRows(from(tables.groups).where({ isPackage: 1 })),
       ),
     },
     ({ packages, members }) => {
@@ -368,16 +399,38 @@ export const packagePathsPart = () =>
     },
   );
 
-/** Load package membership rows for several groups in one query. */
-export const getGroupPackagePricesByGroupIds = async (
-  groupIds: number[],
-): Promise<Map<number, GroupListing[]>> =>
-  groupIds.length === 0
-    ? new Map()
-    : Map.groupBy(
-        await queryAll(groupPackagePriceRows(groupIds)),
-        (row) => row.groupId,
-      );
+/** Package checks and order quantities use the same membership rows. */
+export const groupPackagePricesPart = (groupIds: IdFilter) =>
+  projectPageRows(
+    hasIdsToRead(groupIds) ? groupPackagePriceRows(groupIds) : null,
+    (rows) => Map.groupBy(rows, (row) => row.groupId),
+  );
+
+/** The membership rows include inactive listings. A partial package cannot sell. */
+export const packageMemberPricingPart = (groupIds: readonly number[]) =>
+  combinePageParts(
+    {
+      dayPricesByGroup: groupDayPricesByGroupPart(groupIds),
+      rowsByGroup: groupPackagePricesPart(groupIds),
+    },
+    ({ rowsByGroup, dayPricesByGroup }) =>
+      new Map<number, PackageMemberPricing>(
+        groupIds.map((groupId) => {
+          const rows = rowsByGroup.get(groupId) ?? [];
+          return [
+            groupId,
+            {
+              ...packageMemberMaps(rows),
+              dayPrices: requiredMapValue(dayPricesByGroup, groupId),
+              rows,
+            },
+          ];
+        }),
+      ),
+  );
+
+export const loadPackageMemberPricingByGroupIds = (groupIds: number[]) =>
+  readPart(packageMemberPricingPart(groupIds));
 
 const applyPackageMembers = async (
   groupId: number,

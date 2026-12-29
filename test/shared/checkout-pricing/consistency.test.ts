@@ -3,14 +3,14 @@ import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { getDb } from "#db/client.ts";
 import { hashEmail } from "#db/contact-preferences.ts";
-import {
-  answerModifierQuantities,
-  resolveModifiers,
-} from "#db/modifier-resolve.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import { sql } from "#db/sql.ts";
-import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
+import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
+import {
+  answerModifierQuantities,
+  resolveModifiers,
+} from "#features/modifiers/resolve-db.ts";
 import type { BookingIntent, ModifierRef } from "#shared/booking-intent.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { matchKey } from "#shared/keys.ts";
@@ -20,7 +20,7 @@ import type {
   CheckoutItem,
   ModifierSpec,
 } from "#shared/payments.ts";
-import { checkoutItem } from "#test-utils/checkout-items.ts";
+import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import {
@@ -68,13 +68,12 @@ const pricingIntent = (
   items: CheckoutItem[],
   modifiers: ModifierSpec[],
   overrides: Partial<CheckoutIntent> = {},
-): CheckoutIntent => ({
-  ...buyer,
-  date: null,
-  items,
-  modifiers,
-  ...overrides,
-});
+): CheckoutIntent =>
+  checkoutIntent({
+    items,
+    modifiers,
+    ...overrides,
+  });
 
 /** Reproduce the webhook's modifier rebuild: compact the resolved specs to the
  * id/quantity refs stored in provider metadata, pass them through the JSON

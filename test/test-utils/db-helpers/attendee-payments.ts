@@ -10,7 +10,7 @@ import { updateAttendeePII } from "#db/attendees/update.ts";
 import {
   type LogisticsAssignment,
   setLogisticsAssignments,
-} from "#db/logistics.ts";
+} from "#features/logistics/db.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { BookAttendeeOpts } from "#test-utils/internal.ts";
 import type { Attendee, Listing, ListingWithCount } from "#types";

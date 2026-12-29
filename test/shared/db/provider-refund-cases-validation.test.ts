@@ -4,8 +4,8 @@ import { getDb } from "#db/client.ts";
 import { storePaymentReference } from "#db/payment-reference-store.ts";
 import { resolveProviderRefundCase } from "#db/provider-refund-case-resolution.ts";
 import {
-  listProviderRefundCases,
   loadProviderRefundCase,
+  providerRefundCasesPart,
 } from "#db/provider-refund-cases.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
@@ -25,6 +25,7 @@ import {
   ownerRefundChoiceTestState,
   readyRefundTestState,
 } from "#test-utils/provider-refund-cases.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 type CorruptibleCaseColumn =
   | "capability"
@@ -92,7 +93,7 @@ const expectQueueFailure = (
   message: string,
 ): Promise<void> =>
   expectCorruptCaseFailure(column, value, message, () =>
-    listProviderRefundCases(),
+    readTestPart(providerRefundCasesPart()),
   );
 
 const expectDetailFailure = (
@@ -131,11 +132,8 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
       states.map((state, index) => addCase(`valid-state-${index}`, state)),
     );
 
-    expect(
-      new Set(
-        (await listProviderRefundCases()).cases.map(({ state }) => state),
-      ),
-    ).toEqual(
+    const { cases } = await readTestPart(providerRefundCasesPart());
+    expect(new Set(cases.map(({ state }) => state))).toEqual(
       new Set([
         "ready",
         "send_armed",
@@ -164,7 +162,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     const id = await addCase("unsafe-integer");
     await corruptCase(id, "refund_revision", Number.MAX_SAFE_INTEGER + 1);
 
-    await expect(listProviderRefundCases()).rejects.toThrow(
+    await expect(readTestPart(providerRefundCasesPart())).rejects.toThrow(
       "Received integer which cannot be safely represented as a JavaScript number",
     );
   });
@@ -186,9 +184,8 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     const id = await addCase("unknown-state");
     await corruptCase(id, "refund_state_name", "lost");
 
-    expect(
-      (await listProviderRefundCases()).cases.some((entry) => entry.id === id),
-    ).toBe(false);
+    const { cases } = await readTestPart(providerRefundCasesPart());
+    expect(cases.some((entry) => entry.id === id)).toBe(false);
   });
 
   for (const [name, column, value, message] of [

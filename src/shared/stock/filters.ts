@@ -3,28 +3,25 @@
  *  in-memory filter. `filter-parse.ts` reads the state from a query string. */
 
 import * as v from "valibot";
-import { identity } from "#fp";
 import {
   attributeFilterParams,
   type SelectedAttributeFilters,
-} from "#shared/attribute-filter.ts";
+} from "#features/attributes/filter.ts";
+import { identity } from "#fp";
 import { filterParams, type ParamWriter } from "#shared/filter-href.ts";
-import type { StockMeasureItem } from "#shared/stock/calculators.ts";
+import type { StockMeasureItem } from "./calculators.ts";
 import {
   type KitReadinessKind,
   KitReadinessKindSchema,
   showStockAvailability,
-} from "#shared/stock/kit-rollup.ts";
-import {
-  isStockItemOnHand,
-  type StockItemStatus,
-} from "#shared/stock/machines.ts";
+} from "./kit-rollup.ts";
+import { isStockItemOnHand, type StockItemStatus } from "./machines.ts";
 import {
   type StockItemKind,
   StockItemKindSchema,
   type TrackingMode,
   TrackingModeSchema,
-} from "#shared/stock/primitives.ts";
+} from "./primitives.ts";
 
 export const StockMeasuredFilterSchema = v.picklist([
   "complete",

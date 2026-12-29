@@ -9,35 +9,14 @@
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
-import { readBatch, readBatchPrimary } from "#db/read.ts";
+import { projectPageRows, projectPart } from "#db/fill-together.ts";
+import { readBatch } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import {
-  readStockSnapshots,
-  stockSnapshotOn,
-} from "#db/stock/attribute-snapshot.ts";
-import {
-  capacityItemReads,
-  getLocationCapacityMap,
-  LOCATION_CAPACITY_COLUMNS,
-} from "#db/stock/query.ts";
-import {
-  clearStockRecordLinks,
-  deleteStoredRow,
-  type KeyedWrite,
-  keyedSave,
-  newScanTokenColumns,
-  type RevisionChecked,
-  readCheckedRowOn,
-  revisionWrites,
-  saveStockAttributesOn,
-  statusCommand,
-} from "#db/stock/revision-writes.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
-import { okResult, type Result } from "#shared/result.ts";
+import { andThen, okResult, type Result } from "#shared/result.ts";
 import {
   type LocationCapacity,
   locationCapacities,
@@ -64,6 +43,24 @@ import {
   type StockLocationKind,
   StockLocationKindSchema,
 } from "#shared/stock/primitives.ts";
+import { stockSnapshotOn, stockSnapshotsPart } from "./attribute-snapshot.ts";
+import {
+  capacityItemReads,
+  LOCATION_CAPACITY_COLUMNS,
+  locationCapacityDataPart,
+} from "./query.ts";
+import {
+  clearStockRecordLinks,
+  deleteStoredRow,
+  type KeyedWrite,
+  keyedSave,
+  newScanTokenColumns,
+  type RevisionChecked,
+  readCheckedRowOn,
+  revisionWrites,
+  saveStockAttributesOn,
+  statusCommand,
+} from "./revision-writes.ts";
 
 const table = tables.stock_locations;
 
@@ -121,20 +118,24 @@ export const getAllStockLocations = async (): Promise<
   );
 };
 
-/** Live subtree capacity for one location on the Edit tab. */
-export const getStockLocationCapacity = async (
-  id: number,
-): Promise<LocationCapacity> =>
-  requiredMapValue(
-    await getLocationCapacityMap(readBatchPrimary, new Set([id])),
-    id,
+/** Live subtree capacity on the location Overview. */
+export const stockLocationCapacityPart = (id: number) =>
+  projectPart(locationCapacityDataPart(true), ({ locations, items, links }) =>
+    requiredMapValue(
+      locationCapacities(locations, items, links, new Set([id])),
+      id,
+    ),
   );
 
 /** The JSON list includes the choices stored with each location revision. */
-export const getStockLocationSnapshots = async (id?: number) =>
-  inTreeOrder(
-    (await readStockSnapshots("stock_location", id)).map(withPathParts),
+export const stockLocationSnapshotsPart = (id?: number) =>
+  projectPart(stockSnapshotsPart("stock_location", id), (rows) =>
+    inTreeOrder(rows.map(withPathParts)),
   );
+
+/** One location snapshot for a page batch, or null when missing. */
+export const stockLocationSnapshotPart = (id: number) =>
+  projectPart(stockLocationSnapshotsPart(id), ([row]) => row ?? null);
 
 /** Narrow location fields in tree order, for image link pickers. */
 export const stockLocationLinkPart = () =>
@@ -143,13 +144,11 @@ export const stockLocationLinkPart = () =>
     (rows) => inTreeOrder(rows),
   );
 
-/** One location by id, or null when it is gone. */
-export const getStockLocation = async (
-  id: number,
-): Promise<StockLocation | null> => {
-  const row = await recordsOf(table).find(id);
-  return row === null ? null : withPathParts(row);
-};
+/** One location by id as a page part, or null when missing. */
+export const stockLocationPart = (id: number) =>
+  projectPart(recordsOf(table).onePart(id), (row) =>
+    row === null ? null : withPathParts(row),
+  );
 
 const readLocationRowOn = readCheckedRowOn(table);
 
@@ -286,10 +285,7 @@ export const transitionStockLocation = async (
     StockLocation & { readonly replayed: boolean },
     StockLocationTransitionFailure
   >
-> => {
-  const moved = await moveStockLocation(id, command);
-  return moved.ok ? okResult(withPathParts(moved.value)) : moved;
-};
+> => andThen(await moveStockLocation(id, command), withPathParts);
 
 /** Delete one location and its attributes, notes, and image uses. */
 export const deleteStockLocation = deleteStoredRow({

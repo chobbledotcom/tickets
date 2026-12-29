@@ -1,66 +1,72 @@
 /** Loads public group members and decides which group booking links work. */
 
-import { buildBookingTree } from "#booking/build-tree.ts";
-import { buildTicketListing, type TicketListing } from "#booking/model.ts";
+import type { BlindIndex } from "#crypto/sealed.ts";
 import {
-  packageBundleLimit,
-  packageLimitInfo,
-  treePackageBundleMinimum,
-} from "#booking/package-cap.ts";
-import {
-  getDatelessGroupRemaining,
-  remainingByListingOverGroups,
+  datelessGroupRemainingForGroupMembersPart,
+  datelessGroupRemainingForListingsPart,
+  linkedGroupCapacityRowsPart,
+  type StockCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
-import { packageMemberMaps } from "#db/groups/statements.ts";
-import { listingGroups } from "#db/groups/table.ts";
+import { knownPart, type PagePart, readPage } from "#db/fill-together.ts";
+import { activeGroupListingIdsQuery, listingGroups } from "#db/groups/table.ts";
 import {
-  getGroupPackagePricesByGroupIds,
+  activeGroupMembersPart,
+  categoryGroupListingsPart,
   getListingsByGroupIds,
+  groupPackagePricesPart,
   groups,
+  indexGroupMembers,
 } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getGroupCardImages } from "#db/images.ts";
+import { activeListingIdsQuery } from "#db/listing-ids.ts";
 import {
-  hydrateListingLinks,
-  listingChildren,
+  listingEdges,
   listingIdsWithLinks,
   listingParents,
+  nonStandaloneChildIdsPart,
+  primeListingLinks,
 } from "#db/listing-parents.ts";
+import {
+  allListingsPart,
+  getListingsWithCountsByIds,
+} from "#db/listings/records.ts";
+import { equal, type IdFilter } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { partition, requiredMapValue, uniqueBy } from "#fp";
-import { isRegistrationClosed } from "#routes/format.ts";
+import {
+  categoryGroupsPart,
+  categoryListingIdsQuery,
+  categoryListingsPart,
+  categoryPackageGroupIds,
+} from "#features/categories/catalog-db.ts";
+import { categoryBySlugIndexPart } from "#features/categories/db.ts";
+import { byId, compact, mapNotNullish, unique } from "#fp";
+import { isPublicListing } from "#shared/listing-visibility.ts";
 import type {
+  Category,
   Group,
   GroupListing,
   GroupWithMembers,
   ItemImageColumns,
   ListingWithCount,
 } from "#types";
-import { mappedChildrenByParentId } from "./child-listings.ts";
+import { loadPackageCapacity, ticketCapacity } from "./child-listings.ts";
+import { loadDiscovery } from "./discovery.ts";
 import {
-  classifyForDiscovery,
-  type DiscoveryClassification,
-} from "./discovery.ts";
-
-type MembersByGroup = ReadonlyMap<number, readonly ListingWithCount[]>;
-
-type PublicGroupSummary = Pick<Group, "description" | "name" | "slug">;
-
-const publicGroupSummary = ({
-  group,
-}: GroupWithMembers): PublicGroupSummary => ({
-  description: group.description,
-  name: group.name,
-  slug: group.slug,
-});
-
-/** Public JSON summary for one listed group or package, with its booking URL. */
-export const publicGroupListItem = (
-  loaded: GroupWithMembers,
-): PublicGroupSummary & { url: string } => ({
-  ...publicGroupSummary(loaded),
-  url: `/ticket/${loaded.group.slug}`,
-});
+  allMembers,
+  type CatalogRows,
+  type CatalogSelection,
+  catalogRows,
+  catalogSelection,
+  eligibleGroups,
+  groupsOf,
+  type PricesByGroup,
+  type Selection,
+  withMembers,
+} from "./group-members.ts";
+import { distinctListings, listingBatch } from "./ticket-listings.ts";
 
 /** Batch-load first images for public group cards when card display mode is on. */
 export const loadGroupCardImages = (
@@ -84,347 +90,384 @@ export const addCatalogPageImageUrls = (
     settingsRead.siteFooter,
   ]);
 
-type LoadGroupMembers = (
-  groupList: readonly Group[],
-) => Promise<Map<number, ListingWithCount[]>>;
+const groupIds = (candidates: readonly Group[]) =>
+  candidates.map((group) => group.id);
 
-const membersOf = (
-  group: Group,
-  membersByGroup: MembersByGroup,
-): readonly ListingWithCount[] => requiredMapValue(membersByGroup, group.id);
+const activeMembers = (candidates: readonly Group[]) =>
+  getListingsByGroupIds(groupIds(candidates), true);
 
-const activeMembersByGroup: LoadGroupMembers = (groupList) =>
-  getListingsByGroupIds(
-    groupList.map((group) => group.id),
-    true,
-  );
+const selectedGroups = async (candidates: readonly Group[]) =>
+  withMembers(candidates, await activeMembers(candidates));
 
-/** Whether `member` appears on this group's public booking page. A package is
- * one product built from every member, so a hidden member stays in the bundle.
- * A regular group offers a hidden member only when it ticked the group's
- * "Show hidden listings" box. */
-export const buyerSeesMember = (
-  group: Group,
-  member: ListingWithCount,
-): boolean => group.isPackage || group.showHiddenListings || !member.hidden;
+type PublicScope = "all" | "packages";
 
-/** Each group's active members as its public booking page shows them. */
-const publicMembersByGroup: LoadGroupMembers = async (groupList) => {
-  const membersByGroup = await activeMembersByGroup(groupList);
-  return new Map(
-    groupList.map((group) => [
-      group.id,
-      membersOf(group, membersByGroup).filter((member) =>
-        buyerSeesMember(group, member),
-      ),
-    ]),
-  );
-};
+const visibleGroups = (scope: PublicScope, all: readonly Group[]) =>
+  all.filter((group) => !group.hidden && (scope === "all" || group.isPackage));
 
-const groupKinds = partition((group: Group) => group.isPackage);
-
-const uniqueMembersFor = (
-  groupList: readonly Group[],
-  membersByGroup: MembersByGroup,
-): ListingWithCount[] =>
-  uniqueBy((member: ListingWithCount) => member.id)(
-    groupList.flatMap((group) => membersOf(group, membersByGroup)),
-  );
-
-/** Buyer-visible active members of several groups, loaded in a bounded number
- * of reads rather than one query per group. */
-export const getVisibleGroupMembersByGroupIds: LoadGroupMembers =
-  publicMembersByGroup;
-
-/** Load one group's buyer-visible active members through the batch path. */
-export const getVisibleGroupMembers = async (
-  group: Group,
-): Promise<ListingWithCount[]> =>
-  membersOf(group, await getVisibleGroupMembersByGroupIds([group])).slice();
-
-const NO_BLOCKED_MEMBERS: ReadonlySet<number> = new Set();
-
-/** Shows every complete package whose whole bundle still fits. Member prices,
- * children, memberships, and capacity load once for the full package set. Each
- * package then runs the same booking-tree limit over its own members. */
-const bookablePackageIds = async (
-  packages: readonly Group[],
-  membersByGroup: MembersByGroup,
-  pricesByGroup?: ReadonlyMap<number, GroupListing[]>,
-): Promise<number[]> => {
-  if (packages.length === 0) return [];
-  const packageMembers = uniqueMembersFor(packages, membersByGroup);
-  const [rowsByGroup, childLinks] = await Promise.all([
-    pricesByGroup ??
-      getGroupPackagePricesByGroupIds(packages.map((group) => group.id)),
-    hydrateListingLinks(
-      listingChildren,
-      packageMembers.map((member) => member.id),
-    ),
-  ]);
-  const childrenByParent = childLinks.listingsByKey;
-  const limitListings = uniqueBy((listing: ListingWithCount) => listing.id)([
-    ...packageMembers,
-    ...[...childrenByParent.values()].flat(),
-  ]);
-  const groupIdsByListingId = await listingGroups.getIdsByKeys(
-    limitListings.map((listing) => listing.id),
-  );
-  const remaining = await getDatelessGroupRemaining(
-    limitListings,
-    groupIdsByListingId,
-  );
-  const remainingByListingId = remainingByListingOverGroups(
-    limitListings.map((listing) => listing.id),
-    groupIdsByListingId,
-    remaining,
-  );
-  const toTicketListing = (listing: ListingWithCount): TicketListing =>
-    buildTicketListing(
-      listing,
-      isRegistrationClosed(listing),
-      remainingByListingId.get(listing.id),
-    );
-  const childrenByParentId = mappedChildrenByParentId(
-    childrenByParent,
-    (_parentId, child) => toTicketListing(child),
-  );
-  return packages
-    .filter((group) => {
-      const members = membersOf(group, membersByGroup);
-      if (members.length === 0) return false;
-      const rows = requiredMapValue(rowsByGroup, group.id);
-      if (members.length < rows.length) return false;
-      const ticketListings = members.map(toTicketListing);
-      const maps = packageMemberMaps(rows);
-      const tree = buildBookingTree({
-        childrenByParentId,
-        listings: ticketListings,
-        packages: [
-          {
-            dayPrices: new Map(),
-            groupId: group.id,
-            hideListings: group.hidePackageListings,
-            memberListingIds: members.map((member) => member.id),
-            prices: maps.prices,
-            quantities: maps.quantities,
-          },
-        ],
-      });
-      return (
-        treePackageBundleMinimum(tree, ticketListings) <=
-        packageBundleLimit(
-          tree,
-          packageLimitInfo(
-            ticketListings,
-            childrenByParentId,
-            remaining,
-            groupIdsByListingId,
-          ),
-        )
-      );
-    })
-    .map((group) => group.id);
-};
-
-/** Which member rule keeps a group on a public surface. `bookable` needs a
- *  member the visitor can book from, so a parent projected sold out blocks the
- *  group. `served` keeps every group whose /ticket page serves. A package keeps
- *  its bookable-bundle gate. A regular group keeps one visible active non-child
- *  member even when every parent is projected sold out. */
-type GroupGate = "bookable" | "served";
-
-/** Whether the gate blocks the parents projected sold out. Bookability blocks
- *  them, because a booking needs a member to start from. A page render keeps
- *  them, sold out. */
-const GATE_BLOCKS_SOLD_OUT_PARENTS: Record<GroupGate, boolean> = {
-  bookable: true,
-  served: false,
-};
-
-/** What a group decision reads: its member rule, and the classification a
- *  caller already computed over a superset of the ids it asks about. */
-type DecisionInputs = {
-  gate: GroupGate;
-  pricesByGroup?: ReadonlyMap<number, GroupListing[]> | undefined;
-  shared?: Promise<DiscoveryClassification> | undefined;
-};
-
-const blockedRegularMemberIds = async (
-  regularMembers: readonly ListingWithCount[],
-  { gate, shared }: DecisionInputs,
-): Promise<ReadonlySet<number>> => {
-  if (regularMembers.length === 0) return NO_BLOCKED_MEMBERS;
-  if (GATE_BLOCKS_SOLD_OUT_PARENTS[gate]) {
-    const { childIds, soldOutParentIds } = await (shared ??
-      classifyForDiscovery(regularMembers));
-    return new Set([...childIds, ...soldOutParentIds]);
-  }
-  const parentIds = await listingParents.getIdsByKeys(
-    regularMembers.map((member) => member.id),
-  );
-  return listingIdsWithLinks(parentIds);
-};
-
-/** Decide several groups from one shared member load and one classification of
- * all regular members. Package-specific trees share their database facts. The
- * gate picks the regular member rule. `shared` replaces the member
- * classification when the caller already classified a superset. */
-const decideGroupIds = async (
-  groupList: readonly Group[],
-  membersByGroup: MembersByGroup,
-  inputs: DecisionInputs,
-): Promise<ReadonlySet<number>> => {
-  const [packages, regular] = groupKinds(groupList);
-  const regularMembers = uniqueMembersFor(regular, membersByGroup);
-  const [blockedIds, packageIds] = await Promise.all([
-    blockedRegularMemberIds(regularMembers, inputs),
-    bookablePackageIds(packages, membersByGroup, inputs.pricesByGroup),
-  ]);
-  const regularIds = regular
-    .filter((group) =>
-      membersOf(group, membersByGroup).some(
-        (member) => !blockedIds.has(member.id),
-      ),
+const visibleGroupQuery = (scope: PublicScope) =>
+  from(tables.groups)
+    .as("visibleCatalogGroup")
+    .where((group) =>
+      scope === "all"
+        ? equal(group.hidden, 0)
+        : [equal(group.hidden, 0), equal(group.isPackage, 1)],
     )
-    .map((group) => group.id);
-  return new Set([...regularIds, ...packageIds]);
-};
+    .values((group) => group.id);
 
-/** Whether one group's public booking page can accept a booking. */
-export const groupBookable = async (
-  group: Group,
-  members: readonly ListingWithCount[],
-  pricesByGroup?: ReadonlyMap<number, GroupListing[]>,
-): Promise<boolean> => {
-  const ids = await decideGroupIds([group], new Map([[group.id, members]]), {
-    gate: "bookable",
-    pricesByGroup,
-  });
-  return ids.has(group.id);
-};
-
-/** The ids of non-hidden groups whose Book link leads to a bookable page, from
- *  one buyer-visible member read. */
-export const loadBookableGroupIds = async (
-  groupList: readonly Group[],
-): Promise<ReadonlySet<number>> => {
-  const membersByGroup = await publicMembersByGroup(groupList);
-  return decideGroupIds(groupList, membersByGroup, { gate: "bookable" });
-};
-
-/** The kept groups, each with its buyer-visible members. */
-const decidedGroups = (
-  visibleGroups: readonly Group[],
-  ids: ReadonlySet<number>,
-  membersByGroup: MembersByGroup,
-): GroupWithMembers[] =>
-  visibleGroups
-    .filter((group) => ids.has(group.id))
-    .map((group) => ({
-      group,
-      members: membersOf(group, membersByGroup).slice(),
-    }));
-
-/** The non-hidden candidate groups, with their buyer-visible members loaded
- *  in one shared batch. */
-const publicGroupMembers = async (
+/** A category or menu can name a listing both directly and through a group. */
+export const selectedCatalog = async (
   candidates: readonly Group[],
-): Promise<{
-  membersByGroup: MembersByGroup;
-  visibleGroups: readonly Group[];
-}> => {
-  const visibleGroups = candidates.filter((group) => !group.hidden);
-  const membersByGroup = await publicMembersByGroup(visibleGroups);
-  return { membersByGroup, visibleGroups };
+  listingIds: number[],
+): Promise<Selection> => {
+  const active = await activeMembers(candidates);
+  const groups = withMembers(candidates, active);
+  const members = byId([...active.values()].flat());
+  const missing = listingIds.filter((id) => !members.has(id));
+  const extra = byId(compact(await getListingsWithCountsByIds(missing)));
+  const listings = mapNotNullish(
+    (id: number) => members.get(id) ?? extra.get(id),
+  )(listingIds);
+  return { groups, listings };
 };
 
-/** Filter candidate groups down to non-hidden groups kept by `gate`, with
- *  their buyer-visible members loaded in one shared batch. */
-export const decidePublicGroups = async (
-  candidates: readonly Group[],
-  gate: GroupGate,
-): Promise<GroupWithMembers[]> => {
-  const { membersByGroup, visibleGroups } =
-    await publicGroupMembers(candidates);
-  if (visibleGroups.length === 0) return [];
-  const ids = await decideGroupIds(visibleGroups, membersByGroup, { gate });
-  return decidedGroups(visibleGroups, ids, membersByGroup);
+const visibleGroupMembersPart = (scope: PublicScope) =>
+  activeGroupMembersPart(visibleGroupQuery(scope));
+
+/** Walk the catalogue in its original order. The same links supply group limits. */
+const catalogMembers = async (rows: CatalogRows, ids: number[]) => {
+  if ("groups" in rows) return rows.groups;
+  const links = await listingGroups.getIdsByKeys(ids);
+  const members = rows.active.map((member) => ({
+    groupIds: listingGroups.idsFor(links, member.id),
+    member,
+  }));
+  const byGroup = indexGroupMembers(groupIds(rows.candidates), members);
+  return withMembers(rows.candidates, byGroup);
 };
 
-/** Load non-hidden groups one member rule keeps: one buyer-visible member
- *  read backs the decision and the returned members. */
-export const loadDecidedGroups = async (
-  gate: GroupGate,
-): Promise<GroupWithMembers[]> =>
-  decidePublicGroups(await groups.getAll(), gate);
+const packagePrices = (packages: readonly Group[]) =>
+  groupPackagePricesPart(groupIds(packages));
 
-/** One catalog surface's decided groups, with the classification its cards
- *  and feeds share. */
-type DecidedGroupsAndClassification = {
-  classification: Promise<DiscoveryClassification>;
-  groups: GroupWithMembers[];
+type DirectoryRead<T> = {
+  details: T;
+  prices: PricesByGroup;
+  remaining: ReadonlyMap<number, number>;
 };
 
-/** Classify the page's listings and all visible group members once.
- * The group decision, cards and feeds each use their own subset. */
-export const decidePublicGroupsAndClassification = async ({
-  candidates,
-  listings,
-}: {
-  candidates: readonly Group[];
-  listings: readonly ListingWithCount[];
-}): Promise<DecidedGroupsAndClassification> => {
-  const { membersByGroup, visibleGroups } =
-    await publicGroupMembers(candidates);
-  const shared = classifyForDiscovery(
-    uniqueBy((listing: ListingWithCount) => listing.id)([
-      ...uniqueMembersFor(visibleGroups, membersByGroup),
-      ...listings,
-    ]),
+const settleDirectory = async <T>(
+  entries: GroupWithMembers[],
+  ids: number[],
+  members: ListingWithCount[],
+  data: DirectoryRead<T>,
+) => {
+  const [parents, capacity] = await Promise.all([
+    listingParents.getIdsByKeys(ids),
+    loadPackageCapacity(members, data.remaining),
+  ]);
+  const kept = eligibleGroups(
+    entries,
+    listingIdsWithLinks(parents),
+    data.prices,
+    capacity,
   );
-  const ids = await decideGroupIds(visibleGroups, membersByGroup, {
-    gate: "bookable",
-    shared,
-  });
+  return { details: data.details, groups: groupsOf(kept) };
+};
+
+const directoryListingSet = (entries: GroupWithMembers[]) => {
+  const packages = entries.filter(({ group }) => group.isPackage);
+  const { all: members, ids: packageIds } = listingBatch(allMembers(packages));
   return {
-    classification: shared,
-    groups: decidedGroups(visibleGroups, ids, membersByGroup),
+    ids:
+      packages.length === entries.length
+        ? packageIds
+        : listingBatch(allMembers(entries)).ids,
+    members,
+    packageIds,
+    packages,
   };
 };
 
-/** Every non-hidden bookable group, with the one discovery classification the
- *  calling page's cards and feeds share. The page's own catalog load runs
- *  beside the group read, and the classification starts when both resolve. */
-export const loadBookableGroupsAndClassification = async (
-  listingsLoad: Promise<{ listings: readonly ListingWithCount[] }>,
-): Promise<DecidedGroupsAndClassification> => {
-  const [candidates, { listings }] = await Promise.all([
-    groups.getAll(),
-    listingsLoad,
-  ]);
-  return decidePublicGroupsAndClassification({ candidates, listings });
+/** A directory needs structural links for regular groups, not a stock check
+ * for each parent. Only package members need capacity. */
+const directory = async <T>(
+  entries: GroupWithMembers[],
+  details: PagePart<T>,
+  prices?: PricesByGroup,
+) => {
+  const { ids, members, packageIds, packages } = directoryListingSet(entries);
+  const data = await readPage({
+    details,
+    edges: listingEdges.bothPart(ids),
+    groupMemberships: listingGroups.idsByKeyPart(packageIds),
+    prices: prices ? knownPart(prices) : packagePrices(groupsOf(packages)),
+    remaining: datelessGroupRemainingForListingsPart(packageIds),
+  });
+  return settleDirectory(entries, ids, members, data);
 };
 
-/** Packages a public surface can advertise as first-class products. */
-export const loadBookablePackages = async (): Promise<GroupWithMembers[]> =>
-  (await loadDecidedGroups("bookable")).filter(({ group }) => group.isPackage);
-
-/** A package is bought as one whole bundle, so one member unavailable on the
- *  chosen date makes the whole bundle sold out for that date. */
-export const soldOutPackageIds = (
-  groupList: readonly GroupWithMembers[],
-  unavailableIds: ReadonlySet<number>,
-): ReadonlySet<number> =>
-  new Set(
-    groupList
-      .filter(
-        ({ group, members }) =>
-          group.isPackage &&
-          members.some(
-            (member) =>
-              member.listingType === "daily" && unavailableIds.has(member.id),
-          ),
-      )
-      .map(({ group }) => group.id),
+export const loadGroupDirectory = async <T>(
+  scope: PublicScope,
+  details: PagePart<T>,
+) => {
+  const visible = visibleGroupQuery(scope);
+  const activeMemberIds = activeGroupListingIdsQuery(visible);
+  const batch = await readPage({
+    details,
+    groups: groups.allPart(),
+    links: listingEdges.bothPart(activeMemberIds),
+    members: visibleGroupMembersPart(scope),
+    memberships: listingGroups.idsByKeyPart(activeMemberIds),
+    prices: groupPackagePricesPart(visibleGroupQuery("packages")),
+    remaining: datelessGroupRemainingForGroupMembersPart(visible),
+  });
+  const candidates = visibleGroups(scope, batch.groups);
+  const entries = withMembers(
+    candidates,
+    indexGroupMembers(groupIds(candidates), batch.members),
   );
+  const activeIds = batch.members.map(({ member }) => member.id);
+  primeListingLinks(activeIds, batch.memberships, batch.links);
+  const { ids, members } = directoryListingSet(entries);
+  return settleDirectory(entries, ids, members, {
+    details: batch.details,
+    prices: batch.prices,
+    remaining: batch.remaining,
+  });
+};
+
+/** The admin overview already holds the members and can also hold the prices. */
+export const packageShareable = async (
+  entry: GroupWithMembers,
+  prices: GroupListing[] | undefined,
+) => {
+  const result = await directory(
+    [entry],
+    knownPart(null),
+    prices && new Map([[entry.group.id, prices]]),
+  );
+  return result.groups.length > 0;
+};
+
+type CatalogRead<T> = {
+  blocked: ReadonlySet<number>;
+  details: T;
+  pricesByGroup: PricesByGroup;
+  stockRows: StockCapacityRows;
+};
+
+const finishCatalog = async <T>(
+  rows: CatalogRows,
+  selection: CatalogSelection,
+  data: CatalogRead<T>,
+  stockFor: "linked" | "displayed" | "order",
+  date: string | null,
+) => {
+  const entries = await catalogMembers(rows, selection.ids);
+  const selected =
+    "groups" in rows
+      ? selection.known
+      : distinctListings([...allMembers(entries), ...rows.listings]);
+  const demand =
+    stockFor === "linked" && selection.packages.length ? "displayed" : stockFor;
+  const discovery = await loadDiscovery(selected, demand, data.blocked, date, {
+    stockRows: data.stockRows,
+  });
+  const { classification, membership, stock } = discovery;
+  const capacity = ticketCapacity(
+    discovery.all,
+    discovery.childrenByParent,
+    stock.ownRemaining,
+    {
+      groupIdsByListingId: membership,
+      groupRemainingByGroupId: stock.remaining,
+    },
+  );
+  const blocked = new Set([
+    ...classification.childIds,
+    ...classification.soldOutParentIds,
+  ]);
+  return {
+    capacity,
+    classification,
+    dateSnapshot: discovery.dateSnapshot,
+    details: data.details,
+    groups: eligibleGroups(entries, blocked, data.pricesByGroup, capacity),
+    orderRemaining: stock.allRemaining,
+    pricesByGroup: data.pricesByGroup,
+  };
+};
+
+/** Cards and direct links use one decision for the union of their listings. */
+export const loadCatalog = async <T>(
+  rows: CatalogRows,
+  details: PagePart<T>,
+  stockFor: "linked" | "displayed" | "order" = "displayed",
+  date: string | null = null,
+) => {
+  const selection = catalogSelection(rows);
+  const data = await readPage({
+    blocked: nonStandaloneChildIdsPart(selection.ids),
+    details,
+    edges: listingEdges.bothPart(selection.ids),
+    memberships: listingGroups.idsByKeyPart(selection.ids),
+    pricesByGroup: packagePrices(selection.packages),
+    stockRows: linkedGroupCapacityRowsPart(selection.ids),
+  });
+  return finishCatalog(rows, selection, data, stockFor, date);
+};
+
+export type CategoryCatalogScope = {
+  readonly category: { readonly slugIndex: BlindIndex };
+};
+
+export type CatalogScope = PublicScope | CategoryCatalogScope;
+
+type ScopedCatalogOptions = {
+  selectListings?: (listings: ListingWithCount[]) => ListingWithCount[];
+};
+
+type ScopedCatalogRun<T> = {
+  readonly date: string | null;
+  readonly details: (ids: IdFilter) => PagePart<T>;
+  readonly options: ScopedCatalogOptions;
+  readonly stockFor: "displayed" | "order";
+};
+
+const catalogBatchParts = <T>(
+  ids: IdFilter,
+  packageGroups: IdFilter,
+  details: PagePart<T>,
+) => ({
+  blocked: nonStandaloneChildIdsPart(ids),
+  details,
+  links: listingEdges.bothPart(ids),
+  memberships: listingGroups.idsByKeyPart(ids),
+  pricesByGroup: groupPackagePricesPart(packageGroups),
+  stockRows: linkedGroupCapacityRowsPart(ids),
+});
+
+const finishScopedCatalog = async <T>(
+  rows: CatalogRows,
+  batch: CatalogRead<T> & {
+    readonly links: Parameters<typeof listingEdges.primeBothForKeys>[1];
+    readonly memberships: Parameters<typeof listingGroups.primeForKeys>[1];
+  },
+  primeIds: readonly number[],
+  run: ScopedCatalogRun<T>,
+) => {
+  primeListingLinks(primeIds, batch.memberships, batch.links);
+  const selection = catalogSelection(rows);
+  const selectedRows = run.options.selectListings
+    ? { ...rows, listings: run.options.selectListings(rows.listings) }
+    : rows;
+  const result = await finishCatalog(
+    selectedRows,
+    selection,
+    batch,
+    run.stockFor,
+    run.date,
+  );
+  return { ...result, listings: selectedRows.listings };
+};
+
+const loadCategoryCatalog = async <T>(
+  scope: CategoryCatalogScope,
+  run: ScopedCatalogRun<T>,
+) => {
+  const ids = categoryListingIdsQuery(scope.category);
+  const batch = await readPage({
+    ...catalogBatchParts(
+      ids,
+      categoryPackageGroupIds(scope.category),
+      run.details(ids),
+    ),
+    category: categoryBySlugIndexPart(scope.category.slugIndex),
+    groups: categoryGroupsPart(scope.category),
+    listings: categoryListingsPart(scope.category),
+    members: categoryGroupListingsPart(scope.category),
+  });
+  if (batch.category === null) return null;
+  const active = indexGroupMembers(groupIds(batch.groups), batch.members);
+  const groupsWithMembers = withMembers(batch.groups, active);
+  const membersById = byId([...active.values()].flat());
+  const listings = mapNotNullish(
+    (listing: ListingWithCount) => membersById.get(listing.id) ?? listing,
+  )(batch.listings).filter(isPublicListing);
+  const loadedIds = unique([
+    ...batch.members.map(({ member }) => member.id),
+    ...batch.listings.map((listing) => listing.id),
+  ]);
+  const result = await finishScopedCatalog(
+    { groups: groupsWithMembers, listings },
+    batch,
+    loadedIds,
+    run,
+  );
+  return { ...result, category: batch.category };
+};
+
+type ScopedCatalogResult<T> = Awaited<
+  ReturnType<typeof finishScopedCatalog<T>>
+>;
+
+type ScopedLoadArgs<T> = [
+  details: (ids: IdFilter) => PagePart<T>,
+  stockFor?: "displayed" | "order",
+  date?: string | null,
+  options?: ScopedCatalogOptions,
+];
+
+/** Public catalog pages read their rows, links, details, and capacity together. */
+export async function loadCatalogFromScope<T>(
+  scope: PublicScope,
+  ...args: ScopedLoadArgs<T>
+): Promise<ScopedCatalogResult<T>>;
+export async function loadCatalogFromScope<T>(
+  scope: CategoryCatalogScope,
+  ...args: ScopedLoadArgs<T>
+): Promise<(ScopedCatalogResult<T> & { readonly category: Category }) | null>;
+export async function loadCatalogFromScope<T>(
+  scope: CatalogScope,
+  details: (ids: IdFilter) => PagePart<T>,
+  stockFor: "displayed" | "order" = "displayed",
+  date: string | null = null,
+  options: ScopedCatalogOptions = {},
+) {
+  const run: ScopedCatalogRun<T> = { date, details, options, stockFor };
+  if (typeof scope !== "string") {
+    return loadCategoryCatalog(scope, run);
+  }
+  const activeIds = activeListingIdsQuery();
+  const batch = await readPage({
+    ...catalogBatchParts(
+      activeIds,
+      visibleGroupQuery("packages"),
+      details(activeIds),
+    ),
+    groups: groups.allPart(),
+    listings: allListingsPart(),
+  });
+  const activeListingIds = batch.listings
+    .filter((listing) => listing.active)
+    .map((listing) => listing.id);
+  return finishScopedCatalog(
+    catalogRows(batch.listings, visibleGroups(scope, batch.groups)),
+    batch,
+    activeListingIds,
+    run,
+  );
+}
+
+/** An explicit link can point at a hidden group. Keep the caller's order. */
+export const bookableGroups = async (candidates: readonly Group[]) => {
+  if (candidates.length === 0) return [];
+  const groups = await selectedGroups(candidates);
+  if (candidates.every((group) => group.isPackage))
+    return (await directory(groups, knownPart(null))).groups;
+  const result = await loadCatalog(
+    { groups, listings: [] },
+    knownPart(null),
+    "linked",
+  );
+  return groupsOf(result.groups);
+};

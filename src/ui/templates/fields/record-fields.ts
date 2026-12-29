@@ -2,6 +2,7 @@
 /** The form box of every declared field, built per request so each label
  *  follows the active language. */
 
+import { RecurringIntervalSchema } from "#features/subscriptions/plan.ts";
 import { t } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
@@ -14,40 +15,39 @@ import {
 } from "#shared/forms/field.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { fieldCapOrNull } from "#shared/rest/field-caps.ts";
-import { optionalCountRange } from "#shared/rest/field-kinds.ts";
 import {
   declaredDefault,
   type FormField,
   type FormFieldKind,
 } from "#shared/rest/field-specs.ts";
-import { RecurringIntervalSchema } from "#shared/subscriptions/plan.ts";
+import { optionalCountRange } from "#shared/rest/kind-schemas.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
+import { ContactFieldSchema, ListingTypeSchema } from "#types";
 import {
   type AnyFieldBox,
   BOX_RULES,
   BOX_TYPES,
+  type ChoiceFilter,
+  type CopyParams,
   type FieldBox,
   type FieldBoxes,
   type FreeTextBox,
   OPTIONAL_TEXT_KINDS,
   type TextBox,
   type TextKind,
-} from "#templates/fields/box-types.ts";
+} from "./box-types.ts";
 import {
   blankThenPicklistOptions,
   catalogLabel,
   picklistOptions,
-} from "#templates/fields/picklist-options.ts";
+} from "./picklist-options.ts";
 import {
   getSlugField,
   validateBookableDays,
   validateListingFields,
   wholeNumberFieldShape,
-} from "#templates/fields/validators.ts";
-import { ContactFieldSchema, ListingTypeSchema } from "#types";
-
-type CopyParams = Record<string, unknown>;
+} from "./validators.ts";
 
 type FormFieldOf<Kind extends FormFieldKind> = Extract<
   FormField,
@@ -146,11 +146,26 @@ const switchBox = (
   type: "checkbox-group",
 });
 
+const visibleChoices = (
+  choices: ChoiceOptions,
+  fieldKey: string,
+  filter?: ChoiceFilter,
+) =>
+  filter?.features === undefined
+    ? choices
+    : choices.filter(
+        ({ feature, value }) =>
+          feature === undefined ||
+          filter.features?.[feature] !== false ||
+          filter.values?.[fieldKey] === value,
+      );
+
 const selectBox = (
   field: FormFieldOf<"select">,
   params?: CopyParams,
+  filter?: ChoiceFilter,
 ): ChoiceField<"select"> => {
-  const { choices } = field;
+  const choices = visibleChoices(field.choices, field.key, filter);
   const options = firstOf(
     choices.map(({ label, value }) => ({ label: t(label, params), value })),
     `The select field ${field.key} declares no choices`,
@@ -243,6 +258,7 @@ const textBox = (
 type BoxBuilder<Kind extends FormFieldKind = FormFieldKind> = (
   field: FormFieldOf<Kind>,
   params?: CopyParams,
+  filter?: ChoiceFilter,
 ) => AnyFieldBox;
 
 const OTHER_BOXES: { [Kind in FormFieldKind]?: BoxBuilder<Kind> } = {
@@ -310,13 +326,17 @@ const OTHER_BOXES: { [Kind in FormFieldKind]?: BoxBuilder<Kind> } = {
     ),
 };
 
-const fieldBox = (field: FormField, params?: CopyParams): AnyFieldBox => {
+const fieldBox = (
+  field: FormField,
+  params?: CopyParams,
+  filter?: ChoiceFilter,
+): AnyFieldBox => {
   const build = OTHER_BOXES[field.kind];
   const merged = mergedParams(field, params);
   return {
     ...(build === undefined
       ? textBox(field as FormFieldOf<TextKind>, merged)
-      : (build as BoxBuilder)(field, merged)),
+      : (build as BoxBuilder)(field, merged, filter)),
     ...definedProperties({ section: field.section, visible: field.visible }),
   };
 };
@@ -325,8 +345,9 @@ const fieldBox = (field: FormField, params?: CopyParams): AnyFieldBox => {
 export const fieldsToBoxes = <const Fields extends readonly FormField[]>(
   fields: Fields,
   params?: CopyParams,
+  filter?: ChoiceFilter,
 ): FieldBoxes<Fields> =>
-  fields.map((field) => fieldBox(field, params)) as FieldBoxes<Fields>;
+  fields.map((field) => fieldBox(field, params, filter)) as FieldBoxes<Fields>;
 
 /** The per-request form of one field declaration. */
 export const fieldsForm = <const Fields extends readonly FormField[]>(
@@ -338,7 +359,7 @@ export const fieldsForm = <const Fields extends readonly FormField[]>(
 export const fieldsFormWithSlug = <
   const First extends FormField,
   const Rest extends readonly FormField[],
-  const Slug extends InputField<"slug"> = Omit<InputField<"slug">, "visible">,
+  const Slug extends InputField<"slug"> = InputField<"slug">,
 >(
   fields: readonly [First, ...Rest],
   slugField: () => Slug = getSlugField as () => Slug,

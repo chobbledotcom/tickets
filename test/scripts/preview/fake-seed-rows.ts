@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
+import { servicingStateRevision } from "#features/servicing/rules.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type {
@@ -114,6 +114,7 @@ export const previewHoldAnswer = (id: number, body: unknown) => {
   );
   return {
     hold: {
+      allocation_id: null,
       first_day: "2026-01-01",
       held_for,
       id,

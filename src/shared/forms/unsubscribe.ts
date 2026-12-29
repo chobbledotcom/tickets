@@ -1,20 +1,29 @@
 // effects: pure
-/**
- * Declarative form schema for the public unsubscribe route (`POST /unsubscribe`).
- */
-
 import { t } from "#i18n";
-import { defineFieldsForm } from "#shared/forms/definition.ts";
-import { type Field, hiddenField } from "#shared/forms/field.ts";
+import {
+  type UnsubscribeAction,
+  unsubscribeActionOrNull,
+} from "./unsubscribe-action.ts";
+import type { ValidationResult } from "./validation.ts";
 
-/** Public unsubscribe/resubscribe form: opaque contact hash plus action. */
-export const getUnsubscribeForm = defineFieldsForm(
-  () =>
-    [
-      hiddenField("email", {
-        required: true as const,
-        requiredMessage: t("unsubscribe.invalid_link_flash"),
-      }),
-      hiddenField("action"),
-    ] as const satisfies readonly Field[],
-);
+/** A contact hash has 32 bytes. Its last base64 digit has two zero pad bits. */
+export const contactHashOrNull = (params: URLSearchParams): string | null => {
+  const hash = params.get("email") ?? "";
+  return /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/.test(hash) ? hash : null;
+};
+
+type UnsubscribeValues = { action: UnsubscribeAction; email: string };
+
+/** Read both fields verbatim. Only an absent action means unsubscribe. */
+export const unsubscribeForm = {
+  validate(form: URLSearchParams): ValidationResult<UnsubscribeValues> {
+    const email = contactHashOrNull(form);
+    if (!email) {
+      return { error: t("unsubscribe.invalid_link_flash"), valid: false };
+    }
+    const action = unsubscribeActionOrNull(form);
+    return action === null
+      ? { error: t("unsubscribe.invalid_action_flash"), valid: false }
+      : { valid: true, values: { action, email } };
+  },
+};

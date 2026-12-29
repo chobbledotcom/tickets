@@ -155,20 +155,62 @@ const findSplitImports = (imports: ImportLine[]): ImportIssue[] => {
   );
 };
 
+/**
+ * Flat top-level buckets inside `src/` whose files are independent modules
+ * rather than one cohesive topic folder. Every other directory inside `src/`
+ * uses `./` for direct siblings instead of spelling out its `#` alias.
+ */
+const FLAT_SRC_BUCKETS = new Set([
+  "src/features",
+  "src/features/admin",
+  "src/features/api",
+  "src/features/app",
+  "src/features/public",
+  "src/shared",
+  "src/shared/db",
+  "src/ui",
+  "src/ui/client",
+  "src/ui/templates",
+  "src/ui/templates/admin",
+  "src/ui/templates/public",
+]);
+
+const SRC_FILE_DIR_PATTERN = /(?:^|\/)(src\/.+)\/[^/]+$/;
+
+const siblingFolderOf = (file: string): string | null => {
+  const folder = SRC_FILE_DIR_PATTERN.exec(file)?.[1];
+  return folder && !FLAT_SRC_BUCKETS.has(folder) ? folder : null;
+};
+
+const sameFolderSpelling = (
+  folder: string,
+  resolvedPath: string,
+): string | null => {
+  const prefix = `./${folder}/`;
+  if (!resolvedPath.startsWith(prefix)) return null;
+  const tail = resolvedPath.slice(prefix.length);
+  return tail.includes("/") ? null : `./${tail}`;
+};
+
 const findLongSpellings = (
+  file: string,
   aliases: Alias[],
   imports: ImportLine[],
-): ImportIssue[] =>
-  mapNotNullish((entry: ImportLine): ImportIssue | null => {
+): ImportIssue[] => {
+  const folder = siblingFolderOf(file);
+  return mapNotNullish((entry: ImportLine): ImportIssue | null => {
     const path = resolveSpecifier(aliases, entry.specifier);
     if (path === null) return null;
-    const best = bestSpelling(aliases, path);
+    const best =
+      (folder ? sameFolderSpelling(folder, path) : null) ??
+      bestSpelling(aliases, path);
     if (best === null || best === entry.specifier) return null;
     return {
       line: entry.line,
       message: `imports "${entry.specifier}" — write "${best}" instead`,
     };
   })(imports);
+};
 
 export const findImportIssues = (
   file: string,
@@ -178,7 +220,7 @@ export const findImportIssues = (
   const imports = topLevelImports(file, content);
   return [
     ...findSplitImports(imports),
-    ...findLongSpellings(aliases, imports),
+    ...findLongSpellings(file, aliases, imports),
   ].toSorted(byLine);
 };
 

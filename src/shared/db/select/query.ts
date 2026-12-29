@@ -15,8 +15,22 @@
 import type { InValue } from "@libsql/client";
 import { runningReduce } from "@std/collections/running-reduce";
 import {
+  isSqlStatement,
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlAliased,
+  sqlCommas,
+  sqlJoin,
+  sqlName,
+} from "#db/sql.ts";
+import { fieldName } from "#shared/column-names.ts";
+import { bindFirst } from "#shared/fp-bind.ts";
+import { requireValue } from "#shared/required-value.ts";
+import {
   and,
   type Condition,
+  countAll,
   type Expr,
   matchesNothing,
   matching,
@@ -25,7 +39,7 @@ import {
   valued,
   whereTail,
   wholeCondition,
-} from "#db/select/expression.ts";
+} from "./expression.ts";
 import {
   type ColumnOf,
   type CountRow,
@@ -40,27 +54,14 @@ import {
   type Valued,
   Via,
   type Where,
-} from "#db/select/shape.ts";
-import { fromColumn, withSources } from "#db/select/sources.ts";
+} from "./shape.ts";
+import { fromColumn, withSources } from "./sources.ts";
 import {
   type ReferenceOf,
   referenceOf,
   type TableHandle,
   type TableName,
-} from "#db/select/tables.ts";
-import {
-  isSqlStatement,
-  type RowsStatement,
-  type SqlStatement,
-  sql,
-  sqlAliased,
-  sqlCommas,
-  sqlJoin,
-  sqlName,
-} from "#db/sql.ts";
-import { fieldName } from "#shared/column-names.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
-import { requireValue } from "#shared/required-value.ts";
+} from "./tables.ts";
 
 type NodeFn<Root, Result> = (node: Root) => Result;
 
@@ -333,7 +334,7 @@ const query = <Root, First>(
     as: (alias) => next({ alias }),
     columns: statement,
     count: () =>
-      statement(() => sql`COUNT(*) AS count`) as RowsStatement<CountRow>,
+      statement(() => sql`${countAll()} AS count`) as RowsStatement<CountRow>,
     everyColumn: () =>
       pickColumns(
         table.columns.map(([name]) => fieldName(name)),

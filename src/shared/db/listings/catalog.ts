@@ -1,20 +1,21 @@
-/** Narrow listing reads for catalogs and site-page pickers. */
+/** Narrow listing reads for catalogs and admin pages. */
 
+import { liveTicketLine } from "#db/attendees/ticket-lines.ts";
 import {
   type FillableRead,
   type PagePart,
   pageRows,
   projectPageRows,
   readPage,
+  readPart,
 } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
-import { listingReadsNeedPrimary } from "#db/listings/records.ts";
-import { LISTING_ORDER_SQL, LISTING_ROW } from "#db/listings/select.ts";
-import { readOneRow, readRows } from "#db/read.ts";
+import { readOneRow } from "#db/read.ts";
 import {
   and,
   type Expr,
   equal,
+  inQuery,
   literal,
   not,
   notInQuery,
@@ -31,6 +32,8 @@ import {
   resolveListingDefaults,
 } from "#shared/listing-defaults.ts";
 import type { Listing } from "#types";
+import { listingReadsNeedPrimary } from "./records.ts";
+import { LISTING_ORDER_SQL, LISTING_ROW } from "./select.ts";
 
 /** The narrow listing shape used by listing and attribute pickers. */
 export type ListingOption = Pick<
@@ -92,17 +95,48 @@ export const listingOptionsPart = () =>
     listingReadsNeedPrimary,
   );
 
+const listingDefaultsForPage = () => {
+  const defaults = settingsRead.listingDefaults;
+  const logistics = settingsRead.features.logistics;
+  return <Row extends ResolvableListing>(row: Row) =>
+    resolveListingDefaults(row, defaults, logistics);
+};
+
+/** A deleted or concealed listing supplies no redirect, even with a site default. */
+export const listingThankYouPart = (id: number | Expr<number | null>) =>
+  projectPageRows(
+    from(tables.listings)
+      .where((listing) => equal(listing.id, id))
+      .pick("useDefaults", "thankYouUrl"),
+    ([row]) => (row ? listingDefaultsForPage()(row).thankYouUrl.trim() : ""),
+    listingReadsNeedPrimary,
+  );
+
+/** A listing can supply several lines. Read its webhook only once. */
+export const resendWebhookPart = (attendeeId: number) => {
+  const ids = from(tables.listing_attendees)
+    .where((line) => [equal(line.attendeeId, attendeeId), liveTicketLine(line)])
+    .values((line) => line.listingId);
+  return projectPageRows(
+    from(tables.listings)
+      .where((listing) => inQuery(listing.id, ids))
+      .pick("useDefaults", "webhookUrl"),
+    (rows) => {
+      const resolve = listingDefaultsForPage();
+      return rows.some((row) => resolve(row).webhookUrl);
+    },
+    listingReadsNeedPrimary,
+  );
+};
+
 /** Both pickers sort daily listings by their effective bookable dates. */
 const effectiveListingChoices = <Row extends ResolvableListing>(
   rows: Row[],
 ): Omit<Row, "useDefaults">[] => {
-  const defaults = settingsRead.listingDefaults;
-  const logistics = settingsRead.features.logistics;
+  const resolve = listingDefaultsForPage();
   return rows.map((row) => {
-    const { useDefaults: _resolved, ...choice } = resolveListingDefaults(
+    const { useDefaults: _resolved, ...choice } = resolve(
       resolveListingDate(row),
-      defaults,
-      logistics,
     );
     return choice;
   });
@@ -113,28 +147,27 @@ export const listingChoicesPart = (where: Where<Node<"listings">>) =>
   projectPageRows(
     newestListings.where(where).pick(...LISTING_CHOICE_COLUMNS, "useDefaults"),
     effectiveListingChoices,
+    listingReadsNeedPrimary,
   );
 
 /** Each picker needs all group names but a different set of listing fields. */
+export const listingAndGroupParts = <T>(listings: PagePart<T>) => ({
+  groups: groupNamesPart(),
+  listings,
+});
+
 export const readListingAndGroupChoices = <T>(
   listings: PagePart<T>,
   prime?: readonly FillableRead[],
-) => readPage({ groups: groupNamesPart(), listings }, prime);
-
-/** Include inactive listings: their bookings still appear in the browser. */
-export const attendeeBrowserListingsPart = () =>
-  projectPageRows(
-    newestListings.pick(...ATTENDEE_LISTING_COLUMNS, "useDefaults"),
-    effectiveListingChoices,
-  );
+) => readPage(listingAndGroupParts(listings), prime);
 
 /** Every listing in id order. */
 const listingsInIdOrder = from(tables.listings).sortedBy("id");
 
 /** Read the choices and their sort fields for the admin item picker. */
-export const listingLinkRows = listingsInIdOrder.pick(
-  ...LISTING_CHOICE_COLUMNS,
-);
+const listingLinkRows = listingsInIdOrder.pick(...LISTING_CHOICE_COLUMNS);
+export const listingLinkPart = () =>
+  pageRows(listingLinkRows, listingReadsNeedPrimary);
 
 /** Read the flags that decide whether one listing can be offered. */
 export const getListingOfferFlags = async (
@@ -154,10 +187,9 @@ const pickerNames = (rows: (ListingPickerRow & { id: number })[]) =>
   new Map(rows.map(({ id, ...listing }) => [id, listing] as const));
 
 export const listingPickerNamesPart = () =>
-  projectPageRows(pickerRows, pickerNames);
+  projectPageRows(pickerRows, pickerNames, listingReadsNeedPrimary);
 
-export const getListingPickerNames = async () =>
-  pickerNames(await readRows(pickerRows));
+export const getListingPickerNames = () => readPart(listingPickerNamesPart());
 
 const catalogVisible = (hiddenDefault: boolean | undefined): Expr<boolean> => {
   const shown = equal(LISTING_ROW.hidden, literal(0));
@@ -169,25 +201,33 @@ const catalogVisible = (hiddenDefault: boolean | undefined): Expr<boolean> => {
   return hiddenDefault ? and(shown, not(inheriting)) : or(inheriting, shown);
 };
 
-/** Read only active, effectively visible listings for the public catalog. */
-export const getCatalogListings = async (): Promise<CatalogSourceListing[]> => {
-  const rows = await readRows(
-    from(tables.listings)
-      .where(() => [
-        equal(LISTING_ROW.active, literal(1)),
-        // A built-site plan is booked on its own checkout page, so the external
-        // order widget — which cannot carry the site-setup flow — never lists it.
-        equal(LISTING_ROW.assignBuiltSite, literal(0)),
-        catalogVisible(settingsRead.listingDefaults.hidden),
-        // A child listing is only offered on its own when it says it can be.
-        or(
-          equal(LISTING_ROW.bookableAlone, literal(1)),
-          notInQuery(
-            LISTING_ROW.id,
-            from(tables.listing_parents).values((edge) => edge.childListingId),
-          ),
-        ),
-      ])
+/** A required child needs its own sale option to get a public link. */
+const standaloneListings = () =>
+  from(tables.listings).where(() => [
+    equal(LISTING_ROW.active, literal(1)),
+    catalogVisible(settingsRead.listingDefaults.hidden),
+    or(
+      equal(LISTING_ROW.bookableAlone, literal(1)),
+      notInQuery(
+        LISTING_ROW.id,
+        from(tables.listing_parents).values((edge) => edge.childListingId),
+      ),
+    ),
+  ]);
+
+export const sitemapListingsPart = () =>
+  pageRows(
+    standaloneListings()
+      .orderBy(() => [LISTING_ORDER_SQL.created_desc])
+      .pick("slug"),
+    listingReadsNeedPrimary,
+  );
+
+/** The external widget cannot collect site details for a built-site plan. */
+export const catalogListingsPart = (): PagePart<CatalogSourceListing[]> =>
+  projectPageRows(
+    standaloneListings()
+      .where({ assignBuiltSite: 0 })
       .pick(
         "id",
         "slug",
@@ -197,10 +237,6 @@ export const getCatalogListings = async (): Promise<CatalogSourceListing[]> => {
         "customisableDays",
         "canPayMore",
       ),
+    (rows) => rows.map((row) => ({ active: true, hidden: false, ...row })),
+    listingReadsNeedPrimary,
   );
-  return rows.map((row) => ({
-    active: true,
-    hidden: false,
-    ...row,
-  }));
-};

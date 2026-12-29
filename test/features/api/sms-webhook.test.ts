@@ -2,22 +2,23 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
-import { setAttendeePhoneIndexIfEmpty } from "#db/attendee-phone-index.ts";
 import { execute } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
+import { sql } from "#db/sql.ts";
+import { setAttendeePhoneIndexIfEmpty } from "#features/sms/attendee-phone-index.ts";
 import {
   getSmsMessageByProviderId,
   recordSmsMessage,
-} from "#db/sms-messages.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/sms/db.ts";
+import { encryptField } from "#features/sms/e2e.ts";
+import { computePhoneIndex } from "#features/sms/phone-index.ts";
 import { handleRequest } from "#routes";
-import { encryptField } from "#shared/sms/e2e.ts";
-import { computePhoneIndex } from "#shared/sms/phone-index.ts";
 import {
   getAllActivityLog,
   getAttendeeActivityLog,
 } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
 import { createTestAttendeeWithPhone } from "#test-utils/db-helpers/attendees.ts";
 
 const SECRET = "whsec-123";
@@ -70,6 +71,18 @@ const postWebhook = async (
 };
 
 const configure = () => settings.update.smsGatewayWebhookSecret(SECRET);
+
+const retryAfterLogFailure = async (body: unknown) => {
+  await withDbFault(
+    sql`CREATE TRIGGER refuse_sms_log BEFORE INSERT ON activity_log
+      BEGIN SELECT RAISE(ABORT, 'SMS not saved'); END`,
+    "refuse_sms_log",
+    () => expect(postWebhook(body)).rejects.toThrow("SMS not saved"),
+  );
+  const reports = await Promise.all([postWebhook(body), postWebhook(body)]);
+  expect(reports.map((response) => response.status)).toEqual([200, 200]);
+  expect((await postWebhook(body)).status).toBe(200);
+};
 
 describeWithEnv("api > sms webhook", { db: true }, () => {
   it("404 when the webhook secret is not configured", async () => {
@@ -328,7 +341,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     );
   });
 
-  it("replaying the same inbound id does not duplicate activity", async () => {
+  it("a failed log leaves an inbound id free for concurrent retries", async () => {
     await configure();
     await settings.update.smsGatewayPassphrase(PASS);
 
@@ -340,8 +353,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
         sender: "+440000000000",
       },
     };
-    expect((await postWebhook(body)).status).toBe(200);
-    expect((await postWebhook(body)).status).toBe(200);
+    await retryAfterLogFailure(body);
 
     const all = await getAllActivityLog();
     expect(
@@ -349,7 +361,7 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
     ).toBe(1);
   });
 
-  it("replayed delivered event remains idempotent", async () => {
+  it("concurrent delivery retries after a failed log record one result", async () => {
     await configure();
     const attendee = await createTestAttendeeWithPhone();
     await recordSmsMessage({
@@ -362,8 +374,8 @@ describeWithEnv("api > sms webhook", { db: true }, () => {
       payload: { messageId: "msg-replay" },
     };
 
-    expect((await postWebhook(body)).status).toBe(200);
-    expect((await postWebhook(body)).status).toBe(200);
+    await retryAfterLogFailure(body);
+    expect(await getSmsMessageByProviderId("msg-replay")).toBeNull();
 
     const log = await getAttendeeActivityLog(attendee.id);
     expect(log.filter((e) => e.message.includes("SMS delivered")).length).toBe(

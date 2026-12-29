@@ -41,11 +41,14 @@ const bookedOn = (shop: CardShop, listings: readonly SeededListing[]) =>
         .attendees.map(({ name }) => name),
     ),
   );
-const TICKETS_PAGE = /^\/payment\/success\?tokens=[0-9A-F]+$/;
+const TICKETS_PAGE = /^\/payment\/success\?tokens=[0-9A-HJKMNP-TV-Z]{12}$/;
 
 /** What a return visit can do, by name. */
 const VISITS: [string, RegExp][] = [
-  ["sent to the tickets", /^\/payment\/success\?tokens=[0-9A-F]+ /],
+  [
+    "sent to the tickets",
+    /^\/payment\/success\?tokens=[0-9A-HJKMNP-TV-Z]{12} /,
+  ],
   [
     "told to wait",
     /Payment is being processed\. Please wait a moment and refresh\./,

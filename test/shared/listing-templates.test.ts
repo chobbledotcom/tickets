@@ -215,10 +215,6 @@ describe("inferTemplate — template flags", () => {
 // ---------------------------------------------------------------------------
 
 describe("submissionRequiresDate", () => {
-  // The condition fires ONLY when:
-  //   chosenTemplateId === "one-off-event"  AND
-  //   daily=false AND purchaseable=false AND logistics=false
-
   test("returns true for the one-off-event shape", () => {
     expect(
       submissionRequiresDate("one-off-event", dims(false, false, false, false)),

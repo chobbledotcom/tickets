@@ -3,11 +3,12 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { Holiday, HolidayInput } from "#db/holidays.ts";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
-import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
+import { GROUP_FIELDS } from "#features/groups/fields.ts";
+import type { Holiday, HolidayInput } from "#features/holidays/db.ts";
+import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
+import { STATUS_FIELDS } from "#features/statuses/fields.ts";
+import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import {
   bodyMappers,
   formInput,
@@ -88,16 +89,22 @@ describe("field reads", () => {
   });
 
   it("a create reads every field as required, in declaration order", () => {
-    const refusals: readonly [Record<string, string>, string][] = [
-      [{ end_date: "2026-08-31" }, "name cannot be empty"],
-      [{ end_date: "2026-08-31", name: "Summer" }, "start_date is required"],
+    const refusals: readonly [Record<string, string>, Refusal][] = [
+      [
+        { end_date: "2026-08-31" },
+        paramFault("text", "name", "cannot be empty"),
+      ],
+      [
+        { end_date: "2026-08-31", name: "Summer" },
+        paramFault("required", "start_date", "is required"),
+      ],
       [
         { end_date: "2026-08-31", name: "Summer", start_date: "2026-7-1" },
-        "start_date has an invalid value",
+        paramFault("date", "start_date", "has an invalid value"),
       ],
       [
         { end_date: "31-08-2026", name: "Summer", start_date: "2026-07-01" },
-        "end_date has an invalid value",
+        paramFault("date", "end_date", "has an invalid value"),
       ],
     ];
     for (const [body, error] of refusals) {
@@ -148,11 +155,11 @@ describe("field reads", () => {
 
   it("an update refuses an unusable value it supplies", () => {
     expect(toUpdateInput({ start_date: "2027-02-30" }, stored)).toEqual({
-      error: "start_date has an invalid value",
+      error: paramFault("date", "start_date", "has an invalid value"),
       ok: false,
     });
     expect(toUpdateInput({ name: "  " }, stored)).toEqual({
-      error: "name cannot be empty",
+      error: paramFault("text", "name", "cannot be empty"),
       ok: false,
     });
   });
@@ -246,9 +253,12 @@ describe("field reads", () => {
       readBody(LISTING_FIELDS, { max_attendees: 5, name: null }, null, NONE),
       readOpenBody(GROUP_FIELDS, {}, null),
     ]).toEqual([
-      { error: "max_attendees is required", ok: false },
-      { error: "name is required", ok: false },
-      { error: "name is required", ok: false },
+      {
+        error: paramFault("required", "max_attendees", "is required"),
+        ok: false,
+      },
+      { error: paramFault("required", "name", "is required"), ok: false },
+      { error: paramFault("required", "name", "is required"), ok: false },
     ]);
   });
 
@@ -258,7 +268,10 @@ describe("field reads", () => {
     expect([
       readOpenBody(GROUP_FIELDS, { name: 5 }, storedNamed),
       kept.ok && kept.value.name,
-    ]).toEqual([{ error: "name must be a string", ok: false }, "Stored"]);
+    ]).toEqual([
+      { error: paramFault("text", "name", "must be a string"), ok: false },
+      "Stored",
+    ]);
   });
 
   it("an API read refuses a field the writer cannot set, before any value check", () => {
@@ -297,7 +310,7 @@ describe("field reads", () => {
       listingCreate({ date: "2026-06-01T10:00" }),
       listingCreate({ closes_at: "" }),
     ]).toEqual([
-      { error: "hidden has an invalid value", ok: false },
+      { error: "hidden must be a boolean", ok: false },
       { error: "max_attendees has an invalid value", ok: false },
       {
         error: "date must be a UTC instant of a real calendar day",
@@ -310,7 +323,7 @@ describe("field reads", () => {
     ]);
   });
 
-  it("an API null empties a listing's times and day prices", () => {
+  it("an API null clears the deadline to null and the listing date to empty text", () => {
     const read = listingCreate({
       closes_at: null,
       date: null,
@@ -318,7 +331,7 @@ describe("field reads", () => {
       listing_type: "daily",
     });
     expect(read.ok && read.value).toMatchObject({
-      closesAt: "",
+      closesAt: null,
       date: "",
       dayPrices: {},
       listingType: "daily",

@@ -7,6 +7,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { GroupRowSchema } from "#shared/admin-api-resources.ts";
 import {
   AdminGroupSchema,
   PackageBookRequestSchema,
@@ -173,6 +174,17 @@ describe("the shapes the documentation is measured against", () => {
         { days: 2, priceMinor: 7500 },
       ]),
     );
+  });
+
+  it("a group can omit categories but cannot send names as IDs", () => {
+    const group = packageGroup(pricedMember);
+    const linked = { ...group, category_ids: [4] };
+    expect(v.parse(GroupRowSchema, group)).toEqual(group);
+    expect(v.parse(GroupRowSchema, linked).category_ids).toEqual([4]);
+    expectAccepted(AdminGroupSchema, linked);
+    const invalid = { ...group, category_ids: ["Workshops"] };
+    expectRefused(GroupRowSchema, invalid);
+    expectRefused(AdminGroupSchema, invalid);
   });
 
   it("a package group names each of its members once", () => {

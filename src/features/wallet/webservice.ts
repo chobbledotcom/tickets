@@ -8,14 +8,15 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
-import { buildPkpassForToken } from "#routes/wallet/index.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
+import { withTokenRateLimit } from "#features/tickets/token-utils.ts";
 import {
   type SigningCredentials,
   trimAuthToken,
 } from "#shared/apple-wallet.ts";
 import { logDebug } from "#shared/logger.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import { buildPkpassForToken } from "./index.ts";
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
 
@@ -67,9 +68,11 @@ const handleGetPass = (
   _request: Request,
   params: { passType: string; token: string },
 ) =>
-  withVerifiedPass(404)((config) => buildPkpassForToken(params.token, config))(
-    params.passType,
-  );
+  withVerifiedPass(404)((config) =>
+    withTokenRateLimit([params.token], () =>
+      buildPkpassForToken(params.token, config),
+    ),
+  )(params.passType);
 
 /** Stub: accept log messages from devices */
 const handleLog = () => new Response(null, { status: 200 });

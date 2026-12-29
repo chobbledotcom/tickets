@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { builderApi, type PreparedBuildSite } from "#shared/builder.ts";
+import { builderApi, type PreparedBuildSite } from "#features/builder/build.ts";
 import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { restoreStubsAfterEach } from "#test-utils/mocks.ts";

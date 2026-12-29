@@ -4,27 +4,33 @@ import { it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   modifierAccount,
-  revenueAccount,
   WORLD,
   WRITEOFF,
 } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { allTransfers, transfersByAccount } from "#accounting/queries.ts";
-import { legReference } from "#accounting/refs.ts";
+import { eventGroup } from "#accounting/refs.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { balanceEventGroup } from "#db/attendees/balance.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
-import { isPaymentOnlyAccount } from "#shared/refund-ledger/plan.ts";
+import {
+  computeAttendeeRefund,
+  isPaymentOnlyAccount,
+} from "#shared/refund-ledger/plan.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import {
   ATTENDEE,
   BOOKING_AT,
+  blockSaleRefund,
+  expectExactRefund,
+  expectNoRefundLegs,
   expectRecordedRefundClearsAttendeeAndRevenue,
   expectSingleRefundCash,
   legacyReference,
   postBooking,
+  postProviderPayment,
   refundCashAmounts,
   refundLegsOf,
   sessionReference,
@@ -47,9 +53,7 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     expect(await recordAttendeeRefund(ATTENDEE, references)).toEqual(
       refundLedgerResult([], references, review),
     );
-    expect(
-      refundLegsOf(await transfersByAccount(attendeeAccount(ATTENDEE))),
-    ).toEqual([]);
+    await expectNoRefundLegs();
   };
 
   const expectRefundNeedsObligationReview = (): Promise<void> => {
@@ -137,23 +141,68 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
     await expectSingleRefundCash(500);
   });
 
+  it("reverses each paid sale once while its sibling stays under review", async () => {
+    await postBooking({
+      amountPaid: 1000,
+      eventId: "safe",
+      lines: [
+        { gross: 500, listingId: 1 },
+        { gross: 500, listingId: 2 },
+      ],
+    });
+    await postBooking({
+      amountPaid: 1000,
+      eventId: "deposit",
+      lines: [{ gross: 3000, listingId: 3 }],
+    });
+    const safe = sessionReference("safe");
+    const deposit = sessionReference("deposit");
+    const request = { attendeeId: ATTENDEE, references: [safe, deposit] };
+    const expected = refundLedgerResult([safe], [deposit], [deposit]);
+    const originals = await allTransfers();
+    const paid = await eventGroup(["booking", "safe"]);
+    const eligible = originals.filter((leg) => leg.eventGroup === paid);
+    expect(eligible).toHaveLength(3);
+    const first = await computeAttendeeRefund(request);
+    expect(first.result).toEqual(expected);
+    await expectExactRefund(eligible, first.groups.flat());
+
+    expect(await recordAttendeeRefund(ATTENDEE, request.references)).toEqual(
+      expected,
+    );
+    const posted = await allTransfers();
+    expect(posted).toHaveLength(originals.length + eligible.length);
+    await expectExactRefund(eligible, refundLegsOf(posted));
+    const replay = await computeAttendeeRefund(request);
+    expect(replay.groups).toEqual([]);
+    expect(replay.result).toEqual(expected);
+    expect(await recordAttendeeRefund(ATTENDEE, [deposit, safe])).toEqual(
+      expected,
+    );
+    expect(await allTransfers()).toEqual(posted);
+  });
+
   it("recognises only a nonempty provider-payment account", async () => {
     expect(isPaymentOnlyAccount([])).toBe(false);
-    await postTransfers([
-      {
-        amount: 500,
-        destination: attendeeAccount(ATTENDEE),
-        eventGroup: "provider-payment",
-        kind: KIND.payment,
-        occurredAt: BOOKING_AT,
-        reference: "provider-payment",
-        source: WORLD,
-      },
-    ]);
+    await postProviderPayment({
+      amount: 500,
+      eventGroup: await balanceEventGroup("provider-payment"),
+      reference: "provider-payment",
+    });
 
-    expect(
-      isPaymentOnlyAccount(await transfersByAccount(attendeeAccount(ATTENDEE))),
-    ).toBe(true);
+    const originals = await transfersByAccount(attendeeAccount(ATTENDEE));
+    expect(isPaymentOnlyAccount(originals)).toBe(true);
+    const references = [sessionReference("provider-payment")];
+    expect(await recordAttendeeRefund(ATTENDEE, references)).toEqual(
+      refundLedgerResult(references),
+    );
+    await expectExactRefund(originals, refundLegsOf(await allTransfers()));
+    const replay = await computeAttendeeRefund({
+      attendeeId: ATTENDEE,
+      references,
+    });
+    expect(replay.groups).toEqual([]);
+    expect(replay.result).toEqual(refundLedgerResult(references));
   });
 
   it("does not treat an unclassified ledger leg as provider payment", async () => {
@@ -179,17 +228,11 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
       lines: [{ gross: 10000, listingId: 1 }],
     });
     // A later balance settlement posts cash under its own event group.
-    await postTransfers([
-      {
-        amount: 8000,
-        destination: attendeeAccount(ATTENDEE),
-        eventGroup: await balanceEventGroup("balance-session"),
-        kind: "payment",
-        occurredAt: BOOKING_AT,
-        reference: "balance-pay",
-        source: WORLD,
-      },
-    ]);
+    await postProviderPayment({
+      amount: 8000,
+      eventGroup: await balanceEventGroup("balance-session"),
+      reference: "balance-pay",
+    });
     await expectRecordedRefundClearsAttendeeAndRevenue(ATTENDEE, 1, [
       sessionReference("sess-1"),
       sessionReference("balance-session"),
@@ -203,17 +246,11 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
       eventId: "owed-booking",
       lines: [{ gross: 5000, listingId: 1 }],
     });
-    await postTransfers([
-      {
-        amount: 5000,
-        destination: attendeeAccount(ATTENDEE),
-        eventGroup: await balanceEventGroup("owed-balance-session"),
-        kind: KIND.payment,
-        occurredAt: BOOKING_AT,
-        reference: "owed-balance-pay",
-        source: WORLD,
-      },
-    ]);
+    await postProviderPayment({
+      amount: 5000,
+      eventGroup: await balanceEventGroup("owed-balance-session"),
+      reference: "owed-balance-pay",
+    });
 
     await expectRecordedRefundClearsAttendeeAndRevenue(ATTENDEE, 1, [
       sessionReference("owed-balance-session"),
@@ -302,26 +339,9 @@ describeWithEnv("refund-ledger > recordAttendeeRefund", { db: true }, () => {
 
   it("logs and does not throw when the refund post conflicts", async () => {
     await postBooking();
-    const stored = await transfersByAccount(attendeeAccount(ATTENDEE));
-    const sale = stored.find((l) => l.kind === "sale")!;
     // Pre-claim one refund leg's reference under a different event, so the refund
     // post hits a reference collision and the catch path runs.
-    const collidingRef = await legReference([
-      "refund",
-      sale.eventGroup,
-      sale.reference,
-    ]);
-    await postTransfers([
-      {
-        amount: 100,
-        destination: revenueAccount(99),
-        eventGroup: "blocker",
-        kind: "sale",
-        occurredAt: BOOKING_AT,
-        reference: collidingRef,
-        source: attendeeAccount(99),
-      },
-    ]);
+    await blockSaleRefund();
 
     // Must not throw (the provider refund already committed), but must report
     // posted:false: with the refunded column gone, a swallowed post would leave

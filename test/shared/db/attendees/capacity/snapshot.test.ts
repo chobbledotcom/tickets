@@ -32,8 +32,8 @@ import type { ListingWithCount } from "#types";
 /** A start date comfortably inside every test listing's booking window. */
 const startDate = (): DateString => addDays(testDate(todayInTz("UTC")), 2);
 
-/** Enough for the snapshot's fixed reads, far below one read per length. */
-const SNAPSHOT_CALL_LIMIT = 10;
+/** One membership lookup and one capacity batch. */
+const SNAPSHOT_CALL_LIMIT = 2;
 
 /** The listing as stored now, with its booked total up to date. */
 const reload = async (listingId: number): Promise<ListingWithCount> =>
@@ -101,6 +101,12 @@ describeWithEnv(
       }
 
       const fromSnapshot = await remainingPerOwnLength(listings, date);
+      const fullRange = await loadCapacitySnapshot(listings, date, 3);
+      const overThreeDays = await getListingRemainingForRange(
+        listings,
+        fullRange,
+      );
+      expect([...overThreeDays.values()]).toEqual([6, 6, 6]);
 
       for (const listing of listings) {
         const onItsOwn = await getListingRemainingForRange(
@@ -239,7 +245,9 @@ describeWithEnv(
         loadCapacitySnapshot(listings, date, 2),
       );
       const withKnown = await countDatabaseCalls(SNAPSHOT_CALL_LIMIT, () =>
-        loadCapacitySnapshot(listings, date, 2, membership),
+        loadCapacitySnapshot(listings, date, 2, {
+          groupIdsByListingId: membership,
+        }),
       );
 
       expect(withKnown).toBe(withLookup - 1);

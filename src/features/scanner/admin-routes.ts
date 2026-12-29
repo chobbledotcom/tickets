@@ -1,0 +1,124 @@
+import {
+  listingPickerNamesPart,
+  readListingAndGroupChoices,
+} from "#db/listings/catalog.ts";
+import { settingsRead } from "#db/settings/read.ts";
+import { listingWithCountHandler } from "#features/admin/listing-entity.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import {
+  createIdEntityHandler,
+  type IdRouteHandler,
+} from "#features/entity.ts";
+import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import { pageGuardAt, pageGuardRun } from "#features/route-gates.ts";
+import { sortedByString } from "#fp-strings";
+import type { RequestRoute } from "#shared/response-steps.ts";
+import { processScan } from "./answer.ts";
+import { scanCacheRoutes } from "./cache.ts";
+import { PRUNE_SCAN_OPERATIONS_RETENTION_DAYS } from "./db.ts";
+import { listingHasDoor } from "./decision.ts";
+import {
+  doorCacheName,
+  doorPaths,
+  doorRoutes,
+  loadGroupDoor,
+  pageDoorCacheKey,
+} from "./door.ts";
+import { scanSearchRoutes } from "./search.ts";
+import {
+  adminScannerDoorsPage,
+  adminScannerPage,
+  type ScannerDoor,
+} from "./templates.tsx";
+
+/** Handle GET /admin/listing/:id/scanner - render scanner page */
+const handleScannerGet: IdRouteHandler = listingWithCountHandler(
+  pageGuardAt("listingScanner"),
+)(async (listing, session) => {
+  // A "No check-in" listing has no door: the doors list hides it, and a
+  // guessed URL meets the same answer as an unknown listing.
+  if (!listingHasDoor(listing)) return notFoundResponse();
+  return htmlResponse(
+    adminScannerPage(
+      listing,
+      doorPaths("listing", listing.id),
+      session,
+      false,
+      pageDoorCacheKey(doorCacheName("listing", listing.id)),
+      PRUNE_SCAN_OPERATIONS_RETENTION_DAYS,
+    ),
+  );
+});
+
+/** Handle GET /admin/groups/:id/scanner - render the group scanner page */
+const handleGroupScannerGet: IdRouteHandler = createIdEntityHandler(
+  loadGroupDoor,
+)(pageGuardAt("groupScanner"))((door, session, _request, { id }) =>
+  htmlResponse(
+    adminScannerPage(
+      door,
+      doorPaths("group", id),
+      session,
+      door.scope.listingIds.size > 1 && door.scope.checkInEveryListing,
+      pageDoorCacheKey(door.door),
+      PRUNE_SCAN_OPERATIONS_RETENTION_DAYS,
+    ),
+  ),
+);
+
+/** Every door a scanner login can work: each listing that has a door (the
+ * "No check-in" listings sell things with no door) and every group. Both are
+ * ordered by name so tonight's door is easy to find. */
+const loadDoors = async (): Promise<{
+  groupDoors: ScannerDoor[];
+  listingDoors: ScannerDoor[];
+}> => {
+  const { listings, groups } = await readListingAndGroupChoices(
+    listingPickerNamesPart(),
+  );
+  const listingDoors = [...listings]
+    .filter(([, listing]) => listingHasDoor(listing))
+    .map(
+      ([id, listing]): ScannerDoor => ({
+        name: listing.name,
+        path: `/admin/listing/${id}/scanner`,
+      }),
+    );
+  const groupDoors = [...groups].map(
+    ([id, name]): ScannerDoor => ({
+      name,
+      path: `/admin/groups/${id}/scanner`,
+    }),
+  );
+  return {
+    groupDoors: sortedByString((door: ScannerDoor) => door.name)(groupDoors),
+    listingDoors: sortedByString((door: ScannerDoor) => door.name)(
+      listingDoors,
+    ),
+  };
+};
+
+/** Handle GET /admin/scanner - the doors list a scanner login lands on */
+const handleDoorsGet: RequestRoute = (request) =>
+  pageGuardRun("doors", request, async (session) =>
+    htmlResponse(
+      adminScannerDoorsPage(session, {
+        ...(await loadDoors()),
+        warehouseEnabled: settingsRead.features.warehouse,
+      }),
+    ),
+  );
+
+/** Scanner routes: POST /admin/{listing,groups}/:id/scan is intentionally
+ * one-way (check-in only, no check-out) to prevent accidental check-outs from
+ * double-scans during rapid door check-in. */
+export const adminHandlers = defineAdminRoutes({
+  ...scanCacheRoutes,
+  ...scanSearchRoutes,
+  ...doorRoutes("scan", "post", (door, { body }) =>
+    processScan(door.scope, body, door.door),
+  ),
+  "GET /admin/groups/:id/scanner": handleGroupScannerGet,
+  "GET /admin/listing/:id/scanner": handleScannerGet,
+  "GET /admin/scanner": handleDoorsGet,
+});

@@ -25,6 +25,23 @@ describe("requestBatchCache", () => {
     });
   });
 
+  it("serves primed entries without looking them up", async () => {
+    const { asked, cache } = countingLookup();
+    await withRequestContext(async () => {
+      cache.prime(
+        new Map([
+          [1, 15],
+          [2, 25],
+        ]),
+      );
+      expect([...(await cache.getMany([2, 1]))]).toEqual([
+        [2, 25],
+        [1, 15],
+      ]);
+      expect(asked).toEqual([]);
+    });
+  });
+
   it("looks up each id once per request", async () => {
     const { asked, cache } = countingLookup();
     await withRequestContext(async () => {
@@ -104,33 +121,68 @@ describe("requestBatchCache", () => {
     expect(asked).toEqual([[1], [1]]);
   });
 
-  it("does not retain a page read outside a request", async () => {
-    const { asked, cache } = countingLookup();
-    const result = await cache.fillWith([1], (ids) =>
-      Promise.resolve({ entries: new Map([[1, 99]]), result: ids }),
-    );
-    expect(result).toEqual([1]);
-    expect([...(await cache.getMany([1]))]).toEqual([[1, 10]]);
-    expect(asked).toEqual([[1]]);
+  it("planBatch returns empty missing outside a request when asked for nothing", async () => {
+    const { cache } = countingLookup();
+    const plan = cache.planBatch([]);
+    expect(plan.cached).toBe(true);
+    expect([...(await plan.result())]).toEqual([]);
   });
 
-  it("shares unfinished page reads and keeps earlier answers", async () => {
+  const primeMissing = (
+    plan: ReturnType<ReturnType<typeof countingLookup>["cache"]["planBatch"]>,
+    expectedMissing: number[],
+    entries: Map<number, number>,
+  ) => {
+    expect(plan.cached).toBe(false);
+    if (!plan.cached) {
+      expect(plan.missing).toEqual(expectedMissing);
+      plan.prime(entries);
+    }
+  };
+
+  const expectUnprimedPlan = async (
+    { asked, cache }: ReturnType<typeof countingLookup>,
+    beforePrime: () => void,
+  ) => {
+    const plan = cache.planBatch([1]);
+    beforePrime();
+    primeMissing(plan, [1], new Map([[1, 99]]));
+    expect([...(await plan.result())]).toEqual([[1, 99]]);
+    expect([...(await cache.getMany([1]))]).toEqual([[1, 10]]);
+    expect(asked).toEqual([[1]]);
+  };
+
+  it("planBatch keeps answers local outside a request context", async () => {
+    const lookup = countingLookup();
+    lookup.cache.prime(new Map([[1, 15]]));
+    await expectUnprimedPlan(lookup, () => {});
+  });
+
+  it("planBatch fetches only missing ids and primes them including cached hits", async () => {
     const { asked, cache } = countingLookup();
     await withRequestContext(async () => {
       await cache.getMany([1]);
-      const stage = cache.fillWith([1, 2], (ids) => {
-        expect(ids).toEqual([2]);
-        return Promise.resolve({ entries: new Map([[2, 42]]), result: "Blue" });
-      });
-      const later = cache.getMany([1, 2, 3]);
-      expect(await stage).toBe("Blue");
-      expect([...(await later)]).toEqual([
+      const plan = cache.planBatch([1, 2]);
+      primeMissing(plan, [2], new Map([[2, 42]]));
+      expect([...(await plan.result())]).toEqual([
         [1, 10],
         [2, 42],
-        [3, 30],
       ]);
-      expect(asked).toEqual([[1], [3]]);
+      const warm = cache.planBatch([1, 2]);
+      expect(warm.cached).toBe(true);
+      expect([...(await warm.result())]).toEqual([
+        [1, 10],
+        [2, 42],
+      ]);
+      expect(asked).toEqual([[1]]);
     });
+  });
+
+  it("planBatch skips priming when invalidated mid-flight", async () => {
+    const lookup = countingLookup();
+    await withRequestContext(() =>
+      expectUnprimedPlan(lookup, () => lookup.cache.invalidate("write")),
+    );
   });
 
   it("a failed lookup is not remembered, so the next read retries", async () => {

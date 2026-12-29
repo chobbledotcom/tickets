@@ -118,7 +118,7 @@ Feature: The owner keeps stock in the warehouse
 
   @rule:warehouse.stock-needed-for-bookings
   @surface:admin
-  Rule: A customer's Stock tab shows what each booking needs
+  Rule: The Stock tab shows one packing list for each booking
     A hold for someone else does not change how much stock the booking needs.
 
     @case:warehouse.customer-needs-held-stock
@@ -130,7 +130,7 @@ Feature: The owner keeps stock in the warehouse
       And the batch has 5 on hand, 5 held and 0 free
       And the organiser adds "Alice Hart" as a customer for the Stage
       When the owner opens Stock on the customer record
-      Then the "Stage" booking needs 2 of "XLR Cables" with SKU "CBL-01"
+      Then the "Stage" packing list needs 2 of "XLR Cables" with SKU "CBL-01" and shows 0 free
 
     @case:warehouse.customer-needs-empty-pool
     Scenario: The owner sees what the booking needs before any microphones arrive
@@ -153,8 +153,9 @@ Feature: The owner keeps stock in the warehouse
       And the owner links "XLR Cables" to listing "Stage" with needed quantity "4"
       And the owner holds 3 of "XLR Cables" for "Ben"
       And the organiser adds "Alice Hart" as a customer for the Stage
-      And the owner opens Stock on the customer record
-      When the owner selects Check availability
+      When the owner opens Stock on the customer record
+      Then 4 of "XLR Cables" are still needed and only 2 are free
+      When the owner selects Browse all stock
       Then the "Stage" booking shows 3 held and 2 free today for "XLR Cables"
 
   @rule:warehouse.reserve-unit
@@ -169,12 +170,114 @@ Feature: The owner keeps stock in the warehouse
       And the owner links "Speaker" to listing "Stage" with needed quantity "1"
       And the organiser adds "Alice Hart" as a customer for the Stage
       And the owner opens Stock on the customer record
-      And the owner selects Check availability
       When the owner selects "Reserve" for the speaker
       Then the "Stage" booking has "Speaker" with SKU "SPK" reserved
+      When the owner opens "Speaker" from the customer's Overview
+      Then the owner can return to the "Stage" booking for "Alice Hart" from Stock reservations
       When the owner selects "Cancel reservation" for the speaker
-      And the owner selects Check availability
       Then the "Stage" booking offers "Speaker" with SKU "SPK" again
+
+  @rule:warehouse.return-unit
+  @surface:admin
+  Rule: Staff return a checked out item to a bin on its booking
+    The return frees the item for another booking and records where staff put it.
+
+    @case:warehouse.return-speaker
+    Scenario: The speaker comes back to a different bin
+      Given the site sells a Stage
+      And the owner creates a warehouse bin named "B2"
+      And the owner adds stock named "Speaker" with SKU "SPK" to "B1"
+      And the owner links "Speaker" to listing "Stage" with needed quantity "1"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      And the owner opens Stock on the customer record
+      When the owner selects "Reserve" for the speaker
+      And the owner selects "Check out" for the speaker
+      Then Stock says "Speaker checked out."
+      When the owner returns the speaker to bin "B2"
+      Then the speaker is back in bin "B2"
+
+  @rule:warehouse.direct-batch-checkout
+  @surface:admin
+  Rule: Staff can check out part of a batch without a separate reservation
+    The whole quantity comes back to the same location as the rest of the batch.
+
+    @case:warehouse.return-two-cables
+    Scenario: The owner hands over two cables and puts them back with the other three
+      Given the site sells a Stage
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      And the owner links "XLR Cables" to listing "Stage" with needed quantity "3"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      And the owner opens Stock on the customer record
+      When the owner selects "Check out now" for 2 cables
+      Then the "Stage" packing list shows 2 of "XLR Cables" with SKU "CBL-01" checked out and 1 still needed
+      When the owner selects "Return 2 to B1" for the cables
+      Then the "Stage" packing list needs 3 of "XLR Cables" with SKU "CBL-01" and shows 5 free
+      When the owner selects Browse all stock
+      Then the "Stage" booking shows 0 held and 5 free today for "XLR Cables"
+
+  @rule:warehouse.mark-lost
+  @surface:admin
+  Rule: Marking stock lost shows upcoming shortages and lowers batch quantity
+    Staff review upcoming shortages before confirming that checked-out stock is lost.
+
+    @case:warehouse.mark-lost-batch-warns-shortage
+    Scenario: The owner checks out cables and marks them lost with a future reservation
+      Given the site sells a Stage by the day
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-LOSS" and quantity "5" to "B1"
+      And the owner links "XLR Cables" to listing "Stage" with needed quantity "3"
+      And the organiser books "Alice Hart" on the Stage in 0 days
+      And the organiser books "Carol Diaz" on the Stage in 3 days
+      And the owner opens Stock for "Carol Diaz"
+      When the owner selects "Reserve" for 4 cables
+      And the owner opens Stock for "Alice Hart"
+      And the owner selects "Check out now" for 3 cables
+      And the owner selects "Mark lost" for the cables
+      Then the loss preview shows "Carol Diaz" under upcoming shortages
+      When the owner confirms marking the stock lost
+      Then the Stock tab warns of an upcoming shortage of 2 on "CBL-LOSS"
+      And the stock list shows "XLR Cables" with quantity 2
+
+  @rule:warehouse.reserve-batch-with-parts
+  @surface:admin
+  Rule: The owner can reserve part of a batch with its required parts
+    Each item takes its own set of parts. The booking shows what is still needed.
+
+    @case:warehouse.reserve-two-microphones-with-clips
+    Scenario: The owner reserves two microphones and then the last one with their clips
+      Given the site sells a Stage
+      And the owner adds bulk stock named "Microphones" with SKU "MIC" and quantity "5" to "B1"
+      And the owner adds bulk stock named "Clips" with SKU "CLIP" and quantity "4" to "B1"
+      And the owner attaches "Clips" as required to "Microphones"
+      And the owner links "Microphones" to listing "Stage" with needed quantity "3"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      And the owner opens Stock on the customer record
+      When the owner reserves 2 of "Microphones" with their required parts
+      Then the "Stage" booking has 2 of "Microphones" with SKU "MIC" in 1 reservation and still needs 1
+      And the "Stage" booking has 2 of "Clips" with SKU "CLIP" in 1 reservation and still needs 1
+      When the owner reserves the suggested quantity of "Microphones" with their required parts
+      Then the "Stage" booking has 3 of "Microphones" with SKU "MIC" in 2 reservations and still needs 0
+      And the "Stage" booking has 3 of "Clips" with SKU "CLIP" in 2 reservations and still needs 0
+      And Stock says "All stock reserved."
+
+  @rule:warehouse.manual-hold-transfer
+  @surface:admin
+  Rule: A booking takes the whole hold and cancellation does not put it back
+    The owner checks the name on the hold and the booking before the transfer.
+    If the owner cancels the reservation, the stock becomes free again.
+
+    @case:warehouse.transfer-manual-hold-to-order
+    Scenario: The owner transfers a held speaker to Alice and then cancels
+      Given the site sells a Stage
+      And the owner adds stock named "Speaker" with SKU "SPK" to "B1"
+      And the owner links "Speaker" to listing "Stage" with needed quantity "1"
+      And the owner places a hold on "Speaker" for "Stage crew"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      And the owner opens Stock on the customer record
+      When the owner reviews the hold for "Stage crew" on SKU "SPK"
+      And the owner selects "Transfer hold" for the speaker
+      Then the "Stage" booking has "Speaker" with SKU "SPK" reserved
+      When the owner selects "Cancel reservation" for the speaker
+      Then the "Stage" search offers "Speaker" with SKU "SPK" again
 
   @rule:warehouse.review-stock-changes
   @surface:admin

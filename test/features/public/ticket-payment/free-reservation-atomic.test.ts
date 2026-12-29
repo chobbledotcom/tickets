@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { modifierUsedQuantities } from "#db/modifier-usage.ts";
+import { modifierUsedQuantities } from "#features/modifiers/usage-db.ts";
 import { createFreeReservation } from "#shared/free-reservation.ts";
 import type { CheckoutItem } from "#shared/payments.ts";
 import { withRejectedBookingWrite } from "#test-utils/atomic-booking.ts";

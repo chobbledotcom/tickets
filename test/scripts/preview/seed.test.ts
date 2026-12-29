@@ -25,7 +25,11 @@ import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { itemAt } from "#shared/required-value.ts";
 import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
-import { expectWarehouseStatuses, seedLines } from "./seed-lines.ts";
+import {
+  expectPreviewLoans,
+  expectWarehouseStatuses,
+  seedLines,
+} from "./seed-lines.ts";
 
 const OWNER: Owner = { password: "pw", username: "owner" };
 const PACE = {
@@ -220,6 +224,7 @@ describe("seedSite", () => {
     });
     const secondRunCalls = site.calls.slice(callsAfterFirst);
     expect(secondRunCalls).not.toContain("POST /api/admin/stock-holds");
+    expectPreviewLoans(site);
     expect(
       secondRunCalls.filter((call) => call.startsWith("POST /admin/features/")),
     ).toEqual([]);
@@ -300,11 +305,15 @@ describe("seedSite", () => {
     ]);
   });
 
+  it("waits for the login form before it adds records", () =>
+    expectWaitsThenSeeds({ loginAnswers: [400, 503] }, [7, 7]));
+
   it("stops when the site is not ready", async () => {
-    const { result, site } = await run({ setupAnswers: [503] });
+    const { result, site } = await run({ loginAnswers: [503] });
 
     expect(result).toEqual({
-      error: "The site gave no answer after 1 tries (status 503).",
+      error:
+        "GET /admin/ failed. The site answered 503. The check stopped after 1 attempt.",
       ok: false,
     });
     expect(site.features.size).toBe(0);
@@ -343,7 +352,7 @@ describe("seedSite", () => {
 
     expect(result).toEqual({
       error:
-        "The owner login was refused. The site answered 302 to /admin/login?flash=x.",
+        "The owner login was refused. The site answered 302 to /admin/login.",
       ok: false,
     });
     expect(site.features.size).toBe(0);

@@ -4,7 +4,7 @@
  * builder pipeline (Bunny database + edge script + secrets + publish),
  * deploying a fresh local bundle instead of the latest GitHub release.
  *
- * Reuses `builderApi.buildSite` from src/shared/builder.ts. The admin
+ * Reuses `builderApi.buildSite` from src/features/builder/build.ts. The admin
  * /admin/builder route continues to use the GitHub release path; only
  * this CLI passes the locally-built bundle via the `code` parameter.
  *
@@ -12,7 +12,7 @@
  *   BUNNY_API_KEY=... deno run --allow-all scripts/build-site.ts "My Event Site"
  */
 
-import { buildRetainedSite } from "#shared/site-build.ts";
+import { buildRetainedSite } from "#features/builder/site-build.ts";
 import { runBuildEdge } from "./run-build-edge.ts";
 
 const [siteName] = Deno.args;

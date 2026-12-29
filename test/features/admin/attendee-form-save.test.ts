@@ -1,10 +1,10 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import { attendeeStatuses } from "#features/statuses/db.ts";
 import { buildTaxSavePlan } from "#shared/tax/save.ts";
 import { readTaxAssessments } from "#shared/tax/store.ts";
 import { createQuestion } from "#test/shared/db/questions/helpers.ts";

@@ -2,52 +2,43 @@
  * Action handlers and data loading utilities for admin routes
  */
 
+import * as v from "valibot";
 import { logActivity } from "#db/activity-log.ts";
-import { decryptAttendees } from "#db/attendees/pii.ts";
 import { attendeeLinksPart } from "#db/attendees/queries.ts";
-import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
+import type { IdFilter } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  type AuthPolicy,
-  type AuthSession,
-  pageGuardFor,
-  withAuth,
-} from "#routes/auth.ts";
+import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
 import {
   downloadResponse,
   encodeBody,
   errorRedirect,
-  notFoundResponse,
   redirect,
-} from "#routes/response.ts";
+} from "#features/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { isIsoMonth } from "#shared/validation/date.ts";
-import { isIsoDate } from "#shared/validation/date-string.ts";
-import type { Attendee, ListingWithCount } from "#types";
+import { IsoMonthSchema } from "#shared/validation/date.ts";
+import { IsoDateSchema } from "#shared/validation/date-string.ts";
+import { paramOr, readSearchParams } from "#shared/validation/params.ts";
 
 /** Read one query parameter. Keep it only when it reads as a real date.
  *  Anything else is treated as absent, so a typed URL cannot filter by junk. */
-const dateQuery =
-  (
-    key: string,
-    isValid: (value: string) => boolean,
-  ): ((request: Request) => string | null) =>
-  (request) => {
-    const value = new URL(request.url).searchParams.get(key);
-    return value && isValid(value) ? value : null;
-  };
+const dateQuery = (
+  key: string,
+  schema: v.GenericSchema<string, string>,
+): ((request: Request) => string | null) => {
+  const querySchema = v.object({ [key]: paramOr(schema, null) });
+  return (request) => readSearchParams(request, querySchema)[key] ?? null;
+};
 
 /** Extract and validate ?date= query parameter. Returns null if absent or invalid. */
-export const getDateFilter = dateQuery("date", isIsoDate);
+export const getDateFilter = dateQuery("date", IsoDateSchema);
 
 /** Extract and validate `?cal=` month (`YYYY-MM`), or return null. */
-export const getMonthFilter = dateQuery("cal", isIsoMonth);
+export const getMonthFilter = dateQuery("cal", IsoMonthSchema);
 
 /** Build a CSV file download response */
 export const csvResponse = (csv: string, filename: string): Response =>
@@ -55,8 +46,8 @@ export const csvResponse = (csv: string, filename: string): Response =>
 
 /** The activity log and ledger link only to records that still exist. */
 export const attendeeAndListingParts = (
-  attendeeIds: number[],
-  listingIds: number[],
+  attendeeIds: IdFilter,
+  listingIds: IdFilter,
 ) => ({
   attendees: attendeeLinksPart(attendeeIds, requireRequestPrivateKey),
   listings: namesByIdsPart(tables.listings, listingIds),
@@ -64,45 +55,6 @@ export const attendeeAndListingParts = (
 
 export const listingsAndPrivateKey = () =>
   Promise.all([getAllListings(), requireRequestPrivateKey()]);
-
-/** Handler that receives a decrypted listing with its attendees */
-export type ListingAttendeesHandler = ResponseHandler<
-  [listing: ListingWithCount, attendees: Attendee[], session: AuthSession]
->;
-
-/**
- * Load listing with decrypted attendees, returning 404 if not found.
- */
-export const withDecryptedAttendees = async (
-  session: AuthSession,
-  listingId: number,
-  handler: ListingAttendeesHandler,
-): Promise<Response> => {
-  const pk = await requireRequestPrivateKey();
-  const result = await getListingWithAttendeesRaw(listingId);
-  if (!result) return notFoundResponse();
-  const attendees = await decryptAttendees(result.attendeesRaw, pk);
-  return handler(result.listing, attendees, session);
-};
-
-/** Require auth then load listing with decrypted attendees. The gate comes
- * from the route the handler serves, so the audience is written once, in the
- * admin surface. */
-export const withListingAttendeesAuth = (
-  pattern: string,
-  request: Request,
-  listingId: number,
-  handler: ListingAttendeesHandler,
-): Promise<Response> =>
-  pageGuardFor(adminDestinationAt(pattern))(request, (session) =>
-    withDecryptedAttendees(session, listingId, handler),
-  );
-
-/** Curried: require auth then load listing with decrypted attendees */
-export const listingAttendeesLoader =
-  (pattern: string, request: Request, listingId: number) =>
-  (handler: ListingAttendeesHandler): Promise<Response> =>
-    withListingAttendeesAuth(pattern, request, listingId, handler);
 
 /** Error mapping: convert an Error into a redirect response */
 export type ErrorMapper = (error: Error) => Response;

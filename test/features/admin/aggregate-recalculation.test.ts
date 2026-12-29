@@ -5,7 +5,7 @@ import {
   parseEditableAggregateForm,
   runRecalculatePost,
   selectedRecalculationFields,
-} from "#routes/admin/aggregate-recalculation.ts";
+} from "#features/admin/aggregate-recalculation.ts";
 import { parseFlashValue } from "#shared/cookies.ts";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
@@ -84,7 +84,7 @@ describe("runRecalculatePost", () => {
       renderChoose: () => new Response("Choose a field", { status: 400 }),
       reset: () => {
         resetCount += 1;
-        return Promise.resolve();
+        return Promise.resolve(1);
       },
       successMessage: "Recalculated.",
       successPath: "/admin/listings/1/edit",
@@ -109,7 +109,7 @@ describe("runRecalculatePost", () => {
         renderChoose: () => new Response("wrong branch", { status: 400 }),
         reset: (selected) => {
           calls.push(`reset:${selected.join(",")}`);
-          return Promise.resolve();
+          return Promise.resolve(1);
         },
         successMessage: "Recalculated.",
         successPath: "/admin/listings/1/edit",
@@ -132,6 +132,7 @@ describe("runRecalculatePost", () => {
       info: undefined,
       result: undefined,
       success: "Recalculated.",
+      warning: undefined,
     });
   });
 });

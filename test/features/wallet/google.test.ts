@@ -68,7 +68,7 @@ describeWithEnv("google wallet route (/gwallet/:token)", { db: true }, () => {
   });
 
   it("returns null for non-GET methods", async () => {
-    const { routeGoogleWallet } = await import("#routes/wallet/google.ts");
+    const { routeGoogleWallet } = await import("#features/wallet/google.ts");
     await expectPassRouteIgnoresNonGet(
       routeGoogleWallet,
       "/gwallet/some-token",

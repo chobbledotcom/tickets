@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
-import { processRefundBatch } from "#routes/admin/refunds/provider.ts";
+import { processRefundBatch } from "#features/refunds/provider.ts";
 import {
   recordProviderRefunds,
   requestProviderRefund,

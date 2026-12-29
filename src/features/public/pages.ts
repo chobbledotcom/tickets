@@ -4,13 +4,13 @@
 
 import { readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { t } from "#i18n";
 import {
   errorRedirect,
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#routes/response.ts";
+} from "#features/response.ts";
+import { t } from "#i18n";
 import { createFormRoute } from "#shared/app-forms.ts";
 import { BOTPOISON_FIELD, verifyBotpoisonSolution } from "#shared/botpoison.ts";
 import { getBotpoisonPublicKey, isBotpoisonEnabled } from "#shared/config.ts";
@@ -18,25 +18,18 @@ import { sendContactMessage } from "#shared/contact-form.ts";
 import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { getContactForm } from "#shared/forms/contact.ts";
-import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
-import { isPublicListing } from "#shared/listing-visibility.ts";
+import { messageFailureText } from "#shared/inbound-message.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import { loadSortedListings } from "#shared/sort-listings.ts";
 import {
   contactPage,
   type PublicPageType,
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
 import { homepagePage } from "#templates/public/homepage.tsx";
-import { loadBookableGroupsAndClassification } from "./group-liveness.ts";
 import { pageLayout } from "./page-media.ts";
-import {
-  loadCatalogPageCards,
-  startCardReads,
-} from "./public-listing-cards.ts";
-import { publicNavProps } from "./site-nav.ts";
+import { loadCatalogPageCards } from "./public-listing-cards.ts";
 import { definePageRead } from "./verified-page-read.ts";
 
 /** One entry per page. Only the menu and picture URLs outlive a request. */
@@ -86,24 +79,10 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     ) {
       return notFoundResponse();
     }
-    const listingsLoad = loadSortedListings(isPublicListing);
-    // Start the card reads first. Their continuation on the listings load
-    // registers ahead of the group decision's, so both read sets run together.
-    const [cardReads, loaded, { listings, holidays }, nav] = await Promise.all([
-      startCardReads(listingsLoad),
-      loadBookableGroupsAndClassification(listingsLoad),
-      listingsLoad,
-      publicNavProps(null),
-    ]);
     const cards = await loadCatalogPageCards(
       request,
-      cardReads,
-      listings,
-      loaded.groups,
-      holidays,
+      "all",
       settingsRead.listingsIntroText,
-      true,
-      loaded.classification,
     );
     return htmlResponse(
       homepagePage(
@@ -112,7 +91,7 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
         cards.groupView.packages,
         cards.childStateOf,
         cards.dateFilter,
-        nav,
+        cards.nav,
         cards.groupView.soldOutPackageIds,
         cards.requestedDate,
         cards.attributesByListing,
@@ -162,10 +141,9 @@ export const handlePublicContact: ResponseHandler<[request: Request]> = () =>
 
 const CONTACT_PATH = "/contact";
 
-/** Validate, run Botpoison verification, and deliver to the owner. */
 const contactSubmitRoute = createFormRoute({
-  errorRedirect: CONTACT_PATH,
-  form: getContactForm,
+  form: { validate: (form) => getContactForm().validate(form) },
+  onInvalid: ({ error }) => errorRedirect(CONTACT_PATH, error),
   onValid: async ({ form, values: { email, message } }) => {
     if (isBotpoisonEnabled()) {
       const verified = await verifyBotpoisonSolution(
@@ -176,8 +154,10 @@ const contactSubmitRoute = createFormRoute({
       }
     }
 
-    const sent = await sendContactMessage(email, message);
-    if (!sent) return errorRedirect(CONTACT_PATH, MESSAGE_SEND_FAILED);
+    const delivery = await sendContactMessage(email, message);
+    if (delivery !== "sent") {
+      return errorRedirect(CONTACT_PATH, messageFailureText(delivery));
+    }
     return redirect(CONTACT_PATH, t("public.message_sent"), true);
   },
 });
@@ -188,5 +168,5 @@ export const handlePublicContactSubmit: ResponseHandler<[request: Request]> = (
   request,
 ) => {
   if (!isContactFormActive()) return notFoundResponse();
-  return requirePublicSite(() => contactSubmitRoute(request));
+  return requirePublicSite(() => contactSubmitRoute(request, {}));
 };

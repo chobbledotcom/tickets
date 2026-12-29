@@ -1,11 +1,13 @@
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
-import { enabledFeaturesAreValidSql } from "#db/admin-feature-sql.ts";
+import {
+  ENABLED_FEATURES_ROW,
+  enabledFeaturesAreValidSql,
+} from "#db/admin-feature-sql.ts";
 import {
   executeBatchWithoutCacheInvalidation,
   queryOne,
   queryOnePrimary,
-  requireOnePrimary,
   resultRows,
 } from "#db/client.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
@@ -183,7 +185,7 @@ const logisticsDisableStatements = (
     featureResultIndex: beforeFeature.length,
     statements: [
       ...beforeFeature,
-      sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
+      ENABLED_FEATURES_ROW,
       settingsVersionIncrement(),
     ],
   };
@@ -219,10 +221,9 @@ const saveLogisticsDisable = async (
 };
 
 const validateStoredFeatureSetting = async (): Promise<void> => {
-  const stored = await requireOnePrimary<unknown>(
-    sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
-  );
-  parseEnabledFeatures(parseStoredValue(stored));
+  const stored = await queryOnePrimary(ENABLED_FEATURES_ROW);
+  // The defaults guard can fail before the first feature choice reaches disk.
+  if (stored !== null) parseEnabledFeatures(parseStoredValue(stored));
 };
 
 const disableLogisticsFeature = async (): Promise<boolean> => {

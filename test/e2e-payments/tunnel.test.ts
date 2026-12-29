@@ -11,6 +11,7 @@ import {
 } from "#e2e/tunnel.ts";
 import { startTunnelProxy } from "#e2e/tunnel-proxy.ts";
 import { stopChild } from "#e2e/util.ts";
+import { withRetriedBindPort } from "#test-utils/stripe-mock/ports.ts";
 import { withFakeHarnessBin } from "./fake-bin.ts";
 import { type LoopbackServer, startLoopbackServer } from "./loopback.ts";
 
@@ -138,69 +139,83 @@ describe("createSharedTunnel", () => {
   });
 });
 
+const expectUnhealthyExternalTunnelError = async (
+  chosenPort: number,
+): Promise<unknown> => {
+  try {
+    const shared = await startExternalSharedTunnel(
+      {
+        host: "127.0.0.1",
+        port: chosenPort,
+        publicBaseUrl: "https://tickets-e2e.chobble.com",
+      },
+      () => Promise.resolve(false),
+    );
+    await shared.stop();
+  } catch (error) {
+    if (error instanceof Deno.errors.AddrInUse) throw error;
+    return error;
+  }
+  throw new Error("Expected startExternalSharedTunnel to reject");
+};
+
 describe("startExternalSharedTunnel", () => {
   it("binds the configured proxy port, verifies public health, and forwards attached traffic", async () => {
-    const portProbe = await startHealthServer("probe");
-    const chosenPort = portProbe.port;
-    await portProbe.close();
-
     const backend = await startHealthServer("external-backend");
     try {
-      const shared = await startExternalSharedTunnel(
-        {
-          host: "127.0.0.1",
-          port: chosenPort,
-          publicBaseUrl: "https://tickets-e2e.chobble.com",
-        },
-        async (publicUrl) => {
-          expect(publicUrl).toBe("https://tickets-e2e.chobble.com");
-          const res = await fetch(`http://127.0.0.1:${chosenPort}/health`);
-          const ok = res.ok;
-          await res.body?.cancel();
-          return ok;
-        },
-      );
-      try {
-        expect(shared.publicBaseUrl()).toBe("https://tickets-e2e.chobble.com");
-        await shared.attach(backend.port);
-        const forwarded = await fetch(`http://127.0.0.1:${chosenPort}/health`);
-        expect(await forwarded.text()).toBe("external-backend");
-        shared.detach();
-      } finally {
-        await shared.stop();
-      }
+      await withRetriedBindPort(async (chosenPort) => {
+        const shared = await startExternalSharedTunnel(
+          {
+            host: "127.0.0.1",
+            port: chosenPort,
+            publicBaseUrl: "https://tickets-e2e.chobble.com",
+          },
+          async (publicUrl) => {
+            expect(publicUrl).toBe("https://tickets-e2e.chobble.com");
+            const res = await fetch(`http://127.0.0.1:${chosenPort}/health`);
+            const ok = res.ok;
+            await res.body?.cancel();
+            return ok;
+          },
+        );
+        try {
+          expect(shared.publicBaseUrl()).toBe(
+            "https://tickets-e2e.chobble.com",
+          );
+          await shared.attach(backend.port);
+          const forwarded = await fetch(
+            `http://127.0.0.1:${chosenPort}/health`,
+          );
+          expect(await forwarded.text()).toBe("external-backend");
+          shared.detach();
+        } finally {
+          await shared.stop();
+        }
+      });
     } finally {
       await backend.close();
     }
   });
 
-  it("closes the proxy when the external public URL never becomes healthy", async () => {
-    const portProbe = await startHealthServer("probe");
-    const chosenPort = portProbe.port;
-    await portProbe.close();
-
-    await withFakeCloudflared(
+  it("closes the proxy when the external public URL never becomes healthy", () =>
+    withFakeCloudflared(
       "#!/bin/sh\nexit 0\n",
       { attempts: 1, timeoutMs: 200 },
-      async () => {
-        await expect(
-          startExternalSharedTunnel(
-            {
-              host: "127.0.0.1",
-              port: chosenPort,
-              publicBaseUrl: "https://tickets-e2e.chobble.com",
-            },
-            () => Promise.resolve(false),
-          ),
-        ).rejects.toThrow(
-          /external tunnel https:\/\/tickets-e2e\.chobble\.com did not reach local proxy 127\.0\.0\.1:/,
-        );
-      },
-    );
+      () =>
+        withRetriedBindPort(async (chosenPort) => {
+          const startError =
+            await expectUnhealthyExternalTunnelError(chosenPort);
+          expect(String(startError)).toMatch(
+            /external tunnel https:\/\/tickets-e2e\.chobble\.com did not reach local proxy 127\.0\.0\.1:/,
+          );
 
-    // Port must be released after startup failure.
-    const rebound = await startTunnelProxy(chosenPort, "127.0.0.1");
-    expect(rebound.port).toBe(chosenPort);
-    await rebound.close();
-  });
+          // Port must be released after startup failure.
+          const rebound = await startTunnelProxy(chosenPort, "127.0.0.1");
+          try {
+            expect(rebound.port).toBe(chosenPort);
+          } finally {
+            await rebound.close();
+          }
+        }),
+    ));
 });

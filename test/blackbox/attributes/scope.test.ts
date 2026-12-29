@@ -111,7 +111,9 @@ describeWithEnv("attribute scope", { db: true }, () => {
       ).toBe(200);
 
       using _replica = aroundDbRead(
-        (statement) => statement.includes("attribute.scope IN"),
+        (statement) =>
+          statement.includes("FROM attribute_options") &&
+          statement.includes("attribute.scope IN"),
         () => Promise.resolve(stubResultSet([{ id: forAll.optionId }])),
       );
       expect((await submit()).status).toBe(302);

@@ -15,8 +15,42 @@ import type {
   OwnerKeyEncrypted,
   WrappedKey,
 } from "#crypto/sealed.ts";
-import type { AttributeScope } from "#db/attributes/target.ts";
-import { fieldCodecs, sealed } from "#db/codecs/fields.ts";
+import type { DeclaredRow, TableName } from "#db/select/tables.ts";
+import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
+import type { AttributeScope } from "#features/attributes/target.ts";
+import { CATEGORY_FIELDS } from "#features/categories/fields.ts";
+import type { ExternalLinkKind } from "#features/external-sources/types.ts";
+import { GROUP_FIELDS } from "#features/groups/fields.ts";
+import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
+import type { InvoiceStatus } from "#features/invoices/status.ts";
+import { LOGISTICS_AGENT_FIELDS } from "#features/logistics/agent-fields.ts";
+import type {
+  CalcKind,
+  ModifierDirection,
+  ModifierScope,
+  ModifierTrigger,
+} from "#features/modifiers/price.ts";
+import { QUESTION_FIELDS } from "#features/questions/fields.ts";
+import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
+import { REVIEW_FIELDS } from "#features/reviews/fields.ts";
+import { STATUS_FIELDS } from "#features/statuses/fields.ts";
+import type {
+  RecurringIntervalChoice,
+  SubscriptionStatus,
+} from "#features/subscriptions/plan.ts";
+import { decryptImageFilename } from "#shared/images/broken.ts";
+import type { ItemLinkType } from "#shared/item-links/target.ts";
+import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
+import {
+  STOCK_ITEM_FIELDS,
+  STOCK_LOCATION_FIELDS,
+  STOCK_POOL_FIELDS,
+} from "#shared/stock/fields.ts";
+import { TaxAssessmentSchema } from "#shared/tax/types.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
+import type { NonEmptyString } from "#shared/validation/string.ts";
+import type { SitePageItemType } from "#types";
+import { fieldCodecs, sealed } from "./fields.ts";
 import {
   blankAsItself,
   type Codec,
@@ -25,50 +59,18 @@ import {
   nullable,
   typed,
   yesNo,
-} from "#db/codecs/kinds.ts";
-import type { ExternalLinkKind } from "#db/external-sources/types.ts";
-import type { DeclaredRow, TableName } from "#db/select/tables.ts";
-import { decryptImageFilename } from "#shared/images/broken.ts";
-import type { InvoiceStatus } from "#shared/invoices/status.ts";
-import type { ItemLinkType } from "#shared/item-links/target.ts";
-import type {
-  CalcKind,
-  ModifierDirection,
-  ModifierScope,
-  ModifierTrigger,
-} from "#shared/price-modifier.ts";
-import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
-import { CATEGORY_FIELDS } from "#shared/records/category-fields.ts";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
-import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
-import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
-import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
-import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
-import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
-import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
-import {
-  STOCK_ITEM_FIELDS,
-  STOCK_LOCATION_FIELDS,
-  STOCK_POOL_FIELDS,
-} from "#shared/stock/fields.ts";
-import type {
-  RecurringIntervalChoice,
-  SubscriptionStatus,
-} from "#shared/subscriptions/plan.ts";
-import { TaxAssessmentSchema } from "#shared/tax/types.ts";
-import type { DateString } from "#shared/validation/date-string.ts";
-import type { NonEmptyString } from "#shared/validation/string.ts";
-import type { SitePageItemType } from "#types";
+} from "./kinds.ts";
 
 /** Text that an admin typed, sealed under the owner key. Only an admin
  *  request can read it. The sealing helpers read the settings, which read
  *  through the client, so they load on first use. */
 const adminSealed: Codec<OwnerKeyEncrypted, string> = {
   decode: async (stored) =>
-    (await import("#db/external-sources/sealing.ts")).openForAdmin(stored),
+    (await import("#features/external-sources/sealing.ts")).openForAdmin(
+      stored,
+    ),
   encode: async (app) =>
-    (await import("#db/external-sources/sealing.ts")).sealForAdmin(app),
+    (await import("#features/external-sources/sealing.ts")).sealForAdmin(app),
 };
 
 /** An image filename. One that will not open reads as the broken-image

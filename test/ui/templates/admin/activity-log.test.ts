@@ -51,11 +51,27 @@ describe("activity log templates", () => {
         entries,
         title: "Recent activity",
       });
-      assertStringIncludes(String(panel), "<td>15 Jan 24, 05:30</td>");
-      const log = ActivityLogTable({ entries });
-      assertStringIncludes(String(log), "<td>2024-01-15 05:30</td>");
+      expectIncludesAll(String(panel), [
+        "<td>15 Jan 24, 05:30</td>",
+        'href="/admin/attendees/7/activity"',
+        "View all activity",
+      ]);
+      const log = String(ActivityLogTable({ entries }));
+      expectIncludesAll(log, [
+        "<td>2024-01-15 05:30</td>",
+        "<th>Time</th>",
+        "<th>Activity</th>",
+        "System started",
+      ]);
+      expect(log).not.toContain("View all activity");
     },
   );
+
+  it("shows the empty state without a link on the full Activity tab", () => {
+    const html = String(ActivityLogTable({ entries: [] }));
+    expect(html).toContain("No activity recorded yet");
+    expect(html).not.toContain("<a ");
+  });
 
   describe("adminGlobalActivityLogPage", () => {
     it("renders global activity log with entries", () =>
@@ -126,6 +142,26 @@ describe("activity log templates", () => {
           renderGlobalLog(),
           '<a class="guide-link" href="/admin/guide#activity-log">',
         );
+      }));
+
+    it("shows the Square settings hint as plain text when a manager views the log", () =>
+      withCsrfRequest(() => {
+        const message = formatErrorMessage({
+          code: ErrorCode.SQUARE_SIGNATURE,
+          detail: "mismatch",
+        });
+        const html = adminGlobalActivityLogPage(
+          [logEntry({ message })],
+          false,
+          { ...OWNER_SESSION, adminLevel: "manager" },
+          emptyRefs(),
+        );
+        assert(
+          !html.includes(
+            'href="/admin/settings/payment#settings-square-webhook"',
+          ),
+        );
+        expectIncludesAll(html, ["Re-enter your Square settings", message]);
       }));
 
     it("does not add the Square settings link to unrelated messages", () =>

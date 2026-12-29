@@ -13,31 +13,7 @@
 
 import { maxBy } from "@std/collections/max-by";
 import * as v from "valibot";
-import {
-  type ChildChoices,
-  EMPTY_CHILD_CHOICES,
-} from "#booking/child-choices.ts";
-import {
-  childSelectableForSpan,
-  foldChild,
-  resolveChildSelections,
-} from "#booking/fold-tree.ts";
-import {
-  type ChildrenByParent,
-  childDateOk,
-  pageDayCounts,
-  parentResolvedDuration,
-  type TicketListing,
-} from "#booking/model.ts";
-import {
-  noSpanReason,
-  type OptionRefusal,
-  OptionRefusalSchema,
-  reasonOfFailures,
-  type SpanFailure,
-  whyNoChildServes,
-} from "#booking/option-refusal.ts";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { requiredMapValue, sumByKey } from "#fp";
 import { isBookingRangeValid } from "#shared/dates.ts";
 import { mapMapValues } from "#shared/fp-records.ts";
@@ -47,7 +23,29 @@ import {
   okResult,
   parseEach,
   type Result,
+  refuse,
 } from "#shared/result.ts";
+import { type ChildChoices, EMPTY_CHILD_CHOICES } from "./child-choices.ts";
+import {
+  childSelectableForSpan,
+  foldChild,
+  resolveChildSelections,
+} from "./fold-tree.ts";
+import {
+  type ChildrenByParent,
+  childDateOk,
+  pageDayCounts,
+  parentResolvedDuration,
+  type TicketListing,
+} from "./model.ts";
+import {
+  noSpanReason,
+  type OptionRefusal,
+  OptionRefusalSchema,
+  reasonOfFailures,
+  type SpanFailure,
+  whyNoChildServes,
+} from "./option-refusal.ts";
 
 /** The units one booking takes per listing, as the schema sees it. */
 const UnitsMapSchema = v.map(v.number(), v.number());
@@ -140,7 +138,7 @@ const parentFoldsAtSpan = (
     parent.listing.listingType === "daily" &&
     !isBookingRangeValid(parent.listing, date, durationDays, holidays)
   ) {
-    return errorResult("parent_date");
+    return refuse("parent_date");
   }
   // A parent without children folds trivially: the form's walk never
   // reaches the child resolver for it.
@@ -169,7 +167,7 @@ const parentFoldsAtSpan = (
       parent.listing.id,
       undefined,
     );
-    if (error !== null) return errorResult("capacity");
+    if (error !== null) return refuse("capacity");
   }
   return okResult({
     spans: new Map(
@@ -266,7 +264,7 @@ const spanOutcome = (
     memberAtSpan(question, parent, dayCount),
   );
   if (requiredDurations(state.customisableDuration, members).size > 1) {
-    return errorResult("capacity");
+    return refuse("capacity");
   }
   const choices = question.choices ?? EMPTY_CHILD_CHOICES;
   const folds = parseEach(

@@ -1,11 +1,18 @@
 /** One round trip per set of independent reads. Each read owns its cache. */
 
 import type { ResultSet } from "@libsql/client";
-import { queryAll, queryBatch, resultRows } from "#db/client.ts";
+import {
+  execute,
+  executeBatchWithResults,
+  queryAll,
+  queryBatch,
+  resultRows,
+} from "#db/client.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { Read, RowsStatement, SqlStatement } from "#db/sql.ts";
 import { identity, mapNotNullish, mapParallel } from "#fp";
 import { stateCell } from "#shared/fp-cells.ts";
+import type { RequestCollectionCache } from "#shared/request-cache.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** One cached read that can take its answer from a shared batch. */
@@ -30,6 +37,12 @@ export const fillRows = <Row>(
   statement,
 });
 
+/** A batch must honour the same post-write window as a direct cache read. */
+export const fillCache = <Row>(
+  statement: Read<Row>,
+  cache: Pick<RequestCollectionCache<Row>, "prime" | "needsPrimary">,
+) => fillRows(statement, cache.prime, cache.needsPrimary);
+
 /** Apply the projection after the whole batch has its answers. */
 export const projectPageRows = <Row, Value>(
   statement: RowsStatement<Row> | null,
@@ -49,11 +62,35 @@ export const projectPageRows = <Row, Value>(
 export const pageIds = (statement: RowsStatement<{ id: number }>) =>
   projectPageRows(statement, (rows) => rows.map((row) => row.id));
 
+const existsPart = (
+  statement: SqlStatement,
+  needsPrimary?: () => boolean,
+): PagePart<boolean> =>
+  projectPageRows(
+    statement as RowsStatement<Record<string, unknown>>,
+    (rows) => rows.length > 0,
+    needsPrimary,
+  );
+
+/** True when a probe statement returns at least one row. */
+export const pageExists = (statement: SqlStatement): PagePart<boolean> =>
+  existsPart(statement);
+
 /** Omit the statement for a hidden section. */
 export const pageRows = <Row>(
   statement: RowsStatement<Row> | null,
   needsPrimary?: () => boolean,
 ) => projectPageRows(statement, identity<Row[]>, needsPrimary);
+
+const requirePrimary = () => true;
+
+/** Keep the whole batch on the primary when a panel needs current rows. */
+export const primaryPageRows = <Row>(statement: RowsStatement<Row> | null) =>
+  pageRows(statement, requirePrimary);
+
+/** Check row presence on the primary inside a shared batch. */
+export const primaryPageExists = (statement: SqlStatement): PagePart<boolean> =>
+  existsPart(statement, requirePrimary);
 
 /** Each part owns its statements and the value it supplies to the page.
  * Independent work such as a cached category lookup can run beside the batch. */
@@ -75,6 +112,26 @@ export const cachedPart = <Value>(
   rows: () => Value | Promise<Value>,
   alongside?: Promise<unknown>,
 ): PagePart<Value> => ({ alongside, reads, rows });
+
+/** Skip the read when the request cache already holds rows or a pending read. */
+export const cachedReadPart = <Row>(
+  statement: Read<Row>,
+  cache: RequestCollectionCache<Row> & {
+    readonly peek: () => Row[] | Promise<Row[]> | undefined;
+  },
+): PagePart<Row[]> => {
+  const hit = cache.peek();
+  return hit !== undefined
+    ? { reads: [], rows: () => hit }
+    : cachedPart([fillCache(statement, cache)], cache.getAll);
+};
+
+/** Skip building a part when its feature or branch is off. */
+export const whenPart = <Value, Fallback>(
+  condition: boolean,
+  build: () => PagePart<Value>,
+  fallback: Fallback,
+): PagePart<Value | Fallback> => (condition ? build() : knownPart(fallback));
 
 type PageValues<Parts extends Record<string, PagePart<unknown>>> = {
   [Name in keyof Parts]: Awaited<ReturnType<Parts[Name]["rows"]>>;
@@ -115,20 +172,53 @@ export const combinePageParts = <
   };
 };
 
+const completePage = async <Value>(
+  part: PagePart<Value>,
+  fill: () => Promise<void>,
+): Promise<Awaited<Value>> => {
+  await Promise.all([fill(), part.alongside]);
+  return await part.rows();
+};
+
+const fillWithPrimaryPolicy = (reads: readonly FillableRead[]) =>
+  reads.some((read) => read.needsPrimary?.())
+    ? runWithPrimaryReads(() => fillTogether(reads))
+    : fillTogether(reads);
+
+/** Run primary and secondary parts in one batch, then check the primary row
+ * before reading secondary results. Secondary rows never run on a miss. */
+export const readWhenPresent = async <
+  Primary,
+  Parts extends Record<string, PagePart<unknown>>,
+>(
+  primary: PagePart<Primary | null>,
+  parts: Parts,
+  accept?: (value: Primary) => boolean,
+): Promise<({ readonly primary: Primary } & PageValues<Parts>) | null> => {
+  const secondaries = combinePageParts(parts, identity<PageValues<Parts>>);
+  const pending = mapNotNullish((part: PagePart<unknown>) => part.alongside)([
+    primary,
+    secondaries,
+  ]);
+  await Promise.all([
+    fillWithPrimaryPolicy([...primary.reads, ...secondaries.reads]),
+    ...(pending.length ? [Promise.all(pending)] : []),
+  ]);
+  const found = await primary.rows();
+  if (found === null || (accept !== undefined && !accept(found))) return null;
+  return {
+    ...(await secondaries.rows()),
+    primary: found,
+  };
+};
+
 /** Run a part on its own or with extra cache reads. */
-export const readPart = async <Value>(
+export const readPart = <Value>(
   part: PagePart<Value>,
   prime: readonly FillableRead[] = [],
 ): Promise<Awaited<Value>> => {
   const batch = prime.length ? [...prime, ...part.reads] : part.reads;
-  const fill = () => fillTogether(batch);
-  await Promise.all([
-    batch.some((read) => read.needsPrimary?.())
-      ? runWithPrimaryReads(fill)
-      : fill(),
-    part.alongside,
-  ]);
-  return await part.rows();
+  return completePage(part, () => fillWithPrimaryPolicy(batch));
 };
 
 /** One batch per set of known inputs. Keep each result under its name. */
@@ -138,15 +228,44 @@ export const readPage = <Parts extends Record<string, PagePart<unknown>>>(
 ): Promise<PageValues<Parts>> =>
   readPart(combinePageParts(parts, identity<PageValues<Parts>>), prime);
 
+/** Read the page's parts and run one write in the same primary batch. */
+export const readPageWithStatement = <
+  Parts extends Record<string, PagePart<unknown>>,
+>(
+  parts: Parts,
+  statement: SqlStatement,
+): Promise<PageValues<Parts>> => {
+  const combined = combinePageParts(parts, identity<PageValues<Parts>>);
+  const fill = async () => {
+    if (!combined.reads.length) {
+      await execute(statement);
+      return;
+    }
+    const results = await executeBatchWithResults([
+      ...combined.reads.map((read) => read.statement),
+      statement,
+    ]);
+    primeReads(combined.reads, results);
+  };
+  return completePage(combined, fill);
+};
+
+const primeReads = (
+  reads: readonly FillableRead[],
+  results: readonly ResultSet[],
+): void => {
+  for (const [index, read] of reads.entries()) {
+    read.prime(
+      requireValue(results[index], `Batched read ${index} went unanswered`),
+    );
+  }
+};
+
 /** Answer every read in one round trip, then prime each one's cache. */
 const fillTogether = async (reads: readonly FillableRead[]): Promise<void> => {
   const [first] = reads;
   if (!first) return;
   if (reads.length === 1) return first.run();
   const results = await queryBatch(reads.map(({ statement }) => statement));
-  for (const [index, read] of reads.entries()) {
-    read.prime(
-      requireValue(results[index], `Batched read ${index} went unanswered`),
-    );
-  }
+  primeReads(reads, results);
 };

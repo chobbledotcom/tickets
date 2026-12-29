@@ -9,7 +9,7 @@ import {
   modifierCoversListing,
   modifierDelta,
   validateCalcValue,
-} from "#shared/price-modifier.ts";
+} from "#features/modifiers/price.ts";
 
 describe("modifier schemas", () => {
   it("lists every calculation kind", () => {

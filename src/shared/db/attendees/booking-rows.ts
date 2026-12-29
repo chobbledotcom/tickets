@@ -1,12 +1,12 @@
 // effects: pure
 /** The booking rows of an attendee: on one listing, and in one slot. */
 
-import type { StoredBooking } from "#db/attendees/booking-review.ts";
-import type { BookingSlotColumns } from "#db/attendees/booking-slot.ts";
 import { type Condition, equal } from "#db/select/expression.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { deleteFrom, type Write } from "#db/write.ts";
+import type { StoredBooking } from "./booking-review.ts";
+import type { BookingSlotColumns } from "./booking-slot.ts";
 
 /** A test of one booking row. */
 type BookingTest = (row: Node<"listing_attendees">) => Condition[];

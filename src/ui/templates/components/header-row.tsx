@@ -4,7 +4,7 @@
  */
 
 import { t } from "#i18n";
-import { colClass } from "#templates/components/table-columns.ts";
+import { colClass } from "./table-columns.ts";
 
 /** A right-aligned quantity/count column header (`col-quantity`), labelled by a
  *  message key. Shared by the admin collection tables (attributes, questions,

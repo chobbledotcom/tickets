@@ -66,6 +66,24 @@ describe("saved form data", () => {
     });
   });
 
+  it("stripSensitiveSavedFields leaves absent or clean saved forms unchanged", async () => {
+    const fields = [
+      field({ label: "Name", name: "name" }),
+      field({ label: "Passphrase", name: "passphrase", type: "password" }),
+    ];
+    stripSensitiveSavedFields(fields);
+
+    await withRequestContext(async () => {
+      stripSensitiveSavedFields(fields);
+      expect(getSavedFormData()).toBeNull();
+
+      const clean = new FormParams("name=Alice");
+      setSavedFormData(clean);
+      stripSensitiveSavedFields(fields);
+      expect(getSavedFormData()).toBe(clean);
+    });
+  });
+
   it("restores textarea, select, and checkbox-group values", async () => {
     await withRequestContext(async () => {
       setSavedFormData(

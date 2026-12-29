@@ -8,15 +8,12 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { listingGroupPart } from "#db/attendees/capacity/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { listingQuestions } from "#db/questions/queries.ts";
 import {
   dateOptionsFor,
   filterByDate,
-  filteredAttendeesHandler,
-  loadListingQuestionData,
   rosterListSetup,
-} from "#routes/admin/listings-view.ts";
-import { createQuestionWithAnswers } from "#test/shared/db/questions/helpers.ts";
+  rosterSelection,
+} from "#features/listings/view.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createDailyTestAttendee } from "#test-utils/db-helpers/attendees.ts";
@@ -26,8 +23,6 @@ import {
   updateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
-import { mockRequest } from "#test-utils/request.ts";
-import { getTestAuthSession, withTestSession } from "#test-utils/session.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
@@ -140,39 +135,18 @@ describeWithEnv("listing detail attendee filtering", { db: true }, () => {
     expect(dateOptionsFor(listing, attendees)).toEqual([]);
   });
 
-  it("narrows the handler's attendees to the chosen date", async () => {
-    const { attendees, listing } = await bookedOnTwoDates("Daily");
-    const session = await getTestAuthSession();
-
-    const handler = filteredAttendeesHandler(
-      mockRequest(`/admin/listings/${listing.id}?date=2026-08-01&filter=in`),
-      (ctx) => {
-        expect(ctx.dateFilter).toBe("2026-08-01");
-        expect(ctx.checkin).toBe("in");
-        expect(ctx.filteredByDate.map((a) => a.id)).toEqual([attendees[1]?.id]);
-        return new Response("ok");
-      },
+  it("honours the check-in filter and accepts dates only for daily listings", async () => {
+    const { listing } = await bookedOnTwoDates("Daily");
+    const query = new URLSearchParams("date=2026-08-01&filter=in");
+    const daily = rosterSelection(listing, query);
+    expect(daily.state.date).toBe("2026-08-01");
+    expect(daily.state.checkin).toBe("in");
+    const standard = rosterSelection(
+      { ...listing, listingType: "standard" },
+      query,
     );
-    await handler(listing, attendees, session);
-  });
-
-  it("ignores a date on a standard listing rather than emptying the list", async () => {
-    const { attendees } = await bookedOnTwoDates("Standard");
-    const listing = await createTestListing({
-      name: "Standard detail listing",
-    });
-    const session = await getTestAuthSession();
-
-    const handler = filteredAttendeesHandler(
-      mockRequest(`/admin/listings/${listing.id}?date=2026-08-01`),
-      (ctx) => {
-        expect(ctx.dateFilter).toBeNull();
-        expect(ctx.checkin).toBe("all");
-        expect(ctx.filteredByDate).toEqual(attendees);
-        return new Response("ok");
-      },
-    );
-    await handler(listing, attendees, session);
+    expect(standard.state.date).toBeNull();
+    expect(standard.state.checkin).toBe("in");
   });
 
   it("describes the roster's controls from the listing", () => {
@@ -193,26 +167,5 @@ describeWithEnv("listing detail attendee filtering", { db: true }, () => {
     expect(
       rosterListSetup({ id: 5, listingType: "standard" }, []).withDates,
     ).toBe(false);
-  });
-});
-
-describeWithEnv("listing detail question answers", { db: true }, () => {
-  it("returns the listing's questions", async () => {
-    const listing = await createTestListing({ name: "Asked listing" });
-    const question = await createQuestionWithAnswers("Which size?", ["Large"]);
-    await listingQuestions.setIds(listing.id, [question.id]);
-
-    const data = await withTestSession(() =>
-      loadListingQuestionData(listing.id, []),
-    );
-    expect(data?.questions.map((q) => q.id)).toEqual([question.id]);
-  });
-
-  it("returns nothing for a listing with no questions", async () => {
-    const listing = await createTestListing({ name: "Unasked listing" });
-
-    expect(
-      await withTestSession(() => loadListingQuestionData(listing.id, [])),
-    ).toBe(undefined);
   });
 });

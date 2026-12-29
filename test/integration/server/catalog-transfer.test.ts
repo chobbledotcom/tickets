@@ -10,12 +10,12 @@ import { getGroupDayPrices } from "#db/listing-prices.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { t } from "#i18n";
 import {
   exportGroup,
   exportListing,
-} from "#routes/admin/catalog-transfer/export.ts";
-import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
+} from "#features/catalog-transfer/export.ts";
+import { importCatalog } from "#features/catalog-transfer/import.ts";
+import { t } from "#i18n";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   requireEntityImport,
@@ -305,6 +305,14 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
           quantity: 1,
         },
       ]);
+    });
+
+    it("exports an empty group with no members", async () => {
+      const group = await createTestGroup({ name: "Empty Export Group" });
+
+      const blob = unwrapExport(await exportGroup(group.id));
+
+      expect(blob.members).toEqual([]);
     });
   });
 

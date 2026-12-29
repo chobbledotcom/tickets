@@ -9,9 +9,6 @@
  * figure inside another statement hides no table of that statement.
  */
 
-import { ATTENDEE, MODIFIER, REVENUE, WORLD } from "#accounting/accounts.ts";
-import { KIND } from "#accounting/kinds.ts";
-import { MANUAL_ATTENDEE_CHARGE } from "#accounting/manual-entries.ts";
 import {
   among,
   amongConstants,
@@ -25,6 +22,7 @@ import {
   type Operand,
   or,
   orZero,
+  type ValuesStatement,
   valued,
   when,
 } from "#db/select/expression.ts";
@@ -33,6 +31,9 @@ import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import { ATTENDEE, MODIFIER, REVENUE, WORLD } from "./accounts.ts";
+import { KIND } from "./kinds.ts";
+import { MANUAL_ATTENDEE_CHARGE } from "./manual-entries.ts";
 
 /** One row of the ledger, as a test or a figure reads it. */
 export type Leg = Node<"transfers">;
@@ -278,6 +279,12 @@ export const accountsAmong =
   (type: Operand<string>, ids: readonly string[]): Accounts =>
   (role) =>
     sideAmong(role, type, ids);
+
+/** The accounts of `type` with an id from the subquery. */
+export const accountsInQuery =
+  (type: Operand<string>, ids: ValuesStatement<string>): Accounts =>
+  (role) =>
+    onSideWhere(role, type, (column) => inQuery(column, ids));
 
 /** Every account of `type`. */
 export const everyAccountOf =

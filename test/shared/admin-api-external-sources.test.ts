@@ -8,8 +8,9 @@ import {
   CreateExternalLinkBodySchema,
   externalLinkReference,
   UpdateExternalLinkBodySchema,
-} from "#shared/admin-api-external-sources.ts";
+} from "#features/external-sources/api-schema.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { paramFault } from "#shared/param-faults.ts";
 
 describe("CreateExternalLinkBodySchema and UpdateExternalLinkBodySchema", () => {
   const validLink = {
@@ -140,7 +141,10 @@ describe("externalLinkReference", () => {
       ],
     ];
     for (const [body, error] of cases) {
-      expect(externalLinkReference(body)).toEqual({ error, ok: false });
+      expect(externalLinkReference(body)).toEqual({
+        error: paramFault("link", "", error),
+        ok: false,
+      });
     }
   });
 });

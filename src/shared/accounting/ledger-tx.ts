@@ -9,20 +9,20 @@
  * `correct.X` pairs with `read.X`: the read is the figure the correction steers.
  */
 
+import { type TxScope, withTransaction } from "#db/client.ts";
+import type { AccountRef } from "#shared/ledger/types.ts";
 import {
   attendeeAccount,
   modifierAccount,
   revenueAccount,
-} from "#accounting/accounts.ts";
-import { postWriteoffAdjustmentTx } from "#accounting/adjustments.ts";
+} from "./accounts.ts";
+import { postWriteoffAdjustmentTx } from "./adjustments.ts";
 import {
   attendeeOwedTx,
   listingIncomeTx,
   modifierRevenueTx,
-} from "#accounting/queries.ts";
-import { postTransfersTx } from "#accounting/store.ts";
-import { type TxScope, withTransaction } from "#db/client.ts";
-import type { AccountRef } from "#shared/ledger/types.ts";
+} from "./queries.ts";
+import { postTransfersTx } from "./store.ts";
 
 /**
  * The read and the post go through the same `tx`, so a re-submit of the same

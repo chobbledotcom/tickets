@@ -5,7 +5,6 @@ import {
   mapBooking,
   mapRefund,
 } from "#accounting/mappers.ts";
-import { transfersByEventGroup } from "#accounting/queries.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { loadExistingLines } from "#db/attendees/atomic-update.ts";
 import { withTransaction } from "#db/client.ts";
@@ -17,6 +16,7 @@ import { listPriceOrder } from "#shared/checkout-pricing.ts";
 import { account } from "#shared/ledger/account.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { transfersByEventGroup } from "#test-utils/ledger.ts";
 
 /** An attendee whose first order is posted and stamped, with the leg builder
  *  for a second order. `firstAmountPaid` shapes the first order: 0 leaves it

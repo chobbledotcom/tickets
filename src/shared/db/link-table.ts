@@ -10,13 +10,17 @@
 
 import { execute, executeBatch, type TxScope } from "#db/client.ts";
 import {
-  type FillableRead,
+  fillRows,
   type PagePart,
-  pageRows,
   projectPageRows,
+  projectPart,
 } from "#db/fill-together.ts";
 import { queryAllOn } from "#db/on-tx.ts";
-import { wholeCondition } from "#db/select/expression.ts";
+import {
+  type IdFilter,
+  idFilterSql,
+  wholeCondition,
+} from "#db/select/expression.ts";
 import type { TableHandle, TableName } from "#db/select/tables.ts";
 import {
   type RowsStatement,
@@ -30,10 +34,11 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { type ColumnName, columnSql, deleteFrom } from "#db/write.ts";
-import { groupToMap, requiredMapValue } from "#fp";
+import { groupToMap, requiredMapValue, unique } from "#fp";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
 import { groupToMapForKeys, mapMapValues } from "#shared/fp-records.ts";
 import { requestBatchCache } from "#shared/request-cache.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** A link write run on a caller's open write transaction. */
 type TxIdsWrite = (
@@ -43,6 +48,14 @@ type TxIdsWrite = (
 ) => Promise<void>;
 
 export type LinkTableSide = LinkReader & {
+  /** Remember link answers already read by another batched query. */
+  primeLinks: (idsByKey: ReadonlyMap<number, readonly number[]>) => void;
+  /** Remember subquery link answers for every known key, seeding empty lists,
+   * and return the padded map. */
+  primeForKeys: (
+    keys: readonly number[],
+    found: ReadonlyMap<number, readonly number[]>,
+  ) => Map<number, number[]>;
   /** The statement that copies all links from one key to another. A duplicate
    * runs it with its own writes, so the new record keeps its links
    * atomically. */
@@ -50,6 +63,7 @@ export type LinkTableSide = LinkReader & {
   /** The linked ids for a key, ascending. An optional transaction reads
    * through it, including the transaction's own earlier writes. */
   getIds: (keyId: number, tx?: TxScope) => Promise<number[]>;
+  idsByKeyPart: (ids: IdFilter) => PagePart<Map<number, number[]>>;
   idsPart: (keyId: number) => PagePart<number[]>;
   /** Remove every row for this key (used before deleting the record). */
   removeAll: (keyId: number) => Promise<void>;
@@ -96,8 +110,9 @@ const alsoPinned = (condition: SqlStatement, pinned: Pinned): SqlStatement =>
 /** A link read keeps its own invalidation and primary policy in a shared batch. */
 const linkReader = <Entry>(
   table: string,
-  statement: (ids: readonly number[]) => RowsStatement<LinkRow>,
+  statement: (ids: IdFilter) => RowsStatement<LinkRow>,
   group: (ids: readonly number[], rows: LinkRow[]) => Map<number, Entry>,
+  groupFromRows: (rows: LinkRow[]) => Map<number, Entry>,
   shared?: LinkReader<Entry>,
 ): LinkReader<Entry> => {
   const fetch = async (ids: readonly number[], tx?: TxScope) => {
@@ -108,24 +123,46 @@ const linkReader = <Entry>(
   const ownReader = (): LinkReader<Entry> => {
     const cache = requestBatchCache(fetch);
     registerTableInvalidation([table], cache.invalidate);
+    const byKeysPart = (ids: IdFilter): PagePart<Map<number, Entry>> => {
+      if ("sql" in ids) {
+        return projectPageRows(
+          statement(ids),
+          groupFromRows,
+          cache.needsPrimary,
+        );
+      }
+      const plan = cache.planBatch(ids);
+      if (plan.cached) {
+        return { reads: [], rows: plan.result };
+      }
+      const { missing, prime, result } = plan;
+      return {
+        reads: [
+          fillRows(
+            statement(missing),
+            (rows) => prime(group(missing, rows)),
+            cache.needsPrimary,
+          ),
+        ],
+        rows: result,
+      };
+    };
     return {
+      byKeysPart,
       getIdsByKeys: cache.getMany,
       needsPrimary: cache.needsPrimary,
-      withLinks: (ids, load) =>
-        cache.fillWith(ids, async (missing) => {
-          const rows = pageRows(missing.length > 0 ? statement(missing) : null);
-          const result = await load(rows.reads);
-          return { entries: group(missing, rows.rows()), result };
-        }),
+      prime: cache.prime,
     };
   };
 
   // A transaction bypasses the shared cache and reads only the requested side.
   const reader = shared ?? ownReader();
+  const prime = reader.prime;
   return {
+    byKeysPart: reader.byKeysPart,
     getIdsByKeys: (ids, tx) => (tx ? fetch(ids, tx) : reader.getIdsByKeys(ids)),
     needsPrimary: reader.needsPrimary,
-    withLinks: reader.withLinks,
+    ...(prime ? { prime } : {}),
   };
 };
 
@@ -155,14 +192,17 @@ const byKeysStatement = (
   table: string,
   keyColumn: string,
   valueColumn: string,
-  keyIds: readonly number[],
+  keyIds: IdFilter,
   pinned: Pinned,
 ): RowsStatement<LinkRow> =>
   linkRowsStatement(
     table,
     keyColumn,
     valueColumn,
-    alsoPinned(sql`${columnSql(keyColumn)} IN (${sqlList(keyIds)})`, pinned),
+    alsoPinned(
+      sql`${columnSql(keyColumn)} IN (${idFilterSql(keyIds)})`,
+      pinned,
+    ),
   );
 
 const groupLinkDirection = (
@@ -193,12 +233,10 @@ type ReadIdsByKeys<Entry> = (
 ) => Promise<Map<number, Entry>>;
 
 type LinkReader<Entry = number[]> = {
+  byKeysPart: (ids: IdFilter) => PagePart<Map<number, Entry>>;
   needsPrimary: () => boolean;
   getIdsByKeys: ReadIdsByKeys<Entry>;
-  withLinks: <Result>(
-    ids: readonly number[],
-    load: (reads: FillableRead[]) => Promise<Result>,
-  ) => Promise<Result>;
+  prime?: (entries: ReadonlyMap<number, Entry>) => void;
 };
 
 /** A build over a link table, its key column, and its value column. */
@@ -231,9 +269,17 @@ export const linkTableSide: OverLinkTable<
   const pinned = pinnedOf(options.pinned ?? {});
   const pinnedWords = pinned.map(([, word]) => word);
   const columns = sqlCommas([...pinned.map(([column]) => column), key, value]);
-  const byKeys = (ids: readonly number[]) =>
+  const byKeys = (ids: IdFilter) =>
     byKeysStatement(table, keyColumn, valueColumn, ids, pinned);
-  const reader = linkReader(table, byKeys, rowsToIdsByKeys, options.reader);
+  const groupSideFromRows = (rows: LinkRow[]) =>
+    groupLinkDirection("key_id", "value_id")(rows);
+  const reader = linkReader(
+    table,
+    byKeys,
+    rowsToIdsByKeys,
+    groupSideFromRows,
+    options.reader,
+  );
 
   const clearStatement = (ids: readonly number[]): SqlStatement =>
     deleteFrom(handle).where(() =>
@@ -256,6 +302,7 @@ export const linkTableSide: OverLinkTable<
     ];
   };
 
+  const primer = reader.prime;
   const linkSide: LinkTableSide = {
     ...reader,
     copyLinksStatement: (sourceKeyId, newKeyId) =>
@@ -267,12 +314,24 @@ export const linkTableSide: OverLinkTable<
             ])} FROM ${linkTable} WHERE ${alsoPinned(sql`${key} = ${sourceKeyId}`, pinned)}`,
     getIds: async (keyId, tx?) =>
       requiredMapValue(await linkSide.getIdsByKeys([keyId], tx), keyId),
+    idsByKeyPart: reader.byKeysPart,
     idsPart: (keyId) =>
-      projectPageRows(
-        byKeys([keyId]),
-        (rows) => rows.map((row) => row.value_id),
-        reader.needsPrimary,
+      projectPart(reader.byKeysPart([keyId]), (map) =>
+        requiredMapValue(map, keyId),
       ),
+    primeForKeys: (keys, found) => {
+      const padded = new Map<number, number[]>(
+        keys.map((id) => [id, [...(found.get(id) ?? [])]]),
+      );
+      linkSide.primeLinks(padded);
+      return padded;
+    },
+    primeLinks: (idsByKey) => {
+      requireValue(
+        primer,
+        "This link table side cannot be primed",
+      )(new Map([...idsByKey].map(([id, ids]) => [id, [...ids]] as const)));
+    },
     removeAll: async (keyId) => {
       await execute(clearStatement([keyId]));
     },
@@ -291,6 +350,8 @@ export const linkTableSide: OverLinkTable<
  * record to itself. */
 type BothDirections = { pointsAt: number[]; pointedAtBy: number[] };
 
+const EMPTY_BOTH: BothDirections = { pointedAtBy: [], pointsAt: [] };
+
 /** The two directions through a link table that joins a kind of record to
  * itself. */
 export type SelfLinkTableSides = {
@@ -298,7 +359,14 @@ export type SelfLinkTableSides = {
   pointsAt: LinkTableSide;
   /** Keyed by the `valueColumn` record: the `keyColumn` ids pointing at it. */
   pointedAtBy: LinkTableSide;
+  bothPart: (ids: IdFilter) => PagePart<Map<number, BothDirections>>;
   readBoth: ReadIdsByKeys<BothDirections>;
+  primeBoth: (entries: ReadonlyMap<number, BothDirections>) => void;
+  /** Remember subquery both-direction answers for every known key. */
+  primeBothForKeys: (
+    keys: readonly number[],
+    found: ReadonlyMap<number, BothDirections>,
+  ) => void;
 };
 
 /**
@@ -315,8 +383,8 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
   valueColumn,
 ) => {
   const table = handle.name;
-  const bothDirections = (ids: readonly number[]) => {
-    const boundIds = sqlList(ids);
+  const bothDirections = (ids: IdFilter) => {
+    const boundIds = idFilterSql(ids);
     const condition = sql`${columnSql(keyColumn)} IN (${boundIds}) OR ${columnSql(valueColumn)} IN (${boundIds})`;
     return linkRowsStatement(table, keyColumn, valueColumn, condition);
   };
@@ -335,25 +403,48 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
     );
   };
 
-  const links = linkReader(table, bothDirections, groupLinks);
+  const groupBothFromRows = (rows: LinkRow[]) =>
+    groupLinks(unique(rows.flatMap((row) => [row.key_id, row.value_id])), rows);
+
+  const links = linkReader(
+    table,
+    bothDirections,
+    groupLinks,
+    groupBothFromRows,
+  );
 
   const directionReader = (direction: keyof BothDirections): LinkReader => ({
+    byKeysPart: (ids) =>
+      projectPart(links.byKeysPart(ids), (both) =>
+        mapMapValues(both, (entry) => entry[direction]),
+      ),
     getIdsByKeys: async (keyIds) =>
       mapMapValues(
         await links.getIdsByKeys(keyIds),
         (entry) => entry[direction],
       ),
     needsPrimary: links.needsPrimary,
-    withLinks: links.withLinks,
   });
 
-  return {
+  const sides: SelfLinkTableSides = {
+    bothPart: links.byKeysPart,
     pointedAtBy: linkTableSide(handle, valueColumn, keyColumn, {
       reader: directionReader("pointedAtBy"),
     }),
     pointsAt: linkTableSide(handle, keyColumn, valueColumn, {
       reader: directionReader("pointsAt"),
     }),
+    primeBoth: (entries) => {
+      requireValue(
+        links.prime,
+        "This self link table cannot be primed",
+      )(entries);
+    },
+    primeBothForKeys: (keys, found) =>
+      sides.primeBoth(
+        new Map(keys.map((id) => [id, found.get(id) ?? EMPTY_BOTH])),
+      ),
     readBoth: links.getIdsByKeys,
   };
+  return sides;
 };

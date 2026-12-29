@@ -1,0 +1,177 @@
+/**
+ * `news_posts` table operations — operator-written news posts.
+ *
+ * Cold-start efficiency is deliberate here, mirroring site-pages. The public
+ * nav needs only to know whether any post exists: one indexed `LIMIT 1` read
+ * with no decryption. The /news list and RSS feed read a narrow projection and
+ * never the large `content`/`meta_*` blobs. The full row is decrypted one at a
+ * time, only for a single `/news/:slug` (or admin edit) view. Images attach
+ * through the shared `image_uses` table with item_type 'news'.
+ */
+
+import { hmacHash } from "#crypto/hashing.ts";
+import { unclaimedInTable } from "#db/blind-index-writes.ts";
+import {
+  executeBatch,
+  resultRows,
+  type TxScope,
+  useTransaction,
+} from "#db/client.ts";
+import { existenceProbe } from "#db/existence.ts";
+import { pageRows, projectPageRows } from "#db/fill-together.ts";
+import {
+  itemImageValues,
+  openItemImages,
+  type SealedItemImages,
+} from "#db/images.ts";
+import { clearItemLinkStatements } from "#db/item-link-cleanup.ts";
+import { columnsNamed } from "#db/picked-columns.ts";
+import { readRows } from "#db/read.ts";
+import { desc } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
+import { freshSlugIndexWrites, rowBySlugIndex } from "#db/slug-registry.ts";
+import type { SluggedContentInput } from "#db/slugged-content-input.ts";
+import { sql } from "#db/sql.ts";
+import { deleteFrom } from "#db/write.ts";
+import { mapParallel } from "#fp";
+import { nowIso } from "#shared/now.ts";
+import { requireSuccess } from "#shared/result.ts";
+import { slugify, uniqueSlugFromBase } from "#shared/slug.ts";
+import { isInstant } from "#shared/validation/timestamp.ts";
+import type { NewsPost, NewsPostCard, NewsPostSummary } from "#types";
+
+/** What the admin form provides: every editable column. The permalink is
+ * derived on create, never entered, so `slug` and `created` are out. */
+export type NewsPostWriteInput = Required<
+  Omit<SluggedContentInput, "slug"> & { snippet: string }
+>;
+
+/** The posts newest first. */
+const newestFirst = from(tables.news_posts)
+  .as("news_post")
+  .orderBy((post) => [desc(post.created), desc(post.id)]);
+
+/** The summary columns of a post. */
+const summaryColumns = columnsNamed([
+  "created",
+  "id",
+  "name",
+  "slug",
+  "snippet",
+]);
+
+const unclaimedNewsSlugCondition = unclaimedInTable("slug_index", "news_posts");
+
+/** The permalink base for a post: its created date (yyyy-MM-dd) and name,
+ * sluggified — for example, `2026-07-06-big-launch`. Two same-day posts with
+ * the same name get a `-2`, `-3`, … suffix from {@link uniqueSlugFromBase}. */
+export const newsSlugBase = (created: string, name: string): string =>
+  slugify(`${created.slice(0, 10)}-${name}`);
+
+// Outside the news pages, the menu needs only one id.
+/** The existence probe as a page part the nav can batch. Cleared on every
+ *  news_posts write. */
+export const hasNewsPostsPart = existenceProbe(
+  "news_posts",
+  sql`SELECT id FROM news_posts LIMIT 1`,
+);
+
+/** Load the summary projection for every post, newest first: id, created,
+ * slug, name, snippet — no image reads or decrypts. Feeds the RSS feed and the
+ * admin list, which render no images. */
+export const getNewsPostSummaries = (): Promise<NewsPostSummary[]> =>
+  readRows(newestFirst.select(summaryColumns));
+
+export const newsPostSlugsPart = () => pageRows(newestFirst.pick("slug"));
+
+/** Open the sealed image values of one card. */
+const openCard = async ({
+  imageAltText,
+  imageThumbUrl,
+  imageUrl,
+  ...summary
+}: NewsPostSummary & SealedItemImages): Promise<NewsPostCard> => ({
+  ...summary,
+  ...(await openItemImages(
+    { imageAltText, imageThumbUrl, imageUrl },
+    `news post ${summary.id}`,
+  )),
+});
+
+/** The news index reads each summary and its first picture with the menu. */
+export const newsPostCards = () =>
+  projectPageRows(
+    newestFirst.select((post) => ({
+      ...summaryColumns(post),
+      ...itemImageValues("news", post.id),
+    })),
+    mapParallel(openCard),
+  );
+
+/** The link picker orders posts by id, not by publication date. */
+export const newsLinkRows = from(tables.news_posts)
+  .orderBy((post) => [desc(post.id)])
+  .pick("id", "name");
+
+/** One full post (fully decrypted) by blind-index slug lookup — the public
+ * `/news/:slug` read. Null when absent. */
+export const getNewsPostBySlugIndex = rowBySlugIndex(tables.news_posts);
+
+/** Create a post, stamping `created` now (the admin flow) or at a pinned time
+ * (tests or restore). Derives its immutable `/news` permalink from that date
+ * and the name, unique within news_posts. */
+export const createNewsPost = async (
+  input: NewsPostWriteInput & { created?: string },
+  transaction?: TxScope,
+): Promise<NewsPost> => {
+  const created = input.created ?? nowIso();
+  // The permalink is built from this date and can never be rebuilt. A caller
+  // that pins a made-up date gets an error instead of a broken /news link.
+  if (!isInstant(created)) {
+    throw new Error(`News post created is not a real timestamp: "${created}"`);
+  }
+  return useTransaction(transaction, async (tx) => {
+    const { slug } = await uniqueSlugFromBase({
+      base: newsSlugBase(created, input.name),
+      computeIndex: hmacHash,
+      isTaken: async (slug) => {
+        const condition = unclaimedNewsSlugCondition(await hmacHash(slug));
+        return (
+          resultRows(await tx.execute(sql`SELECT 1 WHERE NOT (${condition})`))
+            .length > 0
+        );
+      },
+    });
+    const written = await newsPostWrites.create(
+      { ...input, slug },
+      async () => ({ created }),
+      tx,
+    );
+    // The slug search above runs in the same transaction, so the slug is free.
+    return requireSuccess(written, `News post slug "${slug}"`);
+  });
+};
+
+/** Update a post's editable fields — every field, every time (the edit form
+ * posts them all), including the (now editable) slug. `created` never changes.
+ * The blind index is computed here and its uniqueness condition is part of the
+ * UPDATE statement, so a concurrent rename returns `slugTaken`. */
+const newsPostWrites = freshSlugIndexWrites(
+  tables.news_posts,
+  unclaimedNewsSlugCondition,
+  (input: NewsPostWriteInput & { slug: string }) => ({
+    snippet: input.snippet,
+  }),
+);
+
+export const updateNewsPost = newsPostWrites.update;
+
+/** Delete a post and its image and review links in one batch. Only the links
+ * are pruned while linked records stay, matching listing and group
+ * deletion. */
+export const deleteNewsPostWithImages = (id: number): Promise<void> =>
+  executeBatch([
+    ...clearItemLinkStatements("news", id),
+    deleteFrom(tables.news_posts).where({ id }),
+  ]);

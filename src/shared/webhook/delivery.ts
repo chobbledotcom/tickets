@@ -28,28 +28,28 @@ import { withErrorHandler } from "#shared/result.ts";
 import { assignAndNotifyBuiltSites } from "#shared/site-assignment.ts";
 import { isSafeServerFetchUrl } from "#shared/url-safety.ts";
 import {
+  applyRenewalsForEntries,
+  buildWebhookPayload,
+  type RegistrationEntry,
+  type WebhookPayload,
+} from "#shared/webhook.ts";
+import {
   type ChosenSides,
   settleFlagOwningSend,
   sideClaimed,
   sideSelected,
-} from "#shared/webhook/flag-settlement.ts";
+} from "./flag-settlement.ts";
 import {
   recordRegistrationDeliveryFailure,
   reportRegistrationDeliveryError,
-} from "#shared/webhook/report.ts";
+} from "./report.ts";
 import {
   emailOutcome,
   type NotificationSide,
   notificationSide,
   type SideRun,
   webhookOutcome,
-} from "#shared/webhook/sides.ts";
-import {
-  applyRenewalsForEntries,
-  buildWebhookPayload,
-  type RegistrationEntry,
-  type WebhookPayload,
-} from "#shared/webhook.ts";
+} from "./sides.ts";
 
 type WebhookDelivery = { delivered: boolean };
 

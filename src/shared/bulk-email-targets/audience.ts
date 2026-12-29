@@ -2,11 +2,11 @@
  * its two siblings. The catch-all target, so its parsers always produce one. */
 
 import {
-  countAllAttendees,
-  countAttendeesForListings,
+  audienceCountPart,
   getAllAttendeePiiBlobs,
   getAttendeePiiBlobsForListings,
 } from "#db/attendees/pii.ts";
+import { projectPart } from "#db/fill-together.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { filter, map } from "#fp";
 import type { ListingWithCount } from "#types";
@@ -58,6 +58,14 @@ export const audienceSpec: TargetSpec<AudienceTarget> = {
     selected: target.audience,
   }),
   composeCopy: BULK_COMPOSE_COPY,
+  composeSummaryPart: async ({ audience }, _privateKey, now) => {
+    const ids =
+      audience === "all" ? audience : await audienceListingIds(audience, now);
+    return projectPart(audienceCountPart(ids), (attendeeCount) => ({
+      attendeeCount,
+      targetLabel: audienceById(audience).label,
+    }));
+  },
   describe: (target) => {
     const audience = audienceById(target.audience);
     return {
@@ -67,18 +75,6 @@ export const audienceSpec: TargetSpec<AudienceTarget> = {
   },
   fromForm: (form) => audienceTargetFrom(form.getString("audience")),
   fromQuery: (params) => audienceTargetFrom(params.get("audience")),
-  loadComposeSummary: async (target, _privateKey, now) => {
-    const attendeeCount =
-      target.audience === "all"
-        ? await countAllAttendees()
-        : await countAttendeesForListings(
-            await audienceListingIds(target.audience, now),
-          );
-    return {
-      attendeeCount,
-      targetLabel: audienceById(target.audience).label,
-    };
-  },
   loadPiiBlobs: async (target, now) =>
     target.audience === "all"
       ? getAllAttendeePiiBlobs()

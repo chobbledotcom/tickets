@@ -2,7 +2,7 @@
  * Static routes - health check and assets (always available)
  */
 
-import { handleHealthCheck } from "#routes/api/health.ts";
+import { handleHealthCheck } from "#features/api/health.ts";
 import {
   handleAdminJs,
   handleContactJs,
@@ -18,11 +18,11 @@ import {
   handleScannerSwJs,
   handleStockScannerJs,
   handleStyleCss,
-} from "#routes/assets.ts";
-import { handleLocalGuideVideo } from "#routes/local-guide-videos.ts";
-import { handleRobotsTxt } from "#routes/robots-txt.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
-import { handleSitemapXml } from "#routes/sitemap.ts";
+} from "#features/assets.ts";
+import { handleLocalGuideVideo } from "#features/guide/local-videos.ts";
+import { handleRobotsTxt } from "#features/robots-txt.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
+import { handleSitemapXml } from "#features/sitemap.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 
 /** Static routes definition */

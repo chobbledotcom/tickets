@@ -108,12 +108,11 @@ export const generateSecureToken = (byteLength = 32): string => {
   return toBase64Url(bytes);
 };
 
-/**
- * Convert bytes to uppercase hex string
- */
-const toUpperHex = (bytes: Uint8Array): string => bytes.toHex().toUpperCase();
+/** Crockford Base32 omits I, L, O and U. Each character uses 5 random bits. */
+const TICKET_TOKEN_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-/**
- * Generate a 5-byte uppercase hex ticket token for public ticket URLs
- */
-export const generateTicketToken = (): string => toUpperHex(getRandomBytes(5));
+/** Generate a 12-character Crockford Base32 ticket token for public ticket URLs. */
+export const generateTicketToken = (): string =>
+  Array.from(getRandomBytes(12), (byte) =>
+    TICKET_TOKEN_ALPHABET.charAt(byte & 31),
+  ).join("");

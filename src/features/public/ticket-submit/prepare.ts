@@ -11,7 +11,6 @@ import { childChoicesFromForm } from "#booking/child-choices.ts";
 import { buildOrderLines } from "#booking/order-lines.ts";
 import { isMemberNodeOf, shownListingIds } from "#booking/tree.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
-import { answerModifierQuantities } from "#db/modifier-resolve.ts";
 import {
   type AnswerLine,
   asksEachLine,
@@ -23,19 +22,21 @@ import {
   parseLineTextAnswers,
 } from "#db/questions/line-answers.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
-import { requiredMapValue, sum } from "#fp";
-import { resolveDayCount } from "#routes/public/booking-dates.ts";
+import { answerModifierQuantities } from "#features/modifiers/resolve-db.ts";
+import { resolveDayCount } from "#features/public/booking-dates.ts";
 import {
   type AnswerInfo,
   listingsWithQuantity,
   parseAddOnSelections,
   resolvePageDate,
-} from "#routes/public/ticket-form.ts";
+} from "#features/public/ticket-form.ts";
 import {
   ctxToBuildTreeInput,
   foldSelectedChildren,
-} from "#routes/public/ticket-payment.ts";
-import type { TicketCtx } from "#routes/public/types.ts";
+} from "#features/public/ticket-payment.ts";
+import type { TicketCtx } from "#features/public/types.ts";
+import { requiredMapValue, sum } from "#fp";
+import { t } from "#i18n";
 import type { PricedOrder } from "#shared/checkout-pricing.ts";
 import { allocatedChildIds } from "#shared/child-parents.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -50,11 +51,11 @@ import type { CheckoutItem } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { validateSiteAssignmentConfig } from "#shared/site-assignment.ts";
 import {
-  applyQrTokenOverride,
   computeListingAnswerMap,
   parseCustomPrices,
   resolvePageQuantities,
   validateFormState,
+  verifiedQrOverrideOrNull,
 } from "./parse.ts";
 import { publicReservationAmount } from "./paths.ts";
 import {
@@ -108,17 +109,21 @@ export const prepareOrder = async (
   );
   const totalQuantity = sum(Array.from(pageQuantities.values()));
   if (totalQuantity === 0) {
-    return { error: "Please select at least one ticket", ok: false };
+    return { error: t("public.ticket.select_one"), ok: false };
   }
 
   // Resolve the order's date and day-count *before* folding children, so the
   // child bookability filter and inherited durations evaluate against the real
   // values.
-  const dateResult = resolvePageDate(ctx.dates, form.getString("date"));
+  const pageSelected = listingsWithQuantity(ctx.listings, pageQuantities);
+  const dateResult = resolvePageDate(
+    ctx.dates,
+    form.getString("date"),
+    pageSelected,
+  );
   if (!dateResult.ok) return { error: dateResult.error, ok: false };
   const date = dateResult.date;
 
-  const pageSelected = listingsWithQuantity(ctx.listings, pageQuantities);
   const baseHasCustomisable = pageSelected.some(
     ({ listing }) => listing.customisableDays,
   );
@@ -146,13 +151,15 @@ export const prepareOrder = async (
   );
   if ("error" in dayResult) return { error: dayResult.error, ok: false };
 
-  // Parse the page listings' pay-more prices, then apply any signed QR
-  // override. Both apply to page listings only, never to folded children.
-  const customPricesResult = parseCustomPrices(form, ctx, pageQuantities);
+  // Parse the page listings' pay-more prices, or use a signed QR override on
+  // a single fixed-price listing. Neither applies to folded children.
+  const qr = await verifiedQrOverrideOrNull(form, ctx);
+  const customPricesResult = qr
+    ? new Map([[qr.listingId, qr.price]])
+    : parseCustomPrices(form, ctx, pageQuantities);
   if (typeof customPricesResult === "string") {
     return { error: customPricesResult, ok: false };
   }
-  await applyQrTokenOverride(form, ctx, customPricesResult);
 
   const fold = await foldSelectedChildren(
     ctx,

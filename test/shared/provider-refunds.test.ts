@@ -11,15 +11,15 @@ import {
   withSubrequestAllowance,
 } from "#shared/subrequest-budget.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { chargeMoney, foundCharge } from "#test-utils/payment-state.ts";
+import { chargeMoney } from "#test-utils/payment-state.ts";
 import {
   completingRefundProvider,
-  fakeRefundProvider,
   notSentRefundProvider,
   refundDependencies,
   refundReference,
   sendRefundTarget,
   storedRefundAuthority,
+  uncertainRefundProvider,
 } from "./provider-refunds/engine-helpers.ts";
 
 describeWithEnv("provider refund engine", { db: true }, () => {
@@ -133,11 +133,7 @@ describeWithEnv("provider refund engine", { db: true }, () => {
   it("local recording refuses a stale receipt for unfinished money", async () => {
     const payment = refundReference("txn-stale-local-recording");
     let now = 100;
-    const provider = fakeRefundProvider(
-      "sumup",
-      () => Promise.resolve(foundCharge()),
-      () => Promise.resolve({ kind: "uncertain", reason: "network_error" }),
-    );
+    const { provider } = uncertainRefundProvider("sumup");
     const target = sendRefundTarget(payment);
     const dependencies = refundDependencies(provider, () => now);
     const pending = await requestProviderRefund(target, dependencies);

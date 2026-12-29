@@ -43,7 +43,7 @@ export const initDuplicatePreview = (): void => {
   const controls = mapValues(REPLACEMENT_FIELDS, (_field, name) =>
     requiredChild<HTMLInputElement>(container, `input[name="${name}"]`),
   );
-  const cells = Array.from(tbody.rows, (row) => ({
+  const cells = Array.from(tbody.querySelectorAll("tr"), (row) => ({
     date: requiredChild(row, "[data-preview-new-date]"),
     name: requiredChild(row, "[data-preview-new-name]"),
   }));

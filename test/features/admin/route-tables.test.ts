@@ -7,7 +7,7 @@ import {
   entityTabRoutes,
   pageRoutes,
   recordRoutes,
-} from "#routes/admin/route-tables.ts";
+} from "#features/admin/route-tables.ts";
 
 const request = new Request("http://localhost/admin/things/7");
 

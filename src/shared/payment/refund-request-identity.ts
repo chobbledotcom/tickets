@@ -1,11 +1,11 @@
 // effects: pure
 import { hmacHash } from "#crypto/hashing.ts";
+import type { PaymentProviderType } from "#types";
 import {
   paymentReferenceIndexInput,
   type TaggedPaymentReference,
-} from "#payment/provider-reference.ts";
-import { requireRefundGeneration } from "#payment/refund-generation.ts";
-import type { PaymentProviderType } from "#types";
+} from "./provider-reference.ts";
+import { requireRefundGeneration } from "./refund-generation.ts";
 
 /** Blind identity of one authorised refund generation. The provider-qualified
  * reference prevents cross-provider collisions. The generation makes an

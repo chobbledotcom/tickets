@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import type { Stub } from "@std/testing/mock";
-import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
+import { updateBusinessEmail } from "#db/settings/business-email.ts";
+import { settings } from "#db/settings.ts";
 import { resetEffectiveDomain } from "#shared/config.ts";
 import {
   type EmailConfig,
@@ -13,6 +14,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 import { type EnvScope, withEnv } from "./env.ts";
 import { type FetchReply, stubFetch } from "./fetch-stub.ts";
+import { seedEmailSettings } from "./settings.ts";
 
 /**
  * Brand a known-valid address as ValidEmail for tests. Throws when the literal
@@ -49,13 +51,12 @@ export const sendWithProvider = (
 export const configureTestEmail = async (
   opts: { businessEmail?: string } = {},
 ): Promise<void> => {
-  await settings.update.email.provider("resend");
-  await settings.update.email.apiKey("test-key");
-  await settings.update.email.fromAddress("from@test.com");
-  if (opts.businessEmail)
-    await settings.update.businessEmail(opts.businessEmail);
-  settings.invalidateCache();
-  await settings.loadKeys(ALL_SETTINGS_KEYS);
+  if (opts.businessEmail) await updateBusinessEmail(opts.businessEmail);
+  await seedEmailSettings({
+    apiKey: "test-key",
+    from: "from@test.com",
+    provider: "resend",
+  });
 };
 
 /** Decode a base64 SVG attachment back to its UTF-8 source. */
@@ -145,14 +146,14 @@ export const emailTestSandbox = () => {
   };
 };
 
-/** Stub fetch to reject, call `sendFn`, and assert it returned `false` with
+/** Stub fetch to reject, call `sendFn`, and assert it returned `"failed"` with
  *  zero fetch calls. Used by contact-form and support-message tests that
  *  verify a noop path (no provider configured, no business email, etc.). */
 export const expectSendNoop = async (
   sandbox: ReturnType<typeof emailTestSandbox>,
-  sendFn: () => Promise<boolean>,
+  sendFn: () => Promise<"sent" | "failed" | "unknown">,
 ): Promise<void> => {
   sandbox.stubFetch(new Error("should not be called"));
-  expect(await sendFn()).toBe(false);
+  expect(await sendFn()).toBe("failed");
   expect(sandbox.fetchStub?.calls.length).toBe(0);
 };

@@ -27,7 +27,11 @@ export const gadgetEntry: AdminApiResource = {
     size: v.optional(v.number()),
   }),
   custom: {
-    recalibrate: { method: "POST", subpath: ":gadgetId/recalibrate" },
+    recalibrate: {
+      method: "POST",
+      responseSchema: v.unknown(),
+      subpath: ":gadgetId/recalibrate",
+    },
   },
   label: "Gadget",
   listSchema: v.looseObject({ gadgets: v.array(v.unknown()) }),

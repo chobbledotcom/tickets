@@ -3,7 +3,16 @@
  * side, listing records read the other, so the table homes apart from both. */
 
 import { linkTableSide } from "#db/link-table.ts";
-import { among, type Condition } from "#db/select/expression.ts";
+import { activeListingIdsQuery } from "#db/listing-ids.ts";
+import {
+  among,
+  and,
+  type Condition,
+  equal,
+  type IdFilter,
+  idAmong,
+  inQuery,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
@@ -29,3 +38,39 @@ export const groupsAmong = (
   ids: readonly number[],
   also: (group: Node<"groups">) => Condition,
 ) => from(tables.groups).where((group) => [among(group.id, ids), also(group)]);
+
+/** `group_listings` joined to its `groups`, filtered by `also`. The one shape
+ * for a membership read that names its group. */
+export const groupMemberships = (
+  also: (
+    member: Node<"group_listings", { group: Readonly<Record<never, never>> }>,
+  ) => Condition[],
+) => from(tables.group_listings, { group: {} }).where(also);
+
+const groupListingIdsWhere = (
+  condition: (member: Node<"group_listings">) => Condition,
+  alias = "groupListing",
+) =>
+  from(tables.group_listings)
+    .as(alias)
+    .where(condition)
+    .values((member) => member.listingId);
+
+/** The listing ids in one group, as the same-batch subquery attendee reads use. */
+export const groupListingIdsQuery = (groupId: number) =>
+  groupListingIdsWhere((member) => equal(member.groupId, groupId));
+
+/** The listing ids in any selected group, as a same-batch subquery. */
+export const groupListingIdsForGroupsQuery = (groupIds: IdFilter) =>
+  groupListingIdsWhere((member) => idAmong(member.groupId, groupIds));
+
+/** Active listing ids in any selected group, as a same-batch subquery. */
+export const activeGroupListingIdsQuery = (groupIds: IdFilter) =>
+  groupListingIdsWhere(
+    (member) =>
+      and(
+        idAmong(member.groupId, groupIds),
+        inQuery(member.listingId, activeListingIdsQuery()),
+      ),
+    "groupMemberLink",
+  );

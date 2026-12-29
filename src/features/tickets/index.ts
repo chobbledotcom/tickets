@@ -4,34 +4,36 @@
  * The SVG endpoint serves individual QR codes for CDN caching.
  */
 
-import { orderModifierLines } from "#accounting/queries.ts";
+import { orderModifierLinesPart } from "#accounting/queries.ts";
 import { hmacHash } from "#crypto/hashing.ts";
-import { packageDisplaysForRows } from "#db/groups/package-display.ts";
-import { addPageImageUrls } from "#db/image-urls.ts";
-import { getModifierNamesByIds } from "#db/modifiers.ts";
+import { hasTicketForToken } from "#db/attendees/tokens.ts";
+import { readPage } from "#db/fill-together.ts";
+import { packageDisplaysPart } from "#db/groups/package-display.ts";
+import { pageImageUrls } from "#db/image-urls.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { requiredMapValue, unique } from "#fp";
+import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import type { PathMethodRoute } from "#features/types.ts";
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { htmlResponse } from "#routes/response.ts";
-import {
-  type ModifierLine,
-  splitModifiersAcrossCards,
-  splitTaxAcrossCards,
-} from "#routes/tickets/modifier-shares.ts";
-import {
-  createTokenRoute,
-  type TokenEntry,
-  withResolvedTokenEntries,
-  withTokenRateLimit,
-} from "#routes/tickets/token-utils.ts";
-import type { PathMethodRoute } from "#routes/types.ts";
 import { signAttachmentUrl } from "#shared/attachment-url.ts";
 import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
 import { generateQrSvg } from "#shared/qr.ts";
 import { addedTaxByOrder } from "#shared/tax/added.ts";
-import { readTaxAssessments } from "#shared/tax/store.ts";
+import { taxAssessmentsPart } from "#shared/tax/store.ts";
 import { buildCheckinUrl } from "#shared/ticket-url.ts";
 import { type TicketCard, ticketViewPage } from "#templates/tickets.tsx";
+import {
+  type ModifierLine,
+  splitModifiersAcrossCards,
+  splitTaxAcrossCards,
+} from "./modifier-shares.ts";
+import {
+  createTokenRoute,
+  resolveTokenEntries,
+  type TokenEntry,
+  type TokenLookupOutcome,
+  withTokenRateLimit,
+} from "./token-utils.ts";
 
 /** Build a ticket card for one entry, keyed by that entry's OWN token. Keying on
  * the row's real token keeps multi-token attendees on separate cards and QRs.
@@ -56,48 +58,18 @@ const buildTicketCard = async (
   };
 };
 
-/** Reads what each of a page's cards shows for one kind of price change. */
-type SharesFor<Share> = (
-  entries: readonly TokenEntry[],
-) => Promise<Map<TokenEntry, Share>>;
-
-/** The modifier lines each card shows. A modifier that an owner deleted has
- *  no name left, so its card names it with the plain price-change label. */
-const modifierSharesFor: SharesFor<ModifierLine[]> = async (entries) => {
-  const lines = await orderModifierLines(
-    entries.map((entry) => entry.ledgerEventGroup),
-  );
-  const names = await getModifierNamesByIds(
-    unique([...lines.values()].flat().map((line) => line.modifierId)),
-  );
-  const named = new Map(
-    [...lines].map(([order, orderLines]) => [
-      order,
-      orderLines.map(
-        (line): ModifierLine => ({
-          amount: line.amount,
-          name: names.get(line.modifierId) ?? t("tickets.modifier_fallback"),
-        }),
-      ),
-    ]),
-  );
-  return splitModifiersAcrossCards(entries, named);
-};
-
-/** The tax each card shows, for the orders whose tax the buyer paid on top of
- *  the listed prices. */
-const taxSharesFor: SharesFor<number> = async (entries) =>
-  splitTaxAcrossCards(
-    entries,
-    addedTaxByOrder(
-      await readTaxAssessments(entries.map((entry) => entry.attendee.id)),
-    ),
-  );
-
 const withResolvedEntries =
   (render: (entries: TokenEntry[], tokens: string[]) => Promise<Response>) =>
-  (_request: Request, tokens: string[]): Promise<Response> =>
-    withResolvedTokenEntries(tokens, (entries) => render(entries, tokens));
+  async (_request: Request, tokens: string[]): Promise<TokenLookupOutcome> => {
+    const { entries, failedTokens } = await resolveTokenEntries(tokens);
+    return {
+      failedTokens,
+      response:
+        entries.length === 0
+          ? await notFoundResponse()
+          : await render(entries, tokens),
+    };
+  };
 
 const handleTicketView = withResolvedEntries(async (entries, tokens) => {
   // This view does not decrypt, so each resolved attendee carries only its token
@@ -106,8 +78,22 @@ const handleTicketView = withResolvedEntries(async (entries, tokens) => {
   const tokenByIndex = new Map(
     await Promise.all(tokens.map(async (t) => [await hmacHash(t), t] as const)),
   );
-  const shares = await modifierSharesFor(entries);
-  const taxShares = await taxSharesFor(entries);
+  const { lines, taxes, packageDisplays } = await readPage({
+    images: pageImageUrls([
+      ...entries.map((entry) => entry.listing.description),
+      settingsRead.siteFooter,
+    ]),
+    lines: orderModifierLinesPart(
+      entries.map((entry) => entry.ledgerEventGroup),
+      t("tickets.modifier_fallback"),
+    ),
+    packageDisplays: packageDisplaysPart(
+      entries.map((entry) => entry.attendee.package_group_id),
+    ),
+    taxes: taxAssessmentsPart(entries.map((entry) => entry.attendee.id)),
+  });
+  const shares = splitModifiersAcrossCards(entries, lines);
+  const taxShares = splitTaxAcrossCards(entries, addedTaxByOrder(taxes));
   const cards = await Promise.all(
     entries.map((entry) =>
       buildTicketCard(
@@ -118,22 +104,6 @@ const handleTicketView = withResolvedEntries(async (entries, tokens) => {
       ),
     ),
   );
-  // Collapse each package's rows into one card (members grouped, or hidden),
-  // keyed by (token, package). Each card carries its own attendee token, so a
-  // multi-token URL (`/t/a+b`) keeps distinct attendees' cards — and check-in
-  // QRs — separate while still collapsing each package. Disabling collapsing for
-  // multi-token pages renders a hidden package's member rows as normal cards
-  // and leaks the concealed names, so it is always enabled.
-  // The cards' listing descriptions and the site footer can carry the editor's
-  // img#N references. The lookup does not feed the package reads, so both run
-  // in parallel.
-  const [packageDisplays] = await Promise.all([
-    packageDisplaysForRows(entries),
-    addPageImageUrls([
-      ...entries.map((entry) => entry.listing.description),
-      settingsRead.siteFooter,
-    ]),
-  ]);
   return htmlResponse(
     ticketViewPage(
       cards,
@@ -145,16 +115,16 @@ const handleTicketView = withResolvedEntries(async (entries, tokens) => {
 });
 
 /** Handle GET /t/:token/svg — serve QR code SVG for CDN caching */
-const handleTicketSvg = (token: string): Promise<Response> =>
-  withResolvedTokenEntries([token], async () => {
-    const svg = await generateQrSvg(buildCheckinUrl(token));
-    return new Response(svg, {
-      headers: {
-        "cache-control": PUBLIC_IMMUTABLE,
-        "content-type": "image/svg+xml",
-      },
-    });
+const handleTicketSvg = async (token: string): Promise<Response> => {
+  if (!(await hasTicketForToken(token))) return notFoundResponse();
+  const svg = await generateQrSvg(buildCheckinUrl(token));
+  return new Response(svg, {
+    headers: {
+      "cache-control": PUBLIC_IMMUTABLE,
+      "content-type": "image/svg+xml",
+    },
   });
+};
 
 /** Match /t/:token/svg path, returning the token if matched */
 const matchSvgPath = (path: string): string | null => {

@@ -3,8 +3,13 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
+import {
+  getSavedFormData,
+  setSavedFormData,
+} from "#shared/forms/saved-data.ts";
 import { validateForm } from "#shared/forms/validation.ts";
 import { field } from "#test-utils/field.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
 const requiredName: Field[] = [
   field({ label: "Name", name: "name", required: true }),
@@ -412,6 +417,22 @@ describe("validateForm", () => {
       );
       expect(result.valid).toBe(false);
       if (!result.valid) expect(result.error).toBe("Closes At is required");
+    });
+  });
+
+  it("strips sensitive fields from saved form data even when validation fails", async () => {
+    await withRequestContext(async () => {
+      const form = new FormParams("name=&password=secret-value&token=tok-123");
+      setSavedFormData(form);
+      const result = validateForm(form, [
+        field({ label: "Name", name: "name", required: true }),
+        field({ label: "Password", name: "password", type: "password" }),
+        field({ label: "Token", name: "token", secret: true }),
+      ]);
+      expect(result.valid).toBe(false);
+      expect(getSavedFormData()?.toString()).toBe("name=");
+      expect(form.getString("password")).toBe("secret-value");
+      expect(form.getString("token")).toBe("tok-123");
     });
   });
 });

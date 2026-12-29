@@ -1,8 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
+import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { hostEmail } from "#shared/email.ts";
 import { ErrorCode } from "#shared/logger.ts";
@@ -11,6 +11,7 @@ import { assignAndNotifyBuiltSites } from "#shared/site-assignment.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { seedEmailSettings } from "#test-utils/settings.ts";
 import {
   forbidBuildDuringAssignment,
   insertSitesAAndB,
@@ -273,9 +274,11 @@ describeWithEnv(
       it("uses DB email config when available and includes reply-to", async () => {
         // Configure email via DB settings (not host config) so getEmailConfig()
         // returns non-null, covering the left branch of the ?? operator
-        await settings.update.email.provider("resend");
-        await settings.update.email.apiKey("re_db_key");
-        await settings.update.email.fromAddress("db@example.com");
+        await seedEmailSettings({
+          apiKey: "re_db_key",
+          from: "db@example.com",
+          provider: "resend",
+        });
         await settings.update.businessEmail("biz@example.com");
         hostEmail.setOverride(null);
 

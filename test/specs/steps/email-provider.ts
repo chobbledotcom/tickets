@@ -3,7 +3,6 @@ import { expect } from "@std/expect";
 import { ORGANISER, scenarioBrowser } from "#test/specs/support/browser.ts";
 import {
   fromAddressTheBoxShows,
-  howTheSiteSends,
   KEY_ALREADY_GIVEN,
   offersATestSend,
   ownerConnects,
@@ -25,6 +24,7 @@ import {
 } from "#test/specs/support/world.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
+import { storedEmailSettings } from "#test-utils/settings.ts";
 
 /** The key a story's owner types when it is connecting for the first time. */
 const KEY_TYPED_NOW = "re_key_typed_now";
@@ -169,16 +169,29 @@ Then(
 Then(
   "the site is set to send through {string} from {string}",
   async (provider: string, from: string): Promise<void> => {
-    const sending = await howTheSiteSends();
+    const sending = await storedEmailSettings();
     expect(sending.provider).toBe(provider);
     expect(sending.from).toBe(from);
+  },
+);
+
+Then(
+  "the owner is asked for a key for the new provider",
+  async function (this: TicketsWorld): Promise<void> {
+    expectFormFlashBanner(
+      scenarioBrowser(this),
+      "settings-email",
+      "/admin/settings/emails",
+      "error",
+      await settingsCopy("error.email_provider_key_required"),
+    );
   },
 );
 
 Then("the site is not set to send anything", async (): Promise<void> => {
   // All three, not just the provider: a key left behind is a credential the
   // site holds for an account it no longer uses.
-  expect(await howTheSiteSends()).toEqual({
+  expect(await storedEmailSettings()).toEqual({
     apiKey: "",
     from: "",
     provider: "",
@@ -188,13 +201,13 @@ Then("the site is not set to send anything", async (): Promise<void> => {
 Then("the key the owner typed is the one on file", async (): Promise<void> => {
   // The credential itself, not just the provider beside it. A site that kept
   // the name of a provider without its key cannot send anything at all.
-  expect((await howTheSiteSends()).apiKey).toBe(KEY_TYPED_NOW);
+  expect((await storedEmailSettings()).apiKey).toBe(KEY_TYPED_NOW);
 });
 
 Then(
   "the key the owner gave earlier is still the one on file",
   async (): Promise<void> => {
-    expect((await howTheSiteSends()).apiKey).toBe(KEY_ALREADY_GIVEN);
+    expect((await storedEmailSettings()).apiKey).toBe(KEY_ALREADY_GIVEN);
   },
 );
 

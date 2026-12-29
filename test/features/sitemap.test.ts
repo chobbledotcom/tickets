@@ -15,8 +15,8 @@ import {
 } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import { handleSitemapXml } from "#features/sitemap.ts";
 import { handleRequest } from "#routes";
-import { handleSitemapXml } from "#routes/sitemap.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -26,6 +26,7 @@ import {
   createTestSitePage,
 } from "#test-utils/db-helpers/misc.ts";
 import { soldOutParentInGroup } from "#test-utils/parents.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import { disablePublicSite, enablePublicSite } from "#test-utils/settings.ts";
@@ -95,6 +96,30 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
     } finally {
       await disablePublicSite();
     }
+  });
+
+  it("reads the package links with the public pages and news", async () => {
+    await enablePublicSite();
+    await settings.update.reviewsEnabled(true);
+    const group = await createTestGroup({
+      isPackage: true,
+      name: "Camp Bundle",
+      slug: "camp-bundle",
+    });
+    const member = await createTestListing({ groupId: group.id, name: "Tent" });
+    await createTestSitePage("plans");
+    const post = await createTestNewsPost("Festival News");
+    const read = async () =>
+      (await handleRequest(mockRequest("/sitemap.xml"))).text();
+    const { calls, result } = await measureWarmRequest(read, read);
+    expectIncludesAll(result, [
+      "/page/plans",
+      `/news/${post.slug}`,
+      `/ticket/${group.slug}`,
+      `/ticket/${member.slug}`,
+    ]);
+    expect(result).not.toContain("/reviews");
+    expect(calls).toBeLessThanOrEqual(3);
   });
 
   it("lists a content page only while it is not hidden", async () => {

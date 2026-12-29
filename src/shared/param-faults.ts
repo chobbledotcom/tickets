@@ -10,11 +10,16 @@
 
 import * as v from "valibot";
 import { t } from "#i18n";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import { blankOr } from "#shared/validation/string.ts";
 
 /** One refused query parameter. */
-export type ParamFault<Code extends string> = {
+export type ParamFault<Code extends string = string> = {
   readonly apiRule: string;
   readonly code: Code;
   readonly param: string;
@@ -26,9 +31,19 @@ export const paramFault = <Code extends string>(
   apiRule: string,
 ): ParamFault<Code> => ({ apiRule, code, param });
 
-/** The sentence for an API caller, in the names of the query parameters. */
-export const apiFaultText = (fault: ParamFault<string>): string =>
-  `${fault.param} ${fault.apiRule}`;
+/** The sentence for an API caller, in the names of the query parameters. A fault
+ *  with no parameter names no subject, so its rule is the whole sentence. */
+export const apiFaultText = (fault: ParamFault): string =>
+  [fault.param, fault.apiRule].filter((part) => part !== "").join(" ");
+
+/** What a parser refuses with: a fault that its reader words, or words that
+ *  are already right for a person (a catalog message). The reader decides
+ *  which sentence to write. */
+export type Refusal<Code extends string = string> = ParamFault<Code> | string;
+
+/** The sentence an API caller reads for either kind of refusal. */
+export const refusalText = (refusal: Refusal): string =>
+  typeof refusal === "string" ? refusal : apiFaultText(refusal);
 
 /** The words of a page for the faults of one set of parameters. `messageKeys`
  *  names a catalog sentence for every code. Each sentence takes `{field}`,
@@ -136,3 +151,48 @@ export const readParam = <Value, Code extends string>(
       : paramFault(spec.code, param, spec.apiRule),
   );
 };
+
+/** A named table of query parameter specs, checked in declaration order. */
+type ParamSpecMap = Readonly<Record<string, ParamSpec<unknown, string>>>;
+
+/** The typed record that reading a {@link ParamSpecMap} produces. */
+type ParsedParams<Specs extends ParamSpecMap> = {
+  [Key in keyof Specs]: Specs[Key] extends ParamSpec<infer Value, string>
+    ? Value
+    : never;
+};
+
+/** Every fault code a {@link ParamSpecMap} can raise. */
+type ParamFaultOf<Specs extends ParamSpecMap> =
+  | "repeated"
+  | {
+      [Key in keyof Specs]: Specs[Key] extends ParamSpec<unknown, infer Code>
+        ? Code
+        : never;
+    }[keyof Specs];
+
+/** Read a record of query parameters in order, stopping at the first fault.
+ *  Each spec receives the full `params.getAll(name)` list, so multi-value
+ *  parameters stay intact while single-value specs reject repeats. */
+export const readParams = <Specs extends ParamSpecMap>(
+  params: URLSearchParams,
+  specs: Specs,
+): Result<ParsedParams<Specs>, ParamFault<ParamFaultOf<Specs>>> => {
+  const entries = parseEach(
+    ([name, spec]: [string, ParamSpec<unknown, string>]) => {
+      const read = readParam(params, name, spec);
+      return read.ok ? okResult([name, read.value] as const) : read;
+    },
+  )(Object.entries(specs));
+  return entries.ok
+    ? okResult(Object.fromEntries(entries.value) as ParsedParams<Specs>)
+    : (entries as Result<never, ParamFault<ParamFaultOf<Specs>>>);
+};
+
+/** Read query parameters for an API route and format any fault as API text. */
+export const readApiParams =
+  <Specs extends ParamSpecMap>(specs: Specs) =>
+  (params: URLSearchParams): Result<ParsedParams<Specs>> => {
+    const parsed = readParams(params, specs);
+    return parsed.ok ? parsed : errorResult(apiFaultText(parsed.error));
+  };

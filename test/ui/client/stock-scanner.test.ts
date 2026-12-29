@@ -131,6 +131,7 @@ describe("ui > client > stock-scanner", () => {
           mockState.moveAttempt > 2
             ? []
             : [{ id: 9, name: "Cable", revision: 2, sku: "CAB-1" }],
+        partial_moves: [{ count: 2, out: 3, sku: "CAB-1" }],
         replayed: mockState.moveAttempt > 2,
         skipped_accessories:
           mockState.moveAttempt > 2
@@ -227,6 +228,9 @@ describe("ui > client > stock-scanner", () => {
     expect(
       document.getElementById("stock-scanner-status")!.textContent,
     ).toContain("accessoriesSkipped:1");
+    expect(
+      document.getElementById("stock-scanner-status")!.textContent,
+    ).toContain("partialMove:2,3,CAB-1");
     document.getElementById("stock-scanner-putaway-clear")!.click();
 
     document

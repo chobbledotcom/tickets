@@ -44,14 +44,14 @@ const MODES: readonly Mode[] = [
     apiStatus: 403,
     env: { READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" },
     name: "read-only",
-    safe: new Set(readOnlyWriteRoutePatterns(false)),
+    safe: new Set(readOnlyWriteRoutePatterns("read-only")),
     scansClose: false,
   },
   {
     apiStatus: 503,
     env: { READ_ONLY_FROM: undefined, UPDATE_IN_PROGRESS: "1" },
     name: "update-mode",
-    safe: new Set(readOnlyWriteRoutePatterns(true)),
+    safe: new Set(readOnlyWriteRoutePatterns("updating")),
     scansClose: true,
   },
 ];

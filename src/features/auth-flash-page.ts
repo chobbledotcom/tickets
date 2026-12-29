@@ -1,7 +1,11 @@
 /** The flash-threading GET page helper. Kept out of auth.ts, which is already
  * over the file-length ceiling. */
 
-import { type AuthSession, authPage, type SessionGuard } from "#routes/auth.ts";
+import {
+  type AuthSession,
+  authPage,
+  type SessionGuard,
+} from "#features/auth.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 
 /** A GET page that reads the flashed error and success and hands them to the

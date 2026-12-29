@@ -281,8 +281,7 @@ export const stockTables = declaredTables([
   listingLinks("stock_item_listings", "stock_item_id"),
   listingLinks("stock_pool_listings", "pool_id"),
   [
-    // A retry must match the original item revision, even after a release
-    // changes the hold revision.
+    // A retry must match the original item revision after release or transfer.
     "stock_holds",
     {
       columns: [
@@ -296,6 +295,12 @@ export const stockTables = declaredTables([
         ["revision", wholeNumberStartingAtOne],
         ["idempotency_key", text],
         ["outcome", oneOf("outcome", StockHoldOutcomeSchema.options)(text)],
+        [
+          "allocation_id",
+          checked(sql`(outcome = 'transferred') = (allocation_id IS NOT NULL)`)(
+            wholeNumberStartingAtNull,
+          ),
+        ],
       ],
       indexes: [
         plainIndex(
@@ -310,11 +315,12 @@ export const stockTables = declaredTables([
           where: sql`outcome = 'open'`,
         },
         uniqueIndex("idx_stock_holds_idempotency", "idempotency_key"),
+        uniqueIndex("idx_stock_holds_allocation", "allocation_id"),
       ],
     },
   ],
   [
-    // A reservation without dates holds the unit until cancellation.
+    // An undated reservation holds stock until cancellation or return.
     "stock_allocations",
     {
       columns: [
@@ -338,6 +344,12 @@ export const stockTables = declaredTables([
             (first_day IS NOT NULL AND last_day IS NOT NULL AND last_day >= first_day
              AND date(first_day, '+0 days') IS first_day
              AND date(last_day, '+0 days') IS last_day)`)(textStartingAtNull),
+        ],
+        [
+          "quantity",
+          checked(sql`typeof(quantity) = 'integer' AND quantity >= 1`)(
+            wholeNumberStartingAtOne,
+          ),
         ],
       ],
       indexes: [

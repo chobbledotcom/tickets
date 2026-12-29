@@ -1,8 +1,8 @@
 // effects: pure
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { PageHeading } from "#templates/components/prose-heading.tsx";
 import { Layout } from "#templates/layout.tsx";
 import type { PageFamily } from "#templates/page-family.ts";
+import { PageHeading } from "./prose-heading.tsx";
 
 /** The one full-page shell that opens with a heading: the site Layout, the
  * heading element, then the body. The heading-first pages (the prose pages,

@@ -3,8 +3,11 @@
  * renewal, a settled balance and a payment that the owner recorded all arrive
  * this way. */
 
-import { ATTENDEE } from "#accounting/accounts.ts";
-import { accountMeasuresPart } from "#accounting/measure-reads.ts";
+import { attendeesWithIds } from "#db/attendees/reads.ts";
+import type { ValuesStatement } from "#db/select/expression.ts";
+import { epochMsToIso } from "#shared/validation/timestamp.ts";
+import { ATTENDEE } from "./accounts.ts";
+import { accountMeasuresPart } from "./measure-reads.ts";
 import {
   type AccountId,
   countOf,
@@ -12,8 +15,7 @@ import {
   largestOf,
   oneAccount,
   paidIn,
-} from "#accounting/projection-sql.ts";
-import { epochMsToIso } from "#shared/validation/timestamp.ts";
+} from "./projection-sql.ts";
 
 /** How many payments reached one attendee, the total less refunds, and the
  * time of the newest payment. An attendee with no payment has a count of zero
@@ -33,10 +35,10 @@ const paymentMeasures = (id: AccountId) => {
   };
 };
 
-/** The payment summary of each attendee in `attendeeIds`, keyed by id. */
-export const paymentSummariesPart = (attendeeIds: readonly number[]) =>
+/** One payment summary for each selected attendee. */
+export const paymentSummariesPart = (attendeeIds: ValuesStatement<number>) =>
   accountMeasuresPart(
-    attendeeIds,
+    attendeesWithIds(attendeeIds).values((attendee) => attendee.id),
     paymentMeasures,
     ({ count, lastPaidAt, total }): PaymentSummary => ({
       count,

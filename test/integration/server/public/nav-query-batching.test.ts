@@ -58,7 +58,21 @@ describeWithEnv(
       await setReviewsPageEnabled(false);
       for (const path of ["/", "/listings"]) {
         const { menu, seen } = await recordPublicPage(path, 'href="/listings"');
-        expect(menu?.split(" | ")).toHaveLength(2);
+        // The listings calendar shares the menu batch.
+        const parts = menu?.split(" | ") ?? [];
+        const calendar = /\bFROM "?holidays"?\b/i;
+        expect(
+          parts.filter((sql) => sql.includes("FROM site_pages")),
+        ).toHaveLength(1);
+        expect(
+          parts.filter((sql) => sql.includes("FROM news_posts")),
+        ).toHaveLength(1);
+        expect(
+          parts.filter((sql) => /FROM "?categories"?/i.test(sql)),
+        ).toHaveLength(0);
+        expect(parts.filter((sql) => calendar.test(sql))).toHaveLength(
+          path === "/listings" ? 1 : 0,
+        );
         expect(
           seen.filter((sql) => sql.includes("FROM news_posts")),
         ).toHaveLength(1);

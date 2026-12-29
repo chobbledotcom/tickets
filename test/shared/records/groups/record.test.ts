@@ -4,18 +4,18 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
-import {
-  createExternalSourceLink,
-  listExternalSourceLinks,
-} from "#db/external-sources/queries.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getImagesForItem, setItemsForImage } from "#db/images.ts";
 import { createOwnerNote, getNoteRows } from "#db/notes/queries.ts";
 import { noteTargets } from "#db/notes/target.ts";
-import { addPageItem, getItemsForPage } from "#db/site-page-items.ts";
 import { sql } from "#db/sql.ts";
-import { groupRecord } from "#shared/records/groups.ts";
-import { groupInput } from "#test/features/admin/groups/helpers.ts";
+import {
+  createExternalSourceLink,
+  externalSourceLinksPart,
+} from "#features/external-sources/db.ts";
+import { groupRecord } from "#features/groups/record.ts";
+import { addPageItem, getItemsForPage } from "#features/site-pages/items-db.ts";
+import { groupInput } from "#test/features/groups/helpers.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { createTestExternalSource } from "#test-utils/db-helpers/external-sources.ts";
@@ -33,6 +33,7 @@ import {
   listedNames,
 } from "#test-utils/record-commands.ts";
 import { describeRecord } from "#test-utils/record-labels.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withTestSession } from "#test-utils/session.ts";
 
 /** Everything one group carries that its delete must clear. */
@@ -43,8 +44,8 @@ const groupLeftovers = async (
 ) => ({
   edges: await getItemsForPage(pageId),
   images: await getImagesForItem("group", groupId),
-  links: await withTestSession(() =>
-    listExternalSourceLinks(1, { kind: "all" }),
+  links: await withTestSession(async () =>
+    readTestPart(await externalSourceLinksPart(1, { kind: "all" })),
   ),
   memberships: await listingGroups.getIds(listingId),
   notes: await getNoteRows("group", [groupId]),

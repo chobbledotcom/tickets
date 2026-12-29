@@ -1,14 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import {
-  attendeeAccount,
-  revenueAccount,
-  WORLD,
-} from "#accounting/accounts.ts";
+import { attendeeAccount, revenueAccount } from "#accounting/accounts.ts";
 import { allTransfers, transfersByAccount } from "#accounting/queries.ts";
-import { legReference } from "#accounting/refs.ts";
-import { postTransfers } from "#accounting/store.ts";
 import { balanceEventGroup } from "#db/attendees/balance.ts";
 
 import {
@@ -17,8 +11,10 @@ import {
   recordAttendeeRefundsBatch,
 } from "#shared/refund-ledger/record.ts";
 import {
-  BOOKING_AT,
+  blockSaleRefund,
+  expectNoRefundLegs,
   postBooking,
+  postProviderPayment,
   readsTransfers,
   refundCashAmounts,
   refundLegsOf,
@@ -126,25 +122,7 @@ describeWithEnv(
       await recordAttendeeRefund(15, [sessionReference("sess-15")]);
       await postBooking({ attendeeId: 16, eventId: "sess-16" });
 
-      const sale16 = (await transfersByAccount(attendeeAccount(16))).find(
-        (leg) => leg.kind === "sale",
-      )!;
-      const collidingRef = await legReference([
-        "refund",
-        sale16.eventGroup,
-        sale16.reference,
-      ]);
-      await postTransfers([
-        {
-          amount: 100,
-          destination: revenueAccount(98),
-          eventGroup: "blocker-16",
-          kind: "sale",
-          occurredAt: BOOKING_AT,
-          reference: collidingRef,
-          source: attendeeAccount(98),
-        },
-      ]);
+      await blockSaleRefund({ attendeeId: 16 });
 
       const posted = await recordAttendeeRefundsBatch([
         refundTarget(15, "sess-15"),
@@ -156,34 +134,14 @@ describeWithEnv(
           [16, refundLedgerResult([], [sessionReference("sess-16")])],
         ]),
       );
-      expect(
-        refundLegsOf(await transfersByAccount(attendeeAccount(16))).length,
-      ).toBe(0);
+      await expectNoRefundLegs(16);
     });
 
     it("recovers the clean refunds when one group in the batch conflicts", async () => {
       await postBooking({ attendeeId: 17, eventId: "sess-17" });
       await postBooking({ attendeeId: 18, eventId: "sess-18" });
 
-      const sale18 = (await transfersByAccount(attendeeAccount(18))).find(
-        (leg) => leg.kind === "sale",
-      )!;
-      const collidingRef = await legReference([
-        "refund",
-        sale18.eventGroup,
-        sale18.reference,
-      ]);
-      await postTransfers([
-        {
-          amount: 100,
-          destination: revenueAccount(97),
-          eventGroup: "blocker-18",
-          kind: "sale",
-          occurredAt: BOOKING_AT,
-          reference: collidingRef,
-          source: attendeeAccount(97),
-        },
-      ]);
+      await blockSaleRefund({ attendeeId: 18 });
 
       const posted = await recordAttendeeRefundsBatch([
         refundTarget(17, "sess-17"),
@@ -200,9 +158,7 @@ describeWithEnv(
           (leg) => leg.kind === "refund_cash",
         ).length,
       ).toBe(1);
-      expect(
-        refundLegsOf(await transfersByAccount(attendeeAccount(18))).length,
-      ).toBe(0);
+      await expectNoRefundLegs(18);
       assertStringIncludes(errors.lastMessage() ?? "", "E_LEDGER_POST");
       assertStringIncludes(
         errors.lastMessage() ?? "",
@@ -218,17 +174,12 @@ describeWithEnv(
         eventId: "sess-19",
         lines: [{ gross: 3000, listingId: 1 }],
       });
-      await postTransfers([
-        {
-          amount: 2000,
-          destination: attendeeAccount(19),
-          eventGroup: await balanceEventGroup("balance-19"),
-          kind: "payment",
-          occurredAt: BOOKING_AT,
-          reference: "balance-pay-19",
-          source: WORLD,
-        },
-      ]);
+      await postProviderPayment({
+        amount: 2000,
+        attendeeId: 19,
+        eventGroup: await balanceEventGroup("balance-19"),
+        reference: "balance-pay-19",
+      });
 
       const posted = await recordAttendeeRefundsBatch([
         {

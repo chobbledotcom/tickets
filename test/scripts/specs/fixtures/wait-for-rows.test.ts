@@ -12,13 +12,19 @@ describe("waitForRows", () => {
   it("polls until the missing row's line appears", async () => {
     const path = await Deno.makeTempFile();
     await Deno.writeTextFile(path, "one\n");
-    // The second row's line arrives just after the first poll.
-    setTimeout(() => {
-      void Deno.writeTextFile(path, "two\n", { append: true });
-    }, 5);
-    await waitForRows(path, { pollMs: 1 });
-    expect(
-      (await Deno.readTextFile(path)).split("\n").filter(Boolean),
-    ).toHaveLength(2);
+    // The second row's line arrives after the first poll. Await the append so
+    // the write settles before the test returns.
+    const append = (async (): Promise<void> => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await Deno.writeTextFile(path, "two\n", { append: true });
+    })();
+    try {
+      await waitForRows(path, { pollMs: 1 });
+      expect(
+        (await Deno.readTextFile(path)).split("\n").filter(Boolean),
+      ).toEqual(["one", "two"]);
+    } finally {
+      await append;
+    }
   });
 });

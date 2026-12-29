@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { sql } from "#db/sql.ts";
-import { stockHoldApi } from "#shared/admin-api-stock.ts";
+import { stockHoldApi } from "#features/stock/api-schema.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import { activityLog, followed } from "#test/blackbox/settings.ts";
 import {
@@ -52,6 +52,7 @@ describeWithEnv("named stock holds", { db: true }, () => {
     const { hold } = expectJson(first!, 201, stockHoldApi.createResponseSchema);
     expect(first!.body).toEqual({ hold, replayed: false });
     expect(hold).toMatchObject({
+      allocation_id: null,
       held_for: "Ada Moss",
       last_day: body.last_day,
       outcome: "open",

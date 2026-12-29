@@ -2,9 +2,11 @@
  * ticket token. The only target that always means one recipient. */
 
 import {
+  attendeePiiBlobPart,
   decryptPiiBlob,
   getAttendeePiiBlobForToken,
 } from "#db/attendees/pii.ts";
+import { projectPart } from "#db/fill-together.ts";
 import {
   type AttendeeTarget,
   fixedControl,
@@ -32,14 +34,13 @@ export const attendeeSpec: TargetSpec<AttendeeTarget> = {
     form: "attendee",
     query: "attendee",
   }),
-  loadComposeSummary: async (target, privateKey) => {
-    const blob = await getAttendeePiiBlobForToken(target.token);
-    if (!blob) return null;
-    const email = (
-      await decryptPiiBlob(blob, privateKey, { cache: false })
-    ).email.trim();
-    return email ? { attendeeCount: 1, targetLabel: email } : null;
-  },
+  composeSummaryPart: async (target, privateKey) =>
+    projectPart(await attendeePiiBlobPart(target.token), async (blob) => {
+      if (!blob) return null;
+      const pii = await decryptPiiBlob(blob, privateKey, { cache: false });
+      const email = pii.email.trim();
+      return email ? { attendeeCount: 1, targetLabel: email } : null;
+    }),
   loadPiiBlobs: async (target) => {
     const blob = await getAttendeePiiBlobForToken(target.token);
     return blob ? [blob] : [];

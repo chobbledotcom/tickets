@@ -3,12 +3,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem } from "#db/images.ts";
-import { byNameThenUpload, imageAccessBlock } from "#shared/images/library.ts";
 import {
-  type ItemLinkType,
-  isSiteContentItemLinkType,
-  isWarehouseItemLinkType,
-} from "#shared/item-links/target.ts";
+  byNameThenUpload,
+  imageAccessBlock,
+  itemLinkKindRefusal,
+  itemLinkTargetsRefusal,
+} from "#shared/images/library.ts";
+import { ItemLinkTypeSchema } from "#shared/item-links/target.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { imageOnListingAndGroup, makeImage } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -16,6 +17,7 @@ import {
   createTestNewsPost,
   createTestSitePage,
 } from "#test-utils/db-helpers/misc.ts";
+import { featuresOn } from "#test-utils/settings.ts";
 import type { Image } from "#types";
 
 const libraryImage = (id: number, name: string): Image => ({
@@ -46,34 +48,27 @@ describe("image library order", () => {
   });
 
   it("only news posts and pages are Site content, and only stock records are warehouse", () => {
-    const types: ItemLinkType[] = [
-      "listing",
-      "group",
-      "news",
-      "page",
-      "stock_item",
-      "stock_location",
-    ];
-    expect(types.map(isSiteContentItemLinkType)).toEqual([
-      false,
-      false,
-      true,
-      true,
-      false,
-      false,
-    ]);
-    expect(types.map(isWarehouseItemLinkType)).toEqual([
-      false,
-      false,
-      false,
-      false,
-      true,
-      true,
-    ]);
+    const features = featuresOn();
+    expect(
+      ItemLinkTypeSchema.options.map((kind) =>
+        itemLinkKindRefusal("owner", features, kind),
+      ),
+    ).toEqual([null, null, "site", "site", "warehouse", "warehouse"]);
   });
 });
 
 describeWithEnv("image library access blocks", { db: true }, () => {
+  it("keeps the first role denial when two roles block different targets", () => {
+    const page = { id: 1, kind: "page" } as const;
+    const stock = { id: 2, kind: "stock_item" } as const;
+    expect(itemLinkTargetsRefusal("agent", [page, stock])).toBe(
+      "images.news_target_gated",
+    );
+    expect(itemLinkTargetsRefusal("agent", [stock, page])).toBe(
+      "images.warehouse_target_gated",
+    );
+  });
+
   it("an image on a news post or a page blocks a manager only", async () => {
     const onNews = await makeImage("on-news");
     const onPage = await makeImage("on-page");

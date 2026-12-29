@@ -1,4 +1,4 @@
-import { fillRows } from "#db/fill-together.ts";
+import { cachedReadPart } from "#db/fill-together.ts";
 import { readRows } from "#db/read.ts";
 import { equal, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -11,7 +11,10 @@ import { requestCache } from "#shared/request-cache.ts";
 const menuRows = <Row>(statement: RowsStatement<Row>, sources: TableName[]) => {
   const cache = requestCache(() => readRows(statement));
   registerTableInvalidation(sources, cache.invalidate);
-  return { getAll: cache.getAll, read: fillRows(statement, cache.prime) };
+  return {
+    getAll: cache.getAll,
+    part: () => cachedReadPart(statement, cache),
+  };
 };
 
 // A child of a hidden page has no visible parent and stays at the top level.

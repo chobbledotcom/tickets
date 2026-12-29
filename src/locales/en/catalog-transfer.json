@@ -15,5 +15,7 @@
   "catalog_transfer.member_missing": "A listing used by this import no longer exists. Please import again.",
   "catalog_transfer.parent_missing": "A parent listing used by this import no longer exists. Please import again.",
   "catalog_transfer.site_plan_listing_refused": "Listings that assign a site on purchase can't be imported. Create ''{name}'' on this site instead.",
+  "catalog_transfer.overrides_need_package": "Only a package group can hold {fields}. Remove {count, plural, one {it} other {them}} or make the group a package.",
+  "catalog_transfer.day_price_unavailable": "\"{name}\" does not offer a {days}-day booking, so it can't carry a package day-price override for it.",
   "catalog_transfer.demo_disabled": "Catalog import is disabled in demo mode."
 }

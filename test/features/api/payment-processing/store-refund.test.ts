@@ -5,7 +5,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
-import { requirePublicStatusId } from "#db/attendee-statuses.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { execute, queryOne, withTransaction } from "#db/client.ts";
 import {
@@ -14,14 +13,15 @@ import {
 } from "#db/payment-admit-move.ts";
 import { getRefundPaymentReferencesForAttendee } from "#db/payment-references.ts";
 import { markSessionFailed, reserveSession } from "#db/processed-payments.ts";
-import { listProviderRefundCases } from "#db/provider-refund-cases.ts";
+import { providerRefundCasesPart } from "#db/provider-refund-cases.ts";
 import { sql } from "#db/sql.ts";
-import { processPaymentSession } from "#routes/api/payment-processing/index.ts";
+import { processPaymentSession } from "#features/api/payment-processing/index.ts";
 import {
   placeholderBookings,
   specForFailure,
   storeRefundedBooking,
-} from "#routes/api/payment-processing/store-refund.ts";
+} from "#features/api/payment-processing/store-refund.ts";
+import { requirePublicStatusId } from "#features/statuses/db.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -31,6 +31,7 @@ import {
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { checkPaymentSeam } from "#test-utils/payment-seam.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 import { refundCompletes, withRefundMock } from "#test-utils/refund-routes.ts";
 import { adminGet } from "#test-utils/session.ts";
@@ -255,7 +256,7 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
         );
       });
       expect(await getAttendeesRaw(placeholder.listing.id)).toEqual([]);
-      expect((await listProviderRefundCases()).cases).toEqual([]);
+      expect((await readTestPart(providerRefundCasesPart())).cases).toEqual([]);
       expect(await processPaymentSession(sessionId, placeholder.data)).toEqual({
         error: "Another request already finished",
         status: 409,

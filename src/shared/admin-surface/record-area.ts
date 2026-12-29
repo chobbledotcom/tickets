@@ -7,12 +7,12 @@
  * name different paths.
  */
 
+import type { OrderedListSpec } from "#shared/ordered-list.ts";
 import type {
   AdminAreaBase,
   AdminAudience,
   AdminDestinationSpec,
-} from "#shared/admin-surface/definitions.ts";
-import type { OrderedListSpec } from "#shared/ordered-list.ts";
+} from "./definitions.ts";
 
 /** The names and switches one record area is built from. */
 type AreaSpec = {

@@ -4,15 +4,15 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { rosterListSetup } from "#routes/admin/listings-view.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
 import {
   AddAttendeeSection,
   AttendeesSection,
   FailedPaymentsSection,
   filterAttendees,
-} from "#templates/admin/listings/attendees.tsx";
-import type { RosterListView } from "#templates/admin/listings/types.ts";
+} from "#features/listings/attendees.tsx";
+import type { RosterListView } from "#features/listings/types.ts";
+import { rosterListSetup } from "#features/listings/view.ts";
+import { formatDatetimeShort } from "#shared/dates.ts";
 import { registerListingTemplateHooks } from "#test/ui/templates/admin/listings/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { bookedLineRow } from "#test-utils/attendees/pair-bookings.ts";

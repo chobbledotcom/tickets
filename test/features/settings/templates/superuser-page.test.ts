@@ -1,0 +1,188 @@
+import { assert, assertStringIncludes } from "@std/assert";
+import { expect } from "@std/expect";
+import { beforeAll, describe, it } from "@std/testing/bdd";
+import type { SettingsPageState } from "#features/settings/state.ts";
+import { SuperuserForm } from "#features/settings/superuser.tsx";
+import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { hasCheckedInput } from "#test-utils/csrf.ts";
+import { validEmail } from "#test-utils/email.ts";
+
+type AvailableSuperuser = Extract<
+  SettingsPageState["superuser"],
+  { available: true }
+>;
+
+const availableSuperuser = (
+  overrides: Partial<AvailableSuperuser> = {},
+): AvailableSuperuser => ({
+  activated: false,
+  available: true,
+  choice: "",
+  email: validEmail("admin@example.com"),
+  userExists: false,
+  username: "admin",
+  ...overrides,
+});
+
+const renderSuperuser = (superuser: SettingsPageState["superuser"]): string =>
+  String(SuperuserForm({ superuser }));
+
+const superuserFormHtml = (html: string): string => {
+  const start = html.indexOf('id="settings-superuser"');
+  const end = html.indexOf("</form>", start);
+  if (start < 0 || end < 0) {
+    throw new Error("Expected settings superuser form");
+  }
+  return html.slice(start, end + "</form>".length);
+};
+
+describe("adminSettingsPage > SuperuserForm", () => {
+  beforeAll(setupAdminPageTest);
+
+  describe("availability", () => {
+    it("renders the heading when superuser recovery is available", () => {
+      const html = renderSuperuser(availableSuperuser());
+      assertStringIncludes(html, "Superuser Recovery");
+    });
+
+    it("does not render when recovery is unavailable", () => {
+      const html = renderSuperuser({ available: false });
+      assert(!html.includes("Superuser Recovery"));
+      assert(!html.includes("superuserChoice"));
+    });
+  });
+
+  describe("radio labels", () => {
+    it("renders the self-managed choice with the correct wording", () => {
+      const html = renderSuperuser(availableSuperuser());
+      expectIncludesAll(html, [
+        "I understand that my customer information cannot be decrypted without my password, and that I am responsible for storing my password securely. If I forget it, I will be locked out of my customer records.",
+        "responsible",
+      ]);
+      assert(!html.includes("responsiblity"));
+    });
+
+    it("renders the admin email in the enable-superuser choice", () => {
+      const html = renderSuperuser(
+        availableSuperuser({
+          email: validEmail("myadmin@example.com"),
+          username: "myadmin",
+        }),
+      );
+      expectIncludesAll(html, [
+        "I wish to enable a &quot;super user&quot; account on this platform for my admin, myadmin@example.com.",
+        "This user will be able to log in, decrypt customer data, and invite a replacement owner account if I lose access.",
+      ]);
+    });
+  });
+
+  describe("form structure", () => {
+    const baseSuperuser = availableSuperuser();
+
+    it("radio inputs use the superuser choice field", () => {
+      const html = renderSuperuser(baseSuperuser);
+      expect(html.match(/name="superuserChoice"/g)?.length).toBe(2);
+    });
+
+    it("the self-managed radio has its stored value", () => {
+      assertStringIncludes(
+        renderSuperuser(baseSuperuser),
+        'value="self-managed"',
+      );
+    });
+
+    it("the enable-superuser radio has its stored value", () => {
+      assertStringIncludes(
+        renderSuperuser(baseSuperuser),
+        'value="enable-superuser"',
+      );
+    });
+
+    it("posts to the superuser settings route", () => {
+      assertStringIncludes(
+        renderSuperuser(baseSuperuser),
+        'action="/admin/settings/superuser"',
+      );
+    });
+
+    it("has the anchor id", () => {
+      assertStringIncludes(
+        renderSuperuser(baseSuperuser),
+        'id="settings-superuser"',
+      );
+    });
+
+    it("includes a CSRF token field", () => {
+      const html = renderSuperuser(baseSuperuser);
+      expectIncludesAll(html, ['type="hidden"', 'name="csrfToken"']);
+    });
+  });
+
+  describe("radio checked state", () => {
+    it("checks only self-managed for that choice", () => {
+      const html = renderSuperuser(
+        availableSuperuser({ choice: "self-managed" }),
+      );
+      expect(hasCheckedInput(html, "superuserChoice", "self-managed")).toBe(
+        true,
+      );
+      expect(hasCheckedInput(html, "superuserChoice", "enable-superuser")).toBe(
+        false,
+      );
+    });
+
+    it("checks only enable-superuser for an enabled choice", () => {
+      const html = renderSuperuser(availableSuperuser({ choice: "enabled" }));
+      expect(hasCheckedInput(html, "superuserChoice", "self-managed")).toBe(
+        false,
+      );
+      expect(hasCheckedInput(html, "superuserChoice", "enable-superuser")).toBe(
+        true,
+      );
+    });
+  });
+
+  describe("existing-superuser state", () => {
+    const existingSuperuserHtml = (): string =>
+      renderSuperuser(
+        availableSuperuser({
+          activated: true,
+          userExists: true,
+          username: "myadmin",
+        }),
+      );
+
+    it("shows the activated username", () => {
+      assertStringIncludes(
+        existingSuperuserHtml(),
+        "Superuser myadmin is already activated.",
+      );
+    });
+
+    it("links to the users page and ends the message with a period", () => {
+      const html = existingSuperuserHtml();
+      expectIncludesAll(html, [
+        '<a href="/admin/users">users page</a>',
+        "users page</a>.",
+      ]);
+    });
+
+    it("does not render radio inputs", () => {
+      assert(
+        !superuserFormHtml(existingSuperuserHtml()).includes('type="radio"'),
+      );
+    });
+
+    it("does not render a submit button", () => {
+      const html = superuserFormHtml(existingSuperuserHtml());
+      assert(!html.includes('type="submit"'));
+      assert(!html.includes("<button"));
+    });
+
+    it("renders a submit button before activation", () => {
+      const html = superuserFormHtml(renderSuperuser(availableSuperuser()));
+      assertStringIncludes(html, 'type="submit"');
+    });
+  });
+});

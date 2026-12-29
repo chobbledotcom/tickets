@@ -9,18 +9,23 @@ import { attendeeAccount, WRITEOFF } from "#accounting/accounts.ts";
 import { MANUAL_ATTENDEE_CHARGE } from "#accounting/manual-entries.ts";
 import { legReference, type RefPart } from "#accounting/refs.ts";
 import { insertStatement } from "#accounting/rows.ts";
+import {
+  knownPart,
+  type PagePart,
+  projectPart,
+  readPart,
+} from "#db/fill-together.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
-import { reassessmentStatements } from "#shared/tax/corrections.ts";
+import { reassessmentStatements } from "./corrections.ts";
 import {
-  readTaxAssessments,
   type StoredTaxAssessment,
-  taxAssessmentGuard,
+  taxAssessmentsPart,
   taxRevisionFence,
   taxRevisionGroup,
-} from "#shared/tax/store.ts";
-import { setTaxCharges, type TaxTransition } from "#shared/tax/transitions.ts";
+} from "./store.ts";
+import { setTaxCharges, type TaxTransition } from "./transitions.ts";
 
 /** The reference parts of the charge at `position` in a booking's tax. */
 export const taxedChargeReferenceParts = (
@@ -36,13 +41,11 @@ export type TaxedCharge = {
   record: StoredTaxAssessment;
 };
 
-/** The taxed charge that a Ledger entry is, or null when the entry is not one.
- * Most entries are not, so null is the expected answer for them. */
-export const taxedChargeOrNull = async (
+/** An untaxed charge has no match in the order's tax. */
+const findTaxedChargeOrNull = async (
   transfer: Transfer,
+  stored: readonly StoredTaxAssessment[],
 ): Promise<TaxedCharge | null> => {
-  if (transfer.kind !== MANUAL_ATTENDEE_CHARGE) return null;
-  const stored = await readTaxAssessments([Number(transfer.source.id)]);
   const opened = stored.find(
     (record) => record.eventGroup === transfer.eventGroup,
   );
@@ -70,15 +73,18 @@ export const taxedChargeOrNull = async (
       };
 };
 
-/** The guard that aborts a batch unless the order's newest revision is
- * still `revision`. */
-const revisionFence = (
-  record: StoredTaxAssessment,
-  revision: number,
-): SqlStatement =>
-  taxAssessmentGuard(
-    taxRevisionFence(record.bookingGroup, revision, record.attendeeId),
+export const taxedChargePart = (
+  transfer: Transfer,
+): PagePart<TaxedCharge | null> => {
+  if (transfer.kind !== MANUAL_ATTENDEE_CHARGE) return knownPart(null);
+  return projectPart(
+    taxAssessmentsPart([Number(transfer.source.id)]),
+    (stored) => findTaxedChargeOrNull(transfer, stored),
   );
+};
+
+export const taxedChargeOrNull = (transfer: Transfer) =>
+  readPart(taxedChargePart(transfer));
 
 /** The transition that gives an order's newest tax the charges that `change`
  * makes from its current ones. */
@@ -100,13 +106,11 @@ export type TaxedChargeRefusal = "changed" | "refunded";
 /**
  * The writes that set a taxed charge to `gross`, or the reason it cannot
  * change. The ledger stays append-only: a new tax revision posts the
- * difference. The fence holds the revision that the operator's page showed,
- * so the whole batch aborts when that page is out of date.
+ * difference. The form and the batch must match the same assessment.
  */
 export const taxedChargeRevision = async (
   charge: TaxedCharge,
   gross: number,
-  seenRevision: number,
   occurredAt: string,
 ): Promise<SqlStatement[] | "refunded"> => {
   const { record } = charge;
@@ -116,7 +120,7 @@ export const taxedChargeRevision = async (
       at === charge.position ? { gross } : current,
     ),
   );
-  const fence = revisionFence(record, seenRevision);
+  const fence = taxRevisionFence(record);
   return transition.kind === "unchanged"
     ? [fence]
     : [
@@ -129,29 +133,23 @@ export const taxedChargeRevision = async (
  * stored tax, and the time of the first revision, when the booking was made. */
 export type TaxedOrder = { openedAt: string; record: StoredTaxAssessment };
 
-/** The attendee's booking orders whose stored tax is active and charges tax. */
-export const taxedOrders = async (
-  attendeeId: number,
-): Promise<TaxedOrder[]> => {
-  const byOrder = Map.groupBy(
-    await readTaxAssessments([attendeeId]),
-    (record) => record.bookingGroup,
-  );
+const activeTaxedOrders = (
+  stored: readonly StoredTaxAssessment[],
+): TaxedOrder[] => {
+  const byOrder = Map.groupBy(stored, (record) => record.bookingGroup);
   return [...byOrder.values()].flatMap((revisions) => {
-    const [firstRevision] = firstOf(
-      revisions,
-      "taxedOrders: empty revision group",
-    );
-    const record = requireValue(
-      revisions.at(-1),
-      "taxedOrders: empty revision group",
-    );
+    const [firstRevision] = firstOf(revisions, "Empty tax revision group");
+    const record = requireValue(revisions.at(-1), "Empty tax revision group");
     return record.state.kind === "active" &&
       record.state.assessment.policy.mode !== "none"
       ? [{ openedAt: firstRevision.occurredAt, record }]
       : [];
   });
 };
+
+/** The attendee's booking orders whose stored tax is active and charges tax. */
+export const taxedOrdersPart = (attendeeId: number): PagePart<TaxedOrder[]> =>
+  projectPart(taxAssessmentsPart([attendeeId]), activeTaxedOrders);
 
 /**
  * The writes that add a taxed charge of `gross` to a booking order, at the
@@ -176,7 +174,7 @@ export const addedTaxedChargeStatements = async (
   ).gross;
   const before = transition.before.assessment;
   return [
-    revisionFence(record, record.state.revision),
+    taxRevisionFence(record),
     insertStatement(
       {
         amount: charged,

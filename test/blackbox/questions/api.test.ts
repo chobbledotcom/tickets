@@ -37,6 +37,7 @@ import {
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 
 const UNKNOWN_DISPLAY_TYPE =
   "Display as must be radio buttons, a select box, or free text";
@@ -44,6 +45,30 @@ const OVER_TEXTAREA_ERROR = `Question text must be ${MAX_TEXTAREA_LENGTH} charac
 const OVER_ANSWER_ERROR = `Answer text must be ${MAX_INPUT_LENGTH} characters or fewer`;
 
 describeWithEnv("blackbox > questions api", { db: true }, () => {
+  it("reads answer totals without an extra database call on list or detail", async () => {
+    const { api } = await openShop();
+    const question = await createQuestionApi(api, {
+      display_type: "radio",
+      text: "Size?",
+    });
+    const readList = () => api.get(API_QUESTIONS);
+    const readDetail = () => api.get(`${API_QUESTIONS}/${question.id}`);
+    const emptyList = await measureWarmRequest(readList, readList);
+    const emptyDetail = await measureWarmRequest(readDetail, readDetail);
+
+    const answered = await addAnswerApi(api, question.id, "Small");
+    const listed = await measureWarmRequest(readList, readList);
+    const detail = await measureWarmRequest(readDetail, readDetail);
+    expect(expectJson(listed.result, 200, QuestionListEnvelope)).toEqual({
+      questions: [answered],
+    });
+    expect(expectJson(detail.result, 200, QuestionEnvelope)).toEqual({
+      question: answered,
+    });
+    expect(listed.calls).toBe(emptyList.calls);
+    expect(detail.calls).toBe(emptyDetail.calls);
+  });
+
   it("supports question and answer JSON CRUD, wire shapes, caps, cross-question 404s, and cookie auth", async () => {
     const { api, app } = await openShop();
 
@@ -141,7 +166,7 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
       API_QUESTIONS,
     );
 
-    // Add 2 answers to `first` and 1 answer to `solo` (1-answer question kills > 0 -> > 1 in list hydration).
+    // Add two answers to the first question and one to the other.
     const withSmall = await addAnswerApi(api, first.id, "Small");
     const withBoth = await addAnswerApi(api, first.id, "Large");
     const [small, large] = [withBoth.answers[0]!, withBoth.answers[1]!];

@@ -14,14 +14,14 @@ describe("loader clause names", () => {
     expect(
       isSymbolImported(
         "routeFoo",
-        'routeFromModule(() => import("#routes/foo.ts"), "routeFoo"),',
+        'routeFromModule(() => import("#features/foo.ts"), "routeFoo"),',
       ),
     ).toBe(true);
   });
 
   it("detects both quoted handlers of a getPostRoute entry", () => {
     const content =
-      'getPostRoute(\n  () => import("#routes/foo.ts"),\n  "handleFooGet",\n  "handleFooPost",\n  "foo",\n),';
+      'getPostRoute(\n  () => import("#features/foo.ts"),\n  "handleFooGet",\n  "handleFooPost",\n  "foo",\n),';
     expect(isSymbolImported("handleFooGet", content)).toBe(true);
     expect(isSymbolImported("handleFooPost", content)).toBe(true);
   });
@@ -30,14 +30,14 @@ describe("loader clause names", () => {
     expect(
       isSymbolImported(
         "foo",
-        'getPostRoute(() => import("#routes/x.ts"), "handleGet", "handlePost", "foo"),',
+        'getPostRoute(() => import("#features/x.ts"), "handleGet", "handlePost", "foo"),',
       ),
     ).toBe(false);
   });
 
   it("detects destructured exports in a routerFromModule entry", () => {
     const content =
-      'routerFromModule(\n  () => import("#routes/admin/api.ts"),\n  ({ adminApiRoutes }) => adminApiRoutes,\n),';
+      'routerFromModule(\n  () => import("#features/admin/api.ts"),\n  ({ adminApiRoutes }) => adminApiRoutes,\n),';
     expect(isSymbolImported("adminApiRoutes", content)).toBe(true);
   });
 });

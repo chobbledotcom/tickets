@@ -8,14 +8,14 @@
 
 import * as v from "valibot";
 import { columnName } from "#shared/column-names.ts";
-import { FIELD_KINDS, type StoredValue } from "#shared/rest/field-kinds.ts";
+import { FIELD_KINDS, type StoredValue } from "./field-kinds.ts";
 import type {
   ByColumn,
   ByInputKey,
   FieldKind,
   FieldSpec,
   FieldSpecs,
-} from "#shared/rest/field-specs.ts";
+} from "./field-specs.ts";
 
 /** The value rule of one field. */
 export const fieldValueSchema = (

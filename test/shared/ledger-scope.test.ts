@@ -7,6 +7,7 @@ import {
   type LedgerScope,
   ledgerScopeParam,
   ledgerScopeSelected,
+  readLedgerFilter,
   resolveLedgerScope,
   transferScopeForLedgerScope,
 } from "#shared/ledger-scope.ts";
@@ -21,11 +22,7 @@ const options = {
 describe("ledger scope", () => {
   it("resolves URL scope with listing, group, then business_cost precedence", () => {
     const resolve = (query: string) =>
-      resolveLedgerScope(
-        new URLSearchParams(query),
-        options.listings,
-        options.groups,
-      );
+      resolveLedgerScope(readLedgerFilter(new URLSearchParams(query)), options);
 
     expect(resolve("listing=1&group=2&scope=business_cost")).toEqual(listing);
     expect(resolve("listing=999&group=2&scope=business_cost")).toEqual(group);

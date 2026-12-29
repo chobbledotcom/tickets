@@ -15,7 +15,7 @@ import {
   fixedParentDays,
   type TicketListing,
 } from "#booking/model.ts";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
 import {
   availableDayCounts,

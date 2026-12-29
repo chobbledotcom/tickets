@@ -20,6 +20,7 @@ import {
   type DenoRevision,
   DenoRevisionSchema,
 } from "#shared/deno-deploy-schema.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type {
   HostingProviderApi,
   PrepareSiteFn,
@@ -176,9 +177,13 @@ const revisionOutcome = (revision: DenoRevision): Result<void> | null => {
     return null;
   }
   return errorResult(
-    `Deno revision ${revision.id} ${revision.status}: ${
-      revision.failure_reason ?? revision.status
-    }`,
+    apiFaultText(
+      paramFault(
+        "revision_failed",
+        `Deno revision ${revision.id}`,
+        `${revision.status}: ${revision.failure_reason ?? revision.status}`,
+      ),
+    ),
   );
 };
 
@@ -265,7 +270,11 @@ const prepareDenoSiteImpl: PrepareSiteFn = async (name, _code, secrets) => {
     secrets,
   );
   if (!setResult.ok) {
-    return errorResult(`Failed to set secrets: ${setResult.error}`);
+    return errorResult(
+      apiFaultText(
+        paramFault("secrets", "Failed to set secrets:", setResult.error),
+      ),
+    );
   }
   return okResult({
     defaultHostname: `https://${createResult.value.slug}.${getDenoDeployOrgSlug()}.deno.net`,

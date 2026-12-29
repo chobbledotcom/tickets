@@ -4,7 +4,7 @@ import { formatCurrency } from "#shared/currency.ts";
 import { datetimeDayLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
-import type { ColumnKind } from "#templates/components/table-columns.ts";
+import type { ColumnKind } from "./table-columns.ts";
 
 /** Read one translated table heading in the active request. */
 export const translatedTableHeader =
@@ -29,13 +29,14 @@ export const translatedTableColumn = <TRow, TContext = undefined>(
 type KindColumnBuilder = <Row, TContext = undefined>(
   headerKey: string,
   cell: TableColumn<Row, TContext>["cell"],
+  extras?: Omit<TableColumn<Row, TContext>, "cell" | "class" | "header">,
 ) => TableColumn<Row, TContext>;
 
 /** Makes a fixed table column that carries one codified {@link ColumnKind}. */
 const columnOfKind =
   (kind: ColumnKind): KindColumnBuilder =>
-  (headerKey, cell) =>
-    translatedTableColumn(headerKey, cell, { class: kind });
+  (headerKey, cell, extras) =>
+    translatedTableColumn(headerKey, cell, { ...extras, class: kind });
 
 export const quantityColumn = columnOfKind("quantity");
 export const statusColumn = columnOfKind("status");

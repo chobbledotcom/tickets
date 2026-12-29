@@ -1,14 +1,14 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import {
   isBookedLine,
   isNoQuantityLine,
   isRetainedLine,
   resolveStatusId,
-} from "#routes/admin/attendee-form-model.ts";
-import { validateParsedForm } from "#routes/admin/attendee-form-validation.ts";
+} from "#features/attendees/form-model.ts";
+import { validateParsedForm } from "#features/attendees/form-validation.ts";
+import type { AttendeeStatus } from "#features/statuses/db.ts";
 import {
   line,
   parsedBase,
@@ -102,7 +102,10 @@ describe("validateParsedForm", () => {
     );
     expect(result.valid).toBe(false);
     if (!result.valid) {
-      assertStringIncludes(result.values.lines[0]!.error ?? "", "at most 5");
+      expect(result.values.lines[0]!.fault).toEqual({
+        code: "qty_max",
+        max: 5,
+      });
     }
   });
 

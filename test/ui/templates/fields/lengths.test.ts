@@ -1,6 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { builderForm } from "#features/builder/fields.ts";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
@@ -14,7 +15,6 @@ import {
   getLoginForm,
   getSetupForm,
 } from "#templates/fields/admin.ts";
-import { builderForm } from "#templates/fields/builder.ts";
 import { getTicketFields } from "#templates/fields/ticket.ts";
 import {
   CONTACT_TEXTAREA_LIMIT,
@@ -95,6 +95,33 @@ describe("form length boundaries", () => {
             }
           : { valid: true, values: { [field.name]: value } },
       );
+    });
+  }
+
+  for (const maximum of [10_240, 51_200]) {
+    const field: Field = {
+      label: "Body",
+      ...(maximum === 51_200 && { maxlength: maximum }),
+      name: "body",
+      type: "textarea",
+    };
+    it(`textarea accepts its ${maximum}-character boundary`, () => {
+      const value = "x".repeat(maximum);
+      expect(validateForm(new FormParams({ body: value }), [field])).toEqual({
+        valid: true,
+        values: { body: value },
+      });
+      assertStringIncludes(renderField(field, ""), `maxlength="${maximum}"`);
+    });
+    it(`textarea rejects one character beyond ${maximum}`, () => {
+      expect(
+        validateForm(new FormParams({ body: "x".repeat(maximum + 1) }), [
+          field,
+        ]),
+      ).toEqual({
+        error: `Body must be ${maximum} characters or fewer`,
+        valid: false,
+      });
     });
   }
 

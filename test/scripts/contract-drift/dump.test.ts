@@ -182,7 +182,10 @@ describe("contract dump", () => {
     });
     expect(declared("stock_allocations")).toEqual({
       cancelled: {},
-      reserved: { cancel: "cancelled" },
+      checked_out: { mark_lost: "lost", return: "returned" },
+      lost: {},
+      reserved: { cancel: "cancelled", check_out: "checked_out" },
+      returned: {},
     });
     expect(declared("stock_items")?.missing).toEqual({
       check_in: "available",

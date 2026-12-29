@@ -7,6 +7,7 @@ import {
 } from "#db/keyed-cache.ts";
 import { mustReadFromPrimary } from "#db/primary-reads.ts";
 import { runWithPublicPageReads } from "#db/public-page-reads.ts";
+import { sql } from "#db/sql.ts";
 
 /** A minimal cached row: a numeric id and a secondary string key. */
 type Row = { id: number; key: string };
@@ -18,10 +19,13 @@ const makeFetchers = (rows: Row[]) => {
   const store = new Map(rows.map((r) => [r.id, r]));
   const calls = { all: 0, byIds: [] as number[][], byKeys: [] as string[][] };
   const base: Omit<KeyedCacheConfig<Row>, "ttlMs" | "now"> = {
-    fetchAll: () => {
-      calls.all++;
-      return Promise.resolve([...store.values()]);
-    },
+    allPart: () => ({
+      reads: [],
+      rows: () => {
+        calls.all++;
+        return Promise.resolve([...store.values()]);
+      },
+    }),
     fetchByIds: (ids) => {
       calls.byIds.push(ids);
       const wanted = new Set(ids);
@@ -63,7 +67,7 @@ describe("db > keyed-cache", () => {
     const { base, calls } = makeFetchers(rows);
     return {
       cache: createKeyedCache<Row>({
-        fetchAll: base.fetchAll,
+        allPart: base.allPart,
         idOf: base.idOf,
         keyOf: base.keyOf,
         now,
@@ -242,7 +246,7 @@ describe("db > keyed-cache", () => {
   it("refills from primary while replicas catch up after invalidation", async () => {
     const reads: boolean[] = [];
     const cache = createKeyedCache<Row>({
-      fetchAll: () => Promise.resolve([]),
+      allPart: () => ({ reads: [], rows: () => Promise.resolve([]) }),
       fetchByIds: (ids) => {
         reads.push(mustReadFromPrimary());
         return Promise.resolve(ids.map(row));
@@ -292,24 +296,72 @@ describe("db > keyed-cache", () => {
     expect(cache.size()).toBe(0); // but it was not cached
   });
 
-  it("a whole-set load racing an invalidation is returned but not cached", async () => {
-    let release!: (r: Row[]) => void;
+  const deferredAllCache = () => {
+    const deferred = Promise.withResolvers<Row[]>();
     const { base } = makeFetchers([]);
     const cache = createKeyedCache<Row>({
       ...base,
-      fetchAll: () =>
-        new Promise<Row[]>((r) => {
-          release = r;
-        }),
+      allPart: () => ({
+        reads: [],
+        rows: () => deferred.promise,
+      }),
+      now,
+      ttlMs: 1000,
+    });
+    return { cache, deferred };
+  };
+
+  it("a whole-set load racing an invalidation is returned but not cached", async () => {
+    const { cache, deferred } = deferredAllCache();
+    const inflight = cache.getAll();
+    cache.invalidate();
+    deferred.resolve([row(1)]);
+    expect((await inflight).map((r) => r.id)).toEqual([1]); // caller gets the data
+    expect(cache.size()).toBe(0); // snapshot was discarded
+  });
+
+  it("allPart returns cached rows with no reads when warm", async () => {
+    const { cache, calls } = build([row(1), row(2)]);
+    await cache.getAll();
+    const part = cache.allPart();
+    expect(part.reads).toEqual([]);
+    expect((await part.rows()).map((r) => r.id)).toEqual([1, 2]);
+    expect(calls.all).toBe(1);
+  });
+
+  it("allPart racing an invalidation returns rows without caching them", async () => {
+    const { cache, deferred } = deferredAllCache();
+    const part = cache.allPart();
+    cache.invalidate();
+    deferred.resolve([row(1)]);
+    expect((await part.rows()).map((r) => r.id)).toEqual([1]);
+    expect(cache.size()).toBe(0);
+  });
+
+  it("allPart attaches needsPrimary after a write invalidation", async () => {
+    const { base } = makeFetchers([row(1)]);
+    const dummyStatement = sql`SELECT 1`;
+    const cache = createKeyedCache<Row>({
+      ...base,
+      allPart: () => ({
+        reads: [
+          {
+            prime: () => {},
+            run: () => Promise.resolve(),
+            statement: dummyStatement,
+          },
+        ],
+        rows: () => Promise.resolve([row(1)]),
+      }),
       now,
       ttlMs: 1000,
     });
 
-    const inflight = cache.getAll();
-    cache.invalidate();
-    release([row(1)]);
-    expect((await inflight).map((r) => r.id)).toEqual([1]); // caller gets the data
-    expect(cache.size()).toBe(0); // snapshot was discarded
+    const before = cache.allPart().reads[0]?.needsPrimary?.();
+    cache.invalidate("write");
+    const after = cache.allPart().reads[0]?.needsPrimary?.();
+    expect(before).toBe(false);
+    expect(after).toBe(true);
   });
 
   it("defaults the clock to wall time when none is injected", async () => {

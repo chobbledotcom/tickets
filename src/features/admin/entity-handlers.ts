@@ -2,8 +2,8 @@
  * Entity loading patterns for admin route handlers
  */
 
-import { withEntity } from "#routes/entity.ts";
-import { notFoundResponse } from "#routes/response.ts";
+import { withEntity } from "#features/entity.ts";
+import { notFoundResponse } from "#features/response.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 

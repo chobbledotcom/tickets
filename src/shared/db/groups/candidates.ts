@@ -1,21 +1,33 @@
 /** The group overview and customer roster. */
 
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { attendeeBatchStatement } from "#db/attendees/select.ts";
-import {
-  combinePageParts,
-  knownPart,
-  type PagePart,
-  pageRows,
-} from "#db/fill-together.ts";
+import { customerBookings } from "#db/attendees/ticket-lines.ts";
+import { pageRows } from "#db/fill-together.ts";
 import { groupListingsPart, groupPackagePriceRows } from "#db/groups.ts";
-import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
 import { groupDayPricesPart } from "#db/listing-prices.ts";
 import { listingChoicesPart } from "#db/listings/catalog.ts";
-import { groupQuestionsPart } from "#db/questions/queries.ts";
-import { equal, inQuery, literal, notInQuery } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
+import {
+  BOOKING_ANSWER_LEVELS,
+  LINE_ANSWER_LEVELS,
+} from "#db/question-types.ts";
+import { changedAnswersPart } from "#db/questions/attendee-answers/at-booking.ts";
+import {
+  choiceAnswersForIdsPart,
+  lineAnswersPart,
+  textAnswersPart,
+} from "#db/questions/attendee-answers/reads.ts";
+import {
+  groupQuestionsPart,
+  listingFreeTextQuestionIds,
+  listingQuestionAnswerIds,
+} from "#db/questions/queries.ts";
+import {
+  inQuery,
+  notInQuery,
+  type ValuesStatement,
+} from "#db/select/expression.ts";
+import { sql, typedSql } from "#db/sql.ts";
+import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import type { OrderedListing } from "#shared/catalog-order.ts";
 import {
   type Group,
@@ -24,10 +36,11 @@ import {
   type LinkableItem,
   type ListingWithCount,
 } from "#types";
+import { groupListingIdsQuery } from "./table.ts";
 
-export const groupPriceParts = (id: number) => ({
+export const groupPriceParts = (id: number, prices = pageRows) => ({
   dayPrices: groupDayPricesPart(id),
-  rows: pageRows(groupPackagePriceRows([id])),
+  rows: prices(groupPackagePriceRows([id])),
 });
 
 export type GroupPricing = {
@@ -44,20 +57,28 @@ const hasPaidDay = (prices: Map<number, Map<number, number>>) => {
   return false;
 };
 
-/** A free member can have a positive package price. Keep the member rows
- * for the capacity check on the overview. */
-export const groupPricingPart = (
+const listingPricing = (
   group: Group,
   listings: ListingWithCount[],
-): PagePart<GroupPricing> => {
+): GroupPricing | null => {
   const hasPaidListing = listings.some(isPaidListing);
-  if (hasPaidListing || !group.isPackage || listings.length === 0) {
-    return knownPart({ hasPaidListing });
-  }
-  return combinePageParts(groupPriceParts(group.id), ({ dayPrices, rows }) => {
-    const paid = rows.some((row) => (row.packagePrice ?? 0) > 0);
-    return { hasPaidListing: paid || hasPaidDay(dayPrices), members: rows };
-  });
+  return hasPaidListing || !group.isPackage || listings.length === 0
+    ? { hasPaidListing }
+    : null;
+};
+
+/** A free member can have a positive package price. Keep the member rows
+ *  for the capacity check on the overview. */
+export const groupPricingFrom = (
+  group: Group,
+  listings: ListingWithCount[],
+  dayPrices: Map<number, Map<number, number>>,
+  rows: GroupListing[],
+): GroupPricing => {
+  const priced = listingPricing(group, listings);
+  if (priced !== null) return priced;
+  const paid = rows.some((row) => (row.packagePrice ?? 0) > 0);
+  return { hasPaidListing: paid || hasPaidDay(dayPrices), members: rows };
 };
 
 /** A candidate listing for the form: enough to sort it, name it, and show
@@ -70,14 +91,9 @@ export type GroupListingCandidate = OrderedListing &
 
 /** Include inactive members and customers with zero tickets on both tabs. */
 const groupScope = (groupId: number) => {
-  const memberIds = from(tables.group_listings)
-    .where((member) => equal(member.groupId, groupId))
-    .values((member) => member.listingId);
-  const bookings = from(tables.listing_attendees, { attendee: {} }).where(
-    (line) => [
-      equal(line.attendee.kind, literal(ATTENDEE_KIND)),
-      inQuery(line.listingId, memberIds),
-    ],
+  const memberIds = groupListingIdsQuery(groupId);
+  const bookings = customerBookings().where((line) =>
+    inQuery(line.listingId, memberIds),
   );
   return {
     bookings,
@@ -86,6 +102,44 @@ const groupScope = (groupId: number) => {
       listings: groupListingsPart(groupId),
       questions: groupQuestionsPart(memberIds, bookings.exists()),
     },
+  };
+};
+
+export const groupListingAccountIds = (groupId: number) =>
+  typedSql<ValuesStatement<string>>(
+    sql`SELECT CAST(listing_id AS TEXT)
+          FROM (${groupListingIdsQuery(groupId)})`,
+  );
+
+export const groupChoiceAnswersPart = (groupId: number) => {
+  const { bookings, memberIds } = groupScope(groupId);
+  return choiceAnswersForIdsPart(
+    bookings.values((line) => line.attendeeId),
+    listingQuestionAnswerIds(memberIds),
+  );
+};
+
+/** Every answer read a group roster needs, in its first page batch. */
+export const groupAnswerDataParts = (groupId: number, key: CryptoKey) => {
+  const { bookings, memberIds } = groupScope(groupId);
+  const attendeeIds = bookings.values((line) => line.attendeeId);
+  return {
+    attendeeAnswerMap: choiceAnswersForIdsPart(
+      attendeeIds,
+      listingQuestionAnswerIds(memberIds),
+    ),
+    changedAttendeeIds: changedAnswersPart(attendeeIds),
+    lineAnswerMap: lineAnswersPart(
+      attendeeIds,
+      memberIds,
+      listingFreeTextQuestionIds(memberIds, LINE_ANSWER_LEVELS),
+      key,
+    ),
+    textAnswerMap: textAnswersPart(
+      attendeeIds,
+      key,
+      listingFreeTextQuestionIds(memberIds, BOOKING_ANSWER_LEVELS),
+    ),
   };
 };
 

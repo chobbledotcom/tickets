@@ -1,34 +1,46 @@
 // effects: pure
 import { t } from "#i18n";
-import { defineFieldsForm } from "#shared/forms/definition.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { parseEmail } from "#shared/validation/email.ts";
+import { defineFieldsForm } from "./definition.ts";
+import { tooLongErrorOrNull } from "./text-cap.ts";
 
-const contactEmailField = () =>
-  ({
+const contactEmailField = () => {
+  const invalidEmail = `${t("fields.validation.email")}.`;
+  return {
     autocomplete: "email",
+    invalidMessage: invalidEmail,
     label: t("public.contact_email_label"),
     maxlength: MAX_INPUT_LENGTH,
     name: "email",
+    parse: parseEmail,
     required: true,
-    requiredMessage: t("fields.validation.email"),
+    requiredMessage: invalidEmail,
     type: "email",
-  }) as const;
+  } as const;
+};
 
-const messageField = () =>
-  ({
-    label: t("common.message"),
+const messageField = () => {
+  const label = t("common.message");
+  return {
+    label,
     maxlength: MAX_TEXTAREA_LENGTH,
     name: "message",
     required: true,
-    requiredMessage: "Please enter a message.",
+    requiredMessage: t("public.message_required"),
     type: "textarea",
-  }) as const;
+    // Check the cap after the email and keep the full stop in the flash.
+    validate: (text: string) => {
+      const error = tooLongErrorOrNull([
+        { label, max: MAX_TEXTAREA_LENGTH, text },
+      ]);
+      return error === null ? null : `${error}.`;
+    },
+  } as const;
+};
 
-/** The admin support form: just the message box. */
 export const getSupportForm = defineFieldsForm(() => [messageField()] as const);
 
-/** The public contact form: email address plus message box. Built per call so
- *  its labels read the catalog inside the requesting page's message groups. */
 export const getContactForm = defineFieldsForm(
   () => [contactEmailField(), messageField()] as const,
 );

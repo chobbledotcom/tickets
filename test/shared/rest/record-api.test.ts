@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { Holiday, HolidayInput } from "#db/holidays.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
+import type { Holiday, HolidayInput } from "#features/holidays/db.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   defineRecord,

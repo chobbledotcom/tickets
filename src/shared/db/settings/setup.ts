@@ -17,15 +17,15 @@ import { withTransaction } from "#db/client.ts";
 import { publicPageRef } from "#db/public-page-reads.ts";
 import { notEqual } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
-import { bumpSettingsVersion } from "#db/settings/cache.ts";
-import { getRawCached } from "#db/settings/cache-state.ts";
-import { invalidateCache, loadKeys } from "#db/settings/load.ts";
-import { settingUpsert } from "#db/settings/raw-writes.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { buildCreateUserStatement } from "#db/users.ts";
 import { insertInto } from "#db/write.ts";
 import { registerCacheReset } from "#shared/cache-registry.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { bumpSettingsVersion } from "./cache.ts";
+import { getRawCached } from "./cache-state.ts";
+import { invalidateCache, loadKeys } from "./load.ts";
+import { settingUpsert } from "./raw-writes.ts";
 
 const [getSetupCompleteCache, setSetupCompleteCache, clearSetupCache] =
   publicPageRef(() => false);

@@ -1,10 +1,17 @@
 import { settingsRead } from "#db/settings/read.ts";
+import {
+  type SubscriptionItem,
+  subscriptionItemOrNull,
+} from "#features/subscriptions/checkout-rules.ts";
+import {
+  firstRecurringChargeAt,
+  recurringCharge,
+} from "#features/subscriptions/plan.ts";
 import { checkoutMetadata } from "#payment/checkout-session.ts";
 import type { Money } from "#payment/money.ts";
 import { askProvider, type ProviderCall } from "#payment/provider-call.ts";
 import {
   providerFailureOf,
-  requireProviderFailure,
   withExactRefundMoney,
 } from "#payment/provider-failures.ts";
 import { providerLineCopy } from "#payment/provider-line-copy.ts";
@@ -20,6 +27,7 @@ import {
   type RefundRequest,
   uncertainRefund,
 } from "#payment/refund-attempt.ts";
+import { loggedProviderRefundFailure } from "#payment/refund-failure-log.ts";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
@@ -53,14 +61,6 @@ import type {
   StripeResource,
   StripeSubscription,
 } from "#shared/stripe/schemas.ts";
-import {
-  type SubscriptionItem,
-  subscriptionItemOrNull,
-} from "#shared/subscriptions/checkout-rules.ts";
-import {
-  firstRecurringChargeAt,
-  recurringCharge,
-} from "#shared/subscriptions/plan.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 
@@ -312,6 +312,12 @@ const stripeRefundResult = (
     },
   );
 
+const logStripeRefundFailure: (
+  error: unknown,
+) => RefundAttemptResult | undefined = loggedProviderRefundFailure(
+  ErrorCode.STRIPE_REFUND,
+);
+
 const refundCharge = (
   request: AuthorizedRefundRequest<"stripe">,
 ): Promise<RefundAttemptResult> =>
@@ -325,7 +331,7 @@ const refundCharge = (
         request.authorization.idempotencyKey,
         { maxNetworkRetries: REFUND_NETWORK_RETRIES.stripe },
       ),
-    failure: (error) => requireProviderFailure(error).refund,
+    failure: logStripeRefundFailure,
     judge: (refund) => stripeRefundResult(request, refund),
     unconfigured: REFUND_NOT_SENT,
   });

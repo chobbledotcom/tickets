@@ -1,18 +1,18 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { QuestionRowSchema } from "#features/questions/api-schema.ts";
+import {
+  CreateSitePageBodySchema,
+  SitePageRowSchema,
+  UpdateSitePageBodySchema,
+} from "#features/site-pages/api-schema.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
   adminApiServes,
   HolidayRowSchema,
-  QuestionRowSchema,
 } from "#shared/admin-api-resources.ts";
-import {
-  CreateSitePageBodySchema,
-  SitePageRowSchema,
-  UpdateSitePageBodySchema,
-} from "#shared/admin-api-site-pages.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 
 const RESOURCES: Record<string, AdminApiResource> = ADMIN_API_RESOURCES;
@@ -188,8 +188,15 @@ describe("admin api resource table", () => {
       }),
       warehouse: declared("Warehouse", "warehouse", {
         custom: {
+          cancelReservation: route("POST", "reservations/cancel"),
+          handover: route("POST", "reservations/handover"),
           inspect: route("GET", "inspect"),
           labels: route("GET", "labels"),
+          markLost: route("POST", "reservations/mark-lost"),
+          reservations: route("GET", "reservations"),
+          reserve: route("POST", "reservations"),
+          reviewLoss: route("POST", "reservations/loss-preview"),
+          reviewReservation: route("POST", "reservations/review"),
           scan: route("GET", "scan"),
           settings: route("GET", "settings"),
           updateSettings: route("PUT", "settings"),

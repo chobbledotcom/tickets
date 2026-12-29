@@ -169,6 +169,33 @@ screen. A feature request often names a control (the drill) instead of the goal
 - Observe real use where possible. What people say they need differs from what
   they actually do.
 
+## 11. Show short dates with full tooltips
+
+Keep calendar dates compact and consistent across every screen, table, and
+confirmation panel.
+
+- Render every single date as `1 Jan 27` inside
+  `<time datetime="YYYY-MM-DD" title="Friday 1st of January 2027">`.
+- Render date ranges without repeating the shared month or year:
+  - Same day: `1 Jan 27`
+  - Same month and year: `1-5 Jan 27`
+  - Same year, different month: `1 Jan - 5 Feb 27`
+  - Different years: `30 Dec 26 - 3 Jan 27`
+- Put the full ordinal start and end dates in the range tooltip, for example
+  `Friday 1st of January 2027 to Tuesday 5th of January 2027`.
+- Use the shared components in `src/ui/templates/components/dates.tsx`
+  (`ShortDate`, `DateRange`, and `BookingDateRange`).
+
+## 12. Never show database IDs to users
+
+Internal numeric IDs are implementation details, not domain names.
+
+- Never render internal IDs (such as `Hold #1`, `Booking #1`, or
+  `Customer #4`) in user-facing or staff-facing text.
+- Identify records with human details: customer name, hold recipient, listing
+  name, SKU, location path, and dates. Link directly to the record.
+- Keep internal IDs in URLs, hidden form inputs, and API JSON payloads only.
+
 ## Design review checklist
 
 Run these seven checks on any UI change alongside
@@ -188,3 +215,5 @@ Run these seven checks on any UI change alongside
    isolated, and extreme money or capacity edits guarded?
 7. **Input and featuritis**: Did we normalise flexible input, explain errors in
    plain words, and avoid new controls where a default or disclosure works?
+8. **Dates and IDs**: Do dates use the short format with ordinal hover tooltips,
+   and are internal database IDs hidden from visible text?

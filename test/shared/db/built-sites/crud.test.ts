@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
+import { mustReadFromPrimary } from "#db/primary-reads.ts";
+import { takePooledSiteForBuyer } from "#features/built-sites/claims.ts";
 import {
   builtSites,
   createBuiltSite,
@@ -10,8 +11,7 @@ import {
   requireBuiltSiteByIdPrimary,
   updateBuiltSite,
   updateBuiltSiteRenewalState,
-} from "#db/built-sites.ts";
-import { mustReadFromPrimary } from "#db/primary-reads.ts";
+} from "#features/built-sites/db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { wrapDbClient } from "#test-utils/record-queries.ts";
 import { builtSiteFormInput, storedSiteRow } from "./fixtures.ts";

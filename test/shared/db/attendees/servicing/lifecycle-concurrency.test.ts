@@ -2,8 +2,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
-import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { deleteListing } from "#db/listings/delete.ts";
+import { servicingStateRevision } from "#features/servicing/rules.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -98,7 +98,7 @@ describeWithEnv(
       // is gone), and the duplicate must reject rather than produce a phantom.
       await deleteServicingEvent(event.id);
       const { duplicateServicingEvent } = await import(
-        "#db/attendees/servicing.ts"
+        "#features/servicing/db.ts"
       );
       await expect(duplicateServicingEvent(event.id)).rejects.toMatchObject({
         name: "ServicingNotFoundError",

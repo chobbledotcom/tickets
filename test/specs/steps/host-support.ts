@@ -7,7 +7,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import {
   pageShowsPicture,
   uploadsAPicture,
@@ -41,11 +40,9 @@ import type { RecordedFetchCall } from "#test-utils/mocks.ts";
 
 /** The site's own words, read from production rather than written out here:
  * what it says when a support message went. The wording lives in the route
- * that sends it, src/features/admin/support.ts. */
+ * that sends it, src/features/support/admin-routes.ts. */
 const SENT = "Your message has been sent";
 
-/** What the site says when the box was sent with nothing in it. The wording
- * lives in getSupportForm, src/shared/forms/contact.ts. */
 const ENTER_A_MESSAGE = "Please enter a message.";
 
 /** The reminder the page shows after a message went. The full wording, with
@@ -255,7 +252,12 @@ Then(
   "the owner is told it could not be sent",
   function (this: TicketsWorld): void {
     const browser = scenarioBrowser(this);
-    expectFlashBanner(browser, SUPPORT_PAGE, "error", MESSAGE_SEND_FAILED);
+    expectFlashBanner(
+      browser,
+      SUPPORT_PAGE,
+      "error",
+      t("public.message_failed"),
+    );
     assert(!browser.pageText.includes(SENT));
   },
 );

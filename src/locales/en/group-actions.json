@@ -18,6 +18,7 @@
   "group_actions.form_date_shift_help": "Enter a reference date that appears in the current listings and the date you want it to become. All listing dates (and closing times) will be shifted by the same number of days.",
   "group_actions.form_reference_date": "Reference date",
   "group_actions.form_target_date": "Target date",
+  "group_actions.copy_date_range": "Choose dates that keep all listing dates and closing times between the years 0001 and 9999.",
   "group_actions.preview_heading": "Preview",
   "group_actions.preview_empty": "This group has no listings — the new group will be empty.",
   "group_actions.preview_col_original_name": "Original name",

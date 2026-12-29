@@ -10,6 +10,7 @@ import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import { combinePageParts, type PagePart } from "#db/fill-together.ts";
 import { checkGroupListingSettings } from "#db/groups/homogeneity.ts";
 import { getGroupsById, getListingsByGroupIds } from "#db/groups.ts";
 import {
@@ -21,22 +22,22 @@ import { syncListingPrices } from "#db/listing-price-sync.ts";
 import { refuseUndatedSwitchTx } from "#db/listings/daily-switch.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import {
-  type ListingCheck,
+  type ListingDeleteRule,
+  listingStockProbeStatement,
   refusalWhileRows,
 } from "#db/listings/delete-check.ts";
 import { getListingWithCount, isSlugTaken } from "#db/listings/records.ts";
 import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
-import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
-import { liveListingRefusal } from "#db/subscriptions.ts";
-import { firstProblem, requiredMapValue } from "#fp";
-import { t } from "#i18n";
 import {
   deactivationOrphanedAddOnError,
+  deactivationOrphanedAddOnErrorPart,
   listingSaveOrphanedAddOnTx,
-} from "#shared/add-on-reachability.ts";
+} from "#features/modifiers/add-on-reachability.ts";
+import { liveListingRefusal } from "#features/subscriptions/db.ts";
+import { recurringPlanError } from "#features/subscriptions/listing-rules.ts";
+import { firstProblem, requiredMapValue } from "#fp";
+import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
 import {
   dayPriceFieldsFromInput,
@@ -52,16 +53,10 @@ import {
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { parseUpdateSlug } from "#shared/rest/crud-parsers.ts";
-import { optionalFieldsSchema } from "#shared/rest/field-kinds.ts";
 import { transferValues } from "#shared/rest/field-reads.ts";
-import {
-  generateUniqueSlug,
-  normalizeSlug,
-  type SlugWithIndex,
-} from "#shared/slug.ts";
+import { optionalFieldsSchema } from "#shared/rest/kind-schemas.ts";
+import { generateUniqueSlug, type SlugWithIndex } from "#shared/slug.ts";
 import { deleteListingAttachmentFile } from "#shared/storage-cleanup.ts";
-import { recurringPlanError } from "#shared/subscriptions/listing-rules.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";
 import {
   availableDayCounts,
@@ -90,17 +85,6 @@ export const keepDailyListingDate = (
     ? stored.date
     : "";
 };
-
-/** Parse an update body's optional slug with the listing slug rules: normalise
- * it and recompute its lookup index. A body without a slug keeps the existing
- * one. */
-export const parseUpdatedListingSlug = (
-  body: Record<string, unknown>,
-  existingSlug: string,
-): Promise<{
-  slug: string;
-  slugIndex: BlindIndex;
-}> => parseUpdateSlug(body, existingSlug, normalizeSlug, hmacHash);
 
 /** Validate max_price is at least unit_price + 100 cents */
 const validateMaxPrice = (input: ListingInput): string | null => {
@@ -316,23 +300,44 @@ export const validateListingInput = async (
  * whose subscription still charges refuses, because the bookings go with the
  * listing. A link from a stock item or pool also prevents deletion. A deleted
  * listing serves no page, so the deactivation add-on rule applies too. */
-const LISTING_DELETE_CHECKS: readonly ListingCheck[] = [
-  liveListingRefusal,
-  refusalWhileRows(
-    (listingId) => {
-      const items = from(tables.stock_item_listings).where({ listingId });
-      const pools = from(tables.stock_pool_listings).where({ listingId });
-      return sql`SELECT 1 WHERE ${items.exists()} OR ${pools.exists()}`;
-    },
-    () => t("error.listing_has_stock"),
+const LISTING_DELETE_RULES = {
+  orphaned: {
+    check: (listingId: number, tx?: TxScope) =>
+      deactivationOrphanedAddOnError(new Set([listingId]), tx),
+    part: (listingId: number) =>
+      deactivationOrphanedAddOnErrorPart(new Set([listingId])),
+  },
+  stock: refusalWhileRows(listingStockProbeStatement, () =>
+    t("error.listing_has_stock"),
   ),
-  (listingId, tx) => deactivationOrphanedAddOnError(new Set([listingId]), tx),
+  subscriptions: liveListingRefusal,
+} as const;
+
+const ORDERED_LISTING_DELETE_RULES: readonly ListingDeleteRule[] = [
+  LISTING_DELETE_RULES.subscriptions,
+  LISTING_DELETE_RULES.stock,
+  LISTING_DELETE_RULES.orphaned,
 ];
 
-/** Why the listing cannot be deleted, or null. */
-export const listingDeleteError: ListingCheck = (listingId, tx) =>
-  firstProblem((check: ListingCheck) => check(listingId, tx))(
-    LISTING_DELETE_CHECKS,
+/** Batched delete guard part for sharing with confirmation entity reads. */
+export const listingDeleteErrorPart = (
+  listingId: number,
+): PagePart<string | null> =>
+  combinePageParts(
+    {
+      orphaned: LISTING_DELETE_RULES.orphaned.part(listingId),
+      stock: LISTING_DELETE_RULES.stock.part(listingId),
+      subscriptions: LISTING_DELETE_RULES.subscriptions.part(listingId),
+    },
+    ({ orphaned, stock, subscriptions }) => subscriptions ?? stock ?? orphaned,
+  );
+
+const listingDeleteErrorTx = (
+  listingId: number,
+  tx: TxScope,
+): Promise<string | null> =>
+  firstProblem((rule: ListingDeleteRule) => rule.check(listingId, tx))(
+    ORDERED_LISTING_DELETE_RULES,
   );
 
 /**
@@ -362,7 +367,7 @@ export const performListingDelete = async (
   listing: ListingWithCount,
 ): Promise<string | null> => {
   const refusal = await guardedListingWrite(
-    (tx) => listingDeleteError(listing.id, tx),
+    (tx) => listingDeleteErrorTx(listing.id, tx),
     (tx) => deleteListing(listing.id, tx),
   );
   if (refusal !== null) return refusal;

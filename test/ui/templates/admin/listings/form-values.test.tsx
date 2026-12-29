@@ -5,15 +5,15 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { t } from "#i18n";
-import type { ListingDefaults } from "#shared/listing-defaults.ts";
 import {
   defaultsToFieldValues,
   listingFormClass,
   listingFormClassAttr,
   listingToFieldValues,
   renderDayPricesFieldset,
-} from "#templates/admin/listings/form-values.tsx";
+} from "#features/listings/form-values.tsx";
+import { t } from "#i18n";
+import type { ListingDefaults } from "#shared/listing-defaults.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 

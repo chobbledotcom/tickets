@@ -175,6 +175,25 @@ the state or input that exposes the problem, its effect, and the preferred fix.
     the state that the test or model claims to cover? Exercise the transition
     and check that an incorrect outcome fails.
 
+### Model checks
+
+Apply the [model verification standard](model-verification.md) to each changed claim.
+
+- What event order or history makes a model necessary?
+- Does the `.model` specification express the rules in exact controlled-English phrases, and do tests check that changing a phrase changes the generated predicate?
+- Which production call supplies each observation? What independent law can reject it?
+- Which real defect breaks the check before a fact reaches the model?
+- Does each field have an explicit domain? Can a start read the state that it must create?
+- Does a guard test only the inputs? Can a bad result still reach the law?
+- For each named action, does `Advance` permit the exact successor from a safe source and reject a close alternative?
+- Does each refusal preserve the required fields? Can a pause hide an absent action?
+- Which facts does each control change? Which facts stay the same? Does the actual trace show the expected violation?
+- Does Apalache agree with independent expectations for the emitted starts, successors, safety laws and table lookups?
+- Does the required solver check reject each deliberate translator fault for the expected reason?
+- If a model changes or goes, which laws, event orders and controls lose evidence? Who approved each loss?
+- Which input bounds, identities, clock assumptions and atomic writes limit the claim?
+- Which tests cover the omitted cases and the joins between models?
+
 ## Schemas, libraries, and simplification
 
 49. **Express the full domain constraint in Valibot.** Does a schema accept

@@ -173,9 +173,11 @@ export const seedBenchmarkCatalogue =
 export const seedBenchmarkNavTree = async (
   ids: BenchmarkCatalogueIds,
 ): Promise<void> => {
-  const { createSitePage, sitePages } = await import("#db/site-pages.ts");
+  const { createSitePage, sitePages } = await import(
+    "#features/site-pages/db.ts"
+  );
   const { addPageItem, invalidatePageItemsCache } = await import(
-    "#db/site-page-items.ts"
+    "#features/site-pages/items-db.ts"
   );
 
   const addPage = async (name: string, slug: string): Promise<SitePage> => {

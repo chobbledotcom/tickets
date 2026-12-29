@@ -3,59 +3,16 @@
 
 import { resultRows, type TxScope } from "#db/client.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
-import { readBatchOn, readBatchPrimary } from "#db/read.ts";
-import { recordsOf } from "#db/record-table.ts";
-import { desc, inQuery } from "#db/select/expression.ts";
+import { readBatchOn } from "#db/read.ts";
+import { existsOn, recordsOf } from "#db/record-table.ts";
+import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { settingsRead } from "#db/settings/read.ts";
-import {
-  hasKitLinks,
-  hasMultiUnitAccessoryLink,
-  itemKitReads,
-  kitMembersOf,
-  type StockItemKitMember,
-} from "#db/stock/accessories.ts";
-import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
-import { liveHoldsQuery } from "#db/stock/hold-reads.ts";
-import { firstReservedDay, stockUseRefusalOn } from "#db/stock/holds.ts";
-import { listingChoices, listingChoicesQuery } from "#db/stock/item-choices.ts";
-import {
-  hasListingLinks,
-  hasMultiUnitListingLink,
-  itemListingsQuery,
-  type StockItemListingMember,
-} from "#db/stock/item-listings.ts";
-import type {
-  LinkOptionChoice,
-  LocationPathRow,
-} from "#db/stock/link-writes.ts";
-import {
-  findMovementByIdempotencyKey,
-  recordMovement,
-} from "#db/stock/movement-writes.ts";
-import { itemReservations } from "#db/stock/reservations.ts";
-import {
-  clearStockRecordLinks,
-  deleteStoredRow,
-  firstRowOn,
-  type KeyedWrite,
-  keyedSave,
-  newScanTokenColumns,
-  type RevisionChecked,
-  readCheckedRowOn,
-  revisionWrites,
-  saveStockAttributesOn,
-  statusCommand,
-} from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
-import { byId, requiredMapValue } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
+import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
-import type { StockHold } from "#shared/stock/holds.ts";
 import {
   type MovementPlace,
   movementPlace,
@@ -69,12 +26,8 @@ import {
   stockItemValues,
 } from "#shared/stock/items.ts";
 import {
-  type KitRollup,
-  kitAvailability,
-  kitRollupFor,
-} from "#shared/stock/kit-rollup.ts";
-import {
   itemEventBlockedByHold,
+  STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
@@ -83,8 +36,28 @@ import {
   type StockMovementKind,
   stockKeyText,
 } from "#shared/stock/primitives.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
-import type { DateString } from "#shared/validation/date-string.ts";
+import { hasKitLinks, hasMultiUnitAccessoryLink } from "./accessories.ts";
+import { stockSnapshotOn } from "./attribute-snapshot.ts";
+import { checkExistingClaims, stockUseRefusalOn } from "./holds.ts";
+import { hasListingLinks, hasMultiUnitListingLink } from "./item-listings.ts";
+import {
+  findMovementByIdempotencyKey,
+  recordMovement,
+} from "./movement-writes.ts";
+import { loansFor, outQuantity } from "./on-hand.ts";
+import {
+  clearStockRecordLinks,
+  deleteStoredRow,
+  firstRowOn,
+  type KeyedWrite,
+  keyedSave,
+  newScanTokenColumns,
+  type RevisionChecked,
+  readCheckedRowOn,
+  revisionWrites,
+  saveStockAttributesOn,
+  statusCommand,
+} from "./revision-writes.ts";
 
 const table = tables.stock_items;
 
@@ -104,10 +77,6 @@ export const stockItemLinkRows = from(table)
   .sortedBy("id")
   .pick("id", "name", "sku", "status");
 
-/** One item by id, or null when it is gone. */
-export const getStockItem = (id: number): Promise<StockItem | null> =>
-  recordsOf(table).find(id);
-
 export const readStockItemOn = readCheckedRowOn(table);
 
 type SkuWrite = KeyedWrite<"stock_items", "skuIndex">;
@@ -121,12 +90,16 @@ const saveBySku = keyedSave(
 
 const savedColumns = [
   "locationId",
+  "poolId",
   "revision",
   "status",
   "quantity",
   "trackingMode",
 ] as const;
-type StoredItem = Pick<StockItem, (typeof savedColumns)[number]>;
+const savedFields = columnsNamed(savedColumns);
+type StoredItem = Pick<StockItem, (typeof savedColumns)[number]> & {
+  readonly out: number;
+};
 
 /** The values of a save with a default for each one that it left out. */
 type SavedValues = ReturnType<typeof stockItemValues>;
@@ -157,6 +130,9 @@ const savedFacts = async (
     location: location ?? null,
     poolMissing: pool?.length === 0,
     quantity: values.quantity,
+    quantityToMove: stored
+      ? Math.min(stored.quantity, values.quantity) - stored.out
+      : values.quantity,
     status: stored?.status ?? STOCK_ITEM_MACHINE.start,
     storedLocationId: stored?.locationId ?? null,
     trackingMode: values.trackingMode,
@@ -260,87 +236,6 @@ export const shownMovement = ({
     : { ...shown, fromStatus, kind };
 };
 
-/** The identity and task data shown beside an item. */
-export type StockItemOverview = {
-  readonly accessories: readonly StockItemKitMember[];
-  readonly attachableChoices: readonly Pick<StockItem, "id" | "name" | "sku">[];
-  readonly attachableListings: readonly LinkOptionChoice[];
-  readonly holds: readonly StockHold[];
-  readonly kitRollup: KitRollup;
-  readonly linkedListings: readonly StockItemListingMember[];
-  readonly location: LocationPathRow;
-  readonly movements: readonly StockMovement[];
-  readonly parents: readonly StockItemKitMember[];
-  readonly pool: LinkOptionChoice | null;
-  readonly reserved: boolean;
-  readonly reservedTodayFrom: DateString | null | undefined;
-  readonly today: DateString;
-};
-
-/** Only a writable, non-retired item offers new kit and listing links. */
-export const stockItemOverviewData = async (
-  item: StockItem,
-  writable: boolean,
-): Promise<StockItemOverview> => {
-  const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
-  const today = todayDateInTz(settingsRead.timezone);
-  const poolIds = recordsOf(table)
-    .byId(item.id)
-    .values((row) => row.poolId);
-  const choiceReads = canAttach
-    ? ([listingChoicesQuery(), stockItemLinkRows] as const)
-    : ([] as const);
-  const [
-    physicalItems,
-    links,
-    locations,
-    kitHolds,
-    holds,
-    reserved,
-    [todayBooking],
-    linkedListings,
-    movements,
-    [pool],
-    listings,
-    choices,
-  ] = await readBatchPrimary([
-    ...itemKitReads(item.id, canAttach, today),
-    liveHoldsQuery(today, settingsRead.features.warehouse ? [item.id] : []),
-    itemReservations(item.id).probe(),
-    firstReservedDay(item.id, today, today),
-    itemListingsQuery(item.id),
-    itemMovementsQuery(item.id),
-    from(tables.stock_pools)
-      .where((row) => inQuery<number | null>(row.id, poolIds))
-      .pick("id", "name"),
-    ...choiceReads,
-  ]);
-  const items = kitAvailability(physicalItems, kitHolds);
-  const itemById = byId(items);
-  const locationId = requiredMapValue(itemById, item.id).locationId;
-  return {
-    ...kitMembersOf(links, items, locations, item.id),
-    attachableChoices: choices
-      ? attachableAccessoryChoices(item.id, choices, links)
-      : [],
-    attachableListings: listingChoices(listings, linkedListings),
-    holds,
-    kitRollup: kitRollupFor(
-      item.id,
-      itemById,
-      links,
-      settingsRead.warehouseReservedReady,
-    ),
-    linkedListings,
-    location: requiredMapValue(byId(locations), locationId),
-    movements: movements.map(shownMovement),
-    pool: pool ?? null,
-    reserved: reserved.length > 0,
-    reservedTodayFrom: todayBooking?.firstDay,
-    today,
-  };
-};
-
 /** The create and the update of an item. Each one checks the rules and then
  *  writes. A create starts the history of the item, and a move adds a row. */
 export const stockItemWrites = revisionWrites({
@@ -352,7 +247,10 @@ export const stockItemWrites = revisionWrites({
             tx,
             recordsOf(table)
               .byId(id)
-              .pick(...savedColumns),
+              .select((item) => ({
+                ...savedFields(item),
+                out: outQuantity(item.id),
+              })),
           ),
   }),
   save: async (
@@ -364,12 +262,8 @@ export const stockItemWrites = revisionWrites({
   ): Promise<Result<StockItem, StockItemSaveFailure>> => {
     const values = stockItemValues(input);
     if (stored && id !== null) {
-      const remaining =
-        stored.trackingMode === values.trackingMode ? values.quantity : 0;
-      if (remaining < stored.quantity) {
-        const blocked = await stockUseRefusalOn(tx, id, remaining);
-        if (blocked) return errorResult(blocked);
-      }
+      const blocked = await checkExistingClaims(tx, id, stored, values);
+      if (blocked) return errorResult(blocked);
     }
     const refusal = stockItemRefusalOrNull(
       await savedFacts(tx, id, input.locationId, values, stored),
@@ -391,7 +285,7 @@ export const stockItemWrites = revisionWrites({
 });
 
 /** Check whether `idempotencyKey` already recorded a movement inside `tx`.
- *  Returns `null` when unseen, `errorResult("idempotency_conflict")` when
+ *  Returns `null` when unseen, `refuse("idempotency_conflict")` when
  *  reused for a different item/command, or the live item snapshot to replay. */
 export const replayStockItemByKeyOn = async (
   tx: TxScope,
@@ -410,7 +304,7 @@ export const replayStockItemByKeyOn = async (
   const prior = await findMovementByIdempotencyKey(tx, idempotencyKey);
   if (prior === undefined) return null;
   if (prior.stockItemId !== id || !matches(prior)) {
-    return errorResult("idempotency_conflict");
+    return refuse("idempotency_conflict");
   }
   const current = await readCheckedRowOn(table)(tx, id);
   return okResult(await stockSnapshotOn(tx, "stock_item", current));
@@ -452,6 +346,8 @@ export const transitionStockItem: (
     if (itemEventBlockedByHold(command.event)) {
       const blocked = await stockUseRefusalOn(tx, id);
       if (blocked) return blocked;
+    } else if (await existsOn(tx, loansFor(id))) {
+      return "has_reservation";
     }
     if (!STOCK_ITEM_MACHINE.deletable(next)) return null;
     if (await hasKitLinks(tx, id)) return "has_kit_links";
@@ -474,7 +370,9 @@ export const deleteStockItem = deleteStoredRow({
       deleteFrom(tables.stock_holds).where(item),
       deleteFrom(tables.stock_allocations).where({
         ...item,
-        status: "cancelled",
+        status: STOCK_ALLOCATION_MACHINE.statusesWhere(
+          (node) => node.deletable,
+        ),
       }),
       ...clearStockRecordLinks("stock_item", stockItemId),
     ];

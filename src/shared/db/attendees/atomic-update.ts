@@ -6,25 +6,11 @@ import type {
   DesiredListingLine,
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
-import type { StoredBooking } from "#db/attendees/booking-review.ts";
-import {
-  type BookingRowPin,
-  inBookingSlot,
-  inBookingSnapshot,
-} from "#db/attendees/booking-rows.ts";
-import {
-  type BookingSlotColumns,
-  bookingSlotKey,
-  hasDuplicateBookingSlot,
-} from "#db/attendees/booking-slot.ts";
 import {
   buildCapacityCheckedInsert,
   unfitListingIds,
 } from "#db/attendees/capacity/checks.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
-import { bookingGuardIndex } from "#db/attendees/create-batch.ts";
-import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
-import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { capacityConditionFor } from "#db/capacity.ts";
 import { executeBatchWithResults, queryAll } from "#db/client.ts";
 import { knownPart, projectPageRows, readPart } from "#db/fill-together.ts";
@@ -47,6 +33,20 @@ import {
 } from "#payment/subscription-machine-spec.ts";
 import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
 import { objectMetadata } from "#shared/object-tag.ts";
+import type { StoredBooking } from "./booking-review.ts";
+import {
+  type BookingRowPin,
+  inBookingSlot,
+  inBookingSnapshot,
+} from "./booking-rows.ts";
+import {
+  type BookingSlotColumns,
+  bookingSlotKey,
+  hasDuplicateBookingSlot,
+} from "./booking-slot.ts";
+import { bookingGuardIndex } from "./create-batch.ts";
+import { attendeePiiWriteStatements } from "./pii-write.ts";
+import { LISTING_ATTENDEE_ROW_COLS } from "./queries.ts";
 
 /** A capacity check can affect no rows without an error. Break NOT NULL
  * in that case so that the batch rolls back the other writes as well. */
@@ -200,7 +200,6 @@ export const updateStatementFor = (
   ]);
 };
 
-/** The capacity model also exercises the individual writes. */
 export const lineStatementFor = (
   line: DesiredListingLine,
   attendeeId: number,

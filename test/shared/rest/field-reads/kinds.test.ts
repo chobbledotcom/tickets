@@ -3,7 +3,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
+import { GROUP_FIELDS } from "#features/groups/fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { formFieldsInput, readBody } from "#shared/rest/field-reads.ts";
 import type { FieldSpec } from "#shared/rest/field-specs.ts";
@@ -201,7 +201,7 @@ describe("the reads of each field kind", () => {
         readBody([notes], { notes: value }, null, NONE),
       ),
     ).toEqual([
-      { error: "notes has an invalid value", ok: false },
+      { error: "notes must be a string", ok: false },
       { ok: true, value: { notes: "    code" } },
     ]);
   });

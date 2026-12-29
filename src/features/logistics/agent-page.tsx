@@ -1,0 +1,67 @@
+/**
+ * The logistics-agent entity page: an owner-only Edit / Actions surface under
+ * /admin/logistics/:id. The edit panel loads eligible users and current links
+ * only when its tab is opened.
+ */
+
+import { choicePart } from "#db/choice-part.ts";
+import { projectPart, readPart } from "#db/fill-together.ts";
+import { agentUsers } from "#db/user-agents.ts";
+import {
+  decryptAdminLevel,
+  decryptUsername,
+  type UserDisplayFields,
+  userDisplayFieldsPart,
+} from "#db/users.ts";
+import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
+import { recordEditPage } from "#features/admin/record-edit-page.ts";
+import { isDeliveryRole, type LogisticsAgent } from "#types";
+import { logisticsAgentRecord } from "./agent-record.ts";
+import { type AgentUserOption, LogisticsAgentEditPanel } from "./templates.tsx";
+
+/** Users that can drive a logistics agent, decrypted as assignable options. */
+const driverOptions = async (
+  users: UserDisplayFields[],
+): Promise<AgentUserOption[]> => {
+  const options = await Promise.all(
+    users.map(async (user) => ({
+      adminLevel: await decryptAdminLevel(user),
+      id: user.id,
+      username: await decryptUsername(user),
+    })),
+  );
+  return options.filter((option) => isDeliveryRole(option.adminLevel));
+};
+
+const driverOptionsPart = () =>
+  projectPart(userDisplayFieldsPart(), driverOptions);
+
+export const loadAgentUserOptions = () => readPart(driverOptionsPart());
+
+/** The tabbed logistics-agent page. */
+export const logisticsAgentPage: EditEntityPage<LogisticsAgent> =
+  recordEditPage(logisticsAgentRecord, {
+    edit: async (agent, _ctx, rejected) => {
+      const { options: users, selected: selectedIds } = await readPart(
+        choicePart({
+          options: driverOptionsPart(),
+          selected:
+            rejected?.form.getNumberArray("userIds") ??
+            agentUsers.idsPart(agent.id),
+        }),
+      );
+      return LogisticsAgentEditPanel({
+        agent,
+        selectedUserIds: new Set(selectedIds),
+        users,
+        ...(rejected
+          ? {
+              error: rejected.error,
+              values: rejected.form.toRenderValues(),
+            }
+          : {}),
+      });
+    },
+    editSlug: "",
+    navRoute: "logisticsAgent",
+  });

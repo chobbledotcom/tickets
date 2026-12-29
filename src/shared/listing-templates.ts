@@ -403,4 +403,5 @@ export const submissionRequiresDate = (
   chosenTemplateId === "one-off-event" &&
   !submittedDimensions.daily &&
   !submittedDimensions.purchaseable &&
+  !submittedDimensions.subscribed &&
   !submittedDimensions.logistics;

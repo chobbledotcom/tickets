@@ -14,14 +14,12 @@ import {
 } from "#booking/package-cap.ts";
 import { packageBundleTotal } from "#booking/price-tree.ts";
 import { type BookingTree, fixedQuantitiesByListingId } from "#booking/tree.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
-import { byId, requiredMapValue } from "#fp";
-import { apiError, apiResponse } from "#routes/api/cors.ts";
+import { apiError, apiResponse } from "#features/api/cors.ts";
 import {
   finishFoldedBooking,
   foldAndBuildOrderLines,
   resolveParentChildChoices,
-} from "#routes/api/folded-booking.ts";
+} from "#features/api/folded-booking.ts";
 import {
   checkBookingRateLimit,
   rawBodyField,
@@ -29,26 +27,26 @@ import {
   type SlugRouteHandler,
   withApiBody,
   withSlugLoaded,
-} from "#routes/api/helpers.ts";
-import { resolvedToPublicListing } from "#routes/api/public-listing.ts";
+} from "#features/api/helpers.ts";
+import { buildChildPublicListings } from "#features/api/public-listing.ts";
 import {
   type ApiChildSelection,
   type PackageBookingBody,
   PackageBookingBodySchema,
-} from "#routes/api/request-schemas.ts";
-import { resolveDayCount } from "#routes/public/booking-dates.ts";
-import { loadBookablePackageBySlug } from "#routes/public/groups.ts";
+} from "#features/api/request-schemas.ts";
+import { getActiveHolidays } from "#features/holidays/db.ts";
+import { resolveDayCount } from "#features/public/booking-dates.ts";
+import { loadBookablePackageBySlug } from "#features/public/groups.ts";
 import {
   listingsWithQuantity,
   resolvePageDate,
-} from "#routes/public/ticket-form.ts";
-import { buildTicketListingsWithGroupCapacity } from "#routes/public/ticket-listings.ts";
+} from "#features/public/ticket-form.ts";
 import {
   ctxToBuildTreeInput,
   getTicketContext,
-} from "#routes/public/ticket-payment.ts";
-import type { TicketCtx } from "#routes/public/types.ts";
-import { getAvailableDates } from "#shared/dates.ts";
+} from "#features/public/ticket-payment.ts";
+import type { TicketCtx } from "#features/public/types.ts";
+import { byId, requiredMapValue } from "#fp";
 import { mergeListingFields } from "#shared/listing-fields.ts";
 import {
   concealLineNames,
@@ -84,20 +82,17 @@ const loadPackageContext = async (
 ): Promise<PackageContext | null> => {
   const loaded = await loadBookablePackageBySlug(slug);
   if (!loaded) return null;
-  const ticketListings = await buildTicketListingsWithGroupCapacity(
-    loaded.listings,
-  );
-  const sharedCtx = await getTicketContext(ticketListings, loaded.group);
+  const { listings } = loaded;
   const ctx: TicketCtx = {
-    ...sharedCtx,
-    listings: ticketListings,
+    ...(await getTicketContext(listings, loaded)),
+    listings,
     slugs: [slug],
   };
   const tree = buildBookingTree(ctxToBuildTreeInput(ctx));
   const limit = packageBundleLimit(
     tree,
     packageLimitInfo(
-      ticketListings,
+      listings,
       ctx.childrenByParentId,
       ctx.packageGroupRemainingByGroupId,
       ctx.packageMemberGroupIds,
@@ -170,16 +165,10 @@ export const handleGetPackage = withPackageContext(
     const members = group.hidePackageListings
       ? undefined
       : ctx.listings.map((e) => {
-          const children = packageChildren(ctx, e.listing.id)
-            .filter((child) => child.listing.active)
-            .map((child) =>
-              resolvedToPublicListing(
-                child,
-                child.listing.listingType === "daily"
-                  ? getAvailableDates(child.listing, holidays)
-                  : undefined,
-              ),
-            );
+          const children = buildChildPublicListings(
+            packageChildren(ctx, e.listing.id),
+            holidays,
+          );
           return {
             name: e.listing.name,
             quantity: requiredMapValue(memberQuantities, e.listing.id),
@@ -299,12 +288,13 @@ const resolvePackageOrder = async (
     ]),
   );
 
-  const dateResult = resolvePageDate(ctx.dates, body.date);
-  if (!dateResult.ok) return apiError(dateResult.error);
+  const selected = listingsWithQuantity(ctx.listings, quantities);
+  const dateResult = resolvePageDate(ctx.dates, body.date, selected);
+  if (!dateResult.ok) return apiError(dateResult.error, dateResult.status);
   const date = dateResult.date;
 
   const dayResult = await resolveDayCount(
-    listingsWithQuantity(ctx.listings, quantities),
+    selected,
     rawBodyField(body.dayCount),
     date,
     standIns,

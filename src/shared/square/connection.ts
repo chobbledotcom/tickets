@@ -4,8 +4,8 @@ import {
   type CredentialCheck,
   refusedCredential,
 } from "#shared/credential-check.ts";
-import type { GetSquareClient } from "#shared/square/client.ts";
-import type { SquareLocation } from "#shared/square/wire.ts";
+import type { GetSquareClient } from "./client.ts";
+import type { SquareLocation } from "./wire.ts";
 
 /** The operator-facing result of checking the stored Square configuration. */
 export type SquareConnectionTestResult = {

@@ -5,7 +5,6 @@ import { stub } from "@std/testing/mock";
 import { ENCRYPTION_PREFIX } from "#crypto/encryption.ts";
 import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
 
-import { getAllActivityLog, logActivity } from "#db/activity-log.ts";
 import {
   backfillActivityLogBatch,
   runActivityLogBackfill,
@@ -18,12 +17,13 @@ import { MAINTENANCE_TASKS } from "#shared/maintenance/registry.ts";
 import { maintenance } from "#shared/maintenance/runner.ts";
 import { nowIso } from "#shared/now.ts";
 import {
+  activityMessages,
   insertLegacyActivity,
+  logActivity,
   rawActivityMessage,
 } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
-import { withTestSession } from "#test-utils/session.ts";
 
 const captureBackfillLogs = async (
   operation: () => Promise<unknown>,
@@ -59,9 +59,7 @@ describeWithEnv("db > activity log backfill", { db: true }, () => {
       true,
     );
     // Re-encrypted rows still read back as the original plaintext for an admin.
-    const messages = (await withTestSession(() => getAllActivityLog())).map(
-      (e) => e.message,
-    );
+    const messages = await activityMessages();
     assertArrayIncludes(messages, ["legacy one"]);
     assertArrayIncludes(messages, ["legacy two"]);
   });
@@ -92,9 +90,7 @@ describeWithEnv("db > activity log backfill", { db: true }, () => {
     await backfillActivityLogBatch(settings.publicKey);
 
     // Ordered by row id descending: a crossed id in the batched UPDATEs swaps these.
-    const messages = (await withTestSession(() => getAllActivityLog())).map(
-      (e) => e.message,
-    );
+    const messages = await activityMessages();
     expect(messages).toEqual(["second plaintext", "first plaintext"]);
   });
 

@@ -1,0 +1,213 @@
+// effects: pure
+/**
+ * Admin question management templates
+ */
+
+import type { Answer, QuestionWithAnswers } from "#db/question-types.ts";
+import type { AnswerAggregateRecalculation } from "#db/questions/aggregates.ts";
+import { map } from "#fp";
+import { t } from "#i18n";
+import { Raw } from "#jsx/jsx-runtime.ts";
+import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { flatField, flatText } from "#shared/flat-text.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
+import { childEditPage } from "#templates/admin/child-edit-page.tsx";
+import {
+  recordDeletePage,
+  rowDeletePage,
+} from "#templates/admin/delete-page.tsx";
+import {
+  type ListingPanelProps,
+  listingChoicePanel,
+} from "#templates/admin/listing-panel-frame.tsx";
+import {
+  CheckboxForm,
+  IdCheckboxLabel,
+} from "#templates/components/aggregate-sections.tsx";
+import {
+  parentCountColumns,
+  reorderableListPage,
+} from "#templates/components/reorder-list.tsx";
+import { SelectField } from "#templates/components/select-field.tsx";
+import type { AdminSession, NamedRecord } from "#types";
+import { answerTextForm } from "./forms.ts";
+
+/** A question's text on one line: the name its pages show. */
+type QuestionLabel = Pick<QuestionWithAnswers, "id" | "text">;
+
+const questionName: (question: QuestionLabel) => string = flatField("text");
+
+type QuestionListRow = QuestionLabel & {
+  answerCount: number;
+  listingCount: number;
+  /** A site-wide question shows "All" instead of individual names. */
+  listingNames: string[] | null;
+};
+
+export const adminQuestionsPage = (
+  questions: QuestionListRow[],
+  session: AdminSession,
+  error: string | undefined,
+): string =>
+  reorderableListPage<QuestionListRow>({
+    columns: [
+      ...parentCountColumns<QuestionListRow>({
+        childCount: (question) => question.answerCount,
+        childHeader: t("questions.answers_column"),
+        detailHref: (question) => adminPath("question", { id: question.id }),
+        label: questionName,
+        labelHeader: t("questions.question_column"),
+      }),
+      {
+        cell: (question) => question.listingCount,
+        cellAttrs: ({ listingNames }) => ({
+          title:
+            listingNames === null
+              ? t("questions.all_listings")
+              : listingNames.join(", "),
+        }),
+        class: "quantity",
+        header: t("questions.listings_column"),
+      },
+    ],
+    emptyText: t("questions.no_questions"),
+    error,
+    items: questions,
+    reorder: ORDERED_LISTS.question.column(),
+    route: "questions",
+    session,
+    title: t("questions.title"),
+  });
+
+const renderAnswerEditPage = childEditPage({
+  context: (question: QuestionWithAnswers) =>
+    t("questions.edit_answer.question_context", {
+      text: questionName(question),
+    }),
+  deleteLabel: "questions.answer.delete.submit",
+  form: answerTextForm,
+  list: ORDERED_LISTS.answer,
+  prefix: "questions.edit_answer",
+  route: "answerEdit",
+});
+
+/** Answer edit page. Ordering still lives on the question page. */
+export const adminAnswerEditPage = (
+  question: QuestionWithAnswers,
+  answer: Answer,
+  session: AdminSession,
+  error: string | undefined,
+  aggregateRecalculation: AnswerAggregateRecalculation,
+  modifiers: NamedRecord[],
+  modifierId: number | null,
+): string =>
+  renderAnswerEditPage(question, answer, session, error, {
+    extraFields: (
+      <>
+        <label>
+          {t("questions.edit_answer.modifier_label")}
+          <SelectField
+            id="modifier_id"
+            name="modifierId"
+            options={[
+              { label: t("questions.edit_answer.modifier_none"), value: "" },
+              ...modifiers.map((m) => ({ label: m.name, value: String(m.id) })),
+            ]}
+            value={modifierId === null ? "" : String(modifierId)}
+          />
+          <small>{t("questions.edit_answer.modifier_hint")}</small>
+        </label>
+        <label>
+          <input
+            checked={answer.active || undefined}
+            name="active"
+            type="checkbox"
+            value="on"
+          />{" "}
+          Active
+          <small>
+            Deactivate to hide this answer on the booking form. Attendees who
+            already chose it keep it, and it still shows on their edit page.
+          </small>
+        </label>
+        <RunningTotalsSection
+          owner="answer"
+          record={{ answer, question }}
+          snapshot={aggregateRecalculation}
+          values={{
+            timesSelected: aggregateRecalculation.timesSelected.current,
+          }}
+        />
+      </>
+    ),
+  });
+
+/** Question delete confirmation page */
+export const adminQuestionDeletePage = recordDeletePage("questionDelete", {
+  name: questionName,
+});
+
+/** Answer delete confirmation page */
+export const adminAnswerDeletePage = rowDeletePage(
+  "answerDelete",
+  questionName,
+);
+
+/**
+ * The listing "Questions" panel: assign the site's questions to this listing.
+ * Rendered as the listing entity page's Questions tab (owner-only). Save
+ * feedback arrives as a redirect flash rendered by the page frame.
+ */
+type ListingQuestionsPanelProps = ListingPanelProps & {
+  allQuestions: QuestionWithAnswers[];
+  assignedIds: Set<number>;
+};
+
+export const ListingQuestionsPanel = (
+  props: ListingQuestionsPanelProps,
+): JSX.Element => {
+  const { allQuestions, assignedIds, listing } = props;
+  return listingChoicePanel(
+    t("questions.listing.heading", { listing: listing.name }),
+    <p>
+      <a href={adminPattern("questions")}>{t("questions.listing.manage")}</a>
+    </p>,
+    allQuestions,
+    () => (
+      <p>
+        <Raw
+          html={t("questions.listing.none_html", {
+            href: adminPattern("questions"),
+          })}
+        />
+      </p>
+    ),
+    (questions) => (
+      <CheckboxForm
+        action={`/admin/listing/${listing.id}/questions`}
+        legend={t("terms.questions")}
+        submitLabel={t("common.save")}
+      >
+        {map((q: QuestionWithAnswers) => (
+          <IdCheckboxLabel
+            checkedIds={assignedIds}
+            id={q.id}
+            label={` ${flatText(q.text)}`}
+            name="questionIds"
+          >
+            <small>
+              {" "}
+              (
+              {t("questions.listing.option_count", { count: q.answers.length })}
+              {q.answers.length > 0 && (
+                <>: {map((a: Answer) => a.text)(q.answers).join(", ")}</>
+              )}
+              )
+            </small>
+          </IdCheckboxLabel>
+        ))(questions)}
+      </CheckboxForm>
+    ),
+  );
+};

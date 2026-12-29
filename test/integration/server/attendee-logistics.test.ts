@@ -1,11 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
-import { logisticsAssignmentsPart } from "#db/logistics.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
-import { handleRequest } from "#routes";
-import type { AttendeeFormLine } from "#routes/admin/attendee-form-model.ts";
+import type { AttendeeFormLine } from "#features/attendees/form-model.ts";
 import {
   buildAttendeeLogisticsData,
   endAgentField,
@@ -14,7 +12,9 @@ import {
   SPLIT_AGENTS_FIELD,
   startAgentField,
   startTimeField,
-} from "#routes/admin/attendee-logistics.ts";
+} from "#features/logistics/attendee-logistics.ts";
+import { logisticsAssignmentsPart } from "#features/logistics/db.ts";
+import { handleRequest } from "#routes";
 import { FormParams } from "#shared/form-data.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -36,8 +36,8 @@ const bookedLine = (
   delivered: boolean,
   quantity = 1,
 ): AttendeeFormLine => ({
-  error: null,
   existingBooking: null,
+  fault: null,
   key: "",
   listing: testListingWithCount({ id, usesLogistics: delivered }),
   listingId: id,

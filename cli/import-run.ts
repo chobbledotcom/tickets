@@ -1,17 +1,18 @@
 import * as v from "valibot";
+import { listingApiBody } from "#features/catalog-transfer/listing-api-body.ts";
+import type { ListingData } from "#features/catalog-transfer/schema.ts";
 import {
   type AdminApiTransport,
   adminApiChildCreate,
   adminApiList,
+  adminApiListWithSchema,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiAttribute,
-  type AdminApiGroup,
+  type GroupRowSchema,
 } from "#shared/admin-api-resources.ts";
-import { listingApiBody } from "#shared/catalog-transfer/listing-api-body.ts";
-import type { ListingData } from "#shared/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -192,9 +193,11 @@ const syncAttributeOptions = async (
   };
 };
 
-/** The part of the listing list answer that names the site features. */
-const SiteFeaturesSchema = v.object({
-  features: v.object({ attributes: v.boolean() }),
+/** The importer must know whether the site accepts attributes. */
+const listingEntries = ADMIN_API_RESOURCES.listings.listSchema.entries;
+const ImportListingsSchema = v.looseObject({
+  ...listingEntries,
+  features: v.required(listingEntries.features.wrapped, ["attributes"]),
 });
 
 /** The attribute step of a site that has attributes turned off: nothing is
@@ -263,12 +266,17 @@ const syncAttributes = async (
   };
 };
 
+type ImportGroup = Pick<
+  v.InferOutput<typeof GroupRowSchema>,
+  "id" | "is_package" | "name"
+>;
+
 /** Create the groups the categories need; returns group id by slug. The
  * category names arrive preflighted, so no file is read here, and the group
  * list arrives from the same snapshot the namespace preflight read. */
 const syncGroups = async (
   transport: AdminApiTransport,
-  existing: readonly AdminApiGroup[],
+  existing: readonly ImportGroup[],
   entries: readonly CategoryEntry[],
   mode: ImportMode,
 ): Promise<{ groupIdsBySlug: Map<string, number>; report: ImportReport }> => {
@@ -386,9 +394,11 @@ export const runImport = async (
     `${flags.dir}/src/categories`,
     catalog.flatMap(({ product }) => product.categories),
   );
-  const snapshot = await adminApiList(transport, ADMIN_API_RESOURCES.listings);
-  const existing = snapshot.listings;
-  const { features } = v.parse(SiteFeaturesSchema, snapshot);
+  const { features, listings: existing } = await adminApiListWithSchema(
+    transport,
+    ADMIN_API_RESOURCES.listings,
+    ImportListingsSchema,
+  );
   const existingGroups = (
     await adminApiList(transport, ADMIN_API_RESOURCES.groups)
   ).groups;

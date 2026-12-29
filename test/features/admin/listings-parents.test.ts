@@ -4,13 +4,13 @@ import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { listingChildren, listingParents } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
-import { t } from "#i18n";
 import {
   copyDuplicatedChildEdges,
-  loadListingParentsSection,
+  listingEditPart,
   remapDuplicatedGroupEdges,
   validateChildEdges,
-} from "#routes/admin/listings-parents.ts";
+} from "#features/listings/parents.ts";
+import { t } from "#i18n";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -22,6 +22,7 @@ import {
   patchModifier,
 } from "#test-utils/modifiers.ts";
 import { createNamedListings } from "#test-utils/named-listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import type { ListingWithCount } from "#types";
 
 /** Create an active optional add-on attached to one group. */
@@ -78,7 +79,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
   it("loads an empty offered-under list and allows an ordinary candidate", async () => {
     const { child: candidate, parent } = await parentAndChild();
 
-    const section = await loadListingParentsSection(parent);
+    const { parents: section } = await readTestPart(listingEditPart(parent.id));
 
     expect(section.offeredUnder).toEqual([]);
     expect(section.childIds).toEqual(new Set());
@@ -92,7 +93,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     const { child: candidate, parent } = await parentAndChild();
     await listingChildren.setIds(grandparent.id, [parent.id]);
 
-    const section = await loadListingParentsSection(parent);
+    const { parents: section } = await readTestPart(listingEditPart(parent.id));
 
     const reason = t("listings_table.children_err_parent_is_child", {
       name: parent.name,
@@ -117,7 +118,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     );
     await listingChildren.setIds(candidate.id, [grandchild.id]);
 
-    const section = await loadListingParentsSection(parent);
+    const { parents: section } = await readTestPart(listingEditPart(parent.id));
 
     expect(
       section.candidates.find(({ listing }) => listing.id === candidate.id),

@@ -11,7 +11,7 @@ import { settings } from "#db/settings.ts";
 import {
   loadPublicDomain,
   publicCacheResponse,
-} from "#routes/public-origin.ts";
+} from "#features/public-origin.ts";
 import { TEXT } from "#shared/content-types.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 

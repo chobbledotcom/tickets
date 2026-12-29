@@ -20,6 +20,7 @@ const GOOD: StockItemFacts = {
   location: { id: 4, status: "active" },
   poolMissing: false,
   quantity: 1,
+  quantityToMove: 1,
   status: "available",
   storedLocationId: null,
   trackingMode: "unit",

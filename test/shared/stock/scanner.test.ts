@@ -56,6 +56,8 @@ const makeCandidate = (
   id,
   locationId,
   name: `Acc ${id}`,
+  out: 0,
+  quantity: 1,
   sku: `ACC-${id}`,
   status: "available",
   ...overrides,

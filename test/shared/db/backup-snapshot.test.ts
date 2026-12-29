@@ -7,21 +7,22 @@ import {
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { getDb, setDb, withReadSnapshot } from "#db/client.ts";
+import { initDb, SCHEMA_TABLE_NAMES } from "#db/migrations.ts";
+import { sql } from "#db/sql.ts";
 import {
   backupDumpDatabaseCalls,
   countSchemaTableRows,
   createBackup,
   exportTable,
   snapshotReader,
-} from "#db/backup-snapshot.ts";
-import { getDb, setDb, withReadSnapshot } from "#db/client.ts";
-import { initDb, SCHEMA_TABLE_NAMES } from "#db/migrations.ts";
-import { sql } from "#db/sql.ts";
+} from "#features/backups/snapshot.ts";
 import { getEnv } from "#shared/env.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { tempDir } from "#test-utils/files.ts";
 import { createNamedListings } from "#test-utils/named-listings.ts";
 
 describeWithEnv("backup snapshot", { db: true }, () => {
@@ -221,6 +222,35 @@ describeWithEnv("backup snapshot", { db: true }, () => {
   });
 
   describe("createBackup", () => {
+    it("backs up a site before its first AUTOINCREMENT table", async () => {
+      using dir = tempDir();
+      const client = createClient({ url: `file:${dir.path}/site.db` });
+      setDb(client);
+      try {
+        expect(await createBackup()).toEqual({ sequences: {}, tables: [] });
+
+        await client.execute(
+          sql`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+        );
+        await client.execute(
+          sql`INSERT INTO settings (key, value) VALUES (${"site_name"}, ${"Hall"})`,
+        );
+        expect(await createBackup()).toEqual({
+          sequences: {},
+          tables: [
+            {
+              rowCount: 1,
+              sql: `INSERT INTO "settings" ("key", "value") VALUES ('site_name', 'Hall');`,
+              table: "settings",
+            },
+          ],
+        });
+      } finally {
+        setDb(null);
+        client.close();
+      }
+    });
+
     it("returns tables in SCHEMA order", async () => {
       const { tables: backups } = await createBackup();
       expect(backups.map((b) => b.table)).toEqual(SCHEMA_TABLE_NAMES);

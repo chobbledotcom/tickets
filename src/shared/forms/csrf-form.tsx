@@ -6,11 +6,11 @@ import {
   getFlash,
   getFlashFormId,
 } from "#shared/flash-context.ts";
-import { Flash } from "#shared/forms/flash.tsx";
 import {
   appendIframeParam,
   getCurrentCsrfToken,
 } from "#shared/request-context.ts";
+import { Flash } from "./flash.tsx";
 
 export const CsrfForm = ({
   action,

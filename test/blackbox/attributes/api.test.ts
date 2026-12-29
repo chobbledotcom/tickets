@@ -74,14 +74,6 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
       ATTRIBUTES,
     );
 
-    const invalidOptions = [
-      [{}, "text is required"],
-      [{ text: "   " }, "text is required"],
-      [
-        { text: "x".repeat(251) },
-        "Option text must be 250 characters or fewer",
-      ],
-    ] as const;
     // Option create appends in order with exact snake-cased option shape; blank/missing refused.
     const afterOpt1 = expectJson(
       await api.post(`${ATTRIBUTES}/${first.id}/options`, { text: "Easy" }),
@@ -111,12 +103,20 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
     const longOption = "x".repeat(250);
     const otherOpt = expectJson(
       await api.post(`${ATTRIBUTES}/${second.id}/options`, {
-        text: longOption,
+        text: ` ${longOption} `,
       }),
       201,
       AttributeEnvelope,
     ).attribute.options[0]!;
 
+    const invalidOptions = [
+      [{}, "text is required"],
+      [{ text: "   " }, "text is required"],
+      [
+        { text: `${longOption}x` },
+        "Option text must be 250 characters or fewer",
+      ],
+    ] as const;
     await expectRefusedApiWrites(
       api,
       "POST",

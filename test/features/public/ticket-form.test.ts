@@ -2,9 +2,9 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { TicketListing } from "#booking/model.ts";
-import type { AddOnOption } from "#db/modifier-resolve.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { groupListingAnswerSets } from "#db/questions/attendee-answers/save.ts";
+import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
 import {
   type AnswerInfo,
   listingAnswerMaps,
@@ -15,7 +15,7 @@ import {
   resolvePageDate,
   ticketFormErrorResponse,
   ticketResponse,
-} from "#routes/public/ticket-form.ts";
+} from "#features/public/ticket-form.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -339,28 +339,44 @@ describe("listingsWithQuantity", () => {
 });
 
 describe("resolvePageDate", () => {
-  it("a dateless page has no date to choose", () => {
-    expect(resolvePageDate([], null)).toEqual({ date: null, ok: true });
+  const daily = {
+    listing: testListingWithCount({ listingType: "daily" }),
+    qty: 1,
+  };
+
+  it("accepts a dateless selection but not a daily ticket in the same order", () => {
+    const fixed = { listing: testListingWithCount(), qty: 1 };
+    expect(resolvePageDate([], null, [fixed])).toEqual({
+      date: null,
+      ok: true,
+    });
+    expect(resolvePageDate([], null, [fixed, daily])).toEqual({
+      error: "No dates are currently available for booking.",
+      ok: false,
+      status: 409,
+    });
   });
 
   it("keeps a submitted date the page offers", () => {
-    expect(resolvePageDate(["2026-05-01", "2026-05-02"], "2026-05-02")).toEqual(
-      { date: "2026-05-02", ok: true },
-    );
+    expect(
+      resolvePageDate(["2026-05-01", "2026-05-02"], "2026-05-02", [daily]),
+    ).toEqual({ date: "2026-05-02", ok: true });
   });
 
   it("refuses a page with dates when nothing was submitted", () => {
     // One offered date: a length check off by one would treat this as chosen.
-    expect(resolvePageDate(["2026-05-01"], null)).toEqual({
+    expect(resolvePageDate(["2026-05-01"], null, [daily])).toEqual({
       error: "Please select a valid date",
       ok: false,
+      status: 400,
     });
   });
 
   it("refuses a submitted date the page does not offer", () => {
-    expect(resolvePageDate(["2026-05-01"], "2026-05-09")).toEqual({
+    expect(resolvePageDate(["2026-05-01"], "2026-05-09", [daily])).toEqual({
       error: "Please select a valid date",
       ok: false,
+      status: 400,
     });
   });
 });

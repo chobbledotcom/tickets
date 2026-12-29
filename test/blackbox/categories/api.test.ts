@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { CategoryRowSchema } from "#shared/records/category-body.ts";
+import { CategoryRowSchema } from "#features/categories/api-schema.ts";
 import { type Api, expectJson } from "#test/blackbox/api.ts";
 import { addTicket } from "#test/blackbox/categories/support.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
@@ -18,7 +18,10 @@ import {
 } from "#test-utils/api-schemas.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { visitPage } from "#test-utils/public/page-reads.ts";
-import { recordQueries } from "#test-utils/record-queries.ts";
+import {
+  measureWarmRequest,
+  recordQueries,
+} from "#test-utils/record-queries.ts";
 
 const ADMIN_CATEGORIES = "/api/admin/categories";
 const ADMIN_LISTINGS = "/api/admin/listings";
@@ -381,10 +384,22 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       url: "/category/qa",
     });
 
-    // Missing slug answers 404.
-    const missing = await publicGet(`${PUBLIC_CATEGORIES}/does-not-exist`);
+    // Missing slug answers 404 in settings + one catalog batch.
+    const { calls: missingCalls, result: missing } = await measureWarmRequest(
+      () => publicGet(`${PUBLIC_CATEGORIES}/does-not-exist`),
+      () => publicGet(`${PUBLIC_CATEGORIES}/does-not-exist`),
+    );
+    expect(missingCalls).toBe(2);
     expect(missing.status).toBe(404);
     expect(missing.body).toEqual({ error: "Category not found" });
+
+    // Existing category detail answers in two warm calls.
+    const { calls: detailCalls, result: warmDetail } = await measureWarmRequest(
+      () => publicGet(`${PUBLIC_CATEGORIES}/qa`),
+      () => publicGet(`${PUBLIC_CATEGORIES}/qa`),
+    );
+    expect(detailCalls).toBeLessThanOrEqual(2);
+    expect(warmDetail.status).toBe(200);
 
     // Feature-off hides both public endpoints with 404.
     await removeCategory(api, child.id, "Q&A");

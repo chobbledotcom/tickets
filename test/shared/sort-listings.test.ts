@@ -1,7 +1,7 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { Holiday } from "#db/holidays.ts";
+import type { Holiday } from "#features/holidays/db.ts";
 import { addDays } from "#shared/dates.ts";
 import { loadSortedListings, sortListings } from "#shared/sort-listings.ts";
 import { todayInTz } from "#shared/timezone.ts";
@@ -360,7 +360,7 @@ describeWithEnv("loadSortedListings", { db: true }, () => {
   it("keeps every listing when no filter is passed", async () => {
     const created = await createTestListing({ name: "Unfiltered listing" });
 
-    const { listings } = await loadSortedListings();
+    const listings = await loadSortedListings();
     assertArrayIncludes(
       listings.map((listing) => listing.id),
       [created.id],

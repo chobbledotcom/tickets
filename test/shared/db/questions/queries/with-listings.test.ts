@@ -2,12 +2,12 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   answerAggregates,
-  getAnswerAggregateRecalculation,
-  getAnswerSelectionTotals,
+  getAnswerAggregateRecalculationOrNull,
 } from "#db/questions/aggregates.ts";
 import {
   getAllQuestionsWithAnswers,
   getQuestionsWithListingIds,
+  getQuestionWithAnswerTotals,
   listingQuestions,
 } from "#db/questions/queries.ts";
 import {
@@ -123,29 +123,35 @@ describeWithEnv("custom questions", { db: true }, () => {
       return { a, attendee, q };
     };
 
-    it("getAnswerSelectionTotals returns the stored times_selected", async () => {
+    it("reads a manually set total alongside the answer", async () => {
       const { a, q } = await seedAnswer();
       await answerAggregates.update(a.id, { timesSelected: 9 });
-      const totals = await getAnswerSelectionTotals([q.id]);
-      expect(totals.get(a.id)).toBe(9);
+      expect(await getQuestionWithAnswerTotals(q.id)).toMatchObject({
+        answers: [{ id: a.id, timesSelected: 9 }],
+      });
     });
 
     it("the attendee_answers trigger maintains times_selected", async () => {
       const { a, attendee, q } = await seedSelectedAnswer();
-      expect((await getAnswerSelectionTotals([q.id])).get(a.id)).toBe(1);
+      expect(await getQuestionWithAnswerTotals(q.id)).toMatchObject({
+        answers: [{ id: a.id, timesSelected: 1 }],
+      });
 
       await saveAttendeeAnswers(new Map([[attendee.id, []]]));
-      expect((await getAnswerSelectionTotals([q.id])).get(a.id)).toBe(0);
+      expect(await getQuestionWithAnswerTotals(q.id)).toMatchObject({
+        answers: [{ id: a.id, timesSelected: 0 }],
+      });
     });
 
-    it("getAnswerAggregateRecalculation flags drift from attendee answers", async () => {
+    it("getAnswerAggregateRecalculationOrNull flags drift from attendee answers", async () => {
       const { a } = await seedSelectedAnswer();
       // Force the stored total out of step with the one real selection.
       await answerAggregates.update(a.id, { timesSelected: 42 });
 
-      const recalc = await getAnswerAggregateRecalculation(a.id);
-      expect(recalc.timesSelected.current).toBe(42);
-      expect(recalc.timesSelected.recalculated).toBe(1);
+      const recalc = await getAnswerAggregateRecalculationOrNull(a.id);
+      expect(recalc).toEqual({
+        timesSelected: { current: 42, recalculated: 1 },
+      });
     });
 
     it("answerAggregates.reset rebuilds the stored total", async () => {
@@ -154,9 +160,10 @@ describeWithEnv("custom questions", { db: true }, () => {
 
       await answerAggregates.reset(a.id, ["timesSelected"]);
 
-      const recalc = await getAnswerAggregateRecalculation(a.id);
-      expect(recalc.timesSelected.current).toBe(1);
-      expect(recalc.timesSelected.recalculated).toBe(1);
+      const recalc = await getAnswerAggregateRecalculationOrNull(a.id);
+      expect(recalc).toEqual({
+        timesSelected: { current: 1, recalculated: 1 },
+      });
     });
   });
 });

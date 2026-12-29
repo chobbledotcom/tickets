@@ -1,16 +1,25 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
-import { scanSchemaAnomalies } from "#db/schema-anomaly-scan.ts";
+import { schemaAnomaliesPart } from "#db/schema-anomaly-scan.ts";
 import { sql } from "#db/sql.ts";
 import type { SchemaAnomalyKey } from "#shared/schema-atlas/types.ts";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import { placeHold } from "#test/blackbox/stock/holds.ts";
-import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
+import {
+  addBulkItem,
+  addItem,
+  itemBody,
+  stockRoom,
+} from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
 import { unitBooking } from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
+
+const scanSchemaAnomalies = () => readTestPart(schemaAnomaliesPart());
 
 /** The case name, the rule its scan must report, and the planted row. The
  *  anomaly names the row it came from, so the rule plus the row give the
@@ -77,6 +86,28 @@ const scanCases: ScanCase[] = [
   ],
 ];
 
+const reservationFixture = (attendee: number, item: number) => {
+  const plant = (
+    id: number,
+    first: string | null,
+    last: string | null,
+    quantity = 1,
+  ) =>
+    execute(sql`INSERT INTO stock_allocations
+      (id, created, updated_at, stock_item_id, item_revision, listing_attendee_id, first_day, last_day, quantity)
+      SELECT ${id}, '2099-01-01', '2099-01-01', ${item}, ${id}, id, ${first}, ${last}, ${quantity}
+      FROM listing_attendees WHERE attendee_id = ${attendee}`);
+  const expectAnomalies = async (...ids: number[]) => {
+    expect((await scanSchemaAnomalies()).anomalies).toEqual(
+      ids.map((id) => ({
+        key: "stock_allocation_invalid",
+        recordId: `stock_allocation:${id}`,
+      })),
+    );
+  };
+  return { expectAnomalies, plant };
+};
+
 describeWithEnv("schema anomaly scan", { db: true }, () => {
   it("finds nothing on a clean database", async () => {
     expect(await scanSchemaAnomalies()).toEqual({
@@ -126,55 +157,84 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
   it("reports missing reservation records, conflicts and items that cannot supply the booking", async () => {
     const { api, id: attendee, unit: item } = await unitBooking();
     await placeHold(api, item, "Private hold", "2099-01-01");
-    const plant = (id: number, first: string | null, last: string | null) =>
-      execute(sql`INSERT INTO stock_allocations
-        (id, created, updated_at, stock_item_id, item_revision, listing_attendee_id, first_day, last_day)
-        SELECT ${id}, '2099-01-01', '2099-01-01', ${item.id}, ${id}, id, ${first}, ${last}
-        FROM listing_attendees WHERE attendee_id = ${attendee}`);
+    const { expectAnomalies, plant } = reservationFixture(attendee, item.id);
     await plant(1, "2099-02-01", "2099-02-02");
     await plant(2, "2099-02-03", "2099-02-03");
-    const check = async (...ids: number[]) => {
-      expect((await scanSchemaAnomalies()).anomalies).toEqual(
-        ids.map((id) => ({
-          key: "stock_allocation_invalid",
-          recordId: `stock_allocation:${id}`,
-        })),
-      );
-    };
-    await check();
+    await expectAnomalies();
     await plant(5, "2099-01-01", "2099-01-01");
-    await check(5);
+    await expectAnomalies(5);
     await execute(
       sql`UPDATE stock_allocations SET status = 'cancelled' WHERE id = 5`,
     );
     await plant(6, "2000-01-01", "2000-01-02");
     await plant(3, "2099-02-02", "2099-02-02");
-    await check(1, 3);
+    await expectAnomalies(1, 3);
     await execute(
       sql`UPDATE stock_allocations SET status = 'cancelled' WHERE id = 3`,
     );
-    await check();
+    await expectAnomalies();
     await plant(4, null, null);
-    await check(1, 2, 4);
+    await expectAnomalies(1, 2, 4);
     await execute(
       sql`UPDATE stock_allocations SET listing_attendee_id = 999 WHERE id = 3`,
     );
     await execute(
       sql`UPDATE stock_allocations SET stock_item_id = 999 WHERE id = 4`,
     );
-    await check(3, 4);
+    await expectAnomalies(3, 4);
     await execute(
       sql`UPDATE stock_items SET status = 'checked_out' WHERE id = ${item.id}`,
     );
-    await check(1, 2, 3, 4, 6);
+    await expectAnomalies(1, 2, 3, 4, 6);
     await execute(
       sql`UPDATE stock_items SET status = 'damaged' WHERE id = ${item.id}`,
     );
-    await check(3, 4);
+    await expectAnomalies(3, 4);
     await execute(
       sql`DELETE FROM stock_item_listings WHERE stock_item_id = ${item.id}`,
     );
-    await check(1, 2, 3, 4, 6);
+    await expectAnomalies(3, 4);
+  });
+
+  it("reports only reservations that exceed the batch on a shared day", async () => {
+    const room = await unitBooking();
+    const item = await addBulkItem(room, { quantity: 12 });
+    await placeHold(room.api, item, "Private hold", "2099-01-01", 4);
+    const { expectAnomalies, plant } = reservationFixture(room.id, item.id);
+    await plant(1, null, null, 8);
+    await plant(2, "2099-01-02", "2099-01-02", 4);
+    await plant(3, "2099-01-03", "2099-01-03", 4);
+    await expectAnomalies();
+    await execute(sql`UPDATE stock_allocations SET quantity = 5 WHERE id = 3`);
+    await expectAnomalies(1, 3);
+    await execute(
+      sql`UPDATE stock_allocations SET status = 'cancelled' WHERE id > 1`,
+    );
+    await execute(sql`UPDATE stock_allocations SET quantity = 9 WHERE id = 1`);
+    await expectAnomalies(1);
+    await execute(
+      sql`UPDATE stock_allocations SET status = 'cancelled' WHERE id = 1`,
+    );
+    await plant(4, "2099-02-01", "2099-02-01", 13);
+    await expectAnomalies(4);
+    await execute(
+      sql`UPDATE stock_allocations SET status = 'lost', quantity = 3 WHERE id = 4`,
+    );
+    await execute(
+      sql`UPDATE stock_items SET quantity = 9 WHERE id = ${item.id}`,
+    );
+    await plant(5, "2099-02-01", "2099-02-01", 12);
+    await expectAnomalies();
+    await execute(sql`UPDATE stock_allocations SET quantity = 13 WHERE id = 5`);
+    await expectAnomalies(5);
+    await execute(sql`UPDATE stock_allocations SET quantity = 10 WHERE id = 5`);
+    await plant(6, "2099-02-01", "2099-02-01", 2);
+    await execute(
+      sql`UPDATE stock_allocations SET status = 'checked_out' WHERE id = 6`,
+    );
+    await expectAnomalies();
+    await execute(sql`UPDATE stock_allocations SET quantity = 10 WHERE id = 6`);
+    await expectAnomalies(5, 6);
   });
 
   it("reports every impossible warehouse state and passes clean warehouse rows", async () => {
@@ -312,12 +372,19 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
         recordId: `stock_item:${missingLocItem.id}`,
       },
     ]);
-    // Verify /admin/schema renders the live check messages cleanly.
-    const schemaHtml = (await room.app.get("/admin/schema")).html;
-    expect(schemaHtml).toContain(`stock_location:${orphanLoc.id}`);
-    expect(schemaHtml).toContain(`stock_item:${cables.id}`);
-    expect(schemaHtml).toContain(`stock_accessory:${pa.id}-&gt;${cables.id}`);
-    expect(schemaHtml).toContain(`stock_item:${retiredLinked.id}`);
+    await plantSumupRecoveryRow("co_unknown", "abandoned", null);
+    await plantSumupRecoveryRow("co_owed", "owed", "2999-01-01T00:00:00.000Z");
+    await checkAdminPage(room.app)(
+      "/admin/schema",
+      2,
+      `stock_location:${orphanLoc.id}`,
+      `stock_item:${cables.id}`,
+      `stock_accessory:${pa.id}-&gt;${cables.id}`,
+      `stock_item:${retiredLinked.id}`,
+      "<code>idx_co_unknown</code>",
+      "1 checkout needs an answer.",
+      "<code>idx_co_owed</code>",
+    );
     // Keep site referenced to avoid unused variable warning.
     expect(site.id).toBeGreaterThan(0);
   });

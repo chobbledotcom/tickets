@@ -69,7 +69,7 @@ describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
       lines: linesOnDates(stall, [today]),
       name: "Chris Wood",
     });
-    const html = await check(path, 4, "Chris Wood", "Cake stall", "16:30");
+    const html = await check(path, 3, "Chris Wood", "Cake stall", "16:30");
     expect(html).not.toContain("Pat Lane");
   });
 
@@ -90,16 +90,24 @@ describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
     const day = `/admin/calendar?date=${today}`;
     const all = await check(
       day,
-      5,
+      3,
       "Kim Hill",
+      "5/6",
       ">Refunded<",
       "Gate for Sam Reed",
       "West van",
     );
     expect(all).not.toContain("Pat Lane");
-    const filtered = await check(`${day}&agent=${van}`, 6, "Gate for Sam Reed");
+    const filtered = await check(
+      `${day}&agent=${van}`,
+      3,
+      "Gate for Sam Reed",
+      "5/6",
+    );
     expect(filtered).not.toContain("Kim Hill");
     expect(filtered).not.toContain(">Refunded<");
+    const unassigned = await check(`${day}&agent=none`, 3, "Kim Hill", "5/6");
+    expect(unassigned).not.toContain("Gate for Sam Reed");
   });
 
   it("keeps drivers on their own dates and offers the date picker only to staff", async () => {
@@ -110,7 +118,7 @@ describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
     const picker = "Select a delivery date";
     const selected = await check(
       future,
-      4,
+      3,
       picker,
       "Pat Lane",
       "Stage hire",
@@ -120,13 +128,13 @@ describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
     expect(selected).not.toContain("Sam Reed");
     await check(
       "/admin/deliveries?date=2027-01-06",
-      3,
+      2,
       picker,
       "No deliveries scheduled",
     );
     const { cookie } = await createTestAgentSession({ agentIds: [van] });
     const driver = checkAdminPage(createApp(inProcess, cookie));
-    const pinned = await driver(future, 4, "Sam Reed", "Collection");
+    const pinned = await driver(future, 3, "Sam Reed", "Collection");
     expect(pinned).not.toContain("Pat Lane");
     expect(pinned).not.toContain(picker);
   });

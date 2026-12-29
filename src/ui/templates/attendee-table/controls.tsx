@@ -33,13 +33,13 @@ import {
 } from "#shared/listing-filter.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
-import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
 import { AdminGetForm } from "#templates/components/admin-form.tsx";
 import { FilterBar } from "#templates/components/filter-bar.tsx";
 import {
   SelectField,
   type SelectOption,
 } from "#templates/components/select-field.tsx";
+import type { AttendeeTableOptions } from "./types.ts";
 
 /** One attendee list's controls and choices, handed around as a pair. */
 export type AttendeeListView = {

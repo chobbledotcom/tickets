@@ -11,6 +11,7 @@ const SOURCE_PREFIX = "../../";
 const MODEL_VERIFICATION = "../model-verification.md";
 const MODEL_VERIFICATION_HREF = `${REPOSITORY}/blob/main/docs/model-verification.md`;
 
+const SAFE_SCHEME = /^(?:https?|mailto):/i;
 const hasScheme = (href: string): boolean => /^[a-z][a-z0-9+.-]*:/i.test(href);
 
 const pageName = (name: string): string =>
@@ -25,7 +26,12 @@ export const siteHref = (href: string): string => {
     return `${REPOSITORY}/blob/main/${href.slice(SOURCE_PREFIX.length)}`;
   }
   if (href === MODEL_VERIFICATION) return MODEL_VERIFICATION_HREF;
-  if (hasScheme(href)) return href;
+  if (hasScheme(href)) {
+    if (!SAFE_SCHEME.test(href)) {
+      throw new Error(`Unsupported guide link scheme: ${href}`);
+    }
+    return href;
+  }
   return href.endsWith(".md") ? pageName(href) : href;
 };
 

@@ -11,7 +11,6 @@
  * by hand shows orange.
  */
 
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { executeBatch, resultRows, withTransaction } from "#db/client.ts";
 import { projectPageRows } from "#db/fill-together.ts";
 import { among, greaterThan } from "#db/select/expression.ts";
@@ -32,6 +31,7 @@ import {
   type PendingNotificationSide,
 } from "#shared/attendees/notification-flags.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { ATTENDEE_KIND } from "./kind.ts";
 
 /** The flag column each side owns. */
 const FLAG_COLUMN = {

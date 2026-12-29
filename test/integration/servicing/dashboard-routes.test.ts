@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, it } from "@std/testing/bdd";
-import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
+import { servicingStateRevision } from "#features/servicing/rules.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import {
   expectFormErrorPage,

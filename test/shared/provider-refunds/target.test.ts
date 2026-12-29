@@ -16,12 +16,12 @@ import { chargeMoney, foundCharge } from "#test-utils/payment-state.ts";
 import {
   completingProviderThatReads,
   completingRefundProvider,
-  fakeRefundProvider,
   notSentRefundProvider,
   refundDependencies,
   refundReference,
   sendRefundTarget,
   storedRefundAuthority,
+  uncertainRefundProvider,
   validatedRefundTarget,
 } from "./engine-helpers.ts";
 
@@ -128,21 +128,14 @@ describeWithEnv("provider refund target authority", { db: true }, () => {
     const payment = refundReference("txn-unreadable-after-send");
     let now = 100;
     let unavailable = false;
-    let sends = 0;
-    const provider = fakeRefundProvider(
-      "sumup",
-      () =>
-        Promise.resolve(
-          unavailable
-            ? { reason: "timeout", status: "unavailable" }
-            : foundCharge(),
-        ),
-      () => {
-        sends++;
-        return Promise.resolve({ kind: "uncertain", reason: "network_error" });
-      },
+    const refunding = uncertainRefundProvider("sumup", () =>
+      Promise.resolve(
+        unavailable
+          ? { reason: "timeout", status: "unavailable" }
+          : foundCharge(),
+      ),
     );
-    const dependencies = refundDependencies(provider, () => now);
+    const dependencies = refundDependencies(refunding.provider, () => now);
 
     expect(
       await requestProviderRefund(sendRefundTarget(payment), dependencies),
@@ -155,7 +148,7 @@ describeWithEnv("provider refund target authority", { db: true }, () => {
       kind: "needs_owner_choice",
       reason: "possibly_sent",
     });
-    expect(sends).toBe(1);
+    expect(refunding.sendCount()).toBe(1);
   });
 
   it("provider money contradicting the callback requires an owner choice", async () => {

@@ -4,7 +4,7 @@ import {
   adminDeactivateListingPage,
   adminListingDeletePage,
   adminReactivateListingPage,
-} from "#templates/admin/listings/lifecycle.tsx";
+} from "#features/listings/lifecycle.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

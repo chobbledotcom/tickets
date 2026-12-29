@@ -1,0 +1,38 @@
+import { it } from "@std/testing/bdd";
+import {
+  CATALOG_BUNDLE_EXAMPLE_JSON,
+  CATALOG_GROUP_EXAMPLE_JSON,
+  CATALOG_LISTING_EXAMPLE_JSON,
+} from "#features/catalog-transfer/example.ts";
+import { renderGuideSections } from "#features/guide/components.tsx";
+import { importExportSections } from "#features/guide/import-export.tsx";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+
+it("the catalog examples are labelled and code-fenced", () => {
+  /** What a `<code>` body shows: JSX escapes double quotes as entities. */
+  const shown = (code: string): string => code.replaceAll('"', "&quot;");
+  const html = String(renderGuideSections(importExportSections()));
+  expectIncludesAll(html, [
+    `<pre><code>${shown(CATALOG_LISTING_EXAMPLE_JSON)}</code></pre>`,
+    `<pre><code>${shown(CATALOG_GROUP_EXAMPLE_JSON)}</code></pre>`,
+    `<pre><code>${shown(CATALOG_BUNDLE_EXAMPLE_JSON)}</code></pre>`,
+    // The group example names its label, not the listing's.
+    "<p><strong>A group — its own fields plus its member listings (by name),",
+  ]);
+});
+
+it("the section keeps its anchor id and its promo copy joins cleanly", () => {
+  const html = String(renderGuideSections(importExportSections()));
+  // The footer deep-links use /admin/guide#import-export.
+  expectIncludesAll(html, [
+    '<h3 id="import-export">',
+    // The custom entry's word joins: an inline code word follows plain text
+    // without doubling or dropping the space the template literal carries.
+    "The top-level <code>kind</code> is either <code>&quot;listing&quot;</code>, <code>&quot;group&quot;</code>, or <code>&quot;bundle&quot;</code>, and <code>version</code> stops a file",
+    // The bundle entry names the transaction promise.
+    "The import is one transaction: nothing is created when one item fails",
+    // The tail paragraph's join: the inline <code> word follows plain text with
+    // the one space the template literal carries.
+    `Only <code>name</code> (and a listing's <code>maxAttendees</code>) are always`,
+  ]);
+});

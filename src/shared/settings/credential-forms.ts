@@ -4,10 +4,10 @@
  * wallets and the SMS gateway. `forms.ts` adds them to the form table.
  */
 
+import { SMS_PASSPHRASE_MIN_LENGTH } from "#features/sms/e2e.ts";
 import { t } from "#i18n";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
-import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
+import type { SettingsFormConfig } from "./form-schema.ts";
 
 const textInput = <
   const Name extends string,
@@ -31,36 +31,36 @@ const secretPassword = <
   const Configured extends string,
 >(
   name: Name,
-  stateField: Configured,
+  configuredStateField: Configured,
   labelKey: string,
   placeholderKey: string,
 ) =>
   ({
     autocomplete: "off",
+    configuredStateField,
     label: t(labelKey),
     maxlength: MAX_INPUT_LENGTH,
     name,
     placeholder: t(placeholderKey),
     secret: true,
-    stateField,
     type: "password",
   }) as const;
 
 const pemSecret =
-  <const Configured extends string>(stateField: Configured) =>
+  <const Configured extends string>(configuredStateField: Configured) =>
   <const Name extends string>(
     name: Name,
     labelKey: string,
     placeholder: string,
   ) =>
     ({
+      configuredStateField,
       label: t(labelKey),
       maxlength: MAX_TEXTAREA_LENGTH,
       name,
       placeholder,
       rows: 4,
       secret: true,
-      stateField,
       type: "textarea",
     }) as const;
 
@@ -99,6 +99,7 @@ export const CREDENTIAL_FORM_DEFINITIONS = [
       configuredStateField: "googleWalletConfigured",
       labelStateField: "hostGoogleWalletLabel",
     },
+    kind: "fields",
     name: "googleWallet",
     routeLabel: "Google Wallet",
   },
@@ -143,6 +144,7 @@ export const CREDENTIAL_FORM_DEFINITIONS = [
       configuredStateField: "appleWalletConfigured",
       labelStateField: "hostAppleWalletLabel",
     },
+    kind: "fields",
     name: "appleWallet",
     routeLabel: "Apple Wallet",
   },
@@ -191,6 +193,7 @@ export const CREDENTIAL_FORM_DEFINITIONS = [
           "sms.settings.webhook_secret_placeholder",
         ),
       ] as const,
+    kind: "fields",
     name: "smsGateway",
     routeLabel: "SMS gateway settings",
   },

@@ -3,45 +3,64 @@
  */
 
 import { ledgerLegs, saleLeg } from "#accounting/projection-sql.ts";
-import { hmacHash } from "#crypto/hashing.ts";
+import { hmacHash, hmacHashSync } from "#crypto/hashing.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { SUBSCRIPTION_PLAN_COLUMNS } from "#db/attendee-types.ts";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { decryptAttendeeFields, decryptPiiBlob } from "#db/attendees/pii.ts";
-import { attendeeIdOfToken, sealedContactsOf } from "#db/attendees/reads.ts";
 import {
-  ATTENDEE_FIELDS,
-  type AttendeeField,
-  type AttendeeKindFilter,
-  type AttendeeRowFor,
-  attendeeBatchStatement,
-  bookingRow,
-  type GetAttendeesQuery,
-  getAttendees,
-  pricePaidFromLedger,
-  refundedFromLedger,
-  refundedRowOf,
-} from "#db/attendees/select.ts";
-import { queryOne } from "#db/client.ts";
-import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
+  type ListingAttendeeRow,
+  SUBSCRIPTION_PLAN_COLUMNS,
+} from "#db/attendee-types.ts";
+import {
+  knownPart,
+  type PagePart,
+  pageRows,
+  primaryPageRows,
+  projectPageRows,
+  readPart,
+} from "#db/fill-together.ts";
 import { columnFrom } from "#db/query.ts";
 import { readExists } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
-import { greaterThan } from "#db/select/expression.ts";
+import {
+  desc,
+  greaterThan,
+  hasIdsToRead,
+  type IdFilter,
+  type ValuesStatement,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
+  type RowsStatement,
   type SqlStatement,
   sql,
   sqlCommas,
   sqlList,
   sqlLiteral,
+  typedSql,
 } from "#db/sql.ts";
 import { fieldById, unique } from "#fp";
 import type { AttendeeSort } from "#shared/attendee-list-controls.ts";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import type { PagedRows } from "#shared/paged-read.ts";
 import type { Attendee } from "#types";
+import { ATTENDEE_KIND } from "./kind.ts";
+import { decryptAttendeeFields, decryptPiiBlob } from "./pii.ts";
+import { attendeeIdOfToken, sealedContactsOf } from "./reads.ts";
+import {
+  ATTENDEE_FIELDS,
+  type AttendeeField,
+  type AttendeeKindFilter,
+  type AttendeeRowFor,
+  type AttendeeWhere,
+  attendeeBatchStatement,
+  bookingRow,
+  type GetAttendeesQuery,
+  getAttendees,
+  IS_ATTENDEE_KIND,
+  pricePaidFromLedger,
+  refundedFromLedger,
+  refundedRowOf,
+} from "./select.ts";
 
 /**
  * Columns for a `ListingAttendeeRow` read straight from one `listing_attendees`
@@ -73,6 +92,28 @@ export const listingAttendeeRowColumnsFrom = (
 
 export const LISTING_ATTENDEE_ROW_COLS =
   listingAttendeeRowColumnsFrom("listing_attendees");
+
+const mergeBookingsStatement = (where: SqlStatement) =>
+  typedSql<RowsStatement<ListingAttendeeRow>>(
+    sql`SELECT ${LISTING_ATTENDEE_ROW_COLS}
+        FROM listing_attendees WHERE ${where}
+        ORDER BY start_at, listing_id`,
+  );
+
+export const mergeBookingsPart = (attendeeId: number) =>
+  primaryPageRows(mergeBookingsStatement(sql`attendee_id = ${attendeeId}`));
+
+/** A token-addressed source's bookings, so the first page batch can name it. */
+export const mergeBookingsByTokenPart = (token: string) =>
+  primaryPageRows(
+    mergeBookingsStatement(
+      sql`attendee_id = (
+        SELECT attendee.id FROM attendees AS attendee
+        WHERE attendee.ticket_token_index = ${hmacHashSync(token)}
+          AND ${IS_ATTENDEE_KIND}
+      )`,
+    ),
+  );
 
 /**
  * The fields the browsing tables (the dashboard's newest attendees and the
@@ -166,12 +207,17 @@ const trimAttendeePage = <Row extends { id: number }>(
 export const peopleWithLinesOn = (
   listingIds: readonly number[] | null,
   lineMark: number | null = null,
+  listingIdsSubquery?: ValuesStatement<number>,
 ): SqlStatement =>
   sql`attendees AS pageAttendee
     JOIN listing_attendees AS pageLine ON pageLine.attendee_id = pageAttendee.id
     WHERE pageAttendee.kind = ${sqlLiteral(ATTENDEE_KIND)}${
       listingIds
         ? sql` AND pageLine.listing_id IN (${sqlList(listingIds)})`
+        : sql``
+    }${
+      listingIdsSubquery
+        ? sql` AND pageLine.listing_id IN (${listingIdsSubquery})`
         : sql``
     }${lineMark === null ? sql`` : sql` AND pageLine.id <= ${lineMark}`}`;
 
@@ -186,37 +232,56 @@ export const peopleWithLinesOn = (
  * without a second count query. PII stays encrypted, so decrypt with
  * decryptAttendees first.
  */
-export const getAttendeesPage = async <F extends AttendeeField>({
-  fields,
-  listingIds,
-  sort,
-  page,
-}: {
+const narrowListingWhere = (
+  listingIds: number[] | null,
+  listingIdsSubquery: ValuesStatement<number> | undefined,
+): AttendeeWhere => ({
+  ...(listingIds === null ? {} : { listingIds }),
+  ...(listingIdsSubquery === undefined ? {} : { listingIdsSubquery }),
+});
+
+type AttendeesPageQuery<F extends AttendeeField> = {
   fields: readonly F[];
-  /** Restrict to these listings (a single selected listing, or every listing of
-   * a chosen type). Null is the unfiltered "all listings" view. */
   listingIds: number[] | null;
+  listingIdsSubquery?: ValuesStatement<number> | undefined;
+  narrowToListingFilter?: boolean | undefined;
   sort: AttendeeSort;
   page: number;
-}): Promise<PagedRows<AttendeeRowFor<F>>> => {
+};
+
+export const attendeesPagePart = <F extends AttendeeField>({
+  fields,
+  listingIds,
+  listingIdsSubquery,
+  narrowToListingFilter = false,
+  sort,
+  page,
+}: AttendeesPageQuery<F>): PagePart<PagedRows<AttendeeRowFor<F>>> => {
   // An empty filter set matches nothing — for example a type with no listings yet.
-  if (listingIds?.length === 0) return { hasNext: false, rows: [] };
+  if (listingIds?.length === 0) return knownPart({ hasNext: false, rows: [] });
   const oldestFirst = sort === "oldest";
   const limit = ATTENDEES_PAGE_SIZE + 1;
   const offset = page * ATTENDEES_PAGE_SIZE;
-  const rows = await getAttendees({
+  const statement = attendeeBatchStatement({
     fields,
     order: oldestFirst ? "id_asc" : "id_desc",
     where: {
+      ...(narrowToListingFilter
+        ? narrowListingWhere(listingIds, listingIdsSubquery)
+        : {}),
       attendeeIdsSubquery: sql`SELECT pageAttendee.id
-           FROM ${peopleWithLinesOn(listingIds)}
+           FROM ${peopleWithLinesOn(listingIds, null, listingIdsSubquery)}
            GROUP BY pageAttendee.id
            ORDER BY pageAttendee.id ${oldestFirst ? sql`ASC` : sql`DESC`}
            LIMIT ${limit} OFFSET ${offset}`,
     },
   });
-  return trimAttendeePage(rows);
+  return projectPageRows(statement, trimAttendeePage);
 };
+
+export const getAttendeesPage = async <F extends AttendeeField>(
+  args: AttendeesPageQuery<F>,
+): Promise<PagedRows<AttendeeRowFor<F>>> => readPart(attendeesPagePart(args));
 
 /** A question about the booking rows of an attendee on some listings. */
 type LineTest<Listings> = (
@@ -254,28 +319,23 @@ export type FirstBooking = {
 /** The first real booking, or a no-quantity placeholder when no real one
  * remains. The returned row itself proves whether the action has a live
  * booking. Callers do not need a second existence query. */
-export const getFirstBooking = async (
-  attendeeId: number,
-): Promise<FirstBooking | null> => {
-  const row = await queryOne<{
-    listing_id: number;
-    quantity: number;
-  }>(
-    sql`SELECT listingAttendee.listing_id
-              , listingAttendee.quantity
-         FROM listing_attendees AS listingAttendee
-        WHERE listingAttendee.attendee_id = ${attendeeId}
-        ORDER BY (listingAttendee.quantity > 0) DESC,
-                 listingAttendee.start_at, listingAttendee.listing_id
-        LIMIT 1`,
+export const firstBookingPart = (attendeeId: number) => {
+  const first = from(tables.listing_attendees, { listing: {} })
+    .where({ attendeeId })
+    .orderBy((line) => [
+      desc(greaterThan(line.quantity, 0)),
+      line.startAt,
+      line.listingId,
+    ])
+    .limit(1)
+    .pick("listingId", "quantity");
+  return projectPageRows(first, ([line]): FirstBooking | null =>
+    line ? { active: line.quantity > 0, listingId: line.listingId } : null,
   );
-  return row === null
-    ? null
-    : {
-        active: Number(row.quantity) > 0,
-        listingId: Number(row.listing_id),
-      };
 };
+
+export const getFirstBooking = (attendeeId: number) =>
+  readPart(firstBookingPart(attendeeId));
 
 /**
  * True when any of the listings has a paid line for this attendee — a gross
@@ -306,9 +366,19 @@ export const hasPaidLine: LineTest<number[]> = (attendeeId, listingIds) =>
  * merge target and the attendee page. getAttendeeBookingRowsRaw and
  * attendeesByIdsPart opt in with `booking` for one row per booking.
  */
-export const getAttendeeRaw = async (id: number): Promise<Attendee | null> =>
-  (await loadAttendeeRows({ join: "left", where: { attendeeIds: [id] } }))[0] ??
-  null;
+export const rawAttendeePart = (id: number) => {
+  const rows = attendeeBatchStatement({
+    fields: ATTENDEE_FIELDS,
+    join: "left",
+    where: { attendeeIds: [id] },
+  });
+  return projectPageRows(
+    typedSql<RowsStatement<Attendee>>(sql`${rows} LIMIT 1`),
+    ([row]) => row ?? null,
+  );
+};
+
+export const getAttendeeRaw = (id: number) => readPart(rawAttendeePart(id));
 
 /**
  * Get an attendee by its plaintext ticket token, or null. Ticket tokens are
@@ -352,46 +422,49 @@ export const attendeesByIdsPart = (ids: number[], kind?: AttendeeKindFilter) =>
       : null,
   );
 
+type StoredContact = { id: number; piiBlob: OwnerKeyEncrypted | "" };
+
+/** Only an in-memory attendee can have an empty blob. */
+export const openStoredContact = (
+  piiBlob: StoredContact["piiBlob"],
+  privateKey: CryptoKey,
+) => decryptPiiBlob(piiBlob as OwnerKeyEncrypted, privateKey);
+
 export const attendeeNames = async (
-  rows: { id: number; piiBlob: string }[],
+  rows: StoredContact[],
   privateKey: CryptoKey,
 ): Promise<Map<number, string>> =>
   new Map(
     await mapConcurrent(
       CRYPTO_CONCURRENCY,
-      async ({ id, piiBlob }: { id: number; piiBlob: string }) =>
-        [
-          id,
-          // A stored attendee always holds owner-key ciphertext.
-          (await decryptPiiBlob(piiBlob as OwnerKeyEncrypted, privateKey)).name,
-        ] as const,
+      async ({ id, piiBlob }: StoredContact) =>
+        [id, (await openStoredContact(piiBlob, privateKey)).name] as const,
     )(rows),
   );
 
-export const attendeeNamesPart = (ids: number[], privateKey: CryptoKey) =>
-  projectPageRows(ids.length ? sealedContactsOf(ids) : null, (rows) =>
-    attendeeNames(rows, privateKey),
-  );
+const contactPart =
+  <Ids extends IdFilter, Row extends StoredContact, Value>(
+    select: (ids: Ids) => RowsStatement<Row>,
+    project: (names: Map<number, string>, rows: Row[]) => Value,
+  ) =>
+  (ids: Ids, key: () => Promise<CryptoKey>) =>
+    projectPageRows(hasIdsToRead(ids) ? select(ids) : null, async (rows) => {
+      const names = rows.length
+        ? await attendeeNames(rows, await key())
+        : new Map<number, string>();
+      return project(names, rows);
+    });
 
-export const getAttendeeNamesByIds = (ids: number[], privateKey: CryptoKey) =>
-  readPart(attendeeNamesPart(ids, privateKey));
+export const attendeeNamesPart = contactPart(
+  sealedContactsOf,
+  (names) => names,
+);
 
 /** The name and the link target must come from the same row. */
-export const attendeeLinksPart = (
-  ids: number[],
-  key: () => Promise<CryptoKey>,
-) =>
-  projectPageRows(
-    ids.length
-      ? records.attendees.byId(ids).pick("id", "kind", "piiBlob")
-      : null,
-    async (rows) => ({
-      kinds: fieldById("kind")(rows),
-      names: rows.length
-        ? await attendeeNames(rows, await key())
-        : new Map<number, string>(),
-    }),
-  );
+export const attendeeLinksPart = contactPart(
+  (ids: IdFilter) => records.attendees.byId(ids).pick("id", "kind", "piiBlob"),
+  (names, rows) => ({ kinds: fieldById("kind")(rows), names }),
+);
 
 /**
  * Get an attendee by ID (decrypted)

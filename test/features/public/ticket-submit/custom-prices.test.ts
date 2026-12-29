@@ -7,7 +7,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { customPriceFieldName } from "#booking/tree.ts";
-import { parseCustomPrices } from "#routes/public/ticket-submit/parse.ts";
+import { parseCustomPrices } from "#features/public/ticket-submit/parse.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { priceFormValue } from "#test-utils/db-helpers/listing-forms.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

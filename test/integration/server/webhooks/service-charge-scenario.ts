@@ -1,4 +1,4 @@
-import type { ModifierRow } from "#db/modifiers.ts";
+import type { ModifierRow } from "#features/modifiers/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
 

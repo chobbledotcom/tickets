@@ -5,17 +5,6 @@
  * means, and join a new area to the half its name sorts into.
  */
 
-import {
-  OWNER_AUDIENCE,
-  onePageAreas,
-  openInReadOnly,
-} from "#shared/admin-surface/definitions.ts";
-import {
-  childWrites,
-  contentWrites,
-  imageWrites,
-  recordArea,
-} from "#shared/admin-surface/record-area.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { SETTINGS_ENDPOINT_DESTINATIONS } from "#shared/settings/endpoints.ts";
 import {
@@ -32,6 +21,13 @@ import {
   SITE_ADMIN_LEVELS,
   STAFF_ADMIN_LEVELS,
 } from "#types";
+import { OWNER_AUDIENCE, onePageAreas, openInReadOnly } from "./definitions.ts";
+import {
+  childWrites,
+  contentWrites,
+  imageWrites,
+  recordArea,
+} from "./record-area.ts";
 
 /** The area of one stock record. Staff manage the record, its attributes,
  *  images, notes, and status. Only an owner deletes it. `segment` is the last

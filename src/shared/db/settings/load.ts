@@ -8,7 +8,14 @@
  */
 
 import { publicPageCache } from "#db/public-page-reads.ts";
-import { applyKeys } from "#db/settings/apply.ts";
+import { recordSettingsLoaded } from "#db/settings-audit.ts";
+import { mapNotNullish, unique } from "#fp";
+import {
+  type CacheInvalidation,
+  registerTableInvalidation,
+} from "#shared/cache-registry.ts";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { applyKeys } from "./apply.ts";
 import {
   currentVersion,
   getCacheState,
@@ -19,16 +26,9 @@ import {
   resetCache,
   settingsQuery,
   settingsReadRefill,
-} from "#db/settings/cache.ts";
-import { clearCacheState } from "#db/settings/cache-state.ts";
-import { resetSnapshot } from "#db/settings/snapshot.ts";
-import { recordSettingsLoaded } from "#db/settings-audit.ts";
-import { mapNotNullish, unique } from "#fp";
-import {
-  type CacheInvalidation,
-  registerTableInvalidation,
-} from "#shared/cache-registry.ts";
-import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+} from "./cache.ts";
+import { clearCacheState } from "./cache-state.ts";
+import { resetSnapshot } from "./snapshot.ts";
 
 const fetchEntries = (keys: readonly string[]) =>
   settingsReadRefill.fetch(() => readSettingEntries(settingsQuery(keys)));

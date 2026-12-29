@@ -13,13 +13,14 @@ import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { getDb } from "#db/client.ts";
 import {
-  countPurgeableOrphanedAttendees,
+  purgeableOrphanCountPart,
   purgeOrphanedAttendees,
 } from "#db/orphan-attendees.ts";
 import { sql } from "#db/sql.ts";
 import { nowIso } from "#shared/now.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { attendeeExists } from "#test-utils/db-helpers/attendees.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   childRowCount,
   createServicingHold,
@@ -46,7 +47,7 @@ describeWithEnv("servicing §15 — deletion & orphan purge", { db: true }, () =
   it("orphan purge never counts or deletes a servicing event with no bookings", async () => {
     const { id } = await createServicingHold();
     await orphanServicingEvent(id);
-    expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(0);
+    expect(await readTestPart(purgeableOrphanCountPart(nowIso()))).toBe(0);
     expect(await purgeOrphanedAttendees(nowIso())).toBe(0);
     expect(await attendeeExists(id)).toBe(true);
   });
@@ -63,7 +64,7 @@ describeWithEnv("servicing §15 — deletion & orphan purge", { db: true }, () =
     const { id } = await createServicingHold();
     await orphanServicingEvent(id);
     expect(await kindOf(id)).toBe(SERVICING_KIND);
-    expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(0);
+    expect(await readTestPart(purgeableOrphanCountPart(nowIso()))).toBe(0);
   });
 
   it("deleting a servicing event also clears its service_costs rows", async () => {

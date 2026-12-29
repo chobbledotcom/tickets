@@ -7,9 +7,9 @@ import { execute } from "#db/client.ts";
 import { hashEmail, hashPhone } from "#db/contact-preferences.ts";
 import { setGroupPackageMembers, setListingGroups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
-import { modifierGroups, modifierListings } from "#db/modifiers.ts";
 import { sql } from "#db/sql.ts";
-import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
+import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
+import { modifierGroups, modifierListings } from "#features/modifiers/db.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { bookingIntent } from "#test/features/api/payment-processing/index/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -165,7 +165,6 @@ describeWithEnv("paid order snapshot IO", { db: true }, () => {
         modifierId: modifier.id,
         name: "Scoped charge",
         quantity: 1,
-        scopedSubtotal: 1000,
       },
     ]);
     expect(pricing.total).toBe(4100);
@@ -193,7 +192,6 @@ describeWithEnv("paid order snapshot IO", { db: true }, () => {
         modifierId: modifier.id,
         name: "Scoped charge",
         quantity: 1,
-        scopedSubtotal: 3000,
       },
     ]);
     expect(pricing.total).toBe(4300);

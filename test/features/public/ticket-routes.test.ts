@@ -3,12 +3,12 @@ import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { settings } from "#db/settings.ts";
-import { addPageItem } from "#db/site-page-items.ts";
-import { handleRequest } from "#routes";
 import {
   getFromEmailIfConfigured,
   handleTicketQrGet,
-} from "#routes/public/ticket-routes.ts";
+} from "#features/public/ticket-routes.ts";
+import { addPageItem } from "#features/site-pages/items-db.ts";
+import { handleRequest } from "#routes";
 import { hostEmail } from "#shared/email.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { submitMultiTicketForm, submitTicketForm } from "#test-utils/csrf.ts";
@@ -17,13 +17,17 @@ import {
   createTestGroup,
   updateTestGroup,
 } from "#test-utils/db-helpers/groups.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createTestListing,
+  deactivateTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { validEmail } from "#test-utils/email.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import {
   connectResendProvider,
   enablePublicSite,
+  seedEmailSettings,
 } from "#test-utils/settings.ts";
 import type { ListingWithCount } from "#types";
 
@@ -100,6 +104,18 @@ describeWithEnv("public ticket routes", { db: true }, () => {
       slug: "no-such-thing",
     });
     expect(response.status).toBe(404);
+  });
+
+  it("an inactive listing has neither a page nor a QR", async () => {
+    await enablePublicSite();
+    const listing = await createTestListing({ name: "Closed Tour" });
+    await deactivateTestListing(listing.id);
+    const qr = await handleTicketQrGet(mockRequest("/"), {
+      slug: listing.slug,
+    });
+    expect(qr.status).toBe(404);
+    const page = await handleRequest(mockRequest(`/ticket/${listing.slug}`));
+    expect(page.status).toBe(404);
   });
 
   it("a group's QR exists only while the group offers something bookable", async () => {
@@ -407,9 +423,11 @@ describeWithEnv("public ticket routes", { db: true }, () => {
         fromAddress: validEmail("host@example.com"),
         provider: "resend",
       });
-      await settings.update.email.provider("resend");
-      await settings.update.email.apiKey("re_test_key");
-      await settings.update.email.fromAddress("site@example.com");
+      await seedEmailSettings({
+        apiKey: "re_test_key",
+        from: "site@example.com",
+        provider: "resend",
+      });
       expect(await getFromEmailIfConfigured()).toBe("site@example.com");
     });
   });

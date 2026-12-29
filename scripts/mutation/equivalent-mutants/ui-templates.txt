@@ -22,31 +22,14 @@ src/ui/templates/attendee-table/columns.tsx::email.cell~1c5tvxb  || → ?? audit
 # calendar page detail table — the rows the calendar builds are the attendees
 # count row plus at least one checked-in row, so sharedRows.length is 0 or >= 2
 # and `> 0` and `> 1` agree on both.
-src/ui/templates/admin/calendar.tsx::adminCalendarPage.body~1bmsecb  0→1 audited:094szfg # sharedRows is buildSharedDetailRows output without skipAttendees: one attendee-count row plus buildCheckedInRows (always at least one row), so the length is 0 or at least 2 — `> 0` and `> 1` pick the same branch on both
+src/features/calendar/templates.tsx::adminCalendarPage.body~1bmsecb  0→1 audited:0lmijmn # sharedRows is buildSharedDetailRows output without skipAttendees: one attendee-count row plus buildCheckedInRows (always at least one row), so the length is 0 or at least 2 — `> 0` and `> 1` pick the same branch on both
 
-src/ui/templates/admin/settings/logistics.tsx::LogisticsAgentEditPanel.html~01ax7pa  ?? → || audited:1h8woep # values is a form-values object or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
+src/features/logistics/templates.tsx::LogisticsAgentEditPanel.html~01ax7pa  ?? → || audited:0h856my # values is a form-values object or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
 src/ui/templates/admin/site-content.tsx::contentEntityEditPanel~1bqq4sr ??→|| audited:16syhks # submitted.values is a Record<string, string> or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
 
-# schema-atlas.tsx: formatTimeAgo returns a formatted string or null, never
-# "", so ?? and || pick the same side for every input.
-src/ui/templates/admin/settings/system-map.tsx::UnansweredMoneySection~15crpim ??→|| audited:149t04i # formatTimeAgo → string|null, never ""
-
-# group-actions.tsx — the duplicate page reads the stashed replacements once
-# into `restored`. savedFormValueOrNull answers string or null, and every
-# fallback here is "", so for null and for a submitted "" both operators
-# render the same empty value; no stashed state can tell them apart.
-src/ui/templates/admin/attendees.tsx::adminBlockedRefundAttendeePage~0077u6j  refund → "" audited:14szjn2 # a disabled confirm page renders no form, so this action segment is never read
-
-# attendee detail — fallbacks whose left side can never be falsy-but-non-null.
-src/ui/templates/admin/attendee-detail.tsx::bookingColumns.parent~1ekfd23  ?? → || audited:12fbvx8 # nameByListingId holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the empty fallback is the only falsy string, and it cannot occur
-
-# attendee-form listing editor — fallbacks whose left side can never be falsy-but-non-null.
-src/ui/templates/admin/attendee-form/listing-editor.tsx::listingNameCell.quantity~0qpkr8t  0 → 1 audited:0pxn7e8 # with no booking, checkedIn is 0, and BookingStatusBadges reads quantity only when checkedIn is above 0
-src/ui/templates/admin/attendee-form/listing-editor.tsx::pathLabel.name~0i58gz8  ?? → || audited:0pxn7e8 # parentNamesById holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the falsy fallback cannot occur
-
-# servicing pages (features/admin/servicing) — fallbacks whose left side can
+# servicing pages (features/servicing) — fallbacks whose left side can
 # never be falsy-but-non-null.
-src/features/admin/servicing/cost-table.tsx::costListingDisplay.name~0u6nohx  ?? → || audited:133r581 # Both the business label and saved listing names are non-empty. Only a deleted listing has no name.
+src/features/servicing/cost-table.tsx::costListingDisplay.name~0u6nohx  ?? → || audited:1roxegv # Both the business label and saved listing names are non-empty. Only a deleted listing has no name.
 
 # bulk-email compose draft fallbacks: the draft body and marketing flag are a
 # string and a boolean, so `??` and `||` pick the same fallback on every input.

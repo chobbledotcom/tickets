@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { encrypt } from "#crypto/encryption.ts";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
-import { execute, executeBatch, queryOne } from "#db/client.ts";
+import { executeBatch, queryOne } from "#db/client.ts";
 import {
   ALL_SETTINGS_KEYS,
   CONFIG_KEYS,
   type SettingsData,
   settings,
 } from "#db/settings.ts";
-import { sql, sqlLiteral } from "#db/sql.ts";
+import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import {
   type AdminFeatureKey,
   type EnabledFeatures,
@@ -18,6 +19,7 @@ import {
 } from "#shared/admin-features.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { describeWithEnv } from "./db.ts";
+import { withDbFault } from "./db-fault.ts";
 import { withMocks } from "./mocks.ts";
 import { insertModifier } from "./modifiers.ts";
 
@@ -154,24 +156,31 @@ export const SEEDED_FEATURE_RECORDS: EnabledFeatures = featuresOn(
   "servicing",
 );
 
-/** Run an action while every attempt to persist the feature setting fails. */
-export const withFeatureWriteFailure = async <T>(
-  run: () => Promise<T>,
-): Promise<T> => {
-  await execute(sql`
-    CREATE TRIGGER fail_feature_write
-    BEFORE INSERT ON settings
-    WHEN NEW.key = ${sqlLiteral(CONFIG_KEYS.ENABLED_FEATURES)}
-    BEGIN
-      SELECT RAISE(ABORT, 'feature enable failed');
-    END
-  `);
-  try {
-    return await run();
-  } finally {
-    await execute(sql`DROP TRIGGER IF EXISTS fail_feature_write`);
-  }
-};
+const failSettingWrite =
+  (key: string, message: string) =>
+  <T>(run: () => Promise<T>): Promise<T> => {
+    const name = "fail_setting_write";
+    return withDbFault(
+      sql`CREATE TRIGGER ${sqlName(name)}
+      BEFORE INSERT ON settings
+      WHEN NEW.key = ${sqlLiteral(key)}
+      BEGIN
+        SELECT RAISE(ABORT, ${sqlLiteral(message)});
+      END`,
+      name,
+      run,
+    );
+  };
+
+export const withFeatureWriteFailure = failSettingWrite(
+  CONFIG_KEYS.ENABLED_FEATURES,
+  "feature enable failed",
+);
+
+export const withEmailKeyWriteFailure = failSettingWrite(
+  CONFIG_KEYS.EMAIL_API_KEY,
+  "email key write failed",
+);
 
 export const testWithSetting = (
   name: string,
@@ -274,13 +283,37 @@ export const disablePublicSite = async (): Promise<void> => {
 /** The address the site both sends from and delivers contact messages to. */
 export const CONTACT_OWNER_EMAIL = "owner@example.com";
 
-/** Point the site's email at the stand-in provider, so every kind of message
- * the site sends — contact, support, bulk — shares one set-up. The key is
- * never checked; only that a provider is configured. */
-export const connectResendProvider = async (): Promise<void> => {
-  await settings.update.email.provider("resend");
-  await settings.update.email.apiKey("re_test_key");
+/** Read the email settings from storage, not from the request snapshot. */
+export const storedEmailSettings = async () => {
+  await settingsAsStored();
+  return {
+    apiKey: settings.email.apiKey,
+    from: settings.email.fromAddress,
+    provider: settings.email.provider,
+  };
 };
+
+/** Seed only the named email settings, including old or unsupported values. */
+export const seedEmailSettings = async ({
+  apiKey,
+  from,
+  provider,
+}: Partial<Awaited<ReturnType<typeof storedEmailSettings>>>): Promise<void> => {
+  if (provider !== undefined) {
+    await settings.setRaw(CONFIG_KEYS.EMAIL_PROVIDER, provider);
+  }
+  if (apiKey !== undefined) {
+    await settings.setRaw(CONFIG_KEYS.EMAIL_API_KEY, await encrypt(apiKey));
+  }
+  if (from !== undefined) {
+    await settings.setRaw(CONFIG_KEYS.EMAIL_FROM_ADDRESS, await encrypt(from));
+  }
+  await settingsAsStored();
+};
+
+/** Point the site at the stand-in provider for delivery tests. */
+export const connectResendProvider = (): Promise<void> =>
+  seedEmailSettings({ apiKey: "re_test_key", provider: "resend" });
 
 /** Everything the public contact form needs before anybody can use it. Shared
  * by the story and the direct tests so the two can never drift into checking

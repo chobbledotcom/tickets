@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { pairEntriesByListing } from "#routes/api/payment-processing/create.ts";
+import { pairEntriesByListing } from "#features/api/payment-processing/create.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 /** A validated item carries a listing (the only field the pairing reads). */

@@ -9,11 +9,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { type Stub, spy, stub } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
-import type { BuiltSite } from "#db/built-sites/types.ts";
 import {
   insertBuiltSite,
   updateBuiltSiteRenewalState,
-} from "#db/built-sites.ts";
+} from "#features/built-sites/db.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { applyRenewalsForEntries } from "#shared/webhook.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";

@@ -1,12 +1,12 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { Review } from "#shared/reviews/types.ts";
 import {
   type ReviewsLabels,
   reviewerInitials,
   reviewsBody,
-} from "#templates/public/reviews-body.tsx";
+} from "#features/reviews/public-body.tsx";
+import type { Review } from "#features/reviews/types.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const labels: ReviewsLabels = {

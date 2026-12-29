@@ -1,9 +1,7 @@
 // effects: pure
-import {
-  atlasMachineFrom,
-  factsFromNode,
-} from "#shared/schema-atlas/machine-spec.ts";
+
 import { TAX_EVENTS, TAX_NODES, taxNodeOf } from "#shared/tax/machine-spec.ts";
+import { atlasMachineFrom, factsFromNode } from "./machine-spec.ts";
 
 /** Settings are independent. Self-loops do not mean an assessment changed. */
 export const vatLedgerAtlas = atlasMachineFrom(

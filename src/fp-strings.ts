@@ -11,7 +11,7 @@ import { sort } from "./fp.ts";
  * newest (or otherwise largest) string first. */
 export const sortedByString =
   <T>(valueFrom: (item: T) => string, direction: "asc" | "desc" = "asc") =>
-  (items: T[]): T[] =>
+  (items: readonly T[]): T[] =>
     sort((a: T, b: T) =>
       direction === "desc"
         ? valueFrom(b).localeCompare(valueFrom(a))

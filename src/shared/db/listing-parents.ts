@@ -7,15 +7,24 @@
  * evaluate it at render/submit against the submitted date.
  */
 
+import { datelessGroupRemainingForListingsPart } from "#db/attendees/capacity/groups.ts";
 import { queryIdColumn, resultRows, type TxScope } from "#db/client.ts";
-import { projectPageRows, readPart } from "#db/fill-together.ts";
+import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { type LinkTableSide, selfLinkTableSides } from "#db/link-table.ts";
 import { guardEdgeWriteTx } from "#db/listing-edge-write.ts";
 import { requireCurrentRelationshipRules } from "#db/listing-relationship-validation.ts";
-import { requireListingsWithCountsByIds } from "#db/listings/records.ts";
+import {
+  listingReadsNeedPrimary,
+  requireListingsWithCountsByIds,
+} from "#db/listings/records.ts";
+import {
+  hasIdsToRead,
+  type IdFilter,
+  idFilterSql,
+} from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
-import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import {
   firstProblem,
@@ -41,7 +50,7 @@ import type { ListingWithCount } from "#types";
 /** Both directions of the edge table. Parents and children are both listings,
  * so one read answers "who are my children" and "whose child am I". The
  * discovery, feed, and listing-save paths ask for both. */
-const listingEdges = selfLinkTableSides(
+export const listingEdges = selfLinkTableSides(
   tables.listing_parents,
   "parentListingId",
   "childListingId",
@@ -104,36 +113,62 @@ export const listingIdsWithLinks = (
     [...links].flatMap(([id, linkedIds]) => (linkedIds.length > 0 ? [id] : [])),
   );
 
-const nonStandaloneChildren = (ids: readonly number[]) =>
+const nonStandaloneChildren = (ids: IdFilter | "all") =>
   typedSql<RowsStatement<{ id: number }>>(
     sql`SELECT DISTINCT listingParent.child_listing_id AS id
           FROM listing_parents AS listingParent
           JOIN listings AS listing ON listing.id = listingParent.child_listing_id
-         WHERE listingParent.child_listing_id IN (${sqlList(ids)})
-           AND listing.bookable_alone = 0`,
+         WHERE listing.bookable_alone = 0
+           ${ids === "all" ? sql`` : sql`AND listingParent.child_listing_id IN (${idFilterSql(ids)})`}`,
   );
 
-export const nonStandaloneChildIdsPart = (ids: readonly number[]) =>
+export const nonStandaloneChildIdsPart = (ids: IdFilter | "all") =>
   projectPageRows(
-    ids.length ? nonStandaloneChildren(ids) : null,
+    ids === "all" || hasIdsToRead(ids) ? nonStandaloneChildren(ids) : null,
     idSet<number>,
+    listingReadsNeedPrimary,
   );
 
-/** Read the live sale rule with the links for child choices and group limits.
- * Daily listings do not use a group limit until the visitor picks a date. */
-export const canBookDirectly = async (
+/** Both directions of parent/child edges and group memberships for a batch. */
+export const listingLinkParts = (ids: IdFilter, groupKeys: IdFilter = ids) => ({
+  edges: listingEdges.bothPart(ids),
+  memberships: listingGroups.idsByKeyPart(groupKeys),
+});
+
+/** Prime subquery edge and group-membership results for known listing ids. */
+export const primeListingLinks = (
+  ids: readonly number[],
+  memberships: Parameters<typeof listingGroups.primeForKeys>[1],
+  edges: Parameters<typeof listingEdges.primeBothForKeys>[1],
+): Map<number, number[]> => {
+  listingEdges.primeBothForKeys(ids, edges);
+  return listingGroups.primeForKeys(ids, memberships);
+};
+
+/** Read edges, group memberships, and caller parts for a listing array. */
+export const readListingLinksFor = <
+  Parts extends Record<string, PagePart<unknown>>,
+>(
   listings: readonly ListingWithCount[],
-): Promise<boolean> => {
+  build: (ids: number[]) => Parts,
+) => {
   const ids = listings.map((listing) => listing.id);
-  const groupKeys = mapNotNullish((listing: ListingWithCount) =>
+  return readPage({ ...listingLinkParts(ids), ...build(ids) });
+};
+
+/** The child blockers and date-less capped-group remaining for direct booking,
+ * with their links. The primed membership answers the rendered page without a
+ * later read. */
+export const readDirectBookingLinks = (
+  listings: readonly ListingWithCount[],
+) => {
+  const dateLessIds = mapNotNullish((listing: ListingWithCount) =>
     countsPerDate(listing.listingType) ? null : listing.id,
   )(listings);
-  const blocked = await listingChildren.withLinks(ids, (children) =>
-    listingGroups.withLinks(groupKeys, (groups) =>
-      readPart(nonStandaloneChildIdsPart(ids), [...children, ...groups]),
-    ),
-  );
-  return blocked.size === 0;
+  return readListingLinksFor(listings, (ids) => ({
+    blocked: nonStandaloneChildIdsPart(ids),
+    groupRemaining: datelessGroupRemainingForListingsPart(dateLessIds),
+  }));
 };
 
 /** Of the given listing ids, the set that are children not sold on their own

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { handlePaymentSuccess } from "#routes/api/payment-success.ts";
+import { handlePaymentSuccess } from "#features/api/payment-success.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

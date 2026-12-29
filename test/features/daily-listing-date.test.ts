@@ -14,15 +14,15 @@ import {
   getStoredListingWithCount,
 } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
+import { listingToFieldValues } from "#features/listings/form-values.tsx";
+import { getListingAndGroups } from "#features/listings/page-data.ts";
 import { handleRequest } from "#routes";
-import { getListingAndGroups } from "#routes/admin/listing-page-data.ts";
 import { audienceSpec } from "#shared/bulk-email-targets/audience.ts";
 import { sendRegistrationEmails } from "#shared/email/registration.ts";
 import { dimensionsOf } from "#shared/listing-templates.ts";
 import { loadSortedListings } from "#shared/sort-listings.ts";
 import { columnOrThrow } from "#shared/tables/definition.ts";
 import { listingTable } from "#templates/admin/listing-table.tsx";
-import { listingToFieldValues } from "#templates/admin/listings/form-values.tsx";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createMultiBookingAttendee,
@@ -175,7 +175,7 @@ describeWithEnv(
 
     it("the sort keys read an empty date", async () => {
       const listing = await dailyListingWithStoredDate();
-      const { listings } = await loadSortedListings();
+      const listings = await loadSortedListings();
       const sorted = listings.find((entry) => entry.id === listing.id)!;
       expect(sorted.date).toBe("");
     });

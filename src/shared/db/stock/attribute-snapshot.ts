@@ -1,5 +1,6 @@
 import * as v from "valibot";
-import { queryAll, resultRows, type TxScope } from "#db/client.ts";
+import { resultRows, type TxScope } from "#db/client.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import {
   type Expr,
   equal,
@@ -12,13 +13,13 @@ import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
-import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
+import { liveHoldRows } from "./hold-reads.ts";
 
 type StockTable<Kind extends StockTargetKind> =
   (typeof STOCK_TARGETS)[Kind]["table"];
@@ -74,13 +75,13 @@ const snapshot = <Row>(
 });
 
 /** Read the stock row, availability and options in one statement. */
-export const readStockSnapshots = async <Kind extends StockTargetKind>(
+export const stockSnapshotsPart = <Kind extends StockTargetKind>(
   kind: Kind,
   id?: number,
 ) => {
   const table = tables[STOCK_TARGETS[kind].table];
   const rowOf = (row: Node<StockTable<Kind>>) => row as StockRowNode;
-  const rows = await queryAll(
+  return projectPageRows(
     typedSql<RowsStatement<SnapshotRow<Kind>>>(
       from(table)
         .where((row) => equalIf(rowOf(row).id, id))
@@ -90,12 +91,19 @@ export const readStockSnapshots = async <Kind extends StockTargetKind>(
           ...snapshotFields(kind, rowOf(row).id),
         })),
     ),
+    (rows) =>
+      rows.map((stored) => {
+        const { held, optionsJson, ...row } = stored;
+        return snapshot(row, stored);
+      }),
   );
-  return rows.map((stored) => {
-    const { held, optionsJson, ...row } = stored;
-    return snapshot(row, stored);
-  });
 };
+
+/** Read the stock row, availability and options in one statement. */
+export const readStockSnapshots = <Kind extends StockTargetKind>(
+  kind: Kind,
+  id?: number,
+) => readPart(stockSnapshotsPart(kind, id));
 
 /** Read availability and options before the command commits. */
 export const stockSnapshotOn = async <

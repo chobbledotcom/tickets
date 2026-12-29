@@ -3,6 +3,11 @@ description: >-
   Install the pinned Deno binary without devenv, then restore and install the
   Deno dependencies. Jobs that need only Deno use this instead of devenv, which
   takes over a minute on every runner.
+inputs:
+  install_biome:
+    description: Install the pinned Biome binary without devenv.
+    required: false
+    default: "false"
 runs:
   using: composite
   steps:
@@ -11,6 +16,11 @@ runs:
       id: tools
       shell: bash
       run: bash scripts/ci/setup-deno.sh
+
+    - name: Install Biome
+      if: inputs.install_biome == 'true'
+      shell: bash
+      run: bash scripts/ci/setup-biome.sh
 
     - name: Cache Deno dependencies
       uses: actions/cache@v4.3.0

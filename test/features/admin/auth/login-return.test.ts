@@ -6,7 +6,7 @@ import {
   RETURN_URL_PARAM,
   returnPathFromQuery,
   returnPathFromRequest,
-} from "#routes/admin/login-return.ts";
+} from "#features/admin-auth/login-return.ts";
 
 /** The accepted targets whose query holds characters the login round trip
  *  must neither decode nor reject. Each row is also a plain accepted target,

@@ -8,19 +8,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
-import type { PageCtx } from "#routes/admin/entity-pages.ts";
-import {
-  type LoadedListing,
-  loadListingForPage,
-} from "#routes/admin/listing-page-data.ts";
-import {
-  loadListingAttributesPanel,
-  loadListingEditPanel,
-  loadListingImagesPanel,
-  loadListingQrPanel,
-  loadListingQuestionsPanel,
-} from "#routes/admin/listing-page-management-panels.ts";
-import type { AuthSession } from "#routes/auth.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { listingPage } from "#features/listings/page.ts";
+import { listingEditPanel } from "#features/listings/page-management-panels.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -30,28 +20,14 @@ import {
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createQuestion } from "#test-utils/questions/helpers.ts";
-import { withTestSession } from "#test-utils/session.ts";
+import { adminGet, withTestSession } from "#test-utils/session.ts";
+import { featureSetting, useSetting } from "#test-utils/settings.ts";
 
 const SESSION: AuthSession = {
   adminLevel: "owner",
   token: "t",
   userId: 1,
   wrappedDataKey: null,
-};
-
-const CTX: PageCtx = {
-  activeTabSlug: "edit",
-  baseUrl: "https://example.test",
-  query: new URLSearchParams(),
-  returnUrl: "/admin/listings/1",
-  session: SESSION,
-  tabHref: (slug: string) => `/admin/listings/1/${slug}`,
-};
-
-const loaded = async (id: number): Promise<LoadedListing> => {
-  const listing = await loadListingForPage(id, SESSION);
-  if (!listing) throw new Error(`no listing ${id}`);
-  return listing;
 };
 
 const checkboxId = (tag: string): number => {
@@ -75,20 +51,24 @@ const tickedGroups = ticked("groupIds");
 const tickedQuestions = ticked("questionIds");
 const tickedOptions = ticked("optionIds");
 
+const tabHtml = async (id: number, tab: string) => {
+  const page = await adminGet(`/admin/listing/${id}/${tab}`);
+  expect(page.status).toBe(200);
+  return page.text();
+};
+
 const editHtml = async (
   listingId: number,
   error?: string,
   selectedGroupIds?: number[],
 ): Promise<string> =>
   await withTestSession(async () =>
-    String(
-      await loadListingEditPanel(
-        await loaded(listingId),
-        CTX,
-        error,
-        selectedGroupIds,
-      ),
-    ),
+    (
+      await listingPage.renderPage(SESSION, listingId, "edit", {
+        panel: listingEditPanel({ error, selectedGroupIds }),
+        status: error ? 400 : 200,
+      })
+    ).text(),
   );
 
 /** A listing that belongs to one group, beside a second group it is not in. */
@@ -153,14 +133,17 @@ describeWithEnv(
     describe("the images tab", () => {
       it("comes back to the listing after an upload", async () => {
         const listing = await createTestListing({});
-        const html = await withTestSession(async () =>
-          String(await loadListingImagesPanel(await loaded(listing.id))),
+        const html = await tabHtml(listing.id, "images");
+        assertStringIncludes(
+          html,
+          `action="/admin/listing/${listing.id}/images"`,
         );
-        assertStringIncludes(html, `/admin/listing/${listing.id}`);
       });
     });
 
     describe("the questions tab", () => {
+      useSetting(featureSetting("questions"));
+
       /** One assigned question and one unassigned, as the tab renders them. */
       const questionsHtml = async (): Promise<{
         assigned: number;
@@ -171,9 +154,7 @@ describeWithEnv(
         const assigned = await createQuestion("Any allergies?");
         const unassigned = await createQuestion("Parking needed?");
         await listingQuestions.setIds(listing.id, [assigned]);
-        const html = await withTestSession(async () =>
-          String(await loadListingQuestionsPanel(await loaded(listing.id))),
-        );
+        const html = await tabHtml(listing.id, "questions");
         return { assigned, html, unassigned };
       };
 
@@ -189,6 +170,8 @@ describeWithEnv(
     });
 
     describe("the attributes tab", () => {
+      useSetting(featureSetting("attributes"));
+
       /** One chosen option and one not, as the tab renders them. */
       const attributesHtml = async (): Promise<{
         chosen: number;
@@ -203,9 +186,7 @@ describeWithEnv(
         if (!stepFree)
           throw new Error("the attribute kept none of its options");
         await assignTestAttributeOptions(listing.id, [stepFree]);
-        const html = await withTestSession(async () =>
-          String(await loadListingAttributesPanel(await loaded(listing.id))),
-        );
+        const html = await tabHtml(listing.id, "attributes");
         return { chosen: stepFree.id, html };
       };
 
@@ -223,9 +204,7 @@ describeWithEnv(
     describe("the QR tab", () => {
       it("offers the booking-QR form for the listing", async () => {
         const listing = await createTestListing({ name: "Autumn Fair" });
-        const html = await withTestSession(async () =>
-          String(await loadListingQrPanel(await loaded(listing.id))),
-        );
+        const html = await tabHtml(listing.id, "qr");
         assertStringIncludes(html, `/admin/listing/${listing.id}/qr`);
       });
     });

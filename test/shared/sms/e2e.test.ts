@@ -5,7 +5,7 @@ import {
   DEFAULT_PBKDF2_ITERATIONS,
   decryptField,
   encryptField,
-} from "#shared/sms/e2e.ts";
+} from "#features/sms/e2e.ts";
 
 const PASSPHRASE = "correct horse battery staple";
 

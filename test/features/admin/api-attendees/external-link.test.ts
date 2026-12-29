@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { activityMessages } from "#test-utils/activity-log.ts";
+import { putJson } from "#test-utils/api/admin-json.ts";
 import { assertJson, expectJsonResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -21,6 +22,7 @@ import {
   linksPath,
   SOURCE_BODY,
 } from "#test-utils/external-sources.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
 import { transfersOfKind } from "#test-utils/servicing-ledger.ts";
 import { apiRequest } from "#test-utils/session.ts";
 import {
@@ -122,6 +124,7 @@ describeWithEnv(
 
     it("a retry with the same external id answers with the stored attendee", async () => {
       const { listingId, sourceId } = await setup("Retry Fair");
+      using _lag = laggingReplica();
       const first = await assertJson(
         bookLinked(listingId, sourceId, "INV-2"),
         201,
@@ -132,12 +135,24 @@ describeWithEnv(
       );
       expect(retry.attendee.id).toBe(first.attendee.id);
       expect(retry.attendee.name).toBe("Ada Lovelace");
+      await assertJson(
+        putJson(`/api/admin/attendees/${first.attendee.id}`, {
+          name: "Ada King",
+        }),
+        200,
+      );
+      const latest = await assertJson(
+        bookLinked(listingId, sourceId, "INV-2"),
+        200,
+      );
+      expect(latest.attendee.name).toBe("Ada King");
       expect(await rosterAttendeeIds(listingId)).toEqual([first.attendee.id]);
       expect(await linksFor(sourceId, "INV-2")).toHaveLength(1);
     });
 
     it("two creates that race under one external id store one attendee", async () => {
       const { listingId, sourceId } = await setup("Race Fair");
+      using _lag = laggingReplica();
       const responses = await Promise.all([
         bookLinked(listingId, sourceId, "INV-3"),
         bookLinked(listingId, sourceId, "INV-3"),

@@ -10,8 +10,8 @@ import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { mapSequential } from "#fp";
-import { refundTax, type TaxState } from "#shared/tax/transitions.ts";
-import type { TaxAssessment } from "#shared/tax/types.ts";
+import { refundTax, type TaxState } from "./transitions.ts";
+import type { TaxAssessment } from "./types.ts";
 
 export type StoredTaxAssessment = {
   bookingGroup: string;
@@ -58,12 +58,17 @@ export const taxAssessmentGuard = abortUnless(
   sql`NULL`,
 );
 
+/** A legacy order must still have no assessment when its first save commits. */
 export const taxRevisionFence = (
-  bookingGroup: string,
-  revision: number,
-  attendeeId: number,
+  { bookingGroup, attendeeId, state }: StoredTaxAssessment,
+  persisted = true,
 ): SqlStatement =>
-  sql`COALESCE((SELECT MAX(assessment.revision) FROM booking_tax_assessments AS assessment WHERE assessment.booking_group = ${bookingGroup} AND assessment.attendee_id = ${attendeeId}), -1) = ${revision}`;
+  taxAssessmentGuard(
+    sql`COALESCE((SELECT MAX(assessment.revision)
+                    FROM booking_tax_assessments AS assessment
+                   WHERE assessment.booking_group = ${bookingGroup}
+                     AND assessment.attendee_id = ${attendeeId}), -1) = ${persisted ? state.revision : -1}`,
+  );
 
 export const taxStateInsert = async (
   record: StoredTaxAssessment,
@@ -137,13 +142,7 @@ export const taxRefundStatements = async (
     await mapSequential(async (record: StoredTaxAssessment) => {
       const state = refundTax(record.state, record.state.revision);
       return [
-        taxAssessmentGuard(
-          taxRevisionFence(
-            record.bookingGroup,
-            record.state.revision,
-            record.attendeeId,
-          ),
-        ),
+        taxRevisionFence(record),
         await taxRevisionInsert(record, state, occurredAt),
       ];
     })(latest.filter((record) => record.state.kind !== "refunded"))

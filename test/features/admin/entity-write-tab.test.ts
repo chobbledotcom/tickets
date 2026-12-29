@@ -8,14 +8,14 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   defineEditEntityPage,
   panelTab,
   submittedValueProps,
   writeFormTab,
-} from "#routes/admin/entity-write-tab.ts";
-import type { AuthSession } from "#routes/auth.ts";
+} from "#features/admin/entity-write-tab.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -36,12 +36,15 @@ const editPage = defineEditEntityPage<Widget>({
         html: `<p>${widget.name}|${rejected?.form.get("name") ?? "clean"}</p>`,
       }),
     ),
+  entityPart: (id) => ({
+    reads: [],
+    rows: () => (id === 404 ? null : WIDGET),
+  }),
   extraTabs: [
     panelTab<Widget>("notes", "entity.tab.activity", () =>
       Promise.resolve(Raw({ html: "<p>Notes</p>" })),
     ),
   ],
-  load: (id) => Promise.resolve(id === 404 ? null : WIDGET),
   navRoute: "holidays",
 });
 
@@ -82,16 +85,13 @@ describe("the tab kinds", () => {
 
     expect(tab.slug).toBe("edit");
     expect(tab.labelKey).toBe("entity.tab.edit");
-    expect(tab.sections).toHaveLength(1);
+    expect(tab).toMatchObject({ sections: [{ kind: "custom" }] });
   });
 
   it("takes a visibility rule only when one is given", () => {
-    const gated = panelTab<Widget>(
-      "notes",
-      "entity.tab.activity",
-      load,
-      () => false,
-    );
+    const gated = panelTab<Widget>("notes", "entity.tab.activity", load, {
+      visible: () => false,
+    });
 
     expect(panelTab("notes", "entity.tab.activity", load).visible).toBe(
       undefined,
@@ -158,5 +158,33 @@ describeWithEnv("an edit entity page", { db: true }, () => {
     const session = await getTestAuthSession();
 
     expect((await editPage.renderPage(session, 404, "")).status).toBe(404);
+  });
+
+  it("preserves returnUrl and error on a rejected edit at status 400", async () => {
+    const session = await getTestAuthSession();
+    const rooted = defineEditEntityPage<Widget>({
+      deleteDestination: "holidayDelete",
+      deleteLabelKey: "common.delete",
+      destination: "holiday",
+      edit: (entity, ctx, rejected) =>
+        Promise.resolve(
+          Raw({
+            html: `<p>${entity.name}|${ctx.returnUrl}|${rejected?.form.get("name")}|${rejected?.error}</p>`,
+          }),
+        ),
+      editSlug: "",
+      entityPart: () => ({ reads: [], rows: () => WIDGET }),
+    });
+    const response = await rooted.renderEditError(
+      7,
+      session,
+      new FormParams({ name: "Submitted" }),
+      "Invalid",
+    );
+    expect(response.status).toBe(400);
+    assertStringIncludes(
+      await response.text(),
+      "<p>Widget|/admin/holidays/7|Submitted|Invalid</p>",
+    );
   });
 });

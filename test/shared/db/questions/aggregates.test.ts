@@ -3,9 +3,9 @@ import { describe, it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import {
   answerAggregates,
-  getAnswerAggregateRecalculation,
-  getAnswerModifierId,
-  getAnswerSelectionTotals,
+  answerEditPart,
+  answerSelectionTotalsPart,
+  getAnswerAggregateRecalculationOrNull,
 } from "#db/questions/aggregates.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -16,6 +16,7 @@ import {
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** A question with two answers, the first picked once, then that answer's
  * stored total pushed off the truth so every check starts from real drift. */
@@ -39,11 +40,14 @@ const storedTotal = async (answerId: number): Promise<number | undefined> =>
     )
   )?.times_selected;
 
+const readSelectionTotals = (questionIds: number[]) =>
+  readTestPart(answerSelectionTotalsPart(questionIds));
+
 describeWithEnv("db > answer aggregates", { db: true }, () => {
-  describe("getAnswerSelectionTotals", () => {
+  describe("answerSelectionTotalsPart", () => {
     it("keys every answer of the question by its stored total", async () => {
       const { question, small, large } = await questionWithADriftedTotal();
-      expect(await getAnswerSelectionTotals([question.id])).toEqual(
+      expect(await readSelectionTotals([question.id])).toEqual(
         new Map([
           [small.id, 42],
           [large.id, 0],
@@ -53,7 +57,7 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
 
     it("is empty for a question with no answers", async () => {
       const question = await createQuestion("Nothing?");
-      expect(await getAnswerSelectionTotals([question.id])).toEqual(new Map());
+      expect(await readSelectionTotals([question.id])).toEqual(new Map());
     });
 
     it("reads the answers of every question in one map", async () => {
@@ -63,27 +67,27 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
       await answerAggregates.update(red.id, { timesSelected: 7 });
 
       // The answers of both questions answer in one map, keyed by answer id.
-      const totals = await getAnswerSelectionTotals([question.id, other.id]);
+      const totals = await readSelectionTotals([question.id, other.id]);
       expect([...totals].sort(([left], [right]) => left - right)).toEqual([
         [small.id, 42],
         [large.id, 0],
         [red.id, 7],
       ]);
-      expect(await getAnswerSelectionTotals([])).toEqual(new Map());
+      expect(await readSelectionTotals([])).toEqual(new Map());
     });
   });
 
-  describe("getAnswerAggregateRecalculation", () => {
+  describe("getAnswerAggregateRecalculationOrNull", () => {
     it("pairs the stored total with the one counted from attendees", async () => {
       const { small } = await questionWithADriftedTotal();
-      expect(await getAnswerAggregateRecalculation(small.id)).toEqual({
+      expect(await getAnswerAggregateRecalculationOrNull(small.id)).toEqual({
         timesSelected: { current: 42, recalculated: 1 },
       });
     });
 
     it("counts zero for an answer nobody picked", async () => {
       const { large } = await questionWithADriftedTotal();
-      expect(await getAnswerAggregateRecalculation(large.id)).toEqual({
+      expect(await getAnswerAggregateRecalculationOrNull(large.id)).toEqual({
         timesSelected: { current: 0, recalculated: 0 },
       });
     });
@@ -110,8 +114,11 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
     });
   });
 
-  it("has no modifier until the owner sets one", async () => {
+  it("reads both totals for an answer without a modifier", async () => {
     const { small } = await questionWithADriftedTotal();
-    expect(await getAnswerModifierId(small.id)).toBeNull();
+    expect(await readTestPart(answerEditPart(small.id))).toEqual({
+      modifierId: null,
+      timesSelected: { current: 42, recalculated: 1 },
+    });
   });
 });

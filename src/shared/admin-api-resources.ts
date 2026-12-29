@@ -11,46 +11,55 @@
  */
 
 import * as v from "valibot";
-
 import {
-  QuestionAnswerLevelSchema,
-  QuestionDisplayTypeSchema,
-} from "#db/question-types.ts";
-import type { DeleteBodySchema } from "#shared/admin-api-delete.ts";
+  CreateAttendeeBodySchema,
+  UpdateAttendeeBodySchema,
+} from "#features/attendees/api-schema.ts";
+import { ATTRIBUTE_FIELDS } from "#features/attributes/fields.ts";
+import {
+  CategoryRowSchema,
+  categoryApi,
+} from "#features/categories/api-schema.ts";
 import {
   CreateExternalLinkBodySchema,
+  EXTERNAL_SOURCE_CUSTOM_ROUTES,
   ExternalSourceLinkRowSchema,
   ExternalSourceRowSchema,
   UpdateExternalLinkBodySchema,
-} from "#shared/admin-api-external-sources.ts";
+} from "#features/external-sources/api-schema.ts";
+import { EXTERNAL_SOURCE_FIELDS } from "#features/external-sources/fields.ts";
+import { groupApi } from "#features/groups/api-schema.ts";
+import { HOLIDAY_FIELDS } from "#features/holidays/fields.ts";
 import {
   CreateImageBodySchema,
   ImageRowSchema,
   UpdateImageBodySchema,
-} from "#shared/admin-api-images.ts";
+} from "#features/images/api-schema.ts";
+import {
+  IdTextFields,
+  QUESTION_CUSTOM_ROUTES,
+  QuestionRowSchema,
+  questionApi,
+} from "#features/questions/api-schema.ts";
+import { REDIRECT_FIELDS } from "#features/redirects/fields.ts";
+import {
+  CreateReviewBodySchema,
+  ReviewListSchema,
+  ReviewRowSchema,
+  UpdateReviewBodySchema,
+} from "#features/reviews/api-schema.ts";
+import { servicingApiResources } from "#features/servicing/api-schema.ts";
+import { settingsApiResource } from "#features/settings/api-schema.ts";
+import { sitePagesApiResource } from "#features/site-pages/api-schema.ts";
+import { STATUS_FIELDS } from "#features/statuses/fields.ts";
+import { stockApiResources } from "#features/stock/api-schema.ts";
+import type { DeleteBodySchema } from "#shared/admin-api-delete.ts";
 import {
   ItemLinkOptionSchema,
   ItemLinksAnswerSchema,
 } from "#shared/admin-api-item-links.ts";
-import {
-  CreateReviewBodySchema,
-  ReviewRowSchema,
-  UpdateReviewBodySchema,
-} from "#shared/admin-api-reviews.ts";
-import { servicingApiResources } from "#shared/admin-api-servicing.ts";
-import { settingsApiResource } from "#shared/admin-api-settings.ts";
-import { sitePagesApiResource } from "#shared/admin-api-site-pages.ts";
-import { stockApiResources } from "#shared/admin-api-stock.ts";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
-import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
-import {
-  CategoryRowSchema,
-  categoryApi,
-} from "#shared/records/category-body.ts";
-import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
-import { groupApi } from "#shared/records/group-body.ts";
-import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import {
   CreateListingBodySchema,
   UpdateListingBodySchema,
@@ -59,9 +68,6 @@ import {
   LISTING_FIELDS,
   LISTING_WRITE_KEYS,
 } from "#shared/records/listing-fields.ts";
-import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
-import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import {
   type ApiBody,
   apiBodyPair,
@@ -69,9 +75,14 @@ import {
   fieldViews,
   idRow,
 } from "#shared/rest/api-body-fields.ts";
-import type { FieldSpecs, KeyAccess } from "#shared/rest/field-specs.ts";
+import {
+  FIELD_FEATURES,
+  type FieldSpecs,
+  type KeyAccess,
+} from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { requiredTextSchema } from "#shared/validation/string.ts";
+import { AdminLevelSchema } from "#types";
 
 /* ===========================================================================
  * Row schemas — the shapes the JSON API answers with. The client validates
@@ -86,23 +97,9 @@ const IdNameRow = {
   name: v.string(),
 };
 
-/** The id-and-text pair a choice option row and a question row both carry. */
-const IdTextRow = {
-  id: v.number(),
-  text: v.string(),
-};
-
 /** One choice option as the admin API answers with it: the server-owned id
  *  and its text. */
-const OptionRowSchema = v.looseObject({ ...IdTextRow });
-
-/** One answer as the admin API answers with it: its text and the stored
- *  selection total the question page shows ("Times selected"). The server owns
- *  the rest of the stored row. */
-const AnswerRowSchema = v.looseObject({
-  ...IdTextRow,
-  times_selected: v.number(),
-});
+const OptionRowSchema = v.looseObject(IdTextFields);
 
 export const AttributeRowSchema = v.looseObject({
   ...IdNameRow,
@@ -111,24 +108,13 @@ export const AttributeRowSchema = v.looseObject({
 
 export type AdminApiAttribute = v.InferOutput<typeof AttributeRowSchema>;
 
-/** One question as the admin API answers with it. The row holds the decrypted
- *  text, the display type, the answer level, the assign-all switch, and the
- *  answers in display order. Each answer carries its selection total. A
- *  question's display name is its text, so the row has no separate name. */
-export const QuestionRowSchema = v.looseObject({
-  answer_level: QuestionAnswerLevelSchema,
-  answers: v.array(AnswerRowSchema),
-  assign_all: v.boolean(),
-  display_type: QuestionDisplayTypeSchema,
-  ...IdTextRow,
-});
+const OptionalIdList = v.optional(v.array(v.number()));
 
 export const GroupRowSchema = v.looseObject({
   ...IdNameRow,
+  category_ids: OptionalIdList,
   is_package: v.boolean(),
 });
-
-export type AdminApiGroup = v.InferOutput<typeof GroupRowSchema>;
 
 /** One field list's API shapes from its wire views: its write bodies, and
  *  its row with the server-owned id. `rowView` names the view the row reads.
@@ -164,8 +150,6 @@ export const HolidayRowSchema = idRow(
 export type AdminApiHoliday = v.InferOutput<typeof HolidayRowSchema>;
 
 const redirectRow = idRow(fieldViews(apiFieldsOf(REDIRECT_FIELDS), "create"));
-
-const OptionalIdList = v.optional(v.array(v.number()));
 
 /** One listing as the admin API answers with it: the fields the client's
  *  callers read. The server owns the rest of the stored row. */
@@ -208,18 +192,6 @@ export const AttendeeRowSchema = v.looseObject({
 export const OptionBodySchema = v.object({
   text: requiredTextSchema("text is required"),
 });
-/** A question create requires the text and the display type, the same two
- *  fields the question form requires. The assign-all switch is optional and
- *  defaults to off. The answer level is optional and defaults to booking.
- *  The docs of a question and of a source read these body
- *  schemas, because the docs of both do not know the viewer. */
-const questionApi = fieldBodySchemas(QUESTION_FIELDS);
-export type AdminApiCreateQuestionBody = ApiBody<
-  typeof questionApi.createBodySchema
->;
-export type AdminApiUpdateQuestionBody = ApiBody<
-  typeof questionApi.updateBodySchema
->;
 
 /** A source create requires its name and its URL pattern. */
 const externalSourceApi = fieldBodySchemas(EXTERNAL_SOURCE_FIELDS);
@@ -270,7 +242,7 @@ export const adminApiCustomRouteTakesId = (
 export type AdminApiCustomRoute = {
   bodySchema?: v.GenericSchema;
   method: "DELETE" | "GET" | "POST" | "PUT";
-  responseSchema?: v.GenericSchema;
+  responseSchema: v.GenericSchema;
   /** The URL segment under the resource root, including the id param. */
   subpath: string;
 };
@@ -335,6 +307,8 @@ const attributeTableRow = resourceTableRow(
   AttributeRowSchema,
 );
 
+const listingSingleResponse = v.looseObject({ listing: ListingRowSchema });
+
 export const ADMIN_API_RESOURCES = {
   "attendee-statuses": {
     createBodySchema: attendeeStatusApi.bodies.create,
@@ -343,14 +317,14 @@ export const ADMIN_API_RESOURCES = {
     updateBodySchema: attendeeStatusApi.bodies.update,
   },
   attendees: {
+    createBodySchema: CreateAttendeeBodySchema,
     idParam: "attendeeId",
     // The create and the update are the standard routes this surface serves.
-    // A booking needs the server's full validation, so the table declares no
-    // client body schema. The server owns the request shape.
     label: "Customer",
     path: "attendees",
     serves: { create: true, update: true },
     singleSchema: v.looseObject({ attendee: AttendeeRowSchema }),
+    updateBodySchema: UpdateAttendeeBodySchema,
   },
   attributes: {
     children: {
@@ -382,15 +356,7 @@ export const ADMIN_API_RESOURCES = {
         updateBodySchema: UpdateExternalLinkBodySchema,
       },
     },
-    // The read of one source's links, which a filter narrows by external id
-    // or by the record they point at.
-    custom: {
-      // The read of every source's links for one record, then the read of one
-      // source's links. The literal paths win over the id segment.
-      linkLookup: { method: "GET", subpath: "lookup" },
-      linkSearch: { method: "GET", subpath: "links" },
-      links: { method: "GET", subpath: ":sourceId/links" },
-    },
+    custom: EXTERNAL_SOURCE_CUSTOM_ROUTES,
     feature: "externalSources",
     ...externalSourceApi,
     ...resourceTableRow("Source", "external-sources", ExternalSourceRowSchema),
@@ -426,23 +392,32 @@ export const ADMIN_API_RESOURCES = {
     custom: {
       attendees: {
         method: "GET",
+        responseSchema: v.object({ attendees: v.array(AttendeeRowSchema) }),
         subpath: ":listingId/attendees",
       },
       deactivate: {
         method: "POST",
+        responseSchema: listingSingleResponse,
         subpath: ":listingId/deactivate",
       },
       reactivate: {
         method: "POST",
+        responseSchema: listingSingleResponse,
         subpath: ":listingId/reactivate",
       },
     },
     /* jscpd:ignore-end */
     fields: LISTING_FIELDS,
     ...resourceTableRow("Listing", "listings", ListingRowSchema),
-    /** The list answer carries the site currency beside the rows. */
+    /** Older sites omit some metadata. Keep extra keys for CLI output. */
     listSchema: v.looseObject({
+      admin_level: v.optional(AdminLevelSchema),
       currency: v.optional(v.string()),
+      features: v.optional(
+        v.partial(
+          v.looseObject(v.entriesFromList(FIELD_FEATURES, v.boolean())),
+        ),
+      ),
       listings: v.array(ListingRowSchema),
     }),
     updateBodySchema: UpdateListingBodySchema,
@@ -457,11 +432,7 @@ export const ADMIN_API_RESOURCES = {
         updateBodySchema: OptionBodySchema,
       },
     },
-    custom: {
-      // The bookings that answered the question: the read side of the
-      // attendee-answers link, newest booking first.
-      bookings: { method: "GET", subpath: ":questionId/bookings" },
-    },
+    custom: QUESTION_CUSTOM_ROUTES,
     feature: "questions",
     ...questionApi,
     ...resourceTableRow("Question", "questions", QuestionRowSchema),
@@ -476,6 +447,7 @@ export const ADMIN_API_RESOURCES = {
   reviews: {
     createBodySchema: CreateReviewBodySchema,
     ...resourceTableRow("Review", "reviews", ReviewRowSchema),
+    listSchema: ReviewListSchema,
     updateBodySchema: UpdateReviewBodySchema,
   },
   ...servicingApiResources,

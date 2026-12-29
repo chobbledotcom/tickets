@@ -4,7 +4,7 @@ import {
   builtSiteBlobColumns,
   builtSitePlainColumns,
   plainColumnValues,
-} from "#db/built-sites/fields.ts";
+} from "#features/built-sites/fields.ts";
 
 const plainFields = {
   assignable: true,

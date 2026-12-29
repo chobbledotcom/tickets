@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getAllActivityLog } from "#db/activity-log.ts";
+import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { apiRequest, withTestSession } from "#test-utils/session.ts";
+import { apiRequest } from "#test-utils/session.ts";
 
 describeWithEnv(
   "Admin API - Listings - activity links",
@@ -18,11 +18,8 @@ describeWithEnv(
         method: "PUT",
       });
 
-      // Reading the log needs the owner's private key from the test session.
-      const entry = await withTestSession(async () =>
-        (await getAllActivityLog()).find(
-          (log) => log.message === "Listing 'Linked Camp Two' updated",
-        ),
+      const entry = (await getAllActivityLog()).find(
+        (log) => log.message === "Listing 'Linked Camp Two' updated",
       );
       expect(entry?.listingId).toBe(listing.id);
       expect(entry?.attendeeId).toBeNull();

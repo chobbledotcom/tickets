@@ -2,12 +2,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { ENCRYPTION_PREFIX } from "#crypto/encryption.ts";
-import { hmacHash } from "#crypto/hashing.ts";
 import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
 import { ACTIVITY_LOG_BACKFILL_COMPLETE } from "#db/activity-log-backfill.ts";
-import { execute, executeBatch } from "#db/client.ts";
+import { executeBatch } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
 import {
   ACTIVITY_LOG_BACKFILL_BATCH,
   MAINTENANCE_PRUNE_BATCH,
@@ -27,6 +25,7 @@ import {
   insertStrings,
   loginAttemptExists,
 } from "#test/shared/db/prune/helpers.ts";
+import { stageDue } from "#test/shared/square/link-end-helpers.ts";
 import {
   insertLegacyActivity,
   rawActivityMessage,
@@ -170,11 +169,7 @@ describeWithEnv("maintenance registry", { db: true }, () => {
   it("the Square link expiry task runs its check and asks for more when full", async () => {
     await configureSquare();
     for (let index = 0; index < SQUARE_LINK_EXPIRY_BATCH; index++) {
-      const id = `sq_task_${index}`;
-      await stageSquareLinkEnd(id, `link_${id}`, "2026-01-01T00:00:00Z");
-      await execute(
-        sql`UPDATE square_link_ends SET next_attempt_at = '2020-01-01T00:00:00Z' WHERE session_index = ${await hmacHash(id)}`,
-      );
+      await stageDue(`sq_task_${index}`);
     }
     const read = stub(squareApi, "endLink", () =>
       Promise.resolve({

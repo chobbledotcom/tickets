@@ -35,6 +35,7 @@ type InspectItemResponse = {
 };
 
 type InspectLocationResponse = {
+  allowed_events: string[];
   expected_items: Array<{ id: number; sku: string }>;
   kind: "stock_location";
 };
@@ -138,6 +139,7 @@ describeWithEnv(
       const scannerLoc = JSON.parse(
         scannerLocRes.html,
       ) as InspectLocationResponse;
+      expect(scannerLoc.allowed_events).toEqual([]);
       expect(scannerLoc.expected_items.map((row) => row.sku)).toEqual([
         "SPK-01",
       ]);
@@ -241,6 +243,20 @@ describeWithEnv(
         (await room.api.get(`${INSPECT_API}?kind=stock_item&id=0`)).status,
       ).toBe(400);
       expect(
+        await room.api.get(
+          `${INSPECT_API}?kind=stock_item&kind=stock_location&id=1`,
+        ),
+      ).toMatchObject({
+        body: { error: "kind must appear once" },
+        status: 400,
+      });
+      expect(
+        await room.api.get(`${INSPECT_API}?kind=stock_item&id=1&id=2`),
+      ).toMatchObject({
+        body: { error: "id must appear once" },
+        status: 400,
+      });
+      expect(
         (await room.api.get(`${INSPECT_API}?kind=stock_item&id=99999`)).status,
       ).toBe(404);
       expect(
@@ -321,9 +337,16 @@ describeWithEnv(
       const inspectedLoc = (
         await room.api.get(`${INSPECT_API}?kind=stock_location&id=${bin.id}`)
       ).body as {
+        allowed_events: string[];
         expected_items: Array<{ sku: string }>;
         location: { attribute_option_ids: number[] };
       };
+      expect(inspectedLoc.allowed_events).toEqual([
+        "mark_full",
+        "quarantine",
+        "start_maintenance",
+        "retire",
+      ]);
       expect(inspectedLoc.expected_items.map((row) => row.sku)).toEqual([
         "A-CABLE",
         "Z-SPK",

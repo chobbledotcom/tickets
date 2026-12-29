@@ -85,4 +85,77 @@ describe("findImportIssues", () => {
       findImportIssues("sample.ts", source, ALIASES).map((issue) => issue.line),
     ).toEqual([1, 3]);
   });
+
+  describe("same-folder relative imports", () => {
+    const FOLDER_ALIASES = [
+      ...ALIASES,
+      { name: "#features/", target: "./src/features/" },
+      { name: "#payment/", target: "./src/shared/payment/" },
+      { name: "#templates/", target: "./src/ui/templates/" },
+    ];
+    const folderMessages = (file: string, source: string) =>
+      findImportIssues(file, source, FOLDER_ALIASES).map(
+        (issue) => issue.message,
+      );
+
+    it("flags a # import targeting a sibling in the same cohesive folder", () => {
+      for (const [file, specifier, expected] of [
+        [
+          "src/features/tickets/index.ts",
+          "#features/tickets/token-utils.ts",
+          "./token-utils.ts",
+        ],
+        [
+          "src/features/api/payment-processing/a.ts",
+          "#features/api/payment-processing/b.ts",
+          "./b.ts",
+        ],
+        ["src/shared/payment/a.ts", "#payment/b.ts", "./b.ts"],
+        ["src/shared/db/stock/a.ts", "#db/stock/b.ts", "./b.ts"],
+        [
+          "src/ui/templates/components/a.tsx",
+          "#templates/components/b.tsx",
+          "./b.tsx",
+        ],
+      ] as const) {
+        expect(
+          folderMessages(file, `import { a } from "${specifier}";\n`),
+        ).toEqual([`imports "${specifier}" — write "${expected}" instead`]);
+      }
+    });
+
+    it("allows cross-folder, flat-bucket, root, and nested imports", () => {
+      for (const [file, source] of [
+        [
+          "src/features/tickets/index.ts",
+          'import { a } from "#features/wallet/index.ts";\n',
+        ],
+        [
+          "src/features/admin/a.ts",
+          'import { b } from "#features/admin/b.ts";\n',
+        ],
+        [
+          "src/features/a.ts",
+          'import { b } from "#features/tickets/index.ts";\n',
+        ],
+        ["src/shared/a.ts", 'import { b } from "#shared/b.ts";\n'],
+        ["src/shared/db/a.ts", 'import { b } from "#db/b.ts";\n'],
+        [
+          "src/ui/templates/admin/a.tsx",
+          'import { b } from "#templates/admin/b.tsx";\n',
+        ],
+        [
+          "src/features/tickets/index.ts",
+          'import { b } from "#features/tickets/sub/b.ts";\n',
+        ],
+        [
+          "src/shared/db/attendees/a.ts",
+          'import { b } from "#db/attendees/capacity/b.ts";\n',
+        ],
+        ["src/a.ts", 'import { b } from "#shared/b.ts";\n'],
+      ] as const) {
+        expect(folderMessages(file, source)).toEqual([]);
+      }
+    });
+  });
 });

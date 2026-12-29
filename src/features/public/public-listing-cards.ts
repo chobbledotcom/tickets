@@ -4,16 +4,18 @@
  * attributes. Both /listings and category pages read this shape.
  */
 
-import type { TicketListing } from "#booking/model.ts";
+import type { GroupCapacityInfo } from "#booking/package-cap.ts";
+import type { BlindIndex } from "#crypto/sealed.ts";
+import type { CapacitySnapshot } from "#db/attendees/capacity/snapshot.ts";
+import { combinePageParts } from "#db/fill-together.ts";
+import type { IdFilter } from "#db/select/expression.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   type ListingAttributesById,
-  listingAttributes,
-} from "#db/attributes.ts";
-import { readPart } from "#db/fill-together.ts";
-import { listingGroups } from "#db/groups/table.ts";
-import type { Holiday } from "#db/holidays.ts";
-import { settingsRead } from "#db/settings/read.ts";
-import { partition } from "#fp";
+  selectedAttributesPart,
+} from "#features/attributes/db.ts";
+import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
+import { identity, partition } from "#fp";
 import {
   groupSortKey,
   listingSortKey,
@@ -27,73 +29,37 @@ import {
   childCardState,
   type DailyDateFilter,
 } from "#templates/public/listing-cards.tsx";
-import type { GroupWithMembers, ListingWithCount } from "#types";
+import type { PublicNavProps } from "#templates/public/shared.tsx";
+import type { Category, GroupWithMembers, ListingWithCount } from "#types";
+import type { PackageCapacity } from "./child-listings.ts";
 import {
   applyParentSoldOut,
   type DiscoveryClassification,
 } from "./discovery.ts";
 import {
   addCatalogPageImageUrls,
+  loadCatalogFromScope,
   loadGroupCardImages,
-  soldOutPackageIds,
 } from "./group-liveness.ts";
+import { soldOutPackageIds } from "./group-members.ts";
 import { loadDailyDateAvailability } from "./listing-date-availability.ts";
-import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
-
-/** The card reads that need only the page's own listings: the capacity each
- *  card shows and the attributes the page selects. */
-type CardReads = {
-  attributesByListing: ListingAttributesById;
-  ticketListings: TicketListing[];
-};
-
-/** Start the capacity and attribute reads as soon as the page's own catalog
- *  load resolves, beside the group decision that still runs. Call this before
- *  the group decision, so both read sets run together. */
-export const startCardReads = async (
-  listingsLoad: Promise<{ listings: ListingWithCount[] }>,
-): Promise<CardReads> => {
-  const { listings } = await listingsLoad;
-  const ids = listings.map((listing) => listing.id);
-  const details = listingGroups.withLinks(ids, (links) =>
-    readPart(listingAttributes(ids), links),
-  );
-  const [attributesByListing, ticketListings] = await Promise.all([
-    details,
-    buildTicketListingsWithGroupCapacity(listings),
-  ]);
-  return { attributesByListing, ticketListings };
-};
-
-const buildPublicListingCards = async (
-  { attributesByListing, ticketListings }: CardReads,
-  classification: Promise<DiscoveryClassification>,
-) => {
-  const { addOnChildIds, nonStandaloneChildIds, soldOutParentIds } =
-    await classification;
-  return {
-    attributesByListing,
-    childStateOf: childCardState(nonStandaloneChildIds, addOnChildIds),
-    listings: applyParentSoldOut(ticketListings, { soldOutParentIds }),
-  };
-};
+import { publicMenu } from "./site-nav.ts";
 
 /** Resolve the `?date=` availability snapshot for a public discovery page.
  *  Present whenever daily cards are on the page so the form renders and
  *  invites a date. */
 const loadPublicDateFilter = async (
-  request: Request,
+  requestedDate: string | null,
   listings: readonly ListingWithCount[],
   holidays: readonly Holiday[],
   publicGroups: readonly GroupWithMembers[],
+  capacity: GroupCapacityInfo,
+  preloaded?: CapacitySnapshot,
 ): Promise<{
   dateFilter: DailyDateFilter | null;
   requestedDate: string | null;
   unavailableOnDate: ReadonlySet<number>;
 }> => {
-  const requestedDate = parseIsoDateParam(
-    new URL(request.url).searchParams.get(CATALOG_DATE_FIELD),
-  );
   const dailyListings = listings.filter((e) => e.listingType === "daily");
   const unavailableOnDate =
     requestedDate === null
@@ -109,6 +75,8 @@ const loadPublicDateFilter = async (
           ],
           requestedDate,
           holidays,
+          capacity,
+          preloaded,
         );
   const dateFilter =
     dailyListings.length > 0
@@ -117,22 +85,70 @@ const loadPublicDateFilter = async (
   return { dateFilter, requestedDate, unavailableOnDate };
 };
 
-/** The listings page and category pages show the same capacity, dates and images. */
-export const loadCatalogPageCards = async (
-  request: Request,
-  cardReads: CardReads,
-  rows: ListingWithCount[],
-  publicGroups: readonly GroupWithMembers[],
-  holidays: Holiday[],
+type CatalogPageDetails = {
+  attributesByListing: ListingAttributesById;
+  holidays: Holiday[];
+  nav: PublicNavProps;
+};
+
+type CatalogPageResult = {
+  capacity: PackageCapacity;
+  classification: DiscoveryClassification;
+  dateSnapshot: CapacitySnapshot | undefined;
+  details: CatalogPageDetails;
+  groups: GroupWithMembers[];
+};
+
+const requestedDateOf = (request: Request) =>
+  parseIsoDateParam(new URL(request.url).searchParams.get(CATALOG_DATE_FIELD));
+
+const catalogDetails = (
+  activeCategorySlug: string | undefined,
+  listingIds: IdFilter,
+) =>
+  combinePageParts(
+    {
+      attributesByListing: selectedAttributesPart("listing", listingIds),
+      holidays: activeHolidaysPart(),
+      nav: publicMenu(
+        null,
+        activeCategorySlug === undefined ? {} : { activeCategorySlug },
+      ),
+    },
+    identity,
+  );
+
+const finishCatalogPageCards = async (
+  _request: Request,
+  requestedDate: string | null,
+  rows: readonly ListingWithCount[],
+  catalog: CatalogPageResult,
   intro: string | null,
-  interleaveGroups: boolean,
-  classification: Promise<DiscoveryClassification>,
+  inCategoryOrder: boolean,
 ) => {
+  const {
+    capacity,
+    classification,
+    dateSnapshot,
+    groups: publicGroups,
+    details: { attributesByListing, holidays, nav },
+  } = catalog;
+  const { nonStandaloneChildIds, addOnChildIds } = classification;
+  const listings = applyParentSoldOut(
+    capacity.ticketsFor(rows),
+    classification,
+  );
   const groups = publicGroups.map(({ group }) => group);
   const galleryView = settingsRead.listingMode === "image";
-  const [cards, dates, images] = await Promise.all([
-    buildPublicListingCards(cardReads, classification),
-    loadPublicDateFilter(request, rows, holidays, publicGroups),
+  const [dates, images] = await Promise.all([
+    loadPublicDateFilter(
+      requestedDate,
+      rows,
+      holidays,
+      publicGroups,
+      capacity,
+      dateSnapshot,
+    ),
     loadGroupCardImages(galleryView, groups),
     addCatalogPageImageUrls(rows, groups, intro),
   ]);
@@ -142,13 +158,13 @@ export const loadCatalogPageCards = async (
   const packages = sortGroups(packageGroups, holidays).map(
     ({ group }) => group,
   );
-  const entries: CatalogCardItem[] = interleaveGroups
+  const entries: CatalogCardItem[] = !inCategoryOrder
     ? sortWithCatalogKeys<CatalogCardItem>([
         ...regularGroups.map(({ group, members }) => ({
           item: { group, kind: "group" as const },
           key: groupSortKey(group, members, holidays),
         })),
-        ...cards.listings.map((listing) => ({
+        ...listings.map((listing) => ({
           item: { kind: "listing" as const, listing },
           key: listingSortKey(listing.listing, holidays),
         })),
@@ -158,14 +174,14 @@ export const loadCatalogPageCards = async (
           group,
           kind: "group" as const,
         })),
-        ...cards.listings.map((listing) => ({
+        ...listings.map((listing) => ({
           kind: "listing" as const,
           listing,
         })),
       ];
   return {
-    attributesByListing: cards.attributesByListing,
-    childStateOf: cards.childStateOf,
+    attributesByListing,
+    childStateOf: childCardState(nonStandaloneChildIds, addOnChildIds),
     dateFilter: dates.dateFilter,
     entries,
     galleryView,
@@ -177,6 +193,67 @@ export const loadCatalogPageCards = async (
         dates.unavailableOnDate,
       ),
     },
+    nav,
     requestedDate: dates.requestedDate,
   };
 };
+
+type CardsScope =
+  | "all"
+  | {
+      readonly category: {
+        readonly slug: string;
+        readonly slugIndex: BlindIndex;
+      };
+    };
+
+type LoadedCards = Awaited<ReturnType<typeof finishCatalogPageCards>>;
+
+/** Both /listings and /category/:slug read rows, links, and details in one batch. */
+export async function loadCatalogPageCards(
+  request: Request,
+  scope: "all",
+  intro: string | null,
+): Promise<LoadedCards>;
+export async function loadCatalogPageCards(
+  request: Request,
+  scope: Exclude<CardsScope, "all">,
+): Promise<(LoadedCards & { readonly category: Category }) | null>;
+export async function loadCatalogPageCards(
+  request: Request,
+  scope: CardsScope,
+  intro: string | null = null,
+) {
+  const requestedDate = requestedDateOf(request);
+  const category = typeof scope === "string" ? null : scope.category;
+  const details = (ids: IdFilter) => catalogDetails(category?.slug, ids);
+  const result =
+    category === null
+      ? {
+          ...(await loadCatalogFromScope(
+            "all",
+            details,
+            "displayed",
+            requestedDate,
+          )),
+          category: null,
+        }
+      : await loadCatalogFromScope(
+          { category: { slugIndex: category.slugIndex } },
+          details,
+          "displayed",
+          requestedDate,
+        );
+  if (result === null) return null;
+  const cards = await finishCatalogPageCards(
+    request,
+    requestedDate,
+    result.listings,
+    result,
+    result.category !== null ? result.category.description : intro,
+    result.category !== null,
+  );
+  return result.category !== null
+    ? { ...cards, category: result.category }
+    : cards;
+}

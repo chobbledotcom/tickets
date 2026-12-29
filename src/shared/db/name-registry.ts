@@ -8,8 +8,9 @@
  * bounded and admin-scale, so the scan is cheap and needs no schema column.
  */
 
+import { readPage } from "#db/fill-together.ts";
 import { groups } from "#db/groups.ts";
-import { getAllListings } from "#db/listings/records.ts";
+import { allListingsPart } from "#db/listings/records.ts";
 import { groupToMap, mapNotNullish } from "#fp";
 import { matchKey } from "#shared/keys.ts";
 import type { Group, ListingWithCount, SitePageItemType } from "#types";
@@ -52,8 +53,15 @@ export type CatalogNameIndex = {
 
 /** The decrypted catalog pair — every listing and every group — that name
  *  resolution and the public URL lists share. */
-export const loadCatalogPair = (): Promise<[ListingWithCount[], Group[]]> =>
-  Promise.all([getAllListings(), groups.getAll()]);
+export const loadCatalogPair = async (): Promise<
+  [ListingWithCount[], Group[]]
+> => {
+  const { allGroups, listings } = await readPage({
+    allGroups: groups.allPart(),
+    listings: allListingsPart(),
+  });
+  return [listings, allGroups];
+};
 
 /** Load the listing and group name indexes from the (cached) decrypted catalog. */
 export const loadCatalogNameIndex = async (): Promise<CatalogNameIndex> => {

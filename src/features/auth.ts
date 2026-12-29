@@ -8,15 +8,15 @@ import {
   channelFor,
   type ParsedBody,
   parseCsrfBody,
-} from "#routes/auth-body.ts";
-import { type AuthChannel, authFailure } from "#routes/auth-failures.ts";
+} from "#features/auth-body.ts";
+import { type AuthChannel, authFailure } from "#features/auth-failures.ts";
 import {
   getAuthenticatedApiKey,
   getAuthenticatedSession,
   getBearerToken,
-} from "#routes/auth-session.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse } from "#routes/response.ts";
+} from "#features/auth-session.ts";
+import { applyFlash } from "#features/csrf.ts";
+import { htmlResponse } from "#features/response.ts";
 import {
   type AdminDestinationDef,
   ownerOnlyAudience,
@@ -24,18 +24,13 @@ import {
 import { adminPageAudience } from "#shared/admin-surface.ts";
 import type { Flash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import {
   type AdminLevel,
   type AdminSession,
-  ALL_ADMIN_LEVELS,
   CONTENT_ADMIN_LEVELS,
   DELIVERY_ADMIN_LEVELS,
-  DOOR_ADMIN_LEVELS,
   isStaffRole,
-  SITE_ADMIN_LEVELS,
-  STAFF_ADMIN_LEVELS,
 } from "#types";
 
 /** Session with wrapped data key for private key derivation, and user role. */
@@ -80,50 +75,15 @@ const sessionRoleAllowed = (
 /** Auth policy presets — use with withAuth to avoid repeating policy objects. */
 /* jscpd:ignore-start -- declarative auth policy presets */
 export const OWNER_FORM: AuthPolicy<"form"> = { body: "form", role: "owner" };
-/** Content-editing form gate: staff plus the content-only `editor`. */
-export const CONTENT_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: CONTENT_ADMIN_LEVELS,
-};
 /** Content-editing multipart gate (listing create/edit with image uploads). */
 export const CONTENT_MULTIPART: AuthPolicy<"multipart"> = {
   body: "multipart",
   roles: CONTENT_ADMIN_LEVELS,
 };
-/** Public-site content form gate: owner + editor only. */
-export const SITE_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: SITE_ADMIN_LEVELS,
-};
-/** Public-site content multipart gate (news-post image uploads). */
-export const SITE_MULTIPART: AuthPolicy<"multipart"> = {
-  body: "multipart",
-  roles: SITE_ADMIN_LEVELS,
-};
-/** Staff-only form gate (owner + manager, not editor). */
-export const STAFF_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: STAFF_ADMIN_LEVELS,
-};
-/** Staff-only multipart gate (warehouse image uploads). */
-export const STAFF_MULTIPART: AuthPolicy<"multipart"> = {
-  body: "multipart",
-  roles: STAFF_ADMIN_LEVELS,
-};
 /** Delivery run-sheet form gate: staff + agent, not editor. */
 export const DELIVERY_FORM: AuthPolicy<"form"> = {
   body: "form",
   roles: DELIVERY_ADMIN_LEVELS,
-};
-/** Door check-in form gate: staff + the door-only `scanner`. */
-export const DOOR_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: DOOR_ADMIN_LEVELS,
-};
-/** Form gate that admits any authenticated user, such as logout. */
-export const ANY_USER_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: ALL_ADMIN_LEVELS,
 };
 export const OWNER_MULTIPART: AuthPolicy<"multipart"> = {
   body: "multipart",
@@ -133,15 +93,6 @@ export const OWNER_MULTIPART: AuthPolicy<"multipart"> = {
 export const ADMIN_API: AuthPolicy<"json"> = {
   allowApiKey: true,
   body: "json",
-};
-/**
- * Scanner check-in API: cookie-authenticated JSON with a CSRF max-age matching
- * the session lifetime. Door roles only.
- */
-export const SCANNER_JSON: AuthPolicy<"json"> = {
-  body: "json",
-  csrfMaxAge: SCANNER_CSRF_MAX_AGE_S,
-  roles: DOOR_ADMIN_LEVELS,
 };
 
 /** Get the current cookie session, or the channel's not-authenticated failure. */
@@ -204,9 +155,6 @@ const requireRolesOr =
 /** Require a content-editing session (staff or editor). */
 export const requireContentOr = requireRolesOr(CONTENT_ADMIN_LEVELS);
 
-/** Require a site-editing session (owner or editor). */
-export const requireSiteOr = requireRolesOr(SITE_ADMIN_LEVELS);
-
 /** Require a delivery-run-sheet session (staff or agent). */
 export const requireDeliveryOr = requireRolesOr(DELIVERY_ADMIN_LEVELS);
 
@@ -225,10 +173,22 @@ export const recordPageGuardFor = (
 ): SessionGuard<AuthSession> =>
   requireRolesOr(audience ?? adminPageAudience(route));
 
+const destinationPolicy =
+  <T extends BodyMode>(body: T) =>
+  (route: AdminDestinationDef, csrfMaxAge?: number): AuthPolicy<T> => ({
+    body,
+    ...(csrfMaxAge === undefined ? {} : { csrfMaxAge }),
+    roles: route.audience,
+  });
+
 /** A form POST's policy, admitting exactly the roles its route declares. */
-export const formPolicyFor = (
-  route: AdminDestinationDef,
-): AuthPolicy<"form"> => ({ body: "form", roles: route.audience });
+export const formPolicyFor = destinationPolicy("form");
+
+/** A multipart POST's policy, admitting exactly the roles its route declares. */
+export const multipartPolicyFor = destinationPolicy("multipart");
+
+/** A JSON route's policy, admitting exactly the roles its route declares. */
+export const jsonPolicyFor = destinationPolicy("json");
 
 /** A gate a route runs before its handler. */
 export type Guard<TArgs extends unknown[]> = (
@@ -272,22 +232,8 @@ export const authPage =
       htmlResponse(await render(session, request, flash)),
     );
 
-/** A role's response-page helper that wraps a Response builder. */
-type ResponsePageFactory = (
-  build: ResponseHandler<
-    [session: AuthSession, request: Request, flash: Flash]
-  >,
-) => RequestRoute;
-
-/** Content-editing GET route whose builder returns a full Response. */
-export const contentResponsePage: ResponsePageFactory =
-  authResponsePage(requireContentOr);
-
 /** Content-editing GET page (staff or editor). */
 export const contentPage = authPage(requireContentOr);
-
-/** Site-editing GET page (owner or editor). */
-export const sitePage = authPage(requireSiteOr);
 
 /** Delivery-run-sheet GET page (staff or agent). */
 export const deliveryPage = authPage(requireDeliveryOr);
@@ -297,18 +243,6 @@ export const withOptionalSession = async (
   request: Request,
   handler: ResponseHandler<[session: AuthSession | null]>,
 ): Promise<Response> => handler(await getAuthenticatedSession(request));
-
-/** Require any authenticated user. */
-const requireAnyUserOr = (
-  request: Request,
-  handler: AuthSessionHandler,
-): Promise<Response> =>
-  withOptionalSession(request, (session) =>
-    session ? handler(session) : authFailure("html", "not-authenticated"),
-  );
-
-/** Any-authenticated-user GET page: authenticate, apply flash, render HTML. */
-export const anyUserPage = authPage(requireAnyUserOr);
 
 /** Resolve either an API-key session or a cookie session for `policy`. */
 const resolveAuth = async <T extends BodyMode>(

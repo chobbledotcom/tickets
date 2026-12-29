@@ -1,8 +1,8 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getActiveHolidays } from "#db/holidays.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { getActiveHolidays } from "#features/holidays/db.ts";
 import { getAvailableDates } from "#shared/dates.ts";
 import { publicDailyParentWithMondayChild } from "#test/features/api/listings/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -10,6 +10,7 @@ import {
   bookableStartDates,
   createDailyTestListing,
   createTestListing,
+  deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import {
   apiGet,
@@ -72,6 +73,7 @@ describeWithEnv(
       expect(detail.children).toEqual([
         expect.objectContaining({ slug: child.slug, unitPrice: 1500 }),
       ]);
+      expect(detail.children?.[0]).not.toHaveProperty("availableDates");
     });
 
     it("API detail of an ordinary listing has no children field", async () => {
@@ -113,6 +115,24 @@ describeWithEnv(
       await expect(apiListingRow("does-not-exist")).rejects.toThrow(
         'no listing with slug "does-not-exist" found',
       );
+    });
+
+    it("only shows the active daily child and its dates", async () => {
+      await enablePublicApi();
+      const { parent, child, children } = await makeParent({
+        children: [{ daily: true }, {}],
+      });
+      await deactivateTestListing(children[1]!.id);
+      const { listing } = await listingDetail<{ children: unknown[] }>(
+        parent.slug,
+      );
+      expect(listing.children).toEqual([
+        expect.objectContaining({
+          availableDates: await bookableStartDates(child.id),
+          listingType: "daily",
+          slug: child.slug,
+        }),
+      ]);
     });
 
     it("API detail availableDates of a daily parent equal the child-constrained intersection", async () => {

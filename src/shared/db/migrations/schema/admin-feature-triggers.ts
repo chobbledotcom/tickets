@@ -8,7 +8,10 @@ import {
   sqlNames,
 } from "#db/sql.ts";
 import {
+  ADMIN_FEATURES,
   type AdminFeatureKey,
+  type FeatureTriggerMigration,
+  type FeatureUsageSource,
   parseEnabledFeatures,
   serializeEnabledFeatures,
   setFeatureEnabled,
@@ -16,112 +19,71 @@ import {
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import type { Trigger } from "./types.ts";
 
-type FeatureWriteSourceBase = {
-  columns?: readonly string[];
-  feature: AdminFeatureKey;
-  name: string;
-  table: string;
-  when?: SqlStatement;
+type FeatureWriteSource = {
+  readonly columns: readonly string[];
+  readonly event: "INSERT" | "UPDATE";
+  readonly feature: AdminFeatureKey;
+  readonly migration: FeatureTriggerMigration;
+  readonly name: string;
+  readonly table: string;
+  readonly when: SqlStatement | null;
 };
 
-type FeatureWriteSource = FeatureWriteSourceBase &
-  ({ event: "INSERT" } | { columns: readonly string[]; event: "UPDATE" });
-
-/** Any saved row of `table` puts `feature` in use: a new row, or an edit of
- * one of `columns`. */
-const recordSources = (
+const triggerBaseName = (
   feature: AdminFeatureKey,
-  table: string,
-  columns: readonly string[],
-): FeatureWriteSource[] => [
-  {
-    event: "INSERT",
-    feature,
-    name: `trg_admin_feature_${table}_insert`,
-    table,
-  },
-  {
-    columns,
-    event: "UPDATE",
-    feature,
-    name: `trg_admin_feature_${table}_update`,
-    table,
-  },
-];
+  source: FeatureUsageSource,
+  nameBase: string | undefined,
+): string =>
+  nameBase ??
+  ("column" in source ? `${feature}_${source.table}` : source.table);
 
-/** A listing saved with `column` set puts `feature` in use, on create and on
- * edit. */
-const listingColumnSources = (
+const sourcesForUsage = (
   feature: AdminFeatureKey,
-  column: string,
-  inUse: SqlStatement,
-): FeatureWriteSource[] =>
-  (["INSERT", "UPDATE"] as const).map((event) => ({
-    columns: [column],
-    event,
+  source: FeatureUsageSource,
+): FeatureWriteSource[] => {
+  const { trigger } = source;
+  if (trigger === undefined) return [];
+  const base = triggerBaseName(feature, source, trigger.nameBase);
+  const when =
+    "column" in source
+      ? sql`NEW.${sqlName(source.column)} ${source.match}`
+      : null;
+  const insert: FeatureWriteSource = {
+    columns: "column" in source ? [source.column] : [],
+    event: "INSERT",
     feature,
-    name: `trg_admin_feature_${feature}_listings_${event.toLowerCase()}`,
-    table: "listings",
-    when: sql`NEW.${sqlName(column)} ${inUse}`,
-  }));
+    migration: trigger.migration,
+    name: `trg_admin_feature_${base}_insert`,
+    table: source.table,
+    when,
+  };
+  if (trigger.updateColumns === undefined) return [insert];
+  return [
+    insert,
+    {
+      columns: trigger.updateColumns,
+      event: "UPDATE",
+      feature,
+      migration: trigger.migration,
+      name: `trg_admin_feature_${base}_update`,
+      table: source.table,
+      when,
+    },
+  ];
+};
 
-/** The sources that the 2026-07-15 migration made triggers for. */
-const FIRST_SOURCES: FeatureWriteSource[] = [
-  ...recordSources("attributes", "attributes", ["name", "sort_order"]),
-  ...recordSources("questions", "questions", [
-    "text",
-    "sort_order",
-    "display_type",
-    "assign_all",
-  ]),
-  ...recordSources("modifiers", "modifiers", [
-    "name",
-    "calc_kind",
-    "calc_value",
-    "direction",
-    "active",
-    "trigger",
-    "code",
-    "code_index",
-    "scope",
-    "stock",
-    "max_per_order",
-    "min_subtotal",
-    "min_visits",
-  ]),
-  ...recordSources("logistics", "logistics_agents", ["name"]),
-  ...listingColumnSources("logistics", "uses_logistics", sql`= 1`),
-  {
-    event: "INSERT",
-    feature: "apiKeys",
-    name: "trg_admin_feature_api_keys_insert",
-    table: "api_keys",
-  },
-  {
-    columns: ["kind"],
-    event: "INSERT",
-    feature: "servicing",
-    name: "trg_admin_feature_servicing_insert",
-    table: "attendees",
-    when: sql`NEW.kind = 'servicing'`,
-  },
-  {
-    columns: ["kind", "pii_blob"],
-    event: "UPDATE",
-    feature: "servicing",
-    name: "trg_admin_feature_servicing_update",
-    table: "attendees",
-    when: sql`NEW.kind = 'servicing'`,
-  },
-];
-
-/** These read listing columns that the 2026-11-10 migration adds, so that
- * migration owns their triggers. */
-const SUBSCRIPTION_SOURCES = listingColumnSources(
-  "subscriptions",
-  "recurring_price",
-  sql`> 0`,
+const ALL_WRITE_SOURCES: readonly FeatureWriteSource[] = ADMIN_FEATURES.flatMap(
+  (feature) =>
+    feature.usage.flatMap((source) => sourcesForUsage(feature.key, source)),
 );
+
+const sourcesForMigration = (
+  migration: FeatureTriggerMigration,
+): FeatureWriteSource[] =>
+  ALL_WRITE_SOURCES.filter((source) => source.migration === migration);
+
+const FIRST_SOURCES = sourcesForMigration("first");
+const SUBSCRIPTION_SOURCES = sourcesForMigration("subscriptions");
 
 const FEATURE_WRITE_SOURCES = [...FIRST_SOURCES, ...SUBSCRIPTION_SOURCES];
 
@@ -156,7 +118,7 @@ BEGIN
 END`,
   table: source.table,
   uses: {
-    [source.table]: source.columns ?? [],
+    [source.table]: source.columns,
     settings: ["key", "value"],
   },
 });
@@ -164,7 +126,7 @@ END`,
 export const ADMIN_FEATURE_TRIGGERS =
   FEATURE_WRITE_SOURCES.map(featureWriteTrigger);
 
-const namesOf = (sources: FeatureWriteSource[]): string[] =>
+const namesOf = (sources: readonly FeatureWriteSource[]): string[] =>
   sources.map(({ name }) => name);
 
 export const FIRST_FEATURE_TRIGGER_NAMES = namesOf(FIRST_SOURCES);

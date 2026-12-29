@@ -36,8 +36,6 @@ if [ -z "${OPENCODE_API_KEY-}" ] && [ -r /run/secrets/opencode_api_key ]; then
   export OPENCODE_API_KEY="$(cat /run/secrets/opencode_api_key)"
 fi
 
-# shellcheck source=/dev/null
-source @runtimeSetup@
 chromium="@chromium@"
 if [ -n "$chromium" ]; then
   export CHROMIUM_EXECUTABLE="$chromium"

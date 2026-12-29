@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
+import { takePooledSiteForBuyer } from "#features/built-sites/claims.ts";
 import {
   builtSites,
   createBuiltSite,
@@ -9,7 +9,7 @@ import {
   insertBuiltSite,
   updateBuiltSite,
   updateBuiltSiteRenewalState,
-} from "#db/built-sites.ts";
+} from "#features/built-sites/db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { builtSiteFormInput } from "./fixtures.ts";
 

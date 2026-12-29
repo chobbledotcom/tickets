@@ -4,7 +4,8 @@
  * that swap submitted values for samples when demo mode is on.
  */
 
-import { isDemoMode } from "#shared/demo/mode.ts";
+import type { FormParams } from "#shared/form-data.ts";
+import { isDemoMode } from "./mode.ts";
 import {
   DEMO_ADDRESSES,
   DEMO_EMAILS,
@@ -22,8 +23,7 @@ import {
   DEMO_TERMS,
   DEMO_WEBSITE_TITLES,
   randomChoice,
-} from "#shared/demo/samples.ts";
-import type { FormParams } from "#shared/form-data.ts";
+} from "./samples.ts";
 
 /** Maps form field names to arrays of possible demo values */
 export type DemoFieldMap = Record<string, readonly string[]>;
@@ -91,6 +91,12 @@ export const FOOTER_DEMO_FIELDS: DemoFieldMap = {
   siteFooter: DEMO_PAGE_TEXT,
 };
 
+/** Replace a non-empty value with a demo sample when demo mode is active. */
+export const demoOverrideValue = (
+  value: string,
+  samples: readonly string[],
+): string => (isDemoMode() && value !== "" ? randomChoice(samples) : value);
+
 /**
  * Replace form field values with demo data when demo mode is active.
  * Only replaces fields that are present and non-empty in the form.
@@ -102,8 +108,9 @@ export const applyDemoOverrides = (
 ): FormParams => {
   if (!isDemoMode()) return searchParams;
   for (const [field, values] of Object.entries(mapping)) {
-    if (searchParams.has(field) && searchParams.get(field) !== "") {
-      searchParams.set(field, randomChoice(values));
+    const current = searchParams.get(field);
+    if (current !== null && current !== "") {
+      searchParams.set(field, demoOverrideValue(current, values));
     }
   }
   return searchParams;

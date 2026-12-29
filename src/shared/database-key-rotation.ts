@@ -4,9 +4,9 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import { verifySignedValue } from "#crypto/signed-value.ts";
 import { base64ToBase64Url } from "#crypto/utils.ts";
-import type { BuiltSite } from "#db/built-sites/types.ts";
-import { updateBuiltSite } from "#db/built-sites.ts";
 import { databaseHostFor } from "#db/host.ts";
+import { updateBuiltSite } from "#features/built-sites/db.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { t } from "#i18n";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import { bunnyDbProvider } from "#shared/bunny-db.ts";

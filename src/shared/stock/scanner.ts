@@ -6,11 +6,11 @@
  */
 
 import * as v from "valibot";
-import { byId, mapNotNullish, partition, requiredMapValue } from "#fp";
+import { byId, mapNotNullish, partition, requiredMapValue, unique } from "#fp";
 import { parentChain } from "#shared/graph.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { defineWordTable, labelWords } from "#shared/scanner-words.ts";
-import { type KitEdge, kitDescendantIds } from "#shared/stock/accessories.ts";
+import { type KitEdge, kitDescendantIds } from "./accessories.ts";
 import {
   type LocationCapacity,
   locationCapacity,
@@ -19,20 +19,20 @@ import {
   type StockKitLink,
   type StockMeasureItem,
   type StockPhysicalItem,
-} from "#shared/stock/calculators.ts";
-import { itemIsMovable, locationTakes } from "#shared/stock/items.ts";
+} from "./calculators.ts";
+import { itemIsMovable, locationTakes } from "./items.ts";
 import {
   STOCK_ITEM_MACHINE,
   StockItemStatusSchema,
   type StockLocationState,
   StockLocationStatusSchema,
-} from "#shared/stock/machines.ts";
-import type { SkippedAccessoryReason } from "#shared/stock/primitives.ts";
+} from "./machines.ts";
+import type { SkippedAccessoryReason } from "./primitives.ts";
 import type {
   AuditItemSummary,
   SkippedAccessory,
   StockLocationOverload,
-} from "#shared/stock/wire.ts";
+} from "./wire.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** The four declared operating modes of `/admin/stock/scanner`. */
@@ -52,6 +52,36 @@ export type OverloadCheckLocation = StockCapacityLocation & {
   readonly path: string;
 };
 
+/** A return can exceed several limits. A scanner move asks about the first one. */
+export const destinationLoads = (
+  locations: readonly OverloadCheckLocation[],
+  packedLinks: readonly StockKitLink[],
+  loads: {
+    before: readonly StockPhysicalItem[];
+    after: readonly StockPhysicalItem[];
+  },
+  destinationIds: readonly number[],
+) => {
+  const measure = locationLoadReader(locations, packedLinks);
+  const before = measure(loads.before);
+  const after = measure(loads.after);
+  const locationsById = byId(locations);
+
+  const parents = (destination: number) =>
+    parentChain(destination, (id) => locationsById.get(id)?.parentId);
+  return unique(destinationIds.flatMap(parents)).map((id) => {
+    const location = requiredMapValue(locationsById, id);
+    const initial = before(id);
+    const projected = after(id);
+    const capacity = locationCapacity(location, projected);
+    const worse =
+      (capacity.weightG.overloaded && projected.weightG > initial.weightG) ||
+      (capacity.volumeCm3.overloaded &&
+        projected.volumeMm3.loose > initial.volumeMm3.loose);
+    return { capacity, location, worse };
+  });
+};
+
 /** Check the destination first, then its parents. Compare the exact loads
  *  even when both values exceed the largest number that the API can send. */
 export const findMoveOverload = (
@@ -64,30 +94,16 @@ export const findMoveOverload = (
   readonly locationCapacity: LocationCapacity;
   readonly overload: StockLocationOverload | null;
 } => {
-  const measure = locationLoadReader(locations, packedLinks);
-  const before = measure(items);
   const moving = new Set(movingItemIds);
   const projectedItems = items.map((item) =>
     moving.has(item.id) ? { ...item, locationId: destinationId } : item,
   );
-  const after = measure(projectedItems);
-  const locationsById = byId(locations);
-
-  const chain = parentChain(
-    destinationId,
-    (id) => locationsById.get(id)?.parentId,
+  const checks = destinationLoads(
+    locations,
+    packedLinks,
+    { after: projectedItems, before: items },
+    [destinationId],
   );
-  const checks = chain.map((id) => {
-    const location = requiredMapValue(locationsById, id);
-    const initial = before(id);
-    const projected = after(id);
-    const capacity = locationCapacity(location, projected);
-    const worse =
-      (capacity.weightG.overloaded && projected.weightG > initial.weightG) ||
-      (capacity.volumeCm3.overloaded &&
-        projected.volumeMm3.loose > initial.volumeMm3.loose);
-    return { capacity, location, worse };
-  });
   const [destination] = firstOf(checks, "The move needs a destination");
   const exceeded = checks.find((check) => check.worse);
   if (exceeded === undefined) {
@@ -110,8 +126,8 @@ export const findMoveOverload = (
 /** One candidate accessory considered for `include_accessories` on a move. */
 export type MovableAccessoryCandidate = Pick<
   StockMeasureItem,
-  "id" | "locationId" | "name" | "sku" | "status"
->;
+  "id" | "locationId" | "name" | "quantity" | "sku" | "status"
+> & { readonly out: number };
 
 const accessorySkipReason = (
   item: MovableAccessoryCandidate,
@@ -120,7 +136,7 @@ const accessorySkipReason = (
 ): SkippedAccessoryReason | null => {
   if (item.locationId === destination.id) return "already_there";
   if (item.locationId !== fromLocationId) return "different_location";
-  if (!itemIsMovable(item)) return "not_movable";
+  if (!itemIsMovable(item, item.quantity - item.out)) return "not_movable";
   if (!locationTakes(destination, item.status)) return "location_closed";
   return null;
 };
@@ -237,12 +253,14 @@ const SCANNER_PAGE_WORDS = {
   moveHere: { holes: [], key: "stock.scanner.move_here" },
   networkError: { holes: [], key: "stock.scanner.network_error" },
   ofLimit: { holes: ["limit", "load"], key: "stock.metrics.of_limit" },
+  onHand: { holes: [], key: "stock.metrics.on_hand" },
   onHandHere: { holes: [], key: "stock.scanner.on_hand_here" },
   overloadConfirm: {
     holes: ["details", "path"],
     key: "stock.scanner.overload_confirm",
   },
   pageError: { holes: [], key: "stock.scanner.page_error" },
+  partialMove: { holes: ["count", "out", "sku"], key: "stock.move.partial" },
   putawayLocked: { holes: ["path"], key: "stock.scanner.putaway_locked" },
   putawayNeedLocation: {
     holes: [],

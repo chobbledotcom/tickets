@@ -1,4 +1,3 @@
-import { isInverseOf } from "#shared/ledger/reverse.ts";
 /** Decide which ledger groups an observed provider refund can reverse. */
 
 import { attendeeAccount, WORLD } from "#accounting/accounts.ts";
@@ -15,6 +14,7 @@ import { requiredMapValue } from "#fp";
 import { accountKey } from "#shared/ledger/account.ts";
 import { legMatches } from "#shared/ledger/legs.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
+import { isInverseOf } from "#shared/ledger/reverse.ts";
 import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -51,9 +51,7 @@ export type RefundPlanInput = {
   readonly references: RefundReferences;
 };
 
-/** Whether a ledger leg belongs to a posted refund. The proof generator reads
- * it to tell a group's original legs from the reversal already in the ledger. */
-export const isRefundLeg = (kind: string | undefined): boolean =>
+const isRefundLeg = (kind: string | undefined): boolean =>
   kind?.startsWith("refund_") ?? false;
 
 const isProviderPaymentLeg = legMatches({ from: WORLD, kind: KIND.payment });
@@ -61,10 +59,7 @@ const isProviderPaymentLeg = legMatches({ from: WORLD, kind: KIND.payment });
 const isOperatorMoneyLeg = (leg: Transfer): boolean =>
   leg.kind === KIND.adjustment || leg.kind?.startsWith("manual_") === true;
 
-/** One booking order and its tax corrections, the unit the refund guards
- *  decide on. Exported for the proof generator, which rebuilds the same
- *  groups from its fixture legs. */
-export type AccountRefundGroup = {
+type AccountRefundGroup = {
   readonly eventGroup: string;
   readonly legs: Transfer[];
 };
@@ -74,7 +69,7 @@ const isPaymentOnlyGroup = (group: AccountRefundGroup): boolean =>
   group.legs.every(isProviderPaymentLeg);
 
 /** Each booking and its tax corrections form one obligation for refund guards. */
-export const accountRefundGroups = (
+const accountRefundGroups = (
   legs: Transfer[],
   assessments: readonly StoredTaxAssessment[] = [],
 ): AccountRefundGroup[] => {
@@ -263,18 +258,14 @@ const indexesWhollyInGroups = indexesMatchingGroups(
     eventGroups.every((eventGroup) => groupIds.has(eventGroup)),
 );
 
-/** The boolean facts one account refund group carries. Exported for the
- *  proof generator, which derives the same facts from its fixture legs. */
-export type RefundGroupFacts = {
+type RefundGroupFacts = {
   readonly hasOperatorMoney: boolean;
   readonly hasProviderPayment: boolean;
   readonly paymentOnly: boolean;
   readonly settled: boolean;
 };
 
-/** The production facts of one group: provider cash, operator money, and
- *  whether it is payment-only or settled. */
-export const refundGroupFacts = (
+const refundGroupFacts = (
   account: ReturnType<typeof attendeeAccount>,
   group: AccountRefundGroup,
 ): RefundGroupFacts => ({

@@ -11,8 +11,10 @@ import { SQUARE_LINK_EXPIRY_BATCH } from "#shared/square/limits.ts";
 import { runSquareLinkExpiry } from "#shared/square/link-expiry-run.ts";
 import {
   backdateAttempt,
+  claimDueLink,
   dueRows,
   expectBackToQueue,
+  expectRetryScheduled,
   stageDue,
   storedRow,
   theAnswer,
@@ -46,11 +48,7 @@ describeWithEnv("square link expiry run", { db: true }, () => {
       });
       await runSquareLinkExpiry();
     }
-    const stored = await storedRow("sq_run_fail");
-    expect(stored?.state).toBe("pending");
-    expect(new Date(stored!.next_attempt_at).getTime()).toBeGreaterThan(
-      Date.now(),
-    );
+    await expectRetryScheduled("sq_run_fail");
   });
 
   it("a full batch asks for a follow-up run", async () => {
@@ -70,8 +68,7 @@ describeWithEnv("square link expiry run", { db: true }, () => {
 
   it("a run returns an expired lease to the queue without asking Square", async () => {
     await stageDue("sq_run_lease");
-    const [due] = await dueRows();
-    await claimSquareLinkEnd(due!);
+    await claimDueLink();
     // The lease passes without an answer.
     await backdateAttempt("sq_run_lease");
 

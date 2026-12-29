@@ -7,7 +7,7 @@
 
 import { t } from "#i18n";
 import type { Field } from "#shared/forms/field.ts";
-import { wholeNumberFieldShape } from "#templates/fields/validators.ts";
+import { wholeNumberFieldShape } from "./validators.ts";
 
 export const aggregateIntegerField = (name: string, label: string): Field => ({
   label,

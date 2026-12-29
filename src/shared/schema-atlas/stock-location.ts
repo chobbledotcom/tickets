@@ -3,8 +3,8 @@
  *  the moves live in `#shared/stock/machines.ts`. This module adds the
  *  layout and the facts that an operator reads at a glance. */
 
-import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
 import { STOCK_LOCATION_MACHINE } from "#shared/stock/machines.ts";
+import type { AtlasMachine } from "./types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** A location starts on the left and leaves on the right. The three states

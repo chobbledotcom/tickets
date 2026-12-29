@@ -156,21 +156,27 @@ describeWithEnv(
       );
     });
 
-    it("a refused order of three tickets shows a field for each ticket, with the typed answers", async () => {
-      const shop = await ticketShop();
-
-      const page = await bookAndRead(
-        shop,
-        [3, 0],
-        ticketNames(shop, ["Ava", "Amy"]),
-      );
-
-      expect(ticketFields(page)).toEqual([
-        [fieldFor(shop.question, shop.discoA, { ticket: 1 }), "Ava"],
-        [fieldFor(shop.question, shop.discoA, { ticket: 2 }), "Amy"],
-        [fieldFor(shop.question, shop.discoA, { ticket: 3 }), ""],
-      ]);
-    });
+    for (const [count, available] of [
+      [6, 5],
+      [3, 3],
+    ] as const) {
+      it(`keeps the answers for ${available} available tickets on a refused order of ${count}`, async () => {
+        const shop = await ticketShop();
+        const page = await bookAndRead(
+          shop,
+          [count, 0],
+          ticketNames(shop, ["Ava", "Amy"]),
+        );
+        expect(page.includes("Choose another quantity.")).toBe(
+          count > available,
+        );
+        expect(ticketFields(page)).toEqual([
+          [fieldFor(shop.question, shop.discoA, { ticket: 1 }), "Ava"],
+          [fieldFor(shop.question, shop.discoA, { ticket: 2 }), "Amy"],
+          ...blankTickets(shop.question, shop.discoA, available).slice(2),
+        ]);
+      });
+    }
 
     const openPackPage = async () => {
       const shop = await ticketShop();

@@ -11,12 +11,12 @@
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import type { AnswerBookingColumns } from "#db/question-types.ts";
-import { readOwnerAnswers } from "#db/questions/attendee-answers/owner-text.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { sortedNumbers } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
+import { readOwnerAnswers } from "./owner-text.ts";
 
 /** The fields a stored answer row and its API answer share: the booking, the
  *  chosen answer row, and the answer's stored text. */

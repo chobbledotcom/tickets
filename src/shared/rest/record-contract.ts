@@ -6,20 +6,22 @@
  */
 
 import type { TransactionStateReader, TxScope } from "#db/client.ts";
+import type { PagePart } from "#db/fill-together.ts";
 import type { OrderedCollection } from "#db/ordered-collection.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
-import type { AuthSession } from "#routes/auth.ts";
+import type { AuthSession } from "#features/auth.ts";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import type {
   AdminDestinationId,
   RecordAreaId,
 } from "#shared/admin-surface/ids.ts";
+import type { AsyncResult } from "#shared/result.ts";
 import type {
   AfterCommitConfig,
   CheckTxHook,
   PersistStep,
-} from "#shared/rest/crud-api-types.ts";
-import type { FieldSpecs } from "#shared/rest/field-specs.ts";
+} from "./crud-api-types.ts";
+import type { FieldSpecs } from "./field-specs.ts";
 import type {
   FullRowOf,
   InputOf,
@@ -28,9 +30,8 @@ import type {
   RecordShapeSource,
   RowOf,
   StateOf,
-} from "#shared/rest/record-shape.ts";
-import type { RecordSurface } from "#shared/rest/record-surface.ts";
-import type { AsyncResult } from "#shared/result.ts";
+} from "./record-shape.ts";
+import type { RecordSurface } from "./record-surface.ts";
 
 export type {
   FullRowOf,
@@ -42,13 +43,13 @@ export type {
   RowOf,
   StateOf,
   TableFitsRecord,
-} from "#shared/rest/record-shape.ts";
+} from "./record-shape.ts";
 export {
   jsonAudienceFor,
   type RecordSurface,
   recordPageIds,
   recordSurfaceOf,
-} from "#shared/rest/record-surface.ts";
+} from "./record-surface.ts";
 
 /** The request actor a door hands a record whose read or write needs it. A
  * per-user row or a secret read uses the session at its boundary. */
@@ -312,6 +313,7 @@ export interface RecordSpec<
     input: InputOf<Shape>,
     state: StateOf<Shape> | null,
   ) => Promise<void>;
+  readonly allPart?: () => PagePart<ListRowOf<Shape>[]>;
   /* jscpd:ignore-start -- flat optional record contract property list */
   /** The admin API entry: its path, envelopes, and wire schemas. Absent for a
    * page-only record. */
@@ -359,7 +361,11 @@ export interface RecordSpec<
     id: number,
     input: unknown,
     actor?: RecordActor,
-  ) => Promise<void>;
+  ) => Promise<unknown>;
+  readonly onePart?: (
+    id: number,
+    actor?: RecordActor,
+  ) => PagePart<FullRowOf<Shape> | null>;
   /** The create-time order append. Inside the row write's transaction, so a
    * row never exists unplaced. */
   readonly order?: RecordOrder;

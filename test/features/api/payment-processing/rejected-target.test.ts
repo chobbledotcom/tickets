@@ -14,7 +14,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { bookingEventGroup, refundEventGroup } from "#accounting/mappers.ts";
-import { transfersByEventGroup } from "#accounting/queries.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { queryAll, queryOne } from "#db/client.ts";
 import {
@@ -24,12 +23,12 @@ import {
 } from "#db/processed-payments.ts";
 import { loadRefundAuthorityById } from "#db/provider-refund-authority.ts";
 import { sql } from "#db/sql.ts";
-import { completedAtOf } from "#payment/refund-authority-state.ts";
-import type { SessionRejection } from "#payment/validated-session.ts";
 import {
   answerRejectedSession,
   settleRejectedCharge,
-} from "#routes/api/payment-processing/rejected-target.ts";
+} from "#features/api/payment-processing/rejected-target.ts";
+import { completedAtOf } from "#payment/refund-authority-state.ts";
+import type { SessionRejection } from "#payment/validated-session.ts";
 import { recordProviderRefunds } from "#shared/provider-refunds.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
@@ -38,6 +37,7 @@ import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { singleItem, webhookMeta } from "#test-utils/factories.ts";
+import { transfersByEventGroup } from "#test-utils/ledger.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 import {

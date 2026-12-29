@@ -1,13 +1,13 @@
 // effects: pure
-import { type ObservationOutcome, refundOutcomeOf } from "#payment/diagnose.ts";
-import { type Money, sameMoney } from "#payment/money.ts";
+import { type ObservationOutcome, refundOutcomeOf } from "./diagnose.ts";
+import { type Money, sameMoney } from "./money.ts";
 import type {
   ProviderInvalidReason,
   ProviderRead,
   ProviderReader,
   ProviderUnavailableReason,
-} from "#payment/provider-read.ts";
-import type { ChargeMoney } from "#payment/resources.ts";
+} from "./provider-read.ts";
+import type { ChargeMoney } from "./resources.ts";
 
 /** Why a provider definitely refused a refund without moving money. */
 export type RefundRejectionReason = "canceled" | "failed" | "rejected";

@@ -1,5 +1,5 @@
 import { stub } from "@std/testing/mock";
-import type { BuiltSite } from "#db/built-sites/types.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { bearerAuthorization } from "#shared/bearer.ts";
 import {
   type UptimeKumaClient,

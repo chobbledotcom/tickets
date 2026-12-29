@@ -1,10 +1,12 @@
 // effects: pure
+import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { firstOf } from "#shared/required-value.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
+import type { CappedText } from "./text-cap.ts";
 
 /** One value offered by a select or checkbox group. */
 export interface FieldOption<TValue extends string = string> {
+  feature?: AdminFeatureKey;
   hint?: string;
   label: string;
   value: TValue;
@@ -80,7 +82,6 @@ interface FieldBase<
   autofocus?: boolean;
   /** Trusted template HTML rendered immediately before the field's label. */
   beforeHtml?: string;
-  checkedValues?: never;
   /** The value the box draws when nothing else fills it. It is never a
    *  value for a blank submission: mark the box `required` to refuse one. */
   defaultValue?: string;
@@ -121,7 +122,7 @@ interface FieldBase<
   title?: string;
   type: TType;
   validate?: (value: string) => string | null;
-  /** A false value omits the control from the form and its validated values. */
+  /** Omit the field from the page, validation, and output values when false. */
   visible?: boolean;
 }
 
@@ -135,6 +136,8 @@ export type InputField<
   {
     /** Keep submitted whitespace verbatim instead of trimming. */
     raw?: true;
+    /** Masked secret field: sentinel bypasses caps and yields SecretFieldResult. */
+    secret?: true;
     /** Numeric step increment for number inputs. */
     step?: string;
   }
@@ -162,6 +165,8 @@ export type TextareaField<
     markdown?: boolean;
     /** Visible row height when declared explicitly. */
     rows?: number;
+    /** Masked secret textarea: sentinel bypasses caps and yields SecretFieldResult. */
+    secret?: true;
   }
 >;
 
@@ -194,19 +199,6 @@ type DirectField<
   TProperties & { parse?: never; validate?: never }
 >;
 
-/** A secret has its own parser. It cannot supply a default or a preview. */
-type SecretControl<Box> = Omit<Box, "secret"> & {
-  defaultValue?: never;
-  disabled?: never;
-  markdown?: never;
-  max?: never;
-  min?: never;
-  parse?: never;
-  raw?: never;
-  secret: true;
-  step?: never;
-};
-
 /** A field's `type` controls exactly which properties it can carry. */
 export type Field<
   TName extends string = string,
@@ -214,14 +206,12 @@ export type Field<
 > =
   | InputField<TName, TSection>
   | TextareaField<TName, TSection>
-  | SecretControl<InputField<TName, TSection> & { type: "password" }>
-  | SecretControl<TextareaField<TName, TSection>>
   | ChoiceField<"select", string, TName, TSection>
   | ChoiceField<"radio", string, TName, TSection>
   | ChoiceField<"checkbox-group", string, TName, TSection>
   | DirectField<
       "checkbox",
-      { checkedValues?: readonly ["true", ...string[]]; labelClass?: string },
+      { checkedByPresence?: true; labelClass?: string },
       TName,
       TSection
     >
@@ -259,51 +249,13 @@ export const definedProperties = <T extends Record<string, unknown>>(
     Object.entries(properties).filter(([, value]) => value !== undefined),
   ) as { [K in keyof T]?: Exclude<T[K], undefined> };
 
-/** An unlabelled hidden field (with optional extra constraints). */
-export const hiddenField = <
-  const TName extends string,
-  const TExtra extends Omit<
-    Partial<InputField<TName>>,
-    "label" | "name" | "type"
-  > = Record<never, never>,
->(
-  name: TName,
-  extra: TExtra = {} as TExtra,
-): {
-  readonly label: "";
-  readonly name: TName;
-  readonly type: "hidden";
-} & TExtra => ({
-  label: "",
-  name,
-  type: "hidden",
-  ...extra,
-});
-
-/** A required single-line text field with its missing-value message. */
-export const requiredTextField = <const TName extends string>(
-  name: TName,
-  label: string,
-  requiredMessage: string,
-) => ({ label, name, required: true, requiredMessage, type: "text" }) as const;
-
-/** Build choice options where each option's label matches its value. */
-export const valueOptions = <const TValue extends string>([
-  first,
-  ...rest
-]: readonly [TValue, ...TValue[]]): ChoiceOptions<TValue> => [
-  { label: first, value: first },
-  ...rest.map((value) => ({ label: value, value })),
-];
-
-/** A required positive-integer hidden field with one error message. */
-export const requiredPositiveIntField = <const TName extends string>(
-  name: TName,
-  message: string,
-) =>
-  hiddenField(name, {
-    invalidMessage: message,
-    parse: parsePositiveInt,
-    required: true as const,
-    requiredMessage: message,
-  });
+/** The text of one box with the box's cap and label. A box with no cap
+ *  gives no entry. */
+export const cappedBoxText = (
+  field: Field,
+  text: string,
+): readonly CappedText[] => {
+  const max = effectiveMaxLength(field);
+  if (max === undefined) return [];
+  return [{ label: field.label, max, text }];
+};

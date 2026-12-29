@@ -8,14 +8,15 @@ import { it } from "@std/testing/bdd";
 import { base64ToBase64Url } from "#crypto/utils.ts";
 import { getContactRecord, hashEmail } from "#db/contact-preferences.ts";
 import { getGroupsById } from "#db/groups.ts";
-import { getNewsPostSummaries } from "#db/news-posts.ts";
 import { getNotesFor } from "#db/notes/queries.ts";
 import { noteTargets } from "#db/notes/target.ts";
 import { getAllQuestionsWithAnswers } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
+import { getNewsPostSummaries } from "#features/news/db.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { createOwing } from "#test/features/invoices/helpers.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -26,7 +27,6 @@ import {
   MARKDOWN_CODE,
 } from "#test-utils/markdown-writes.ts";
 import { adminFormPost, adminGet, apiRequest } from "#test-utils/session.ts";
-import { createOwing } from "./invoice-helpers.ts";
 
 /** Read one stored site page by slug through the admin API. */
 const findPage = async (slug: string) => {

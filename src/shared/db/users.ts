@@ -11,11 +11,17 @@ import type {
 } from "#crypto/sealed.ts";
 import { inOneBatch, removalWithChildren } from "#db/child-rows.ts";
 import { execute, insertedRowId, queryAll } from "#db/client.ts";
-import { pageRows } from "#db/fill-together.ts";
+import { pageRows, projectPart } from "#db/fill-together.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  typedSql,
+} from "#db/sql.ts";
 import { tableCache } from "#db/table-cache.ts";
 import { insertInto } from "#db/write.ts";
 import type { CacheInvalidation } from "#shared/cache-registry.ts";
@@ -59,7 +65,7 @@ export type UserAuthFields = Pick<User, "adminLevel" | "id">;
  */
 const USERS_CACHE_TTL_MS = 15_000;
 const usersCache = createKeyedCache<User>({
-  fetchAll: () => queryAll<User>(USER_SELECT),
+  allPart: () => pageRows(typedSql<RowsStatement<User>>(USER_SELECT)),
   fetchByKeys: fetchUsersByIndex,
   idOf: (u) => u.id,
   keyOf: (u) => u.usernameIndex,
@@ -249,6 +255,13 @@ export const getUserByUsername = async (
  */
 export const getUserById = (id: number): Promise<User | null> =>
   usersCache.getById(id);
+
+/** One user by id as a cache-aware page part, or null when missing. */
+export const userByIdPart = (id: number) =>
+  projectPart(
+    usersCache.allPart(),
+    (users) => users.find((user) => user.id === id) ?? null,
+  );
 
 /**
  * Check if a username is already taken

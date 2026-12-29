@@ -2,10 +2,10 @@ import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#db/processed-scan-operations.ts";
 import { runDatabasePruning } from "#db/prune.ts";
-import { createSession, getAllSessions } from "#db/sessions.ts";
+import { getAllSessions } from "#db/sessions.ts";
 import { settings } from "#db/settings.ts";
+import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#features/scanner/db.ts";
 import {
   MAINTENANCE_PRUNE_BATCH,
   PRUNE_CONTACTS_RETENTION_MS,
@@ -18,6 +18,7 @@ import {
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import { nowMs } from "#shared/now.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createSessionWithoutKey } from "#test-utils/role-sessions.ts";
 import {
   attendeeExists,
   contactPreferenceExists,
@@ -141,7 +142,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
   describe("pruneSessions", () => {
     it("deletes sessions whose expiry is past the retention window", async () => {
       const expiredMs = nowMs() - PRUNE_SESSIONS_RETENTION_MS - 60_000;
-      await createSession("stale-tok", "csrf-stale", expiredMs, null, 1);
+      await createSessionWithoutKey("stale-tok", "csrf-stale", expiredMs);
 
       await runDatabasePruning();
 
@@ -152,12 +153,10 @@ describeWithEnv("db > table pruning", { db: true }, () => {
     });
 
     it("keeps active sessions with future expiry", async () => {
-      await createSession(
+      await createSessionWithoutKey(
         "active-tok",
         "csrf-active",
         nowMs() + 60 * 60 * 1000,
-        null,
-        1,
       );
 
       await runDatabasePruning();
@@ -170,12 +169,10 @@ describeWithEnv("db > table pruning", { db: true }, () => {
     });
 
     it("keeps recently-expired sessions within retention grace", async () => {
-      await createSession(
+      await createSessionWithoutKey(
         "fresh-expired",
         "csrf-fresh-expired",
         nowMs() - 1_000,
-        null,
-        1,
       );
 
       await runDatabasePruning();
@@ -299,7 +296,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
 
   describe("pruneOrphanAttendees", () => {
     it("keeps old orphans while automatic purging is off", async () => {
-      await settings.update.autoPurgeOrphans(false);
+      await settings.update.orphanPolicy("0", false);
       const id = await insertOrphanAttendee(oldOrphanIso());
 
       await runDatabasePruning();
@@ -308,7 +305,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
     });
 
     it("deletes orphans older than the configured retention", async () => {
-      await settings.update.orphanPurgeRetention("182");
+      await settings.update.orphanPolicy("182", true);
       const id = await insertOrphanAttendee(oldOrphanIso());
 
       await runDatabasePruning();
@@ -317,7 +314,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
     });
 
     it("keeps orphans newer than the configured retention", async () => {
-      await settings.update.orphanPurgeRetention("1825");
+      await settings.update.orphanPolicy("1825", true);
       const id = await insertOrphanAttendee(oldOrphanIso());
 
       await runDatabasePruning();
@@ -326,7 +323,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
     });
 
     it("keeps an orphan whose payment is still being worked on", async () => {
-      await settings.update.orphanPurgeRetention("182");
+      await settings.update.orphanPolicy("182", true);
       const id = await insertOrphanAttendee(oldOrphanIso());
       await insertClaimedPayment("ps-orphan-held", oldOrphanIso(), id);
 

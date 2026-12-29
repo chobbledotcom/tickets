@@ -12,16 +12,16 @@ import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { updateListing } from "#db/listings/records.ts";
-import {
-  logisticsAssignmentsPart,
-  setLogisticsAssignments,
-} from "#db/logistics.ts";
 import { settings } from "#db/settings.ts";
 import {
   endTimeField,
   startAgentField,
   startTimeField,
-} from "#routes/admin/attendee-logistics.ts";
+} from "#features/logistics/attendee-logistics.ts";
+import {
+  logisticsAssignmentsPart,
+  setLogisticsAssignments,
+} from "#features/logistics/db.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

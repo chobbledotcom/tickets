@@ -47,15 +47,20 @@ export const activeAuditBin = (ctx: ScannerContext) =>
 export const updateAuditItem = (
   ctx: ScannerContext,
   item: InspectWireItem["item"],
-  source: InspectWireItem["location"] | "move" | "missing",
+  source: InspectWireItem | "move" | "missing",
 ): boolean => {
   const bin = activeAuditBin(ctx);
   const inBin = item.location_id === bin.id;
-  const expected = inBin && isStockItemOnHand(item);
-  const path = typeof source === "object" ? source.path : null;
+  const quantity =
+    typeof source === "object" ? source.on_hand_quantity : item.quantity;
+  const expected =
+    inBin && isStockItemOnHand(item) && (quantity > 0 || item.quantity === 0);
+  const path = typeof source === "object" ? source.location.path : null;
   const row: AuditWireItem = {
     ...pick(item, ["id", "location_id", "name", "revision", "sku", "status"]),
     location_path: path,
+    quantity,
+    total_quantity: item.quantity,
   };
   const update = (rows: AuditWireItem[], keep: boolean) => {
     const others = rows.filter((other) => other.id !== item.id);
@@ -184,7 +189,7 @@ const handleAuditScan = locationFirstMode({
   getTarget: (ctx) => ctx.state.get().auditLocation,
   needLocationWord: "auditNeedLocation",
   onItem: (ctx, _loc, data) => {
-    const isExpected = updateAuditItem(ctx, data.item, data.location);
+    const isExpected = updateAuditItem(ctx, data.item, data);
     ctx.say(
       isExpected
         ? ctx.wording.format("auditMatched", { sku: data.item.sku })

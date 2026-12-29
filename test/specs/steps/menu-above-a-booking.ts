@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { addPageItem } from "#db/site-page-items.ts";
-import { sitePages } from "#db/site-pages.ts";
+import { sitePages } from "#features/site-pages/db.ts";
+import { addPageItem } from "#features/site-pages/items-db.ts";
 import {
   browserSeenBy,
   CUSTOMER,

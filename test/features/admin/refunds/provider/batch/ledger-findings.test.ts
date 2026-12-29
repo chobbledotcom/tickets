@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { RowSettlement } from "#db/payment-claim.ts";
-import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
-import type { RowClaim } from "#routes/admin/refunds/claim.ts";
+import type { RefundCandidate } from "#features/refunds/candidates.ts";
+import type { RowClaim } from "#features/refunds/claim.ts";
 import {
   failingProvider,
   finishedCounts,

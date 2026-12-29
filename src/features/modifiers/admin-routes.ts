@@ -1,0 +1,278 @@
+import { modifierAccount } from "#accounting/accounts.ts";
+import { hmacHash } from "#crypto/hashing.ts";
+import { logActivity } from "#db/activity-log.ts";
+import { choicePart } from "#db/choice-part.ts";
+import {
+  knownPart,
+  type PagePart,
+  projectPart,
+  readPage,
+} from "#db/fill-together.ts";
+import { groupChoicesPart } from "#db/groups.ts";
+import { listingOptionsPart } from "#db/listings/catalog.ts";
+import {
+  createRecalculateHandlers,
+  createRecalculatePageRenderer,
+  parseEditableAggregateForm,
+  recalculateRoute,
+} from "#features/admin/aggregate-recalculation.ts";
+import { withEntityLoader } from "#features/admin/entity-handlers.ts";
+import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
+import { makeMoneyAdjustHandler } from "#features/admin/money-adjust.ts";
+import { recordEditPage } from "#features/admin/record-edit-page.ts";
+import {
+  defineAdminRoutes,
+  recordRoutes,
+} from "#features/admin/route-tables.ts";
+import { accountLedgerPart } from "#features/ledger/statements.ts";
+import type { TypedRouteHandler } from "#features/router.ts";
+import { t } from "#i18n";
+import { toMinorUnits } from "#shared/currency.ts";
+import type { FormParams } from "#shared/form-data.ts";
+import { matchKey } from "#shared/keys.ts";
+import { recordPages } from "#shared/rest/record-pages.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { exceedsCurrencyPrecision } from "#shared/validation/money.ts";
+import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
+import { getModifierAggregateFields } from "#templates/fields/aggregate.ts";
+import type { AdminSession, Modifier } from "#types";
+import type { ScopeLinks } from "./admin-links.tsx";
+import {
+  adjustModifierRevenue,
+  getModifier,
+  getModifierAggregateRecalculation,
+  MODIFIER_AGGREGATE_FIELDS,
+  type ModifierAggregateValues,
+  type ModifierInput,
+  modifierAggregates,
+  modifierAnswerIdsPart,
+  modifierAnswerOptionsPart,
+  modifierGroups,
+  modifierListings,
+} from "./db.ts";
+import { getModifierForm, type ModifierFormValues } from "./form.ts";
+import { handleAnswerLinks, handleScopeLinks } from "./links.ts";
+import {
+  type CalcKind,
+  type ModifierDirection,
+  type ModifierScope,
+  type ModifierTrigger,
+  validateCalcValue,
+} from "./price.ts";
+import { modifierRecord } from "./record.ts";
+import {
+  adminModifierDeletePage,
+  ModifierEditPanel,
+  modifierPages,
+} from "./templates.tsx";
+
+/** The choice a select box holds. The form fills it, so it is present. */
+const choice = <Value extends string>(value: string | null): Value =>
+  value as Value;
+
+/** A whole-number box's value. A blank box is no value. */
+const countOrNull = (value: string | number | null): number | null =>
+  value === null || value === "" ? null : Number(value);
+
+/** A whole-number box's value. A blank box is zero. */
+const countOrZero = (value: string | number | null): number => Number(value);
+
+/** Build modifier input from validated form values. The value is stored as
+ * the positive magnitude the owner typed. The signed engine value is
+ * computed where modifiers are applied to a checkout. A promo code is kept
+ * only for "code" modifiers, with its blind index computed for public
+ * lookup. The per-order cap is kept only for "answer" modifiers, so a
+ * modifier moved away from that trigger loses its stale cap. */
+const extractModifierInput = async (
+  values: ModifierFormValues,
+): Promise<ModifierInput> => {
+  const trigger = choice<ModifierTrigger>(values.trigger);
+  const code = trigger === "code" ? values.code.trim() : "";
+  return {
+    active: values.active === "1",
+    calcKind: choice<CalcKind>(values.calcKind),
+    calcValue: Number(values.calcValue),
+    code,
+    codeIndex: code ? await hmacHash(matchKey(code)) : null,
+    direction: choice<ModifierDirection>(values.direction),
+    maxPerOrder: trigger === "answer" ? countOrNull(values.maxPerOrder) : null,
+    minSubtotal: toMinorUnits(Number(values.minSubtotal)),
+    minVisits: countOrZero(values.minVisits),
+    name: values.name,
+    scope: choice<ModifierScope>(values.scope),
+    stock: countOrNull(values.stock),
+    trigger,
+  };
+};
+
+const modifierValuesError = (values: ModifierFormValues): string | null => {
+  const calcKind = choice<CalcKind>(values.calcKind);
+  const valueError = validateCalcValue(
+    calcKind,
+    Number(values.calcValue),
+    choice<ModifierDirection>(values.direction),
+  );
+  if (valueError) return t(valueError);
+  return calcKind === "fixed" &&
+    exceedsCurrencyPrecision(Number(values.calcValue))
+    ? "Amount has more decimal places than your currency allows"
+    : null;
+};
+
+const scopeLinksFor = ({
+  id,
+  scope,
+}: Modifier): PagePart<ScopeLinks | null> => {
+  if (scope === "all") return knownPart(null);
+  const choices =
+    scope === "listings"
+      ? choicePart({
+          options: listingOptionsPart(),
+          selected: modifierListings.idsPart(id),
+        })
+      : choicePart({
+          options: groupChoicesPart(),
+          selected: modifierGroups.idsPart(id),
+        });
+  return projectPart(choices, (links) => ({ kind: scope, ...links }));
+};
+
+const loadModifierEditPanel = async (
+  modifier: Modifier,
+  session: AdminSession,
+  error?: string,
+  values?: Record<string, string | number | null>,
+): Promise<JSX.Element> => {
+  const { answerLinks, links, ledger } = await readPage({
+    answerLinks:
+      modifier.trigger === "answer"
+        ? choicePart({
+            options: modifierAnswerOptionsPart(),
+            selected: modifierAnswerIdsPart(modifier.id),
+          })
+        : knownPart(null),
+    ledger:
+      session.adminLevel === "owner"
+        ? accountLedgerPart(modifierAccount(modifier.id), {
+            modifiers: new Map([[modifier.id, modifier.name]]),
+          })
+        : knownPart(undefined),
+    links: scopeLinksFor(modifier),
+  });
+  return ModifierEditPanel({
+    adminLevel: session.adminLevel,
+    answerLinks,
+    links,
+    modifier,
+    ...(error ? { error } : {}),
+    ...(ledger ? { ledger } : {}),
+    ...(values ? { values } : {}),
+  });
+};
+
+const modifierPage: EditEntityPage<Modifier> = recordEditPage(modifierRecord, {
+  edit: (modifier, ctx, rejected) =>
+    loadModifierEditPanel(
+      modifier,
+      ctx.session,
+      rejected?.error,
+      rejected?.form.toRenderValues(),
+    ),
+  guide: true,
+  navRoute: "modifier",
+});
+
+/** The running totals the edit form carries, if any, or the error to render. */
+const modifierEditAggregates = (
+  form: FormParams,
+): Result<ModifierAggregateValues | null> => {
+  const aggregates = parseEditableAggregateForm<ModifierAggregateValues>(
+    form,
+    getModifierAggregateFields(),
+  );
+  return aggregates.ok
+    ? okResult(aggregates.input)
+    : errorResult(aggregates.error);
+};
+
+// The list and edit pages load the ledger-projected Modifier. The delete
+// confirmation and every write use the stored ModifierRow.
+const pages = recordPages(modifierRecord, {
+  editPlan: (form) => {
+    const aggregates = modifierEditAggregates(form);
+    if (!aggregates.ok) return { prepare: () => aggregates };
+    return {
+      persist: async (tx, id) => {
+        if (aggregates.value) {
+          await modifierAggregates.update(id, aggregates.value, tx);
+        }
+      },
+    };
+  },
+  form: getModifierForm(),
+  renderDelete: adminModifierDeletePage,
+  renderEditError: modifierPage.renderEditError,
+  renderList: modifierPages.listPage,
+  renderNew: modifierPages.newPage,
+  toInput: extractModifierInput,
+  validateValues: modifierValuesError,
+});
+
+const withModifier = withEntityLoader(getModifier);
+
+/**
+ * Post a manual `writeoff` adjustment so the modifier's projected revenue
+ * matches the owner-entered figure. Owner-only. The delta is computed from
+ * the modifier's current projected `total_revenue`, which can be negative for
+ * a net discount.
+ */
+const adjustModifierRevenueForm = makeMoneyAdjustHandler<Modifier>({
+  adjust: (modifier, target) => adjustModifierRevenue(modifier.id, target),
+  editPath: (id) => `/admin/modifiers/${id}/edit`,
+  field: "totalRevenue",
+  load: getModifier,
+  logMessage: (modifier) => `Modifier '${modifier.name}' revenue adjusted`,
+  pattern: "/admin/modifiers/:id/revenue",
+  successMessage: t("modifiers.adjust_revenue_success"),
+});
+
+/** Handle POST /admin/modifiers/:id/revenue */
+const handleRevenueAdjust: TypedRouteHandler<
+  "POST /admin/modifiers/:id/revenue"
+> = (request, { id }) => adjustModifierRevenueForm(request, id);
+
+const renderModifierRecalculatePage = createRecalculatePageRenderer(
+  getModifierAggregateRecalculation,
+  aggregateRecalculatePage("modifier"),
+);
+
+const modifierRecalculateHandlers = createRecalculateHandlers({
+  chooseMessage: t("aggregates.recalculate_choose"),
+  entityId: (modifier) => modifier.id,
+  fields: MODIFIER_AGGREGATE_FIELDS,
+  log: (modifier) =>
+    logActivity(`Modifier '${modifier.name}' totals recalculated`),
+  pattern: "/admin/modifiers/recalculate/:modifierId",
+  render: renderModifierRecalculatePage,
+  reset: modifierAggregates.reset,
+  successMessage: t("modifiers.recalculate.success"),
+  successPath: (modifier) => `/admin/modifiers/${modifier.id}/edit`,
+  withEntity: withModifier,
+});
+
+const handleModifierRecalculateGet: TypedRouteHandler<"GET /admin/modifiers/recalculate/:modifierId"> =
+  recalculateRoute(modifierRecalculateHandlers.get)("modifierId");
+
+const handleModifierRecalculatePost: TypedRouteHandler<"POST /admin/modifiers/recalculate/:modifierId"> =
+  recalculateRoute(modifierRecalculateHandlers.post)("modifierId");
+
+/** Modifier routes. */
+export const adminHandlers = defineAdminRoutes({
+  ...recordRoutes(modifierRecord, pages, modifierPage),
+  "GET /admin/modifiers/recalculate/:modifierId": handleModifierRecalculateGet,
+  "POST /admin/modifiers/:id/answers": handleAnswerLinks,
+  "POST /admin/modifiers/:id/links": handleScopeLinks,
+  "POST /admin/modifiers/:id/revenue": handleRevenueAdjust,
+  "POST /admin/modifiers/recalculate/:modifierId":
+    handleModifierRecalculatePost,
+});

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { AssignUndatedDayCard } from "#templates/admin/listings/assign-day-card.tsx";
+import { AssignUndatedDayCard } from "#features/listings/assign-day-card.tsx";
 
 const card = (extra: Record<string, unknown> = {}) => ({
   chosen: "",

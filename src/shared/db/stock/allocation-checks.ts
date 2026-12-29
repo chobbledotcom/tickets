@@ -1,31 +1,42 @@
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
+import { liveTicketLine } from "#db/attendees/ticket-lines.ts";
 import {
   among,
   and,
-  atLeast,
   atMost,
   equal,
+  greaterThan,
+  lessThan,
   not,
-  notEqual,
   or,
+  plus,
+  valued,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
-import { liveHoldRows } from "#db/stock/hold-reads.ts";
-import {
-  activeStockBooking,
-  eligibleUnit,
-  reservedUnits,
-} from "#db/stock/reservations.ts";
+import { sql } from "#db/sql.ts";
+import { ACTIVE_ALLOCATION_STATUSES } from "#shared/stock/machines.ts";
+import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import { lostQuantity, outQuantity } from "./on-hand.ts";
+import { allocationOwners, peakQuantity } from "./reservations.ts";
 
 type Allocation = Node<"stock_allocations">;
 
-/** Cancelled rows still need their owners, but not the old catalogue links. */
-const hasValidOwners = (allocation: Allocation) =>
-  from(tables.stock_allocations, {
-    listingAttendee: { attendee: {}, listing: {} },
+/** A late return blocks new claims but does not invalidate a later promise. */
+const hasValidOwners = (allocation: Allocation, today: DateString) => {
+  const day = valued<string>(
+    sql`CASE WHEN ${allocation.status} = 'checked_out' THEN ${today}
+        ELSE MAX(COALESCE(${allocation.firstDay}, ${today}), ${today}) END`,
+  );
+  const peak = peakQuantity(allocation.stockItemId, day, allocation.lastDay, {
+    ignoreOverdue: true,
+  });
+  const out = outQuantity(allocation.stockItemId);
+  const lost = lostQuantity(allocation.stockItemId);
+  return from(tables.stock_allocations, {
+    ...allocationOwners,
     stockItem: {},
   })
     .as("linkedReservation")
@@ -33,57 +44,48 @@ const hasValidOwners = (allocation: Allocation) =>
       equal(id, allocation.id),
       equal(line.attendee.kind, ATTENDEE_KIND),
       or(
-        equal(status, "cancelled"),
+        not(among(status, ACTIVE_ALLOCATION_STATUSES)),
         and(
-          activeStockBooking(line),
-          eligibleUnit(stockItem, line.listingId),
-          among(stockItem.status, [
-            "available",
-            "damaged",
-            "maintenance",
-            "missing",
-          ]),
+          liveTicketLine(line),
+          or(
+            lessThan(allocation.lastDay, today),
+            not(greaterThan(peak, stockItem.quantity)),
+            and(
+              equal(stockItem.trackingMode, "bulk"),
+              not(greaterThan(peak, plus(stockItem.quantity, lost))),
+            ),
+          ),
+          or(
+            and(
+              equal(status, "reserved"),
+              among(stockItem.status, [
+                "available",
+                "damaged",
+                "maintenance",
+                "missing",
+              ]),
+            ),
+            and(
+              equal(status, "checked_out"),
+              equal(stockItem.status, "available"),
+              equal(stockItem.trackingMode, "bulk"),
+              atMost(out, stockItem.quantity),
+            ),
+            and(
+              equal(stockItem.status, "checked_out"),
+              equal(stockItem.trackingMode, UNIT_TRACKING_MODE),
+              equal(out, 1),
+            ),
+          ),
         ),
       ),
     ])
     .exists();
+};
 
-const overlaps =
-  (row: Allocation) =>
-  (other: Pick<Allocation, "stockItemId" | "firstDay" | "lastDay">) =>
-    and(
-      equal(row.stockItemId, other.stockItemId),
-      or(
-        equal(row.firstDay, null),
-        equal(other.firstDay, null),
-        and(
-          atMost(row.firstDay, other.lastDay),
-          atMost(other.firstDay, row.lastDay),
-        ),
-      ),
-    );
-
-/** Only live windows can conflict. A past booking can precede an undated one. */
-export const invalidAllocations = (limit: number, today: DateString) => {
-  const unexpired = (row: Allocation) =>
-    or(equal(row.lastDay, null), atLeast(row.lastDay, today));
-  const others = reservedUnits().as("otherReservation").where(unexpired);
-  const holds = liveHoldRows(today);
-  const conflicts = (row: Allocation) => {
-    const sameDays = overlaps(row);
-    const another = others.where((other) => [
-      notEqual(row.id, other.id),
-      sameDays(other),
-    ]);
-    return and(
-      equal(row.status, "reserved"),
-      unexpired(row),
-      or(another.exists(), holds.where(sameDays).exists()),
-    );
-  };
-  return from(tables.stock_allocations)
-    .where((row) => or(not(hasValidOwners(row)), conflicts(row)))
+export const invalidAllocations = (limit: number, today: DateString) =>
+  from(tables.stock_allocations)
+    .where((row) => not(hasValidOwners(row, today)))
     .sortedBy("id")
     .limit(limit)
     .pick("id");
-};

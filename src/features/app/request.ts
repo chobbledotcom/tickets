@@ -15,15 +15,13 @@ import {
 import { enableQueryLog } from "#db/query-log.ts";
 import { settings } from "#db/settings.ts";
 import { assertSettingsReadsDeclared } from "#db/settings-audit.ts";
-import { once } from "#fp";
-import { withMessageGroups } from "#i18n";
-import { SETUP_MESSAGE_GROUPS } from "#locales/groups.ts";
-import { isValidContentType } from "#routes/content-type-rules.ts";
+import { isValidContentType } from "#features/content-type-rules.ts";
 import {
+  applyAdminApiCacheHeaders,
   applySecurityHeaders,
   contentTypeRejectionResponse,
-} from "#routes/middleware.ts";
-import { requestScopedHandler } from "#routes/request-scopes.ts";
+} from "#features/middleware.ts";
+import { requestScopedHandler } from "#features/request-scopes.ts";
 import {
   databaseBusyResponse,
   migrationInProgressResponse,
@@ -31,13 +29,16 @@ import {
   siteNotActivatedResponse,
   temporaryErrorResponse,
   withCookie,
-} from "#routes/response.ts";
+} from "#features/response.ts";
 import {
   getPrefix,
   SYSTEM_LAYOUT_SETTINGS,
   settingsForPath,
-} from "#routes/settings-bundles.ts";
-import { parseCookies, parseRequest } from "#routes/url.ts";
+} from "#features/settings-bundles.ts";
+import { parseCookies, parseRequest } from "#features/url.ts";
+import { once } from "#fp";
+import { withMessageGroups } from "#i18n";
+import { SETUP_MESSAGE_GROUPS } from "#locales/groups.ts";
 import {
   loadEffectiveDomain,
   seedEffectiveDomainHost,
@@ -84,7 +85,7 @@ import {
 } from "./rules.ts";
 
 const loadSetupRoutes = once(async () =>
-  (await import("#routes/setup.ts")).createSetupRouter(
+  (await import("#features/setup/routes.ts")).createSetupRouter(
     settings.setup.isComplete,
   ),
 );
@@ -93,7 +94,7 @@ const loadSetupRoutes = once(async () =>
  * them. Keeping them out of the eager import graph avoids pulling the
  * sitemap's DB graph into every module that imports `#routes`. */
 const loadStaticRoutes = once(
-  async () => (await import("#routes/static.ts")).routeStatic,
+  async () => (await import("#features/static.ts")).routeStatic,
 );
 
 const handleRequestInternal = defineAppRoute(
@@ -131,7 +132,9 @@ const migrationPage = async (): Promise<Response> => {
 
 // Keep the admin route registry off the public cold path.
 const loadAdminOpener = once(async () => {
-  const { adminSettingsLoaderOrNull } = await import("#routes/admin/index.ts");
+  const { adminSettingsLoaderOrNull } = await import(
+    "#features/admin/index.ts"
+  );
   return adminSettingsLoaderOrNull;
 });
 
@@ -312,10 +315,14 @@ const runRequestPipeline: RequestStep<PipelineResult> = async (
   }
 
   const keys = settingsForPath(path);
-  const adminPage = isAdminPageRequest(method, getPrefix(path));
-  const adminLoader = adminPage
-    ? (await loadAdminOpener())(bufferedRequest, path)
-    : null;
+  const validContent = isValidContentType(bufferedRequest, path);
+  const prefix = getPrefix(path);
+  const adminPage = isAdminPageRequest(method, prefix);
+  const adminForm = method === "POST" && prefix === "admin" && validContent;
+  const adminLoader =
+    adminPage || adminForm
+      ? (await loadAdminOpener())(bufferedRequest, path)
+      : null;
   const boot = await initializeDatabaseForPath(
     path,
     keys,
@@ -327,7 +334,7 @@ const runRequestPipeline: RequestStep<PipelineResult> = async (
   await loadKeys(keys, boot);
   loadEffectiveDomain(url);
 
-  if (!isValidContentType(bufferedRequest, path)) {
+  if (!validContent) {
     return {
       maintain: false,
       response: contentTypeRejectionResponse(),
@@ -376,6 +383,7 @@ const processRequest = requestScopedHandler(
     clearSavedFormData();
 
     const result = await routeWithCache(request, url, path, method);
+    applyAdminApiCacheHeaders(result.response, path);
     const { maintain } = result;
     const response = logAndReturn(
       ensureCustomCssResponse(path, result.response),

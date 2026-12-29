@@ -3,11 +3,17 @@
  * item filtering (shared by the HTML pages and the JSON API).
  */
 
+import { pick } from "@std/collections/pick";
+import type { TxScope } from "#db/client.ts";
 import {
-  getSelectedAttributesForTargets,
-  selectableAttributes,
-} from "#db/attributes.ts";
-import { readBatch } from "#db/read.ts";
+  combinePageParts,
+  pageRows,
+  primaryPageRows,
+  readPage,
+  whenPart,
+} from "#db/fill-together.ts";
+import { readBatch, readBatchOn } from "#db/read.ts";
+import { allIdsQuery } from "#db/record-table.ts";
 import {
   among,
   and,
@@ -15,36 +21,34 @@ import {
   atMost,
   type Condition,
   equal,
+  greaterThan,
   inQuery,
   notEqual,
   or,
 } from "#db/select/expression.ts";
 import { from, tableNode } from "#db/select/query.ts";
-import type { Node, Query } from "#db/select/shape.ts";
+import type { Node, Query, Selection } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import {
-  allKitLinksQuery,
-  kitAccessoryStatusQuery,
-  kitHoldsQuery,
-  packedKitLinksQuery,
-  STOCK_MEASURE_COLUMNS,
-  STOCK_PHYSICAL_COLUMNS,
-} from "#db/stock/accessories.ts";
-import { activeHoldsQuery, liveHoldRows } from "#db/stock/hold-reads.ts";
-import { listingChoicesQuery } from "#db/stock/item-choices.ts";
-import { allItemListingLinksQuery } from "#db/stock/item-listings.ts";
-import type {
-  LinkOptionChoice,
-  LocationPathRow,
-} from "#db/stock/link-writes.ts";
-import { compact, fieldById, groupToMap, mapById, requiredMapValue } from "#fp";
+  ATTRIBUTE_OPTION_LINKS,
+  selectableAttributesPart,
+  selectedAttributesPart,
+} from "#features/attributes/db.ts";
 import {
   type AttributeFilterGroup,
   facetedAttributeFilterGroups,
   filterByAttributes,
-} from "#shared/attribute-filter.ts";
+} from "#features/attributes/filter.ts";
+import {
+  compact,
+  fieldById,
+  groupToMap,
+  identity,
+  mapById,
+  requiredMapValue,
+} from "#fp";
 import { idSet } from "#shared/fp-records.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import {
@@ -70,6 +74,19 @@ import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
 import { wireLocationCapacity } from "#shared/stock/wire.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import {
+  allKitLinksQuery,
+  kitAccessoryStatusQuery,
+  kitHoldsQuery,
+  packedKitLinksQuery,
+  STOCK_MEASURE_COLUMNS,
+  STOCK_PHYSICAL_COLUMNS,
+} from "./accessories.ts";
+import { activeHoldsQuery, liveHoldRows } from "./hold-reads.ts";
+import { listingChoicesQuery } from "./item-choices.ts";
+import { allItemListingLinksQuery } from "./item-listings.ts";
+import type { LinkOptionChoice, LocationPathRow } from "./link-writes.ts";
+import { onHandQuantity, outQuantity } from "./on-hand.ts";
 
 /** Parse stock item filter query params using the site's current Attributes flag. */
 export const parseStockRequestFilters = (request: Request) =>
@@ -87,16 +104,32 @@ export const LOCATION_CAPACITY_COLUMNS = [
   "parentId",
 ] as const;
 
+/** Keep a recorded empty batch, but omit one that is all out on loan. */
 export const onHandStock = (item: Node<"stock_items">) =>
-  among(item.status, STOCK_ITEM_ON_HAND_STATUSES);
+  and(
+    among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
+    or(
+      equal(item.quantity, 0),
+      greaterThan(item.quantity, outQuantity(item.id)),
+    ),
+  );
 
 const onHandMeasureItemsQuery = () =>
   from(tables.stock_items)
     .where(onHandStock)
-    .pick(...STOCK_PHYSICAL_COLUMNS);
+    .select((item) => ({
+      ...pick(item, STOCK_PHYSICAL_COLUMNS),
+      quantity: onHandQuantity(item),
+    }));
 
 export const capacityItemReads = () =>
   [onHandMeasureItemsQuery(), packedKitLinksQuery()] as const;
+
+export const capacitySnapshotOn = (tx: TxScope) =>
+  readBatchOn(tx, [
+    from(tables.stock_locations).pick(...LOCATION_CAPACITY_COLUMNS, "path"),
+    ...capacityItemReads(),
+  ]);
 
 export const capacityReads = () =>
   [
@@ -111,12 +144,34 @@ export const getLocationCapacityMap = async (
 ): Promise<ReadonlyMap<number, LocationCapacity>> =>
   locationCapacities(...(await read(capacityReads())), targetIds);
 
-/** Hydrate snake_case `capacity` onto stock location JSON API rows. */
-export const hydrateLocationCapacity = async (
+export const locationCapacityDataPart = (primary = false) => {
+  const [tree, contents, packed] = capacityReads();
+  const part = primary ? primaryPageRows : pageRows;
+  return combinePageParts(
+    {
+      items: part(contents),
+      links: part(packed),
+      locations: part(tree),
+    },
+    identity,
+  );
+};
+
+export const locationCapacityExtras = (
   rows: readonly { readonly id: number }[],
-): Promise<HydratedRows> => {
+  data: {
+    readonly items: Parameters<typeof locationCapacities>[1];
+    readonly links: Parameters<typeof locationCapacities>[2];
+    readonly locations: Parameters<typeof locationCapacities>[0];
+  },
+): HydratedRows => {
   if (rows.length === 0) return new Map();
-  const capacities = await getLocationCapacityMap(readBatch, idSet(rows));
+  const capacities = locationCapacities(
+    data.locations,
+    data.items,
+    data.links,
+    idSet(rows),
+  );
   return mapById((row: { readonly id: number }) => ({
     capacity: wireLocationCapacity(requiredMapValue(capacities, row.id)),
   }))(rows);
@@ -205,14 +260,23 @@ const matchingStockItems = (
 
 type MatchingStockItems = Query<Node<"stock_items">>;
 
+const stockColumns =
+  <Fields extends Selection>(select: (item: Node<"stock_items">) => Fields) =>
+  (matching: MatchingStockItems, onHand: boolean) =>
+    matching.select((item) => ({
+      ...select(item),
+      quantity: onHand ? onHandQuantity(item) : item.quantity,
+    }));
+
 /** Every column of an item. The API list sends the whole record. */
-export const wholeStockItems = (matching: MatchingStockItems) =>
-  matching.everyColumn();
+export const wholeStockItems = stockColumns((item) => item);
 
 /** The columns that a list and its totals show. This read opens no scan
  *  token. */
-export const listedStockItems = (matching: MatchingStockItems) =>
-  matching.pick(...STOCK_MEASURE_COLUMNS, "itemKind");
+export const listedStockItems = stockColumns((item) => ({
+  ...pick(item, STOCK_MEASURE_COLUMNS),
+  itemKind: item.itemKind,
+}));
 
 const locationFilterSet = (
   locations: readonly {
@@ -238,6 +302,7 @@ export type FilteredStockItemsResult<Item> = {
   readonly listings: readonly LinkOptionChoice[];
   readonly locationPathById: ReadonlyMap<number, string>;
   readonly locations: readonly LocationPathRow[];
+  readonly optionIdsByItem: ReadonlyMap<number, number[]>;
   readonly summary: StockCollectionSummary;
 };
 
@@ -262,39 +327,14 @@ export const getStockFilterChoices = async (): Promise<
 };
 
 type StockReads<Item> = {
-  readonly columns: (matching: MatchingStockItems) => RowsStatement<Item>;
+  readonly columns: (
+    matching: MatchingStockItems,
+    onHand: boolean,
+  ) => RowsStatement<Item>;
   readonly includeKitReadiness: boolean;
   readonly includeListMeta?: boolean;
+  readonly includeOptionIds?: boolean;
   readonly includeSummary?: boolean;
-};
-
-/** Labels and API requests can omit the tail. */
-const filterReads = <Item>(
-  filters: StockItemFilterState,
-  {
-    columns,
-    includeListMeta = true,
-    includeKitReadiness,
-    includeSummary = true,
-  }: StockReads<Item>,
-) => {
-  const today = todayDateInTz(settingsRead.timezone);
-  const { ids, items } = matchingStockItems(filters, today);
-  const base = [
-    columns(items),
-    filterLocationsQuery(),
-    includeKitReadiness && ids !== undefined
-      ? kitHoldsQuery(today, ids)
-      : activeHoldsQuery(today, ids),
-  ] as const;
-  if (!includeListMeta && !includeKitReadiness && !includeSummary) {
-    return base;
-  }
-  const links = [...base, allKitLinksQuery()] as const;
-  if (!includeListMeta && !includeKitReadiness) return links;
-  const parts = [...links, kitAccessoryStatusQuery()] as const;
-  if (!includeListMeta) return parts;
-  return [...parts, listingChoicesQuery(), allItemListingLinksQuery()] as const;
 };
 
 const loadAttributeState = async (
@@ -311,12 +351,12 @@ const loadAttributeState = async (
       attributesByItem: new Map(),
     };
   }
-  const [attributesByItem, attributeCatalog] = await Promise.all([
-    getSelectedAttributesForTargets("stock_item", candidateIds),
-    needListMeta
-      ? selectableAttributes("stock_item")()
-      : Promise.resolve<AttributeFilterGroup[]>([]),
-  ]);
+  const { attributeCatalog, attributesByItem } = await readPage({
+    attributeCatalog: needListMeta
+      ? selectableAttributesPart("stock_item")
+      : pageRows<AttributeFilterGroup>(null),
+    attributesByItem: selectedAttributesPart("stock_item", candidateIds),
+  });
   return { attributeCatalog, attributesByItem };
 };
 
@@ -327,16 +367,51 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
   options: StockReads<Item>,
 ): Promise<FilteredStockItemsResult<Item>> => {
   const needListMeta = options.includeListMeta ?? true;
-  const reads = filterReads(filters, options);
-  const [
-    sqlItems,
-    locations,
+  const needSummary = options.includeSummary ?? true;
+  const needLinks = needListMeta || options.includeKitReadiness || needSummary;
+  const needAccessories = needListMeta || options.includeKitReadiness;
+  const today = todayDateInTz(settingsRead.timezone);
+  const { ids, items: matchingItems } = matchingStockItems(filters, today);
+  const {
     holds,
-    kitLinks = [],
-    kitAccessories = [],
-    listings = [],
-    listingLinks = [],
-  ] = await readBatch(reads);
+    kitAccessories,
+    kitLinks,
+    listingLinks,
+    listings,
+    locations,
+    optionIdsByItem,
+    sqlItems,
+  } = await readPage({
+    holds: pageRows(
+      options.includeKitReadiness && ids !== undefined
+        ? kitHoldsQuery(today, ids)
+        : activeHoldsQuery(today, ids),
+    ),
+    kitAccessories: whenPart(
+      needAccessories,
+      () => pageRows(kitAccessoryStatusQuery()),
+      [],
+    ),
+    kitLinks: whenPart(needLinks, () => pageRows(allKitLinksQuery()), []),
+    listingLinks: whenPart(
+      needListMeta,
+      () => pageRows(allItemListingLinksQuery()),
+      [],
+    ),
+    listings: whenPart(needListMeta, () => pageRows(listingChoicesQuery()), []),
+    locations: pageRows(filterLocationsQuery()),
+    optionIdsByItem: whenPart(
+      options.includeOptionIds ?? false,
+      () =>
+        ATTRIBUTE_OPTION_LINKS.stock_item.idsByKeyPart(
+          ids ?? allIdsQuery(tables.stock_items),
+        ),
+      new Map<number, number[]>(),
+    ),
+    sqlItems: pageRows(
+      options.columns(matchingItems, filters.quantity === "on_hand"),
+    ),
+  });
 
   const locationIds = locationFilterSet(
     locations,
@@ -391,6 +466,7 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
     listings,
     locationPathById: fieldById("path")(locations),
     locations: locationChoices(locations),
+    optionIdsByItem,
     summary: summarizeStockCollection(items, kitLinks),
   };
 };

@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { prepareRefundReadiness } from "#features/refunds/readiness.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
-import { prepareRefundReadiness } from "#routes/admin/refunds/readiness.ts";
 import type { PaymentProviderType } from "#types";
 import {
   candidate,

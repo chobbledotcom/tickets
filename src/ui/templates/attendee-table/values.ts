@@ -12,7 +12,7 @@ import type {
   AttendeeColumnOpts,
   AttendeeQuestionData,
   AttendeeTableOptions,
-} from "#templates/attendee-table/types.ts";
+} from "./types.ts";
 
 /** Format a multi-line address for inline display. */
 export const formatAddressInline = (address: string): string => {

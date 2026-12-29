@@ -11,10 +11,10 @@
  */
 
 import * as v from "valibot";
-import { RefundCodeSchema } from "#payment/placeholder-refund.ts";
-import { PaymentReviewCaseSchema } from "#payment/review.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
+import { RefundCodeSchema } from "./placeholder-refund.ts";
+import { PaymentReviewCaseSchema } from "./review.ts";
 
 const SortedAttendeeIdsSchema = v.pipe(
   v.array(integerAtLeast(1)),

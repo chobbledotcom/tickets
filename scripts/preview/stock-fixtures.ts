@@ -1,9 +1,12 @@
 import type * as v from "valibot";
-import type { PreviewListingName } from "#scripts/preview/fixtures.ts";
 import type {
   stockItemApi,
   stockLocationApi,
-} from "#shared/admin-api-stock.ts";
+} from "#features/stock/api-schema.ts";
+import {
+  PREVIEW_ATTENDEES,
+  type PreviewListingName,
+} from "#scripts/preview/fixtures.ts";
 import type {
   StockItemEvent,
   StockLocationEvent,
@@ -227,13 +230,14 @@ export const PREVIEW_STOCK_ITEMS = [
     ...stageMicrophone("MIC-03", "Spare Microphone", ["report_damaged"]),
     inPool: true,
   },
+  { ...stageMicrophone("MIC-04", "Handheld Microphone"), inPool: true },
 ] as const satisfies readonly PreviewStockItem[];
 
 export type PreviewItemSku =
   (typeof PREVIEW_STOCK_ITEMS)[number]["body"]["sku"];
 
 export const PREVIEW_HOLDS = [
-  { heldFor: "Choir rehearsal", quantity: 1, sku: "MIC-01" },
+  { heldFor: PREVIEW_ATTENDEES[0].name, quantity: 1, sku: "MIC-01" },
   { heldFor: "Choir rehearsal", quantity: 2, sku: "MIC-CLIP" },
   { heldFor: "Brass band", quantity: 1, sku: "MIC-CLIP" },
 ] as const satisfies readonly {
@@ -241,6 +245,17 @@ export const PREVIEW_HOLDS = [
   quantity: number;
   sku: PreviewItemSku;
 }[];
+
+export const PREVIEW_RESERVATION = {
+  customer: PREVIEW_ATTENDEES[1],
+  quantity: 1,
+  sku: "MIC-04" satisfies PreviewItemSku,
+} as const;
+
+export const PREVIEW_CHECKOUT = {
+  quantity: 3,
+  sku: "CBL-XLR" satisfies PreviewItemSku,
+} as const;
 
 export type PreviewStockListing = {
   readonly itemSku: PreviewItemSku;
@@ -277,7 +292,7 @@ export type PreviewStockAccessory = {
 };
 
 /** PA-01 needs two cables directly and eleven through the microphone.
- *  The twelve cables on hand leave the kit one short. */
+ *  The cables on the shelf do not cover the whole kit. */
 export const PREVIEW_STOCK_ACCESSORIES = [
   {
     accessorySku: "CBL-XLR",
@@ -318,6 +333,13 @@ export const PREVIEW_STOCK_ACCESSORIES = [
     accessorySku: "MIC-CLIP",
     packedInsideParent: false,
     parentSku: "MIC-01",
+    quantityRequired: 1,
+    requiredInKit: true,
+  },
+  {
+    accessorySku: "MIC-CLIP",
+    packedInsideParent: false,
+    parentSku: "MIC-02",
     quantityRequired: 1,
     requiredInKit: true,
   },

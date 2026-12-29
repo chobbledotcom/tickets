@@ -16,18 +16,18 @@ import {
   type PagePackage,
 } from "#booking/page-packages.ts";
 import { shownListingIds } from "#booking/tree.ts";
+import { siteAllowsAction } from "#features/app/action-availability.ts";
+import { reviewsSection } from "#features/reviews/public-body.tsx";
+import { reviewLabels } from "#features/reviews/public-labels.ts";
 import { once } from "#fp";
 import { t } from "#i18n";
 import { daysAgo } from "#shared/dates.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { ctxStandInNames } from "#shared/package-privacy.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { Layout } from "#templates/layout.tsx";
-import { reviewLabels } from "#templates/public/review-labels.ts";
-import { reviewsSection } from "#templates/public/reviews-body.tsx";
 import { PublicNav } from "#templates/public/shared.tsx";
 import type { ItemImageColumns, ListingWithCount } from "#types";
 import {
@@ -50,6 +50,7 @@ import { TicketPageForm, TicketPageHeader } from "./form.tsx";
 import { pageAnswerLines } from "./line-questions.tsx";
 import { buildPageListingRows } from "./listing-rows.ts";
 import { ticketPageHeadExtra } from "./og-tags.ts";
+import { canHideSoloQuantity } from "./quantities.ts";
 import type { TicketPageOptions } from "./types.ts";
 
 type TicketHeaderInput = {
@@ -135,6 +136,15 @@ const cartConflicts = (
   });
 };
 
+const ticketActions = (slugs: string[], actionUrl: string | undefined) => {
+  if (actionUrl) return { actionUrl, calculateUrl: undefined };
+  const path = slugs.join("+");
+  return {
+    actionUrl: actionUrl ?? `/ticket/${path}`,
+    calculateUrl: `/calculate/${path}`,
+  };
+};
+
 /**
  * Ticket page - register for one or more listings
  * Single listings show rich details (image, description, date, location).
@@ -200,7 +210,9 @@ export const ticketPage = ({
       packageMemberGroupIds,
     ),
   );
-  const allClosed = listings.every((e) => e.isClosed);
+  const actions = ticketActions(slugs, actionUrl);
+  const blocked = !siteAllowsAction(actions.actionUrl, "POST");
+  const allClosed = blocked || listings.every((e) => e.isClosed);
   const paidInput = { addOns, listings, packages, standaloneRowIds };
   const fields: Field[] = buildContactFields(
     listings,
@@ -228,10 +240,15 @@ export const ticketPage = ({
   );
 
   const availableListings = listings.filter((e) => !e.isSoldOut && !e.isClosed);
+  const [available] = availableListings;
   const hideQuantity =
     packages.length === 0 &&
     availableListings.length === 1 &&
-    availableListings[0]?.maxPurchasable === 1;
+    available?.maxPurchasable === 1 &&
+    canHideSoloQuantity(
+      available.listing.id,
+      prefill?.listings.get(available.listing.id),
+    );
 
   const { pageQuestions, childCtx } = splitChildQuestions(
     listings,
@@ -298,11 +315,11 @@ export const ticketPage = ({
       )}
       <Flash error={error} />
 
-      {allUnavailable || isReadOnly() ? (
+      {allUnavailable || blocked ? (
         <ErrorNote>{unavailableMessage(allClosed, isSingleListing)}</ErrorNote>
       ) : (
         <TicketPageForm
-          actionUrl={actionUrl}
+          {...actions}
           addOns={addOns}
           answerLines={once(() =>
             pageAnswerLines({
@@ -337,7 +354,6 @@ export const ticketPage = ({
           promoCodesEnabled={promoCodesEnabled}
           questionListingMap={questionListingMap}
           questions={pageQuestions}
-          slugs={slugs}
           terms={terms}
         />
       )}

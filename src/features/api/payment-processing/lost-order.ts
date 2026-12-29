@@ -20,11 +20,11 @@ import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts
 import { t } from "#i18n";
 import type { RefundAuthorityStateName } from "#payment/refund-authority-state.ts";
 import { paidPaymentReferenceOf } from "#payment/validated-session.ts";
-import { requireSignedListingId } from "#routes/api/payment-processing/metadata.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
+import { requireSignedListingId } from "./metadata.ts";
 
 /** Why the order cannot be opened, in the words an admin reads. */
 const REASON_TEXT = {

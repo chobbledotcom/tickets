@@ -6,8 +6,8 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { getAllActivityLog } from "#db/activity-log.ts";
 import { ATTENDEES_PAGE_SIZE } from "#db/attendees/queries.ts";
+import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { seedFillerAttendees } from "#test-utils/db-helpers/attendee-seeding.ts";
@@ -19,7 +19,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { expectDownloadHeaders } from "#test-utils/download.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
-import { adminGet, withTestSession } from "#test-utils/session.ts";
+import { adminGet } from "#test-utils/session.ts";
 import {
   makeListing,
   seedGroupRoster,
@@ -150,7 +150,7 @@ describeWithEnv("the attendees CSV export", { db: true }, () => {
       const listing = await makeListing("Gala Night");
       await createTestAttendeeDirect(listing.id, "Alice", "alice@example.com");
       await csvBody();
-      const entries = await withTestSession(() => getAllActivityLog(20));
+      const entries = await getAllActivityLog(20);
       assertArrayIncludes(
         entries.map((entry) => entry.message),
         ["Customers CSV exported"],

@@ -6,10 +6,10 @@ import {
 } from "#db/provider-refund-authority.ts";
 import type { PlaceholderRefund } from "#payment/placeholder-refund.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
-import { completePlaceholderMoney } from "#routes/api/payment-processing/placeholder-completion.ts";
-import type { ReturnedRejectionReceipt } from "#routes/api/payment-processing/refunds.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { completePlaceholderMoney } from "./placeholder-completion.ts";
+import type { ReturnedRejectionReceipt } from "./refunds.ts";
 
 export const readRejectedAuthority = async (
   returned: ReturnedRejectionReceipt,

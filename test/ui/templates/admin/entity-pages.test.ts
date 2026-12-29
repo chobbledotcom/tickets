@@ -60,26 +60,6 @@ describe("summary section", () => {
   });
 });
 
-describe("activity section", () => {
-  it("renders a 'view all' link when viewAllHref is set", () => {
-    const html = String(
-      renderSection({
-        entries: [],
-        kind: "activity",
-        viewAllHref: "/admin/listing/7/log",
-      }),
-    );
-    assertStringIncludes(html, '<a href="/admin/listing/7/log">');
-  });
-
-  it("omits the 'view all' link when viewAllHref is null", () => {
-    const html = String(
-      renderSection({ entries: [], kind: "activity", viewAllHref: null }),
-    );
-    assert(!html.includes("<a "));
-  });
-});
-
 describe("actions section", () => {
   const plain = [
     {

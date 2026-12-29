@@ -7,10 +7,10 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { recordEditPage } from "#features/admin/record-edit-page.ts";
+import { holidayRecord } from "#features/holidays/record.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { recordEditPage } from "#routes/admin/record-edit-page.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { holidayRecord } from "#shared/records/holidays.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,

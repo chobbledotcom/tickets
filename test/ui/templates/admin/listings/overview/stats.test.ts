@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { ListingOverviewStats } from "#db/listing-overview-stats.ts";
 import {
   overviewStatsFromAttendees,
   overviewStatsFromDbStats,
-} from "#templates/admin/listings/overview.tsx";
+} from "#features/listings/overview.tsx";
+import type { ListingOverviewStats } from "#features/listings/overview-stats.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
 
 // Direct assertions on the two stat builders behind the Overview tab's

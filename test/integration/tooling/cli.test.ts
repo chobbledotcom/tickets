@@ -13,15 +13,20 @@ import {
 import { CliError } from "#cli/errors.ts";
 import { readStdin, type StdinLike, writeErr, writeOut } from "#cli/io.ts";
 import { runApi } from "#cli/run.ts";
-import { adminApiRoutes } from "#routes/admin/api.ts";
-import { jsonResponse } from "#routes/response.ts";
+import { ADMIN_API_LOADERS } from "#features/admin/api.ts";
+import { jsonResponse } from "#features/response.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
   type AdminApiServes,
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
-import { runDeps, testTable } from "#test-utils/cli-table.ts";
+import { routeKeysOfLoaders } from "#test/shared/admin-api-example/helpers.ts";
+import {
+  recordingTransport,
+  runDeps,
+  testTable,
+} from "#test-utils/cli-table.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withTempDir } from "#test-utils/files.ts";
 
@@ -310,15 +315,49 @@ const resourceRoutes = (entry: AdminApiResource): string[] => {
   return [...standardRoutesFor(entry), ...children, ...custom];
 };
 
+describe("CLI list listings", () => {
+  const list = (reply: unknown) =>
+    runApi(
+      ["list", "listings"],
+      runDeps(ADMIN_API_RESOURCES, recordingTransport(reply).transport),
+    );
+
+  it("preserves old replies and fields that a newer site adds", async () => {
+    const listings = [{ id: 7, name: "Tent", price: 500, slug: "tent" }];
+    for (const reply of [
+      { listings },
+      { admin_level: "owner", features: { attributes: false }, listings },
+      { currency: "GBP", features: { attributes: true, site: true }, listings },
+    ]) {
+      const result = await list(reply);
+      expect(result.code).toBe(0);
+      expect(JSON.parse(result.out ?? "")).toEqual(reply);
+    }
+  });
+
+  it("refuses invalid metadata and invalid rows", async () => {
+    for (const [key, value] of Object.entries({
+      admin_level: "unknown",
+      currency: 1,
+      features: { attributes: "yes" },
+      listings: [{ id: 7, name: "Tent" }],
+    })) {
+      const result = await list({ listings: [], [key]: value });
+      expect(result.code).toBe(6);
+      expect(JSON.parse(result.err ?? "").error.message).toContain(key);
+    }
+  });
+});
 describe("CLI table-vs-server", () => {
-  it("exposes exactly the routes the admin API serves", () => {
+  it("exposes exactly the routes the admin API serves", async () => {
     // Every route key the server registers must be one the table can name:
     // the resource paths, the child paths under them, and the custom routes.
     // Neither side can silently drift.
     const entries: readonly [string, AdminApiResource][] =
       Object.entries(ADMIN_API_RESOURCES);
     const declared = entries.flatMap(([, entry]) => resourceRoutes(entry));
-    expect(declared.sort()).toEqual(Object.keys(adminApiRoutes).sort());
+    const served = await routeKeysOfLoaders(ADMIN_API_LOADERS);
+    expect(declared.sort()).toEqual(served.sort());
   });
 });
 

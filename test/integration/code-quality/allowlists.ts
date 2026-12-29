@@ -14,7 +14,7 @@ export const ALLOWED_TEST_HOOKS: string[] = [
   "shared/accounting/queries.ts:allTransfers",
   // The Overview figures worked out from a list of attendees. The site reads
   // them with SQL. Tests use this as the reference that the SQL must match.
-  "ui/templates/admin/listings/overview.tsx:overviewStatsFromAttendees",
+  "features/listings/overview.tsx:overviewStatsFromAttendees",
   // Dev/test-only switch for the settings read audit (no-op in production)
   "shared/db/settings-audit.ts:setSettingsAuditEnabled",
   // Reset cached I18N_REPLACEMENTS replacer + compiled formats between tests

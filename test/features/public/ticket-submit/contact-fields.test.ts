@@ -6,7 +6,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { validateTicketFields } from "#routes/public/ticket-submit/parse.ts";
+import { validateTicketFields } from "#features/public/ticket-submit/parse.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { quantityForm, ticketContext } from "#test-utils/ticket-ctx.ts";

@@ -12,9 +12,11 @@ import {
   isReadOnlyWarning,
   isUpdateInProgress,
   parseWarnDays,
+  siteMode,
 } from "#shared/read-only-mode.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
 const KEY = "TEST_ENV_VAR_FOR_ENV_SPEC";
 
@@ -75,6 +77,20 @@ describeWithEnv(
           expect(flag()).toBe(true);
         }
         expect(flag()).toBe(false);
+      });
+    });
+
+    it("keeps the mode of each request separate across a site update", async () => {
+      await withRequestContext(async () => {
+        expect(siteMode()).toBe("normal");
+        using _cutoff = withEnv({ READ_ONLY_FROM: "2000-01-01" });
+        await withRequestContext(async () => {
+          expect(siteMode()).toBe("read-only");
+          using _update = withEnv({ UPDATE_IN_PROGRESS: "1" });
+          expect(await withRequestContext(siteMode)).toBe("updating");
+          expect(isUpdateInProgress()).toBe(false);
+        });
+        expect(isReadOnly()).toBe(false);
       });
     });
 

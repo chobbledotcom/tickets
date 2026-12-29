@@ -4,19 +4,10 @@
 
 import { distinctBy } from "@std/collections/distinct-by";
 import { byId, identity, mapBy, mapById, mapNotNullish, once } from "#fp";
-import {
-  type LocationSpace,
-  volumeLimitCm3OrNull,
-} from "#shared/stock/format.ts";
-import {
-  locationSubtreeIds,
-  type TreeLocation,
-} from "#shared/stock/hierarchy.ts";
-import {
-  isStockItemOnHand,
-  type StockItemStatus,
-} from "#shared/stock/machines.ts";
-import type { TrackingMode } from "#shared/stock/primitives.ts";
+import { type LocationSpace, volumeLimitCm3OrNull } from "./format.ts";
+import { locationSubtreeIds, type TreeLocation } from "./hierarchy.ts";
+import { isStockItemOnHand, type StockItemStatus } from "./machines.ts";
+import type { TrackingMode } from "./primitives.ts";
 
 /** The fields of one stock item that the calculators read. */
 export type StockMeasureItem = {

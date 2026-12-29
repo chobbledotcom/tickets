@@ -9,7 +9,7 @@
  */
 
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
-import type { PaymentRowState } from "#payment/row-state.ts";
+import type { PaymentRowState } from "./row-state.ts";
 
 /** The attendee actions that can advance durable payment work. */
 const PAYMENT_RECOVERY_ROUTES = {

@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
-import { listingAttributeOptions } from "#db/attributes.ts";
 import { getDb } from "#db/client.ts";
 import { getGroupPackagePrices } from "#db/groups.ts";
 import { getImagesForItem } from "#db/images.ts";
@@ -14,15 +13,16 @@ import {
 } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { t } from "#i18n";
+import { listingAttributeOptions } from "#features/attributes/db.ts";
+import { listingFormView } from "#features/listings/fields.ts";
 import {
   checkedDurationDays,
   createListingFromForm,
   updateListingFromForm,
-} from "#routes/admin/listings-form.ts";
+} from "#features/listings/form.ts";
+import { t } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { listingRecord } from "#shared/records/listings.ts";
-import { listingFormView } from "#templates/fields/listing.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

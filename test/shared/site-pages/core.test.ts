@@ -8,8 +8,8 @@ import {
   isReservedSlug,
   pageParentMapFromEdges,
   wouldCreateCycle,
-} from "#shared/site-pages/core.ts";
-import type { TargetKey, TargetMap } from "#shared/site-pages/types.ts";
+} from "#features/site-pages/core.ts";
+import type { TargetKey, TargetMap } from "#features/site-pages/types.ts";
 import { navKey } from "#test-utils/site-pages/nav-fixtures.ts";
 import type { SitePageItem, SitePageItemType, SitePageNavRow } from "#types";
 

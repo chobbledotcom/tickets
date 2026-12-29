@@ -5,7 +5,7 @@ import {
   applyNoindex,
   parseSlugs,
   REGISTRATION_CLOSED_SUBMIT_MESSAGE,
-} from "#routes/public/types.ts";
+} from "#features/public/types.ts";
 
 describe("public ticket route helpers", () => {
   it("reads one or more listing slugs", () => {

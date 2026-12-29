@@ -10,6 +10,7 @@ import {
   redirectOf,
   type SettingsForm,
   send,
+  testFormGuards,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -64,6 +65,14 @@ const TERMS: TextSetting = {
   value: "By registering you agree to our listing policy.",
 };
 
+/** The most characters that the page lets the box named `field` hold. */
+const boxLimit = (html: string, field: string): number => {
+  const tag = html.match(new RegExp(`<textarea\\b[^>]*name="${field}"[^>]*>`));
+  const limit = tag?.[0].match(/\smaxlength="(\d+)"/)?.[1];
+  if (limit === undefined) throw new Error(`The box "${field}" has no limit.`);
+  return Number(limit);
+};
+
 const textNow = async (app: App, setting: TextSetting): Promise<string> =>
   boxText((await app.get(setting.page)).html, setting.field);
 
@@ -98,6 +107,29 @@ for (const setting of [BUSINESS_EMAIL, CUSTOM_CSS, SITE_FOOTER, TERMS]) {
       expect(await textNow(app, setting)).toBe("");
       expect(await activityLog(app)).toContain(setting.cleared);
     });
+
+    testFormGuards(setting, setting.value, (app) => textNow(app, setting), "");
+  });
+}
+
+for (const setting of [CUSTOM_CSS, SITE_FOOTER, TERMS]) {
+  describeWithEnv(`the limit of ${setting.action}`, { db: true }, () => {
+    it("text past the limit of the box is refused and keeps the saved text", async () => {
+      const app = await loggedIn();
+      await save(app, setting, setting.value);
+      const limit = boxLimit((await app.get(setting.page)).html, setting.field);
+      const after = await save(app, setting, "x".repeat(limit + 1));
+      expect(after).toContain(`${limit} characters or fewer`);
+      expect(await textNow(app, setting)).toBe(setting.value);
+    });
+
+    it("text at the limit of the box saves", async () => {
+      const app = await loggedIn();
+      const limit = boxLimit((await app.get(setting.page)).html, setting.field);
+      const full = "x".repeat(limit);
+      expect(await save(app, setting, full)).toContain(setting.saved);
+      expect(await textNow(app, setting)).toBe(full);
+    });
   });
 }
 
@@ -105,18 +137,10 @@ describeWithEnv(
   "the setting texts that need their own rules",
   { db: true },
   () => {
-    it("normalises Business email, refuses an invalid change and clears a blank address", async () => {
+    it("a business email that is not an email address is refused", async () => {
       const app = await loggedIn();
-      await save(app, BUSINESS_EMAIL, BUSINESS_EMAIL.value);
-      await save(app, BUSINESS_EMAIL, "  Test@Example.Com  ");
-      expect(await textNow(app, BUSINESS_EMAIL)).toBe("test@example.com");
-      expect(await save(app, BUSINESS_EMAIL, "not-an-email")).toContain(
-        t("fields.validation.email"),
-      );
-      expect(await textNow(app, BUSINESS_EMAIL)).toBe("test@example.com");
-      expect(await save(app, BUSINESS_EMAIL, "   ")).toContain(
-        BUSINESS_EMAIL.cleared,
-      );
+      const after = await save(app, BUSINESS_EMAIL, "not-an-email");
+      expect(after).toContain(t("error.email_format"));
       expect(await textNow(app, BUSINESS_EMAIL)).toBe("");
     });
 

@@ -30,6 +30,7 @@ import {
 } from "#shared/result.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { renderAddressLookupPanel } from "#templates/components/address-lookup.tsx";
+import type { ContactField, ContactInfo, ListingFields } from "#types";
 import {
   CONTACT_TEXTAREA_LIMIT,
   PHONE_FIELD_LENGTH,
@@ -38,8 +39,7 @@ import {
   validateName,
   validatePhone,
   validateSpecialInstructions,
-} from "#templates/fields/validators.ts";
-import type { ContactField, ContactInfo, ListingFields } from "#types";
+} from "./validators.ts";
 
 /** Typed values from the public ticket form (field presence varies by listing config).
  *
@@ -79,8 +79,9 @@ type TicketFieldSpec = {
   name: string;
   pattern?: string;
   titleKey?: string;
+  type: "email" | "text" | "textarea";
   validate: NonNullable<Field["validate"]>;
-} & ({ type: "email" | "text" } | { type: "textarea" });
+};
 
 const TICKET_FIELD_SPECS: Record<TicketFieldKey, TicketFieldSpec> = {
   address: {
@@ -123,12 +124,13 @@ const TICKET_FIELD_SPECS: Record<TicketFieldKey, TicketFieldSpec> = {
 
 const buildTicketField = (key: TicketFieldKey): Field => {
   const { titleKey, ...rest } = TICKET_FIELD_SPECS[key];
-  return {
+  const base: Field = {
     ...rest,
     label: t(`fields.ticket.${key}`),
     required: true,
     ...(titleKey ? { title: t(titleKey) } : {}),
   };
+  return base;
 };
 
 /** Stubbable API for testing */

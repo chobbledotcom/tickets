@@ -1,5 +1,9 @@
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { joinCompletePage, joinErrorPage, joinPage } from "#templates/join.tsx";
+import {
+  joinCompletePage,
+  joinErrorPage,
+  joinPage,
+} from "#features/join/templates.tsx";
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -9,17 +13,19 @@ describe("join templates", () => {
   registerPublicTemplateHooks();
 
   it("renders the password form for the invited user", () => {
-    const html = joinPage("invite-code", "New <User>", "Try again");
+    const html = joinPage(
+      "invite-code",
+      "New <User>",
+      "<password-fields/>",
+      "Try again",
+    );
 
     expectIncludesAll(html, [
       "<title>Set your password</title>",
       "Welcome, New &lt;User&gt;",
       'action="/join/invite-code"',
       "Set your password to complete your account setup.",
-      'name="password"',
-      "Minimum 8 characters",
-      "Confirm password",
-      'name="passwordConfirm"',
+      "<password-fields/>",
       "Try again",
       ">Set password</button>",
     ]);

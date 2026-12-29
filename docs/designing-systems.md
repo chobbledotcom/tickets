@@ -29,7 +29,7 @@ mechanisms to copy:
     v.is(ContactFieldSchema, s);
   ```
 
-  See `src/shared/types.ts` (six of these) and `src/shared/price-modifier.ts` (a
+  See `src/shared/types.ts` (six of these) and `src/features/modifiers/price.ts` (a
   whole family). For structured values, compose `v.object` schemas into a
   discriminated union with `v.variant("kind", […])` and a single `v.is` guard —
   `src/shared/bulk-email-targets/types.ts` is the reference.
@@ -46,8 +46,8 @@ mechanisms to copy:
   Pass the record to `recordApi`. The record supplies the body schemas and
   handler keys. The validator supplies the type of the data for the write.
   Both doors call the same generated write and read the actor from the same
-  declaration. The callers to copy are `src/shared/records/holidays.ts` and
-  `src/shared/records/statuses.ts`.
+  declaration. The callers to copy are `src/features/holidays/record.ts` and
+  `src/features/statuses/record.ts`.
 - **Schema-driven forms.** `defineForm` + a `Field[]`
   (`src/shared/forms/definition.ts`): one field list drives the HTML rendering,
   the parsing/validation, and the `FormValuesFor<>` value types.
@@ -67,7 +67,7 @@ mechanisms to copy:
   `where`/`whereMany`/`whereChosenBy` clauses, the matching deletes, and an
   existence check. Notes (`src/shared/db/notes/target.ts`), image links
   (`src/shared/db/images.ts`), and site page items
-  (`src/shared/site-pages/target.ts`) all use it — a fourth "attach something to
+  (`src/features/site-pages/target.ts`) all use it — a fourth "attach something to
   any record" feature declares its kinds, it does not invent a fourth
   vocabulary.
 - **A data table plus one fold.** `LISTING_DEFAULT_FIELDS` +
@@ -80,8 +80,9 @@ factory for that already. Use it — or extend it for every caller.
 
 ## Checked forwards and backwards
 
-Declare each stateful lifecycle as a machine. Use generated models to check
-transition safety. Use database tests and bounded scans to check stored facts.
+Declare each stateful lifecycle as a machine. Use models for safety across event orders.
+Use direct TypeScript tests for individual results and calculations.
+Use database tests and bounded scans to check stored facts.
 These checks serve different purposes.
 
 - **Declare the machine as data.** Nodes carrying representative states built
@@ -99,16 +100,17 @@ These checks serve different purposes.
   so a grown or renamed state stops compiling until every consumer learns it.
 - **Check machine safety with models.** Use the
   [model verification guide](model-verification.md) for the author procedure,
-  focused exemplars, commands, and proof limits. Generate facts from production
-  decisions or stored outcomes. Keep expected laws independent of the business
-  calculation. Preserve the identities that each law needs. Check initial
-  safety, an unrestricted inductive step, and real negative controls.
-  Representative domains remain bounded even when induction covers any run
-  length. Model safety does not establish SQL atomicity, provider truth, or
-  eventual execution.
+  focused exemplars, commands, and proof limits. Write each model's rules in a
+  controlled-English `.model` specification and back its compiler with the
+  `Translator` conformance check. Generate facts from production decisions or
+  stored outcomes. Keep expected laws independent of the business calculation.
+  Preserve the identities that each law needs. Check initial safety, an
+  unrestricted inductive step, and real negative controls. Representative
+  domains remain bounded even when induction covers any run length. Model
+  safety does not establish SQL atomicity, provider truth, or eventual
+  execution.
 - **Keep evidence boundaries explicit.** A reconstructed fee basis is not an
-  observed fee-calculation input. The checkout composition model does not
-  establish nonzero booking-fee calculation or full tax coverage. Separate
+  observed fee-calculation input. Test the actual fee with a nonzero rate. Separate
   passing models need explicit joins before they support a composed claim.
   Grades and JEV are advisory, not substitutes for Apalache or database tests.
 - **Observe real writes.** `test/test-utils/payment-seam.ts` records claim and
@@ -207,7 +209,7 @@ and formatting uses `Intl`. Valibot patterns to copy:
   `createIntSchema(minimum)` validates digits _before_ `v.transform(Number)`
   (closing the `parseInt("5abc")` hole). `PositiveIntSchema` and friends are its
   specializations.
-- **Boundary validation** — `src/features/api/sms-webhook.ts`: `v.safeParse` an
+- **Boundary validation** — `src/features/sms/webhook.ts`: `v.safeParse` an
   envelope `v.object` immediately after `JSON.parse`, 400 on failure. Validate
   at the boundary, and pass typed values inward.
 - **Deliberate non-use is fine when the platform is better** —
@@ -367,7 +369,7 @@ reads, batches vs interactive transactions). Beyond those, copy these shapes:
 - **One-round-trip patterns.** `UPDATE … RETURNING` in
   `src/shared/db/record-table.ts`, `queryBatch`/`executeBatchWithResults` in
   `src/shared/db/client.ts`, and keyset pagination for unbounded reads
-  (`src/shared/db/backup.ts` with `BACKUP_PAGE_SIZE`).
+  (`src/features/backups/db.ts` with `BACKUP_PAGE_SIZE`).
 
 ## Decrypt only what you need
 
@@ -387,7 +389,7 @@ require decryption:
   decrypting (`loadAttendeeRows` and the paged reads in
   `src/shared/db/attendees/queries.ts`), and `decryptAttendees` runs only at
   render time. `decryptPiiBlob`'s `paidListing` flag even gates which fields
-  come out of the blob, and `getAttendeeNamesByIds` decrypts just the name.
+  come out of the blob. `attendeeNamesPart` returns only the names.
 - **Skip encrypted columns when you can.** `findApiKeyAuthOrNull` needs the
   role, not the key name. `getAttendeeKindsByIds` needs only the id and kind.
 - **Declarative encryption at the column layer.**

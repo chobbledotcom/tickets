@@ -30,7 +30,7 @@ runs:
   steps:
     - name: Resolve the matching site
       id: resolve
-      shell: devenv --profile ci shell bash -- -e {0}
+      shell: bash
       env:
         MAIN_INSTANCE: ${{ inputs.main_instance }}
         MAIN_INSTANCE_KEY: ${{ inputs.main_instance_key }}

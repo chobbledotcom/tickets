@@ -1,7 +1,7 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
-import { adminRedirect, infoRedirect, redirect } from "#routes/response.ts";
+import { adminRedirect, infoRedirect, redirect } from "#features/response.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { takeForm } from "#shared/form-stash.ts";
 import {
@@ -13,15 +13,7 @@ import {
   expectRedirectWithFlash,
   parseFlashCookie,
 } from "#test-utils/assertions/redirect.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
-import { adminFormPost } from "#test-utils/session.ts";
-
-const stashedForm = (response: Response): string | null => {
-  const { formToken } = parseFlashCookie(response);
-  if (formToken === undefined) throw new Error("Expected a form stash token");
-  return takeForm(formToken);
-};
 
 describe("redirect form re-fill stash", () => {
   beforeEach(() => {
@@ -30,6 +22,12 @@ describe("redirect form re-fill stash", () => {
   afterEach(() => {
     clearSavedFormData();
   });
+
+  const stashedForm = (response: Response): string | null => {
+    const { formToken } = parseFlashCookie(response);
+    if (formToken === undefined) throw new Error("Expected a form stash token");
+    return takeForm(formToken);
+  };
 
   it("keeps the submitted return URL, error flash, form anchor and cookie", () =>
     withRequestContext(() => {
@@ -143,6 +141,13 @@ describe("redirect form re-fill stash", () => {
     expectRedirectWithFlash("/admin/groups?tab=list#group", "Saved")(response);
   });
 
+  it("ignores a return path with an encoded parent segment", () => {
+    const form = new URLSearchParams({ returnUrl: "/admin/%2e%2e/other" });
+    expectRedirectWithFlash(
+      "/admin",
+      "Saved",
+    )(redirect("/admin", "Saved", true, { form }));
+  });
   it("uses the default when the submitted return URL is empty", () => {
     const form = new URLSearchParams({ returnUrl: "" });
     expectRedirectWithFlash(
@@ -155,20 +160,5 @@ describe("redirect form re-fill stash", () => {
     setSavedFormData(new FormParams("name=Bob"));
     const response = infoRedirect("/admin", "No change needed");
     expect(parseFlashCookie(response)).toEqual({ info: "No change needed" });
-  });
-});
-
-describeWithEnv("route-level refill stash scrubbing", { db: true }, () => {
-  it("strips smsGatewayPassphrase from the server refill stash on refusal", async () => {
-    const { response } = await adminFormPost("/admin/settings/sms-gateway", {
-      smsGatewayPassphrase: "too-short",
-      smsGatewayUsername: "user-refill",
-    });
-
-    expect(response.status).toBe(302);
-    const stashed = stashedForm(response) ?? "";
-    expect(stashed).toContain("smsGatewayUsername=user-refill");
-    expect(stashed).not.toContain("too-short");
-    expect(stashed).not.toContain("smsGatewayPassphrase");
   });
 });

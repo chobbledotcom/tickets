@@ -9,7 +9,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   bodyToCreateInput,
   bodyToUpdateInput,
-} from "#routes/admin/api-listing-body.ts";
+} from "#features/listings/api-body.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 

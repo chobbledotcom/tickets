@@ -14,7 +14,7 @@ import * as stdMapNotNullish from "@std/collections/map-not-nullish";
 import * as stdPartition from "@std/collections/partition";
 import * as stdSumOf from "@std/collections/sum-of";
 
-export { addToTotal, sumByKey } from "#shared/fp-totals.ts";
+export { addToTotal, sumByKey, sumQuantityBy } from "#shared/fp-totals.ts";
 
 // Explicit arity overloads let TypeScript thread stage types left-to-right and
 // reject mismatched chains at compile time.
@@ -99,7 +99,7 @@ export const map =
 /** Curried flatMap. */
 export const flatMap =
   <T, U>(fn: (item: T) => U[]) =>
-  (array: T[]): U[] =>
+  (array: readonly T[]): U[] =>
     array.flatMap(fn);
 
 /** Split an array into [matching, rest] by a predicate. Preserves input order. */
@@ -128,30 +128,30 @@ export const firstProblem =
 /** Curried reduce. */
 export const reduce =
   <T, U>(fn: (acc: U, item: T) => U, initial: U) =>
-  (array: T[]): U =>
+  (array: readonly T[]): U =>
     array.reduce(fn, initial);
 
 /** Non-mutating sort with comparator. */
 export const sort =
   <T>(comparator: (a: T, b: T) => number) =>
-  (array: T[]): T[] =>
+  (array: readonly T[]): T[] =>
     array.toSorted(comparator);
 
 /** Sort strings in ascending locale order without changing the input. */
-export const sortStrings = (array: string[]): string[] =>
+export const sortStrings = (array: readonly string[]): string[] =>
   sort((a: string, b: string) => a.localeCompare(b))(array);
 
 /** The numbers, each once, smallest first. */
 export const sortedNumbers = (array: readonly number[]): number[] =>
-  unique([...array]).toSorted((a: number, b: number) => a - b);
+  unique(array).toSorted((a: number, b: number) => a - b);
 
 /** Remove duplicates. Keeps first occurrences in order. */
-export const unique = <T>(array: T[]): T[] => distinct(array);
+export const unique = <T>(array: readonly T[]): T[] => distinct(array);
 
 /** Remove duplicates by key function. Keeps first occurrences in order. */
 export const uniqueBy =
   <T>(fn: (item: T) => unknown) =>
-  (array: T[]): T[] =>
+  (array: readonly T[]): T[] =>
     distinctBy(array, fn);
 
 /** Group rows by key into a Map. Keeps first-occurrence and input order. */
@@ -223,7 +223,7 @@ export const isOneOf =
   (value) =>
     value !== undefined && values.includes(value);
 
-export const compact = <T>(array: (T | null | undefined)[]): T[] =>
+export const compact = <T>(array: readonly (T | null | undefined)[]): T[] =>
   array.filter(isNotNullish);
 
 /**
@@ -358,7 +358,7 @@ export const extendedBy =
 /** Split an array into chunks of `size` (throws when size < 1). */
 export const chunk =
   (size: number) =>
-  <T>(array: T[]): T[][] =>
+  <T>(array: readonly T[]): T[][] =>
     stdChunk.chunk(array, size);
 
 /** Whole numbers from `start` up to (excluding) `end`. */

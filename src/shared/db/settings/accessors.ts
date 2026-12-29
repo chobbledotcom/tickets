@@ -11,20 +11,6 @@
  * writers (raw strings, last-modified timestamps).
  */
 
-import {
-  encryptedUpdate,
-  plaintextUpdate,
-  writeRaw,
-} from "#db/settings/raw-writes.ts";
-import {
-  isReadableValueSetting,
-  type ReadableValueSetting,
-} from "#db/settings/read.ts";
-import {
-  type BoolSettingKey,
-  type SettingsData,
-  setSnapshotField,
-} from "#db/settings/snapshot.ts";
 import { type CamelWord, fieldName } from "#shared/column-names.ts";
 import { nowIso } from "#shared/now.ts";
 import {
@@ -35,6 +21,13 @@ import {
   type StringAccessors,
 } from "#shared/settings/registry.ts";
 import { VALUE_SETTING_DEFINITIONS } from "#shared/settings/values.ts";
+import { encryptedUpdate, plaintextUpdate, writeRaw } from "./raw-writes.ts";
+import { isReadableValueSetting, type ReadableValueSetting } from "./read.ts";
+import {
+  type BoolSettingKey,
+  type SettingsData,
+  setSnapshotField,
+} from "./snapshot.ts";
 
 type WritableAccessor = {
   [K in keyof StringAccessors]: StringAccessors[K] extends { readOnly: true }
@@ -115,7 +108,8 @@ const valueWriter = (
 ): AccessorEntry["write"] => {
   if ("access" in definition) return null;
   if (definition.kind === "bool") return boolUpdate(definition.key);
-  return rawUpdate(definition.key);
+  // An empty choice clears the stored row.
+  return plaintextUpdate(definition.key);
 };
 const stringEntry = ([name, spec]: [string, AccessorSpec]): AccessorEntry => ({
   key: spec.key,

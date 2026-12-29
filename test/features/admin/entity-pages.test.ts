@@ -1,18 +1,18 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   type ActionDef,
   defineEntityPage,
   deleteActionTab,
   type EntityPageDef,
-  type PageCtx,
-  prepareOwnerFields,
-} from "#routes/admin/entity-pages.ts";
-import { defineEditEntityPage } from "#routes/admin/entity-write-tab.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { FormParams } from "#shared/form-data.ts";
+  overviewTab,
+  panelPart,
+  postPanelPart,
+  twoStagePanelPart,
+} from "#features/admin/entity-pages.ts";
+import type { AuthSession } from "#features/auth.ts";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupTestEncryptionKey, withEnv } from "#test-utils/env.ts";
@@ -29,29 +29,6 @@ const SESSION: AuthSession = {
   userId: 1,
   wrappedDataKey: null,
 };
-
-/** The parts of a page context the owner-fields loader reads. */
-const ctxFor = (adminLevel: AuthSession["adminLevel"]): PageCtx =>
-  ({ session: { ...SESSION, adminLevel } }) as PageCtx;
-
-describe("prepareOwnerFields", () => {
-  const withPaid = prepareOwnerFields<Fixture>((entity) =>
-    Promise.resolve({ paid: !entity.paid }),
-  );
-  const UNPAID: Fixture = { id: 1, name: "Fixture", paid: false };
-
-  it("loads the extra fields for an owner", async () => {
-    expect(await withPaid(UNPAID, ctxFor("owner"))).toEqual({
-      id: 1,
-      name: "Fixture",
-      paid: true,
-    });
-  });
-
-  it("leaves the record alone for every other role", async () => {
-    expect(await withPaid(UNPAID, ctxFor("manager"))).toEqual(UNPAID);
-  });
-});
 
 const ACTIONS: readonly ActionDef<Fixture>[] = [
   {
@@ -73,8 +50,10 @@ const ACTIONS: readonly ActionDef<Fixture>[] = [
  * its auth floor from the route it declares. */
 const def: EntityPageDef<Fixture> = {
   destination: "holiday",
-  load: (id) =>
-    Promise.resolve(id === 404 ? null : { id, name: "Widget", paid: false }),
+  entityPart: (id) => ({
+    reads: [],
+    rows: () => (id === 404 ? null : { id, name: "Widget", paid: false }),
+  }),
   navRoute: "attendees",
   tabs: [
     {
@@ -85,27 +64,8 @@ const def: EntityPageDef<Fixture> = {
           rows: (entity) =>
             Promise.resolve([{ labelKey: "common.name", value: entity.name }]),
         },
-        {
-          kind: "activity",
-          load: () =>
-            Promise.resolve([
-              {
-                attendeeId: null,
-                created: "2026-01-01T00:00:00Z",
-                id: 1,
-                listingId: null,
-                message: "made",
-              },
-            ]),
-          viewAllTab: "activity",
-        },
       ],
       slug: "",
-    },
-    {
-      labelKey: "entity.tab.activity",
-      sections: [{ kind: "activity", load: () => Promise.resolve([]) }],
-      slug: "activity",
     },
     {
       labelKey: "entity.tab.actions",
@@ -172,21 +132,13 @@ describe("defineEntityPage", () => {
     const html = await response.text();
     expectIncludesAll(html, [
       "<h1>Widget: Widget</h1>",
-      // Summary row + activity preview with a view-all link into the full tab.
       '<th scope="row">Name</th>',
-      "made",
-      'href="/admin/holidays/7/activity"',
+      'href="/admin/holidays/7/actions"',
     ]);
     // The hidden tab is absent from the strip; the actions tab's content is
     // not rendered on this tab (per-tab loading).
     assert(!html.includes("/admin/holidays/7/hidden"));
     assert(!html.includes("/admin/holidays/7/refund"));
-  });
-
-  it("the full activity tab renders without a view-all link", async () => {
-    const html = await (await page.renderPage(SESSION, 7, "activity")).text();
-    assertStringIncludes(html, "No activity recorded yet");
-    assert(!html.includes("View all activity"));
   });
 
   it("active sections load concurrently without changing their declared order", async () => {
@@ -297,7 +249,7 @@ describe("defineEntityPage", () => {
 
   it("tab labels render translated, never as raw locale keys", async () => {
     const html = await (await page.renderPage(SESSION, 7, "")).text();
-    expectIncludesAll(html, [">Overview</a>", ">Activity</a>", ">Actions</a>"]);
+    expectIncludesAll(html, [">Overview</a>", ">Actions</a>", ">Edit</a>"]);
     assert(!html.includes("entity.tab."));
   });
 
@@ -318,33 +270,6 @@ describe("defineEntityPage", () => {
 
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     expect((await deletePage.renderPage(SESSION, 7, "")).status).toBe(404);
-  });
-
-  it("an edit page preserves the submitted form at status 400", async () => {
-    const editPage = defineEditEntityPage({
-      deleteDestination: "holidayDelete",
-      deleteLabelKey: "common.delete",
-      destination: def.destination,
-      edit: (entity, ctx, rejected) =>
-        Promise.resolve(
-          Raw({
-            html: `<p>${entity.name}|${ctx.returnUrl}|${rejected?.form.get("name")}|${rejected?.error}</p>`,
-          }),
-        ),
-      editSlug: "",
-      load: def.load,
-    });
-    const response = await editPage.renderEditError(
-      7,
-      SESSION,
-      new FormParams({ name: "Submitted" }),
-      "Invalid",
-    );
-    expect(response.status).toBe(400);
-    assertStringIncludes(
-      await response.text(),
-      "<p>Widget|/admin/holidays/7|Submitted|Invalid</p>",
-    );
   });
 });
 
@@ -380,5 +305,187 @@ describeWithEnv("an entity page serving a request", { db: true }, () => {
       "",
     );
     expect(response.status).toBe(403);
+  });
+});
+
+describe("batched entityPage", () => {
+  const staticPart = <T>(value: T) => ({ reads: [], rows: () => value });
+  const recorder = () => {
+    const calls: string[] = [];
+    // single-assignment-ignore: records batched call order
+    return { calls, record: (entry: string) => calls.push(entry) };
+  };
+  const batchedPage = () => {
+    const { calls, record } = recorder();
+    const built = defineEntityPage<Fixture>({
+      bannerPart: (id) => {
+        record(`banner:${id}`);
+        return staticPart((e) => Raw({ html: `<p>B:${e.name}</p>` }));
+      },
+      destination: "holiday",
+      entityPart: (id) => {
+        record(`entity:${id}`);
+        return staticPart(
+          id === 404 ? null : { id, name: "Item", paid: false },
+        );
+      },
+      tabs: [
+        overviewTab(
+          panelPart<Fixture, string>(
+            (id) => {
+              record(`tab:${id}`);
+              return staticPart(`data-${id}`);
+            },
+            (data, e) => Raw({ html: `<p>${e.name}:${data}</p>` }),
+          ),
+        ),
+        {
+          labelKey: "entity.tab.actions",
+          sections: [
+            {
+              kind: "summary",
+              rows: (e) =>
+                Promise.resolve([{ labelKey: "common.name", value: e.name }]),
+            },
+          ],
+          slug: "actions",
+        },
+        {
+          labelKey: "entity.tab.ledger",
+          sections: [],
+          slug: "staff",
+          visibleWhen: () => false,
+        },
+        { labelKey: "entity.tab.activity", sections: [], slug: "empty" },
+        {
+          labelKey: "entity.tab.edit",
+          sections: [],
+          slug: "data-hidden",
+          visible: () => false,
+        },
+      ],
+      titleNavPart: (id) => {
+        record(`nav:${id}`);
+        return staticPart(() => ({
+          after: Raw({ html: "<span>Next</span>" }),
+          before: null,
+        }));
+      },
+      titleOf: (e) => e.name,
+    });
+    return { calls, page: built };
+  };
+
+  it("batches Stage 1, skips hidden/unknown tabs, and handles 404/overrides", async () => {
+    setupTestEncryptionKey();
+    const { calls, page: batched } = batchedPage();
+    const ok = await batched.renderPage(SESSION, 7, "");
+    expect(ok.status).toBe(200);
+    expectIncludesAll(await ok.text(), [
+      "<p>B:Item</p>",
+      "<p>Item:data-7</p>",
+      "<span>Next</span>",
+    ]);
+    expect(calls).toEqual(["entity:7", "banner:7", "tab:7", "nav:7"]);
+
+    const { calls: skipCalls, page: skip } = batchedPage();
+    expect((await skip.renderPage(SESSION, 7, "nope")).status).toBe(404);
+    expect((await skip.renderPage(SESSION, 7, "staff")).status).toBe(404);
+    expect(skipCalls).toEqual([]);
+    expect((await skip.renderPage(SESSION, 404, "")).status).toBe(404);
+    expect((await skip.renderPage(SESSION, 7, "data-hidden")).status).toBe(404);
+
+    const summary = await skip.renderPage(SESSION, 7, "actions");
+    expect(summary.status).toBe(200);
+    expectIncludesAll(await summary.text(), ['<th scope="row">Name</th>']);
+    expect((await skip.renderPage(SESSION, 7, "empty")).status).toBe(200);
+    const override = await skip.renderPage(SESSION, 7, "actions", {
+      panel: panelPart(
+        () => staticPart("err"),
+        (err, e) => Raw({ html: `<p>${e.name}:${err}</p>` }),
+      ),
+      status: 400,
+    });
+    expect(override.status).toBe(400);
+    assertStringIncludes(await override.text(), "<p>Item:err</p>");
+  });
+
+  it("batches Stage 2 parts and handles missing banners", async () => {
+    const p = (text: string) => Raw({ html: `<p>${text}</p>` });
+    const bare = defineEntityPage<Fixture>({
+      destination: "holiday",
+      entityPart: () => staticPart({ id: 1, name: "Bare", paid: false }),
+      tabs: [{ labelKey: "entity.tab.overview", sections: [], slug: "" }],
+      titleOf: (e) => e.name,
+    });
+    expect((await bare.renderPage(SESSION, 1, "")).status).toBe(200);
+    const { calls, record } = recorder();
+    const staged = defineEntityPage<Fixture>({
+      destination: "holiday",
+      entityPart: (id) => {
+        record(`entity:${id}`);
+        return staticPart({ id, name: "Staged", paid: false });
+      },
+      postBannerPart: (e) => {
+        record(`postBanner:${e.name}`);
+        return staticPart(p(`PB:${e.name}`));
+      },
+      tabs: [
+        overviewTab(
+          postPanelPart(
+            (e) => {
+              record(`after:${e.id}`);
+              return staticPart(`post-${e.id}`);
+            },
+            (data, e) => p(`${e.name}:${data}`),
+          ),
+        ),
+        {
+          labelKey: "entity.tab.edit",
+          slug: "edit",
+          ...twoStagePanelPart<Fixture, string, string>({
+            render: (data, e) => p(`${e.name}:${data}`),
+            stage1: (id) => {
+              record(`s1:${id}`);
+              return staticPart(`first-${id}`);
+            },
+            stage2: (e, _ctx, first) => {
+              record(`s2:${e.name}:${first}`);
+              return staticPart(`${first}-second`);
+            },
+          }),
+        },
+        { labelKey: "entity.tab.activity", sections: [], slug: "plain" },
+      ],
+      titleOf: (e) => e.name,
+    });
+    const textOf = async (tab: string) =>
+      (await staged.renderPage(SESSION, 9, tab)).text();
+    expectIncludesAll(await textOf(""), [
+      "<p>PB:Staged</p>",
+      "<p>Staged:post-9</p>",
+    ]);
+    expect(calls).toEqual(["entity:9", "postBanner:Staged", "after:9"]);
+    expectIncludesAll(await textOf("edit"), [
+      "<p>PB:Staged</p>",
+      "<p>Staged:first-9-second</p>",
+    ]);
+    expect(calls.slice(3)).toEqual([
+      "entity:9",
+      "s1:9",
+      "postBanner:Staged",
+      "s2:Staged:first-9",
+    ]);
+    assertStringIncludes(await textOf("plain"), "<p>PB:Staged</p>");
+    const noBanner = defineEntityPage<Fixture>({
+      destination: "holiday",
+      entityPart: (id) => staticPart({ id, name: "Solo", paid: false }),
+      tabs: [overviewTab(postPanelPart((e) => staticPart(`solo-${e.id}`), p))],
+      titleOf: (e) => e.name,
+    });
+    assertStringIncludes(
+      await (await noBanner.renderPage(SESSION, 3, "")).text(),
+      "<p>solo-3</p>",
+    );
   });
 });

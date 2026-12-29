@@ -11,6 +11,7 @@ import { t } from "#i18n";
 import type { FilterBarOption } from "#shared/filter-bar.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
+import { paramOr, readSearchParams } from "#shared/validation/params.ts";
 import type { ListingType, NamedRecord } from "#types";
 
 /** Filter values: "all" plus the three listing categories. */
@@ -39,13 +40,15 @@ export const listingFilterLabel = (f: ListingFilter): string =>
 /** Type guard for a raw `?filter=`/`?type=` value. */
 export const isListingFilter = guardFor(ListingFilterSchema);
 
+const ListingTypeQuerySchema = v.object({
+  type: paramOr(ListingFilterSchema, "all"),
+});
+
 /** Parse the ?type= listing-category filter from a request URL, defaulting to
  * "all". Shared by the dashboard, the listings CSV export, and the attendees
  * browser so they all read the same filter the same way. */
-export const listingTypeFromRequest = (request: Request): ListingFilter => {
-  const raw = new URL(request.url).searchParams.get("type");
-  return isListingFilter(raw) ? raw : "all";
-};
+export const listingTypeFromRequest = (request: Request): ListingFilter =>
+  readSearchParams(request, ListingTypeQuerySchema).type;
 
 /** The category a listing falls under: purchase-only first, then its type. */
 export const listingCategory = (listing: {
@@ -110,21 +113,6 @@ export const groupIdFromRequest = (
   groups: readonly NamedRecord[],
 ): number | null =>
   readChosenId(groups, new URL(request.url).searchParams.get("group"));
-
-/**
- * The listings two restrictions both keep. Either side can be open ("keep
- * every listing", null). Two open sides stay open. One chosen group with an
- * empty membership keeps nothing, so an empty group shows the usual empty
- * state.
- */
-export const intersectListingIds = (
-  chosen: number[] | null,
-  memberIds: ReadonlySet<number> | null,
-): number[] | null => {
-  if (memberIds === null) return chosen;
-  if (chosen === null) return [...memberIds];
-  return chosen.filter((id) => memberIds.has(id));
-};
 
 /** The options of the group filter bar: "All groups" plus each stored group. */
 export const groupFilterOptions = (

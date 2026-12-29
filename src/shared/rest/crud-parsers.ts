@@ -2,17 +2,20 @@
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
-import { isNotNullish } from "#fp";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
-import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+import {
+  type ParamFault,
+  paramFault,
+  type Refusal,
+  refusalText,
+} from "#shared/param-faults.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
 import {
   type AsyncResult,
   errorResult,
   okResult,
-  parseEach,
   type Result,
 } from "#shared/result.ts";
 import {
@@ -20,6 +23,7 @@ import {
   parseDateString,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
+import { objectEntries, trimText } from "./api-body-fields.ts";
 
 /**
  * JSON body for confirmed delete endpoints
@@ -43,58 +47,37 @@ export const apiBodyRoute =
 
 /** Answer one parsed JSON body: run the handler, or its error response. */
 export const answerParsed = async <T>(
-  parsed: AsyncResult<T>,
+  parsed: AsyncResult<T, Refusal>,
   run: ResponseHandler<[value: T]>,
 ): Promise<Response> => {
   const result = await parsed;
-  return result.ok ? run(result.value) : apiErrorResponse(result.error);
+  return result.ok
+    ? run(result.value)
+    : apiErrorResponse(refusalText(result.error));
 };
 
-/**
- * Parse a required non-empty string field from a JSON body.
- * Returns the trimmed string or null if missing/empty.
- */
-const requireString = (
-  body: Record<string, unknown>,
-  key: string,
-): string | null =>
-  typeof body[key] === "string" && body[key].trim() !== ""
-    ? body[key].trim()
-    : null;
-
-/**
- * Read several required non-empty string fields from a JSON body in one call.
- * Returns the trimmed values keyed by field name, or a ready `{ ok: false }`
- * rejection naming the first missing/empty field.
- */
-export const requireStrings = <K extends string>(
-  body: Record<string, unknown>,
-  keys: readonly K[],
-): Result<Record<K, string>> => {
-  const parsed = parseEach((key: K): Result<readonly [K, string]> => {
-    const value = requireString(body, key);
-    return value
-      ? okResult([key, value] as const)
-      : errorResult(`${key} is required`);
-  })(keys);
-  return parsed.ok
-    ? okResult(Object.fromEntries(parsed.value) as Record<K, string>)
-    : parsed;
-};
+/** The kinds of fault in one field of a JSON body. */
+export type FieldFault = ParamFault<"date" | "required" | "text">;
 
 /** Parse one cleaned-or-refused date value, naming the field. */
-const dateStringResult = (key: string, raw: string): Result<DateString> => {
+const dateStringResult = (
+  key: string,
+  raw: string,
+): Result<DateString, FieldFault> => {
   const parsed = parseDateString(raw);
   return parsed === null
-    ? errorResult(`${key} has an invalid value`)
+    ? errorResult(paramFault("date", key, "has an invalid value"))
     : okResult(parsed);
 };
 
 /** Parse one present date text: a non-string and an unusable text both
  *  answer the field-named message. */
-const presentDateString = (key: string, raw: unknown): Result<DateString> => {
+const presentDateString = (
+  key: string,
+  raw: unknown,
+): Result<DateString, FieldFault> => {
   if (typeof raw !== "string") {
-    return errorResult(`${key} has an invalid value`);
+    return errorResult(paramFault("date", key, "has an invalid value"));
   }
   return dateStringResult(key, raw);
 };
@@ -105,8 +88,8 @@ const presentDateString = (key: string, raw: unknown): Result<DateString> => {
 const readDateField = (
   body: Record<string, unknown>,
   key: string,
-  absent: (raw: unknown) => Result<DateString> | null,
-): Result<DateString> => {
+  absent: (raw: unknown) => Result<DateString, FieldFault> | null,
+): Result<DateString, FieldFault> => {
   const refusal = absent(body[key]);
   if (refusal !== null) {
     return refusal;
@@ -117,16 +100,16 @@ const readDateField = (
 /** The required read's absence answer: a missing or blank key is required. */
 const requiredDateAbsent =
   (key: string) =>
-  (raw: unknown): Result<DateString> | null =>
+  (raw: unknown): Result<DateString, FieldFault> | null =>
     raw === undefined || (typeof raw === "string" && raw.trim() === "")
-      ? errorResult(`${key} is required`)
+      ? errorResult(paramFault("required", key, "is required"))
       : null;
 
 /** The optional read's absence answer: a missing key parses the stored
  *  fallback. */
 const optionalDateAbsent =
   (key: string, fallback: string) =>
-  (raw: unknown): Result<DateString> | null => {
+  (raw: unknown): Result<DateString, FieldFault> | null => {
     if (raw !== undefined) {
       return null;
     }
@@ -136,13 +119,14 @@ const optionalDateAbsent =
 /**
  * Read one required real-calendar-date field from a JSON body. The value is
  * trimmed and validated at this boundary, so the mapped input carries a
- * `DateString` no comparison can mis-order. Absent or empty answers the
- * same rejection shape as {@link requireStrings}.
+ * `DateString` no comparison can mis-order. Absent or empty answers
+ * `${key} is required`.
  */
 export const requireDateString = (
   body: Record<string, unknown>,
   key: string,
-): Result<DateString> => readDateField(body, key, requiredDateAbsent(key));
+): Result<DateString, FieldFault> =>
+  readDateField(body, key, requiredDateAbsent(key));
 
 /** Read one required text that a create or an update stores: the supplied
  *  text, else the stored text, cleaned. The clean trims by default. An empty
@@ -152,9 +136,11 @@ export const writeRequiredText = (
   supplied: string | undefined,
   stored: string | null,
   clean: (text: string) => string = trimText,
-): Result<string> => {
+): Result<string, FieldFault> => {
   const text = clean(supplied ?? stored ?? "");
-  return text === "" ? errorResult(`${key} cannot be empty`) : okResult(text);
+  return text === ""
+    ? errorResult(paramFault("text", key, "cannot be empty"))
+    : okResult(text);
 };
 
 /**
@@ -168,20 +154,8 @@ export const optionalDateString = (
   body: Record<string, unknown>,
   key: string,
   fallback: string,
-): Result<DateString> =>
+): Result<DateString, FieldFault> =>
   readDateField(body, key, optionalDateAbsent(key, fallback));
-
-/**
- * Read a required JSON-array field. A non-array answers `label must be an
- * array`. Otherwise every element runs through `parseItem` with its index. The
- * first rejection fails the whole parse.
- */
-export const parseArray =
-  <T>(label: string, parseItem: (item: unknown, index: number) => Result<T>) =>
-  (raw: unknown): Result<T[]> =>
-    Array.isArray(raw)
-      ? parseEach(parseItem)(raw)
-      : errorResult(`${label} must be an array`);
 
 /** Parse one write body with the schema the resource table declares, so the
  *  server, the client, and the docs read one shape. The first valibot issue
@@ -190,6 +164,8 @@ export const parseArray =
 export const parseApiBody = <Schema extends v.GenericSchema>(
   schema: Schema,
   body: Record<string, unknown>,
+  formatIssue: (issue: v.BaseIssue<unknown>) => string = (issue) =>
+    issue.message,
 ): Result<v.InferOutput<Schema>> => {
   const entries = objectEntries(schema);
   const declared =
@@ -200,23 +176,7 @@ export const parseApiBody = <Schema extends v.GenericSchema>(
   );
   return parsed.success
     ? okResult(parsed.output)
-    : errorResult(parsed.issues[0].message);
-};
-
-/**
- * Parse an optional slug field from a JSON body for update operations.
- * Returns the normalized slug and computed index, falling back to the existing slug.
- */
-export const parseUpdateSlug = async <Index extends string>(
-  body: Record<string, unknown>,
-  existing: string,
-  normalize: (slug: string) => string,
-  computeIndex: (slug: string) => Promise<Index>,
-): Promise<{ slug: string; slugIndex: Index }> => {
-  const slug = isNotNullish(body.slug)
-    ? normalize(String(body.slug))
-    : existing;
-  return { slug, slugIndex: await computeIndex(slug) };
+    : errorResult(formatIssue(parsed.issues[0]));
 };
 
 /** Callback receiving an entity row plus auth context */

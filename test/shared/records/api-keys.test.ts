@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, test } from "@std/testing/bdd";
-import { findApiKeyForUser, getApiKeysForUser } from "#db/api-keys.ts";
-import { apiKeyRecord } from "#shared/records/api-keys.ts";
+import { findApiKeyForUser, getApiKeysForUser } from "#features/api-keys/db.ts";
+import { apiKeyRecord } from "#features/api-keys/record.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { deleteConfirmLabel } from "#test-utils/record-labels.ts";
@@ -130,15 +130,11 @@ describeWithEnv("API key records", { db: true }, () => {
       const actor = await ownerActor();
       const { id } = await createTestApiKeyFull("Listed key");
 
-      expect(
-        (await apiKeyRecord.getAll(actor)).map((key) => [key.id, key.name]),
-      ).toEqual([[id, "Listed key"]]);
-      expect(await apiKeyRecord.load(id, actor)).toEqual({
-        created: "",
-        id,
-        lastUsed: "",
-        name: "Listed key",
-      });
+      const listed = await apiKeyRecord.getAll(actor);
+      expect(listed.map((key) => [key.id, key.name])).toEqual([
+        [id, "Listed key"],
+      ]);
+      expect(await apiKeyRecord.load(id, actor)).toEqual(listed[0]);
       expect(await apiKeyRecord.load(999_999, actor)).toBe(null);
     });
 

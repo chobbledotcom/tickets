@@ -1,13 +1,10 @@
 import * as v from "valibot";
 import { resultRows, withTransaction } from "#db/client.ts";
 import { and, valued } from "#db/select/expression.ts";
-import {
-  settingRewrite,
-  settingsVersionIncrement,
-} from "#db/settings/cache.ts";
-import { publishStoredSetting } from "#db/settings/raw-writes.ts";
-import type { StringSettingKey } from "#db/settings/snapshot.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
+import type { PlaintextSettingKey } from "#shared/settings/registry.ts";
+import { settingRewrite, settingsVersionIncrement } from "./cache.ts";
+import { publishStoredSetting } from "./raw-writes.ts";
 
 const StoredValueSchema = v.object({ value: v.string() });
 
@@ -26,7 +23,7 @@ export interface BooleanJsonField {
 /** One boolean field in a stored JSON object, exposed as the same SQL statement
  * for larger transactions and as a complete standalone write. */
 export const booleanJsonField = (
-  key: StringSettingKey,
+  key: PlaintextSettingKey,
   initialValue: string,
   path: string,
   value: boolean,

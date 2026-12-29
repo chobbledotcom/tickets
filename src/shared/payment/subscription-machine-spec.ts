@@ -6,6 +6,11 @@
  * the status it reports. The scheduled check and a webhook delivery each make
  * that read. An ended row takes nothing. */
 
+import {
+  SUBSCRIPTION_NODE_OF,
+  type SubscriptionStatus,
+  SubscriptionStatusSchema,
+} from "#features/subscriptions/plan.ts";
 import { isOneOf } from "#fp";
 import {
   derivedNodeIds,
@@ -15,11 +20,6 @@ import {
   moveOrRefuse,
   movesIn,
 } from "#shared/schema-atlas/machine-spec.ts";
-import {
-  SUBSCRIPTION_NODE_OF,
-  type SubscriptionStatus,
-  SubscriptionStatusSchema,
-} from "#shared/subscriptions/plan.ts";
 
 export type SubscriptionNodeId = "ended" | "live" | "none";
 

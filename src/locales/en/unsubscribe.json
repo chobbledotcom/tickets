@@ -12,5 +12,6 @@
   "unsubscribe.unsubscribed_flash": "You've unsubscribed from our marketing emails.",
   "unsubscribe.resubscribed_flash": "You've resubscribed to our marketing emails.",
   "unsubscribe.deleted_flash": "Your contact record has been deleted.",
-  "unsubscribe.invalid_link_flash": "That link is invalid."
+  "unsubscribe.invalid_link_flash": "That link is invalid.",
+  "unsubscribe.invalid_action_flash": "That choice is not available. Please choose an option from this page."
 }

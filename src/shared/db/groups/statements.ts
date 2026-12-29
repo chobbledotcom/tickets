@@ -16,7 +16,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
 import { deleteFrom, insertInto, insertingAll, update } from "#db/write.ts";
-import type { PackageMemberInput } from "#shared/records/group-fields.ts";
+import type { PackageMemberInput } from "#features/groups/fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { GroupListing } from "#types";
 

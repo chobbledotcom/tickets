@@ -37,6 +37,19 @@ describe("payment > stored refund authority state", () => {
     expect(state).toMatchObject({ nextActionAt: 0, readyAt: 0 });
   });
 
+  it("requires the time of the send attempt in a stored armed refund", () => {
+    const state = keylessArmedRefundForTest();
+    const stored = writeRefundAuthorityState(state);
+    expect(readRefundAuthorityState(stored, "armed refund")).toEqual({
+      ...state,
+      armedAt: 120,
+    });
+    const { armedAt: _time, ...incomplete } = state;
+    expect(() =>
+      readRefundAuthorityState(JSON.stringify(incomplete), "armed refund"),
+    ).toThrow("Invalid stored JSON");
+  });
+
   it("every keyed and keyless request generation starts at one", () => {
     const keyed = readyRefundForTest("keyed");
     const keyless = readyRefundForTest("keyless");

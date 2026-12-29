@@ -2,15 +2,16 @@
 import { remainingTickets } from "#booking/remaining-tickets.ts";
 import type { PairBooking } from "#booking/ticket-moves.ts";
 import { isServicing } from "#db/attendees/kind.ts";
+import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
-import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { type DisplayAttendee, hasTicketQuantity } from "#types";
+import type { AttendeeTableOptions } from "./types.ts";
 
 /** A no-quantity row has no live customer ticket and cannot be checked in. */
 export const noQuantityIndicator = (): JSX.Element => (
@@ -131,9 +132,13 @@ const checkinStateBadge = (booking: PairBooking): JSX.Element => {
 };
 
 /** Build the status-cell renderer for one attendee table. */
-export const createStatusRenderer =
-  (options: AttendeeTableOptions): ((row: AttendeeTableRow) => JSX.Element) =>
-  (row) => {
+export const createStatusRenderer = (
+  options: AttendeeTableOptions,
+): ((row: AttendeeTableRow) => JSX.Element) => {
+  const stateOnly =
+    (options.showCheckinState && options.showCheckin === false) ||
+    !siteAllowsAdminPost("listingAttendeeCheckin");
+  return (row) => {
     const attendee = row.attendee;
     if (isServicing(attendee.kind)) {
       return (
@@ -154,7 +159,7 @@ export const createStatusRenderer =
       row.booking,
       `Attendee ${attendee.id} has no booking read`,
     );
-    if (options.showCheckinState && options.showCheckin === false) {
+    if (stateOnly) {
       return checkinStateBadge(booking);
     }
     return CheckinControls({
@@ -168,3 +173,4 @@ export const createStatusRenderer =
       returnUrl: options.returnUrl,
     });
   };
+};

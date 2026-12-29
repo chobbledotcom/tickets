@@ -3,13 +3,13 @@
  * provider pushes that carry them.
  */
 
-import type { BuiltSite } from "#db/built-sites/types.ts";
 import {
   requireBuiltSiteByIdPrimary,
   updateBuiltSite,
   updateBuiltSiteIfUnchanged,
   updateBuiltSiteRenewalState,
-} from "#db/built-sites.ts";
+} from "#features/built-sites/db.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { compact, range } from "#fp";
 import { addMonthsIso } from "#shared/dates.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
@@ -19,7 +19,7 @@ import { generateRenewalToken } from "#shared/renewal-token.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Outcome } from "#shared/result.ts";
 import { serialQueue } from "#shared/serial-queue.ts";
-import { resolveHostingProvider } from "#shared/site-hosting.ts";
+import { noHostingId, resolveHostingProvider } from "#shared/site-hosting.ts";
 import { parseDateMs } from "#shared/time-constants.ts";
 import { tokenUrl } from "#shared/token-url.ts";
 
@@ -57,7 +57,7 @@ const pushSiteSecrets = async (
   site: BuiltSite,
   secrets: RenewalSecrets,
 ): Promise<Outcome> => {
-  if (!site.hostingId) return { error: "No hostingId", ok: false };
+  if (!site.hostingId) return noHostingId();
   const pairs = compact<[string, string]>([
     secrets.renewalUrl !== undefined
       ? ["RENEWAL_URL", secrets.renewalUrl]

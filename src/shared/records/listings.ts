@@ -11,10 +11,11 @@ import {
 import { recomputeListingBookingRanges } from "#db/attendees/update.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
 import {
+  allListingsPart,
   checkReservedListingDay,
-  getAllListings,
   getListingWithCount,
   getListingWithCountPrimary,
+  listingWithCountPart,
 } from "#db/listings/records.ts";
 import { queryOneOn } from "#db/on-tx.ts";
 import { records } from "#db/record-table.ts";
@@ -25,15 +26,12 @@ import {
   refuseUndatedListingSwitch,
   validateListingInput,
 } from "#shared/listings-actions.ts";
-import {
-  LISTING_FIELDS,
-  type ListingInput,
-} from "#shared/records/listing-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordRule, RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
 import type { Listing, ListingWithCount } from "#types";
+import { LISTING_FIELDS, type ListingInput } from "./listing-fields.ts";
 
 /** The recurring plan that the saved row will hold. A save with
  *  Subscriptions off leaves the plan out, and the row keeps the stored one. */
@@ -69,6 +67,7 @@ export const listingRecord = defineNamedRowRecord<
     const days = nextFixedDailyDuration(previous, input);
     if (days !== null) await recomputeListingBookingRanges(id, days, tx);
   },
+  allPart: allListingsPart,
   api: ADMIN_API_RESOURCES.listings,
   // The listing delete, deactivate, and reactivate routes are staff-only, the
   // same audience the dashboard's lifecycle controls declare.
@@ -80,12 +79,12 @@ export const listingRecord = defineNamedRowRecord<
       : { kind: "refused", message: refusal };
   },
   fields: LISTING_FIELDS,
-  getAll: getAllListings,
   linkActivityToRow: true,
   load: getListingWithCount,
   loadAfterWrite: getListingWithCountPrimary,
   logAfterCommit: true,
   nameLabel: "listings_table.name_label",
+  onePart: listingWithCountPart,
   readState: (tx, id) =>
     queryOneOn(
       records.listings

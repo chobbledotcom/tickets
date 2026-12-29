@@ -63,7 +63,7 @@ stays separate from the lazy public handlers.
 
 ## Import conventions
 
-- `#routes/*` resolves to `src/features/*`.
+- `#features/*` resolves to `src/features/*`.
 - `#shared/*` resolves to `src/shared/*`.
 - `#templates/*` resolves to `src/ui/templates/*`.
 - `#static/*` resolves to `src/ui/static/*`.
@@ -79,6 +79,7 @@ stays separate from the lazy public handlers.
 ## Contributor guidance
 
 - Put new route handlers in the relevant `src/features/*` module.
+- Migrated features put their fields, database module, record declaration, form, templates, and routes together under `src/features/<feature>/`, starting with `src/features/holidays/`.
 - Put shared server/domain logic in `src/shared`.
 - Put browser scripts in `src/ui/client`.
 - Put templates in `src/ui/templates`.

@@ -24,9 +24,9 @@ import type {
   BookingBatchPlan,
 } from "#db/attendees/create.ts";
 import type { TxScope } from "#db/client.ts";
-import type { ModifierUsage } from "#db/modifier-usage.ts";
 import { tables } from "#db/select/tables.ts";
 import { update } from "#db/write.ts";
+import type { ModifierUsage } from "#features/modifiers/usage-db.ts";
 import { sum, sumOf } from "#fp";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
 import {

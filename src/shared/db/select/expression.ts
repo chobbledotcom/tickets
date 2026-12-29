@@ -252,6 +252,44 @@ type RowsTest = <Value>(
 /** The value is one that the read gives. */
 export const inQuery: RowsTest = inStatement;
 
+/** Keep rows whose id the caller named, or the query selected in the batch. */
+export const idsOrQuery = (
+  column: Expr<number>,
+  ids: readonly number[] | undefined,
+  query: ValuesStatement<number> | undefined,
+): Condition[] => [
+  given(ids, (values) => among(column, values)),
+  given(query, (selected) => inStatement(column, selected)),
+];
+
+/** Ids that the caller has, or a query that selects them in the same batch. */
+export type SelectedIds = readonly number[] | ValuesStatement<number>;
+
+/** In a positive IN filter, a null reference never selects a record. */
+export type IdFilter = SelectedIds | ValuesStatement<number | null>;
+
+/** The body of an `IN (...)`: bound ids or a query in the same batch. */
+export const idFilterSql = (ids: IdFilter): SqlStatement =>
+  "sql" in ids ? ids : sqlList(ids);
+
+export const idAmong = (column: Expr<number>, ids: number | IdFilter) => {
+  if (typeof ids === "number") return equal(column, ids);
+  return "sql" in ids
+    ? inQuery<number | null>(column, ids)
+    : among(column, ids);
+};
+
+export const hasIdsToRead = (ids: IdFilter) => "sql" in ids || ids.length > 0;
+
+/** Build a query statement when `ids` can match rows, or null when empty. */
+export const queryWhenIds = <Statement>(
+  ids: IdFilter,
+  build: () => Statement,
+): Statement | null => {
+  if (!hasIdsToRead(ids)) return null;
+  return build();
+};
+
 /** The value is none that the read gives. */
 export const notInQuery: RowsTest = (value, rows) =>
   not(inStatement(value, rows));
@@ -264,6 +302,9 @@ export const literal = <Value extends string | number>(
 
 /** A whole number that SQLite counted or added. */
 export type Counted = number | bigint;
+
+/** Count every row that the read keeps. */
+export const countAll = (): Expr<Counted> => valued(sql`COUNT(*)`);
 
 /** The total of the value over the rows the read keeps. Null with no row. */
 export const sum = (value: Expr<number | null>): Expr<Counted | null> =>

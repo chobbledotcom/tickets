@@ -5,8 +5,8 @@
  */
 
 import { assert } from "@std/assert";
-import type { ImportedBundle } from "#routes/admin/catalog-transfer/bundle-plan.ts";
-import type { ImportedEntity } from "#routes/admin/catalog-transfer/import-listing.ts";
+import type { ImportedBundle } from "#features/catalog-transfer/bundle-plan.ts";
+import type { ImportedEntity } from "#features/catalog-transfer/import-listing.ts";
 import type { Result } from "#shared/result.ts";
 
 /** The refusal message of an import the catalog must reject. */

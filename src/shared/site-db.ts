@@ -8,10 +8,11 @@
  */
 
 import { type Client, createClient } from "@libsql/client";
-import type { BuiltSite } from "#db/built-sites/types.ts";
 import { type ExecuteMethod, wrapExecute } from "#db/libsql-call.ts";
 import { countDatabaseRoundTrip } from "#db/query-log.ts";
+import type { BuiltSite } from "#features/built-sites/types.ts";
 import { bracket } from "#fp";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { Result } from "#shared/result.ts";
 
 /** Credentials needed to open a read-only connection to a site's database. */
@@ -42,7 +43,12 @@ export const withSiteDb = async <T>(
   fn: (client: SiteDbReader) => Promise<T>,
 ): Promise<Result<T>> => {
   if (!creds.dbUrl) {
-    return { error: "No database URL for this site", ok: false };
+    return {
+      error: apiFaultText(
+        paramFault("database", "", "No database URL for this site"),
+      ),
+      ok: false,
+    };
   }
   const withClient = bracket(
     () => siteDbApi.createClient(creds.dbUrl, creds.dbToken),

@@ -1,19 +1,18 @@
 // effects: pure
 
+import { siteAllowsAction } from "#features/app/action-availability.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,
 } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { WritableOnly } from "#templates/admin/writable-only.tsx";
-import { AdminSaveForm } from "#templates/components/admin-form.tsx";
-import { linkCell } from "#templates/components/link-cell.tsx";
-import { renderTable } from "#templates/components/table.tsx";
 import type { AdminSession } from "#types";
+import { AdminSaveForm } from "./admin-form.tsx";
+import { linkCell } from "./link-cell.tsx";
+import { renderTable } from "./table.tsx";
 
 /** Show the table (or whatever `whenPresent` builds) for a non-empty list, or
  * the supplied note content in a paragraph when the list is empty. */
@@ -46,17 +45,16 @@ const AddItemForm = ({
   id: string;
   label: string;
 }): JSX.Element => (
-  <WritableOnly>
-    <AdminSaveForm
-      action={action}
-      id={id}
-      layout="inline"
-      submitIcon="plus"
-      submitLabel={label}
-    >
-      <Raw html={formHtml} />
-    </AdminSaveForm>
-  </WritableOnly>
+  <AdminSaveForm
+    action={action}
+    hideWhenBlocked
+    id={id}
+    layout="inline"
+    submitIcon="plus"
+    submitLabel={label}
+  >
+    <Raw html={formHtml} />
+  </AdminSaveForm>
 );
 
 /** The rows of a reorderable table, the note when there are none, and the
@@ -109,12 +107,14 @@ export const orderedChildSection = <T extends { id: number; text: string }>(
     />
     {itemsOrEmptyReorderTable(opts.items, opts.emptyText, opts.reorder, [
       {
-        cell: (item: T) =>
-          isReadOnly() ? (
-            item.text
+        cell: (item: T) => {
+          const href = `${opts.reorder.path(item)}/edit`;
+          return siteAllowsAction(href, "POST") ? (
+            <a href={href}>{item.text}</a>
           ) : (
-            <a href={`${opts.reorder.path(item)}/edit`}>{item.text}</a>
-          ),
+            item.text
+          );
+        },
         header: opts.labelHeader,
       },
       {

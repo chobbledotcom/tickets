@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import type { AdminApiExternalSourceLink } from "#features/external-sources/api-schema.ts";
 import { legacyCandidates } from "#scripts/importers/reviews/etsy-links.ts";
-import type { AdminApiExternalSourceLink } from "#shared/admin-api-external-sources.ts";
 import { reviewLink } from "./etsy-support.ts";
 
 const reviewUrl = (reviewId: string) =>

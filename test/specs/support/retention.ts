@@ -13,10 +13,10 @@ import {
 } from "#db/checkout-bundles.ts";
 import { execute, queryAll, queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
 import { getDueSumupCheckouts } from "#db/sumup-recovery.ts";
 import { MAINTENANCE_TASKS } from "#shared/maintenance/registry.ts";
 import { maintenance } from "#shared/maintenance/runner.ts";
+import { seedSquareLink } from "#test/shared/square/link-end-helpers.ts";
 import {
   type ActOnTheStory,
   requiredWorldValue,
@@ -126,7 +126,7 @@ export const plantSquareOrders: ActOnTheStory = async (world) => {
   );
   // single-assignment-ignore: a story keeps its orders per world
   orders.set(world, { expired, paid });
-  await stageSquareLinkEnd(PAID_SESSION, "prune-paid-link", dayAgoIso(1));
+  await seedSquareLink(PAID_SESSION, "prune-paid-link", dayAgoIso(1));
   await configureSquare();
   using _provider = stubFetch(
     new Response(

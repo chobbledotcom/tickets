@@ -363,6 +363,15 @@ describeWithEnv("the admin record write path", { db: true }, () => {
     });
     expect(appended).toEqual([1, 2]);
   });
+
+  it("reads all rows through its table when no custom collection read is given", async () => {
+    const { getAll: _getAll, ...listless } = widgetRecord();
+    const record =
+      defineRecord<RecordShapeOf<IdNameRow, IdNameInput>>()(listless);
+    await createWidget("Alpha", record);
+
+    expect(await record.getAll()).toEqual([{ id: 1, name: "Alpha" }]);
+  });
 });
 
 describe("the record read defaults", () => {

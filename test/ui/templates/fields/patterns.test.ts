@@ -1,12 +1,14 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { groupForms } from "#features/groups/form-fields.ts";
+import { getHolidayForm } from "#features/holidays/form.ts";
+import { getListingForm } from "#features/listings/fields.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import {
   getBuiltSiteForm,
   getChangePasswordForm,
-  getHolidayForm,
   getInviteUserForm,
   getLoginForm,
   getSetupForm,
@@ -15,8 +17,6 @@ import {
   squareAccessTokenFields,
   sumupFields,
 } from "#templates/fields/admin.ts";
-import { groupForms } from "#templates/fields/group.ts";
-import { getListingForm } from "#templates/fields/listing.ts";
 import {
   getTicketFields,
   PHONE_INPUT_PATTERN,
@@ -50,7 +50,7 @@ const fieldGroups: { label: string; fields: readonly Field[] }[] = [
   { fields: getLoginForm().fields, label: "login" },
   { fields: getSetupForm().fields, label: "setup" },
   { fields: getChangePasswordForm().fields, label: "changePassword" },
-  { fields: getInviteUserForm().fields, label: "inviteUser" },
+  { fields: getInviteUserForm(true).fields, label: "inviteUser" },
   { fields: getListingForm().fields, label: "listing" },
   { fields: getHolidayForm().fields, label: "holiday" },
   { fields: getBuiltSiteForm().fields, label: "builtSite" },

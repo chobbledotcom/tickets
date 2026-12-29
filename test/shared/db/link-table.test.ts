@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { linkTableSide, selfLinkTableSides } from "#db/link-table.ts";
+import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -47,9 +48,111 @@ const callsInOneRequest = (
 ): Promise<number> =>
   withRequestContext(async () => countDatabaseCalls(limit, work));
 
+/** Execute one PagePart's reads sequentially without importing fill-together. */
+const runPart = async <T>(part: {
+  reads: readonly { run: () => Promise<void> }[];
+  rows: () => T | Promise<T>;
+}): Promise<T> => {
+  for (const read of part.reads) await read.run();
+  return await part.rows();
+};
+
 describeWithEnv("db link-table", { db: true }, () => {
   it("getIds returns [] when the key has no links", async () => {
     expect(await byUser.getIds(99)).toEqual([]);
+  });
+
+  it("primeLinks answers linked ids without a query", async () => {
+    const calls = await callsInOneRequest(0, async () => {
+      byUser.primeLinks(new Map([[1, [9, 7]]]));
+      expect(await byUser.getIds(1)).toEqual([9, 7]);
+    });
+    expect(calls).toBe(0);
+  });
+
+  it("idsByKeyPart primes missing and empty keys and skips cached hits", async () => {
+    await byUser.setIds(1, [5, 3]);
+    const calls = await callsInOneRequest(2, async () => {
+      const first = await runPart(byUser.idsByKeyPart([1, 2]));
+      expect(first).toEqual(
+        new Map([
+          [1, [3, 5]],
+          [2, []],
+        ]),
+      );
+      expect(await byUser.getIds(2)).toEqual([]);
+      const second = await runPart(byUser.idsByKeyPart([1, 2]));
+      expect(second).toEqual(first);
+      const third = await runPart(byUser.idsByKeyPart([1, 3]));
+      expect(third).toEqual(
+        new Map([
+          [1, [3, 5]],
+          [3, []],
+        ]),
+      );
+    });
+    expect(calls).toBe(2);
+  });
+
+  it("idsByKeyPart supports subquery filters and primeForKeys seeds empty keys", async () => {
+    await byUser.setIds(1, [4]);
+    const subquery = from(tables.user_logistics_agents)
+      .where({ agentId: 4 })
+      .values((row) => row.userId);
+    const calls = await callsInOneRequest(1, async () => {
+      const links = await runPart(byUser.idsByKeyPart(subquery));
+      expect(links).toEqual(new Map([[1, [4]]]));
+      byUser.primeForKeys([1, 99], links);
+      expect(await byUser.getIds(99)).toEqual([]);
+    });
+    expect(calls).toBe(1);
+  });
+
+  const expectEdgePair = async (
+    actual: ReadonlyMap<number, { pointedAtBy: number[]; pointsAt: number[] }>,
+    keys: readonly number[],
+  ) => {
+    const expected = new Map<
+      number,
+      { pointedAtBy: number[]; pointsAt: number[] }
+    >([
+      [1, { pointedAtBy: [], pointsAt: [3] }],
+      [3, { pointedAtBy: [1], pointsAt: [] }],
+      [9, { pointedAtBy: [], pointsAt: [] }],
+    ]);
+    expect(actual).toEqual(new Map(keys.map((k) => [k, expected.get(k)])));
+    expect(await edges.pointsAt.getIds(1)).toEqual([3]);
+    expect(await edges.pointedAtBy.getIds(3)).toEqual([1]);
+  };
+
+  it("bothPart primes both directions for array and subquery filters", async () => {
+    await edges.pointsAt.setIds(1, [3]);
+    const subquery = from(tables.listing_parents)
+      .where({ childListingId: 3 })
+      .values((row) => row.parentListingId);
+    const calls = await callsInOneRequest(2, async () => {
+      const first = await runPart(edges.bothPart([1, 3, 9]));
+      await expectEdgePair(first, [1, 3, 9]);
+      expect(await edges.pointsAt.getIds(9)).toEqual([]);
+      const side = await runPart(edges.pointsAt.idsByKeyPart([1]));
+      expect(side).toEqual(new Map([[1, [3]]]));
+      const sub = await runPart(edges.bothPart(subquery));
+      await expectEdgePair(sub, [1, 3]);
+      edges.primeBothForKeys([1, 42], sub);
+      expect(await edges.pointedAtBy.getIds(42)).toEqual([]);
+    });
+    expect(calls).toBe(2);
+  });
+
+  it("idsPart returns one key's linked ids from cache", async () => {
+    await byUser.setIds(1, [7, 4]);
+    const calls = await callsInOneRequest(1, async () => {
+      const first = await runPart(byUser.idsPart(1));
+      expect(first).toEqual([4, 7]);
+      const second = await runPart(byUser.idsPart(1));
+      expect(second).toEqual([4, 7]);
+    });
+    expect(calls).toBe(1);
   });
 
   it("getIdsByKeys buckets links and seeds unlinked keys", async () => {
@@ -206,6 +309,26 @@ describeWithEnv("db link-table", { db: true }, () => {
       );
       expect(await edges.pointedAtBy.getIdsByKeys([9])).toEqual(
         new Map([[9, []]]),
+      );
+    });
+
+    it("primeBoth seeds both directions without a read", async () => {
+      const calls = await callsInOneRequest(0, async () => {
+        edges.primeBoth(
+          new Map([
+            [1, { pointedAtBy: [], pointsAt: [3] }],
+            [3, { pointedAtBy: [1], pointsAt: [] }],
+          ]),
+        );
+        expect(await edges.pointsAt.getIds(1)).toEqual([3]);
+        expect(await edges.pointedAtBy.getIds(3)).toEqual([1]);
+      });
+      expect(calls).toBe(0);
+    });
+
+    it("a single direction side cannot be primed", () => {
+      expect(() => edges.pointsAt.primeLinks(new Map())).toThrow(
+        "This link table side cannot be primed",
       );
     });
 

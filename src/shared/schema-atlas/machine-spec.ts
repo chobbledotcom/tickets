@@ -17,7 +17,7 @@ import {
   type AtlasTrigger,
   atlasState,
   edgesFromTriggers,
-} from "#shared/schema-atlas/types.ts";
+} from "./types.ts";
 
 /** One stored shape standing for a whole family the machine must treat the
  * same way (keyed and keyless, say). */
@@ -198,7 +198,7 @@ export type DerivedNodeIds<NodeId extends string, Event> = {
 export const derivedNodeIds = <
   NodeId extends string,
   EventId extends string,
-  Event extends { readonly id: EventId },
+  Event extends Pick<MachineEvent<unknown, EventId>, "id">,
 >(machine: {
   readonly events: readonly Event[];
   readonly moves: MachineMoves<NodeId, EventId>;

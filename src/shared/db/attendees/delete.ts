@@ -3,10 +3,6 @@
  */
 
 import { resultRows, withTransaction } from "#db/client.ts";
-import {
-  clearExternalLinksForIdsStatement,
-  repointExternalLinksStatement,
-} from "#db/external-sources/target.ts";
 import { ticketCountSumExpr } from "#db/migrations/schema/listing-aggregates.ts";
 import { noteDeleteStatement } from "#db/notes/queries.ts";
 import { assertRowsFreeToMove } from "#db/payment-admit-move.ts";
@@ -15,6 +11,10 @@ import { inStatement, plus } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { deleteFrom, update } from "#db/write.ts";
+import {
+  clearExternalLinksForIdsStatement,
+  repointExternalLinksStatement,
+} from "#features/external-sources/target.ts";
 import {
   ATTENDEE_DATA_RULES,
   type AttendeeDataRule,

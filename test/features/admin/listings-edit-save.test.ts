@@ -18,7 +18,7 @@ import { update } from "#db/write.ts";
 import {
   earliestGroupCapOverflow,
   parseAggregatesForRole,
-} from "#routes/admin/listings-edit-save.ts";
+} from "#features/listings/edit-save.ts";
 import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

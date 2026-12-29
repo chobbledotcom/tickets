@@ -10,6 +10,7 @@ import {
   LIST,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
+import { reserve, unitBooking } from "#test/blackbox/stock/reservations.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 
 describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
@@ -79,7 +80,10 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
       await review("Ben", "1");
       await place.click();
       expect(await release.count()).toBe(2);
-      const recipient = (name: string) => page.getByRole("article", { name });
+      const recipient = (name: string) =>
+        page
+          .getByRole("row")
+          .filter({ has: page.getByText(name, { exact: true }) });
       await recipient("Ada")
         .getByRole("button", { name: "Release hold" })
         .click();
@@ -90,7 +94,44 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
     });
   });
 
-  it("shows both quantities on a narrow phone and cancels the change by keyboard", async () => {
+  it("checks out a reservation and returns it to a chosen bin on a phone", async () => {
+    const { app, id, unit, bin } = await unitBooking();
+    await reserve(app, id, unit.sku);
+    await contract.withPage(async (page) => {
+      await page.setViewportSize({ height: 740, width: 320 });
+      await page.goto(`/admin/attendees/${id}/stock`);
+      const list = page.locator(".packing-list");
+      const checkout = list.getByRole("button", {
+        exact: true,
+        name: "Check out",
+      });
+      const boxes = page.locator(
+        "html, .packing-list, .packing-list .table-scroll",
+      );
+      const overflow = () =>
+        boxes.evaluateAll((nodes) =>
+          nodes.map((box) => box.scrollWidth - box.clientWidth),
+        );
+      expect(await checkout.isVisible()).toBe(true);
+      expect(await overflow()).toEqual([0, 0, 0]);
+      await checkout.click();
+      const flash = list.locator("#stock-result");
+      await flash.waitFor();
+      expect(await flash.innerText()).toContain(`${unit.name} checked out.`);
+      const select = list.getByLabel("Return bin");
+      await select.selectOption({ label: bin.path });
+      expect(await overflow()).toEqual([0, 0, 0]);
+      await list.getByRole("button", { exact: true, name: "Return" }).click();
+      await select.waitFor({ state: "detached" });
+      expect(await flash.innerText()).toContain(
+        `${unit.name} returned to ${bin.path}.`,
+      );
+      expect(await select.count()).toBe(0);
+      expect(await overflow()).toEqual([0, 0, 0]);
+    });
+  });
+
+  it("shows needed and assigned stock on a narrow phone and cancels the change by keyboard", async () => {
     const room = await stockRoom();
     const listing = await addDailyRig(room.api, "Summer stage");
     await bookTwoDates(room.api, listing.id);
@@ -105,9 +146,21 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
       await page.getByRole("button", { name: "Link listing" }).press("Enter");
       const changes = page.locator("[data-booking-id]");
       await changes.first().waitFor();
-      expect(
-        await changes.locator("td.col-quantity").allTextContents(),
-      ).toEqual(["0", "2", "0", "3"]);
+      for (const [index, needed] of ["2", "3"].entries()) {
+        const counts = changes.nth(index).locator("td.col-quantity");
+        const labels = await counts.evaluateAll((cells) =>
+          cells.map((cell) => [
+            cell.getAttribute("data-label"),
+            cell.textContent,
+          ]),
+        );
+        expect(labels).toEqual([
+          ["Needed before", "0"],
+          ["Needed after", needed],
+          ["Assigned before", "0"],
+          ["Assigned after", "0"],
+        ]);
+      }
       expect(
         await changes
           .locator(".table-scroll")

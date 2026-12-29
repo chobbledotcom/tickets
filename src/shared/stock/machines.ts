@@ -2,11 +2,8 @@
 /** Each stock machine declares its statuses and events. A missing move
  *  means that the machine refuses the event in that status. */
 
-import type * as v from "valibot";
-import {
-  type StatusState,
-  statusMachine,
-} from "#shared/stock/status-machine.ts";
+import * as v from "valibot";
+import { type StatusState, statusMachine } from "./status-machine.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** The machine of a stock location. `retired` takes no event: a retired
@@ -146,29 +143,50 @@ export const STOCK_ITEM_MACHINE = statusMachine({
   what: "stock item",
 });
 
-/** Only cancelled reservations can leave with the item or the booking. */
+/** Only cancelled, returned or lost reservations can leave with the item or booking. */
 export const STOCK_ALLOCATION_MACHINE = statusMachine({
   atlasId: "stock_allocations",
-  eventIds: ["cancel"],
+  eventIds: ["check_out", "return", "mark_lost", "cancel"],
   facts: { deletable: false },
-  moves: { cancelled: {}, reserved: { cancel: "cancelled" } },
+  moves: {
+    cancelled: {},
+    checked_out: { mark_lost: "lost", return: "returned" },
+    lost: {},
+    reserved: { cancel: "cancelled", check_out: "checked_out" },
+    returned: {},
+  },
   start: "reserved",
-  statusFacts: { cancelled: { deletable: true } },
-  statusIds: ["reserved", "cancelled"],
+  statusFacts: {
+    cancelled: { deletable: true },
+    lost: { deletable: true },
+    returned: { deletable: true },
+  },
+  statusIds: ["reserved", "checked_out", "returned", "cancelled", "lost"],
   what: "stock allocation",
 });
 /* jscpd:ignore-end */
 
+type StockEvent<Machine extends { EventSchema: v.GenericSchema }> =
+  v.InferOutput<Machine["EventSchema"]>;
+
 export const StockAllocationStatusSchema =
   STOCK_ALLOCATION_MACHINE.StatusSchema;
+
+export const ACTIVE_ALLOCATION_STATUSES =
+  STOCK_ALLOCATION_MACHINE.statusesWhere((node) => !node.deletable);
+
+export const ActiveAllocationStatusSchema = v.picklist(
+  ACTIVE_ALLOCATION_STATUSES,
+);
+export type ActiveAllocationStatus = v.InferOutput<
+  typeof ActiveAllocationStatusSchema
+>;
 
 export const StockLocationStatusSchema = STOCK_LOCATION_MACHINE.StatusSchema;
 export type StockLocationStatus = v.InferOutput<
   typeof StockLocationStatusSchema
 >;
-export type StockLocationEvent = v.InferOutput<
-  typeof STOCK_LOCATION_MACHINE.EventSchema
->;
+export type StockLocationEvent = StockEvent<typeof STOCK_LOCATION_MACHINE>;
 /** The stored column that decides which node a location sits on. */
 export type StockLocationState = StatusState<StockLocationStatus>;
 
@@ -184,17 +202,24 @@ export const STOCK_LOCATION_EMPTY_STATUSES =
 
 export const StockItemStatusSchema = STOCK_ITEM_MACHINE.StatusSchema;
 export type StockItemStatus = v.InferOutput<typeof StockItemStatusSchema>;
-export type StockItemEvent = v.InferOutput<
-  typeof STOCK_ITEM_MACHINE.EventSchema
->;
+export type StockItemEvent = StockEvent<typeof STOCK_ITEM_MACHINE>;
 
 export const itemEventBlockedByHold = (event: StockItemEvent): boolean =>
   Object.hasOwn(MOVES_BLOCKED_BY_HOLD, event);
 
+export type ItemStock = {
+  readonly status: StockItemStatus;
+  readonly quantity: number;
+};
+
 export const allowedItemEvents = (
-  status: StockItemStatus,
+  item: ItemStock,
+  onHand: number,
   held: boolean,
 ): readonly StockItemEvent[] => {
+  const { status } = item;
+  if (held && (status === "checked_out" || hasBatchLoan(item, onHand)))
+    return [];
   const events = STOCK_ITEM_MACHINE.eventsFrom(status);
   return held
     ? events.filter((event) => !itemEventBlockedByHold(event))
@@ -218,6 +243,10 @@ export const STOCK_ITEM_ON_HAND_STATUSES = STOCK_ITEM_MACHINE.statusesWhere(
 export const isStockItemOnHand = STOCK_ITEM_MACHINE.where(
   (node) => node.movable,
 );
+
+/** A batch keeps its status while the order has some or all of its stock. */
+export const hasBatchLoan = (item: ItemStock, onHand: number) =>
+  isStockItemOnHand(item) && item.quantity > onHand;
 
 const stockItemAlwaysKitReady = STOCK_ITEM_MACHINE.where(
   (node) => node.kitReady,

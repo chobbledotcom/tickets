@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { bodyToUpdateInput } from "#features/listings/api-body.ts";
+import { recurringPlanError } from "#features/subscriptions/listing-rules.ts";
 import { t } from "#i18n";
-import { bodyToUpdateInput } from "#routes/admin/api-listing-body.ts";
 import { requireSuccess } from "#shared/result.ts";
-import { recurringPlanError } from "#shared/subscriptions/listing-rules.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withMonthlyPlan } from "#test-utils/db-helpers/subscriptions.ts";

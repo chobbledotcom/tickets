@@ -2,20 +2,80 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { addAttribute, reselect } from "#test/blackbox/attributes/support.ts";
 import {
+  ADMIN_QUESTIONS,
   addAnswerApi,
   createQuestionApi,
 } from "#test/blackbox/questions/support.ts";
 import { checkboxValues } from "#test/blackbox/record-pages.ts";
-import { addedThrough } from "#test/blackbox/seed.ts";
+import { addedThrough, openShop } from "#test/blackbox/seed.ts";
+import { followTo, formToken } from "#test/blackbox/settings.ts";
+import {
+  seedAnswer,
+  seedAttribute,
+  seedAttributeOption,
+  seedQuestion,
+} from "#test/blackbox/shop-subjects.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
 import { adminReadShop, checkAdminPage } from "./shop.ts";
 
 const expectChecked = (html: string, name: string, ...ids: number[]) =>
   expect(checkboxValues(html, name).checked).toEqual(ids.map(String));
 
 describeWithEnv("assignment reads", { db: true, triggers: true }, () => {
+  for (const [parent, child, create, add, message] of [
+    ["questions", "answers", seedQuestion, seedAnswer, "Answer moved"],
+    [
+      "attributes",
+      "options",
+      seedAttribute,
+      seedAttributeOption,
+      "Option moved",
+    ],
+  ] as const) {
+    it(`uses current ${child} for edits, moves and deletions under replica lag`, async () => {
+      const { api, app } = await openShop();
+      const csrfToken = await formToken(app);
+      const id = await create(api, "Size");
+      const first = await add(api, id, "Small");
+      const list = `/admin/${parent}/${id}`;
+      const path = `${list}/${child}`;
+      using _lag = laggingReplica();
+      const remove = `${path}/${first}/delete`;
+      const page = await app.get(remove);
+      expect(page.html).toContain("Small");
+
+      const second = await add(api, id, "Large");
+      const edit = `${path}/${second}/edit`;
+      expect((await app.get(edit)).html).toContain('value="Large"');
+      const moved = await app.postRaw(`${path}/${second}/move-before`, {
+        anchor: String(first),
+        csrfToken,
+      });
+      await followTo(app, moved, list, message);
+      const confirm = { confirmIdentifier: "Small" };
+      expect((await app.submitPage(page, remove, confirm)).status).toBe(302);
+      expect((await app.submitPage(page, remove, confirm)).status).toBe(404);
+    });
+  }
+
+  it("shows the latest selection total on Edit answer and Recalculate", async () => {
+    const { api, app } = await openShop();
+    const question = await seedQuestion(api, "Colour");
+    const answer = await seedAnswer(api, question, "Blue");
+    const path = `${ADMIN_QUESTIONS}/${question}/answers/${answer}`;
+    const edit = `${path}/edit`;
+    const recalculate = `${path}/recalculate`;
+    using _lag = laggingReplica();
+    const page = await app.get(edit);
+    expect((await app.get(recalculate)).html).toContain("<td>0</td>");
+    await app.submitPage(page, edit, { timesSelected: "8" });
+    expect((await app.get(edit)).html).toContain("<strong>8</strong>");
+    expect((await app.get(recalculate)).html).toContain("<td>8</td>");
+  });
+
   it("shows site-wide and direct questions but only the linked listings on a question", async () => {
     const { api, app, check, day } = await adminReadShop();
     const all = await createQuestionApi(api, {
@@ -27,12 +87,21 @@ describeWithEnv("assignment reads", { db: true, triggers: true }, () => {
       display_type: "radio",
       text: "Choose a meal",
     });
+    await check(ADMIN_QUESTIONS, 2, 'title="">0</td>', 'title="All">2</td>');
     await addAnswerApi(api, meal.id, "Pasta");
-    const path = `/admin/questions/${meal.id}`;
+    await addAnswerApi(api, meal.id, "Soup");
+    const path = `${ADMIN_QUESTIONS}/${meal.id}`;
     await app.submit(path, { listingIds: String(day.id) }, `${path}/listings`);
+    await check(
+      ADMIN_QUESTIONS,
+      2,
+      'title="All">2</td>',
+      'title="Day ticket">1</td>',
+      '<td class="col-quantity">2</td>',
+    );
     const tab = await check(
       `/admin/listing/${day.id}/questions`,
-      3,
+      2,
       "Any allergies?",
       "Pasta",
     );
@@ -73,9 +142,10 @@ describeWithEnv("assignment reads", { db: true, triggers: true }, () => {
       await app.submit(edit, { answerIds: String(answer) }, `${path}/answers`);
       const page = await check(
         edit,
-        5,
+        3,
         label,
         "Size? — Large",
+        "Add money change",
         `href="/admin/ledger/modifier/${id}"`,
       );
       expectChecked(page, field, target);
@@ -93,16 +163,16 @@ describeWithEnv("assignment reads", { db: true, triggers: true }, () => {
     const location = await addLocation(api, ["bin", "B2"], selected);
     await reselect(api, listing, [shared]);
     const check = checkAdminPage(app);
-    for (const path of [
-      `listing/${listing.id}`,
-      `stock/items/${item.id}`,
-      `stock/locations/${location.id}`,
-    ]) {
+    for (const [path, limit] of [
+      [`listing/${listing.id}`, 2],
+      [`stock/items/${item.id}`, 3],
+      [`stock/locations/${location.id}`, 3],
+    ] as const) {
       const note = `Handle with care: ${path}`;
       await app.submit(`/admin/${path}/note`, { note });
       const tab = await check(
         `/admin/${path}/attributes`,
-        3,
+        limit,
         "Priority",
         "High",
         note,

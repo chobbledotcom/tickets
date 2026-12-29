@@ -7,13 +7,13 @@ import { attendeesRemoval } from "#db/attendees/delete.ts";
 import { executeBatchWithResults, queryAll } from "#db/client.ts";
 import { totalRowsAffected } from "#db/on-tx.ts";
 import { orphanIdsBatch } from "#db/orphan-attendees.ts";
-import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#db/processed-scan-operations.ts";
 import { among, equal, notEqual } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
 import { userRemoval } from "#db/users.ts";
+import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#features/scanner/db.ts";
 import {
   refundAuthorityPrunableSql,
   refundAuthorityWorkSql,

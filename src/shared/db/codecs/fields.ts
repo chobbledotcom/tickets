@@ -6,6 +6,25 @@
 import * as v from "valibot";
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
+import type {
+  QuestionAnswerLevel,
+  QuestionDisplayType,
+} from "#db/question-types.ts";
+import type { RecurringIntervalChoice } from "#features/subscriptions/plan.ts";
+import { columnName } from "#shared/column-names.ts";
+import { storedListingFields } from "#shared/listing-fields.ts";
+import { ErrorCode, logError } from "#shared/logger.ts";
+import type {
+  ByColumn,
+  FieldKind,
+  FieldSpec,
+  FieldSpecs,
+} from "#shared/rest/field-specs.ts";
+import {
+  clampDurationDays,
+  type ListingFields,
+  type ListingType,
+} from "#types";
 import {
   asItself,
   blankAsItself,
@@ -16,26 +35,7 @@ import {
   tidied,
   typed,
   yesNo,
-} from "#db/codecs/kinds.ts";
-import type {
-  QuestionAnswerLevel,
-  QuestionDisplayType,
-} from "#db/question-types.ts";
-import { columnName } from "#shared/column-names.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
-import type {
-  ByColumn,
-  FieldKind,
-  FieldSpec,
-  FieldSpecs,
-} from "#shared/rest/field-specs.ts";
-import type { RecurringIntervalChoice } from "#shared/subscriptions/plan.ts";
-import {
-  clampDurationDays,
-  type ListingFields,
-  type ListingType,
-} from "#types";
+} from "./kinds.ts";
 
 /** Text sealed under the env key. */
 export const sealed: Codec<EnvKeyEncrypted, string> = {

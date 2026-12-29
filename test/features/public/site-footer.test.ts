@@ -4,17 +4,17 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
-import { insertBuiltSite } from "#db/built-sites.ts";
 import { getDb } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { handleRequest } from "#routes";
+import { insertBuiltSite } from "#features/built-sites/db.ts";
 import {
   databaseBusyResponse,
   migrationInProgressResponse,
   publicPageResponse,
   temporaryErrorResponse,
-} from "#routes/response.ts";
+} from "#features/response.ts";
+import { handleRequest } from "#routes";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { siteNotActivatedPage } from "#templates/public/errors.tsx";
 import {
@@ -243,11 +243,11 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     await enablePublicSite();
     const image = await makeImage("FooterForm");
     await settings.update.siteFooter(`Note.![FooterForm](img#${image.id})`);
-    // A balance post without a valid CSRF token renders the invalid-link page
-    // directly, and its footer resolves the same way a GET render does.
+    // A post without a valid one-way code re-renders the page, and its
+    // footer resolves the same way the page's own render does.
     const html = await expectHtmlResponse(
-      await handleRequest(mockFormRequest("/pay/bal1.bogus.bogus", {})),
-      200,
+      await handleRequest(mockFormRequest("/unsubscribe", { email: "abc" })),
+      403,
       `<img src="/image/${image.filename}" alt="FooterForm">`,
     );
     assert(!html.includes("img#"));
@@ -398,7 +398,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
       await handleRequest(
         mockRequest(`/renew/?t=${encodeURIComponent(token)}`),
       ),
-      200,
+      503,
       "Renewal Unavailable",
       `<img src="/image/${image.filename}" alt="FooterRenewal">`,
     );

@@ -1,7 +1,10 @@
-import { pageGuardFor, withAuth } from "#routes/auth.ts";
-import { htmlResponse, redirect } from "#routes/response.ts";
-import { formPolicyAt } from "#routes/route-gates.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { withAuth } from "#features/auth.ts";
+import {
+  htmlResponse,
+  notFoundResponse,
+  redirect,
+} from "#features/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
@@ -55,14 +58,15 @@ export const runRecalculatePost = async <T extends string>(config: {
   fields: readonly [T, ...T[]];
   /** Re-render the recalculate page with the "choose a field" error. */
   renderChoose: ResponseHandler;
-  reset: (selected: T[]) => Promise<unknown>;
+  reset: (selected: T[]) => Promise<number>;
   log: () => Promise<unknown>;
   successPath: string;
   successMessage: string;
 }): Promise<Response> => {
   const selected = selectedRecalculationFields(config.form, config.fields);
   if (selected.length === 0) return config.renderChoose();
-  await config.reset(selected);
+  const changed = await config.reset(selected);
+  if (changed === 0) return notFoundResponse();
   await config.log();
   return redirect(config.successPath, config.successMessage, true);
 };
@@ -77,7 +81,7 @@ type RecalculatePage<TEntity, TSnapshot, TSession> = (
 
 export const createRecalculatePageRenderer =
   <TEntity, TSnapshot, TSession>(
-    snapshot: (entity: TEntity) => Promise<TSnapshot>,
+    snapshot: (entity: TEntity) => Promise<TSnapshot | null>,
     page: RecalculatePage<TEntity, TSnapshot, TSession>,
   ) =>
   async (
@@ -85,11 +89,15 @@ export const createRecalculatePageRenderer =
     session: TSession,
     error?: string,
     success?: string,
-  ): Promise<Response> =>
-    htmlResponse(
-      page(entity, await snapshot(entity), session, error, success),
-      error ? 400 : 200,
-    );
+  ): Promise<Response> => {
+    const values = await snapshot(entity);
+    return values === null
+      ? notFoundResponse()
+      : htmlResponse(
+          page(entity, values, session, error, success),
+          error ? 400 : 200,
+        );
+  };
 
 /** The GET + POST handlers one aggregate-recalculation route record exposes. */
 type RecalculateHandlers<ID> = {
@@ -126,14 +134,14 @@ export const createRecalculateHandlers = <T, F extends string, ID>(config: {
   ) => Promise<Response>;
   fields: readonly [F, ...F[]];
   entityId: (entity: T) => number;
-  reset: (entityId: number, selected: F[]) => Promise<unknown>;
+  reset: (entityId: number, selected: F[]) => Promise<number>;
   log: (entity: T) => Promise<unknown>;
   successPath: (entity: T) => string;
   successMessage: string;
   chooseMessage: string;
 }): RecalculateHandlers<ID> => ({
   get: (request, id) =>
-    pageGuardFor(adminDestinationAt(config.pattern))(request, (session) =>
+    pageGuardRun(config.pattern, request, (session) =>
       config.withEntity(id)((entity) => {
         const flash = getFlash();
         return config.render(entity, session, flash.error, flash.success);

@@ -6,7 +6,7 @@
  */
 
 import type { GoogleWalletCredentials } from "#shared/google-wallet.ts";
-import { createWalletSettingsKit } from "#shared/wallets/wallet-settings-types.ts";
+import { createWalletSettingsKit } from "./wallet-settings-types.ts";
 
 export const googleWallet = createWalletSettingsKit<
   GoogleWalletCredentials,

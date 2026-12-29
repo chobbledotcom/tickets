@@ -1,9 +1,9 @@
 /** Fixture builders shared by the attendee-form sibling tests. */
 
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import type { ParsedAttendeeForm } from "#routes/admin/attendee-form-model.ts";
-import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
+import type { ParsedAttendeeForm } from "#features/attendees/form-model.ts";
+import type { AttendeeFormTemplateData } from "#features/attendees/form-types.ts";
+import type { AttendeeStatus } from "#features/statuses/db.ts";
 import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";
 
 export const parsed = (

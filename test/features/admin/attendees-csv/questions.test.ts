@@ -5,7 +5,7 @@ import type {
   LineTextAnswer,
   QuestionWithAnswers,
 } from "#db/question-types.ts";
-import { generateAttendeesCsv } from "#routes/admin/attendees-csv.ts";
+import { generateAttendeesCsv } from "#features/attendees/csv.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 import type { Attendee } from "#types";
 

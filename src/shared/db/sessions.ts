@@ -5,16 +5,20 @@
 import { pick } from "@std/collections/pick";
 import { hashSessionToken } from "#crypto/hashing.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
-import { execute, queryAll, queryOne } from "#db/client.ts";
+import { execute, queryAll, queryOne, type TxScope } from "#db/client.ts";
 import {
   type FillableRead,
   projectPageRows,
   readPart,
 } from "#db/fill-together.ts";
+import { executeChangedRow } from "#db/guarded-writes.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
-import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
+import {
+  createPrimaryCacheRefill,
+  runWithPrimaryReads,
+} from "#db/primary-reads.ts";
 import { notEqual } from "#db/select/expression.ts";
-import { tableNode } from "#db/select/query.ts";
+import { from, tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import type { UserAuthFields } from "#db/users.ts";
@@ -26,7 +30,7 @@ import {
   registerTableInvalidation,
 } from "#shared/cache-registry.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { Session } from "#types";
+import type { Session, User } from "#types";
 
 /**
  * Session cache with TTL (10 seconds)
@@ -74,28 +78,31 @@ const resetSessionCache = (cause: CacheInvalidation = "manual"): void => {
 
 registerTableInvalidation(["sessions"], resetSessionCache);
 
-/**
- * Create a new session with CSRF token, wrapped data key, and user ID
- * Token is hashed before storage for security
- */
+/** The password can change after verification. Check its encrypted hash
+ * in the insert so that a stale login cannot outlive the session purge. */
 export const createSession = async (
   token: string,
   csrfToken: string,
   expires: number,
   wrappedDataKey: WrappedKey | null,
-  userId: number,
-): Promise<void> => {
+  user: Pick<User, "id" | "passwordHash">,
+): Promise<boolean> => {
   const tokenHash = await hashSessionToken(token);
   const session = {
     csrfToken,
     expires,
     token: tokenHash,
-    userId,
+    userId: user.id,
     wrappedDataKey,
   };
-  await execute(insertInto(tables.sessions, session));
-  // Pre-cache the new session using token hash as key
-  cacheSession(tokenHash, session);
+  const current = from(tables.users)
+    .where({ id: user.id, passwordHash: user.passwordHash })
+    .exists();
+  const created = await executeChangedRow(
+    insertInto(tables.sessions, session, { when: current }),
+  );
+  if (created) cacheSession(tokenHash, session);
+  return created;
 };
 
 /** The sessions columns that the by-token and list reads select, from the
@@ -186,7 +193,8 @@ export const getSessionWithUser = async (
   const lookup = projectPageRows(statement, ([row]) =>
     joinedSessionOrNull(tokenHash, row),
   );
-  return primaryRefill.fetch(() => readPart(lookup, prime));
+  // Revocation on another server does not invalidate this server's cache.
+  return runWithPrimaryReads(() => readPart(lookup, prime));
 };
 
 /**
@@ -198,11 +206,8 @@ export const deleteSession = async (token: string): Promise<void> => {
   await execute(deleteFrom(tables.sessions).where({ token: tokenHash }));
 };
 
-/**
- * Delete all sessions (used when password is changed)
- */
-export const deleteAllSessions = async (): Promise<void> => {
-  await execute(deleteFrom(tables.sessions).everyRow());
+export const deleteAllSessions = async (tx: TxScope): Promise<void> => {
+  await tx.execute(deleteFrom(tables.sessions).everyRow());
 };
 
 /**

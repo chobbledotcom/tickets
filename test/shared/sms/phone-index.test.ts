@@ -1,15 +1,15 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import {
-  findAttendeeIdByPhoneIndex,
-  setAttendeePhoneIndexIfEmpty,
-} from "#db/attendee-phone-index.ts";
 import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import {
+  findAttendeeIdByPhoneIndex,
+  setAttendeePhoneIndexIfEmpty,
+} from "#features/sms/attendee-phone-index.ts";
+import {
   computePhoneIndex,
   normalizeForIndex,
-} from "#shared/sms/phone-index.ts";
+} from "#features/sms/phone-index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestAttendeeDirect,

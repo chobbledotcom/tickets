@@ -12,7 +12,11 @@
 import { associateBy } from "@std/collections/associate-by";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
-import { routeParamNames } from "#shared/route-pattern.ts";
+import type { SiteMode } from "#shared/read-only-mode.ts";
+import {
+  normalizeRoutePattern,
+  routeParamNames,
+} from "#shared/route-pattern.ts";
 import { firstDuplicateOrNull } from "#shared/seen-before.ts";
 import type { AdminLevel } from "#types";
 
@@ -21,7 +25,7 @@ export interface AdminSurfaceContext {
   readonly builder: boolean;
   readonly domains: boolean;
   readonly enabledFeatures: EnabledFeatures;
-  readonly isReadOnly: boolean;
+  readonly mode: SiteMode;
   readonly storage: boolean;
   readonly support: boolean;
 }
@@ -230,7 +234,7 @@ const assertUniqueDestinations = (
   // whichever was declared second.
   const duplicatePattern = firstDuplicateOrNull(
     allDestinations,
-    (destination) => destination.pattern,
+    (destination) => normalizeRoutePattern(destination.pattern),
   );
   if (duplicatePattern !== null) {
     throw new Error(

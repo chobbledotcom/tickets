@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
-import { ListingDeactivatedBanner } from "#templates/admin/listings/overview.tsx";
+import { ListingDeactivatedBanner } from "#features/listings/overview.tsx";
 import {
   registerListingTemplateHooks,
   renderListingDetail,

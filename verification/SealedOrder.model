@@ -1,0 +1,187 @@
+Model: SealedOrder
+
+Assume: One paid checkout costs 600 pence for one place.
+Assume: The sale is atomic but the receipt can follow it.
+Assume: Both clocks use Stripe callback observations and the supplied provider replies.
+Assume: Refund attempts use a subscription plan for a listing that no longer exists.
+Assume: A cancellation refusal means that Stripe refuses both cancellation and a check of the subscription status.
+Assume: A failed payment without a refund claim dates from the start of the cleanup clock.
+Assume: A holder can finish from the order it read before cleanup.
+Outside: The model does not prove database isolation or eventual delivery.
+Outside: The model does not check provider truth or Square callbacks.
+Outside: The model does not cover SumUp or the return page.
+
+Domain: One checkout
+  The cleanup clocks are Stripe and Square
+  The age must be a sample from the selected clock
+  The bundle, payment row and ledger use their declared states
+  Places ever granted and refund requests can each be zero or one
+  The failure cutoff is 90 days
+
+Invariant: Compatible records
+  For a final row require a live ticket
+  For a failed row exclude a live ticket
+  With a refund claim require an empty ledger
+  With a receipt exclude a reservation and a refund claim
+
+Initially: Before the first message
+  Start with the order and no row
+  Start on each clock at zero milliseconds
+  Start with an empty ledger, zero places and zero refund requests
+  Record whether all required observations exist and the receipt writers obey their limits
+
+Initially: Required deliveries
+  Cover the order, a receipt and a lost bundle
+  Cover no row, a reservation, a final row and a failed row
+  Cover an empty ledger, a live ticket and an ownerless payment
+  Require a current delivery for each compatible combination
+  Also require a stale delivery for a reservation in each compatible combination
+
+Initially: Required refund attempts
+  Cover attempts one to four
+  On attempt one require the order and no row
+  On later attempts require a lost bundle
+  On attempt four require a failed row and one prior request
+  Between those attempts require a refund claim
+  Before the last attempt require zero prior requests
+  Require cancellation refusal through attempt two
+  Match each attempt to a Stripe sample at its age and require removal for a lost bundle
+
+Initially: Required cleanup samples
+  For each clock require age zero and the retry deadline
+  Require a sample that shows bundle removal
+  Require the failure cutoff and removal one millisecond later
+
+Initially: Receipt writers
+  Settlement writes a receipt for exactly a final row and a failed row
+  Rejection writes only for declared rows other than a final row
+  Rejection must cover no row and a failed row
+
+Invariant: The checkout history
+  All checks must pass
+  With a live ticket require one place ever granted
+  For an empty ledger require zero places ever granted
+  After one refund request require an ownerless payment and zero places ever granted
+  For a lost bundle the age must be after every deadline on its clock
+
+Action: Advance time
+  Move to a sample after the current age on the same clock
+
+Action: Delete the attendee
+  Replace a live ticket with an ownerless payment
+  Keep a reservation as reserved and replace any other row with no row
+
+Action: Deliver a payment message
+  Choose any delivery for the current bundle, ledger and row
+  Add the observed change in places and the new refund requests to their totals
+  Take the bundle, ledger and row from the observed result
+  Keep all earlier checks and check the delivery
+
+Law: Every delivery
+  Require a correct ticket link, zero entries outside the sale and zero new refund requests
+  For a lost bundle check the missing order reply
+  Otherwise require no alarm
+  For the order check the whole order reply and for the rest check the receipt reply
+  A live hold means a reservation that is current
+  No change means the same bundle, ledger and row with the same ticket and zero extra places
+
+Law: Missing order reply
+  Require no change
+  If the ledger is not an empty ledger or the row is failed expect settled
+  Otherwise expect held for a live hold and unreadable for the rest
+  Require an alarm exactly for the answer unreadable
+
+Law: Whole order reply
+  For a live hold expect held and no change
+  Otherwise require a receipt
+  A new sale needs an empty ledger and a row that is not failed
+  For a new sale expect booked, a live ticket, a final row and one extra place
+  For a replay keep the ledger with the same ticket and zero extra places
+  On replay with a live ticket expect booked and a final row
+  On any other replay expect settled and a failed row
+
+Law: Receipt reply
+  Require no change
+  For a final row expect booked
+  For other receipt rows expect settled
+
+Action: Keep a receipt
+  Require the order and a receipt write for this row by either writer
+  With no row require an empty ledger
+  Replace the bundle with a receipt
+
+Action: Lose the booking row
+  Replace a final row with no row
+
+Action: Prune the bundle
+  Require a bundle other than a lost bundle
+  Require bundle removal at this age on this clock
+  Leave a lost bundle
+
+Action: Prune the failure
+  Require a failed row and failure removal at this age on this clock
+  Leave no row
+  Keep all earlier checks and require an age after the failure cutoff
+
+Action: Process a refund attempt
+  Require the Stripe clock
+  Choose any attempt for this age, bundle, refund request total and row
+  With zero prior requests require an empty ledger and otherwise require an ownerless payment
+  With zero payment entries set an empty ledger and otherwise set an ownerless payment
+  Take the bundle, refund request total and row from the observed result
+  Keep all earlier checks and check the refund
+
+Law: Every refund attempt
+  Require no alarm, the same bundle, zero places and one subscription plan
+  On cancellation refusal expect retry, a refund claim and one held claim
+  On refusal the totals for payment entries, refund entries and refund requests must each be zero
+  On refusal require a total refund of 0 pence in both the provider record and the ledger
+  Otherwise expect settled, a failed row and zero held claims
+  On completion or replay the totals for payment entries, refund entries and refund requests must each be one
+  On completion or replay require a total refund of 600 pence in both the provider record and the ledger
+  Require the original payment reference unless cancellation failed
+
+Action: Release the reservation
+  Replace a reservation with no row
+
+Action: Reserve the checkout
+  Reserve the order with no row as reserved
+
+Action: Complete a sale
+  Require a reservation and an empty ledger
+  Add one place and record a live ticket and a final row
+
+Action: Refuse a sale
+  Require a reservation and an empty ledger
+  Record a failed row
+
+Fault: a booking made from a receipt
+  Reject the step
+Fault: a lost-order alarm for a settled session
+  Reject the step
+Fault: a lost order that raises no alarm
+  Reject the step
+Fault: a refund of a lost order
+  Reject the step
+Fault: a refund of a settled session with no order
+  Reject the step
+Fault: an acknowledgement of a lost order with an alarm
+  Reject the step
+Fault: cleanup at the Stripe retry deadline
+  Reject the step
+Fault: cleanup at the failed payment cutoff
+  Reject the step
+Fault: an acknowledgement of an unfinished refund
+  Reject the step
+Fault: a rejected charge receipt beside a racing hold
+  Reject the step
+Fault: a rejected charge receipt over a booked ticket
+  Reject the initial state
+Fault: a payment in another group on receipt replay
+  Reject the step
+Fault: a duplicate ticket after row loss
+  Reject the step
+Fault: a refund of a live ticket after row loss
+  Reject the step
+Fault: a missing replay edge
+  Reject the initial state

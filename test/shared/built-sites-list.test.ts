@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   inBuiltSitesOrder,
   readBuiltSitesSort,
-} from "#shared/built-sites-list.ts";
+} from "#features/built-sites/list.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";
 
 const site = (

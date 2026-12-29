@@ -1,25 +1,48 @@
-/**
- * The subject reads of the email templates.
- *
- * The codec seals the subject and body under the owner key, the same key that
- * seals bulk_email_draft in settings. A read opens only the columns that it
- * picks, so a subject read never opens a body.
- */
-
-import { readOneRow, readRows } from "#db/read.ts";
-import { desc, named } from "#db/select/expression.ts";
+import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
+import { desc, equal, valued, when } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
+import { sql } from "#db/sql.ts";
+import { openForAdmin } from "#features/external-sources/sealing.ts";
 
-/** Every template subject, newest first (the compose page list). */
-export const getTemplateSubjects = () =>
-  readRows(
-    from(tables.email_templates)
-      .orderBy(() => [desc(named<number>("emailTemplate.id"))])
-      .pick("id", "subject"),
+/** Keep the text sealed until the compose page accepts the recipient.
+ * A direct column pick opens it as soon as the batch returns. */
+export const composeTemplatesPart = (selectedId: number | null) => {
+  const statement = from(tables.email_templates)
+    .orderBy((row) => [desc(row.id)])
+    .select((row) => ({
+      body:
+        selectedId === null
+          ? valued<null>(sql`NULL`)
+          : when<OwnerKeyEncrypted | null>(
+              [[equal(row.id, selectedId), row.body]],
+              null,
+            ),
+      id: row.id,
+      subject: valued<OwnerKeyEncrypted>(sql`${row.subject}`),
+    }));
+  return projectPageRows(
+    statement,
+    (rows) => async () =>
+      Promise.all(
+        rows.map(async ({ id, subject, body }) => ({
+          body: body === null ? null : await openForAdmin(body),
+          id,
+          subject: await openForAdmin(subject),
+        })),
+      ),
+  );
+};
+
+/** The subject of one template as a page part, or null when it is gone. */
+export const templateSubjectPart = (id: number) =>
+  projectPageRows(
+    from(tables.email_templates).where({ id }).pick("id", "subject"),
+    ([row]) => row ?? null,
   );
 
 /** The subject of one template, or null when it is gone. A delete of a
  *  template that another admin deleted first finds none. */
 export const getTemplateSubjectOrNull = (id: number) =>
-  readOneRow(from(tables.email_templates).where({ id }).pick("id", "subject"));
+  readPart(templateSubjectPart(id));

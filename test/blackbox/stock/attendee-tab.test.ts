@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
 import { requireValue } from "#shared/required-value.ts";
 import { expectApiError } from "#test/blackbox/api.ts";
 import {
@@ -45,6 +46,13 @@ import {
   linkPoolListing,
   POOLS_LIST,
 } from "#test/blackbox/stock/pools.ts";
+import {
+  needRows,
+  packingRows,
+  RESULTS,
+  results,
+  stockRoot,
+} from "#test/blackbox/stock/reservations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -54,20 +62,16 @@ import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
-import { pageRoot } from "#test-utils/test-browser/page.ts";
-import { pageText } from "#test-utils/test-browser/parsing.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 const attendeePath = (id: number) => `/admin/attendees/${id}`;
 
 const stockTab = async (app: App, id: number) => {
   const page = await app.get(`${attendeePath(id)}/stock`);
   expect(page.status).toBe(200);
-  const root = pageRoot(page);
-  expect(
-    root.querySelector('.entity-tabs [aria-current="page"]')?.textContent,
-  ).toBe("Stock");
+  const root = stockRoot(page);
   const text = pageText(root);
-  expect(text).toContain("Stock needed");
+  expect(text).toContain("Packing list");
   const bookings = [...root.querySelectorAll("section[data-booking-id]")];
   return { bookings, html: page.html, text };
 };
@@ -137,12 +141,15 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     using _readOnly = withEnv(READ_ONLY_ENV);
     expect((await manager.get(path)).html).toContain(`href="${path}/stock`);
     const { bookings } = await stockTab(manager, id);
-    expect(tableRows(bookingFor(bookings, "Tent"))).toEqual([
-      ["XLR Cables", "CBL-XLR", "3"],
+    const booking = bookingFor(bookings, "Tent");
+    expect(booking.querySelector(".packing-list form")).toBeNull();
+    expect(needRows(booking)).toEqual([
+      ["XLR Cables", "CBL-XLR", "3", "0", "3"],
     ]);
   });
 
-  it("counts shared parts once per need, without stock status, holds or optional extras", async () => {
+  it("counts shared parts once per need and keeps held stock separate from the need", async () => {
+    using _clock = new FakeTime("2027-01-01T12:00:00Z");
     const room = await stockRoom();
     const { app, api } = room;
     const show = await addListing(api, {
@@ -176,29 +183,38 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     const { bookings, html } = await stockTab(app, id);
     expect(bookings).toHaveLength(1);
     const booking = bookingFor(bookings, "Concert");
-    const details = pageText(booking);
-    expect(details).toContain("12 Jan 27, 09:30 · Booked: 2");
-    expect(Array.from(booking.querySelectorAll("th"), pageText)).toEqual([
+    expect(pageText(booking)).toContain("12 Jan 27, 09:30 · Booked: 2");
+    const list = pageRegion(booking, ".packing-list", "Packing list");
+    expect(Array.from(list.querySelectorAll("th"), pageText)).toEqual([
       "Stock item",
-      "SKU",
-      "Quantity needed",
+      "Location",
+      "Needed",
+      "Reserved",
+      "Out",
+      "Still needed",
+      "Free",
+      "Actions",
     ]);
     // Each place needs three bags and one loose cable. Each bag needs three cables.
-    expect(tableRows(booking).toSorted()).toEqual([
-      ["Amp", "AMP", "2"],
-      ["Bag", "BAG", "6"],
-      ["Cable ties", "TIE", "40"],
-      ["XLR Cables", "CBL-XLR", "20"],
+    expect(needRows(booking).toSorted()).toEqual([
+      ["Amp", "AMP", "2", "0", "2"],
+      ["Bag", "BAG", "6", "0", "6"],
+      ["Cable ties", "TIE", "40", "0", "40"],
+      ["XLR Cables", "CBL-XLR", "20", "0", "20"],
     ]);
-    expect(booking.querySelector("form")).toBeNull();
-    expect(booking.innerHTML).toContain(`href="${LIST}/${cables.id}`);
+    const held = packingRows(booking).find((row) => row.sku === cables.sku);
+    expect(held).toMatchObject({ actions: "", free: "0", status: "Reserved" });
+    expectIncludesAll(list.innerHTML, [
+      'title="Quantity needed"',
+      'title="Checked out"',
+    ]);
+    expect(list.innerHTML).toContain(`href="${LIST}/${cables.id}`);
     expectAbsentAll(html, [
       spare.name,
       "Private repair",
       hold.held_for,
       cables.scan_token,
     ]);
-    expect(details).not.toMatch(/available|ready|reserved|held|free/i);
     expect(await listedItems(api)).toEqual(before);
     expect(await api.get(`${PATH}/${cables.id}/holds`)).toEqual({
       body: { holds: [hold] },
@@ -206,7 +222,7 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     });
   });
 
-  it("shows even an empty pool without a choice of item or its accessories", async () => {
+  it("shows empty pools and does not count a choice or its parts as direct needs", async () => {
     const room = await stockRoom();
     const { api, app, listing } = room;
     const tents = await addPool(api, "Tents");
@@ -218,22 +234,18 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     const id = await addBooking(api, listing, { name: "Ellis" });
 
     const { bookings } = await stockTab(app, id);
-    const booking = bookingFor(bookings, "Tent");
-    expect(Array.from(booking.querySelectorAll("th"), pageText)).toEqual([
-      "Pool",
-      "Quantity needed",
-    ]);
-    expect(tableRows(booking)).toEqual([
-      [lights.name, "4"],
-      [tents.name, "3"],
+    const section = bookingFor(bookings, "Tent");
+    expect(needRows(section)).toEqual([
+      [lights.name, "4", "0", "4"],
+      [tents.name, "3", "0", "3"],
     ]);
     const href = `${POOLS_LIST}/${lights.id}`;
-    expect(booking.querySelector(`a[href="${href}"]`)?.textContent).toBe(
-      lights.name,
-    );
-    expect(pageText(booking)).not.toMatch(
-      /No stock needed|available|ready|reserved|held|free/i,
-    );
+    const pool = pageRegion(section, `.packing-pool a[href="${href}"]`, "Pool");
+    expect(pageText(pool)).toBe(lights.name);
+    expect(packingRows(section)).toMatchObject([
+      { gap: "3", needed: "0", sku: tent.sku },
+    ]);
+    expect(pageText(section)).not.toContain("No stock needed.");
   });
 
   it("keeps the dates and quantities of two bookings for the same listing separate", async () => {
@@ -249,15 +261,18 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     expect(bookings).toHaveLength(2);
     const first = bookingFor(bookings, "2 Jan 27 – 3 Jan 27");
     const next = bookingFor(bookings, "4 Jan 27");
+    for (const booking of bookings) {
+      expect(booking.querySelector(RESULTS)).toBeNull();
+    }
     expectIncludesAll(pageText(first), ["Stage", "Booked: 2"]);
     expectIncludesAll(pageText(next), ["Stage", "Booked: 3"]);
-    expect(tableRows(first)).toEqual([
-      ["XLR Cables", "CBL-XLR", "6"],
-      [pool.name, "10"],
+    expect(needRows(first)).toEqual([
+      ["XLR Cables", "CBL-XLR", "6", "0", "6"],
+      [pool.name, "10", "0", "10"],
     ]);
-    expect(tableRows(next)).toEqual([
-      ["XLR Cables", "CBL-XLR", "9"],
-      [pool.name, "15"],
+    expect(needRows(next)).toEqual([
+      ["XLR Cables", "CBL-XLR", "9", "0", "9"],
+      [pool.name, "15", "0", "15"],
     ]);
   });
 
@@ -294,8 +309,13 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     );
     expect(pageText(broken)).not.toContain("No stock needed.");
     expect(tableRows(broken)).toEqual([]);
+    const check = pageRegion(broken, "a.btn", "Check availability");
+    const href = requireValue(check.getAttribute("href"), "Availability");
+    const panel = await results(app, href);
+    expect(pageText(panel)).not.toContain("All stock reserved.");
+    expect(tableRows(panel)).toEqual([]);
     const other = bookingFor(bookings, "Lights");
-    expect(tableRows(other)).toEqual([["Pins", "PIN", "2"]]);
+    expect(needRows(other)).toEqual([["Pins", "PIN", "2", "0", "2"]]);
     expect(pageText(other)).not.toContain("Check the kit links");
 
     const log = await activityLogEntries(app);
@@ -360,9 +380,9 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     const [buyer] = await attendeeIds(api, listing);
     const id = requireValue(buyer, "Missing paid booking");
     const { bookings } = await stockTab(owner, id);
-    expect(tableRows(bookingFor(bookings, "Quiz Night"))).toEqual([
-      ["XLR Cables", "CBL-XLR", "4"],
-      [pool.name, "2"],
+    expect(needRows(bookingFor(bookings, "Quiz Night"))).toEqual([
+      ["XLR Cables", "CBL-XLR", "4", "0", "4"],
+      [pool.name, "2", "0", "2"],
     ]);
 
     const refund = await owner.submit(`${attendeePath(id)}/refund`, {

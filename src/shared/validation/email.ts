@@ -1,6 +1,6 @@
 // effects: pure
 import * as v from "valibot";
-import { parseOrNull } from "#shared/validation/parse.ts";
+import { parseOrNull } from "./parse.ts";
 
 /**
  * Email validation: the single source of truth for valid email addresses

@@ -1,5 +1,5 @@
 import type * as v from "valibot";
-import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
+import { servicingStateRevision } from "#features/servicing/rules.ts";
 import {
   ADMIN_API_RESOURCES,
   adminApiIdParam,
@@ -25,13 +25,17 @@ const serviceDocs = <
   return {
     create: {
       bodySchema: entry.createBodySchema,
-      method: "POST",
+      method: "POST" as const,
       responseSchema: entry.singleSchema,
       subpath: "",
     },
     doc: customRouteDoc(entry.path),
-    get: { ...single, method: "GET" },
-    update: { ...single, bodySchema: entry.updateBodySchema, method: "PUT" },
+    get: { ...single, method: "GET" as const },
+    update: {
+      ...single,
+      bodySchema: entry.updateBodySchema,
+      method: "PUT" as const,
+    },
   };
 };
 

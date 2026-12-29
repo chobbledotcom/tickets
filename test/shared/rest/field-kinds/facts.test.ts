@@ -118,7 +118,12 @@ describe("FIELD_KINDS", () => {
       }),
       optionalDatetime: plain(
         { form: "or_null", of: TIME },
-        { formRead: "optionalLocalTime", nullValue: "", refusal: UTC },
+        {
+          formRead: "optionalLocalTime",
+          newRow: [null, null, null],
+          nullValue: null,
+          refusal: UTC,
+        },
       ),
       optionalUrl: plain(
         { form: "or_null", of: TEXT },
@@ -164,9 +169,14 @@ describe("FIELD_KINDS", () => {
           create: [false, true],
           formRead: "switch",
           newRow: [false, true, false],
+          refusal: "box_name must be a boolean",
         },
       ),
-      text: plain(TEXT, { create: ["", ""], nullValue: "" }),
+      text: plain(TEXT, {
+        create: ["", ""],
+        nullValue: "",
+        refusal: "box_name must be a string",
+      }),
       weekdays: plain(
         {
           form: "list_of",

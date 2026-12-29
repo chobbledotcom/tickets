@@ -7,7 +7,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { listingAttributeOptions } from "#db/attributes.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroups } from "#db/groups.ts";
@@ -17,14 +16,16 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import { records, rowValuesOf } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { t } from "#i18n";
-import { bodyToUpdateInput } from "#routes/admin/api-listing-body.ts";
+import { listingAttributeOptions } from "#features/attributes/db.ts";
+import { bodyToUpdateInput } from "#features/listings/api-body.ts";
 import {
   type PreparedListingJoins,
   persistListingJoins,
   prepareChildEdges,
   prepareListingJoins,
-} from "#routes/admin/api-listing-joins.ts";
+} from "#features/listings/api-joins.ts";
+import { t } from "#i18n";
+import { refusalText } from "#shared/param-faults.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { errorResult, okResult } from "#shared/result.ts";
 import { assertJson } from "#test-utils/assertions.ts";
@@ -135,7 +136,7 @@ const unrelatedUpdateInput = async (
     resolved,
     { adminLevel: "owner" },
   );
-  if (!result.ok) throw new Error(result.error);
+  if (!result.ok) throw new Error(refusalText(result.error));
   return { input: result.value, resolved };
 };
 
@@ -233,7 +234,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
       resolved,
       { adminLevel: "owner" },
     );
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) throw new Error(refusalText(result.error));
 
     // Another operator's save adds the package after this update read its
     // membership.
@@ -283,7 +284,7 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
       resolved,
       { adminLevel: "owner" },
     );
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) throw new Error(refusalText(result.error));
 
     await setListingGroups(listing.id, [hiddenPackage.id]);
 

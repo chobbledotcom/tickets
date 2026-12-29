@@ -1,10 +1,10 @@
 import { generateSecureToken } from "#crypto/utils.ts";
-import { createApiKey } from "#db/api-keys.ts";
 import { tables } from "#db/select/tables.ts";
 import { getSession } from "#db/sessions.ts";
 import { insertInto } from "#db/write.ts";
+import { createApiKey } from "#features/api-keys/db.ts";
+import type { AuthSession } from "#features/auth.ts";
 import { handleRequest } from "#routes";
-import type { AuthSession } from "#routes/auth.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { requireValue } from "#shared/required-value.ts";

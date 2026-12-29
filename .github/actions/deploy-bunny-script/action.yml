@@ -21,7 +21,7 @@ runs:
   using: composite
   steps:
     - name: Resolve the site hosts
-      shell: devenv --profile ci shell bash -- -e {0}
+      shell: bash
       env:
         SITE_URL: ${{ inputs.site_url }}
       run: |
@@ -32,7 +32,7 @@ runs:
         echo "SITE_HOST=$site_host" >> "$GITHUB_ENV"
 
     - name: Put the site into update mode
-      shell: devenv --profile ci shell bash -- -e {0}
+      shell: bash
       env:
         BUNNY_ACCESS_KEY: ${{ inputs.api_key }}
         SCRIPT_ID: ${{ inputs.script_id }}
@@ -47,7 +47,7 @@ runs:
           scripts/update-mode.ts begin "$SCRIPT_ID" "$SITE_URL"
 
     - name: Deploy script to Bunny Edge Scripting
-      shell: devenv --profile ci shell bash -- -e {0}
+      shell: bash
       env:
         BUNNY_SCRIPT_ID: ${{ inputs.script_id }}
         BUNNY_SCRIPT_FILE: ${{ inputs.file }}
@@ -64,7 +64,7 @@ runs:
           scripts/deploy-built-edge.ts "$BUNNY_SCRIPT_ID" "$file"
 
     - name: Wake the new build and lift update mode
-      shell: devenv --profile ci shell bash -- -e {0}
+      shell: bash
       env:
         BUNNY_ACCESS_KEY: ${{ inputs.api_key }}
         SCRIPT_ID: ${{ inputs.script_id }}

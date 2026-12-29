@@ -6,13 +6,13 @@
 
 import { assertEquals } from "@std/assert";
 import * as v from "valibot";
+import type { CreateImageBodySchema } from "#features/images/api-schema.ts";
 import {
   PREVIEW_ATTENDEES,
   PREVIEW_GROUP,
   PREVIEW_LISTING,
 } from "#scripts/preview/fixtures.ts";
 import { adminApiWrite } from "#shared/admin-api-client.ts";
-import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
@@ -123,10 +123,10 @@ export const addImage = async (
 /** The fields of a new booking: who books, how many places, and the money
  * that the booking already carries. */
 export interface BookingFields {
-  adjustments?: unknown[];
+  adjustments?: { amount: number; description: string; taxable?: boolean }[];
   email?: string;
   name: string;
-  payments?: unknown[];
+  payments?: { amount: number }[];
   quantity?: number;
 }
 

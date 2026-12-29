@@ -4,11 +4,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import { copiedBookingColumns } from "#features/attendees/merge-booking-copy.ts";
+import { droppedSubscriptionErrors } from "#features/attendees/merge-subscription-rows.ts";
+import type { AttendeeMergeDiffBookingItem } from "#features/attendees/merge-types.ts";
+import type { SubscriptionStatus } from "#features/subscriptions/plan.ts";
 import { camelCaseKeys } from "#shared/column-names.ts";
-import type { AttendeeMergeDiffBookingItem } from "#shared/merge/attendee-merge-types.ts";
-import { copiedBookingColumns } from "#shared/merge/booking-copy.ts";
-import { droppedSubscriptionErrors } from "#shared/merge/subscription-rows.ts";
-import type { SubscriptionStatus } from "#shared/subscriptions/plan.ts";
 import { bookingRow } from "#test-utils/factories.ts";
 
 const LIVE_ERROR =

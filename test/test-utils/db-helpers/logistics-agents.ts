@@ -1,4 +1,4 @@
-import { logisticsAgents } from "#db/logistics-agents.ts";
+import { logisticsAgents } from "#features/logistics/agents-db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 export const createLogisticsAgent = async (name: string): Promise<number> => {

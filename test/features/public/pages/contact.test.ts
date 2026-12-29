@@ -1,9 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { handlePublicContactSubmit } from "#routes/public/pages.ts";
+import { handlePublicContactSubmit } from "#features/public/pages.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
@@ -57,6 +56,56 @@ describeWithEnv(
   "public contact submission",
   { db: true, env: BOTPOISON_ENV },
   () => {
+    for (const extra of [0, 1]) {
+      it(`contact email ${extra === 0 ? "at" : "above"} the single-line limit`, async () => {
+        await activateContactForm();
+        await withContactProvider(true, 200, async () => {
+          const response = await submitContact({
+            _botpoison: "solved",
+            email: `${"a".repeat(64)}@${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(59 + extra)}.com`,
+            message: "Hello!",
+          });
+          expectRedirectWithFlash(
+            "/contact",
+            extra === 0
+              ? "Message sent"
+              : expect.stringContaining(
+                  `${MAX_INPUT_LENGTH} characters or fewer`,
+                ),
+            extra === 0,
+          )(response);
+        });
+      });
+    }
+
+    it("rejects an invalid email at the contact page", async () => {
+      await activateContactForm();
+      const response = await submitContact({
+        email: "invalid",
+        message: "Hello!",
+      });
+
+      expectRedirectWithFlash(
+        "/contact",
+        "Please enter a valid email address.",
+        false,
+      )(response);
+    });
+
+    it("rejects an empty message at the contact page", async () => {
+      await activateContactForm();
+      const response = await submitContact({
+        email: "visitor@example.com",
+        message: "",
+      });
+
+      expectRedirectWithFlash(
+        "/contact",
+        "Please enter a message.",
+        false,
+      )(response);
+    });
+
     it("returns a failed puzzle to the contact page", async () => {
       await activateContactForm();
       await withContactProvider(false, 200, async () => {
@@ -76,6 +125,23 @@ describeWithEnv(
 
     it("returns a delivery failure to the contact page", async () => {
       await activateContactForm();
+      await withContactProvider(true, 422, async () => {
+        const response = await submitContact({
+          _botpoison: "solved",
+          email: "visitor@example.com",
+          message: "Hello!",
+        });
+
+        expectRedirectWithFlash(
+          "/contact",
+          expect.stringContaining("Please try again later."),
+          false,
+        )(response);
+      });
+    });
+
+    it("warns against sending again if the email provider might have accepted it", async () => {
+      await activateContactForm();
       await withContactProvider(true, 500, async () => {
         const response = await submitContact({
           _botpoison: "solved",
@@ -85,7 +151,7 @@ describeWithEnv(
 
         expectRedirectWithFlash(
           "/contact",
-          MESSAGE_SEND_FAILED,
+          expect.stringContaining("Do not send it again."),
           false,
         )(response);
       });
@@ -102,6 +168,20 @@ describeWithEnv(
 
         expectRedirectWithFlash("/contact", "Message sent", true)(response);
       });
+    });
+
+    it("returns an invalid token to the contact page", async () => {
+      await activateContactForm();
+      const response = await submitContact(
+        { email: "visitor@example.com", message: "Hello!" },
+        "invalid",
+      );
+
+      expectRedirectWithFlash(
+        "/contact",
+        expect.stringContaining("Invalid"),
+        false,
+      )(response);
     });
 
     it("returns not found when the contact page is empty", async () => {

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { bookingResultResponse } from "#routes/api/helpers.ts";
+import { bookingResultResponse } from "#features/api/helpers.ts";
 import { expectCorsHeaders } from "#test-utils/api/helpers.ts";
 import { makeTestAttendee } from "#test-utils/factories.ts";
 

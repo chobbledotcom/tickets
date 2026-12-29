@@ -7,6 +7,7 @@
  * Never gate a security decision on this cache. Go to the database.
  */
 
+import { knownPart, type PagePart, readPart } from "#db/fill-together.ts";
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { publicPageCache, publicPageValue } from "#db/public-page-reads.ts";
 import { lazyRef, ttlCache, unique } from "#fp";
@@ -18,11 +19,14 @@ import { requestCache } from "#shared/request-cache.ts";
 
 /** Reads over a keyed entity cache. */
 export type KeyedCache<T> = CacheReadPolicy & {
+  allPart: () => PagePart<T[]>;
   getAll: () => Promise<T[]>;
   getById: (id: number) => Promise<T | null>;
   getByIds: (ids: number[]) => Promise<(T | null)[]>;
   getByKey: (key: string) => Promise<T | null>;
   getByKeys: (keys: string[]) => Promise<(T | null)[]>;
+  /** A cached row by secondary key, without starting a lookup. */
+  peekByKey: (key: string) => T | undefined;
   size: () => number;
 };
 
@@ -32,8 +36,8 @@ export type KeyedCacheConfig<T> = {
   idOf: (row: T) => number;
   /** Secondary string key of a row (slug_index / username_index). */
   keyOf: (row: T) => string;
-  /** Load every row, in display order. */
-  fetchAll: () => Promise<T[]>;
+  /** Build a page part that loads every row, in display order. */
+  allPart: () => PagePart<T[]>;
   /**
    * Load rows by id. Provide it for large tables so id reads fetch and decrypt
    * only those rows. Omit it for small tables, where `getByIds` scans the
@@ -57,7 +61,7 @@ const keyedRows = <T>(
   now: () => number,
   primaryRefill: ReturnType<typeof createPrimaryCacheRefill>,
 ): Omit<KeyedCache<T>, "getById" | "getByKey" | "needsPrimary"> => {
-  const { idOf, keyOf, fetchAll, fetchByIds, fetchByKeys } = config;
+  const { idOf, keyOf, fetchByIds, fetchByKeys } = config;
   const page = publicPageCache();
   const ttlMs = page ? Number.POSITIVE_INFINITY : config.ttlMs;
   const byId = ttlCache<number, T>(ttlMs, now);
@@ -82,22 +86,44 @@ const keyedRows = <T>(
     return row;
   };
 
-  const loadFull = async (): Promise<T[]> => {
-    const gen = generation.current();
-    const ordered = await primaryRefill.fetch(fetchAll);
-    if (gen === generation.current()) {
-      for (const row of ordered) remember(gen, row);
-      setFull({ loadedAt: now(), ordered });
-    }
-    return ordered;
+  const rememberAll = (gen: number, ordered: T[]) => {
+    for (const row of ordered) remember(gen, row);
+    setFull({ loadedAt: now(), ordered });
   };
 
-  const pageRows = page ? requestCache(loadFull) : null;
-  const getAll = (): Promise<T[]> => {
+  const rawAllPart = (gen: number): PagePart<T[]> => {
+    const raw = config.allPart();
+    return {
+      ...raw,
+      reads: raw.reads.map((read) => ({
+        ...read,
+        needsPrimary: primaryRefill.needsPrimary,
+      })),
+      rows: async () => {
+        const ordered = await raw.rows();
+        if (gen === generation.current()) rememberAll(gen, ordered);
+        return ordered;
+      },
+    };
+  };
+
+  const freshFull = (): T[] | null => {
     const full = getFull();
-    if (full && now() - full.loadedAt < ttlMs) {
-      return Promise.resolve(full.ordered);
-    }
+    return full && now() - full.loadedAt < ttlMs ? full.ordered : null;
+  };
+
+  const allPart = (): PagePart<T[]> => {
+    const cached = freshFull();
+    return cached ? knownPart(cached) : rawAllPart(generation.current());
+  };
+
+  const loadFull = (): Promise<T[]> =>
+    readPart(rawAllPart(generation.current()));
+
+  const pageRows = page ? requestCache(loadFull) : null;
+  const getAll = () => {
+    const cached = freshFull();
+    if (cached) return Promise.resolve(cached);
     return pageRows ? pageRows.getAll() : loadFull();
   };
 
@@ -134,6 +160,7 @@ const keyedRows = <T>(
     resolveMany(keys, byKey, fetchByKeys, keyOf);
 
   return {
+    allPart,
     getAll,
     getByIds,
     getByKeys,
@@ -144,6 +171,7 @@ const keyedRows = <T>(
       byKey.invalidate();
       setFull(null);
     },
+    peekByKey: (key: string) => byKey.get(key),
     size: () => byId.size(),
   };
 };
@@ -162,6 +190,7 @@ export const createKeyedCache = <T>(
   const getByIds = (ids: number[]) => rows.current().getByIds(ids);
   const getByKeys = (keys: string[]) => rows.current().getByKeys(keys);
   return {
+    allPart: () => rows.current().allPart(),
     getAll: () => rows.current().getAll(),
     getById: lookupOne(getByIds),
     getByIds,
@@ -172,6 +201,7 @@ export const createKeyedCache = <T>(
       rows.clearAll((entry) => entry.invalidate(cause));
     },
     needsPrimary: primaryRefill.needsPrimary,
+    peekByKey: (key: string) => rows.current().peekByKey(key),
     size: () => rows.current().size(),
   };
 };

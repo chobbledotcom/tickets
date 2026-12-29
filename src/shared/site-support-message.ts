@@ -7,7 +7,10 @@
  */
 
 import * as v from "valibot";
-import type { BuiltSite, HostingProvider } from "#db/built-sites/types.ts";
+import type {
+  BuiltSite,
+  HostingProvider,
+} from "#features/built-sites/types.ts";
 import { bunnyGetJson, bunnySend } from "#shared/bunny-api.ts";
 import { denoDeployApi } from "#shared/deno-deploy-api.ts";
 import type { DenoEnvVar } from "#shared/deno-deploy-schema.ts";
@@ -18,7 +21,7 @@ import { tryStep } from "#shared/try-step.ts";
 /** The env name a site's own support message lives under. Every writer uses a
  * provider API (Support-message tab or fresh build seed), so values keep real
  * line breaks and reads never unescape them. Hand-set SUPPORT_PAGE_TEXT is a
- * separate channel read by #shared/support.ts with legacy unescaping. */
+ * separate channel read by #features/support/messages.ts with legacy unescaping. */
 export const SUPPORT_MESSAGE_KEY = "SUPPORT_PAGE_MARKDOWN";
 
 /** Bunny caps an environment variable's value at 2 KB, and Deno Deploy allows

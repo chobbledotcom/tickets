@@ -1,7 +1,7 @@
 import type {
   AttendeeFormLine,
   ParsedAttendeeForm,
-} from "#routes/admin/attendee-form-model.ts";
+} from "#features/attendees/form-model.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";
 

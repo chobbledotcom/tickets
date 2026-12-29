@@ -10,17 +10,17 @@
  * (`world→*`) stay honest — see {@link WRITEOFF}.
  */
 
-import { WRITEOFF } from "#accounting/accounts.ts";
-import { KIND } from "#accounting/kinds.ts";
-import { eventGroup, legReference, type RefPart } from "#accounting/refs.ts";
-import { insertIfNewStatements } from "#accounting/rows.ts";
-import { signedLegParts } from "#accounting/signed-leg.ts";
-import { postTransfersTx } from "#accounting/store.ts";
 import type { TxScope } from "#db/client.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { compact } from "#fp";
 import type { AccountRef, TransferInput } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
+import { WRITEOFF } from "./accounts.ts";
+import { KIND } from "./kinds.ts";
+import { eventGroup, legReference, type RefPart } from "./refs.ts";
+import { insertIfNewStatements } from "./rows.ts";
+import { signedLegParts } from "./signed-leg.ts";
+import { postTransfersTx } from "./store.ts";
 
 /**
  * Each save is its own business event, so both the `delta` and a fresh

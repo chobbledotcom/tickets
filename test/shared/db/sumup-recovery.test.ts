@@ -8,11 +8,12 @@ import {
   type DueSumupCheckout,
   delaySumupRecoveryCheck,
   getDueSumupCheckouts,
-  listUnansweredSumupMoney,
+  unansweredSumupMoneyPart,
 } from "#db/sumup-recovery.ts";
 import { SUMUP_RECOVERY_BATCH } from "#shared/limits.ts";
 import { nowIso } from "#shared/now.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { plantSumupRecoveryRow, sumupRecoveryRow } from "#test-utils/sumup.ts";
 
 const PAST = "2000-01-01T00:00:00.000Z";
@@ -193,6 +194,9 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
 });
 
 describeWithEnv("db > unanswered sumup money", { db: true }, () => {
+  const listUnansweredSumupMoney = () =>
+    readTestPart(unansweredSumupMoneyPart());
+
   it("answers all-clear on a clean database", async () => {
     expect(await listUnansweredSumupMoney()).toEqual({ rows: [], total: 0 });
   });

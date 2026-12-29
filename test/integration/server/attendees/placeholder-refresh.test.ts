@@ -7,7 +7,7 @@ import { deleteAttendee } from "#db/attendees/delete.ts";
 import { queryOne } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { reserveSession } from "#db/processed-payments.ts";
-import { listProviderRefundCases } from "#db/provider-refund-cases.ts";
+import { providerRefundCasesPart } from "#db/provider-refund-cases.ts";
 import { sql } from "#db/sql.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -25,6 +25,7 @@ import {
   finalizeReservedPayment,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withRefreshPaymentProbe } from "#test-utils/refund-routes.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import type { Attendee } from "#types";
@@ -126,7 +127,9 @@ describeWithEnv(
             sql`SELECT COUNT(*) AS count FROM payment_charges`,
           ),
         ).toEqual({ count: 0 });
-        expect((await listProviderRefundCases()).cases).toEqual([]);
+        expect((await readTestPart(providerRefundCasesPart())).cases).toEqual(
+          [],
+        );
         expect(await protectedStateOf(sessionId)).toBe("");
         expect(await deleteAttendee(attendee.id)).toBe(true);
       });

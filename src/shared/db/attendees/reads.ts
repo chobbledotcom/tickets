@@ -3,6 +3,7 @@
  * Reads of the attendees table that more than one module needs.
  */
 
+import { idAmong, type SelectedIds } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 
@@ -14,6 +15,9 @@ export const attendeeIdOfToken = (tokenIndex: string) =>
     .where({ ticketTokenIndex: tokenIndex })
     .pick("id");
 
-/** The id and the sealed contact details of each of these attendees. */
-export const sealedContactsOf = (attendeeIds: readonly number[]) =>
-  from(tables.attendees).where({ id: attendeeIds }).pick("id", "piiBlob");
+/** One row per person, even when several bookings name the same attendee. */
+export const attendeesWithIds = (ids: SelectedIds) =>
+  from(tables.attendees).where((attendee) => idAmong(attendee.id, ids));
+
+export const sealedContactsOf = (ids: SelectedIds) =>
+  attendeesWithIds(ids).pick("id", "piiBlob");

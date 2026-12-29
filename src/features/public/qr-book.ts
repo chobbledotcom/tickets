@@ -8,21 +8,32 @@
  */
 
 import { buildTicketListing, quantityBelowMin } from "#booking/model.ts";
+import { attendeesApi } from "#db/attendees/api.ts";
 import { getGroupRemainingForListing } from "#db/attendees/capacity/groups.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
-import { anyNonStandaloneChild, listingChildren } from "#db/listing-parents.ts";
+import { knownPart, readPage } from "#db/fill-together.ts";
+import {
+  listingChildren,
+  listingLinkParts,
+  nonStandaloneChildIdsPart,
+} from "#db/listing-parents.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
-import { isRegistrationClosed } from "#routes/format.ts";
-import { publicPageResponse } from "#routes/response.ts";
-import { getSearchParam } from "#routes/url.ts";
-import { capacityDateFor } from "#shared/capacity-rules.ts";
+import { isRegistrationClosed } from "#features/format.ts";
+import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
+import { publicPageResponse } from "#features/response.ts";
+import { subscriptionOrderError } from "#features/subscriptions/checkout-rules.ts";
+import { getSearchParam } from "#features/url.ts";
+import { t } from "#i18n";
+import { capacityDateFor, countsPerDate } from "#shared/capacity-rules.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { saleProviderOrNull } from "#shared/config.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
-import { type CheckoutIntent, checkoutItem } from "#shared/payments.ts";
+import {
+  type CheckoutIntent,
+  checkoutItem,
+  paymentsApi,
+} from "#shared/payments.ts";
 import { listingSupportsDirectCheckout } from "#shared/qr.ts";
 import { type QrBookPayload, verifyQrBookToken } from "#shared/qr-token.ts";
-import { subscriptionOrderError } from "#shared/subscriptions/checkout-rules.ts";
 import {
   qrBookCheckoutErrorPage,
   qrBookErrorPage,
@@ -32,7 +43,7 @@ import type {
   TicketPrefill,
 } from "#templates/public/reservations/types.ts";
 import type { ListingWithCount } from "#types";
-import { getTicketContext, runCheckoutFlow } from "./ticket-payment.ts";
+import { runCheckoutFlow } from "./ticket-payment.ts";
 import { handleTicket } from "./ticket-submit.ts";
 
 const errorResponse = (slug: string, status: number): Promise<Response> =>
@@ -48,7 +59,12 @@ const buildListingPrefills = (
   listingId: number,
   payload: QrBookPayload,
 ): Map<number, TicketPrefill> =>
-  new Map([[listingId, { customPriceMinor: payload.v, quantity: payload.q }]]);
+  new Map([
+    [
+      listingId,
+      { customPriceMinor: payload.v, exactQuantity: true, quantity: payload.q },
+    ],
+  ]);
 
 /** Build the booking prefill context for the ticket page */
 const buildPrefill = (
@@ -70,6 +86,12 @@ const canSkipToCheckout = async (
   payload: QrBookPayload,
 ): Promise<boolean> => {
   if (!payload.n || payload.v < 0) return false;
+  // A site with no configured payment provider falls through to the booking
+  // form so the buyer can reserve an owed booking.
+  if (paymentsApi.getConfiguredProvider() === null) return false;
+  // A zero-amount non-subscription scan falls through to the booking form for
+  // a free booking. Subscription listings keep their refusal in skipToCheckout.
+  if (payload.v === 0 && listing.recurringPrice === 0) return false;
   // A token minted before an owner raised the minimum carries a quantity the
   // listing no longer sells. Never skip to a fixed-price checkout with it —
   // the booking form re-derives the valid choices and lets the buyer pick.
@@ -86,14 +108,12 @@ const canSkipToCheckout = async (
 /** Validate a daily-listing booking date against available dates (minus holidays).
  * Customisable listings use single-day availability because the span is picked
  * on the booking form. An individually-bookable start is not over-restricted. */
-const isDailyDateBookable = async (
+const isDailyDateBookable = (
   listing: ListingWithCount,
   date: string,
-): Promise<boolean> => {
-  if (!date) return false;
-  const holidays = await getActiveHolidays();
-  return getBookableStartDates(listing, holidays).includes(date);
-};
+  holidays: Holiday[],
+): boolean =>
+  date !== "" && getBookableStartDates(listing, holidays).includes(date);
 
 /** Construct a CheckoutIntent for a single-listing direct-to-Stripe booking */
 const buildCheckoutIntent = (
@@ -112,7 +132,7 @@ const buildCheckoutIntent = (
 /** Redirect directly to Stripe checkout using the signed values. Pass the
  * payment flow's error straight to the page so the visitor sees why it failed.
  * This covers both a provider 400 refusal and a failed session 500. */
-const skipToCheckout = (
+const skipToCheckout = async (
   request: Request,
   listing: ListingWithCount,
   payload: QrBookPayload,
@@ -123,6 +143,20 @@ const skipToCheckout = (
       () => qrBookCheckoutErrorPage(listing.slug, msg),
       status,
     );
+  if (isRegistrationClosed(listing)) {
+    return onError(t("public.ticket.registration_closed"), 400);
+  }
+  const hasSpots = await attendeesApi.checkBatchAvailability(
+    [
+      {
+        durationDays: listing.durationDays,
+        listingId: listing.id,
+        quantity: payload.q,
+      },
+    ],
+    intent.date,
+  );
+  if (!hasSpots) return onError(t("public.sold_out"), 400);
   const refusal = subscriptionOrderError(
     saleProviderOrNull(),
     intent,
@@ -143,6 +177,21 @@ const skipToCheckout = (
 const parentHasChildren = async (listing: ListingWithCount): Promise<boolean> =>
   (await listingChildren.getIds(listing.id)).length > 0;
 
+const loadQrBookingLinks = async (listing: ListingWithCount) => {
+  const ids = [listing.id];
+  const groupKeys = countsPerDate(listing.listingType) ? [] : ids;
+  const holidays =
+    listing.listingType === "daily"
+      ? activeHolidaysPart()
+      : knownPart<Holiday[]>([]);
+  const { blocked, holidays: activeHolidays } = await readPage({
+    blocked: nonStandaloneChildIdsPart(ids),
+    holidays,
+    ...listingLinkParts(ids, groupKeys),
+  });
+  return { blocked, holidays: activeHolidays };
+};
+
 /** Once the token is verified and the listing loaded, render or redirect */
 const dispatchVerified = async (
   request: Request,
@@ -150,10 +199,11 @@ const dispatchVerified = async (
   token: string,
   payload: QrBookPayload,
   listing: ListingWithCount,
+  holidays: Holiday[],
 ): Promise<Response> => {
   if (
     listing.listingType === "daily" &&
-    !(await isDailyDateBookable(listing, payload.d))
+    !isDailyDateBookable(listing, payload.d, holidays)
   ) {
     return errorResponse(slug, 400);
   }
@@ -170,7 +220,6 @@ const dispatchVerified = async (
   );
   const prefill = buildPrefill(listing, payload, token);
   return handleTicket({
-    getContext: getTicketContext,
     listings: [ticketListing],
     prefill,
     request,
@@ -192,8 +241,9 @@ export const handleQrBookGet = async (
   if (!listing?.active) return errorResponse(slug, 404);
   // A booking can never start from a non-standalone child. Without this check,
   // a signed QR for one can skip straight to checkout for it alone.
-  if (await anyNonStandaloneChild([listing.id])) {
+  const { blocked, holidays } = await loadQrBookingLinks(listing);
+  if (blocked.size > 0) {
     return noPageErrorResponse(404);
   }
-  return dispatchVerified(request, slug, token, payload, listing);
+  return dispatchVerified(request, slug, token, payload, listing, holidays);
 };

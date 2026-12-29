@@ -2,23 +2,22 @@
  * Route definitions, endpoint handlers, and the routeTicket router
  */
 
-import { hmacHash } from "#crypto/hashing.ts";
-import { getGroupBySlugIndex } from "#db/groups.ts";
-import { getListingWithCountBySlug } from "#db/listings/records.ts";
-import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
-import { createRouter, defineRoutes } from "#routes/router.ts";
-import { verifyTokensWithRealLine } from "#routes/tickets/token-utils.ts";
+import { notFoundResponse, publicPageResponse } from "#features/response.ts";
+import { createRouter, defineRoutes } from "#features/router.ts";
+import { withTokenLookupRateLimit } from "#features/tickets/token-utils.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getEmailConfig, hostEmail } from "#shared/email.ts";
 import { generateQrSvg } from "#shared/qr.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { splitParts } from "#shared/split.ts";
 import { successPage } from "#templates/payment.tsx";
+import type { Group } from "#types";
 import { handleCartBySlugs } from "./cart.ts";
-import { getVisibleGroupMembers, groupBookable } from "./group-liveness.ts";
-import { handleGroupTicketBySlug } from "./groups.ts";
+import { bookableGroups } from "./group-liveness.ts";
+import { handleGroupTicket } from "./groups.ts";
 import { standalonePageServes } from "./page-listings.ts";
 import { handleQrBookGet } from "./qr-book.ts";
+import { withTicketSlug } from "./ticket-slug.ts";
 import { handleBySlugs } from "./ticket-submit.ts";
 import { parseSlugs } from "./types.ts";
 
@@ -29,28 +28,38 @@ export const getFromEmailIfConfigured = async (): Promise<string> => {
 };
 
 /** Handle GET /ticket/reserved - reservation success page */
-const handleReservedGet = async (request: Request): Promise<Response> => {
+const handleReservedGet = (request: Request): Promise<Response> => {
   const url = new URL(request.url);
   const tokensParam = url.searchParams.get("tokens");
   const normalizedTokens = tokensParam?.replaceAll(" ", "+") ?? "";
   const tokens = splitParts("+")(normalizedTokens);
-  // Resolve and filter the tokens like /payment/success. Show the "booking
-  // confirmed" CTA only when a quantity > 0 line exists. That prevents a
-  // no-quantity token from linking to a 404.
-  const { verifiedTokens } = await verifyTokensWithRealLine(tokens);
-  const ticketUrl =
-    verifiedTokens.length > 0 ? `/t/${verifiedTokens.join("+")}` : null;
-  const fromEmail = ticketUrl ? await getFromEmailIfConfigured() : "";
-
-  return publicPageResponse(() => successPage({ fromEmail, ticketUrl }));
+  // Resolve tokens like /payment/success under the same per-IP limit as the
+  // /t routes. A miss still renders this page with 200, so the limit keys off
+  // verification, not the status. The CTA links only to a real (quantity > 0)
+  // line, so it never points to a 404.
+  return withTokenLookupRateLimit(
+    tokens,
+    "reserved",
+    async ({ verifiedTokens }) => {
+      const ticketUrl =
+        verifiedTokens.length > 0 ? `/t/${verifiedTokens.join("+")}` : null;
+      const fromEmail = ticketUrl ? await getFromEmailIfConfigured() : "";
+      return publicPageResponse(() => successPage({ fromEmail, ticketUrl }));
+    },
+  );
 };
 
 /**
  * Build a `/ticket` (book) or `/calculate` (quote) slug handler. `mode` picks
- * booking or quote for the listing lookup. For a single missing slug, it
- * carries through to the group fallback because group forms post the group
- * slug. A multi-slug URL with a PACKAGE takes the cart path instead.
+ * booking or quote for a listing lookup. A single slug resolves to its listing
+ * or group because group forms post the group slug. A multi-slug URL with a
+ * PACKAGE takes the cart path instead.
  */
+const singleSlug = (slugs: readonly string[]): string | null =>
+  slugs.length === 1
+    ? requireValue(slugs[0], "Single ticket slug missing")
+    : null;
+
 const slugHandler =
   (mode?: "calculate") =>
   async (request: Request, { slug }: { slug: string }): Promise<Response> => {
@@ -59,15 +68,13 @@ const slugHandler =
       const cartResponse = await handleCartBySlugs(request, slugs, mode);
       if (cartResponse) return cartResponse;
     }
-    const response = await handleBySlugs(request, slugs, mode);
-    if (response.status === 404 && slugs.length === 1) {
-      return handleGroupTicketBySlug(
-        request,
-        requireValue(slugs[0], "Single ticket slug missing"),
-        mode,
-      );
-    }
-    return response;
+    const single = singleSlug(slugs);
+    if (single === null) return handleBySlugs(request, slugs, mode);
+    return withTicketSlug(single, {
+      group: (group) => handleGroupTicket(request, group, mode),
+      listing: () => handleBySlugs(request, [single], mode),
+      missing: () => notFoundResponse(),
+    });
   };
 
 /** Handle ticket request: try listings by slugs, fall back to group for single slugs */
@@ -86,35 +93,28 @@ const qrResponse = async (slug: string): Promise<Response> => {
   });
 };
 
-/** Handle GET /ticket/:slug/qr (listing first, then group fallback) */
-export const handleTicketQrGet = async (
+const groupQrResponse = async (
+  slug: string,
+  group: Group,
+): Promise<Response> =>
+  (await bookableGroups([group])).length
+    ? qrResponse(slug)
+    : notFoundResponse();
+
+/** Handle GET /ticket/:slug/qr. A listing QR matches the standalone page gate:
+ * a child has no page and an inactive listing is off. */
+export const handleTicketQrGet = (
   _request: Request,
   { slug }: { slug: string },
-): Promise<Response> => {
-  const listing = await getListingWithCountBySlug(slug);
-  // Match the standalone page gate. A child has no page and an inactive listing
-  // is off, so refuse QRs for dead ends.
-  if (listing) {
-    return (await standalonePageServes(listing))
-      ? qrResponse(slug)
-      : notFoundResponse();
-  }
-
-  const slugIndex = await hmacHash(slug);
-  const group = await getGroupBySlugIndex(slugIndex);
-  // A group QR encodes `/ticket/<group>`, which offers nothing to book when no
-  // member is standalone-bookable. That happens when every member is a child or
-  // a sold-out parent. For a PACKAGE the whole bundle must fit. Use the same
-  // gate as `/listings` so the QR 404s when the target page offers nothing to
-  // book.
-  if (group) {
-    return (await groupBookable(group, await getVisibleGroupMembers(group)))
-      ? qrResponse(slug)
-      : notFoundResponse();
-  }
-
-  return notFoundResponse();
-};
+): Promise<Response> =>
+  withTicketSlug(slug, {
+    group: (group) => groupQrResponse(slug, group),
+    listing: async (listing) =>
+      (await standalonePageServes(listing))
+        ? qrResponse(slug)
+        : notFoundResponse(),
+    missing: () => notFoundResponse(),
+  });
 
 /** Public ticket routes */
 const publicRoutes = defineRoutes({

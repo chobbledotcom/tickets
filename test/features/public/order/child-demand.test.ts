@@ -5,7 +5,7 @@ import { N_PLUS_ONE_THRESHOLD } from "#db/query-log.ts";
 import {
   judgeOrderOptions,
   loadOrderCatalog,
-} from "#routes/public/order-catalog.ts";
+} from "#features/public/order-catalog.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import {
@@ -403,7 +403,7 @@ describeWithEnv(
         }
 
         const { value: catalog, roundTrips } = await runAndCountRoundTrips(() =>
-          loadOrderCatalog(),
+          loadOrderCatalog({ date: null, gallery: false }),
         );
         // One hydration covers every parent's children, so the catalog's
         // reads stay flat in the parent count (a per-parent read costs about

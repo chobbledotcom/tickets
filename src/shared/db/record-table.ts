@@ -14,17 +14,27 @@ import {
   type TxScope,
 } from "#db/client.ts";
 import { encoded } from "#db/codecs/decode.ts";
-import { projectPageRows, readPart } from "#db/fill-together.ts";
+import {
+  type PagePart,
+  pageRows,
+  primaryPageRows,
+  projectPageRows,
+  projectPart,
+  readPart,
+} from "#db/fill-together.ts";
 import { readExists, readOneRow, readRows } from "#db/read.ts";
 import {
-  among,
   type Condition,
-  equal,
+  type Expr,
+  type IdFilter,
+  idAmong,
   lessThan,
   named,
+  queryWhenIds,
+  type ValuesStatement,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { ColumnOf, Node, Query, Where } from "#db/select/shape.ts";
+import type { ColumnOf, Node, Picked, Query, Where } from "#db/select/shape.ts";
 import {
   type DecodedRowOf,
   type RequiredFieldsOf,
@@ -73,16 +83,14 @@ const givingRow = <Name extends TableName>(
     ]),
   ) as RowsStatement<DecodedRowOf<Name>>;
 
-/** One id, or a list of ids. */
-type Ids = number | readonly number[];
+/** One id or a selection of ids. */
+type Ids = number | IdFilter;
 
 /** The condition that keeps the row with this id, or with one of these ids. A
  *  type parameter cannot name the `id` column of its node, so the condition
  *  names it by text. */
 const idCondition = (word: string, ids: Ids): Condition =>
-  typeof ids === "number"
-    ? equal(named<number>(`${word}.id`), ids)
-    : among(named<number>(`${word}.id`), [...ids]);
+  idAmong(named<number>(`${word}.id`), ids);
 
 /** The read of every column of each row that `query` keeps. A type parameter
  *  hides the camelCase fields of the table, so the row type comes from its
@@ -131,18 +139,27 @@ export const primaryFieldsByIdOrNull =
   <Name extends TableWithId, Column extends ColumnOf<Node<Name>>>(
     table: TableHandle<Name>,
     ...columns: readonly Column[]
-  ) =>
-  (id: number) =>
+  ): ((id: number) => Promise<Picked<Node<Name>, Column> | null>) =>
+  (id) =>
     queryOnePrimary(rowsById(table, id).pick(...columns));
+
+/** Only the choices that the query permits, in id order. */
+export const orderedNameRows = <
+  Row extends { id: Expr<number>; name: Expr<string> },
+  First,
+>(
+  query: Query<Row, First>,
+) => query.orderBy((row) => [row.id]).select(({ id, name }) => ({ id, name }));
 
 export const nameRows = (
   table: TableHandle<TableWithColumn<"name", TableWithId>>,
-  ids: readonly number[],
+  ids: IdFilter,
 ) => rowsById(table, ids).pick("id", "name");
 
 export const namesByIdsPart = (...[table, ids]: Parameters<typeof nameRows>) =>
-  projectPageRows(ids.length ? nameRows(table, ids) : null, (rows) =>
-    fieldById("name")(rows),
+  projectPageRows(
+    queryWhenIds(ids, () => nameRows(table, ids)),
+    (rows) => fieldById("name")(rows),
   );
 
 /** The name of each row with one of these ids, by id. The read opens only the
@@ -152,15 +169,22 @@ export const namesByIds =
   (ids: readonly number[]): Promise<Map<number, string>> =>
     readPart(namesByIdsPart(table, ids));
 
+/** Subquery returning every row id of the table. */
+export const allIdsQuery = <Name extends TableWithId>(
+  table: TableHandle<Name>,
+): ValuesStatement<number> =>
+  from(table).values(() => named<number>(`${table.singular}.id`));
+
+/** Statement returning every whole row of the table, in id order. */
+export const allRowsByIdQuery = <Name extends TableWithId>(
+  table: TableHandle<Name>,
+): RowsStatement<DecodedRowOf<Name>> =>
+  wholeRows(from(table).orderBy(() => [named<number>(`${table.singular}.id`)]));
+
 /** Every whole row of the table, in id order. */
 export const allRowsById = <Name extends TableWithId>(
   table: TableHandle<Name>,
-): Promise<DecodedRowOf<Name>[]> =>
-  readRows(
-    wholeRows(
-      from(table).orderBy(() => [named<number>(`${table.singular}.id`)]),
-    ),
-  );
+): Promise<DecodedRowOf<Name>[]> => readRows(allRowsByIdQuery(table));
 
 /** Every whole row of the table, newest first. A newer row has a higher id. */
 export const allRowsNewestFirst =
@@ -310,15 +334,25 @@ type RowUpdate<Name extends TableWithId, Result> = (
   guard?: (row: Node<Name>) => Condition,
 ) => Promise<Result>;
 
+type RowLookup<Name extends TableWithId> = (
+  id: number,
+) => Promise<DecodedRowOf<Name> | null>;
+
+type RowPart<Name extends TableWithId> = (
+  id: number,
+) => PagePart<DecodedRowOf<Name> | null>;
+
 /** The reads and writes of one row of a table with an `id`, by its id. */
 export interface Records<Name extends TableWithId> {
+  /** Every whole row of the table in id order, as a page part. */
+  readonly allPart: () => PagePart<DecodedRowOf<Name>[]>;
   /** The read of the row with this id, or of the rows with these ids. */
   readonly byId: (ids: Ids) => Query<Node<Name>>;
   /** The row with this id, or null when there is none. */
-  readonly find: (id: number) => Promise<DecodedRowOf<Name> | null>;
+  readonly find: RowLookup<Name>;
   /** The row with this id, read on the primary. A write that reads its own
    *  row back uses this, because a replica can lag behind the write. */
-  readonly findPrimary: (id: number) => Promise<DecodedRowOf<Name> | null>;
+  readonly findPrimary: RowLookup<Name>;
   /** The first whole row that `where` keeps, or null when it keeps none. */
   readonly findWhere: (
     where: Where<Node<Name>>,
@@ -328,6 +362,10 @@ export interface Records<Name extends TableWithId> {
   readonly insert: RowInsert<Name, DecodedRowOf<Name>>;
   /** The insert of one row that gives back the row it wrote. */
   readonly insertStatement: RowInsert<Name, RowsStatement<DecodedRowOf<Name>>>;
+  /** The row with this id as a page part, or null when there is none. */
+  readonly onePart: RowPart<Name>;
+  /** The row with this id as a primary-pinned page part, or null. */
+  readonly onePrimaryPart: RowPart<Name>;
   /** Remove the row with this id from the table. */
   readonly remove: (id: number) => Promise<void>;
   /** Change the row with this id, and give back the row that the table now
@@ -337,11 +375,14 @@ export interface Records<Name extends TableWithId> {
   readonly updateStatement: RowUpdate<Name, RowsStatement<DecodedRowOf<Name>>>;
 }
 
+const firstOrNull = <Row>([row]: Row[]) => row ?? null;
+
 /** The one-row reads and writes of `table`. Code over any table holds the
  *  table as a handle, and reaches its rows through this. */
 export const recordsOf = <Name extends TableWithId>(
   table: TableHandle<Name>,
 ): Records<Name> => ({
+  allPart: () => pageRows(allRowsByIdQuery(table)),
   byId: (ids) => rowsById(table, ids),
   find: (id) => findRow(table, id),
   findPrimary: (id) => findRowPrimary(table, id),
@@ -350,6 +391,9 @@ export const recordsOf = <Name extends TableWithId>(
   insert: (values, options) => insertRow(table, values, options),
   insertStatement: (values, options) =>
     insertRowStatement(table, values, options),
+  onePart: (id) => projectPageRows(wholeRows(rowsById(table, id)), firstOrNull),
+  onePrimaryPart: (id) =>
+    projectPart(primaryPageRows(wholeRows(rowsById(table, id))), firstOrNull),
   remove: (id) => deleteRow(table, id),
   update: (id, changes, guard) => updateRow(table, id, changes, guard),
   updateStatement: (id, changes, guard) =>

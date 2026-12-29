@@ -369,5 +369,12 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
         "same type",
       );
     });
+
+    it("returns 404 for an unknown admin API resource", async () => {
+      const response = await apiRequest("/api/admin/nonexistent", {
+        method: "GET",
+      });
+      expect(response.status).toBe(404);
+    });
   });
 });

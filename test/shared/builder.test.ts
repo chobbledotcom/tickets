@@ -2,7 +2,7 @@ import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { builderApi } from "#shared/builder.ts";
+import { builderApi } from "#features/builder/build.ts";
 import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { okResult } from "#shared/result.ts";
 import { tursoDbProvider } from "#shared/turso-api.ts";

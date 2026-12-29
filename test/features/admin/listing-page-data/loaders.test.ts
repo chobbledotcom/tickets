@@ -11,11 +11,12 @@ import { attendeeNotes } from "#db/notes/target.ts";
 import { sql } from "#db/sql.ts";
 import {
   listingActivityPreviewPart,
-  listingHasEmailableAttendees,
-  loadListingActivity,
-  loadListingForPage,
-} from "#routes/admin/listing-page-data.ts";
-import type { AuthSession } from "#routes/auth.ts";
+  listingPageEntityPart,
+} from "#features/listings/page-data.ts";
+import {
+  getListingActivityLog,
+  logActivity,
+} from "#test-utils/activity-log.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -29,13 +30,6 @@ import {
   withTestSession,
 } from "#test-utils/session.ts";
 
-const SESSION: AuthSession = {
-  adminLevel: "owner",
-  token: "t",
-  userId: 1,
-  wrappedDataKey: null,
-};
-
 const overviewHtml = async (id: number) =>
   (await adminGet(`/admin/listing/${id}`)).text();
 
@@ -43,7 +37,9 @@ const rosterHtml = async (id: number, query = "") =>
   (await adminGet(`/admin/listing/${id}/attendees${query}`)).text();
 
 const loaded = async (id: number) => {
-  const listing = await loadListingForPage(id, SESSION);
+  const listing = await withTestSession(() =>
+    readTestPart(listingPageEntityPart(id)),
+  );
   if (!listing) throw new Error(`no listing ${id}`);
   return listing;
 };
@@ -51,7 +47,11 @@ const loaded = async (id: number) => {
 describeWithEnv("loading a listing's admin page", { db: true }, () => {
   describe("finding the listing", () => {
     it("is nothing at all for an id that does not exist", async () => {
-      expect(await loadListingForPage(999_999, SESSION)).toBeNull();
+      expect(
+        await withTestSession(() =>
+          readTestPart(listingPageEntityPart(999_999)),
+        ),
+      ).toBeNull();
     });
 
     it("carries the listing it found", async () => {
@@ -64,36 +64,6 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
     it("a standalone listing's own page is available", async () => {
       const listing = await createTestListing({});
       expect((await loaded(listing.id)).publicPage).toBe("available");
-    });
-
-    it("leaves the emailable flag off until the actions tab asks", async () => {
-      // The decrypt behind it is deferred, so loading must not pay for it.
-      const listing = await createTestListing({});
-      expect((await loaded(listing.id)).hasEmailableAttendees).toBe(false);
-    });
-  });
-
-  describe("whether anyone can be emailed", () => {
-    it("no, when the listing has no attendees", async () => {
-      const listing = await createTestListing({});
-      const can = await withTestSession(() =>
-        listingHasEmailableAttendees(listing.id),
-      );
-      expect(can).toBe(false);
-    });
-
-    it("yes, once an attendee with an email has booked", async () => {
-      const listing = await createTestListing({});
-      await createTestAttendee(
-        listing.id,
-        listing.slug,
-        "Ada",
-        "ada@example.com",
-      );
-      const can = await withTestSession(() =>
-        listingHasEmailableAttendees(listing.id),
-      );
-      expect(can).toBe(true);
     });
   });
 
@@ -169,28 +139,26 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("the activity log", () => {
+    const previewFor = (id: number) =>
+      withTestSession(() => readTestPart(listingActivityPreviewPart(id)));
+
     it("records the listing being created", async () => {
       const listing = await createTestListing({ name: "Logged Listing" });
-      const found = await loaded(listing.id);
-      const entries = await withTestSession(() => loadListingActivity(found));
-      expect(entries.length).toBeGreaterThan(0);
-    });
-
-    it("the preview shows the same story, just shorter", async () => {
-      const listing = await createTestListing({});
-      const found = await loaded(listing.id);
-      const [preview, full] = await withTestSession(async () => [
-        await readTestPart(listingActivityPreviewPart(found)),
-        await loadListingActivity(found),
+      const entries = await getListingActivityLog(listing.id);
+      expect(entries.map((entry) => entry.message)).toEqual([
+        "Listing 'Logged Listing' created",
       ]);
-      expect(preview).toEqual(full.slice(0, 5));
     });
-  });
 
-  describe("the activity preview", () => {
-    it("stops at five entries however long the full log is", async () => {
+    it("shows the whole log in the preview for a short history", async () => {
       const listing = await createTestListing({});
-      // Every booking writes activity, so this takes the log well past five.
+      const full = await getListingActivityLog(listing.id);
+      expect(await previewFor(listing.id)).toEqual(full);
+    });
+
+    it("shows only the newest five entries in the preview, not on the Activity tab", async () => {
+      const listing = await createTestListing({});
+      await logActivity("Before the bookings", listing.id);
       for (let index = 0; index < 7; index++) {
         await createTestAttendee(
           listing.id,
@@ -199,13 +167,15 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
           `guest${index}@example.com`,
         );
       }
-      const found = await loaded(listing.id);
-      const [preview, full] = await withTestSession(async () => [
-        await readTestPart(listingActivityPreviewPart(found)),
-        await loadListingActivity(found),
-      ]);
+      await logActivity("Site-wide activity");
+      const full = await getListingActivityLog(listing.id);
       expect(full.length).toBeGreaterThan(5);
-      expect(preview.length).toBe(5);
+      expect(await previewFor(listing.id)).toEqual(full.slice(0, 5));
+
+      const response = await adminGet(`/admin/listing/${listing.id}/activity`);
+      const html = await response.text();
+      assertStringIncludes(html, "Before the bookings");
+      assert(!html.includes("Site-wide activity"));
     });
   });
 

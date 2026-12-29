@@ -4,18 +4,20 @@
 import type { CartDateItem } from "#booking/cart-conflicts.ts";
 import type { ChildDatesByDayCount, TicketListing } from "#booking/model.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
-import type { ListingAttributesById } from "#db/attributes.ts";
-import type { AddOnOption } from "#db/modifier-resolve.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
+import type { ListingAttributesById } from "#features/attributes/db.ts";
+import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
+import type { Review } from "#features/reviews/types.ts";
 import type { GroupIdsByListingId } from "#shared/group-capacity.ts";
-import type { Review } from "#shared/reviews/types.ts";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
 import type { Image, ItemImageColumns } from "#types";
 
 /** Per-listing pre-fill applied when scanning a signed QR link */
 export type TicketPrefill = {
   quantity?: number;
+  /** A signed count is not a suggestion that the page can reduce. */
+  exactQuantity?: boolean;
   /** Pre-fill the custom price input for pay-more listings (minor units) */
   customPriceMinor?: number;
 };

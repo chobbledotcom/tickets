@@ -8,7 +8,6 @@
  */
 
 import type { ResultSet } from "@libsql/client";
-import { ATTENDEE } from "#accounting/accounts.ts";
 import { type BatchExecutor, resultRows } from "#db/client.ts";
 import { projectPageRows } from "#db/fill-together.ts";
 import {
@@ -40,6 +39,7 @@ import {
   epochMsToIso,
   instantToEpochMs,
 } from "#shared/validation/timestamp.ts";
+import { ATTENDEE } from "./accounts.ts";
 
 /** The two account endpoints of a stored transfers row: the account the money
  * left (`source_*`) and the account it entered (`dest_*`). Shared with the
@@ -215,8 +215,9 @@ export const byColumnIn =
     // The column is a text or a number column, as `values` is.
     ledger.where((leg) => among(leg[column] as Expr<string | number>, values));
 
-const transferStatement = (read: LedgerRead): RowsStatement<TransferRow> =>
-  typedSql(read.columns(() => COLUMNS));
+export const transferStatement = (
+  read: LedgerRead,
+): RowsStatement<TransferRow> => typedSql(read.columns(() => COLUMNS));
 
 /** An empty scope needs no statement in the page batch. */
 export const transfersPart = (query: TransferRead) => {
@@ -276,13 +277,6 @@ export const selectTransfers = async (
   const [rows] = await selectTransfersMany(read, [query]);
   return rows;
 };
-
-/** Every leg of one business event (booking, refund, …). */
-export const selectByEventGroup = (
-  read: BatchExecutor,
-  eventGroup: string,
-): Promise<Transfer[]> =>
-  selectTransfers(read, byColumnIn("eventGroup", [eventGroup]));
 
 /** The stored transfer with this id, or null when none exists. */
 export const selectById = async (

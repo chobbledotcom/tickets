@@ -1,9 +1,10 @@
-import { queryAll, queryOnePrimary } from "#db/client.ts";
+import { queryOnePrimary } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import {
   loadPaymentReference,
   paymentReferenceIndex,
 } from "#db/payment-reference-store.ts";
-import { sql } from "#db/sql.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { type Money, money } from "#payment/money.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
 import {
@@ -185,13 +186,11 @@ export const loadProviderRefundCaseReference = async (
   return reference;
 };
 
-export const listProviderRefundCases = async (
-  after?: number,
-): Promise<ProviderRefundCasePage> => {
+export const providerRefundCasesPart = (after?: number) => {
   if (after !== undefined && !isPositiveSafeInteger(after)) {
     throw new Error("Refund-case boundary must be a positive safe integer");
   }
-  const rows = await queryAll<SummaryRow>(
+  const statement = typedSql<RowsStatement<SummaryRow>>(
     sql`SELECT charge.id,
             charge.provider,
             charge.captured_amount,
@@ -205,6 +204,12 @@ export const listProviderRefundCases = async (
       ORDER BY charge.id
       LIMIT ${PAGE_SIZE + 1}`,
   );
+  return projectPageRows(statement, refundCasePage);
+};
+
+const refundCasePage = async (
+  rows: SummaryRow[],
+): Promise<ProviderRefundCasePage> => {
   const page = rows.slice(0, PAGE_SIZE).map(providerRefundCaseSummary);
   return {
     cases: page,

@@ -2,9 +2,9 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
-import { execute, queryAll, queryOne } from "#db/client.ts";
+import { execute, queryOne } from "#db/client.ts";
 import { getListingDayPrices } from "#db/listing-prices.ts";
-import { listingLinkRows } from "#db/listings/catalog.ts";
+import { listingLinkPart } from "#db/listings/catalog.ts";
 import {
   createListing,
   getAllListings,
@@ -29,6 +29,7 @@ import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
@@ -89,7 +90,7 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
 
       await withRequestContext(async () => {
         enableQueryLog();
-        const options = await queryAll(listingLinkRows);
+        const options = await readTestPart(listingLinkPart());
 
         expect(options).toMatchObject([
           { active: true, id: alpha.id, name: "Alpha", sortOrder: 0 },
@@ -102,7 +103,7 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
     });
 
     it("offers no choices with no listings", async () => {
-      expect(await queryAll(listingLinkRows)).toEqual([]);
+      expect(await readTestPart(listingLinkPart())).toEqual([]);
     });
 
     it("listingNamesByIds returns decrypted names only for the given ids", async () => {

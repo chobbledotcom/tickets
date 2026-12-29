@@ -5,17 +5,17 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { attributeRecord } from "#features/attributes/record.ts";
+import { externalSourceRecord } from "#features/external-sources/record.ts";
+import { groupRecord } from "#features/groups/record.ts";
+import { holidayRecord } from "#features/holidays/record.ts";
+import { imageRecord } from "#features/images/record.ts";
+import { questionRecord } from "#features/questions/record.ts";
+import { sitePageRecord } from "#features/site-pages/record.ts";
+import { statusRecord } from "#features/statuses/record.ts";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import { adminDestination } from "#shared/admin-surface.ts";
-import { attributeRecord } from "#shared/records/attributes.ts";
-import { externalSourceRecord } from "#shared/records/external-sources.ts";
-import { groupRecord } from "#shared/records/groups.ts";
-import { holidayRecord } from "#shared/records/holidays.ts";
-import { imageRecord } from "#shared/records/images.ts";
 import { listingRecord } from "#shared/records/listings.ts";
-import { questionRecord } from "#shared/records/questions.ts";
-import { sitePageRecord } from "#shared/records/site-pages.ts";
-import { statusRecord } from "#shared/records/statuses.ts";
 import {
   jsonAudienceFor,
   type RecordSurface,

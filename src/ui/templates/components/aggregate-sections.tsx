@@ -3,11 +3,11 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import type { IconName } from "#templates/components/actions.tsx";
-import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
-import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
-import { mappedItems } from "#templates/components/item-list.tsx";
-import { PageBlock } from "#templates/components/page-structure.tsx";
+import type { IconName } from "./actions.tsx";
+import { AdminFieldset } from "./admin-fieldset.tsx";
+import { adminSaveFormComponent } from "./admin-form.tsx";
+import { mappedItems } from "./item-list.tsx";
+import { PageBlock } from "./page-structure.tsx";
 
 type StackBaseProps = {
   children: Child;

@@ -1,16 +1,16 @@
 // effects: pure
 /** The unforgeable permit carried by every provider refund call. */
 
-import type { ProviderReader } from "#payment/provider-read.ts";
+import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
+import type { PaymentProviderType } from "#types";
+import type { ProviderReader } from "./provider-read.ts";
 import {
   type RefundAttemptResult,
   type RefundRequest,
   refundWithOneReread,
-} from "#payment/refund-attempt.ts";
-import { requireRefundGeneration } from "#payment/refund-generation.ts";
-import type { ChargeMoney } from "#payment/resources.ts";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
-import type { PaymentProviderType } from "#types";
+} from "./refund-attempt.ts";
+import { requireRefundGeneration } from "./refund-generation.ts";
+import type { ChargeMoney } from "./resources.ts";
 
 export type KeyedProvider = {
   [Provider in PaymentProviderType]: (typeof PAYMENT_PROVIDERS)[Provider]["refundCapability"] extends "keyed"

@@ -1,9 +1,3 @@
-import { money } from "#payment/money.ts";
-import {
-  type TaggedPaymentReference,
-  taggedPaymentReference,
-} from "#payment/provider-reference.ts";
-import { isResourceId } from "#payment/resource-id.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import type {
   PaymentProviderType,
@@ -12,6 +6,12 @@ import type {
 } from "#shared/payments.ts";
 import { extractSessionMetadata } from "#shared/session-metadata.ts";
 import { isPaymentProvider, isRecord } from "#types";
+import { money } from "./money.ts";
+import {
+  type TaggedPaymentReference,
+  taggedPaymentReference,
+} from "./provider-reference.ts";
+import { isResourceId } from "./resource-id.ts";
 
 /**
  * Both refusal types retain metadata. The callback must prove ownership before

@@ -1,8 +1,8 @@
 // effects: pure
 import * as v from "valibot";
 import { sumOf } from "#fp";
-import { type Money, MoneySchema, money } from "#payment/money.ts";
-import type { ProviderRead } from "#payment/provider-read.ts";
+import { type Money, MoneySchema, money } from "./money.ts";
+import type { ProviderRead } from "./provider-read.ts";
 
 /** Money that has to be some actual money. Nothing was never taken, and
  *  nothing is never on its way back. */

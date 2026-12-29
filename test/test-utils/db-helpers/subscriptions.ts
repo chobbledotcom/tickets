@@ -2,13 +2,13 @@
 
 import { spy } from "@std/testing/mock";
 import { eventGroup } from "#accounting/refs.ts";
-import { selectByEventGroup } from "#accounting/rows.ts";
-import { execute, getDb, queryAll, queryBatch, queryOne } from "#db/client.ts";
+import { execute, getDb, queryAll, queryOne } from "#db/client.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { transfersByEventGroup } from "#test-utils/ledger.ts";
 
 /** The ids of one booking on a listing of its own. */
 export type TestBooking = { attendeeId: number; listingId: number };
@@ -83,12 +83,7 @@ export const withMonthlyPlan = async <Listing extends { id: number }>(
 
 /** The legs one invoice posted, as kind, from, to, amount and time. */
 export const renewalLegs = async (invoiceId: string) =>
-  (
-    await selectByEventGroup(
-      queryBatch,
-      await eventGroup(["renewal", invoiceId]),
-    )
-  )
+  (await transfersByEventGroup(await eventGroup(["renewal", invoiceId])))
     .map((leg) => ({
       amount: leg.amount,
       from: `${leg.source.type}:${leg.source.id}`,
@@ -116,26 +111,30 @@ export const bookingIdOf = async (booking: TestBooking): Promise<number> =>
     `Booking ${booking.attendeeId} has no row`,
   ).id;
 
-const sentStatement = async (needle: string, run: () => Promise<unknown>) => {
+const sentStatements = async (needle: string, run: () => Promise<unknown>) => {
   const client = getDb();
   using executes = spy(client, "execute");
+  using batches = spy(client, "batch");
   await run();
-  return requireValue(
-    executes.calls
-      .map((call) => call.args[0])
-      .find((item) => item.sql.includes(needle)),
-    `No statement holds ${needle}`,
-  );
+  const sent = [
+    ...executes.calls.map((call) => call.args[0]),
+    ...batches.calls.flatMap((call) => call.args[0]),
+  ];
+  const matches = sent.filter((item) => item.sql.includes(needle));
+  requireValue(matches[0], `No statement holds ${needle}`);
+  return matches;
 };
 
-/** How SQLite plans the first matching statement that `run` sends. */
+/** Include each use of the same selector, even in a subquery. */
 export const queryPlanOfSent = async (
   needle: string,
   run: () => Promise<unknown>,
 ): Promise<string> => {
-  const statement = await sentStatement(needle, run);
-  const plan = await queryAll<{ detail: string }>(
-    sql`EXPLAIN QUERY PLAN ${statement}`,
+  const statements = await sentStatements(needle, run);
+  const plans = await Promise.all(
+    statements.map((statement) =>
+      queryAll<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${statement}`),
+    ),
   );
-  return plan.map((row) => row.detail).join("\n");
+  return plans.flatMap((plan) => plan.map((row) => row.detail)).join("\n");
 };

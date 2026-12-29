@@ -13,14 +13,12 @@
  * admin shell renders.
  */
 
-import { once } from "#fp";
 import {
   MARKDOWN_PREVIEW_TEMPLATE_ID,
   type PreviewCopy,
   type PreviewNote,
-} from "#shared/markdown-preview.ts";
-import { attachBookingEmbeds } from "#src/ui/client/admin/booking-embeds.ts";
-import { openAdminModal } from "#src/ui/client/admin/modal.ts";
+} from "#features/markdown-preview/copy.ts";
+import { once } from "#fp";
 import {
   cloneContent,
   createElement,
@@ -28,6 +26,8 @@ import {
   requiredChild,
 } from "#src/ui/client/dom.ts";
 import { createRequestGate } from "#src/ui/client/lifecycle.ts";
+import { attachBookingEmbeds } from "./booking-embeds.ts";
+import { openAdminModal } from "./modal.ts";
 
 /** A failed request leaves the field's text intact. */
 const fetchPreview = async (

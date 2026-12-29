@@ -6,18 +6,26 @@
  * between the check and the write.
  */
 
+import type { TxScope } from "#db/client.ts";
 import {
-  type BatchExecutor,
-  queryBatchPrimary,
-  resultRows,
-  type TxScope,
-} from "#db/client.ts";
+  type FillableRead,
+  primaryPageRows,
+  projectPart,
+  readPart,
+} from "#db/fill-together.ts";
+import { primaryBatchPart, readBatchOn } from "#db/read.ts";
 import { inQuery, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  typedSql,
+} from "#db/sql.ts";
 import { reservedUnits } from "#db/stock/reservations.ts";
-import { liveBookingOfAttendees } from "#db/subscriptions.ts";
+import { liveBookingOfAttendees } from "#features/subscriptions/db.ts";
 import { t } from "#i18n";
 import {
   mirroredMoveRefusalOrNull,
@@ -35,7 +43,6 @@ import {
   readRefundAuthorityState,
 } from "#payment/refund-authority-state.ts";
 import { namedError } from "#shared/named-error.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { tryResultAsync } from "#shared/result.ts";
 
 interface StoredMoveWork {
@@ -52,21 +59,33 @@ export interface PaymentMoveSnapshot {
   readonly work: PaymentWork;
 }
 
-const moveWorkStatement = (attendeeIds: readonly number[]): SqlStatement =>
-  sql`SELECT DISTINCT payment.protected_state, charge.refund_state
+const workRows = (attendeeIds: readonly number[]) =>
+  typedSql<RowsStatement<StoredMoveWork>>(
+    sql`SELECT DISTINCT payment.protected_state, charge.refund_state
           FROM processed_payments AS payment
           LEFT JOIN payment_charges AS charge
             ON charge.reference_index = payment.payment_reference_index
-         WHERE payment.attendee_id IN (${sqlList(attendeeIds)})`;
+         WHERE payment.attendee_id IN (${sqlList(attendeeIds)})`,
+  );
+
+/** Pages read the primary. Writers check again inside their transaction. */
+const moveReads = (attendeeIds: readonly number[]) => {
+  const lines = from(tables.listing_attendees)
+    .where({ attendeeId: attendeeIds })
+    .values((line) => line.id);
+  return [
+    workRows(attendeeIds),
+    liveBookingOfAttendees(attendeeIds),
+    reservedUnits()
+      .where((row) => inQuery(row.listingAttendeeId, lines))
+      .probe(),
+  ] as const;
+};
 
 const admissionFor = (reason: string | null): PaymentMoveAdmission =>
   reason === null ? { kind: "available" } : { kind: "blocked", reason };
 
-const moveSnapshot = (
-  rows: readonly StoredMoveWork[],
-  holdsLiveSubscription: boolean,
-  holdsStock: boolean,
-): PaymentMoveSnapshot => {
+const paymentFacts = (rows: StoredMoveWork[]) => {
   const mirrors = rows.map((row) => row.protected_state);
   const storedAuthorityStates = new Set(
     rows.flatMap((row) =>
@@ -78,11 +97,31 @@ const moveSnapshot = (
   ].map((state) =>
     readRefundAuthorityState(state, "payment_charges.refund_state"),
   );
+  const work = paymentWorkForMirrors(
+    mirrors,
+    authorityStates.some((state) => !refundLifecycleFor(state).prunable),
+  );
+  return { authorityStates, mirrors, work };
+};
+
+/** A refund needs the payment status but does not move stock or subscriptions. */
+export const paymentWorkPart = (attendeeId: number) =>
+  projectPart(
+    primaryPageRows(workRows([attendeeId])),
+    (rows) => paymentFacts(rows).work,
+  );
+
+const moveSnapshot = ([rows, subscriptions, reservations]: [
+  StoredMoveWork[],
+  unknown[],
+  unknown[],
+]): PaymentMoveSnapshot => {
+  const { authorityStates, mirrors, work } = paymentFacts(rows);
   // A merge copies the plan to the kept attendee. A delete loses it.
-  const subscriptionRefusal = holdsLiveSubscription
-    ? t("error.subscription_live")
-    : null;
-  const stockRefusal = holdsStock ? t("error.stock_reserved") : null;
+  const subscriptionRefusal =
+    subscriptions.length > 0 ? t("error.subscription_live") : null;
+  const stockRefusal =
+    reservations.length > 0 ? t("error.stock_reserved") : null;
   const refusalFor = (move: RowMove): string | null =>
     stockRefusal ??
     (move === "delete" ? subscriptionRefusal : null) ??
@@ -93,10 +132,7 @@ const moveSnapshot = (
       delete: admissionFor(refusalFor("delete")),
       merge: admissionFor(refusalFor("merge")),
     },
-    work: paymentWorkForMirrors(
-      mirrors,
-      authorityStates.some((state) => !refundLifecycleFor(state).prunable),
-    ),
+    work,
   };
 };
 
@@ -110,32 +146,13 @@ export const hasRefundWork = (attendeeId: number | SqlStatement) =>
       AND (payment.protected_state != '' OR ${refundAuthorityWorkSql("charge.")})
   )`);
 
-/** Read the payment-move decision with `runReads`: the primary for a page,
- * or the transaction of the writer. The rows contain no attendee PII and are
- * bounded by attendee id. */
-const snapshotReadBy =
-  (runReads: BatchExecutor) =>
-  async (attendeeIds: readonly number[]): Promise<PaymentMoveSnapshot> => {
-    const lines = from(tables.listing_attendees)
-      .where({ attendeeId: attendeeIds })
-      .values((line) => line.id);
-    const [work, live, stock] = await runReads([
-      moveWorkStatement(attendeeIds),
-      liveBookingOfAttendees(attendeeIds),
-      reservedUnits()
-        .where((row) => inQuery(row.listingAttendeeId, lines))
-        .probe(),
-    ]);
-    return moveSnapshot(
-      resultRows<StoredMoveWork>(
-        requireValue(work, "Payment work read is missing"),
-      ),
-      requireValue(live, "Subscription read is missing").rows.length > 0,
-      requireValue(stock, "Stock reservation read is missing").rows.length > 0,
-    );
-  };
+export const paymentMovePart = (attendeeIds: readonly number[]) =>
+  projectPart(primaryBatchPart(moveReads(attendeeIds)), moveSnapshot);
 
-export const loadPaymentMoveSnapshot = snapshotReadBy(queryBatchPrimary);
+export const loadPaymentMoveSnapshot = (
+  attendeeIds: readonly number[],
+  prime?: readonly FillableRead[],
+) => readPart(paymentMovePart(attendeeIds), prime);
 
 /** Raised when payment rows are in the middle of work the operator has to
  *  settle first. The message is written for whoever asked for the merge or the
@@ -150,7 +167,7 @@ export const assertRowsFreeToMove = async (
   attendeeIds: readonly number[],
   move: RowMove,
 ): Promise<void> => {
-  const snapshot = await snapshotReadBy(tx.batch)(attendeeIds);
+  const snapshot = moveSnapshot(await readBatchOn(tx, moveReads(attendeeIds)));
   const admission = snapshot.admission[move];
   if (admission.kind === "blocked") {
     throw new PaymentRowsBusyError(admission.reason);

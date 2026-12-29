@@ -1,7 +1,7 @@
 // effects: pure
 /** Service events and costs for the API examples and the preview site. */
 
-import type { servicingApiResources } from "#shared/admin-api-servicing.ts";
+import type { servicingApiResources } from "#features/servicing/api-schema.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 
 const serviceExample = (

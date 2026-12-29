@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { SMS_PASSPHRASE_MIN_LENGTH } from "#features/sms/e2e.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { CREDENTIAL_FORM_DEFINITIONS } from "#shared/settings/credential-forms.ts";
-import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 const en = await allEnglishMessages(["settings", "sms", "tickets"]);
@@ -44,13 +44,13 @@ describe("CREDENTIAL_FORM_DEFINITIONS", () => {
         type: "email",
       },
       {
+        configuredStateField: "googleWalletConfigured",
         label: en["settings.advanced.google_service_key"],
         maxlength: MAX_TEXTAREA_LENGTH,
         name: "googleWalletServiceAccountKey",
         placeholder: "-----BEGIN PRIVATE KEY-----",
         rows: 4,
         secret: true,
-        stateField: "googleWalletConfigured",
         type: "textarea",
       },
     ]);
@@ -90,33 +90,33 @@ describe("CREDENTIAL_FORM_DEFINITIONS", () => {
         type: "text",
       },
       {
+        configuredStateField: "appleWalletConfigured",
         label: en["settings.advanced.apple_signing_cert"],
         maxlength: MAX_TEXTAREA_LENGTH,
         name: "appleWalletSigningCert",
         placeholder: "-----BEGIN CERTIFICATE-----",
         rows: 4,
         secret: true,
-        stateField: "appleWalletConfigured",
         type: "textarea",
       },
       {
+        configuredStateField: "appleWalletConfigured",
         label: en["settings.advanced.apple_signing_key"],
         maxlength: MAX_TEXTAREA_LENGTH,
         name: "appleWalletSigningKey",
         placeholder: "-----BEGIN PRIVATE KEY-----",
         rows: 4,
         secret: true,
-        stateField: "appleWalletConfigured",
         type: "textarea",
       },
       {
+        configuredStateField: "appleWalletConfigured",
         label: en["settings.advanced.apple_wwdr_cert"],
         maxlength: MAX_TEXTAREA_LENGTH,
         name: "appleWalletWwdrCert",
         placeholder: "-----BEGIN CERTIFICATE-----",
         rows: 4,
         secret: true,
-        stateField: "appleWalletConfigured",
         type: "textarea",
       },
     ]);
@@ -146,16 +146,17 @@ describe("CREDENTIAL_FORM_DEFINITIONS", () => {
       },
       {
         autocomplete: "off",
+        configuredStateField: "smsGatewayPasswordConfigured",
         label: en["sms.settings.password"],
         maxlength: MAX_INPUT_LENGTH,
         name: "smsGatewayPassword",
         placeholder: en["sms.settings.password_placeholder"],
         secret: true,
-        stateField: "smsGatewayPasswordConfigured",
         type: "password",
       },
       {
         autocomplete: "off",
+        configuredStateField: "smsGatewayPassphraseConfigured",
         hintHtml: en["sms.settings.passphrase_help"],
         label: en["sms.settings.passphrase"],
         maxlength: MAX_INPUT_LENGTH,
@@ -163,7 +164,6 @@ describe("CREDENTIAL_FORM_DEFINITIONS", () => {
         name: "smsGatewayPassphrase",
         placeholder: en["sms.settings.passphrase_placeholder"],
         secret: true,
-        stateField: "smsGatewayPassphraseConfigured",
         type: "password",
       },
       {
@@ -175,12 +175,12 @@ describe("CREDENTIAL_FORM_DEFINITIONS", () => {
       },
       {
         autocomplete: "off",
+        configuredStateField: "smsGatewayWebhookConfigured",
         label: en["sms.settings.webhook_secret"],
         maxlength: MAX_INPUT_LENGTH,
         name: "smsGatewayWebhookSecret",
         placeholder: en["sms.settings.webhook_secret_placeholder"],
         secret: true,
-        stateField: "smsGatewayWebhookConfigured",
         type: "password",
       },
     ]);

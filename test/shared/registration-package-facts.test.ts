@@ -105,13 +105,14 @@ describeWithEnv("loadRegistrationPackageFacts", { db: true }, () => {
     ]);
     const packageQueries: Parameters<DbCallHooks["execute"]>[0][] = [];
     const restoreDb = wrapDbClient({
-      batch: () => {},
-      execute: (statement) => {
-        if (statement.sql.includes("groupListing.group_id IN")) {
-          packageQueries.push(statement);
-        }
-        return null;
+      batch: (statements) => {
+        packageQueries.push(
+          ...statements.filter((statement) =>
+            statement.sql.includes("groupListing.group_id IN"),
+          ),
+        );
       },
+      execute: () => null,
     });
     let facts: Awaited<ReturnType<typeof loadRegistrationPackageFacts>>;
     try {
@@ -127,7 +128,7 @@ describeWithEnv("loadRegistrationPackageFacts", { db: true }, () => {
       packageQueries.map((statement) =>
         typeof statement === "string" ? undefined : statement.args,
       ),
-    ).toEqual([[group.id], [PRICE_TYPE_GROUP_DAY, group.id]]);
+    ).toEqual([[PRICE_TYPE_GROUP_DAY, group.id], [group.id]]);
     expect(facts.displays).toEqual(
       new Map([[group.id, { hideListings: true, name: "Weekend bundle" }]]),
     );

@@ -1,6 +1,7 @@
 /** Privacy-page technical contracts beside `@story:records.keeping-only-what-is-needed`:
- *  static copy, payment-work queue paging without PII, and saving auto-purge
- *  off without triggering a background prune on a year-old orphan. */
+ *  static copy, payment-work queue paging without PII, saving auto-purge off
+ *  without triggering a background prune on a year-old orphan, and crafted POST
+ *  validation refusals. */
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
@@ -12,7 +13,10 @@ import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { nowMs } from "#shared/now.ts";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { cachedAdminPage } from "#test-utils/assertions/html.ts";
+import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -28,7 +32,11 @@ import {
   putRowState,
 } from "#test-utils/payment-claim.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
-import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import {
+  adminFormPost,
+  adminGet,
+  getTestSession,
+} from "#test-utils/session.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const oldIso = (): string => new Date(nowMs() - 365 * DAY_MS).toISOString();
@@ -109,19 +117,18 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
 
       await deleteListing(listing.id);
 
-      const response = await adminGet("/admin/privacy");
-      const html = await response.text();
-      expect(response.status).toBe(200);
-      assertStringIncludes(
-        html,
+      const { cookie } = await getTestSession();
+      const check = checkAdminPage(createApp(inProcess, cookie));
+      const html = await check(
+        "/admin/privacy",
+        2,
         "The normal cleanup queue is empty right now.",
-      );
-      assert(!html.includes("There are no orphaned records right now."));
-      expectIncludesAll(html, [
         "Outstanding payment work",
         `href="/admin/attendees/${attendee.id}"`,
         `Open customer ${attendee.id}`,
-      ]);
+      );
+      expect(html).not.toContain("There are no orphaned records right now.");
+      expect(html).not.toContain("refund-recovery@example.com");
       expect((await adminGet(`/admin/attendees/${attendee.id}`)).status).toBe(
         200,
       );
@@ -289,20 +296,87 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       expect(await attendeeExists(id)).toBe(true);
     });
 
-    it("accepts both pre-deploy '1' and 'true' for autoPurge, and keeps omission false", async () => {
-      for (const [label, fields, expected] of [
-        ["previous checked value '1'", { autoPurge: "1" }, true],
-        ["unchecked omission", {}, false],
-        ["current checked value 'true'", { autoPurge: "true" }, true],
-      ] as const) {
-        const { response } = await adminFormPost("/admin/privacy/orphans", {
+    it("Delete now removes eligible records but keeps payment work", async () => {
+      const eligible = await insertOrphan(oldIso());
+      const protectedId = await insertPaymentWorkOrphan();
+      const { response } = await adminFormPost("/admin/privacy/orphans", {
+        action: "purge",
+        autoPurge: "1",
+        retention: "0",
+      });
+
+      await expectFlashRedirect(
+        "/admin/privacy",
+        "Deleted 1 orphaned record.",
+      )(response);
+      expect(settings.orphanPurgeRetention).toBe("0");
+      expect(settings.autoPurgeOrphans).toBe(true);
+      expect(await attendeeExists(eligible)).toBe(false);
+      expect(await attendeeExists(protectedId)).toBe(true);
+    });
+
+    it("saves a present checkbox without an explicit action", async () => {
+      await adminFormPost("/admin/privacy/orphans", {
+        autoPurge: "",
+        retention: "1825",
+      });
+      expect(settings.orphanPurgeRetention).toBe("1825");
+      expect(settings.autoPurgeOrphans).toBe(true);
+    });
+
+    for (const retention of ["abc", ""]) {
+      it(`refuses Delete now for retention "${retention}"`, async () => {
+        await adminFormPost("/admin/privacy/orphans", {
           action: "save",
-          retention: "182",
-          ...fields,
+          retention: "365",
         });
-        expect(response.status, label).toBe(302);
-        expect(settings.autoPurgeOrphans, label).toBe(expected);
-      }
+        const id = await insertOrphan(oldIso());
+        const { response } = await adminFormPost("/admin/privacy/orphans", {
+          action: "purge",
+          autoPurge: "1",
+          retention,
+        });
+
+        await expectFlashRedirect(
+          "/admin/privacy",
+          "Please choose how old records must be before they are deleted.",
+          false,
+        )(response);
+        expect(settings.orphanPurgeRetention).toBe("365");
+        expect(settings.autoPurgeOrphans).toBe(false);
+        expect(await attendeeExists(id)).toBe(true);
+      });
+    }
+  });
+
+  describe("POST /admin/privacy/erase", () => {
+    it("rejects an unknown contact type without keeping the identifier", async () => {
+      const { response } = await adminFormPost("/admin/privacy/erase", {
+        contactType: "fax",
+        identifier: "123456",
+      });
+
+      await expectFlashRedirect(
+        "/admin/privacy?form=privacy-erase#privacy-erase",
+        "Please choose whether you are entering an email or a phone number.",
+        false,
+      )(response);
+      expect(parseFlashCookie(response)).toMatchObject({
+        formToken: undefined,
+      });
+    });
+
+    it("refuses an identifier longer than 250 characters", async () => {
+      const { response } = await adminFormPost("/admin/privacy/erase", {
+        contactType: "email",
+        identifier: "x".repeat(251),
+      });
+
+      await expectFlashRedirect(
+        "/admin/privacy?form=privacy-erase#privacy-erase",
+        "Email or phone number must be 250 characters or fewer",
+        false,
+      )(response);
     });
   });
 });

@@ -159,7 +159,7 @@ describeWithEnv("wallet route (/wallet/:token)", { db: true }, () => {
   });
 
   it("returns null for non-GET methods", async () => {
-    const { routeWallet } = await import("#routes/wallet/index.ts");
+    const { routeWallet } = await import("#features/wallet/index.ts");
     await expectPassRouteIgnoresNonGet(routeWallet, "/wallet/some-token");
   });
 

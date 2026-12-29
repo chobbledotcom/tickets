@@ -5,7 +5,7 @@ import {
   validateSquareAccessToken,
   validateSquareLocationId,
   validateSquareWebhookSignatureKey,
-} from "#shared/square-validation.ts";
+} from "#features/settings/square-validation.ts";
 
 describe("validateSquareAccessToken", () => {
   it("accepts a current-style token with the EAAA prefix", () => {

@@ -1,32 +1,32 @@
 // effects: pure
 /**
  * Admin/operator form fields — login, setup, password change, payment-provider
- * keys, invite user, holidays, and built-site management. Each is a per-request
+ * keys, invite user, and built-site management. Each is a per-request
  * builder because every label/hint flows through the i18n layer.
  */
 
+import { LOGISTICS_AGENT_FIELDS } from "#features/logistics/agent-fields.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { fieldsMatch } from "#shared/forms/constraints.ts";
-import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
-import type { Field } from "#shared/forms/field.ts";
 import {
-  MAX_INPUT_LENGTH,
-  MAX_TEXTAREA_LENGTH,
-  PASSWORD_MIN_LENGTH,
-} from "#shared/limits.ts";
+  defineFieldsForm,
+  defineForm,
+  type FormValues,
+} from "#shared/forms/definition.ts";
+import type { Field } from "#shared/forms/field.ts";
+import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
-import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
-import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
-import { blankThenPicklistOptions } from "#templates/fields/picklist-options.ts";
-import { fieldsForm } from "#templates/fields/record-fields.ts";
+import { firstOf } from "#shared/required-value.ts";
+import { AdminLevelSchema } from "#types";
+import { newPasswordPair } from "./new-password.ts";
+import { blankThenPicklistOptions } from "./picklist-options.ts";
+import { fieldsForm } from "./record-fields.ts";
 import {
   getUsernameFieldBase,
   validateHttpsDomainUrl,
   validateUpdateTier,
   validateUsername,
-} from "#templates/fields/validators.ts";
-import { AdminLevelSchema } from "#types";
+} from "./validators.ts";
 
 /**
  * Login form field definitions (per-request builder)
@@ -38,14 +38,13 @@ const getLoginFields = () =>
       autocomplete: "current-password",
       label: t("fields.login.password"),
       name: "password",
+      raw: true,
       required: true,
       type: "password",
     },
   ] as const satisfies readonly Field[];
 
 export const getLoginForm = defineFieldsForm(getLoginFields);
-
-export const getHolidayForm = fieldsForm(HOLIDAY_FIELDS);
 
 export const getLogisticsAgentForm = fieldsForm(LOGISTICS_AGENT_FIELDS);
 
@@ -172,70 +171,16 @@ const getBuiltSiteFields = (visitUrl?: string) =>
 
 export const getBuiltSiteForm = defineFieldsForm(getBuiltSiteFields);
 
-/** Only newly chosen passwords have a cap. An older credential can be longer. */
-const NEW_PASSWORD_FIELD = {
-  autocomplete: "new-password",
-  maxlength: MAX_INPUT_LENGTH,
-  minlength: PASSWORD_MIN_LENGTH,
-  required: true,
-  type: "password",
-} as const;
+const joinPassword = newPasswordPair("password");
 
-const newPasswordPair = <Name extends string>(
-  name: Name,
-  keys: (typeof PASSWORD_COPY)[keyof typeof PASSWORD_COPY],
-) => {
-  const confirmName = `${name}Confirm` as const;
-  return {
-    fields: () =>
-      [
-        {
-          ...NEW_PASSWORD_FIELD,
-          hint: t(keys.hintKey),
-          label: t(keys.labelKey),
-          name,
-        },
-        { ...NEW_PASSWORD_FIELD, label: t(keys.confirmKey), name: confirmName },
-      ] as const satisfies readonly Field[],
-    validate: fieldsMatch<Name | typeof confirmName>(
-      name,
-      confirmName,
-      keys.mismatchKey,
-    ),
-  };
-};
+export const getJoinForm = () =>
+  defineForm({
+    // On join, a short password takes priority over an empty confirmation.
+    fields: joinPassword.fields({ validate: joinPassword.minimum }),
+    validate: joinPassword.match,
+  });
 
-/* jscpd:ignore-start -- static data, not code */
-const PASSWORD_COPY = {
-  change: {
-    confirmKey: "fields.change_password.confirm",
-    hintKey: "fields.setup.password_hint",
-    labelKey: "fields.change_password.new",
-    mismatchKey: "error.new_passwords_mismatch",
-  },
-  join: {
-    confirmKey: "join.set_password.confirm_password",
-    hintKey: "join.set_password.min_chars",
-    labelKey: "join.set_password.password",
-    mismatchKey: "error.passwords_mismatch",
-  },
-  setup: {
-    confirmKey: "fields.setup.confirm_password",
-    hintKey: "fields.setup.password_hint",
-    labelKey: "fields.setup.password",
-    mismatchKey: "error.passwords_mismatch",
-  },
-} as const;
-/* jscpd:ignore-end */
-
-const joinPassword = newPasswordPair("password", PASSWORD_COPY.join);
-const setupPassword = newPasswordPair("adminPassword", PASSWORD_COPY.setup);
-const changePassword = newPasswordPair("newPassword", PASSWORD_COPY.change);
-
-export const getJoinForm = defineFieldsForm(
-  joinPassword.fields,
-  joinPassword.validate,
-);
+const setupPassword = newPasswordPair("adminPassword");
 
 const getSetupFields = () =>
   [
@@ -255,10 +200,16 @@ const getSetupFields = () =>
     ...setupPassword.fields(),
   ] as const satisfies readonly Field[];
 
-export const getSetupForm = defineFieldsForm(
-  getSetupFields,
-  setupPassword.validate,
-);
+export const getSetupForm = () =>
+  defineForm({
+    fields: getSetupFields(),
+    validate: (values, acceptedAgreement: boolean) =>
+      acceptedAgreement
+        ? setupPassword.validate(values)
+        : t("error.agreement_required"),
+  });
+
+const changePassword = newPasswordPair("newPassword");
 
 const getChangePasswordFields = () =>
   [
@@ -266,16 +217,18 @@ const getChangePasswordFields = () =>
       autocomplete: "current-password",
       label: t("fields.change_password.current"),
       name: "currentPassword",
+      raw: true,
       required: true,
       type: "password",
     },
     ...changePassword.fields(),
   ] as const satisfies readonly Field[];
 
-export const getChangePasswordForm = defineFieldsForm(
-  getChangePasswordFields,
-  changePassword.validate,
-);
+export const getChangePasswordForm = () =>
+  defineForm({
+    fields: getChangePasswordFields(),
+    validate: changePassword.validate,
+  });
 
 /** A required payment-provider credential field: never autofilled, always
  * carries a hint, and (when given) a placeholder. `type` is "password" for
@@ -384,10 +337,14 @@ export const getSquareWebhookFields = (): Field[] => [
   }),
 ];
 
-/**
- * Invite user form field definitions (per-request builder)
- */
-const getInviteUserFields = () =>
+const rolesWithoutAgents = {
+  options: firstOf(
+    AdminLevelSchema.options.filter((role) => role !== "agent"),
+    "An owner must have a role to invite",
+  ),
+};
+
+const getInviteUserFields = (canInviteAgent: boolean) =>
   [
     {
       ...getUsernameFieldBase(),
@@ -395,16 +352,13 @@ const getInviteUserFields = () =>
       validate: validateUsername,
     },
     {
-      // A blank option leads so nothing is pre-selected. The role is required, so
-      // an unchanged form is rejected ("Role is required") instead of silently
-      // granting the first option (AdminLevelSchema lists owner first). The
-      // operator must pick a role deliberately.
+      // Without a blank first option, the browser selects owner by default.
       invalidMessage: t("error.invalid_role"),
       label: t("fields.user.role"),
       name: "adminLevel",
       options: blankThenPicklistOptions(
         t("fields.user.role_placeholder"),
-        AdminLevelSchema,
+        canInviteAgent ? AdminLevelSchema : rolesWithoutAgents,
         "fields.user",
       ),
       required: true,

@@ -11,6 +11,8 @@ import {
   QUESTION_ANSWER_LEVELS,
   QUESTION_DISPLAY_TYPES,
 } from "#db/question-types.ts";
+import { GROUP_FIELDS } from "#features/groups/fields.ts";
+import { QUESTION_FIELDS } from "#features/questions/fields.ts";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
 import {
   type FieldDocRow,
@@ -19,9 +21,7 @@ import {
 } from "#shared/admin-api-example/field-docs.ts";
 import { columnName } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
-import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
-import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { MAX_DURATION_DAYS } from "#types";
 import { ADMIN_API_ENDPOINTS, documented } from "./helpers.ts";
 
@@ -86,6 +86,13 @@ describe("documented request fields", () => {
         "group_ids",
       ]),
     );
+  });
+
+  it("omits listing_id from stock item writes", () => {
+    const path = "/api/admin/stock-items";
+    const create = rowsOf("POST", path);
+    const update = rowsOf("PUT", `${path}/:itemId`);
+    expect(keysOf([...create, ...update])).not.toContain("listing_id");
   });
 
   it("a listing update also takes the slug", () => {

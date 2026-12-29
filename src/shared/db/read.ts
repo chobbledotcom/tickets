@@ -11,9 +11,15 @@ import {
   resultRows,
   type TxScope,
 } from "#db/client.ts";
+import { type PagePart, primaryPageRows } from "#db/fill-together.ts";
 import { matchesNothing } from "#db/select/expression.ts";
 import type { Query } from "#db/select/shape.ts";
-import type { Read, RowsStatement, SqlStatement } from "#db/sql.ts";
+import {
+  type Read,
+  type RowsStatement,
+  type SqlStatement,
+  typedSql,
+} from "#db/sql.ts";
 
 /** Every row that the read keeps. */
 export const readRows = <Row>(read: Read<Row>): Promise<Row[]> =>
@@ -37,6 +43,19 @@ type RowsOfEach<Reads extends readonly SqlStatement[]> = {
   >
     ? Row[]
     : unknown[];
+};
+
+/** Keep the order and types of a primary batch when another panel shares its trip. */
+export const primaryBatchPart = <const Reads extends readonly SqlStatement[]>(
+  statements: Reads,
+): PagePart<RowsOfEach<Reads>> => {
+  const parts = statements.map((statement) =>
+    primaryPageRows(typedSql<RowsStatement<unknown>>(statement)),
+  );
+  return {
+    reads: parts.flatMap((part) => part.reads),
+    rows: () => parts.map((part) => part.rows()) as RowsOfEach<Reads>,
+  };
 };
 
 const batchReader =

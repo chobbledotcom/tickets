@@ -3,21 +3,21 @@
  *  Named records derive their delete confirmation from `example.name`. */
 
 import type {
+  AdminApiCategory,
+  CreateCategoryBody,
+  UpdateCategoryBody,
+} from "#features/categories/api-schema.ts";
+import type {
+  CreateGroupBody,
+  UpdateGroupBody,
+} from "#features/groups/api-schema.ts";
+import type {
   ADMIN_API_RESOURCES,
   AdminApiAttendeeStatus,
   AdminApiCreateAttendeeStatusBody,
   AdminApiHoliday,
 } from "#shared/admin-api-resources.ts";
 import type { SnakeCased } from "#shared/column-names.ts";
-import type {
-  AdminApiCategory,
-  CreateCategoryBody,
-  UpdateCategoryBody,
-} from "#shared/records/category-body.ts";
-import type {
-  CreateGroupBody,
-  UpdateGroupBody,
-} from "#shared/records/group-body.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { Group } from "#types";
 
@@ -51,6 +51,7 @@ export const GROUP_DOCS = {
   createBody: GROUP_CREATE_BODY,
   example: {
     ...GROUP_CREATE_BODY,
+    category_ids: [],
     hidden: false,
     hide_package_listings: false,
     id: 3,
@@ -59,7 +60,7 @@ export const GROUP_DOCS = {
     show_hidden_listings: true,
     slug: "summer-series",
     terms_and_conditions: "",
-  } satisfies SnakeCased<Omit<Group, "slugIndex">>,
+  } satisfies SnakeCased<Omit<Group, "slugIndex">> & { category_ids: number[] },
   updateBody: {
     hidden: true,
     name: "Summer Series (Updated)",

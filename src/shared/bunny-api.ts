@@ -4,6 +4,7 @@
  *  reads none of them. */
 
 import * as v from "valibot";
+import { dryRunOrFetchText } from "#features/builder/dry-run.ts";
 import { iterateUntilAsync } from "#fp";
 import {
   type ApiClient,
@@ -12,10 +13,10 @@ import {
   defineApiClient,
   type NotFoundAnswer,
 } from "#shared/api-client.ts";
-import { dryRunOrFetchText } from "#shared/builder-dry-run.ts";
 import { getBunnyApiKey } from "#shared/config.ts";
 import { type FetchResult, parseApiError } from "#shared/fetch.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
@@ -70,10 +71,12 @@ export const bunnyClientFor = (
     fetchImpl,
     headers: () => ({ AccessKey: keyOf() }),
     parseError: parseBunnyError,
-    unreadableError: (label) => ({
-      error: `${label} returned an invalid response`,
-      ok: false,
-    }),
+    unreadableError: (label) =>
+      errorResult(
+        apiFaultText(
+          paramFault("unreadable", label, "returned an invalid response"),
+        ),
+      ),
   });
 };
 

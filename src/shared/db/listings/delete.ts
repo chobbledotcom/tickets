@@ -1,7 +1,6 @@
 /** Listing deletion and owned-row cleanup. */
 
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
-import { clearAttributeLinksStatement } from "#db/attributes.ts";
 import { executeBatch, type TxScope } from "#db/client.ts";
 import { clearItemReferencesStatements } from "#db/item-references.ts";
 import { noteDeleteStatement } from "#db/notes/queries.ts";
@@ -9,6 +8,7 @@ import { equal, or } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
+import { clearAttributeLinksStatement } from "#features/attributes/db.ts";
 
 /** Delete one listing and its listing-owned relationships in one batch. The
  *  batch runs on the caller's transaction when it runs inside one, and as its

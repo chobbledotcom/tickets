@@ -9,38 +9,38 @@ import {
   snakeCaseKeys,
   type WireInput,
 } from "#shared/column-names.ts";
+import { integerAtLeast } from "#shared/validation/number.ts";
+import { NonEmptyTextSchema, stringFields } from "#shared/validation/string.ts";
 import type {
   LocationCapacity,
   StockCollectionSummary,
-} from "#shared/stock/calculators.ts";
+} from "./calculators.ts";
 import {
   KitBlockerReasonSchema,
   KitReadinessKindSchema,
   type KitRollup,
-} from "#shared/stock/kit-rollup.ts";
+} from "./kit-rollup.ts";
 import type {
   ResolvedWarehouseScan,
   StockLabelPage,
-} from "#shared/stock/labels-and-scans.ts";
+} from "./labels-and-scans.ts";
 import {
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
   StockItemStatusSchema,
   StockLocationStatusSchema,
-} from "#shared/stock/machines.ts";
+} from "./machines.ts";
 import {
   IdempotencyKeySchema,
+  NonNegativeWholeNumber,
   PositiveWholeNumber,
   SkippedAccessoryReasonSchema,
   StockLabelPresetIdSchema,
   StockLocationKindSchema,
   StockScanTokenSchema,
-} from "#shared/stock/primitives.ts";
-import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
-import { integerAtLeast } from "#shared/validation/number.ts";
-import { NonEmptyTextSchema, stringFields } from "#shared/validation/string.ts";
+} from "./primitives.ts";
+import { REVISION_FIELD, RevisionSchema } from "./revision.ts";
 
-const NonNegativeWholeNumber = integerAtLeast(0);
 const SignedWholeNumber = integerAtLeast(Number.MIN_SAFE_INTEGER);
 
 /** Wire shape of one measured aggregate total. */
@@ -281,6 +281,14 @@ export type MovedAccessory = CamelCasedDeep<
   v.InferOutput<typeof MovedAccessoryWireSchema>
 >;
 
+const PartialMoveWireSchema = v.object({
+  count: PositiveWholeNumber,
+  out: PositiveWholeNumber,
+  sku: v.string(),
+});
+/** @unread-fields dynamic-read: moveMessage fills the partialMove template. */
+export type PartialMove = v.InferOutput<typeof PartialMoveWireSchema>;
+
 /** One reachable accessory that stayed behind during a parent move. */
 export const SkippedAccessoryWireSchema = stockItemIdRefSchema({
   reason: SkippedAccessoryReasonSchema,
@@ -296,6 +304,7 @@ export const AuditItemWireSchema = stockItemIdRefSchema({
   quantity: NonNegativeWholeNumber,
   revision: RevisionSchema,
   status: StockItemStatusSchema,
+  total_quantity: NonNegativeWholeNumber,
 });
 export type AuditItemSummary = CamelCasedDeep<
   v.InferOutput<typeof AuditItemWireSchema>
@@ -334,6 +343,7 @@ export const InspectLocationRefWireSchema = v.object(LOCATION_REF_FIELDS);
 export const MOVE_RESPONSE_FIELDS = {
   location_capacity: LocationCapacitySchema,
   moved_accessories: v.array(MovedAccessoryWireSchema),
+  partial_moves: v.optional(v.array(PartialMoveWireSchema)),
   skipped_accessories: v.array(SkippedAccessoryWireSchema),
 };
 
@@ -363,6 +373,7 @@ export const inspectResponseSchema = <
       item: itemSchema,
       kit_summary: KitSummarySchema,
       location: InspectLocationRefWireSchema,
+      on_hand_quantity: NonNegativeWholeNumber,
     },
     {
       allowed_events: v.array(STOCK_LOCATION_MACHINE.EventSchema),

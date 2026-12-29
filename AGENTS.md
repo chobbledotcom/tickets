@@ -313,7 +313,7 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   [Stacked Pull Requests](#stacked-pull-requests)).
 - **Keep the admin guide up to date**: When a change adds or changes a feature
   that an operator uses, update `/admin/guide` in the same pull request. The
-  guide is data in `src/ui/templates/admin/guide/`. Add or edit the section the
+  guide is data in `src/features/guide/`. Add or edit the section the
   operator reads, and write its words in
   [Simple Language](#simple-language--how-we-talk-to-users).
 - **Keep the preview seed up to date**: When a new feature carries
@@ -331,8 +331,8 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   whole-number form field parses with `parseSignedInt` and names its rule with
   `validateWholeNumber`. A page opens
   through `renderAdminPageSpec` at its own call site, not through a local
-  wrapper. `src/features/admin/built-site-form.ts`,
-  `src/features/admin/images.ts` and `src/ui/templates/fields/modifier.ts` are
+  wrapper. `src/features/built-sites/form.ts`,
+  `src/features/images/admin-routes.ts` and `src/features/modifiers/form.ts` are
   the shapes to copy.
 - **Adopt a new pattern everywhere it fits**: When you write a helper or a
   pattern that improves on the current way, apply it to every other site it
@@ -471,7 +471,9 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   pause or hand off (see "Never lose work").
 - **Never lose work — commit WIP even if broken**: Commit and push work in
   progress before you pause, hand off, or end a turn with a dirty tree. Mark a
-  known-broken checkpoint in the commit message.
+  known-broken checkpoint in the commit message. Put `[skip ci]` in the commit
+  message of a work-in-progress commit, and keep an unfinished pull request in
+  draft.
 - **Answer every PR review thread you address**: Reply on each thread with the
   fix and its regression test, or with why it is not actionable. When a valid
   suggestion is out of scope, open an issue with enough context, then reply with
@@ -525,7 +527,8 @@ it.
 - Every layer must be independently green, reviewable, and useful on its own.
   Delete the implementation a layer replaces in that same layer.
 - Review and merge from the bottom up. After a lower layer changes or merges,
-  run `gh stack rebase` or `gh stack sync`.
+  run `gh stack rebase` or `gh stack sync`. Keep upper layers in draft until
+  they target `main`, so rebases do not run redundant CI across upper layers.
 - While a layer sits above another open layer, run targeted mutation tests for
   its source. Run the branch-level `precommit:mutation` gate after the lower
   layers merge and the layer reaches the bottom position.
@@ -539,7 +542,7 @@ error.
 - **A missing expected field from structured external data is a hard no to
   default away.** Validate external data at the boundary with a valibot schema,
   or check and throw the way `parseMessageId` does in
-  `src/shared/sms/gateway.ts`.
+  `src/features/sms/gateway.ts`.
 - **Do not use `??` / `||` / `?.` to make a missing value someone else's
   problem.** These operators are for genuinely optional values only. An
   unchecked `!` or `as` cast claims a shape that nothing checked. Parse, do not
@@ -879,12 +882,19 @@ automatic.
   Run `git fetch origin main` first for a current explicit base. Drift is a
   report, not a gate: paste it in the pull request
   description when the branch touches a machine spec
-- `deno task check:tla` — check maintained TLA registration, model/helper roles,
-  control declarations, and source-context boundaries without an ignore list
+- `deno task check:tla` — check maintained model registration, `.model`
+  specification bindings, model/helper roles, control declarations, symbolic
+  rule safety, and source-context boundaries without an ignore list
+- `deno task check:model-guides` — check that every maintained safety model has
+  a walkthrough with mapped rules, faults, and readable code anchors
+- `deno task model-guides` — generate the model walkthrough pages under
+  `docs-output/models/`
+- `deno task cpd:tla` — check maintained TLA files for duplicate token
+  sequences at a zero-percent threshold
 - `deno task verify:models` — check each registered model's initial safety and
-  unrestricted inductive step, then require a counterexample and trace for each
-  declared negative control. Devenv supplies pinned Apalache and Java. CI and
-  precommit use the same task. See the
+  unrestricted inductive step, require a counterexample and trace for each
+  declared negative control, and run the `Translator` conformance suite. Devenv
+  supplies pinned Apalache and Java. CI and precommit use the same task. See the
   [model verification guide](docs/model-verification.md) before you add or review
   a model. It defines the evidence boundaries and author procedure
 - `deno task check:effects` — hold the pure core to the effect table: a

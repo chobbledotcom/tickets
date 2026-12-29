@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
+import { resolveSharedDates } from "#features/attendees/form-dates.ts";
 import {
   desiredLineFor,
   isRetainedLine,
   type ParsedAttendeeForm,
   toCreateInput,
-} from "#routes/admin/attendee-form-model.ts";
+} from "#features/attendees/form-model.ts";
 
 const toDesiredLines = (
   parsed: ParsedAttendeeForm,
@@ -17,7 +17,7 @@ const toDesiredLines = (
     .filter(isRetainedLine)
     .map((entry) => desiredLineFor(entry, parsed, preserveStoredDates));
 
-import { validateParsedForm } from "#routes/admin/attendee-form-validation.ts";
+import { validateParsedForm } from "#features/attendees/form-validation.ts";
 import {
   line,
   parsedBase,
@@ -277,7 +277,7 @@ describe("no-quantity persistence + paid-line guard", () => {
         "Refund this line's payment before marking it no quantity.",
       );
     }
-    expect(parsed.lines[0]!.error).toBe(null);
+    expect(result.values.lines[0]!.fault).toBe(null);
   });
 
   it("validateParsedForm blocks a line paid a single unit from going no-quantity", () => {
@@ -305,8 +305,7 @@ describe("no-quantity persistence + paid-line guard", () => {
     });
     const result = validateParsedForm(parsed);
     expect(result.valid).toBe(true);
-    // A valid line's per-line error is cleared to exactly null.
-    expect(parsed.lines[0]!.error).toBe(null);
+    expect(result.values.lines[0]!.fault).toBe(null);
   });
 
   it("validateParsedForm allows a brand-new no-quantity line (no existing booking)", () => {

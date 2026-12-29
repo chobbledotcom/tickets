@@ -3,15 +3,16 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { deleteListing } from "#db/listings/delete.ts";
-import { getPaymentReviewState } from "#db/payment-review.ts";
 import { resetI18nForTest } from "#i18n";
 import { handleRequest } from "#routes";
 import { nowIso } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
+import { extractInputValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -26,6 +27,7 @@ import {
   storedRecordOf,
 } from "#test-utils/payment-claim.ts";
 import { finalizeProcessedPayment } from "#test-utils/processed-payments.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import {
   createTestManagerSession,
@@ -92,51 +94,59 @@ const setupReview = async (review = true): Promise<ReviewContext> => {
   };
 };
 
+const reviewFormIdentity = async ({ attendeeId, cookie }: ReviewContext) => {
+  const page = await awaitTestRequest(reviewUrl(attendeeId), { cookie });
+  const html = await expectHtmlResponse(
+    page,
+    200,
+    "Mark payment reviewed",
+    NAME,
+  );
+  return requireValue(
+    extractInputValue(html, "reviewIdentity"),
+    "The payment review form has no review identity",
+  );
+};
+
 const submitReview = async (
   context: ReviewContext,
-  values: Record<string, string> = {},
+  { reviewIdentity, ...values }: Record<string, string> = {},
   cookie = context.cookie,
-): Promise<Response> => {
-  const state = await getPaymentReviewState(context.attendeeId);
-  const reviewIdentity = state.status === "needs_review" ? state.identity : "";
-  return handleRequest(
+): Promise<Response> =>
+  handleRequest(
     mockFormRequest(
       reviewUrl(context.attendeeId),
       {
         confirmIdentifier: NAME,
         csrfToken: context.csrfToken,
-        reviewIdentity,
+        reviewIdentity: reviewIdentity ?? (await reviewFormIdentity(context)),
         ...values,
       },
       cookie,
     ),
   );
-};
 
 describeWithEnv("admin payment review action", { db: true }, () => {
   describe("GET confirmation", () => {
     it("asks the owner to type the attendee name and keeps the return URL", async () => {
       const context = await setupReview();
       const returnUrl = `${actionsUrl(context.attendeeId)}#payment`;
-      const response = await awaitTestRequest(
-        `${reviewUrl(context.attendeeId)}?return_url=${encodeURIComponent(
+      const path = `${reviewUrl(context.attendeeId)}?return_url=${encodeURIComponent(returnUrl)}`;
+      const visit = async () =>
+        expectHtmlResponse(
+          await awaitTestRequest(path, { cookie: context.cookie }),
+          200,
+          "Mark payment reviewed",
+          NAME,
+          "type their name",
+          "The safety hold stays in place",
+          "does not contact the provider or change money.",
+          'name="reviewIdentity"',
+          'name="returnUrl"',
           returnUrl,
-        )}`,
-        { cookie: context.cookie },
-      );
-
-      await expectHtmlResponse(
-        response,
-        200,
-        "Mark payment reviewed",
-        NAME,
-        "type their name",
-        "The safety hold stays in place",
-        "does not contact the provider or change money.",
-        'name="reviewIdentity"',
-        'name="returnUrl"',
-        returnUrl,
-      );
+        );
+      const { calls } = await measureWarmRequest(visit, visit);
+      expect(calls).toBeLessThanOrEqual(2);
     });
 
     it("renders an accurate error when no review work remains", async () => {
@@ -198,6 +208,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
     it("uses trusted attendee and listing context and honors return_url", async () => {
       const context = await setupReview();
       const returnUrl = `/admin/attendees/${context.attendeeId}/activity`;
+      const reviewIdentity = await reviewFormIdentity(context);
 
       await expectFlashRedirect(
         returnUrl,
@@ -207,14 +218,13 @@ describeWithEnv("admin payment review action", { db: true }, () => {
           attendeeId: "999999",
           listingId: "999999",
           returnUrl,
+          reviewIdentity,
         }),
       );
 
       expect(await protectedStateOf(context.sessionId)).toBe(REVIEW_MIRROR);
       expect(await storedRecordOf(context.sessionId)).not.toBe("");
-      expect(await getPaymentReviewState(context.attendeeId)).toMatchObject({
-        status: "needs_review",
-      });
+      expect(await reviewFormIdentity(context)).toBe(reviewIdentity);
       expect(await paymentReviewActivity(context.attendeeId)).toEqual([
         expect.objectContaining({
           attendeeId: context.attendeeId,
@@ -224,7 +234,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       ]);
     });
 
-    it("acknowledges an orphan attendee without inventing a listing", async () => {
+    it("shows and acknowledges a review for a customer without a booking", async () => {
       const context = await setupReview();
       await deleteListing(context.listingId);
 
@@ -242,7 +252,9 @@ describeWithEnv("admin payment review action", { db: true }, () => {
 
     it("treats a concurrent replay as already current and logs nothing", async () => {
       const context = await setupReview(false);
-      const response = await submitReview(context);
+      const response = await submitReview(context, {
+        reviewIdentity: "old-form",
+      });
 
       expectRedirect(response, actionsUrl(context.attendeeId));
       const flash = parseFlashCookie(response);
@@ -266,16 +278,14 @@ describeWithEnv("admin payment review action", { db: true }, () => {
 
     it("rejects a stale form after a newer review case opens", async () => {
       const context = await setupReview();
-      const first = await getPaymentReviewState(context.attendeeId);
-      if (first.status !== "needs_review")
-        throw new Error("review was omitted");
+      const reviewIdentity = await reviewFormIdentity(context);
       await setReview(context.sessionId, "new-route-case");
 
       await expectFlashRedirect(
         reviewUrl(context.attendeeId),
         "The payment review changed. Check the current details and confirm again.",
         false,
-      )(await submitReview(context, { reviewIdentity: first.identity }));
+      )(await submitReview(context, { reviewIdentity }));
       expect(await paymentReviewActivity(context.attendeeId)).toEqual([]);
     });
 
@@ -311,7 +321,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
         )}`,
         CLAIMED,
         false,
-      )(await submitReview(context, { returnUrl }));
+      )(await submitReview(context, { returnUrl, reviewIdentity: "old-form" }));
       expect(await protectedStateOf(context.sessionId)).toBe(CLAIM_MIRROR);
       expect(await paymentReviewActivity(context.attendeeId)).toEqual([]);
     });

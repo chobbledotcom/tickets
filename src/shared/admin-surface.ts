@@ -19,6 +19,7 @@ import type {
   RecordAreaPatterns,
 } from "#shared/admin-surface/ids.ts";
 import { ADMIN_SECTIONS } from "#shared/admin-surface/sections.ts";
+import type { SiteMode } from "#shared/read-only-mode.ts";
 import {
   fillRoutePattern,
   isNumericRouteParam,
@@ -154,15 +155,32 @@ export const oneServedPath = (pattern: string): string =>
     isNumericRouteParam(name) ? "1" : "value",
   ).replace(/\/$/, "");
 
+/** A page can stay open for inspection even when its form cannot submit. */
+export const adminRouteOpen = (
+  route: AdminDestinationDef,
+  mode: SiteMode,
+  method: "GET" | "POST",
+): boolean => {
+  if (mode === "normal") return true;
+  if (method === "GET") {
+    return (
+      route.intent === "view" ||
+      route.readOnlyGet === true ||
+      route.readOnlyWrite !== undefined
+    );
+  }
+  return route.readOnlyWrite === "always" || route.readOnlyWrite === mode;
+};
+
 export const adminDestinationAllowed = (
   id: AdminDestinationId,
   adminLevel: AdminLevel,
-  isReadOnly: boolean,
+  mode: SiteMode,
+  method: "GET" | "POST" = "GET",
 ): boolean => {
   const route = adminDestination(id);
   return (
-    route.audience.some((level) => level === adminLevel) &&
-    !(isReadOnly && route.intent === "write-form")
+    route.audience.includes(adminLevel) && adminRouteOpen(route, mode, method)
   );
 };
 

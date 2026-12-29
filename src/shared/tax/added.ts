@@ -1,5 +1,5 @@
 // effects: pure
-import type { TaxState } from "#shared/tax/transitions.ts";
+import type { TaxState } from "./transitions.ts";
 
 /** The part of a saved assessment record that this reader needs. */
 type SavedAssessment = { bookingGroup: string; state: TaxState };

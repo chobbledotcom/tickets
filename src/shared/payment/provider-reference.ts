@@ -1,9 +1,9 @@
 // effects: pure
 import * as v from "valibot";
-import { type ResourceId, ResourceIdSchema } from "#payment/resource-id.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 import { PaymentProviderSchema, type PaymentProviderType } from "#types";
+import { type ResourceId, ResourceIdSchema } from "./resource-id.ts";
 
 const PAYMENT_REFERENCE_PREFIX = "payment-reference:1:";
 

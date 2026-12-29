@@ -1,8 +1,8 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { builderForm } from "#features/builder/fields.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { builderForm } from "#templates/fields/builder.ts";
 import { byName } from "#test-utils/fields.ts";
 
 describe("builder form", () => {

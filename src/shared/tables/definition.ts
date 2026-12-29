@@ -9,8 +9,8 @@
  */
 
 import { allUnique } from "#shared/all-unique.ts";
-import type { KeyedTableColumn, TableColumn } from "#shared/tables/column.ts";
-import type { TableLayoutDefinition } from "#shared/tables/layout.ts";
+import type { KeyedTableColumn, TableColumn } from "./column.ts";
+import type { TableLayoutDefinition } from "./layout.ts";
 
 type TableColumns<TRow, TContext> = readonly TableColumn<TRow, TContext>[];
 

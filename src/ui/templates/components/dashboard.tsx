@@ -97,6 +97,7 @@ export const Panel = ({
   className,
   flush = false,
   footer,
+  id,
   title,
 }: {
   action?: PanelAction | undefined;
@@ -105,9 +106,10 @@ export const Panel = ({
   /** Remove inner body padding so a table sits flush against the card edges. */
   flush?: boolean;
   footer?: Child;
+  id?: string | undefined;
   title: string;
 }): JSX.Element => (
-  <section class={className ? `panel ${className}` : "panel"}>
+  <section class={className ? `panel ${className}` : "panel"} id={id}>
     <header class="panel-header">
       <h3>{title}</h3>
       {action?.href && (

@@ -1,0 +1,437 @@
+import { assert, assertStringIncludes } from "@std/assert";
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import { findBuiltSiteById } from "#features/built-sites/db.ts";
+import type {
+  BuiltSite,
+  BuiltSiteFormInput,
+} from "#features/built-sites/types.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectActivityLogShows,
+  expectFlashRedirect,
+} from "#test-utils/assertions/requests.ts";
+import {
+  expectHtmlResponse,
+  expectIncludesAll,
+  expectStatus,
+} from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  createTestBuiltSite,
+  deleteTestBuiltSite,
+  updateTestBuiltSite,
+} from "#test-utils/db-helpers/built-sites.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { builtSitesTestEnv } from "./env.ts";
+
+describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
+  describe("GET /admin/built-sites", () => {
+    it("shows empty built sites list", async () => {
+      const response = await adminGet("/admin/built-sites");
+      await expectHtmlResponse(
+        response,
+        200,
+        "Built sites",
+        "No built sites recorded",
+      );
+    });
+
+    it("shows built sites in table when present", async () => {
+      const site = await createTestBuiltSite({
+        name: "My Site",
+        siteUrl: "https://mysite.b-cdn.net",
+      });
+      const response = await adminGet("/admin/built-sites");
+      const html = await expectHtmlResponse(
+        response,
+        200,
+        "My Site",
+        "https://mysite.b-cdn.net",
+        `/admin/built-sites/${site.id}`,
+      );
+      assertStringIncludes(
+        html,
+        `href="/admin/built-sites/${site.id}">My Site</a>`,
+      );
+      assert(!html.includes(`/admin/built-sites/${site.id}/delete`));
+    });
+
+    it("shows Not assignable status for default sites", async () => {
+      await createTestBuiltSite({ name: "Default Site" });
+      const response = await adminGet("/admin/built-sites");
+      await expectHtmlResponse(response, 200, "Not assignable");
+    });
+
+    it("shows Available status for assignable sites", async () => {
+      await createTestBuiltSite({ assignable: true, name: "Ready Site" });
+      const response = await adminGet("/admin/built-sites");
+      await expectHtmlResponse(response, 200, "Available");
+    });
+
+    it("shows Assigned status for assigned sites", async () => {
+      const site = await createTestBuiltSite({
+        assignable: true,
+        name: "Taken Site",
+        siteUrl: "https://taken.b-cdn.net",
+      });
+      const { takePooledSiteForBuyer } = await import(
+        "#features/built-sites/claims.ts"
+      );
+      await takePooledSiteForBuyer([site], 42, [7], 7);
+
+      const response = await adminGet("/admin/built-sites");
+      await expectHtmlResponse(response, 200, "Assigned (order #42)");
+    });
+
+    it("displays script IDs separated by pipes below the table", async () => {
+      await createTestBuiltSite({
+        hostingId: "1111",
+        name: "Site 1",
+      });
+      await createTestBuiltSite({
+        hostingId: "222",
+        name: "Site 2",
+      });
+      await createTestBuiltSite({
+        hostingId: "",
+        name: "Site 3",
+      });
+      const response = await adminGet("/admin/built-sites");
+      const body = await response.text();
+      assertStringIncludes(body, "1111|222");
+      assert(!body.includes("1111|222|"));
+    });
+
+    it("displays empty string when no script IDs present", async () => {
+      await createTestBuiltSite({
+        hostingId: "",
+        name: "No Script",
+      });
+      const response = await adminGet("/admin/built-sites");
+      await expectHtmlResponse(response, 200);
+    });
+
+    it("warns when no qualifying renewal tier exists", async () => {
+      const response = await adminGet("/admin/built-sites");
+      const body = await response.text();
+      assertStringIncludes(body, "No renewal tier listing is configured");
+    });
+
+    it("lists qualifying tiers with units sold from real attendee data", async () => {
+      const { bookAttendee } = await import(
+        "#test-utils/db-helpers/attendee-payments.ts"
+      );
+      const { createTestListing } = await import(
+        "#test-utils/db-helpers/listings.ts"
+      );
+      const tier = await createTestListing({
+        hidden: true,
+        maxAttendees: 100,
+        monthsPerUnit: 1,
+        name: "Listed Monthly Tier",
+        purchaseOnly: true,
+        unitPrice: 500,
+      });
+      // Two bookings on this tier, total quantity = 5.
+      await bookAttendee(tier, { quantity: 2 });
+      await bookAttendee(tier, { quantity: 3 });
+
+      const response = await adminGet("/admin/built-sites");
+      const body = await response.text();
+      expectIncludesAll(body, [
+        "Listed Monthly Tier",
+        // Sum of quantities, not the booking count.
+        ">5<",
+      ]);
+      assert(!body.includes("No renewal tier listing is configured"));
+    });
+  });
+
+  describe("GET /admin/built-sites/new", () => {
+    it("shows create built site form", async () => {
+      const response = await adminGet("/admin/built-sites/new");
+      await expectHtmlResponse(
+        response,
+        200,
+        "Add Built Site",
+        "Site name",
+        "Site URL",
+        "Database URL",
+        "Database token",
+        "Hosting ID",
+      );
+    });
+  });
+
+  describe("POST /admin/built-sites", () => {
+    it("creates built site and redirects", async () => {
+      const site = await createTestBuiltSite({
+        name: "New Site",
+        siteUrl: "https://new.b-cdn.net",
+      });
+      expect(site.name).toBe("New Site");
+      expect(site.siteUrl).toBe("https://new.b-cdn.net");
+    });
+
+    it("creates built site without db credentials", async () => {
+      const { response } = await adminFormPost("/admin/built-sites", {
+        name: "No DB Site",
+        siteUrl: "https://nodb.b-cdn.net",
+      });
+      await expectFlashRedirect(
+        "/admin/built-sites/1",
+        expect.stringContaining("created"),
+      )(response);
+    });
+
+    /** The form fields each required-field refusal posts, and its message. */
+    const missingFieldCases: readonly [
+      title: string,
+      fields: Record<string, string>,
+      message: string,
+    ][] = [
+      [
+        "rejects missing name",
+        { name: "", siteUrl: "https://test.b-cdn.net" },
+        "Site name is required",
+      ],
+      [
+        "rejects missing siteUrl",
+        { name: "Test", siteUrl: "" },
+        "Site URL is required",
+      ],
+    ];
+
+    for (const [title, fields, message] of missingFieldCases) {
+      it(title, async () => {
+        const { response } = await adminFormPost("/admin/built-sites", fields);
+        expect(response.status).toBe(302);
+        expectFlash(response, expect.stringContaining(message), false);
+      });
+    }
+
+    it("rejects http, localhost and IP bunny URLs", async () => {
+      for (const siteUrl of [
+        "http://test.b-cdn.net",
+        "https://localhost",
+        "https://1.1.1.1",
+        "https://[::1]/",
+      ]) {
+        const { response } = await adminFormPost("/admin/built-sites", {
+          name: "Test",
+          siteUrl,
+        });
+        expect(response.status).toBe(302);
+        expectFlash(
+          response,
+          expect.stringContaining("URL must use https://"),
+          false,
+        );
+      }
+    });
+
+    const providerCases: {
+      title: string;
+      input: Partial<BuiltSiteFormInput>;
+      stored: Partial<BuiltSite>;
+    }[] = [
+      {
+        input: {
+          hostingProvider: "deno",
+          name: "Deno Hosted",
+          siteUrl: "https://app.deno.dev",
+        },
+        stored: { hostingProvider: "deno" },
+        title: "stores deno hostingProvider when submitted",
+      },
+      {
+        input: {
+          dbProvider: "turso",
+          name: "Turso DB Site",
+          siteUrl: "https://turso-site.b-cdn.net",
+        },
+        stored: { dbProvider: "turso" },
+        title: "stores turso dbProvider when submitted",
+      },
+    ];
+
+    for (const { title, input, stored } of providerCases) {
+      it(title, async () => {
+        expect(await createTestBuiltSite(input)).toMatchObject(stored);
+      });
+    }
+  });
+
+  describe("nav link", () => {
+    it("builds link visible when CAN_BUILD_SITES is true", async () => {
+      Deno.env.set("CAN_BUILD_SITES", "true");
+      try {
+        const response = await adminGet("/admin/built-sites");
+        const body = await response.text();
+        expectIncludesAll(body, [
+          "/admin/built-sites",
+          // The nav link is labelled "Builds" (the page title stays "Built sites").
+          ">Builds<",
+        ]);
+      } finally {
+        Deno.env.delete("CAN_BUILD_SITES");
+      }
+    });
+
+    it("built sites link hidden when CAN_BUILD_SITES is not set", async () => {
+      Deno.env.delete("CAN_BUILD_SITES");
+      const response = await adminGet("/admin/built-sites");
+      const body = await response.text();
+      assert(!body.includes('href="/admin/built-sites"'));
+    });
+  });
+
+  describe("activity logging", () => {
+    it("logs built site creation", async () => {
+      await createTestBuiltSite({ name: "Logged Site" });
+      await expectActivityLogShows("Logged Site", "created");
+    });
+
+    it("logs built site update", async () => {
+      const site = await createTestBuiltSite({ name: "Before Update" });
+      await updateTestBuiltSite(site.id, { name: "Updated Site" });
+      await expectActivityLogShows("Updated Site", "updated");
+    });
+
+    it("logs built site deletion", async () => {
+      const site = await createTestBuiltSite({ name: "Deleted Site" });
+      await deleteTestBuiltSite(site.id);
+      await expectActivityLogShows("Deleted Site", "deleted");
+    });
+  });
+
+  describe("update channel", () => {
+    it("create form offers the update-channel selector", async () => {
+      const response = await adminGet("/admin/built-sites/new");
+      await expectHtmlResponse(
+        response,
+        200,
+        "Update channel",
+        "Release (stable only)",
+        "Beta (beta + stable)",
+        "Alpha (every release)",
+      );
+    });
+
+    it("defaults the channel to release when the form omits it", async () => {
+      const site = await createTestBuiltSite({ name: "Defaulted" });
+      expect(site.updates).toBe("release");
+    });
+
+    it("persists a chosen channel on create", async () => {
+      const site = await createTestBuiltSite({
+        name: "Beta Channel",
+        updates: "beta",
+      });
+      expect(site.updates).toBe("beta");
+    });
+
+    it("editing changes the channel", async () => {
+      const site = await createTestBuiltSite({ name: "Channel Edit" });
+      const updated = await updateTestBuiltSite(site.id, { updates: "alpha" });
+      expect(updated.updates).toBe("alpha");
+    });
+
+    it("an edit that omits the updates field preserves the channel", async () => {
+      const site = await createTestBuiltSite({
+        name: "Keep Beta",
+        updates: "beta",
+      });
+      // A POST with the older field set (no `updates`) must not silently reset
+      // the channel to the default — the route only carries a recognised value.
+      const { response } = await adminFormPost(
+        `/admin/built-sites/${site.id}/edit`,
+        { name: "Keep Beta Renamed", siteUrl: site.siteUrl },
+      );
+      expect(response.status).toBe(302);
+      expect(await findBuiltSiteById(site.id)).toMatchObject({
+        name: "Keep Beta Renamed",
+        updates: "beta",
+      });
+    });
+
+    it("rejects an unknown channel value", async () => {
+      const { response } = await adminFormPost("/admin/built-sites", {
+        name: "Bad Channel",
+        siteUrl: "https://chan.b-cdn.net",
+        updates: "stable",
+      });
+      expect(response.status).toBe(302);
+      expectFlash(
+        response,
+        expect.stringContaining(
+          "Update channel must be alpha, beta or release",
+        ),
+        false,
+      );
+    });
+
+    it("the fleet list shows each site's channel", async () => {
+      await createTestBuiltSite({ name: "Listed Site", updates: "beta" });
+      const response = await adminGet("/admin/built-sites");
+      const html = await expectHtmlResponse(response, 200, "Updates");
+      assertStringIncludes(html, "<td>beta</td>");
+    });
+  });
+
+  describe("edit/delete error fallback", () => {
+    it("returns 404 when built site not found during edit error", async () => {
+      const { response } = await adminFormPost("/admin/built-sites/999/edit", {
+        name: "",
+        siteUrl: "https://test.b-cdn.net",
+      });
+      expectStatus(404)(response);
+    });
+
+    it("returns 404 when built site not found during delete error", async () => {
+      const { response } = await adminFormPost(
+        "/admin/built-sites/999/delete",
+        {
+          confirmIdentifier: "Wrong",
+        },
+      );
+      expectStatus(404)(response);
+    });
+  });
+});
+
+// The built-sites section is hidden from the nav when CAN_BUILD_SITES is off,
+// so none of its routes should be reachable either — a page for a disabled
+// feature must not serve.
+describeWithEnv(
+  "built-sites routes are hidden when CAN_BUILD_SITES is off",
+  { db: true, env: { CAN_BUILD_SITES: undefined } },
+  () => {
+    it("every built-sites route 404s while the feature is off", async () => {
+      // createTestBuiltSite flips the flag on only for its own request, so the
+      // site exists but the section is still off for the checks below.
+      const site = await createTestBuiltSite({ name: "Hidden" });
+      const getPaths = [
+        "/admin/built-sites",
+        "/admin/built-sites/new",
+        `/admin/built-sites/${site.id}/edit`,
+        `/admin/built-sites/${site.id}/delete`,
+      ];
+      for (const path of getPaths) {
+        expectStatus(404)(await adminGet(path));
+      }
+      // A POST action (create and a per-site action) is gated too.
+      const { response: created } = await adminFormPost("/admin/built-sites", {
+        name: "Nope",
+        siteUrl: "https://nope.b-cdn.net",
+      });
+      expectStatus(404)(created);
+      const { response: provisioned } = await adminFormPost(
+        `/admin/built-sites/${site.id}/provision-scheduler`,
+        {},
+      );
+      expectStatus(404)(provisioned);
+    });
+  },
+);

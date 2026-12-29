@@ -1,6 +1,6 @@
 // effects: pure
 /// <reference lib="dom" />
-import { acceptsSender } from "#shared/email-providers.ts";
+import { acceptsSender } from "#shared/email/providers.ts";
 import { requiredAttribute, requiredChild } from "#src/ui/client/dom.ts";
 
 /** Refuse a bad sender before a redirect discards the new API key. */

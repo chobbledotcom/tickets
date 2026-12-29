@@ -16,6 +16,17 @@ on:
           - production
   push:
     branches: [main]
+    paths:
+      - "src/ui/**"
+      - "src/locales/**"
+      - "src/features/**"
+      - "scripts/guides/**"
+      - "scripts/screenshots/**"
+      - "scripts/run-guide-evidence.ts"
+      - "specs/**"
+      - "test/specs/**"
+      - ".github/actions/publish-guide-videos/**"
+      - ".github/workflows/publish-guides.yml"
 
 permissions:
   contents: read

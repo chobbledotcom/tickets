@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
+import { getListingForm } from "#features/listings/fields.ts";
 import { initClosesAtAutofill } from "#src/ui/client/admin/closes-at-autofill.ts";
-import { getListingForm } from "#templates/fields/listing.ts";
 import {
   createDomInstaller,
   fireEvent,
@@ -77,7 +77,7 @@ describe("closes-at autofill", () => {
   });
 
   it("wires nothing when the page shows no closing time parts", () => {
-    const window = dom.installDom(getListingForm().section("basics"));
+    const window = dom.installDom(getListingForm().renderField("date"));
 
     expect(() => initClosesAtAutofill()).not.toThrow();
     expect(

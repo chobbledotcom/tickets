@@ -5,7 +5,7 @@ import {
   extractTokenSegment,
   parseTokens,
   WALLET_CACHE_CONTROL,
-} from "#routes/tickets/token-utils.ts";
+} from "#features/tickets/token-utils.ts";
 
 describe("parseTokens", () => {
   it("splits on +, drops empty segments, and de-duplicates", () => {
@@ -63,7 +63,7 @@ describe("extractTokenSegment", () => {
 describe("createTokenRoute", () => {
   const request = new Request("http://localhost/t/abc");
   const route = createTokenRoute("t", {
-    GET: () => new Response("ok"),
+    GET: async () => ({ failedTokens: [], response: new Response("ok") }),
   });
 
   it("returns null when the path has no token segment for the prefix", async () => {

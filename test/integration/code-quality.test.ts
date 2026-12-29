@@ -77,7 +77,7 @@ const ALLOWED_RAW_DB = [
 // Files that write SQL text for a reader other than the database.
 const PLAIN_SQL_TEXT_FILES = [
   // The backup writer exports each table as INSERT text into the dump file.
-  "shared/db/backup-snapshot.ts",
+  "features/backups/snapshot.ts",
   // These migration descriptions quote the query that the index serves.
   "shared/db/migrations/2026-06-25_listing_attendee_ledger_event_group_index.ts",
   "shared/db/migrations/2026-07-06_listing_attendees_end_start_index.ts",

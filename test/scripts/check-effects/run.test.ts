@@ -86,4 +86,16 @@ describe("effects check", () => {
       `Cannot read the import aliases in ${FIXTURES}/no-aliases.json.`,
     ]);
   });
+
+  it("matches the deno.json task permissions in its shebang", () => {
+    const firstLine = Deno.readTextFileSync("scripts/check-effects.ts").split(
+      "\n",
+    )[0];
+    const task = JSON.parse(Deno.readTextFileSync("deno.json")).tasks[
+      "check:effects"
+    ];
+    expect(firstLine).toBe(
+      `#!/usr/bin/env -S ${task.replace(/ scripts\/check-effects\.ts$/, "")}`,
+    );
+  });
 });

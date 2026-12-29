@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
+import { overAdmissionNoteText } from "#features/scanner/reply.ts";
 import { t } from "#i18n";
-import { overAdmissionNoteText } from "#routes/admin/scan-reply.ts";
 import {
   NOTES_BLOCK,
   NOTES_SUMMARY,

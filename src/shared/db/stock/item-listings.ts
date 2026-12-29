@@ -5,31 +5,13 @@
  * quantity per booking. All link checks run inside `withTransaction`.
  */
 
+import { projectPart } from "#db/fill-together.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
-import { readBatchPrimary } from "#db/read.ts";
+import { primaryBatchPart } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { among, not, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import {
-  packedKitLinksQuery,
-  STOCK_MEASURE_COLUMNS,
-} from "#db/stock/accessories.ts";
-import { stockHeld } from "#db/stock/attribute-snapshot.ts";
-import {
-  hasLinksFor,
-  itemSummaryQuery,
-  multiUnitLinkCheck,
-  pairLinkOps,
-  type StockMemberSummary,
-} from "#db/stock/link-writes.ts";
-import {
-  listingKeys,
-  listingLinkCommands,
-  listingPair,
-  namedListings,
-} from "#db/stock/listing-links.ts";
-import { listingPoolReads, totalsByPool } from "#db/stock/pool-listings.ts";
 import { insertInto } from "#db/write.ts";
 import { summarizeStockCollection } from "#shared/stock/calculators.ts";
 import { effectiveStockStatus } from "#shared/stock/holds.ts";
@@ -38,6 +20,22 @@ import {
   updateItemListingRefusalOrNull,
 } from "#shared/stock/item-listings.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
+import { packedKitLinksQuery, STOCK_MEASURE_COLUMNS } from "./accessories.ts";
+import { stockHeld } from "./attribute-snapshot.ts";
+import {
+  hasLinksFor,
+  itemSummaryQuery,
+  multiUnitLinkCheck,
+  pairLinkOps,
+  type StockMemberSummary,
+} from "./link-writes.ts";
+import {
+  listingKeys,
+  listingLinkCommands,
+  listingPair,
+  namedListings,
+} from "./listing-links.ts";
+import { listingPoolReads, totalsByPool } from "./pool-listings.ts";
 
 const linksTable = tables.stock_item_listings;
 const itemsTable = tables.stock_items;
@@ -105,32 +103,37 @@ const attachableStockItemsQuery = (listingId: number) => {
     .pick("id", "name", "sku");
 };
 
-/** Load both sets of links and their choices in one primary batch. */
-export const listingStockData = async (listingId: number) => {
-  const [
-    linkedItems,
-    attachableItems,
-    packedLinks,
-    pools,
-    attachablePools,
-    members,
-  ] = await readBatchPrimary([
+/** The stock links and their choices must come from the primary. */
+export const listingStockPart = (listingId: number) => {
+  const stock = primaryBatchPart([
     linkedStockItemsQuery(listingId),
     attachableStockItemsQuery(listingId),
     packedKitLinksQuery(),
     ...listingPoolReads(listingId),
   ]);
-  const totals = totalsByPool(members);
-  return {
-    attachableItems,
-    attachablePools,
-    linkedItems: linkedItems.map(({ held, ...item }) => ({
-      ...item,
-      status: effectiveStockStatus(item.status, Boolean(held)),
-    })),
-    linkedPools: pools.map((pool) => ({ ...pool, ...totals(pool.poolId) })),
-    summary: summarizeStockCollection(linkedItems, packedLinks),
-  };
+  return projectPart(
+    stock,
+    ([
+      linkedItems,
+      attachableItems,
+      packedLinks,
+      pools,
+      attachablePools,
+      members,
+    ]) => {
+      const totals = totalsByPool(members);
+      return {
+        attachableItems,
+        attachablePools,
+        linkedItems: linkedItems.map(({ held, ...item }) => ({
+          ...item,
+          status: effectiveStockStatus(item.status, Boolean(held)),
+        })),
+        linkedPools: pools.map((pool) => ({ ...pool, ...totals(pool.poolId) })),
+        summary: summarizeStockCollection(linkedItems, packedLinks),
+      };
+    },
+  );
 };
 
 const ops = pairLinkOps(

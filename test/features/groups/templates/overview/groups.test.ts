@@ -1,0 +1,409 @@
+import { assert, assertStringIncludes } from "@std/assert";
+import { expect } from "@std/expect";
+import { beforeAll, describe, it } from "@std/testing/bdd";
+import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
+import { GroupOverviewPanel } from "#features/groups/overview-panel.tsx";
+import { t } from "#i18n";
+import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import {
+  sizeQuestionAnswerData,
+  testAttendee,
+  testGroup,
+  testListingWithCount,
+} from "#test-utils/factories.ts";
+
+const moneyTotals = (
+  overrides: Partial<ListingMoneyTotals> = {},
+): ListingMoneyTotals => ({
+  externalCosts: 0,
+  externalIncome: 0,
+  grossSales: 0,
+  manualAdjustments: 0,
+  netBalance: 0,
+  recognisedIncome: 0,
+  refunds: 0,
+  servicingCosts: 0,
+  transferCount: 0,
+  ...overrides,
+});
+
+/** Render the Overview panel with sensible defaults for the fields a given test
+ * doesn't care about. */
+const overviewHtml = (
+  overrides: Partial<Parameters<typeof GroupOverviewPanel>[0]> & {
+    group: Parameters<typeof GroupOverviewPanel>[0]["group"];
+  },
+): string =>
+  String(
+    GroupOverviewPanel({
+      allowedDomain: "localhost",
+      attendees: [],
+      hasPaidListing: false,
+      listings: [],
+      money: moneyTotals(),
+      shareable: true,
+      ungroupedListings: [],
+      ...overrides,
+    }),
+  );
+
+describe("group admin panels", () => {
+  beforeAll(setupAdminPageTest);
+
+  describe("GroupOverviewPanel", () => {
+    it("shows Group Customers row with cap, count, and remaining", () => {
+      const group = testGroup({ maxAttendees: 50, name: "Summer Festival" });
+      const html = overviewHtml({
+        group,
+        listings: [
+          testListingWithCount({ attendeeCount: 12, id: 1 }),
+          testListingWithCount({ attendeeCount: 8, id: 2 }),
+        ],
+      });
+      expectIncludesAll(html, [
+        "Group Customers",
+        "20 / 50",
+        "30 remain",
+        "across all listings",
+      ]);
+    });
+
+    it("Group Customers row drops cap fragment when group is uncapped", () => {
+      const group = testGroup({ maxAttendees: 0, name: "Open Group" });
+      const html = overviewHtml({
+        group,
+        listings: [testListingWithCount({ attendeeCount: 5 })],
+      });
+      const groupRow = html.match(
+        /<th>Group Customers<\/th><td>([\s\S]*?)<\/td>/,
+      );
+      expect(groupRow).not.toBeNull();
+      const groupCell = groupRow![1] ?? "";
+      assertStringIncludes(groupCell, "(no group cap)");
+      assert(!groupCell.includes("remain"));
+      assert(!groupCell.includes(" / "));
+    });
+
+    it("shows the capacity meter for a cap of one", () => {
+      const group = testGroup({ maxAttendees: 1, name: "Single Seat" });
+      const html = overviewHtml({
+        group,
+        listings: [testListingWithCount({ attendeeCount: 0 })],
+      });
+      expectIncludesAll(html, ["0 / 1", "1 remain"]);
+      assert(!html.includes("(no group cap)"));
+    });
+
+    it("keeps one space between the meter and its scope note", () => {
+      const group = testGroup({ maxAttendees: 50 });
+      const html = overviewHtml({
+        group,
+        listings: [testListingWithCount({ attendeeCount: 20 })],
+      });
+      assertStringIncludes(html, "30 remain</span> <small>");
+    });
+
+    it("headlines the detail table with the group name across both columns", () => {
+      const html = overviewHtml({ group: testGroup({ name: "Named Group" }) });
+      assertStringIncludes(html, '<th colspan="2">Named Group</th>');
+    });
+
+    it("keeps the hidden row off a group that is not hidden", () => {
+      const html = overviewHtml({
+        group: testGroup({ hidden: false, name: "Visible Group" }),
+      });
+      assertStringIncludes(html, "Visible Group");
+      assert(!html.includes(t("listings_table.yes_not_shown_in_public_list")));
+    });
+
+    it("Group Customers row gets danger-text when at cap", () => {
+      const group = testGroup({ maxAttendees: 10 });
+      const html = overviewHtml({
+        group,
+        listings: [testListingWithCount({ attendeeCount: 10 })],
+      });
+      expectIncludesAll(html, ["danger-text", "10 / 10", "0 remain"]);
+    });
+
+    it("shows a running-total mismatch for group listings", () => {
+      const group = testGroup({ maxAttendees: 20 });
+      const html = overviewHtml({
+        attendees: [
+          testAttendee({
+            id: 1,
+            listing_id: 1,
+            price_paid: "2500",
+            quantity: 2,
+          }),
+        ],
+        group,
+        hasPaidListing: true,
+        listings: [
+          testListingWithCount({
+            attendeeCount: 9,
+            id: 1,
+            income: 9000,
+            ticketsCount: 5,
+          }),
+        ],
+      });
+      expectIncludesAll(html, [
+        "Running total check",
+        "expected <strong>2</strong>, got",
+        "Review group listings",
+      ]);
+    });
+
+    it("shows income for an override-priced package whose listings are free", () => {
+      // An override-priced package charges via package_price even when its member
+      // listings are free, so the loader passes hasPaidListing=true despite the
+      // listings reading as unpaid. The revenue row must still render.
+      const group = testGroup({ isPackage: true, maxAttendees: 20 });
+      const listings = [testListingWithCount({ attendeeCount: 2, id: 1 })];
+      const attendees = [
+        testAttendee({ id: 1, listing_id: 1, price_paid: "2500", quantity: 2 }),
+      ];
+      const withRevenue = overviewHtml({
+        attendees,
+        group,
+        hasPaidListing: true,
+        listings,
+      });
+      assertStringIncludes(withRevenue, "Total income earned");
+
+      // Without a paid listing the revenue row is omitted entirely.
+      const withoutRevenue = overviewHtml({
+        attendees,
+        group,
+        hasPaidListing: false,
+        listings,
+      });
+      assert(!withoutRevenue.includes("Total income earned"));
+    });
+
+    it("summarises group income and servicing costs with a filtered ledger link", () => {
+      const group = testGroup({ id: 8, name: "Summer Festival" });
+      const html = overviewHtml({
+        group,
+        hasPaidListing: true,
+        ledgerHref: "/admin/ledger?group=8",
+        listings: [
+          testListingWithCount({ cost: 3000, income: 12000, profit: 9000 }),
+          testListingWithCount({ cost: 1000, income: 8000, profit: 7000 }),
+        ],
+        money: moneyTotals({
+          grossSales: 20000,
+          netBalance: 20000,
+          recognisedIncome: 20000,
+          refunds: 1200,
+          servicingCosts: 4000,
+          transferCount: 3,
+        }),
+      });
+      expectIncludesAll(html, [
+        "Money in and out",
+        "Total income earned",
+        "+£200",
+        "Service event costs",
+        "Refunds",
+        "−£12",
+        "−£40",
+        "Net after refunds and costs",
+        "£160",
+      ]);
+      assert(!html.includes("+£160"));
+      expectIncludesAll(html, [
+        "<strong>Net after refunds and costs</strong>",
+        'href="/admin/ledger?group=8"',
+        "View this group's money changes",
+        "View every change in the group's money.",
+      ]);
+    });
+
+    it("does not offer a forbidden ledger link without owner access", () => {
+      const html = overviewHtml({
+        group: testGroup({ id: 8 }),
+        hasPaidListing: true,
+        listings: [testListingWithCount({ income: 12000 })],
+        money: moneyTotals({
+          grossSales: 12000,
+          netBalance: 12000,
+          recognisedIncome: 12000,
+          transferCount: 1,
+        }),
+      });
+      assertStringIncludes(html, "Total income earned");
+      assert(!html.includes("/admin/ledger?group=8"));
+    });
+
+    it("shows money and its ledger link for a free group with only costs", () => {
+      const html = overviewHtml({
+        group: testGroup({ id: 8 }),
+        hasPaidListing: false,
+        ledgerHref: "/admin/ledger?group=8",
+        listings: [testListingWithCount({ cost: 3000, profit: -3000 })],
+        money: moneyTotals({
+          servicingCosts: 3000,
+          transferCount: 1,
+        }),
+      });
+      expectIncludesAll(html, [
+        "Money in and out",
+        "Service event costs",
+        "−£30",
+        'href="/admin/ledger?group=8"',
+      ]);
+    });
+
+    it("shows ledger income in the group detail table", () => {
+      const html = overviewHtml({
+        group: testGroup({ id: 8 }),
+        hasPaidListing: false,
+        money: moneyTotals({ recognisedIncome: 2500 }),
+      });
+      assertStringIncludes(html, "<th>Total Revenue</th><td>£25</td>");
+    });
+
+    it("shows money and its ledger link for a free group with only outside costs", () => {
+      const html = overviewHtml({
+        group: testGroup({ id: 8 }),
+        hasPaidListing: false,
+        ledgerHref: "/admin/ledger?group=8",
+        money: moneyTotals({
+          externalCosts: 3000,
+          netBalance: -3000,
+          transferCount: 1,
+        }),
+      });
+      expectIncludesAll(html, [
+        "Money in and out",
+        '<th>Costs paid outside checkout</th><td class="col-amount">−£30</td>',
+        'href="/admin/ledger?group=8"',
+      ]);
+    });
+
+    it("suppresses the public URL / QR / embed when the group isn't shareable", () => {
+      const group = testGroup({ isPackage: true, name: "Sold Out Pkg" });
+      const listings = [testListingWithCount({ attendeeCount: 0, id: 1 })];
+
+      const shareable = overviewHtml({ group, listings, shareable: true });
+      expectIncludesAll(shareable, [
+        `localhost/ticket/${group.slug}`,
+        `embed-script-${group.id}`,
+        // The Embed action is a label for the hidden toggle, and the embed code
+        // rows start hidden, exactly as on the listing page.
+        `<label class="small-action" for="embed-toggle-${group.id}">Embed</label>`,
+        `class="visually-hidden embed-toggle" id="embed-toggle-${group.id}" type="checkbox"`,
+      ]);
+      expect((shareable.match(/class="embed-code-row"/g) ?? []).length).toBe(2);
+
+      const unshareable = overviewHtml({ group, listings, shareable: false });
+      assert(!unshareable.includes(`localhost/ticket/${group.slug}`));
+      assert(!unshareable.includes(`embed-script-${group.id}`));
+      assertStringIncludes(unshareable, "isn't currently for sale");
+    });
+
+    it("shows the check-in, revenue, and answer rows the shared stats build", () => {
+      const html = overviewHtml({
+        attendees: [
+          testAttendee({ checked_in: 2, id: 1, listing_id: 1, quantity: 2 }),
+        ],
+        group: testGroup({ id: 8 }),
+        money: moneyTotals({ recognisedIncome: 2500 }),
+        questionData: sizeQuestionAnswerData(),
+      });
+      expectIncludesAll(html, [
+        "<th>Total Revenue</th><td>£25</td>",
+        "<th>Tickets Checked In</th>",
+        "Size?",
+        "Small (2), Large (1)",
+      ]);
+    });
+
+    it("leaves the answer rows out when the group carries no questions", () => {
+      const html = overviewHtml({
+        group: testGroup({ id: 8 }),
+        money: moneyTotals({ recognisedIncome: 2500 }),
+      });
+      assertStringIncludes(html, "<th>Total Revenue</th><td>£25</td>");
+      assert(!html.includes("Size?"));
+    });
+
+    it("shows one save form with members checked and other listings unchecked", () => {
+      const group = testGroup({ id: 9, name: "Target" });
+      const html = overviewHtml({
+        group,
+        listings: [testListingWithCount({ id: 1, name: "Member" })],
+        ungroupedListings: [testListingWithCount({ id: 7, name: "Joinable" })],
+      });
+      expectIncludesAll(html, [
+        `<form action="/admin/groups/${group.id}/set-listings" autocomplete="off" method="POST">`,
+        "<h2>Linked items</h2>",
+        "This group is linked to 1 item.",
+        "<legend>Listings</legend>",
+        '<input checked name="listingIds" type="checkbox" value="1"',
+        '<input name="listingIds" type="checkbox" value="7"',
+        "<span>Save</span>",
+      ]);
+      assert(!html.includes("/add-listings"));
+      assert(!html.includes("/remove-listings"));
+      assert(!html.includes("<th>Listing name</th>"));
+    });
+
+    it("shows six unchecked listings and hides the rest", () => {
+      const group = testGroup({ name: "Target" });
+      const html = overviewHtml({
+        group,
+        ungroupedListings: Array.from({ length: 7 }, (_, index) =>
+          testListingWithCount({
+            id: index + 1,
+            name: `Listing ${index + 1}`,
+          }),
+        ),
+      });
+      const moreAt = html.indexOf("<summary>More listings</summary>");
+      expect(moreAt).toBeGreaterThan(-1);
+      for (const id of [1, 2, 3, 4, 5, 6]) {
+        expect(html.indexOf(`value="${id}"`)).toBeLessThan(moreAt);
+      }
+      expect(html.indexOf('value="7"')).toBeGreaterThan(moreAt);
+    });
+
+    it("shows deactivated listings muted and last", () => {
+      const group = testGroup({ name: "Target" });
+      const html = overviewHtml({
+        group,
+        ungroupedListings: [
+          testListingWithCount({ active: false, id: 7, name: "Retired" }),
+          testListingWithCount({ active: true, id: 8, name: "Live" }),
+        ],
+      });
+      const live = html.indexOf('value="8"');
+      const retired = html.indexOf(
+        '<label class="muted"><input name="listingIds" type="checkbox" value="7"',
+      );
+      expect(live).toBeGreaterThan(-1);
+      expect(retired).toBeGreaterThan(live);
+    });
+
+    it("keeps a differently configured listing enabled for one save", () => {
+      // The final set decides the rules. The operator can clear the clashing
+      // member and tick this listing in the same save.
+      const group = testGroup({ name: "Target" });
+      const html = overviewHtml({
+        group,
+        listings: [testListingWithCount({ id: 1, listingType: "standard" })],
+        ungroupedListings: [
+          testListingWithCount({
+            id: 8,
+            listingType: "daily",
+            name: "Striker",
+          }),
+        ],
+      });
+      assertStringIncludes(html, 'value="8"');
+      assert(!html.includes('<input disabled name="listingIds"'));
+    });
+  });
+});

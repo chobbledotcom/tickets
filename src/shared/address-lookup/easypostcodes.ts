@@ -10,6 +10,7 @@
 import * as v from "valibot";
 import { mapNotNullish } from "#fp";
 import { defineApiClient } from "#shared/api-client.ts";
+import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import {
   errorResult,
   okResult,
@@ -72,7 +73,15 @@ const requestEntries = async (
   );
   return response.ok
     ? response.value
-    : errorResult(`EasyPostcodes lookup failed: ${String(response.error)}`);
+    : errorResult(
+        apiFaultText(
+          paramFault(
+            "lookup",
+            "EasyPostcodes lookup",
+            `failed: ${String(response.error)}`,
+          ),
+        ),
+      );
 };
 
 /** Look up a normalised postcode against the EasyPostcodes API. An

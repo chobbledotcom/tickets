@@ -8,12 +8,12 @@
 
 import { expect } from "@std/expect";
 import { getDb } from "#db/client.ts";
-import { setLogisticsAssignments } from "#db/logistics.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { getUserByUsername } from "#db/users.ts";
+import { setLogisticsAssignments } from "#features/logistics/db.ts";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { addDays } from "#shared/dates.ts";
@@ -29,9 +29,12 @@ import { createTestAgentSession, testCookie } from "#test-utils/session.ts";
 
 /** Assign logistics agents (vans) to the owner test user, so the staff run
  * sheet — scoped to the viewer's own agents — has deliveries to show. */
-export const assignOwnerAgents = async (agentIds: number[]): Promise<void> => {
+export const assignOwnerAgents = async (
+  agentIds: number[],
+): Promise<number> => {
   const owner = (await getUserByUsername(TEST_ADMIN_USERNAME))!;
   await userAgents.setIds(owner.id, agentIds);
+  return owner.id;
 };
 
 const fetchDeliveriesPath = async (path: string): Promise<string> => {

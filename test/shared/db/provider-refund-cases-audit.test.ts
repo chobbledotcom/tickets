@@ -1,13 +1,12 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getAllActivityLog } from "#db/activity-log.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { resolveProviderRefundCase } from "#db/provider-refund-case-resolution.ts";
 import { sql } from "#db/sql.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { addProviderRefundTestCase } from "#test-utils/provider-refund-cases.ts";
-import { withTestSession } from "#test-utils/session.ts";
 
 type StoredCase = {
   readonly refund_revision: number;
@@ -40,11 +39,9 @@ describeWithEnv("provider refund case audit", { db: true }, () => {
     await resolveReturned(id);
 
     expect((await storedCase(id))?.refund_revision).toBe(2);
-    expect(
-      (await withTestSession(() => getAllActivityLog())).map(
-        ({ message }) => message,
-      ),
-    ).toEqual([`Refund recovery ${id}: owner confirmed return`]);
+    expect(await activityMessages()).toEqual([
+      `Refund recovery ${id}: owner confirmed return`,
+    ]);
   });
 
   it("rolls the owner decision back when its audit entry cannot land", async () => {

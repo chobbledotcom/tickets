@@ -4,8 +4,9 @@
  * it to offer only the switch that changes something.
  */
 
-import { requireOne } from "#db/client.ts";
-import { sql } from "#db/sql.ts";
+import { projectPageRows } from "#db/fill-together.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 export type GroupSaleState = {
   readonly activeCount: number;
@@ -15,18 +16,14 @@ export type GroupSaleState = {
 /** Read a group's member count and how many members are active. No listing
  * row is read, so nothing is decrypted. A group with no members reports zero
  * for both. */
-export const getGroupSaleState = async (
-  groupId: number,
-): Promise<GroupSaleState> => {
-  const row = await requireOne<{
-    active_count: number;
-    listing_count: number;
-  }>(
-    sql`SELECT COUNT(listing.id) AS listing_count,
-            COALESCE(SUM(listing.active), 0) AS active_count
+export const groupSaleStatePart = (groupId: number) =>
+  projectPageRows(
+    typedSql<RowsStatement<GroupSaleState>>(
+      sql`SELECT COUNT(listing.id) AS listingCount,
+            COALESCE(SUM(listing.active), 0) AS activeCount
        FROM group_listings AS groupListing
        JOIN listings AS listing ON listing.id = groupListing.listing_id
       WHERE groupListing.group_id = ${groupId}`,
+    ),
+    ([row]) => requireValue(row, "Missing group sale counts"),
   );
-  return { activeCount: row.active_count, listingCount: row.listing_count };
-};

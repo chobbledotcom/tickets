@@ -12,9 +12,9 @@ import {
   alreadyProcessedResult,
   bookingSlot,
   createAttendeeForSession,
-} from "#routes/api/payment-processing/create.ts";
-import { specForFailure } from "#routes/api/payment-processing/store-refund.ts";
-import { promoActivityLines } from "#routes/api/payment-processing/tail.ts";
+} from "#features/api/payment-processing/create.ts";
+import { specForFailure } from "#features/api/payment-processing/store-refund.ts";
+import { promoActivityLines } from "#features/api/payment-processing/tail.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { ModifierApplication } from "#shared/checkout-pricing.ts";
 import type {
@@ -392,7 +392,6 @@ describeWithEnv("payment booking lines", { db: true }, () => {
         modifierId: 1,
         name: code,
         quantity: 1,
-        scopedSubtotal: listing.unitPrice,
       };
 
       await logActivities(

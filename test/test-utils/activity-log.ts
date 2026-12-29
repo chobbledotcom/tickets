@@ -1,19 +1,6 @@
 /**
- * Session-bound activity-log readers for tests.
- *
- * Activity-log messages are encrypted with the owner key, so reading them needs
- * the request's private key. In production those reads happen inside an
- * authenticated admin session; these wrappers reproduce that by running the
- * real reader inside the test owner's session context (see {@link
- * withTestSession}). A test that merely wants to assert "this action was
- * logged" can therefore call them exactly like the real functions — just
- * import from `#test-utils` instead of `#shared/db/activity-log.ts`.
- *
- * `logActivity` (a write) needs no session, so it is re-exported unchanged for
- * the convenience of files that both write and read the log.
- *
- * Tests that exercise the encryption itself, or the no-session fail-closed
- * path, should import the real readers from `#shared/db/activity-log.ts`.
+ * Read owner-key messages in the test owner's session.
+ * Tests without a session use readTestPart on the log directly.
  */
 
 import { expect } from "@std/expect";
@@ -23,6 +10,7 @@ import { execute, queryOne } from "#db/client.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { nowIso } from "#shared/now.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withTestSession } from "#test-utils/session.ts";
 
 export { logActivity } from "#db/activity-log.ts";
@@ -51,10 +39,14 @@ const withSession =
   (...args: Args): Promise<Result> =>
     withTestSession(() => fn(...args));
 
-export const getAllActivityLog = withSession(activityLogDb.getAllActivityLog);
+export const getAllActivityLog = withSession(async (limit: number = 100) => {
+  const { activity } = activityLogDb.globalActivityReads(limit);
+  return (await readTestPart(activity)).entries;
+});
 
 export const getListingActivityLog = withSession(
-  activityLogDb.getListingActivityLog,
+  (listingId: number, limit?: number) =>
+    readTestPart(activityLogDb.listingActivityPart(listingId, limit)),
 );
 
 export const getAttendeeActivityLog = withSession(

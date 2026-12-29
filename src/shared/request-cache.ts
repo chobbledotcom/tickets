@@ -16,7 +16,9 @@ import type {
   CacheInvalidation,
   CacheReadPolicy,
 } from "#shared/cache-registry.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { currentRequestStore } from "#shared/request-context.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** The per-request store: maps each cache's unique key to its cached data. */
 type CacheMap = Map<symbol, unknown>;
@@ -24,8 +26,10 @@ type CacheMap = Map<symbol, unknown>;
 const cacheMap = (): CacheMap | undefined =>
   publicPageCache() ?? currentRequestStore()?.cache;
 
-type RequestCollectionCache<T> = CollectionCache<T> &
+export type RequestCollectionCache<T> = CollectionCache<T> &
   CacheReadPolicy & {
+    /** Return the current request's cached rows or pending promise, if any. */
+    peek: () => T[] | Promise<T[]> | undefined;
     /** Hand this request's cache an answer already read by a batched query, so
      * `getAll` serves it instead of querying. Outside a request there is nowhere
      * to keep it, so the next `getAll` reads for itself. */
@@ -111,6 +115,7 @@ export const requestCache = <T>(
     invalidate: slot.invalidate,
 
     needsPrimary: slot.primaryRefill.needsPrimary,
+    peek: slot.read,
     prime: (items: T[]): void => slot.write(items),
 
     size: (): number => {
@@ -123,18 +128,28 @@ export const requestCache = <T>(
 /** A lookup that answers a whole batch of ids in one go. */
 export type BatchLookup<T> = (ids: number[]) => Promise<Map<number, T>>;
 
+/** A planned batch lookup that integrates with {@link readPage}. */
+export type BatchCachePlan<T> =
+  | {
+      readonly cached: true;
+      readonly result: () => Promise<Map<number, T>>;
+    }
+  | {
+      readonly cached: false;
+      readonly missing: number[];
+      readonly prime: (entries: Map<number, T>) => void;
+      readonly result: () => Promise<Map<number, T>>;
+    };
+
 /** A per-request memo for lookups that arrive in batches. */
 interface RequestBatchCache<T> extends CacheReadPolicy {
-  /** Read a second result in the same trip as a known set of entries. */
-  fillWith: <Result>(
-    ids: readonly number[],
-    load: (
-      missing: number[],
-    ) => Promise<{ entries: Map<number, T>; result: Result }>,
-  ) => Promise<Result>;
   /** The value for every id asked for. Only the ids this request has not
    * looked up yet reach `fetchMany`. */
   getMany: (ids: readonly number[]) => Promise<Map<number, T>>;
+  /** Plan a batch lookup against this request's cache so it can join readPage. */
+  planBatch: (ids: readonly number[]) => BatchCachePlan<T>;
+  /** Remember answers already read by a shared query. */
+  prime: (entries: ReadonlyMap<number, T>) => void;
 }
 
 /**
@@ -183,23 +198,26 @@ export const requestBatchCache = <T>(
     }
   };
 
-  return {
-    fillWith: async (ids, load) => {
-      // Reserve the ids before a parallel part asks for the same links.
-      const values = remembered();
-      const missing = ids.filter((id) => !values?.has(id));
-      const loaded = slot.primaryRefill.fetch(() => load(missing));
-      if (values) {
-        rememberMissing(values, missing, async (id) =>
-          requiredMapValue((await loaded).entries, id),
-        );
-      }
-      return (await loaded).result;
-    },
+  const collectEntries = async (
+    wanted: number[],
+    valueFor: (id: number) => Promise<T>,
+  ): Promise<Map<number, T>> =>
+    new Map(
+      await Promise.all(
+        wanted.map(
+          async (id): Promise<[number, T]> => [id, await valueFor(id)],
+        ),
+      ),
+    );
 
+  const lookupState = (ids: readonly number[]) => ({
+    values: remembered(),
+    wanted: unique([...ids]),
+  });
+
+  return {
     getMany: async (ids) => {
-      const wanted = unique([...ids]);
-      const values = remembered();
+      const { values, wanted } = lookupState(ids);
       if (!values) return slot.primaryRefill.fetch(() => fetchMany(wanted));
 
       const missing = wanted.filter((id) => !values.has(id));
@@ -209,18 +227,58 @@ export const requestBatchCache = <T>(
           requiredMapValue(await fetched, id),
         );
       }
-      const answered = await Promise.all(
-        wanted.map(
-          async (id): Promise<[number, T]> => [
-            id,
-            await requiredMapValue(values, id),
-          ],
-        ),
-      );
-      return new Map(answered);
+      return collectEntries(wanted, (id) => requiredMapValue(values, id));
     },
 
     invalidate: slot.invalidate,
     needsPrimary: slot.primaryRefill.needsPrimary,
+    planBatch: (ids) => {
+      const { values, wanted } = lookupState(ids);
+      const missing = wanted.filter((id) => !values?.has(id));
+      if (missing.length === 0) {
+        return {
+          cached: true,
+          result: () =>
+            values
+              ? collectEntries(wanted, (id) => requiredMapValue(values, id))
+              : Promise.resolve(new Map()),
+        };
+      }
+      const missingSet = new Set(missing);
+      const loaded = stateCell<Map<number, T> | null>(null);
+      return {
+        cached: false,
+        missing,
+        prime: (entries) => {
+          loaded.write(entries);
+          if (values && slot.read() === values) {
+            for (const id of missing) {
+              // single-assignment-ignore: Stores batched entry in request cache.
+              values.set(id, Promise.resolve(requiredMapValue(entries, id)));
+            }
+          }
+        },
+        result: async () => {
+          const batch = requireValue(
+            loaded.get(),
+            "Batch read went unanswered",
+          );
+          if (!values) return batch;
+          return collectEntries(wanted, (id) =>
+            missingSet.has(id)
+              ? Promise.resolve(requiredMapValue(batch, id))
+              : requiredMapValue(values, id),
+          );
+        },
+      };
+    },
+    prime: (entries) => {
+      const values = remembered();
+      if (!values) return;
+      for (const [id, entry] of entries) {
+        // single-assignment-ignore: Stores primed entry in batch cache.
+        values.set(id, Promise.resolve(entry));
+      }
+    },
   };
 };

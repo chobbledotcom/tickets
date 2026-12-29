@@ -13,6 +13,7 @@ import {
   publicPageNow,
   reachedPublicPageCutoff,
 } from "#shared/public-page-deadline.ts";
+import { requestSlot, storeSlot } from "#shared/request-context.ts";
 import { DAY_MS, parseDateMs } from "#shared/time-constants.ts";
 
 /** Parse positive integer warning days, or return defaultVal on bad input. */
@@ -47,13 +48,23 @@ export const isInWarningWindow = (
     (cutoffMs) => now >= cutoffMs - warnDays * DAY_MS && now < cutoffMs,
   );
 
-/** Check if an update is in progress: UPDATE_IN_PROGRESS is set non-empty.
- * The deploy workflows set it around a site code update, and every write
- * refuses while it is set. */
-export const isUpdateInProgress = (): boolean => {
-  const value = getEnv("UPDATE_IN_PROGRESS");
-  return value !== undefined && value !== "";
+export type SiteMode = "normal" | "read-only" | "updating";
+
+const resolveSiteMode = (): SiteMode => {
+  if (getEnv("UPDATE_IN_PROGRESS")) return "updating";
+  const cutoff = getEnv("READ_ONLY_FROM");
+  return cutoff && isReadOnlyFromCutoff(publicPageNow(), cutoff)
+    ? "read-only"
+    : "normal";
 };
+
+const modeSlot = storeSlot("siteMode", resolveSiteMode);
+
+/** Keep the route and its controls in the same mode across a cutoff. */
+export const siteMode = (): SiteMode =>
+  requestSlot(modeSlot) ?? resolveSiteMode();
+
+export const isUpdateInProgress = (): boolean => siteMode() === "updating";
 
 /** Return an unparseable READ_ONLY_FROM value, or null when unset or valid. */
 export const invalidReadOnlyCutoffOrNull = (): string | null => {
@@ -61,13 +72,7 @@ export const invalidReadOnlyCutoffOrNull = (): string | null => {
   return cutoff && parseDateMs(cutoff) === null ? cutoff : null;
 };
 
-/** Check if the system is read-only: an update is running, or the
- * READ_ONLY_FROM cutoff is in the past. */
-export const isReadOnly = (): boolean => {
-  if (isUpdateInProgress()) return true;
-  const cutoff = getEnv("READ_ONLY_FROM");
-  return cutoff ? isReadOnlyFromCutoff(publicPageNow(), cutoff) : false;
-};
+export const isReadOnly = (): boolean => siteMode() !== "normal";
 
 /** Check if the site shows a pre-expiry warning banner. */
 export const isReadOnlyWarning = (): boolean => {

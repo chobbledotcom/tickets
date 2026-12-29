@@ -29,6 +29,7 @@ import {
 } from "#test-utils/email.ts";
 import { makeTestEntry } from "#test-utils/factories.ts";
 import { useFetchStub } from "#test-utils/fetch-stub.ts";
+import { seedEmailSettings } from "#test-utils/settings.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 const setupAndSendRegistration = async (
@@ -216,9 +217,7 @@ describeWithEnv(
 
     it("sends each part's content type to a provider that carries it", async () => {
       await configureTestEmail();
-      await settings.update.email.provider("postmark");
-      settings.invalidateCache();
-      await settings.loadKeys(ALL_SETTINGS_KEYS);
+      await seedEmailSettings({ provider: "postmark" });
 
       await sendRegistrationEmails([makeTestEntry()], "GBP");
 

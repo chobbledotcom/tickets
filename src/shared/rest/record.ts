@@ -8,7 +8,6 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import type { TxScope } from "#db/client.ts";
-
 import { newRecordOf, recordsOf, rowValuesOf } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
@@ -16,8 +15,9 @@ import { refusingTheWriteOn } from "#db/transaction.ts";
 import { compact } from "#fp";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
-import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
-import { withPreparedPlan } from "#shared/rest/record-command.ts";
+import { okResult } from "#shared/result.ts";
+import { fieldsTooLongErrorOrNull } from "./field-caps.ts";
+import { withPreparedPlan } from "./record-command.ts";
 import {
   type AdminRecord,
   type AnswersOf,
@@ -41,34 +41,28 @@ import {
   type UpdateCommand,
   type WritePlan,
   type WriteVerdict,
-} from "#shared/rest/record-contract.ts";
+} from "./record-contract.ts";
+import { resolveRecordReads } from "./record-reads.ts";
 import {
   type JoinWrite,
   refusingCheckTx,
   writeEntity,
-} from "#shared/rest/write-entity.ts";
-import { catchValidationRefusal } from "#shared/rest/write-error.ts";
-import { okResult } from "#shared/result.ts";
+} from "./write-entity.ts";
+import { catchValidationRefusal } from "./write-error.ts";
 
-export * from "#shared/rest/record-contract.ts";
+export * from "./record-contract.ts";
 
-/** Read one row by its key, from the replica for a page read and from the
- * primary when a write must see its own row. The record's row holds every
- * column of the table, and a record that reads more declares its own load. */
-const defaultLoad =
-  (primary: boolean) =>
-  <FullRow>(table: TableHandle<TableWithId>) =>
-  async (id: number, _actor?: RecordActor): Promise<FullRow | null> =>
-    (await (primary ? recordsOf(table).findPrimary : recordsOf(table).find)(
-      id,
-    )) as FullRow | null;
+export const nameActivity = (
+  activityName: string,
+  name: string,
+  verb: string,
+) => `${activityName} '${name}' ${verb}`;
 
-/** The activity line for one named row change. */
 export const logNameActivity =
   (activityName: string) =>
   (name: string, verb: string, transaction?: TxScope): Promise<unknown> =>
     logActivity(
-      `${activityName} '${name}' ${verb}`,
+      nameActivity(activityName, name, verb),
       undefined,
       undefined,
       transaction,
@@ -181,10 +175,7 @@ export const defineRecord = <
   Shape extends RecordShape,
 >(): RecordDefiner<Shape> => buildRecord<Shape> as RecordDefiner<Shape>;
 
-/** Build the commands of one record. The answer types are wide here.
- * `defineRecord` narrows them from the declaration: a domain write answers
- * what its commands answer, and a table delete refuses only through
- * `deleteRefusal`, which `removeRow` reads. */
+/** Build the commands of one record. `defineRecord` narrows the answer types. */
 export const buildRecord = <
   Shape extends RecordShape,
   const Surface extends RecordAreaId | RecordSurface =
@@ -214,18 +205,10 @@ export const buildRecord = <
   };
   const activityName =
     spec.activityName ?? spec.api?.label ?? declaresNo("activity name")();
-  const getAll =
-    spec.getAll ?? spec.reads?.all ?? declaresNo("collection read");
-  const load =
-    spec.load ??
-    spec.reads?.one ??
-    (spec.table === undefined
-      ? declaresNo("load read")
-      : defaultLoad(false)<FullRow>(spec.table));
-  const loadAfterWrite =
-    spec.loadAfterWrite ??
-    spec.reads?.onePrimary ??
-    (spec.table === undefined ? load : defaultLoad(true)<FullRow>(spec.table));
+  const { allPart, getAll, load, loadAfterWrite, onePart } = resolveRecordReads(
+    spec,
+    declaresNo,
+  );
   const storedValues = (row: FullRow): Row =>
     spec.storedValues ? spec.storedValues(row) : row;
 
@@ -470,10 +453,12 @@ export const buildRecord = <
     ...surface,
     ...commands,
     activityName,
+    ...(allPart === undefined ? {} : { allPart }),
     getAll,
     load,
     loadAfterWrite,
     nameField: spec.nameField,
+    ...(onePart === undefined ? {} : { onePart }),
     rule,
   };
 };

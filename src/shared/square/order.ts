@@ -1,8 +1,8 @@
 // effects: pure
 import type { ProviderRead } from "#payment/provider-read.ts";
-import type { GetSquareClient } from "#shared/square/client.ts";
-import { readSquareById } from "#shared/square/outcomes.ts";
-import type { SquareOrder } from "#shared/square/wire.ts";
+import type { GetSquareClient } from "./client.ts";
+import { readSquareById } from "./outcomes.ts";
+import type { SquareOrder } from "./wire.ts";
 
 /** Read one Square order without confusing absence and failure. The answer is
  * already checked where it arrived, so only the order's own identity is left

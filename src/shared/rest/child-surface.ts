@@ -1,34 +1,41 @@
 /** Admin API writes for nested child surfaces under a record. */
 import type * as v from "valibot";
-import { verifyIdentifierOrJsonError } from "#routes/admin/confirmation.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
+import {
+  knownPart,
+  type PagePart,
+  projectPart,
+  readWhenPresent,
+} from "#db/fill-together.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
+import { verifyIdentifierOrJsonError } from "#features/admin/confirmation.ts";
+import { apiErrorResponse } from "#features/api/cors.ts";
+import { type AuthSession, withAuth } from "#features/auth.ts";
+import { jsonResponse } from "#features/response.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+import { t } from "#i18n";
 import {
   type AdminApiChild,
   type AdminApiResource,
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
-import type { defineTextForm } from "#shared/forms/definition.ts";
-import { effectiveMaxLength } from "#shared/forms/field.ts";
-import { maxLengthError } from "#shared/forms/text-cap.ts";
+import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { type Refusal, refusalText } from "#shared/param-faults.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { okResult, type Result } from "#shared/result.ts";
 import type {
   CrudChildHandlers,
   ParentRowResponder,
   TextChildMutations,
-} from "#shared/rest/crud-api-types.ts";
+} from "./crud-api-types.ts";
 import {
   answerParsed,
   type EntityHandler,
   parseApiBody,
   withApiEntity,
-} from "#shared/rest/crud-parsers.ts";
-import type {
-  LoadAfterWriteCommand,
-  RecordSurface,
-} from "#shared/rest/record.ts";
-import { recordJsonPolicy } from "#shared/rest/record-api.ts";
+} from "./crud-parsers.ts";
+import type { LoadAfterWriteCommand, RecordSurface } from "./record.ts";
+import { recordJsonPolicy } from "./record-api.ts";
 
 /** One declared child surface whose create and update bodies have schemas. */
 type SchemaChild = AdminApiChild & {
@@ -48,13 +55,20 @@ type RecordWithChildren<
   readonly loadAfterWrite: LoadAfterWriteCommand<Parent>;
 };
 
-const childNotFound = (label: string) =>
-  apiErrorResponse(`${label} not found`, 404);
-
 /** Build a child surface's JSON API handlers (create, update, delete) from its
  *  parent record, ready to pass to `recordApi`'s `childHandlers`. Parent auth,
  *  primary-pinned parent lookup, child lookup with 404, schema body parsing,
  *  and confirmed delete live here once. */
+const childNotFound = (label: string) =>
+  apiErrorResponse(`${label} not found`, 404);
+
+const childDoor = (
+  record: RecordSurface & { readonly api: AdminApiResource },
+) => ({
+  parentParam: adminApiIdParam(record.api.label, record.api.idParam),
+  policy: recordJsonPolicy(record.list),
+});
+
 export const recordChild = <
   ChildKey extends string,
   ChildSpec extends SchemaChild,
@@ -89,10 +103,9 @@ export const recordChild = <
     ) => Promise<Response>;
   },
 ): ((respond: ParentRowResponder) => CrudChildHandlers) => {
-  const parentParam = adminApiIdParam(record.api.label, record.api.idParam);
+  const { parentParam, policy } = childDoor(record);
   const childSpec = record.api.children[childKey];
   const childParam = childSpec.idParam;
-  const policy = recordJsonPolicy(record.list);
   const { loadForAdd = record.loadAfterWrite } = config;
 
   const withParent = <Row>(
@@ -148,7 +161,9 @@ export const recordChild = <
         config.confirmLabel,
       );
       if (error) return apiErrorResponse(error);
-      await config.remove(parent, child);
+      if ((await config.remove(parent, child)) === false) {
+        return childNotFound(config.childLabel);
+      }
       return jsonResponse({ status: "ok" });
     }),
     update: withChild((parent, child, session, rawBody) =>
@@ -157,6 +172,46 @@ export const recordChild = <
       ),
     ),
   });
+};
+
+/** Build a batched child list GET handler: reads parent and child rows in one
+ *  primary-pinned round trip, returning 404 when the parent is missing. */
+export const recordChildList = <Parent extends { id: number }, Filter, Items>(
+  record: RecordSurface & {
+    readonly api: AdminApiResource;
+    readonly onePart?: ((id: number) => PagePart<Parent | null>) | undefined;
+  },
+  config: {
+    parse: (params: URLSearchParams) => Result<Filter, Refusal>;
+    part: (
+      parentId: number,
+      filter: Filter,
+    ) => PagePart<Items> | Promise<PagePart<Items>>;
+    respond: (parent: Parent, items: Items) => Response;
+  },
+): RouteHandlerFn => {
+  const { parentParam, policy } = childDoor(record);
+  return (request, params) => {
+    const id = params[parentParam] as number;
+    const parsed = config.parse(new URL(request.url).searchParams);
+    return withAuth(request, policy, async () => {
+      const onePart = requireValue(
+        record.onePart,
+        `${record.api.label} lacks onePart`,
+      );
+      const loaded = await runWithPrimaryReads(async () =>
+        readWhenPresent(onePart(id), {
+          items: parsed.ok
+            ? projectPart(await config.part(id, parsed.value), okResult)
+            : knownPart(parsed),
+        }),
+      );
+      if (loaded === null) return childNotFound(record.api.label);
+      return loaded.items.ok
+        ? config.respond(loaded.primary, loaded.items.value)
+        : apiErrorResponse(refusalText(loaded.items.error));
+    });
+  };
 };
 
 type TextOptionChild = AdminApiChild & {
@@ -175,41 +230,49 @@ export const recordTextChild = <
 >(
   record: RecordWithChildren<Parent, ChildKey, TextOptionChild>,
   childKey: ChildKey,
-  editor: {
-    form: ReturnType<typeof defineTextForm<"text">>;
+  config: {
+    childLabel: string;
+    loadForAdd: LoadAfterWriteCommand<ParentFacts>;
+    refuseAdd?: (parent: ParentFacts) => Response | null;
+    textLabelKey: string;
     writes: TextChildMutations<ParentFacts, Child>;
   },
 ): ((respond: ParentRowResponder) => CrudChildHandlers) => {
-  const { add, loadForAdd, noun, remove, rename } = editor.writes;
-  const [field] = editor.form.fields;
-  const limit = effectiveMaxLength(field);
+  const { add, remove, rename } = config.writes;
   const saveText = async (
     parent: ParentFacts,
     child: Child | null,
-    { text }: { text: string },
+    text: string,
     session: AuthSession,
     respond: ParentRowResponder,
   ): Promise<Response> => {
-    const error = maxLengthError(field.label, limit, text);
+    const error = tooLongErrorOrNull([
+      { label: t(config.textLabelKey), max: MAX_INPUT_LENGTH, text },
+    ]);
     if (error) return apiErrorResponse(error);
-    if (child) {
-      const saved = await rename(parent, child, text);
-      return saved ? respond(parent.id, session) : childNotFound(noun);
+    if (child === null) {
+      const refusal = config.refuseAdd?.(parent);
+      if (refusal) return refusal;
+      await add(parent, text);
+      return respond(parent.id, session, 201);
     }
-    const refusal = await add(parent, text);
-    if (refusal) return apiErrorResponse(refusal);
-    return respond(parent.id, session, 201);
+    return (await rename(parent, child, text))
+      ? respond(parent.id, session)
+      : childNotFound(config.childLabel);
   };
   return recordChild(record, childKey, {
-    childLabel: noun,
-    confirmLabel: field.label,
+    childLabel: config.childLabel,
+    get confirmLabel() {
+      return t(config.textLabelKey);
+    },
     confirmText: (child) => child.text,
-    create: (parent, body, session, respond) =>
-      saveText(parent, null, body, session, respond),
+    create: (parent, { text }, session, respond) =>
+      saveText(parent, null, text, session, respond),
     loadChild: (parent, childId) =>
       parent[childKey].find((row) => row.id === childId),
-    loadForAdd,
+    loadForAdd: config.loadForAdd,
     remove,
-    update: saveText,
+    update: (parent, child, { text }, session, respond) =>
+      saveText(parent, child, text, session, respond),
   });
 };

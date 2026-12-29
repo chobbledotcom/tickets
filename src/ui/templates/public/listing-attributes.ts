@@ -2,7 +2,7 @@
 import type {
   AttributeWithOptions,
   ListingAttributesById,
-} from "#db/attributes.ts";
+} from "#features/attributes/db.ts";
 import { escapeHtml } from "#jsx/escape-html.ts";
 
 const attributeOptionsText = (attribute: AttributeWithOptions): string =>

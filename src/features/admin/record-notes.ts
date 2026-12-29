@@ -7,7 +7,7 @@
  * config.
  */
 
-import { type PagePart, readPart } from "#db/fill-together.ts";
+import { knownPart, type PagePart, projectPart } from "#db/fill-together.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import {
   createOwnerNote,
@@ -17,19 +17,25 @@ import {
 } from "#db/notes/queries.ts";
 import { type NoteEntity, noteTargets } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
-import { t } from "#i18n";
-import type { PageCtx, SlotLoader } from "#routes/admin/entity-pages.ts";
-import type { AuthSession } from "#routes/auth.ts";
-import { applyFlash } from "#routes/csrf.ts";
-import { createEntityHandler } from "#routes/entity.ts";
+import type { PageCtx, SlotLoader } from "#features/admin/entity-pages.ts";
+import {
+  addNoteLinkProse,
+  adminNoteDeletePage,
+  adminNoteNewPage,
+  NotesSection,
+} from "#features/attendees/notes.tsx";
+import type { AuthSession } from "#features/auth.ts";
+import { applyFlash } from "#features/csrf.ts";
+import { createEntityHandler } from "#features/entity.ts";
 import {
   htmlResponse,
   notFoundResponse,
   orResponse,
   redirect,
-} from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
-import { getSearchParam } from "#routes/url.ts";
+} from "#features/response.ts";
+import type { RouteHandlerFn } from "#features/router.ts";
+import { getSearchParam } from "#features/url.ts";
+import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
@@ -39,12 +45,6 @@ import {
   getSessionPrivateKey,
   requireRequestPrivateKey,
 } from "#shared/session-private-key.ts";
-import {
-  addNoteLinkProse,
-  adminNoteDeletePage,
-  adminNoteNewPage,
-  NotesSection,
-} from "#templates/admin/attendee-notes.tsx";
 import { isOwnerRole, isStaffRole } from "#types";
 import { resolveAuth } from "./confirmation.ts";
 
@@ -140,14 +140,12 @@ const returnTo =
  * binds, and the page wiring its record page composes from the same config. */
 export interface RecordNoteFeature<Record extends { id: number }> {
   page: {
-    /** The notes section as the record page's whole banner, or null for a
-     * session that cannot decrypt notes (a content-only editor). A page whose
-     * banner carries more can use notesPartFor and noteDeleteUrl. */
-    banner: (
-      entity: Record,
+    /** Stage 1 id-keyed notes banner part. Returns an empty banner with zero
+     * SQL for sessions that cannot decrypt owner notes. */
+    bannerPart: (
+      id: number,
       ctx: PageCtx,
-      loadedNotes?: SystemNote[],
-    ) => Promise<JSX.Element | null>;
+    ) => Promise<PagePart<() => JSX.Element | null>>;
     noteDeleteUrl: (note: SystemNote) => string;
     /** The staff note link for a page that holds the record. */
     noteLinkFor: <Loaded>(
@@ -162,6 +160,23 @@ export interface RecordNoteFeature<Record extends { id: number }> {
   };
   routes: RecordNoteHandlers;
 }
+
+/** Staff batch note reads into Stage 1. Non-staff get an empty list with zero SQL. */
+export const staffNotesPart = async (
+  entityKind: NoteEntity,
+  id: number,
+  session: AuthSession,
+): Promise<PagePart<{ isOwner: boolean; notes: SystemNote[] }>> => {
+  if (!isStaffRole(session.adminLevel)) {
+    return knownPart({ isOwner: false, notes: [] });
+  }
+  const key = await getSessionPrivateKey(session);
+  const isOwner = isOwnerRole(session.adminLevel);
+  return projectPart(recordNotesPart(entityKind, id, key), (notes) => ({
+    isOwner,
+    notes,
+  }));
+};
 
 export const recordNoteFeature = <Record extends { id: number }>(
   config: RecordNoteRoutesConfig<Record>,
@@ -296,9 +311,6 @@ export const recordNoteFeature = <Record extends { id: number }>(
   const notesPartFor = (entity: Record, key: CryptoKey | null) =>
     recordNotesPart(entityKind, entity.id, key);
 
-  const notesFor = async (entity: Record, session: AuthSession) =>
-    readPart(notesPartFor(entity, await getSessionPrivateKey(session)));
-
   /** Whether the session can read owner-key-encrypted notes at all: the staff
    * floor. A content-only editor cannot decrypt them. */
   const staffSession = (ctx: PageCtx): boolean =>
@@ -319,16 +331,17 @@ export const recordNoteFeature = <Record extends { id: number }>(
 
   return {
     page: {
-      banner: async (entity, ctx, loadedNotes) => {
-        if (!staffSession(ctx)) return null;
-        const isOwner = isOwnerRole(ctx.session.adminLevel);
-        return NotesSection({
-          deleteHref: deleteAudience.includes(ctx.session.adminLevel)
-            ? noteDeleteUrl
-            : undefined,
-          isOwner,
-          notes: loadedNotes ?? (await notesFor(entity, ctx.session)),
-        });
+      bannerPart: async (id, ctx) => {
+        if (!staffSession(ctx)) return knownPart(() => null);
+        const deleteHref = deleteAudience.includes(ctx.session.adminLevel)
+          ? noteDeleteUrl
+          : undefined;
+        return projectPart(
+          await staffNotesPart(entityKind, id, ctx.session),
+          ({ isOwner, notes }) =>
+            () =>
+              NotesSection({ deleteHref, isOwner, notes }),
+        );
       },
       noteDeleteUrl,
       noteLinkFor: (recordOf) => (loaded, ctx) =>

@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
-import { defineForm, type FormValues } from "#shared/forms/definition.ts";
+import { defineForm } from "#shared/forms/definition.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 
@@ -105,25 +105,8 @@ describe("form field schema", () => {
     });
   });
 
-  const acceptField = (_field: Field): void => {};
-
-  it("limits masked secrets to controls with a single secret parser", () => {
-    const key = { label: "Key", name: "key", secret: true } as const;
-    const password = { ...key, type: "password" } as const satisfies Field;
-    // @ts-expect-error A numeric control cannot keep a masked value.
-    acceptField({ ...key, type: "number" });
-    // @ts-expect-error A secret cannot replace the secret parser.
-    acceptField({ ...password, parse: Number });
-    // @ts-expect-error A secret has no default to expose in the page.
-    acceptField({ ...password, defaultValue: "exposed" });
-    // @ts-expect-error A secret cannot appear in the Markdown preview.
-    acceptField({ ...key, markdown: true, type: "textarea" });
-    // @ts-expect-error A secret cannot opt out of trimming.
-    acceptField({ ...password, raw: true });
-    expect(renderField(password)).not.toContain("value=");
-  });
-
   it("requires options when declaring a select field", () => {
+    const acceptField = (_field: Field): void => {};
     // @ts-expect-error A select without options is not a valid Field.
     acceptField({ label: "Action", name: "action", type: "select" });
     acceptField({
@@ -243,35 +226,16 @@ describe("form field schema", () => {
     expect(rejectUnknownSection).toThrow("Unknown section: missing");
   });
 
-  it("only promises values for boxes that the form always shows", () => {
-    const makeForm = (visible: boolean) =>
-      defineForm({
-        fields: [
-          { label: "Name", name: "name", type: "text" },
-          { label: "Note", name: "note", type: "text", visible },
-          { label: "Key", name: "key", type: "text", visible: false },
-        ] as const,
-      });
-    type Values = FormValues<typeof makeForm>;
-    const omitted: Exclude<"key", keyof Values> = "key";
-    const submission = new FormParams({
-      [omitted]: "no",
-      name: "Ada",
-      note: "Hi",
+  it("throws when a field lookup uses an unknown name", () => {
+    const form = defineForm({
+      fields: [{ label: "Name", name: "name", type: "text" }] as const,
     });
-    const hidden: Values = { name: "Ada" };
-    const shown: Values = { ...hidden, note: "Hi" };
-    for (const [visible, values] of [
-      [false, hidden],
-      [true, shown],
-    ] as const) {
-      const result = makeForm(visible).validate(submission);
-      expect(result).toEqual({ valid: true, values });
-      if (result.valid) {
-        const name: string = result.values.name;
-        expect(name).toBe("Ada");
-      }
-    }
+    const renderUnknownField = () => {
+      // @ts-expect-error Field names come from the field declarations.
+      form.renderField("missing");
+    };
+
+    expect(renderUnknownField).toThrow("Missing map key missing");
   });
 
   it("renders an omitted field value as blank", () => {
@@ -279,6 +243,50 @@ describe("form field schema", () => {
       fields: [{ label: "Name", name: "name", type: "text" }] as const,
     });
 
-    assert(!form.render().includes("value="));
+    assert(!form.renderField("name").includes("value="));
+  });
+
+  it("omits hidden fields and marks conditionally visible fields optional in FormValuesFor", () => {
+    const makeForm = (showExtra: boolean) =>
+      defineForm({
+        fields: [
+          { label: "Name", name: "name", required: true, type: "text" },
+          {
+            label: "Hidden",
+            name: "hidden",
+            type: "text",
+            visible: false,
+          },
+          {
+            label: "Extra",
+            name: "extra",
+            type: "text",
+            visible: showExtra,
+          },
+        ] as const,
+      });
+
+    const hidden = makeForm(false).validate(
+      new FormParams({ extra: "ignored", hidden: "secret", name: "Ada" }),
+    );
+    assert(hidden.valid);
+    expect(hidden.values).toEqual({ name: "Ada" });
+    const readHidden = () =>
+      // @ts-expect-error visible: false fields are absent from FormValuesFor.
+      hidden.values.hidden;
+    const extraWhenHidden: string | undefined = hidden.values.extra;
+    // @ts-expect-error visible: boolean fields are optional in FormValuesFor.
+    const mustBeOptional: string = hidden.values.extra;
+    expect([readHidden(), extraWhenHidden, mustBeOptional]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+
+    const shown = makeForm(true).validate(
+      new FormParams({ extra: "notes", hidden: "secret", name: "Ada" }),
+    );
+    assert(shown.valid);
+    expect(shown.values).toEqual({ extra: "notes", name: "Ada" });
   });
 });

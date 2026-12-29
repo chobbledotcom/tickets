@@ -6,8 +6,8 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { adminApiRoutes } from "#routes/admin/api.ts";
-import { apiRoutes } from "#routes/api/index.ts";
+import { ADMIN_API_LOADERS } from "#features/admin/api.ts";
+import { apiRoutes } from "#features/api/index.ts";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
 import {
   PublicCategoryDetailSchema,
@@ -21,6 +21,7 @@ import {
   isBlank,
   jsonLeaves,
   PUBLIC_API_ENDPOINTS,
+  routeKeysOfLoaders,
 } from "./helpers.ts";
 
 describe("every documented endpoint", () => {
@@ -284,13 +285,13 @@ describe("every documented endpoint", () => {
     expect(documentedPaths.sort()).toEqual(expected.sort());
   });
 
-  it("every admin API route has a documented endpoint", () => {
+  it("every admin API route has a documented endpoint", async () => {
     const documentedPaths = ADMIN_API_ENDPOINTS.map(
       (e: EndpointDoc) => `${e.method} ${e.path}`,
     );
     // Every registered admin API route (listings, groups, holidays) must be
     // documented — no filter, so newly added routes fail until documented.
-    const expected = Object.keys(adminApiRoutes);
+    const expected = await routeKeysOfLoaders(ADMIN_API_LOADERS);
     expect(documentedPaths.sort()).toEqual(expected.sort());
   });
 });

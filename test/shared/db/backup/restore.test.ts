@@ -1,19 +1,19 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  createBackupZip,
-  PostResetError,
-  restoreFromSql,
-  restoreFromZip,
-} from "#db/backup.ts";
-import { exportTable, snapshotReader } from "#db/backup-snapshot.ts";
 import { getDb, queryAll, queryOne, withReadSnapshot } from "#db/client.ts";
 import { verifyCurrentAppSchema } from "#db/migrations/schema-sync.ts";
 import { initDb } from "#db/migrations.ts";
 import { CONTENT_REVISION_KEY } from "#db/revision-sql.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import {
+  createBackupZip,
+  PostResetError,
+  restoreFromSql,
+  restoreFromZip,
+} from "#features/backups/db.ts";
+import { exportTable, snapshotReader } from "#features/backups/snapshot.ts";
 import { zipSync } from "#shared/zip.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

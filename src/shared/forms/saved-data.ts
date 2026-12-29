@@ -1,13 +1,13 @@
 // effects: pure
 import { FormParams } from "#shared/form-data.ts";
-import type { Field, FieldType } from "#shared/forms/field.ts";
-import { readSubmittedFieldValue } from "#shared/forms/submitted-value.ts";
 import { type StateCell, stateCell } from "#shared/fp-cells.ts";
 import {
   currentRequestStore,
   requestSlot,
   storeSlot,
 } from "#shared/request-context.ts";
+import type { Field, FieldType } from "./field.ts";
+import { readSubmittedFieldValue } from "./submitted-value.ts";
 
 const SENSITIVE_FIELD_TYPES: ReadonlySet<FieldType> = new Set([
   "password",
@@ -36,17 +36,14 @@ const isSensitiveField = (field: Field): boolean =>
 export const stripSensitiveSavedFields = (fields: readonly Field[]): void => {
   const saved = getSavedFormData();
   if (!saved) return;
-  if (
-    !fields.some((field) => isSensitiveField(field) && saved.has(field.name))
-  ) {
-    return;
-  }
+  const sensitiveNames = new Set(
+    fields.filter(isSensitiveField).map((field) => field.name),
+  );
+  if (![...sensitiveNames].some((name) => saved.has(name))) return;
   // Validation still needs the original values, including repeated keys.
-  const searchParams = new FormParams(saved);
-  for (const field of fields) {
-    if (isSensitiveField(field)) searchParams.delete(field.name);
-  }
-  setSavedFormData(searchParams);
+  setSavedFormData(
+    new FormParams([...saved].filter(([name]) => !sensitiveNames.has(name))),
+  );
 };
 
 export const getSavedFormData = (): FormParams | null =>

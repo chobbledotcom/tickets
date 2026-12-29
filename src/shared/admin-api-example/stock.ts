@@ -5,17 +5,17 @@
  */
 
 import * as v from "valibot";
+import { ATTRIBUTE_PREFIX } from "#features/attributes/filter.ts";
+import type {
+  StockImageRowSchema,
+  StockNoteRowSchema,
+} from "#features/stock/api-schema.ts";
 import { byId, requiredMapValue } from "#fp";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiChild,
   type AdminApiResource,
 } from "#shared/admin-api-resources.ts";
-import type {
-  StockImageRowSchema,
-  StockNoteRowSchema,
-} from "#shared/admin-api-stock.ts";
-import { ATTRIBUTE_PREFIX } from "#shared/attribute-filter.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
@@ -116,6 +116,7 @@ const stockDocs =
     example: { readonly name: string },
     newName: string,
     event: NoInfer<Event>,
+    listExtras?: Record<string, unknown>,
   ) =>
   (view: DocsView): EndpointDoc[] => {
     const resource = ADMIN_API_RESOURCES[path];
@@ -141,6 +142,7 @@ const stockDocs =
       ...recordDocsFor(view.access)(path, one, {
         createBody,
         example: startRow,
+        ...(listExtras === undefined ? {} : { listExtras }),
         updateBody: { name: newName, revision: 1 } satisfies ApiBody<
           Entry["updateBodySchema"]
         > &
@@ -153,12 +155,12 @@ const stockDocs =
         method: "POST",
         path: `/api/admin/${path}/${resource.custom.transition.subpath}`,
         request: json(transitionRequest),
-        response: json({
-          ...v.parse(resource.singleSchema, {
+        response: json(
+          v.parse(resource.custom.transition.responseSchema, {
             [responseKey]: { ...startRow, ...moved },
+            replayed: false,
           }),
-          replayed: false,
-        }),
+        ),
       },
       ...stockAttachmentDocs(path, one),
     ]);
@@ -268,6 +270,10 @@ const ITEM_EXAMPLE = {
 
 const ITEM_RESOURCE = ADMIN_API_RESOURCES["stock-items"];
 
+const EXAMPLE_ITEM_SUMMARY = wireStockSummary(
+  summarizeStockCollection([EXAMPLE_MEASURE_ITEM]),
+);
+
 const baseStockItemDocs = stockDocs(
   "stock-items",
   STOCK_SYSTEM.machines.item,
@@ -276,10 +282,11 @@ const baseStockItemDocs = stockDocs(
   ITEM_EXAMPLE,
   "Festival tents",
   "check_out",
+  { summary: EXAMPLE_ITEM_SUMMARY },
 );
 
 const withImpactRetry = (action: string) =>
-  `${action} On 409 ${IMPACT_CODE}, check before_required and after_required in affected_orders. To accept, repeat the same request with the returned confirm_impact. If the impact changes, check the new preview first.`;
+  `${action} On 409 ${IMPACT_CODE}, review each change in affected_orders. Compare before_required with after_required and before_assigned with after_assigned. A reservation can move from a pool to an item even if the pool needs the same quantity. To accept, repeat the same request with the returned confirm_impact. If the impact changes, check the new preview first.`;
 
 const stockChildEndpoints = <
   Child extends string,
@@ -366,10 +373,6 @@ const EXAMPLE_KIT_SUMMARY = wireKitSummary(
     false,
   ),
 );
-
-const EXAMPLE_ITEM_SUMMARY = wireStockSummary(
-  summarizeStockCollection([EXAMPLE_MEASURE_ITEM]),
-);
 /* jscpd:ignore-end */
 
 const { parent_item_id: _parentItemId, ...ACCESSORY_CREATE_BODY } =
@@ -432,7 +435,7 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
 
 const ITEM_MOVE_DOC = customRouteDoc("stock-items")(
   ITEM_RESOURCE.custom.move,
-  "Move a stock item (and optionally its movable kit accessories) to a destination location. Supports idempotency_key for safe retries and returns 409 location_overloaded unless allow_overload is true",
+  "Move stock on hand and optionally its kit accessories. For each partial batch, partial_moves gives the SKU, count moved and quantity still out. Return stock to the new location. Send idempotency_key for safe retries. An overload returns 409 location_overloaded unless allow_overload is true.",
   {
     item: { ...ITEM_EXAMPLE, location_id: 7, revision: 2, status: "available" },
     location_capacity: EXAMPLE_CAPACITY,
@@ -460,14 +463,6 @@ export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
       ? {
           ...endpoint,
           description: `List stock items and totals. Filters: ${STOCK_FILTERS}${attributes}. Use quantity=on_hand for stock at its location. Repeat status or separate its values with commas. An invalid filter or a repeated single value returns 400`,
-          response: json(
-            v.parse(ITEM_RESOURCE.listSchema, {
-              "stock-items": [
-                { ...ITEM_EXAMPLE, revision: 1, status: "available" },
-              ],
-              summary: EXAMPLE_ITEM_SUMMARY,
-            }),
-          ),
         }
       : endpoint,
   );
