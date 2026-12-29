@@ -10,6 +10,7 @@ import {
   refuseTheWriteOn,
   TransactionValidationError,
 } from "#db/transaction-error.ts";
+import { refusalText } from "#shared/param-faults.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import {
   bodyMappers,
@@ -86,7 +87,9 @@ const stockEditsFor = <
       const revision = body.revision ?? null;
       const input = async (tx: TxScope) => {
         const read = readOpenBody(spec.fields, body, await spec.load(tx, id));
-        if (!read.ok) throw new TransactionValidationError(read.error);
+        if (!read.ok) {
+          throw new TransactionValidationError(refusalText(read.error));
+        }
         refuseTheWriteOn(attributesClosedError(body));
         refuseTheWriteOn(fieldsTooLongErrorOrNull(spec.fields, read.value));
         return withRevisionAndAttributes(read.value, body, revision);
