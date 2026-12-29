@@ -6,6 +6,7 @@ import {
   bodyToCreateInput,
   bodyToUpdateInput,
 } from "#features/listings/api-body.ts";
+import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import { requireSuccess } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -19,7 +20,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
     type CreateRefusal = {
       label: string;
       body: Record<string, unknown>;
-      error: string;
+      error: Refusal;
     };
 
     /** A body with a valid name and capacity, plus the fields under test. */
@@ -48,17 +49,17 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
     const createRefusals: CreateRefusal[] = [
       {
         body: { max_attendees: 10, name: 123 },
-        error: "name must be a string",
+        error: paramFault("text", "name", "must be a string"),
         label: "returns error for non-string name",
       },
       {
         body: listingBody("  ", {}),
-        error: "name cannot be empty",
+        error: paramFault("text", "name", "cannot be empty"),
         label: "returns error for a whitespace-only name",
       },
       {
         body: { name: "Test" },
-        error: "max_attendees is required",
+        error: paramFault("required", "max_attendees", "is required"),
         label: "returns error for missing max_attendees",
       },
       {

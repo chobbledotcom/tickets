@@ -8,6 +8,7 @@ import {
   generateUniqueListingSlug,
   keepDailyListingDate,
 } from "#shared/listings-actions.ts";
+import type { Refusal } from "#shared/param-faults.ts";
 import {
   ListingJoinIdsSchema,
   type UpdateListingBody,
@@ -44,8 +45,8 @@ const withParsedJoinIds = <Read extends ApiFields>(
   session: AdminSession | undefined,
   body: Record<string, unknown>,
   existing: ListingWithCount | null,
-  build: (fields: Read) => Promise<Result<ListingInput>>,
-): Promise<Result<ListingInput>> => {
+  build: (fields: Read) => Promise<Result<ListingInput, Refusal>>,
+): Promise<Result<ListingInput, Refusal>> => {
   const fields = readBody(
     LISTING_FIELDS,
     body,
@@ -67,7 +68,7 @@ const withParsedJoinIds = <Read extends ApiFields>(
 };
 
 /** The answer both listing write mappers give. */
-type ListingWriteResult = Promise<Result<ListingInput>>;
+type ListingWriteResult = Promise<Result<ListingInput, Refusal>>;
 
 /** A create read holds each required field. */
 type CreateRead = ApiFields & { maxAttendees: number; name: string };

@@ -5,7 +5,12 @@ import * as v from "valibot";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
 import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
-import { type Refusal, refusalText } from "#shared/param-faults.ts";
+import {
+  type ParamFault,
+  paramFault,
+  type Refusal,
+  refusalText,
+} from "#shared/param-faults.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
 import {
@@ -51,19 +56,28 @@ export const answerParsed = async <T>(
     : apiErrorResponse(refusalText(result.error));
 };
 
+/** The kinds of fault in one field of a JSON body. */
+export type FieldFault = ParamFault<"date" | "required" | "text">;
+
 /** Parse one cleaned-or-refused date value, naming the field. */
-const dateStringResult = (key: string, raw: string): Result<DateString> => {
+const dateStringResult = (
+  key: string,
+  raw: string,
+): Result<DateString, FieldFault> => {
   const parsed = parseDateString(raw);
   return parsed === null
-    ? errorResult(`${key} has an invalid value`)
+    ? errorResult(paramFault("date", key, "has an invalid value"))
     : okResult(parsed);
 };
 
 /** Parse one present date text: a non-string and an unusable text both
  *  answer the field-named message. */
-const presentDateString = (key: string, raw: unknown): Result<DateString> => {
+const presentDateString = (
+  key: string,
+  raw: unknown,
+): Result<DateString, FieldFault> => {
   if (typeof raw !== "string") {
-    return errorResult(`${key} has an invalid value`);
+    return errorResult(paramFault("date", key, "has an invalid value"));
   }
   return dateStringResult(key, raw);
 };
@@ -74,8 +88,8 @@ const presentDateString = (key: string, raw: unknown): Result<DateString> => {
 const readDateField = (
   body: Record<string, unknown>,
   key: string,
-  absent: (raw: unknown) => Result<DateString> | null,
-): Result<DateString> => {
+  absent: (raw: unknown) => Result<DateString, FieldFault> | null,
+): Result<DateString, FieldFault> => {
   const refusal = absent(body[key]);
   if (refusal !== null) {
     return refusal;
@@ -86,16 +100,16 @@ const readDateField = (
 /** The required read's absence answer: a missing or blank key is required. */
 const requiredDateAbsent =
   (key: string) =>
-  (raw: unknown): Result<DateString> | null =>
+  (raw: unknown): Result<DateString, FieldFault> | null =>
     raw === undefined || (typeof raw === "string" && raw.trim() === "")
-      ? errorResult(`${key} is required`)
+      ? errorResult(paramFault("required", key, "is required"))
       : null;
 
 /** The optional read's absence answer: a missing key parses the stored
  *  fallback. */
 const optionalDateAbsent =
   (key: string, fallback: string) =>
-  (raw: unknown): Result<DateString> | null => {
+  (raw: unknown): Result<DateString, FieldFault> | null => {
     if (raw !== undefined) {
       return null;
     }
@@ -111,7 +125,8 @@ const optionalDateAbsent =
 export const requireDateString = (
   body: Record<string, unknown>,
   key: string,
-): Result<DateString> => readDateField(body, key, requiredDateAbsent(key));
+): Result<DateString, FieldFault> =>
+  readDateField(body, key, requiredDateAbsent(key));
 
 /** Read one required text that a create or an update stores: the supplied
  *  text, else the stored text, cleaned. The clean trims by default. An empty
@@ -121,9 +136,11 @@ export const writeRequiredText = (
   supplied: string | undefined,
   stored: string | null,
   clean: (text: string) => string = trimText,
-): Result<string> => {
+): Result<string, FieldFault> => {
   const text = clean(supplied ?? stored ?? "");
-  return text === "" ? errorResult(`${key} cannot be empty`) : okResult(text);
+  return text === ""
+    ? errorResult(paramFault("text", key, "cannot be empty"))
+    : okResult(text);
 };
 
 /**
@@ -137,7 +154,7 @@ export const optionalDateString = (
   body: Record<string, unknown>,
   key: string,
   fallback: string,
-): Result<DateString> =>
+): Result<DateString, FieldFault> =>
   readDateField(body, key, optionalDateAbsent(key, fallback));
 
 /** Parse one write body with the schema the resource table declares, so the

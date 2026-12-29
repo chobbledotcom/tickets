@@ -10,6 +10,7 @@ import type { TxScope } from "#db/client.ts";
 import { t } from "#i18n";
 import type { ListingMode } from "#shared/listing-mode.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
+import type { Refusal } from "#shared/param-faults.ts";
 import type { PublicListingsMode } from "#shared/public-listings-mode.ts";
 import {
   CONTENT_BODY_FIELD,
@@ -55,7 +56,7 @@ const toPageWriteFor = (
   write: CreateSitePageBody | UpdateSitePageBody,
   existing: SitePage | null,
   rawSlug: string,
-): Result<SitePageWriteInput> => {
+): Result<SitePageWriteInput, Refusal> => {
   const read = readOpenBody(SITE_PAGE_FIELDS, write, existing);
   if (!read.ok) return read;
   const slug = normalizeSlug(rawSlug);
@@ -71,12 +72,13 @@ const toPageWriteFor = (
 
 export const toPageCreate = (
   write: CreateSitePageBody,
-): Result<SitePageWriteInput> => toPageWriteFor(write, null, write.slug);
+): Result<SitePageWriteInput, Refusal> =>
+  toPageWriteFor(write, null, write.slug);
 
 export const toPageUpdate = (
   write: UpdateSitePageBody,
   existing: SitePage,
-): Result<SitePageWriteInput> =>
+): Result<SitePageWriteInput, Refusal> =>
   toPageWriteFor(write, existing, write.slug ?? existing.slug);
 
 /** The content-page write fields a fixed page does not carry: every update

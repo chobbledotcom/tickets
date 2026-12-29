@@ -6,6 +6,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { ADMIN_API } from "#features/auth.ts";
+import { paramFault } from "#shared/param-faults.ts";
 import { dateField, textField } from "#shared/rest/api-body-fields.ts";
 import {
   answerParsed,
@@ -24,26 +25,26 @@ it("requireDateString trims and validates a real calendar day", () => {
     requireDateString({ start_date: " 2027-06-01 " }, "start_date"),
   ).toEqual({ ok: true, value: "2027-06-01" });
   expect(requireDateString({ start_date: "2027-6-1" }, "start_date")).toEqual({
-    error: "start_date has an invalid value",
+    error: paramFault("date", "start_date", "has an invalid value"),
     ok: false,
   });
   expect(requireDateString({ start_date: 42 }, "start_date")).toEqual({
-    error: "start_date has an invalid value",
+    error: paramFault("date", "start_date", "has an invalid value"),
     ok: false,
   });
   expect(requireDateString({}, "start_date")).toEqual({
-    error: "start_date is required",
+    error: paramFault("required", "start_date", "is required"),
     ok: false,
   });
 });
 
 it("requireDateString answers a blank text as required, not invalid", () => {
   expect(requireDateString({ start_date: "" }, "start_date")).toEqual({
-    error: "start_date is required",
+    error: paramFault("required", "start_date", "is required"),
     ok: false,
   });
   expect(requireDateString({ start_date: "   " }, "start_date")).toEqual({
-    error: "start_date is required",
+    error: paramFault("required", "start_date", "is required"),
     ok: false,
   });
 });
@@ -55,7 +56,10 @@ it("optionalDateString keeps the fallback when the key is absent", () => {
   });
   expect(
     optionalDateString({ start_date: 42 }, "start_date", "2026-01-01"),
-  ).toEqual({ error: "start_date has an invalid value", ok: false });
+  ).toEqual({
+    error: paramFault("date", "start_date", "has an invalid value"),
+    ok: false,
+  });
   expect(
     optionalDateString({ start_date: " 2027-06-01 " }, "start_date", "x"),
   ).toEqual({ ok: true, value: "2027-06-01" });
@@ -175,15 +179,15 @@ it("writeRequiredText reads the supplied or stored text", () => {
     value: "Stored",
   });
   expect(writeRequiredText("name", "  ", "Stored")).toEqual({
-    error: "name cannot be empty",
+    error: paramFault("text", "name", "cannot be empty"),
     ok: false,
   });
   expect(writeRequiredText("name", undefined, null)).toEqual({
-    error: "name cannot be empty",
+    error: paramFault("text", "name", "cannot be empty"),
     ok: false,
   });
   expect(writeRequiredText("name", undefined, "")).toEqual({
-    error: "name cannot be empty",
+    error: paramFault("text", "name", "cannot be empty"),
     ok: false,
   });
 });
