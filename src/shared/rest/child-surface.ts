@@ -20,6 +20,7 @@ import {
 } from "#shared/admin-api-resources.ts";
 import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { type Refusal, refusalText } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
   CrudChildHandlers,
@@ -175,7 +176,7 @@ export const recordChildList = <Parent extends { id: number }, Filter, Items>(
     readonly onePart?: ((id: number) => PagePart<Parent | null>) | undefined;
   },
   config: {
-    parse: (params: URLSearchParams) => Result<Filter>;
+    parse: (params: URLSearchParams) => Result<Filter, Refusal>;
     part: (
       parentId: number,
       filter: Filter,
@@ -202,7 +203,7 @@ export const recordChildList = <Parent extends { id: number }, Filter, Items>(
       if (loaded === null) return childNotFound(record.api.label);
       return loaded.items.ok
         ? config.respond(loaded.primary, loaded.items.value)
-        : apiErrorResponse(loaded.items.error);
+        : apiErrorResponse(refusalText(loaded.items.error));
     });
   };
 };

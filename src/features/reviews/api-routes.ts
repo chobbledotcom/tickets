@@ -20,6 +20,7 @@ import {
 } from "#shared/admin-api-item-links.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
+import type { Refusal } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { RecordHydration } from "#shared/rest/crud-api-types.ts";
 import { answerParsed, parseApiBody } from "#shared/rest/crud-parsers.ts";
@@ -121,7 +122,7 @@ const inputForCreate = (
   body: CreateReviewBody,
   _existing: null,
   session?: AdminSession,
-): Result<ReviewInput> => {
+): Result<ReviewInput, Refusal> => {
   const input = createReviewInput(body, targetsOf(body.items));
   const link = externalLinkReference({
     external_id: body.external_id,

@@ -11,6 +11,7 @@ import {
 } from "#features/external-sources/db.ts";
 import { holderOfExternalIdOrNull } from "#features/external-sources/new-record-link.ts";
 import type { ExternalSource } from "#features/external-sources/types.ts";
+import { type ParamFault, paramFault } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Attendee } from "#types";
@@ -22,10 +23,12 @@ export type ApiExternalLink = { externalId: string; source: ExternalSource };
  *  to the primary, so a source created just before is always found. */
 export const resolveExternalLink = async (
   link: { readonly externalId: string; readonly sourceId: number } | undefined,
-): Promise<Result<ApiExternalLink | undefined>> => {
+): Promise<Result<ApiExternalLink | undefined, ParamFault<"link">>> => {
   if (link === undefined) return okResult(undefined);
   const source = await records.external_sources.findPrimary(link.sourceId);
-  if (source === null) return errorResult("Unknown external source");
+  if (source === null) {
+    return errorResult(paramFault("link", "", "Unknown external source"));
+  }
   return okResult({ externalId: link.externalId, source });
 };
 
