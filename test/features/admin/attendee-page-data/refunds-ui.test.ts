@@ -10,7 +10,7 @@ import {
   type PackagePath,
   packagesByListingIdFrom,
 } from "#features/attendees/page-data.ts";
-import { createPaidListing } from "#test/features/admin/refunds-helpers.ts";
+import { createPaidListing } from "#test/features/refunds/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {

@@ -14,7 +14,7 @@ import { getSearchParam } from "#features/url.ts";
 import { handleRequest } from "#routes";
 import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
-import { setupRefundTest } from "#test/features/admin/refunds-helpers.ts";
+import { setupRefundTest } from "#test/features/refunds/helpers.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";
