@@ -53,7 +53,6 @@ import {
   listingTable,
   renderListingsTableSection,
 } from "#templates/admin/listing-table.tsx";
-import { WelcomeBanner } from "#templates/admin/welcome-banner.tsx";
 import { ActionButton, type IconName } from "#templates/components/actions.tsx";
 import {
   AttributeFilterBars,
@@ -65,6 +64,7 @@ import {
   emptyGroupFilterView,
   type ListingGroupFilterView,
 } from "./listing-group-view.ts";
+import { WelcomeBanner } from "./welcome-banner.tsx";
 
 /** Keeps only the listings that are still active. */
 const activeOnly = filter((e: ListingWithCount) => e.active);

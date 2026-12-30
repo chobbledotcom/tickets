@@ -22,12 +22,12 @@ import { messageFailureText } from "#shared/inbound-message.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import { homepagePage } from "#templates/public/homepage.tsx";
 import {
   contactPage,
   type PublicPageType,
   publicSitePage,
-} from "#templates/public/basic-pages.tsx";
-import { homepagePage } from "#templates/public/homepage.tsx";
+} from "./basic-pages.tsx";
 import { pageLayout } from "./page-media.ts";
 import { loadCatalogPageCards } from "./public-listing-cards.ts";
 import { definePageRead } from "./verified-page-read.ts";

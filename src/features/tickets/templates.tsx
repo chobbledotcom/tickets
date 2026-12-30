@@ -5,8 +5,6 @@
 
 /* jscpd:ignore-start -- imports */
 import type { PackageDisplay } from "#db/groups/package-display.ts";
-import type { ModifierLine } from "#features/tickets/modifier-shares.ts";
-import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { requiredMapValue, sumOf } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
@@ -19,6 +17,8 @@ import { firstOf } from "#shared/required-value.ts";
 import { headingLayoutPage } from "#templates/components/heading-layout.tsx";
 import { renderListingImage } from "#templates/public/shared.tsx";
 import { clampDurationDays } from "#types";
+import type { ModifierLine } from "./modifier-shares.ts";
+import type { TokenEntry } from "./token-utils.ts";
 /* jscpd:ignore-end */
 
 /** Ticket card data for rendering */

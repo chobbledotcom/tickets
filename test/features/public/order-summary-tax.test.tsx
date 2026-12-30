@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe } from "@std/testing/bdd";
+import { orderSummary } from "#features/public/order-summary.tsx";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
-import { orderSummary } from "#templates/public/order-summary.tsx";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
 

@@ -6,7 +6,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
-import { foldReserveByChildId } from "#templates/public/reservations/child-pricing.ts";
+import { foldReserveByChildId } from "#features/public/reservations/child-pricing.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import type { ListingWithCount } from "#types";
 

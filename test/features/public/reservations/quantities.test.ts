@@ -8,7 +8,7 @@ import {
   restoredChildQty,
   restoredPackageQuantity,
   restoredQuantity,
-} from "#templates/public/reservations/quantities.ts";
+} from "#features/public/reservations/quantities.ts";
 import { withSubmittedValues } from "#test-utils/saved-form.ts";
 
 describe("monthLabelsForListing", () => {

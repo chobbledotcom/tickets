@@ -1,7 +1,10 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { type TicketCard, ticketViewPage } from "#templates/tickets.tsx";
+import {
+  type TicketCard,
+  ticketViewPage,
+} from "#features/tickets/templates.tsx";
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";

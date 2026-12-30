@@ -2,10 +2,10 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
+import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
+import { ticketViewPage } from "#features/tickets/templates.tsx";
 import { detectIframeMode } from "#shared/request-context.ts";
-import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import { renderListingImage } from "#templates/public/shared.tsx";
-import { ticketViewPage } from "#templates/tickets.tsx";
 import {
   registerPublicTemplateHooks,
   ticketListing,

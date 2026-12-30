@@ -10,12 +10,12 @@ import { stub } from "@std/testing/mock";
 import { buildTicketListing } from "#booking/model.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
 import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
-import { fieldsApi } from "#templates/fields/ticket.ts";
 import {
   buildContactFields,
   pageOrChildPaid,
   pagePaid,
-} from "#templates/public/reservations/contact-fields.ts";
+} from "#features/public/reservations/contact-fields.ts";
+import { fieldsApi } from "#templates/fields/ticket.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 /** Run `fn` as though Square is the payment provider, the only provider that

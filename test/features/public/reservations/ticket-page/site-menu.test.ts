@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
 import { detectIframeMode } from "#shared/request-context.ts";
-import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
 import {
   registerPublicTemplateHooks,

@@ -1,6 +1,11 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import {
+  TicketPageForm,
+  TicketPageHeader,
+} from "#features/public/reservations/form.tsx";
+import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
 import { FormParams } from "#shared/form-data.ts";
 import {
   clearSavedFormData,
@@ -8,11 +13,6 @@ import {
 } from "#shared/forms/saved-data.ts";
 import { detectIframeMode } from "#shared/request-context.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
-import {
-  TicketPageForm,
-  TicketPageHeader,
-} from "#templates/public/reservations/form.tsx";
-import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import {
   listingB,
   registerPublicTemplateHooks,

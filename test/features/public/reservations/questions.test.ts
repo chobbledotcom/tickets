@@ -2,9 +2,9 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
+import { renderQuestions } from "#features/public/reservations/questions.tsx";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
-import { renderQuestions } from "#templates/public/reservations/questions.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   testAnswer,

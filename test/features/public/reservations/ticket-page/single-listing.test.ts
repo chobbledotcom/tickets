@@ -4,9 +4,9 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { buildTicketListing } from "#booking/model.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
+import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
 import { getCurrentCsrfToken } from "#shared/csrf.ts";
 import { fieldsApi } from "#templates/fields/ticket.ts";
-import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import {
   PKG_SLUG,
   pagePackage,

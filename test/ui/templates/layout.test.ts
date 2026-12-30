@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import { settings } from "#db/settings.ts";
 import { adminLoginPage } from "#features/admin-auth/login-templates.tsx";
+import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   CSS_PATH,
@@ -16,7 +17,6 @@ import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { detectIframeMode } from "#shared/request-context.ts";
 import { AdminNav } from "#templates/admin/nav.tsx";
 import { Layout } from "#templates/layout.tsx";
-import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,
