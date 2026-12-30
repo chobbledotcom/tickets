@@ -24,7 +24,10 @@ import type {
   ReorderColumnOptions,
   TableColumn,
 } from "#shared/tables/column.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import {
+  renderAdminPageSpec,
+  type SurfaceBody,
+} from "#templates/admin/admin-page-spec.tsx";
 import { catalogParagraph } from "#templates/admin/resource-pages.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
@@ -100,7 +103,7 @@ export const SettingsPageIntro = ({
 export const settingsPage =
   (title: string, route: AdminDestinationId) =>
   (session: AdminSession, theme: Theme) =>
-  (body: JSX.Element): string =>
+  (body: SurfaceBody): string =>
     renderAdminPageSpec({
       body,
       guide: true,

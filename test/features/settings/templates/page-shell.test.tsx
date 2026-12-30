@@ -33,4 +33,12 @@ describe("settingsPage", () => {
       '<a class="active" href="/admin/settings/payment">',
     ]);
   });
+
+  it("passes the resolved admin surface to a function body", () => {
+    const html = settingsPage("Site settings", "settings")(
+      OWNER_SESSION,
+      "light",
+    )((surface) => <p>{`${surface.adminLevel}:${surface.mode}`}</p>);
+    expectIncludesAll(html, ["<p>owner:normal</p>"]);
+  });
 });
