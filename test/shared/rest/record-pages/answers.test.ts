@@ -95,7 +95,7 @@ describeWithEnv("the record page answers", { db: true }, () => {
 
   testLandings(refusedCreate, {
     "a form refusal returns to the list page": [
-      { validateForm: () => "Fill it in" },
+      { parseExtraForm: () => ({ error: "Fill it in", ok: false }) },
       "/admin/holidays",
       "Fill it in",
     ],

@@ -20,7 +20,7 @@ import {
   type AttendeeStatusSaveError,
   type AttendeeStatusWriteInput,
   attendeeStatusDeleteMessage,
-  attendeeStatuses,
+  attendeeStatusesPart,
   attendeeStatusPart,
   attendeeStatusSaveMessage,
   attendeeStatusWrites,
@@ -45,9 +45,9 @@ export const statusRecord = defineNamedRowRecord<
   RecordShapeOf<AttendeeStatus, AttendeeStatusWriteInput>
 >()({
   activityName: "Customer status",
+  allPart: attendeeStatusesPart,
   api: ADMIN_API_RESOURCES["attendee-statuses"],
   fields: STATUS_FIELDS,
-  getAll: attendeeStatuses.getAll,
   nameLabel: "statuses.name_label",
   onePart: attendeeStatusPart,
   rule: statusRule,

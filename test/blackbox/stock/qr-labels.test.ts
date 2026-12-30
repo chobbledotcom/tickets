@@ -76,10 +76,16 @@ describeWithEnv(
       expect(loc.scan_token).toMatch(/^[A-Za-z0-9_-]{22}$/);
       expect(Object.keys(loc)).not.toContain("scan_token_index");
 
-      // Rename item SKU and location code (even with forged scan_token); stored tokens stay unchanged.
-      const renamedItem = await room.api.put(`${PATH}/${item.id}`, {
+      // Forged scan_token is refused; clean renames keep stored tokens unchanged.
+      const forgedItem = await room.api.put(`${PATH}/${item.id}`, {
         revision: item.revision,
         scan_token: "ForGedToken12345678901",
+        sku: "TENT-RENAMED",
+      });
+      expect(forgedItem.status).toBe(400);
+
+      const renamedItem = await room.api.put(`${PATH}/${item.id}`, {
+        revision: item.revision,
         sku: "TENT-RENAMED",
       });
       expect(renamedItem.status).toBe(200);
@@ -87,12 +93,21 @@ describeWithEnv(
         item.scan_token,
       );
 
-      const renamedLoc = await room.api.put(
+      const forgedLoc = await room.api.put(
         `/api/admin/stock-locations/${loc.id}`,
         {
           code: "B9",
           revision: loc.revision,
           scan_token: "ForGedLoc123456789012",
+        },
+      );
+      expect(forgedLoc.status).toBe(400);
+
+      const renamedLoc = await room.api.put(
+        `/api/admin/stock-locations/${loc.id}`,
+        {
+          code: "B9",
+          revision: loc.revision,
         },
       );
       expect(renamedLoc.status).toBe(200);

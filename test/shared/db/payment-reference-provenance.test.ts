@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { test } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { getRefundAllSummary } from "#features/refunds/bulk-candidates.ts";
+import { refundAllSummaryPart } from "#features/refunds/bulk-candidates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookLegacyPaidAttendee,
@@ -10,6 +10,7 @@ import {
   rebuildStatingProviderForEveryRow,
   seedHistoricalProcessedPayment,
 } from "#test-utils/historical-payment-references.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** What one rebuild run reports: the rows it rebuilt, the rows it could not,
  *  and the attendees left unqualified. */
@@ -50,7 +51,7 @@ describeWithEnv("db > legacy rebuild provenance pointer", { db: true }, () => {
       "sess_provenance",
       "pi_provenance",
     );
-    expect(await getRefundAllSummary(listing.id)).toEqual({
+    expect(await readTestPart(refundAllSummaryPart(listing.id))).toEqual({
       blockedBy: "legacy_unindexed",
       total: 1,
     });
@@ -58,7 +59,7 @@ describeWithEnv("db > legacy rebuild provenance pointer", { db: true }, () => {
     await rebuildStatingProviderForEveryRow("stripe");
 
     expect(await provenancePointerOf(attendee.id)).toBe("sess_provenance");
-    expect(await getRefundAllSummary(listing.id)).toEqual({
+    expect(await readTestPart(refundAllSummaryPart(listing.id))).toEqual({
       blockedBy: null,
       total: 1,
     });
@@ -112,7 +113,7 @@ describeWithEnv("db > legacy rebuild provenance pointer", { db: true }, () => {
     );
     // The summary keeps refusing, so the owner is never offered an action the
     // refund path would reject.
-    expect(await getRefundAllSummary(listing.id)).toEqual({
+    expect(await readTestPart(refundAllSummaryPart(listing.id))).toEqual({
       blockedBy: "legacy_unindexed",
       total: 1,
     });

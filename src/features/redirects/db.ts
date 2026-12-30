@@ -47,8 +47,10 @@ export type RedirectConflict =
 
 /** Every redirect in the order they were added. The sealed text is decrypted
  *  by its codec. */
-export const redirects = requestCachedRows(tables.redirects, (rows) =>
-  rows.sortedBy("id").pick("fromIndex", "fromPath", "id", "toIndex", "toUrl"),
+export const { cache: redirects, part: allRedirectsPart } = requestCachedRows(
+  tables.redirects,
+  (rows) =>
+    rows.sortedBy("id").pick("fromIndex", "fromPath", "id", "toIndex", "toUrl"),
 );
 
 /** How many redirects exist, read from the settings that every request loads.

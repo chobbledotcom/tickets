@@ -7,7 +7,10 @@ import {
   lineStatementFor,
   loadExistingLines,
 } from "#db/attendees/atomic-update.ts";
-import { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
+import {
+  sharedGroupCapacitiesRowsPart,
+  stockFromCapacityRows,
+} from "#db/attendees/capacity/groups.ts";
 import { bookingGuardIndex } from "#db/attendees/create-batch.ts";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
 import { executeBatch, getDb, queryAll } from "#db/client.ts";
@@ -20,6 +23,7 @@ import {
   outcomeOf,
   withModelDb,
 } from "#scripts/verify-models/fixtures/db.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 export const ATTENDEE_ID = 7;
 
@@ -102,13 +106,18 @@ export const customerEdit = async (bookings: Hold[]) => {
   return { after: await storedCapacity(), before, committed, lines };
 };
 
-const groupCapacity = async () => ({
-  membership: await listingGroups.getIdsByKeys([1, 2]),
-  ...(await getSharedGroupCapacities([
-    { id: 1, listingType: "standard" },
-    { id: 2, listingType: "standard" },
-  ])),
-});
+const groupCapacity = async () => {
+  const listings = [
+    { id: 1, listingType: "standard" as const },
+    { id: 2, listingType: "standard" as const },
+  ];
+  const membership = await listingGroups.getIdsByKeys([1, 2]);
+  const rows = await readTestPart(sharedGroupCapacitiesRowsPart(listings));
+  return {
+    membership,
+    ...stockFromCapacityRows(rows, listings, membership),
+  };
+};
 
 /** A one-place group for listing 2 limits that line, not the shared pair. */
 export const sharedPairEdit = (limit: number, other: number) =>

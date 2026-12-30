@@ -8,7 +8,7 @@ import type { ActivityLogEntry } from "#db/activity-log.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { balanceEventGroup } from "#db/attendees/balance.ts";
 import { execute } from "#db/client.ts";
-import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
+import { paymentMovePart } from "#db/payment-admit-move.ts";
 import { reserveSession } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
 import { filter, map, pipe } from "#fp";
@@ -34,6 +34,7 @@ import {
   finalizeReservedPayment,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   withRefreshPaymentMoney,
   withRefreshPaymentProbe,
@@ -399,9 +400,9 @@ describeWithEnv(
         },
       );
 
-      expect((await loadPaymentMoveSnapshot([attendee.id])).work.status).toBe(
-        "needs_provider_recovery",
-      );
+      expect(
+        (await readTestPart(paymentMovePart([attendee.id]))).work.status,
+      ).toBe("needs_provider_recovery");
     });
   },
 );

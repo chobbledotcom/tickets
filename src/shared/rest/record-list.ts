@@ -1,5 +1,6 @@
 /** The list route can read the record rows or a model specific to this page. */
 
+import { type PagePart, readPart } from "#db/fill-together.ts";
 import {
   type AuthSession,
   authPage,
@@ -30,8 +31,25 @@ export const listWith = <Data>(
     render(await load({ session }), session, getFlash().success),
 });
 
+/** Bind a PagePart read to its renderer so independent reads share one batch. */
+export const listWithPart = <Data>(
+  part: (actor: RecordActor, request: Request) => PagePart<Data>,
+  render: RenderList<Data, [request: Request]>,
+) => ({
+  render: async (session: AuthSession, request: Request) =>
+    render(
+      await readPart(part({ session }, request)),
+      session,
+      getFlash().success,
+      request,
+    ),
+});
+
 export type RecordListConfig<Shape extends RecordShape> = {
-  renderList?: RenderList<ListRowOf<Shape>[]> | ReturnType<typeof listWith>;
+  renderList?:
+    | RenderList<ListRowOf<Shape>[]>
+    | ReturnType<typeof listWith>
+    | ReturnType<typeof listWithPart>;
   renderListRequest?: RenderList<ListRowOf<Shape>[], [request: Request]>;
 };
 
@@ -43,7 +61,7 @@ export const listRouteFor = <Shape extends RecordShape>(
   if (renderListRequest) {
     return authPage(guard)(async (session, request) =>
       renderListRequest(
-        await record.getAll({ session }),
+        await readPart(record.allPart({ session })),
         session,
         getFlash().success,
         request,
@@ -53,7 +71,7 @@ export const listRouteFor = <Shape extends RecordShape>(
   if (!renderList) return null;
   const page =
     typeof renderList === "function"
-      ? listWith(record.getAll, renderList)
+      ? listWith((actor) => readPart(record.allPart(actor)), renderList)
       : renderList;
   return authPage(guard)(page.render);
 };

@@ -38,9 +38,9 @@ import {
 } from "#types";
 import { groupListingIdsQuery } from "./table.ts";
 
-export const groupPriceParts = (id: number, prices = pageRows) => ({
+export const groupPriceParts = (id: number) => ({
   dayPrices: groupDayPricesPart(id),
-  rows: prices(groupPackagePriceRows([id])),
+  rows: pageRows(groupPackagePriceRows([id])),
 });
 
 export type GroupPricing = {

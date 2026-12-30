@@ -7,7 +7,7 @@ import {
   storedOrderSummaryPart,
 } from "#db/attendees/balance.ts";
 import { attendeeNames, openStoredContact } from "#db/attendees/queries.ts";
-import { readPart } from "#db/fill-together.ts";
+import { readWhenPresent } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
@@ -147,13 +147,13 @@ const loadInvoiceDraft = async (
   const checked = getInvoiceForm().validate(form);
   if (!checked.valid) return errorRedirect(newInvoicePath, checked.error);
   const { attendeeId, number } = checked.values;
-  // Read the order now, but only decrypt its names if the draft is valid.
-  const order = storedOrderSummaryPart(attendeeId);
-  const [customer] = await readPart(
+  const loaded = await readWhenPresent(
     invoiceCustomerPart(attendeeId, number),
-    order.reads,
+    { summary: storedOrderSummaryPart(attendeeId) },
+    ([row]) => row !== undefined,
   );
-  if (!customer) {
+  const customer = loaded?.primary[0];
+  if (!loaded || !customer) {
     return errorRedirect(newInvoicePath, t("invoices.error.attendee_missing"));
   }
   const amountDue = Number(customer.amountDue);
@@ -179,7 +179,7 @@ const loadInvoiceDraft = async (
     attendeeId,
     number,
     piiBlob: customer.piiBlob,
-    summary: await order.rows(),
+    summary: loaded.summary,
   };
 };
 

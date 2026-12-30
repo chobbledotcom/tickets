@@ -9,10 +9,7 @@ import {
   compareOptionalDates,
   inDateAndNameOrder,
   inRegistrationOrder,
-  isAttendeeSort,
 } from "#shared/attendee-list-controls.ts";
-
-import { checkBothArms } from "#test-utils/picklist-guard.ts";
 
 describe("registration order", () => {
   const rows = [{ id: 2 }, { id: 9 }, { id: 5 }];
@@ -110,12 +107,4 @@ describe("a roster's row order", () => {
       "Alpha",
     ]);
   });
-});
-
-describe("AttendeeSort picklist", () => {
-  checkBothArms(
-    isAttendeeSort,
-    ["newest", "oldest"],
-    ["", "new", "old", "recent", "Newest"],
-  );
 });

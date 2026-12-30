@@ -8,21 +8,13 @@ import * as v from "valibot";
 import {
   type ApiBody,
   apiBodyPair,
+  fieldViews,
   idListField,
-  sameViews,
   textField,
   UPDATE_SLUG_FIELD,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { LISTING_FIELDS } from "./listing-fields.ts";
-
-/** A listing date: a UTC instant text, or null to clear it. The field read
- *  checks the instant itself, so both surfaces keep one date rule. */
-const listingDateViews = sameViews(
-  v.optional(
-    v.nullable(v.string("date must be a UTC instant of a real calendar day")),
-  ),
-);
 
 /** The listing name: a create answers the catalog mapper's empty-name
  *  message, which differs from the field's required message. */
@@ -40,7 +32,9 @@ const joinIdFields = {
 };
 
 /** The listing join-id arrays checked on both create and update. */
-export const ListingJoinIdsSchema = apiBodyPair(joinIdFields).create;
+export const ListingJoinIdsSchema = v.object(
+  fieldViews(joinIdFields, "create"),
+);
 
 const listingBodies = apiBodyPair(
   {
@@ -52,7 +46,6 @@ const listingBodies = apiBodyPair(
       "child_listing_ids must be an array of listing ids",
       "child_listing_ids must contain only positive integer listing ids",
     ),
-    date: listingDateViews,
     group_ids: joinIdFields.group_ids,
     name: listingNameViews,
   },

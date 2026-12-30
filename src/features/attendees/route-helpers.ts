@@ -6,11 +6,11 @@ import {
   combinePageParts,
   type PagePart,
   projectPart,
-  readPage,
   readPart,
+  readWhenPresent,
 } from "#db/fill-together.ts";
-import { getListingWithAttendeeRaw } from "#db/listings/attendees.ts";
-import { requireListingWithCount } from "#db/listings/records.ts";
+import { listingWithAttendeeRawPart } from "#db/listings/attendees.ts";
+import { requireListingsWithCountsByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
@@ -28,7 +28,7 @@ import {
   pageGuardAt,
 } from "#features/route-gates.ts";
 import { getSearchParam } from "#features/url.ts";
-import { requiredMapValue } from "#fp";
+import { byId, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import type { PaymentRecoveryAction } from "#payment/admit-move.ts";
 import { createAuthedHandler } from "#shared/app-forms.ts";
@@ -94,13 +94,17 @@ export const emailPendingForAdminLines = (
 export const attendeeListingEntries = async (
   rows: Attendee[],
   pk: CryptoKey,
-): Promise<AttendeeWithListing[]> =>
-  Promise.all(
-    rows.map(async (row) => ({
-      attendee: await decryptAttendeeFields(row, pk),
-      listing: await requireListingWithCount(row.listing_id),
-    })),
-  );
+): Promise<AttendeeWithListing[]> => {
+  const [attendees, listings] = await Promise.all([
+    Promise.all(rows.map((row) => decryptAttendeeFields(row, pk))),
+    requireListingsWithCountsByIds(unique(rows.map((row) => row.listing_id))),
+  ]);
+  const listingsById = byId(listings);
+  return attendees.map((attendee) => ({
+    attendee,
+    listing: requiredMapValue(listingsById, attendee.listing_id),
+  }));
+};
 
 /** Loads one person's booking on one listing, or null when they hold none. */
 type ListingAttendeeLoader = (
@@ -108,24 +112,33 @@ type ListingAttendeeLoader = (
   attendeeId: number,
 ) => Promise<AttendeeWithListing | null>;
 
+/** Load one attendee's booking line for a listing as a batchable page part. */
+export const attendeeForListingPart = (
+  listingId: number,
+  attendeeId: number,
+): PagePart<AttendeeWithListing | null> =>
+  projectPart(
+    listingWithAttendeeRawPart(listingId, attendeeId),
+    async (raw) => {
+      if (raw === null) return null;
+      const [firstRow] = raw.attendeeRows;
+      if (firstRow === undefined) return null;
+      // The row exists, so its decrypt always answers — the null-tolerant helper
+      // is for the batch reads that can hold no row.
+      const attendee = await decryptAttendeeFields(
+        firstRow,
+        await requireRequestPrivateKey(),
+      );
+      return { attendee, listing: raw.listing };
+    },
+  );
+
 /** Load the attendee's booking line for one listing. An attendee with no
  * booking on the listing reads as null — the route then answers 404. */
-export const loadAttendeeForListing: ListingAttendeeLoader = async (
+export const loadAttendeeForListing: ListingAttendeeLoader = (
   listingId,
   attendeeId,
-) => {
-  const result = await getListingWithAttendeeRaw(listingId, attendeeId);
-  if (result === null) return null;
-  const [firstRow] = result.attendeeRows;
-  if (firstRow === undefined) return null;
-  // The row exists, so its decrypt always answers — the null-tolerant helper
-  // is for the batch reads that can hold no row.
-  const attendee = await decryptAttendeeFields(
-    firstRow,
-    await requireRequestPrivateKey(),
-  );
-  return { attendee, listing: result.listing };
-};
+) => readPart(attendeeForListingPart(listingId, attendeeId));
 
 /** Load the person's whole booking on one listing. Several lines can share
  * the pair: two parents, two dates. A check-in moves the whole booking, so
@@ -155,7 +168,7 @@ export type AttendeeWithBooking = AttendeeActionData & {
 
 type ActionPart<Data> = (id: number) => PagePart<Data | null>;
 
-const customerPart: ActionPart<AttendeeActionData> = (id) =>
+export const customerPart: ActionPart<AttendeeActionData> = (id) =>
   projectPart(rawAttendeePart(id), async (row) => {
     if (!row) return null;
     const attendee = await decryptAttendeeFields(
@@ -252,11 +265,12 @@ const confirmationPage =
   <Data>(customer: ActionPart<Data>): ConfirmationPage<Data> =>
   (pattern, details, prepare) => {
     const load = async ({ attendeeId }: AttendeeIdRouteParams) => {
-      const { data, extra } = await readPage({
-        data: customer(attendeeId),
+      const loaded = await readWhenPresent(customer(attendeeId), {
         extra: details(attendeeId),
       });
-      return data === null ? null : { data, extra };
+      return loaded === null
+        ? null
+        : { data: loaded.primary, extra: loaded.extra };
     };
     return createEntityHandler(load)(pageGuardAt(pattern))(
       async ({ data, extra }, session, request) => {

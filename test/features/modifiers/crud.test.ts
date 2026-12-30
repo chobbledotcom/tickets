@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { getAllModifiers } from "#features/modifiers/db.ts";
 import { MAX_PERCENT_CHARGE } from "#features/modifiers/price.ts";
 import { modifierRecord } from "#features/modifiers/record.ts";
 import { handleRequest } from "#routes";
@@ -10,6 +9,7 @@ import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse, expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { getAllModifiers } from "#test-utils/modifiers.ts";
 import {
   adminFormPost,
   adminGet,

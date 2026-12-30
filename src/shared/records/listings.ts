@@ -13,7 +13,6 @@ import { syncListingPrices } from "#db/listing-price-sync.ts";
 import {
   allListingsPart,
   checkReservedListingDay,
-  getListingWithCount,
   getListingWithCountPrimary,
   listingWithCountPart,
 } from "#db/listings/records.ts";
@@ -80,7 +79,6 @@ export const listingRecord = defineNamedRowRecord<
   },
   fields: LISTING_FIELDS,
   linkActivityToRow: true,
-  load: getListingWithCount,
   loadAfterWrite: getListingWithCountPrimary,
   logAfterCommit: true,
   nameLabel: "listings_table.name_label",

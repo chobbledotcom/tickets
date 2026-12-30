@@ -46,13 +46,13 @@ export const StockItemListingRowSchema = v.object({
 });
 
 /** The request to link a listing to an item or pool. */
-export const AttachItemListingBodySchema = v.object({
+export const AttachItemListingBodySchema = v.strictObject({
   listing_id: PositiveWholeNumber,
   quantity_required: AttachLinkQuantitySchema,
 });
 
 /** The body of a request that updates the required quantity of a listing link. */
-export const UpdateItemListingBodySchema = v.object({
+export const UpdateItemListingBodySchema = v.strictObject({
   quantity_required: StockLinkQuantitySchema,
 });
 

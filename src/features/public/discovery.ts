@@ -20,7 +20,12 @@ import {
   type CapacitySnapshot,
   capacitySnapshotPart,
 } from "#db/attendees/capacity/snapshot.ts";
-import { knownPart, type PagePart, readPage } from "#db/fill-together.ts";
+import {
+  knownPart,
+  type PagePart,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
   listingIdsWithLinks,
@@ -28,11 +33,7 @@ import {
   nonStandaloneChildIdsPart,
 } from "#db/listing-parents.ts";
 import { isRegistrationClosed } from "#features/format.ts";
-import {
-  activeHolidaysPart,
-  getActiveHolidays,
-  type Holiday,
-} from "#features/holidays/db.ts";
+import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import { identity, mapById, mapNotNullish, requiredMapValue } from "#fp";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { childIdsMatching } from "#shared/child-parents.ts";
@@ -93,23 +94,9 @@ type DiscoveryCapacityRequest = {
   holidayPart: PagePart<Holiday[]>;
   ids: readonly number[];
   involved: readonly number[];
-  needsHolidays: boolean;
   stockRowsPart: PagePart<StockCapacityRows>;
   widestSpanDays: number;
 };
-
-const readDiscoveryLinks = <Parts extends Record<string, PagePart<unknown>>>(
-  involved: readonly number[],
-  ids: readonly number[],
-  holidayPart: PagePart<Holiday[]>,
-  extra: Parts,
-) =>
-  readPage({
-    holidays: holidayPart,
-    membership: listingGroups.idsByKeyPart(involved),
-    nonStandaloneChildIds: nonStandaloneChildIdsPart(ids),
-    ...extra,
-  });
 
 const readDiscoveryCapacity = async ({
   all,
@@ -118,7 +105,6 @@ const readDiscoveryCapacity = async ({
   holidayPart,
   ids,
   involved,
-  needsHolidays,
   stockRowsPart,
   widestSpanDays,
 }: DiscoveryCapacityRequest): Promise<{
@@ -128,36 +114,23 @@ const readDiscoveryCapacity = async ({
   nonStandaloneChildIds: ReadonlySet<number>;
   stockRows: StockCapacityRows;
 }> => {
-  if (!blocked && date === null) {
-    const measured = await readDiscoveryLinks(involved, ids, holidayPart, {
-      stockRows: stockRowsPart,
-    });
-    return {
-      dateSnapshot: undefined,
-      holidays: measured.holidays,
-      membership: measured.membership,
-      nonStandaloneChildIds: measured.nonStandaloneChildIds,
-      stockRows: measured.stockRows,
-    };
-  }
-  const gifts = blocked
-    ? {
-        holidays: needsHolidays ? await getActiveHolidays() : [],
-        nonStandaloneChildIds: blocked,
-      }
-    : await readDiscoveryLinks(involved, ids, holidayPart, {});
-  const membership = await listingGroups.getIdsByKeys(involved);
-  const snapshotPart =
-    date === null
-      ? knownPart<CapacitySnapshot | undefined>(undefined)
-      : capacitySnapshotPart(all, date, widestSpanDays, {
-          groupIdsByListingId: membership,
-        });
-  const measured = await readPage({
-    dateSnapshot: snapshotPart,
+  const first = await readPage({
+    holidays: holidayPart,
+    membership: listingGroups.idsByKeyPart(involved),
+    nonStandaloneChildIds: blocked
+      ? knownPart(blocked)
+      : nonStandaloneChildIdsPart(ids),
     stockRows: stockRowsPart,
   });
-  return { ...gifts, ...measured, membership };
+  const dateSnapshot =
+    date === null
+      ? undefined
+      : await readPart(
+          capacitySnapshotPart(all, date, widestSpanDays, {
+            groupIdsByListingId: first.membership,
+          }),
+        );
+  return { ...first, dateSnapshot };
 };
 
 /** Cards and detail need stock for the displayed listings too. A link
@@ -216,7 +189,6 @@ export const loadDiscovery = async (
       : knownPart<Holiday[]>([]),
     ids,
     involved,
-    needsHolidays,
     stockRowsPart,
     widestSpanDays,
   });

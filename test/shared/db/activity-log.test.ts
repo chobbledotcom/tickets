@@ -5,7 +5,7 @@ import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
 
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import {
-  getAttendeeActivityLog,
+  attendeeActivityPart,
   globalActivityReads,
   listingActivityPart,
   logActivities,
@@ -138,7 +138,9 @@ describeWithEnv("db > activity log", { db: true }, () => {
     await logActivity("Balance paid", null, 0);
     await logActivity("Other attendee", null, 99);
 
-    const entries = await withTestSession(() => getAttendeeActivityLog(0));
+    const entries = await withTestSession(() =>
+      readTestPart(attendeeActivityPart(0)),
+    );
     expect(entries).toHaveLength(1);
     expect(entries[0]!.message).toBe("Balance paid");
     expect(entries[0]!.attendeeId).toBe(0);

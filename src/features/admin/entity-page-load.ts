@@ -12,6 +12,7 @@ import {
   type PagePart,
   projectPart,
   readPage,
+  readPart,
   readWhenPresent,
 } from "#db/fill-together.ts";
 import type {
@@ -307,6 +308,26 @@ const resolveBanner = <E, Id extends EntityId>(
       ? loaded.banner(entity)
       : null;
 
+const resolveActiveTab = async <E, Id extends EntityId>(
+  tab: TabDef<E, Id>,
+  preTab: TabDef<E, Id>,
+  source: TabSource<E, Id>,
+  loadedTab: Stage1Tab<E> | null,
+  req: PageLoadRequest<E, Id>,
+  base: string,
+  ctx: PageCtx,
+) => {
+  if (req.opts.panel || tab === preTab) {
+    return { activeCtx: ctx, activeSource: source, loadedTab };
+  }
+  const activeCtx = makeCtx(base, tab.slug, req);
+  const nextTab =
+    "stage1" in tab && tab.stage1
+      ? await readPart(await tab.stage1(req.id, activeCtx))
+      : null;
+  return { activeCtx, activeSource: tab, loadedTab: nextTab };
+};
+
 export const loadEntityPage = async <E, Id extends EntityId>(
   def: EntityPageDef<E, Id>,
   req: PageLoadRequest<E, Id>,
@@ -327,35 +348,45 @@ export const loadEntityPage = async <E, Id extends EntityId>(
   const entity = loaded.primary;
   const tab = resolveVisibleTabs(args, entity, base);
   if (!tab) return null;
+  const { activeCtx, activeSource, loadedTab } = await resolveActiveTab(
+    tab.active,
+    preTab,
+    source,
+    loaded.tab,
+    req,
+    base,
+    ctx,
+  );
   const afterFactory =
-    loaded.tab?.kind === "after"
-      ? loaded.tab.load
-      : "stage2" in source
-        ? source.stage2
+    loadedTab?.kind === "after"
+      ? loadedTab.load
+      : "stage2" in activeSource
+        ? activeSource.stage2
         : undefined;
   const stage2 = await readStage2(
     def.postBannerPart,
     afterFactory,
     entity,
-    ctx,
+    activeCtx,
   );
-  const view = { ctx, entity, recordId: req.id };
+  const view = { ctx: activeCtx, entity, recordId: req.id };
   const readyRenderer =
-    stage2.tab ??
-    (loaded.tab?.kind === "ready" ? loaded.tab.render : undefined);
+    stage2.tab ?? (loadedTab?.kind === "ready" ? loadedTab.render : undefined);
   const sections =
-    "sections" in source
+    "sections" in activeSource
       ? Promise.all(
-          source.sections.map((section) => helpers.loadSection(section, view)),
+          activeSource.sections.map((section) =>
+            helpers.loadSection(section, view),
+          ),
         )
       : renderTabSections(
           requireValue(readyRenderer, "Missing tab renderer"),
           entity,
-          ctx,
+          activeCtx,
         );
-  return finishView(args, entity, ctx, tab.links, {
+  return finishView(args, entity, activeCtx, tab.links, {
     banner: resolveBanner(def, loaded, stage2, entity),
     sections,
-    titleNav: loaded.titleNav ? loaded.titleNav(entity, ctx) : null,
+    titleNav: loaded.titleNav ? loaded.titleNav(entity, activeCtx) : null,
   });
 };

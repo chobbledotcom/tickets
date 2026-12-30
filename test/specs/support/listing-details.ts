@@ -4,7 +4,7 @@
  * because that is where a detail earns its keep.
  */
 
-import { getAllAttributesWithOptions } from "#features/attributes/db.ts";
+import { allAttributesWithOptionsPart } from "#features/attributes/db.ts";
 import {
   addTextItems,
   openAdminPage,
@@ -22,6 +22,7 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** The detail this story keeps, or a loud failure when it never kept one. */
 const keptDetail = (world: TicketsWorld): { id: number; name: string } =>
@@ -50,7 +51,9 @@ export const ownerKeepsDetail = (
 const wordingId: ReadAboutOneThing<number> = async (world, wording) => {
   const detail = keptDetail(world);
   const attribute = requiredWorldValue(
-    (await getAllAttributesWithOptions()).find((row) => row.id === detail.id),
+    (await readTestPart(allAttributesWithOptionsPart())).find(
+      (row) => row.id === detail.id,
+    ),
     `the stored detail ${detail.name}`,
   );
   const option = requiredWorldValue(

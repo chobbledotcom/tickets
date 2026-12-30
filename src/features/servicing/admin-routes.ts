@@ -1,7 +1,11 @@
 /** Admin servicing-event route shell. */
 
 import { readPage } from "#db/fill-together.ts";
-import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
+import {
+  allListingsPart,
+  getAllListings,
+  listingNamesByIds,
+} from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { type AuthSession, withAuth } from "#features/auth.ts";
@@ -26,6 +30,8 @@ import { fieldById } from "#fp";
 import { t } from "#i18n";
 import { setFlashContext } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { maxLengthError } from "#shared/forms/text-cap.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   selectedListingQuantities,
   selectedStartDate,
@@ -33,18 +39,14 @@ import {
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parsePositiveMinorUnits } from "#shared/validation/money.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
-import {
-  getServicingCosts,
-  type ServicingCostRecord,
-  servicingCostsPart,
-} from "./cost-legs.ts";
+import { type ServicingCostRecord, servicingCostsPart } from "./cost-legs.ts";
 import { type CostEditResult, isServiceCostRefusal } from "./cost-rules.ts";
 import {
+  allServicingEventsPart,
   createServicingEvent,
   deleteServicingEvent,
   duplicateServicingEvent,
   editServiceCost,
-  getAllServicingEvents,
   getServicingEvent,
   reverseServiceCost,
   type ServicingEvent,
@@ -89,13 +91,13 @@ const renderCreate = async (
     session,
   });
 
-const renderEdit = async (
+const renderEdit = (
   event: ServicingEvent,
   session: AuthSession,
-  costRows: ServicingCostRecord[] | Promise<ServicingCostRecord[]>,
+  costs: ServicingCostRecord[],
+  allListings: Awaited<ReturnType<typeof getAllListings>>,
   guardConflict = false,
-): Promise<string> => {
-  const [allListings, costs] = await Promise.all([getAllListings(), costRows]);
+): string => {
   const listings = listingsForServicingEdit(allListings, event);
   return renderServicingPage({
     costListingNames: costs.some((cost) => cost.listingId !== null)
@@ -116,10 +118,10 @@ const handleServicingNewGet: TypedRouteHandler<"GET /admin/servicing/new"> =
 
 const handleServicingListGet: TypedRouteHandler<"GET /admin/servicing"> =
   authPageAt("/admin/servicing")(async (session) => {
-    const [listings, events] = await Promise.all([
-      getAllListings(),
-      getAllServicingEvents(await requireRequestPrivateKey()),
-    ]);
+    const { events, listings } = await readPage({
+      events: allServicingEventsPart(await requireRequestPrivateKey()),
+      listings: allListingsPart(),
+    });
     return renderServicingList(session, events, listings);
   });
 
@@ -129,12 +131,13 @@ const handleServicingGet: TypedRouteHandler<"GET /admin/servicing/:id"> = (
 ) =>
   pageGuardAt("/admin/servicing/:id")(request, async (session) => {
     applyFlash(request);
-    const { costs, event } = await readPage({
+    const { costs, event, listings } = await readPage({
       costs: servicingCostsPart(id),
       event: servicingEventPart(id),
+      listings: allListingsPart(),
     });
     return event
-      ? htmlResponse(await renderEdit(event, session, costs))
+      ? htmlResponse(renderEdit(event, session, costs, listings))
       : notFoundResponse();
   });
 
@@ -147,8 +150,12 @@ const refusedEdit = async (
 ): Promise<Response> => {
   setFlashContext({ error });
   const conflict = status === SERVICING_REFUSED_STATUS.conflict;
+  const { costs, listings } = await readPage({
+    costs: servicingCostsPart(event.id),
+    listings: allListingsPart(),
+  });
   return htmlResponse(
-    await renderEdit(event, session, getServicingCosts(event.id), conflict),
+    renderEdit(event, session, costs, listings, conflict),
     status,
   );
 };
@@ -182,11 +189,18 @@ const handleCostPost = async (
   if (target === null) {
     return refusedEdit(event, session, t("servicing.error.invalid_cost"));
   }
+  const memo = form.getString(SERVICING_FIELDS.memo);
+  const memoError = maxLengthError(
+    t("servicing.column.note"),
+    MAX_INPUT_LENGTH,
+    memo,
+  );
+  if (memoError !== null) return refusedEdit(event, session, memoError);
   const listingId = target.kind === "listing" ? target.listingId : null;
   const receipt = await recordEventCost(event, {
     amount,
     listingId,
-    memo: form.getString(SERVICING_FIELDS.memo),
+    memo,
     reference: form.has(SERVICING_FIELDS.costIdempotencyKey)
       ? form.getString(SERVICING_FIELDS.costIdempotencyKey)
       : undefined,

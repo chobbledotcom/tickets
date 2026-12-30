@@ -16,7 +16,6 @@ import { executeBatch, queryIdColumn, type TxScope } from "#db/client.ts";
 import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import { listWithChildOrders } from "#db/ordered-collection.ts";
-import { readRows } from "#db/read.ts";
 import { existsOn } from "#db/record-table.ts";
 import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
 import {
@@ -165,9 +164,8 @@ const attributeJoinedSql = (id?: number, kind?: AttributeTargetKind) =>
     ])
     .select((attr) => joinedAttributeColumns(attr, attr.option));
 
-export const getAllAttributesWithOptions = async (): Promise<
-  AttributeWithOptions[]
-> => groupAttributeRows(await readRows(attributeJoinedSql()));
+export const allAttributesWithOptionsPart = () =>
+  projectPageRows(attributeJoinedSql(), groupAttributeRows);
 
 const attributeFromRows = (
   rows: JoinedAttributeRow[],

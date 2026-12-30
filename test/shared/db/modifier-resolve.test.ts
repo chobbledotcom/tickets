@@ -5,8 +5,8 @@ import { hmacHash } from "#crypto/hashing.ts";
 import {
   ADDON_MAX_QUANTITY,
   type AddOnReachabilityCheck,
+  bookingFieldsPart,
   childUnreachableAddOnError,
-  getBookingFields,
   reachablePageIds,
   resolveModifiers,
 } from "#features/modifiers/resolve-db.ts";
@@ -22,6 +22,7 @@ import {
   linkModifierListing,
   patchModifier,
 } from "#test-utils/modifiers.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 describe("childUnreachableAddOnError", () => {
   // scope [10] names the child (10) and reaches no parent page (20): a dead end.
@@ -274,14 +275,17 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
     });
   });
 
+  const loadBookingFields = (ids: number[]) =>
+    readTestPart(bookingFieldsPart(ids, ids));
+
   describe("the promo code field", () => {
     it("is false with no code modifiers and true once one exists", async () => {
       await insertModifier({ name: "Automatic" });
-      expect((await getBookingFields([1])).promoCodesEnabled).toBe(false);
+      expect((await loadBookingFields([1])).promoCodesEnabled).toBe(false);
 
       const coded = await insertModifier({ name: "Coded" });
       await patchModifier(coded.id, { trigger: "code" });
-      expect((await getBookingFields([1])).promoCodesEnabled).toBe(true);
+      expect((await loadBookingFields([1])).promoCodesEnabled).toBe(true);
     });
   });
 
@@ -295,7 +299,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       });
       await patchModifier(m.id, { trigger: "optional" });
 
-      const { addOns } = await getBookingFields([1]);
+      const { addOns } = await loadBookingFields([1]);
       expect(addOns).toEqual([
         {
           id: m.id,
@@ -315,7 +319,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
         name: "Member rebate",
       });
       await patchModifier(m.id, { trigger: "optional" });
-      const { addOns } = await getBookingFields([1]);
+      const { addOns } = await loadBookingFields([1]);
       expect(addOns[0]?.priceLabel).toBe("−10%");
       expect(addOns[0]?.requiresPayment).toBe(false);
     });
@@ -328,7 +332,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
         name: "Peak surcharge",
       });
       await patchModifier(m.id, { trigger: "optional" });
-      const { addOns } = await getBookingFields([1]);
+      const { addOns } = await loadBookingFields([1]);
       expect(addOns[0]?.priceLabel).toBe("×1.5");
       expect(addOns[0]?.requiresPayment).toBe(false);
     });
@@ -336,7 +340,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
     it("caps maxQuantity at the remaining stock", async () => {
       const m = await insertModifier({ name: "Tee", stock: 3 });
       await patchModifier(m.id, { trigger: "optional" });
-      const { addOns } = await getBookingFields([1]);
+      const { addOns } = await loadBookingFields([1]);
       expect(addOns[0]?.maxQuantity).toBe(3);
     });
 
@@ -344,7 +348,7 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       const m = await insertModifier({ name: "Sold out", stock: 1 });
       await patchModifier(m.id, { trigger: "optional" });
       await insertModifierUsage(m.id, 1, 1, 500);
-      expect((await getBookingFields([1])).addOns).toEqual([]);
+      expect((await loadBookingFields([1])).addOns).toEqual([]);
     });
 
     it("offers a listing-scoped add-on only on a page with its listing", async () => {
@@ -352,15 +356,15 @@ describeWithEnv("db > modifier-resolve", { db: true }, () => {
       await patchModifier(m.id, { scope: "listings", trigger: "optional" });
       await linkModifierListing(m.id, 7);
 
-      expect((await getBookingFields([7])).addOns).toHaveLength(1);
-      expect((await getBookingFields([8])).addOns).toEqual([]);
+      expect((await loadBookingFields([7])).addOns).toHaveLength(1);
+      expect((await loadBookingFields([8])).addOns).toEqual([]);
     });
 
     it("excludes automatic and code modifiers", async () => {
       await insertModifier({ name: "Automatic" });
       const coded = await insertModifier({ name: "Coded" });
       await patchModifier(coded.id, { trigger: "code" });
-      expect((await getBookingFields([1])).addOns).toEqual([]);
+      expect((await loadBookingFields([1])).addOns).toEqual([]);
     });
   });
 });

@@ -3,6 +3,7 @@
  *  columns derive from this one list. The category pages supply the slug and
  *  parent outside the shared field list. */
 
+import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type { FieldsInput, FormField } from "#shared/rest/field-specs.ts";
 
 /* jscpd:ignore-start -- a list of field records, not code */
@@ -20,6 +21,7 @@ export const CATEGORY_FIELDS = [
     kind: "privateText",
     label: "fields.category.description",
     markdown: true,
+    maxLength: MAX_TEXTAREA_LENGTH,
     required: false,
   },
 ] as const satisfies readonly FormField[];

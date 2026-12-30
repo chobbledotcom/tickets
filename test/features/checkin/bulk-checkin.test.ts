@@ -29,14 +29,11 @@ describeWithEnv(
         const { getAttendeesByTokens } = await import(
           "#db/attendees/tokens.ts"
         );
-        const { getAttendeeActivityLog } = await import("#db/activity-log.ts");
-        const [awb] = await getAttendeesByTokens([token]);
-        const { withTestSession } = await import("#test-utils/session.ts");
-        // Reading the log decrypts its messages, which needs a session's
-        // private key: run the read inside the test session's context.
-        const log = await withTestSession(() =>
-          getAttendeeActivityLog(awb!.id),
+        const { getAttendeeActivityLog } = await import(
+          "#test-utils/activity-log.ts"
         );
+        const [awb] = await getAttendeesByTokens([token]);
+        const log = await getAttendeeActivityLog(awb!.id);
 
         // Newest first: the checkout the door made last, then the check-in.
         // Older rows (the attendee's own creation) sit below them.
@@ -62,11 +59,12 @@ describeWithEnv(
         const { getAttendeesByTokens } = await import(
           "#db/attendees/tokens.ts"
         );
-        const { getAttendeeActivityLog } = await import("#db/activity-log.ts");
+        const { getAttendeeActivityLog } = await import(
+          "#test-utils/activity-log.ts"
+        );
         const [awb] = await getAttendeesByTokens([attendee.ticket_token]);
-        const { withTestSession } = await import("#test-utils/session.ts");
         const doorEntries = async () =>
-          (await withTestSession(() => getAttendeeActivityLog(awb!.id)))
+          (await getAttendeeActivityLog(awb!.id))
             .filter((entry) => entry.message.startsWith("Customer checked "))
             .map((entry) => entry.message);
 

@@ -377,5 +377,22 @@ describeWithEnv(
 
       expect(fetchSpy.firstBody().source).toBe("public");
     });
+
+    it("rejects non-string contact fields while allowing customPrice", () => {
+      const base = { email: "a@b.com", name: "Ada", quantity: 1 };
+      expect(
+        v.safeParse(ListingBookingBodySchema, {
+          ...base,
+          name: { bad: 1 },
+        }).success,
+      ).toBe(false);
+      expect(
+        v.safeParse(ListingBookingBodySchema, { ...base, email: 123 }).success,
+      ).toBe(false);
+      expect(
+        v.safeParse(ListingBookingBodySchema, { ...base, customPrice: 20 })
+          .success,
+      ).toBe(true);
+    });
   },
 );

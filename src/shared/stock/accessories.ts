@@ -76,7 +76,7 @@ export const StockItemAccessoryRowSchema = v.object({
 });
 
 /** The body of a request that attaches an accessory to a parent item. */
-export const AttachAccessoryBodySchema = v.object({
+export const AttachAccessoryBodySchema = v.strictObject({
   accessory_item_id: PositiveWholeNumber,
   packed_inside_parent: v.optional(v.boolean(), false),
   quantity_required: AttachLinkQuantitySchema,
@@ -84,7 +84,7 @@ export const AttachAccessoryBodySchema = v.object({
 });
 
 /** The body of a request that updates the options of one kit link. */
-export const UpdateAccessoryBodySchema = v.object({
+export const UpdateAccessoryBodySchema = v.strictObject({
   packed_inside_parent: v.optional(v.boolean()),
   quantity_required: v.optional(StockLinkQuantitySchema),
   required_in_kit: v.optional(v.boolean()),

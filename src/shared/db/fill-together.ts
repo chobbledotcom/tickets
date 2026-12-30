@@ -149,14 +149,42 @@ export const projectPart = <Input, Value>(
   rows: async () => project(await part.rows()),
 });
 
+/** Combine a part's primary-read policy with `check`. */
+export const withNeedsPrimary = <Value>(
+  part: PagePart<Value>,
+  check: () => boolean,
+): PagePart<Value> => ({
+  ...part,
+  reads: part.reads.map((read) => {
+    const inner = read.needsPrimary;
+    return {
+      ...read,
+      needsPrimary: inner ? () => check() || inner() : check,
+    };
+  }),
+});
+
+/** Force every read in a part to hit the primary. */
+export const primaryPart = <Value>(part: PagePart<Value>): PagePart<Value> =>
+  withNeedsPrimary(part, requirePrimary);
+
+/** Attach independent work to a part without overwriting inner `alongside`. */
+export const withAlongside = <Value>(
+  part: PagePart<Value>,
+  pending: Promise<unknown>,
+): PagePart<Value> => ({
+  ...part,
+  alongside: part.alongside ? Promise.all([part.alongside, pending]) : pending,
+});
+
 /** A group contributes its reads to the outer batch. Only the outer page
- * starts a database call. */
+ * starts a database call. Omit `project` to return the combined record. */
 export const combinePageParts = <
   Parts extends Record<string, PagePart<unknown>>,
-  Value,
+  Value = PageValues<Parts>,
 >(
   parts: Parts,
-  project: (values: PageValues<Parts>) => Value | Promise<Value>,
+  project?: (values: PageValues<Parts>) => Value | Promise<Value>,
 ): PagePart<Value> => {
   const entries = Object.entries(parts);
   const pending = mapNotNullish(
@@ -166,8 +194,10 @@ export const combinePageParts = <
     alongside: pending.length ? Promise.all(pending) : undefined,
     reads: entries.flatMap(([, part]) => part.reads),
     rows: async () => {
-      const values = await mapParallel(pageValue)(entries);
-      return project(Object.fromEntries(values) as PageValues<Parts>);
+      const values = Object.fromEntries(
+        await mapParallel(pageValue)(entries),
+      ) as PageValues<Parts>;
+      return (project ? project(values) : values) as Value;
     },
   };
 };
@@ -195,14 +225,11 @@ export const readWhenPresent = async <
   parts: Parts,
   accept?: (value: Primary) => boolean,
 ): Promise<({ readonly primary: Primary } & PageValues<Parts>) | null> => {
-  const secondaries = combinePageParts(parts, identity<PageValues<Parts>>);
-  const pending = mapNotNullish((part: PagePart<unknown>) => part.alongside)([
-    primary,
-    secondaries,
-  ]);
+  const secondaries = combinePageParts(parts);
   await Promise.all([
     fillWithPrimaryPolicy([...primary.reads, ...secondaries.reads]),
-    ...(pending.length ? [Promise.all(pending)] : []),
+    primary.alongside,
+    secondaries.alongside,
   ]);
   const found = await primary.rows();
   if (found === null || (accept !== undefined && !accept(found))) return null;
@@ -212,21 +239,16 @@ export const readWhenPresent = async <
   };
 };
 
-/** Run a part on its own or with extra cache reads. */
+/** Run a single part in one batch. */
 export const readPart = <Value>(
   part: PagePart<Value>,
-  prime: readonly FillableRead[] = [],
-): Promise<Awaited<Value>> => {
-  const batch = prime.length ? [...prime, ...part.reads] : part.reads;
-  return completePage(part, () => fillWithPrimaryPolicy(batch));
-};
+): Promise<Awaited<Value>> =>
+  completePage(part, () => fillWithPrimaryPolicy(part.reads));
 
 /** One batch per set of known inputs. Keep each result under its name. */
 export const readPage = <Parts extends Record<string, PagePart<unknown>>>(
   parts: Parts,
-  prime?: readonly FillableRead[],
-): Promise<PageValues<Parts>> =>
-  readPart(combinePageParts(parts, identity<PageValues<Parts>>), prime);
+): Promise<PageValues<Parts>> => readPart(combinePageParts(parts));
 
 /** Read the page's parts and run one write in the same primary batch. */
 export const readPageWithStatement = <
@@ -235,37 +257,59 @@ export const readPageWithStatement = <
   parts: Parts,
   statement: SqlStatement,
 ): Promise<PageValues<Parts>> => {
-  const combined = combinePageParts(parts, identity<PageValues<Parts>>);
+  const combined = combinePageParts(parts);
+  const grouped = groupReads(combined.reads);
   const fill = async () => {
-    if (!combined.reads.length) {
+    if (!grouped.length) {
       await execute(statement);
       return;
     }
     const results = await executeBatchWithResults([
-      ...combined.reads.map((read) => read.statement),
+      ...grouped.map((group) => group.statement),
       statement,
     ]);
-    primeReads(combined.reads, results);
+    primeGroups(grouped, results);
   };
   return completePage(combined, fill);
 };
 
-const primeReads = (
-  reads: readonly FillableRead[],
+type GroupedRead = {
+  readonly listeners: readonly FillableRead[];
+  readonly statement: SqlStatement;
+};
+
+/** Collapse identical SQL+args inside one batch so duplicate parts query once. */
+const groupReads = (reads: readonly FillableRead[]): GroupedRead[] => {
+  const byQuery = Map.groupBy(reads, (read) =>
+    JSON.stringify([read.statement.sql, read.statement.args]),
+  );
+  return [...byQuery.values()].map((listeners) => ({
+    listeners,
+    statement: requireValue(listeners[0], "Read group is empty").statement,
+  }));
+};
+
+const primeGroups = (
+  groups: readonly GroupedRead[],
   results: readonly ResultSet[],
 ): void => {
-  for (const [index, read] of reads.entries()) {
-    read.prime(
-      requireValue(results[index], `Batched read ${index} went unanswered`),
+  for (const [index, group] of groups.entries()) {
+    const result = requireValue(
+      results[index],
+      `Batched read ${index} went unanswered`,
     );
+    for (const listener of group.listeners) listener.prime(result);
   }
 };
 
-/** Answer every read in one round trip, then prime each one's cache. */
+/** Answer every unique read in one round trip, then prime every listener. */
 const fillTogether = async (reads: readonly FillableRead[]): Promise<void> => {
-  const [first] = reads;
+  const grouped = groupReads(reads);
+  const [first] = grouped;
   if (!first) return;
-  if (reads.length === 1) return first.run();
-  const results = await queryBatch(reads.map(({ statement }) => statement));
-  primeReads(reads, results);
+  if (grouped.length === 1 && first.listeners.length === 1) {
+    return requireValue(first.listeners[0], "Read group is empty").run();
+  }
+  const results = await queryBatch(grouped.map(({ statement }) => statement));
+  primeGroups(grouped, results);
 };

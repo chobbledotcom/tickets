@@ -3,6 +3,7 @@
  *  derive from this one list. So do the API check and read, the form read,
  *  and the catalogue transfer. The group pages keep their own form. */
 
+import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type { CatalogInput } from "#shared/records/catalog-input.ts";
 import type {
   FieldSpecs,
@@ -13,7 +14,13 @@ import type { DayPrices } from "#types";
 
 /* jscpd:ignore-start -- a list of field records, not code */
 export const GROUP_FIELDS = [
-  { key: "description", kind: "privateText", markdown: true },
+  {
+    key: "description",
+    kind: "privateText",
+    label: "common.description",
+    markdown: true,
+    maxLength: MAX_TEXTAREA_LENGTH,
+  },
   { key: "hidden", kind: "switch" },
   // On (for a package), the member listings are hidden from buyers, tickets,
   // and confirmation emails. Only admins see the breakdown.
@@ -29,7 +36,13 @@ export const GROUP_FIELDS = [
   // hidden member is bookable only through its direct link. A package keeps
   // its members either way.
   { default: true, key: "showHiddenListings", kind: "switch" },
-  { key: "termsAndConditions", kind: "privateText", markdown: true },
+  {
+    key: "termsAndConditions",
+    kind: "privateText",
+    label: "fields.group.terms",
+    markdown: true,
+    maxLength: MAX_TEXTAREA_LENGTH,
+  },
 ] as const satisfies FieldSpecs;
 /* jscpd:ignore-end */
 

@@ -3,18 +3,17 @@
  * needs, so the submit, quote, and API flows never pay for them.
  */
 
-import { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
-import { pageRows, readPage } from "#db/fill-together.ts";
+import {
+  sharedGroupCapacitiesRowsPart,
+  stockFromCapacityRows,
+} from "#db/attendees/capacity/groups.ts";
+import { pageRows, readPage, whenPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { addTicketPageImageUrls } from "#db/image-urls.ts";
+import { ticketPageImageUrlsPart } from "#db/image-urls.ts";
 import { imageColumns } from "#db/images.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { selectedAttributesPart } from "#features/attributes/db.ts";
-import {
-  activeHolidaysPart,
-  getActiveHolidays,
-  type Holiday,
-} from "#features/holidays/db.ts";
+import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import { bookingFieldsPart } from "#features/modifiers/resolve-db.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { allChildListings } from "./child-listings.ts";
@@ -57,18 +56,19 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
     ...ctx.listings.map((l) => l.listing.id),
     ...children.map((c) => c.id),
   ];
-  const [childCaps, holidays, membership] = await Promise.all([
-    getSharedGroupCapacities(children),
-    children.length > 0 ? getActiveHolidays() : [],
-    listingGroups.getIdsByKeys(allListingIds),
+  const { childCapsRows, holidays, membership } = await readPage({
+    childCapsRows: sharedGroupCapacitiesRowsPart(children),
+    holidays: whenPart(children.length > 0, activeHolidaysPart, []),
     // The layout renders the site footer's markdown on the booking page, so
     // its references resolve like the page's other words. An embedded iframe
     // page shows no footer, so it runs no footer lookup.
-    addTicketPageImageUrls({
+    images: ticketPageImageUrlsPart({
       ...ctx,
       footer: getIframeMode() ? null : settingsRead.siteFooter,
     }),
-  ]);
+    membership: listingGroups.idsByKeyPart(allListingIds),
+  });
+  const childCaps = stockFromCapacityRows(childCapsRows, children, membership);
   const caps = childCapacityInfo(childCaps, membership);
   return {
     ...ctx,

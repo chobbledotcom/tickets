@@ -11,12 +11,12 @@ import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { removeRow, resultWrites } from "#shared/rest/record-command.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
+  allRedirectsPart,
   createRedirect,
   deleteRedirect,
   type Redirect,
   type RedirectConflict,
   type RedirectInput,
-  redirects,
 } from "./db.ts";
 import {
   checkRedirectFrom,
@@ -46,8 +46,8 @@ const fromPathOf = ({ fromPath }: { fromPath: string }): string => fromPath;
 export const redirectRecord = defineRecord<
   RecordShapeOf<Redirect, RedirectInput>
 >()({
+  allPart: allRedirectsPart,
   api: ADMIN_API_RESOURCES.redirects,
-  getAll: redirects.getAll,
   logName: fromPathOf,
   nameField: "fromPath",
   nameLabel: "redirects.name_label",

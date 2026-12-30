@@ -7,6 +7,7 @@
 
 import { ENABLED_FEATURES_ROW } from "#db/admin-feature-sql.ts";
 import type { TxScope } from "#db/client.ts";
+import { readPage, whenPart } from "#db/fill-together.ts";
 import { queryOneOn } from "#db/on-tx.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
@@ -20,7 +21,7 @@ import { ruleFromValidator } from "#shared/rest/record-command.ts";
 import type { Modifier } from "#types";
 import { childAddOnSaveError } from "./child-add-on-reachability.ts";
 import {
-  getAllModifiers,
+  allModifiersPart,
   type ModifierInput,
   type ModifierRow,
   modifierGroups,
@@ -41,10 +42,21 @@ const childAddOnInputError = async (
   // Resolve from the stored links. An edit does not change them, and a
   // create has none. `resolveAddOnScope` keeps only the set matching the
   // input's scope.
-  const [listingIds, groupIds] = await Promise.all([
-    id === undefined ? [] : modifierListings.getIds(id),
-    id === undefined ? [] : modifierGroups.getIds(id),
-  ]);
+  const { groupIds, listingIds } =
+    id === undefined
+      ? { groupIds: [], listingIds: [] }
+      : await readPage({
+          groupIds: whenPart(
+            input.scope === "groups",
+            () => modifierGroups.idsPart(id),
+            [],
+          ),
+          listingIds: whenPart(
+            input.scope === "listings",
+            () => modifierListings.idsPart(id),
+            [],
+          ),
+        });
   return childAddOnSaveError({
     active: true,
     groupIds,
@@ -105,7 +117,7 @@ export const modifierRecord = defineNamedRowRecord<
 >()({
   activityName: "Modifier",
   afterWrite: checkAnswerTrigger,
-  getAll: getAllModifiers,
+  allPart: allModifiersPart,
   nameLabel: "modifiers.name_label",
   onePart: modifierPart,
   readState: (tx, id) =>

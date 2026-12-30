@@ -41,7 +41,7 @@ import type { FormSchema } from "#shared/forms/definition.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result } from "#shared/result.ts";
 import type { AdminSession } from "#types";
 import type {
   AdminRecord,
@@ -59,24 +59,29 @@ import { listRouteFor, type RecordListConfig } from "./record-list.ts";
 
 /** The form facts a page config carries, split out so the parser does not
  *  depend on the renderers. */
-type FormInputConfig<CreateValues, EditValues, Input> = {
+type FormInputConfig<CreateValues, EditValues, Input, Extra = undefined> = {
   form?: FormSchema<CreateValues>;
   /** The edit form, when an edit carries fields a create does not. */
   editForm?: FormSchema<EditValues>;
   /** Convert the validated form values into the record's input. `form` rides
    * along for a field the static schema cannot declare, such as a per-member
    * package price keyed by listing id. */
-  toInput?: (values: CreateValues, form: FormParams) => Input | Promise<Input>;
+  toInput?: (
+    values: CreateValues,
+    form: FormParams,
+    extra: Extra,
+  ) => Input | Promise<Input>;
   /** The edit conversion, when an edit builds its input differently from a
    * create (an auto-generated slug becomes a submitted one). */
   toEditInput?: (
     values: EditValues,
     form: FormParams,
+    extra: Extra,
   ) => Input | Promise<Input>;
   /** Cross-field form validation, before `toInput`. */
   validateValues?: (values: CreateValues | EditValues) => string | null;
-  /** Raw-form validation, before the schema parses it. */
-  validateForm?: (form: FormParams) => string | null;
+  /** Parse raw form controls outside the static schema before mapping. */
+  parseExtraForm?: (form: FormParams) => Result<Extra>;
   /** Mutate the form before validation (demo overrides). */
   preprocessForm?: (form: FormParams) => void;
 };
@@ -104,8 +109,8 @@ export type RecordPagesConfig<
   Shape extends RecordShape,
   CreateValues,
   EditValues = CreateValues,
-  DeleteInput = undefined,
-> = FormInputConfig<CreateValues, EditValues, InputOf<Shape>> &
+  Extra = undefined,
+> = FormInputConfig<CreateValues, EditValues, InputOf<Shape>, Extra> &
   RecordListConfig<Shape> &
   PagePathConfig & {
     renderDelete?: RenderDelete<Shape>;
@@ -145,7 +150,7 @@ export type RecordPagesConfig<
      *  own write transaction. */
     deleteGuardInTx?: true;
     /** The choice the delete command reads from the submitted form. */
-    deleteInput?: (form: FormParams) => DeleteInput;
+    deleteInput?: (form: FormParams) => unknown;
     /** Custom 404 response when a delete target does not exist. */
     deleteOnNotFound?: (
       id: number,
@@ -186,16 +191,22 @@ const recordGates = (
   new: newPath === null ? null : pageGuardAt(newPath),
 });
 
+const readExtraForm = <Extra>(
+  parseExtraForm: ((form: FormParams) => Result<Extra>) | undefined,
+  form: FormParams,
+): Result<Extra> =>
+  parseExtraForm ? parseExtraForm(form) : okResult(undefined as Extra);
+
 /** Run the form's own checks, then convert the values to the record's input.
  * The record's one rule runs inside the record's write command. */
-const parseFormInput = async <CreateValues, EditValues, Input>(
-  config: FormInputConfig<CreateValues, EditValues, Input>,
+const parseFormInput = async <CreateValues, EditValues, Input, Extra>(
+  config: FormInputConfig<CreateValues, EditValues, Input, Extra>,
   form: FormParams,
   edit: boolean,
 ): Promise<Result<Input>> => {
   config.preprocessForm?.(form);
-  const formError = config.validateForm?.(form);
-  if (formError) return errorResult(formError);
+  const extra = readExtraForm(config.parseExtraForm, form);
+  if (!extra.ok) return extra;
   if (edit && config.editForm !== undefined) {
     const parsed = checkedValues(
       config.editForm.validate(form),
@@ -203,12 +214,16 @@ const parseFormInput = async <CreateValues, EditValues, Input>(
     );
     if (!parsed.ok) return parsed;
     if (config.toEditInput !== undefined) {
-      return okResult(await config.toEditInput(parsed.value, form));
+      return okResult(
+        await config.toEditInput(parsed.value, form, extra.value),
+      );
     }
     if (config.toInput === undefined) {
       throw new Error("The record page declares no edit input mapper");
     }
-    return okResult(await config.toInput(parsed.value as never, form));
+    return okResult(
+      await config.toInput(parsed.value as never, form, extra.value),
+    );
   }
   if (config.form === undefined || config.toInput === undefined) {
     throw new Error("The record page declares no form");
@@ -218,7 +233,7 @@ const parseFormInput = async <CreateValues, EditValues, Input>(
     config.validateValues,
   );
   return parsed.ok
-    ? okResult(await config.toInput(parsed.value, form))
+    ? okResult(await config.toInput(parsed.value, form, extra.value))
     : parsed;
 };
 
@@ -271,8 +286,8 @@ const confirmLabelOf = (key: string | undefined): string | (() => string) =>
   key === undefined ? "" : () => t(key);
 
 /** The delete-page options `deleteHandlersFor` reads from a page config. */
-type DeletePageConfig<Shape extends RecordShape, DeleteInput> = Pick<
-  RecordPagesConfig<Shape, never, never, DeleteInput>,
+type DeletePageConfig<Shape extends RecordShape> = Pick<
+  RecordPagesConfig<Shape, never, never>,
   | "deleteGuardInTx"
   | "deleteGuardPart"
   | "deleteInput"
@@ -285,9 +300,9 @@ type DeletePageConfig<Shape extends RecordShape, DeleteInput> = Pick<
 >;
 
 /** Build the confirmed-delete handler pair for one record's pages. */
-const deleteHandlersFor = <Shape extends RecordShape, DeleteInput>(
+const deleteHandlersFor = <Shape extends RecordShape>(
   record: AdminRecord<Shape>,
-  config: DeletePageConfig<Shape, DeleteInput>,
+  config: DeletePageConfig<Shape>,
   auth: RecordGates,
   paths: Pick<ResolvedPaths, "deletePath" | "listPath">,
   singular: string,
@@ -344,10 +359,10 @@ export const recordPages = <
   Shape extends RecordShape,
   CreateValues,
   EditValues = CreateValues,
-  DeleteInput = undefined,
+  Extra = undefined,
 >(
   record: AdminRecord<Shape>,
-  config: RecordPagesConfig<Shape, CreateValues, EditValues, DeleteInput>,
+  config: RecordPagesConfig<Shape, CreateValues, EditValues, Extra>,
 ): RouteTable => {
   const listRoute = adminDestination(record.list);
   const singular = config.singular ?? record.activityName;

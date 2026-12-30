@@ -38,9 +38,9 @@ import { answerParsed, parseApiBody, withApiEntity } from "./crud-parsers.ts";
 import {
   type AdminRecord,
   type FullRowOf,
-  type GetAllCommand,
   type InputOf,
   jsonAudienceFor,
+  type RecordActor,
   type RecordAnswers,
   type RecordShape,
   type RecordShapeSource,
@@ -174,18 +174,10 @@ type ApiRecord<Shape extends RecordShape> = Omit<
     RecordAnswers<FullRowOf<Shape>>,
     keyof FullRowOf<Shape> & string
   >,
-  "allPart" | "api" | "getAll" | "reads"
-> &
-  (
-    | {
-        allPart: () => PagePart<FullRowOf<Shape>[]>;
-        getAll?: GetAllCommand<unknown>;
-      }
-    | {
-        allPart?: undefined;
-        getAll: GetAllCommand<FullRowOf<Shape>>;
-      }
-  );
+  "allPart" | "api"
+> & {
+  allPart: (actor?: RecordActor) => PagePart<FullRowOf<Shape>[]>;
+};
 
 /**
  * Build the JSON API routes for one record.
@@ -228,9 +220,7 @@ export const recordApi = <
   const paramName = adminApiIdParam(singular);
   const { handleHydratedGet, handleList, respondWithRow } =
     createRecordReadHandlers({
-      ...(record.allPart !== undefined
-        ? { allPart: record.allPart }
-        : { getAll: record.getAll }),
+      allPart: record.allPart,
       hydrate: config.hydrate,
       listExtras: config.listExtras,
       name,

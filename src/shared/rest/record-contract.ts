@@ -313,7 +313,7 @@ export interface RecordSpec<
     input: InputOf<Shape>,
     state: StateOf<Shape> | null,
   ) => Promise<void>;
-  readonly allPart?: () => PagePart<ListRowOf<Shape>[]>;
+  readonly allPart?: (actor?: RecordActor) => PagePart<ListRowOf<Shape>[]>;
   /* jscpd:ignore-start -- flat optional record contract property list */
   /** The admin API entry: its path, envelopes, and wire schemas. Absent for a
    * page-only record. */
@@ -371,13 +371,6 @@ export interface RecordSpec<
   readonly order?: RecordOrder;
   /** Read the narrow pre-update state `afterWrite` and `checkTx` need. */
   readonly readState?: TransactionStateReader<StateOf<Shape>>;
-  /** The three reads the record serves, when its db module exports them
-   *  together. A record can name one read directly instead. */
-  readonly reads?: {
-    readonly all: GetAllCommand<ListRowOf<Shape>>;
-    readonly one?: LoadCommand<FullRowOf<Shape>>;
-    readonly onePrimary?: LoadAfterWriteCommand<FullRowOf<Shape>>;
-  };
   /** The one write rule. Both doors run it before any write. A record with no
    * domain rule declares none, and its input passes unchanged. */
   readonly rule?: RecordRule<InputOf<Shape>, RowOf<Shape>>;
@@ -437,6 +430,7 @@ export interface AdminRecord<
   /** The words the activity log uses: the declared name, else the label of
    * the API entry. */
   readonly activityName: string;
+  readonly allPart: (actor?: RecordActor) => PagePart<ListRowOf<Shape>[]>;
   readonly create: WriteCommand<
     InputOf<Shape>,
     Answers["create"],

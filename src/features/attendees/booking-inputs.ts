@@ -63,6 +63,7 @@ const ADJUSTMENT_OBJECT = v.object(
     ),
     description: v.pipe(
       v.string("{at}.description must be text"),
+      v.trim(),
       v.minLength(1, "{at}.description must be text"),
       v.maxLength(
         ADJUSTMENT_DESCRIPTION_LIMIT,

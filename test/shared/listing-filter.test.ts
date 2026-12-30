@@ -12,7 +12,6 @@ import {
   listingCategory,
   listingFilterLabel,
   listingTypeFromRequest,
-  readChosenId,
   typeFilterOptions,
 } from "#shared/listing-filter.ts";
 import type { ListingType } from "#types";
@@ -208,29 +207,6 @@ const requestForGroup = (group: string | null): Request =>
       ? "http://localhost/admin/listings"
       : `http://localhost/admin/listings?group=${encodeURIComponent(group)}`,
   );
-
-describe("readChosenId", () => {
-  it("keeps an id the page offers", () => {
-    expect(readChosenId(GROUPS, "2")).toBe(2);
-  });
-
-  it("falls back to all groups for an unknown id", () => {
-    expect(readChosenId(GROUPS, "999999")).toBe(null);
-  });
-
-  it("falls back to all groups for a malformed id", () => {
-    expect(readChosenId(GROUPS, "2x")).toBe(null);
-    expect(readChosenId(GROUPS, "-1")).toBe(null);
-  });
-
-  it("falls back to all groups when no address value is present", () => {
-    expect(readChosenId(GROUPS, null)).toBe(null);
-  });
-
-  it("offers nothing when the site stores no groups", () => {
-    expect(readChosenId([], "2")).toBe(null);
-  });
-});
 
 describe("groupIdFromRequest", () => {
   it("reads the ?group= filter the pages share", () => {

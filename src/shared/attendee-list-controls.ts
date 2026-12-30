@@ -16,31 +16,25 @@ import {
   type ParamWriter,
 } from "#shared/filter-href.ts";
 import {
+  chosenOptionId,
   isListingFilter,
   type ListingFilter,
-  readChosenId,
 } from "#shared/listing-filter.ts";
 import {
   type DateString,
-  isIsoDate,
+  IsoDateSchema,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
-import { guardFor } from "#shared/validation/guard.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { paramOr, readSearchParams } from "#shared/validation/params.ts";
 import type { Listing, NamedRecord } from "#types";
 
-/* jscpd:ignore-start -- standard valibot picklist and type guard */
 export const AttendeeSortSchema = v.picklist(["newest", "oldest"]);
 export type AttendeeSort = v.InferOutput<typeof AttendeeSortSchema>;
-
-/** Type guard: narrows an arbitrary string to an {@link AttendeeSort}. */
-export const isAttendeeSort = guardFor(AttendeeSortSchema);
-/* jscpd:ignore-end */
 
 /** The check-in filter: everyone, checked in only, or not checked in only. */
 const AttendeeFilterSchema = v.picklist(["all", "in", "out"]);
 export type AttendeeFilter = v.InferOutput<typeof AttendeeFilterSchema>;
-const isAttendeeFilter = guardFor(AttendeeFilterSchema);
 
 /** One day the date dropdown offers. The value is the branded date the list
  *  state reads back. */
@@ -97,38 +91,36 @@ export type AttendeeListState<
   page: number;
 };
 
-const readCheckin = (raw: string | null): AttendeeFilter =>
-  isAttendeeFilter(raw) ? raw : "all";
+const DateFilterSchema = v.pipe(
+  IsoDateSchema,
+  v.transform((raw) =>
+    parseDateStringOrThrow(raw, "the attendee list date filter"),
+  ),
+);
 
-/**
- * Read the visitor's choices from a request query string. Each control is read
- * only when the setup offers it, so a pasted URL cannot enable a hidden filter.
- * Unrecognised listing, type, sort, or check-in values fall back to "everything".
- * Any well-formed day is honoured, even when absent from the dropdown. A day
- * nobody booked returns an empty list, and CSV export has no dropdown.
- * Malformed days are ignored.
- */
+const AttendeeListQuerySchema = v.object({
+  date: paramOr(DateFilterSchema, null),
+  filter: paramOr(AttendeeFilterSchema, "all"),
+  group: paramOr(PositiveIntSchema, null),
+  listing: paramOr(PositiveIntSchema, null),
+  page: paramOr(PositiveIntSchema, 0),
+  sort: paramOr(AttendeeSortSchema, null),
+  type: paramOr(v.custom<ListingFilter>(isListingFilter), "all"),
+});
+
 export const readAttendeeListState = <Sort extends AttendeeSort | null>(
   setup: AttendeeListSetup<Sort>,
   query: URLSearchParams,
 ): AttendeeListState<Sort> => {
-  const rawSort = query.get("sort");
-  const rawDate = query.get("date");
-  const rawType = query.get("type");
-  const rawPage = query.get("page");
-  const page = rawPage === null ? null : parsePositiveInt(rawPage);
+  const parsed = readSearchParams(query, AttendeeListQuerySchema);
   return {
-    checkin: setup.withCheckin ? readCheckin(query.get("filter")) : "all",
-    date:
-      setup.withDates && rawDate !== null && isIsoDate(rawDate)
-        ? parseDateStringOrThrow(rawDate, "the attendee list date filter")
-        : null,
-    groupId: readChosenId(setup.groups, query.get("group")),
-    listingId: readChosenId(setup.listings, query.get("listing")),
-    page: setup.withPaging && page !== null ? page : 0,
-    sort:
-      rawSort !== null && isAttendeeSort(rawSort) ? rawSort : setup.defaultSort,
-    type: setup.withTypes && isListingFilter(rawType) ? rawType : "all",
+    checkin: setup.withCheckin ? parsed.filter : "all",
+    date: setup.withDates ? parsed.date : null,
+    groupId: chosenOptionId(setup.groups, parsed.group),
+    listingId: chosenOptionId(setup.listings, parsed.listing),
+    page: setup.withPaging ? parsed.page : 0,
+    sort: parsed.sort ?? setup.defaultSort,
+    type: setup.withTypes ? parsed.type : "all",
   };
 };
 

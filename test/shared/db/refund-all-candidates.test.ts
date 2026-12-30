@@ -7,8 +7,8 @@ import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import { sql } from "#db/sql.ts";
 import {
-  getRefundAllSummary,
   loadRefundAllBatch,
+  refundAllSummaryPart,
 } from "#features/refunds/bulk-candidates.ts";
 import { armRefundSend, readyRefund } from "#payment/refund-authority.ts";
 import { markRefundProviderConflict } from "#payment/refund-authority-choice.ts";
@@ -40,6 +40,7 @@ import {
 import { markProviderRefundsReturned } from "#test-utils/payment-references.ts";
 import { finalizeProcessedPayment } from "#test-utils/processed-payments.ts";
 import { addProviderRefundTestCase } from "#test-utils/provider-refund-cases.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { getCompleteRefundCandidatesForListing } from "#test-utils/refund-candidates.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
@@ -65,7 +66,7 @@ const expectLegacyRefundAllBlocked = async (
   listingId: number,
   total = 1,
 ): Promise<void> => {
-  expect(await getRefundAllSummary(listingId)).toEqual({
+  expect(await readTestPart(refundAllSummaryPart(listingId))).toEqual({
     blockedBy: "legacy_unindexed",
     total,
   });
@@ -76,7 +77,10 @@ const expectLegacyRefundAllBlocked = async (
 };
 
 const databaseReturning = (results: ResultSet[]): Client =>
-  stubClient({ batch: () => Promise.resolve(results) });
+  stubClient({
+    batch: () => Promise.resolve(results),
+    execute: () => Promise.resolve(results[0] ?? emptyResultSet()),
+  });
 
 const resultWithRows = (rows: ResultSet["rows"]): ResultSet => ({
   ...emptyResultSet(),
@@ -108,7 +112,7 @@ const LEGACY_HISTORY_CASES = [
 describeWithEnv("db > Refund All candidates", { db: true }, () => {
   it("fails loudly when the summary query answers with no row", async () => {
     setDb(databaseReturning([emptyResultSet()]));
-    await expect(getRefundAllSummary(7)).rejects.toThrow(
+    await expect(readTestPart(refundAllSummaryPart(7))).rejects.toThrow(
       "Refund All admission returned no summary",
     );
   });
@@ -163,7 +167,7 @@ describeWithEnv("db > Refund All candidates", { db: true }, () => {
       }),
       REVIEW_MIRROR,
     );
-    expect(await getRefundAllSummary(listing.id)).toEqual({
+    expect(await readTestPart(refundAllSummaryPart(listing.id))).toEqual({
       blockedBy: null,
       total: 1,
     });
@@ -176,7 +180,7 @@ describeWithEnv("db > Refund All candidates", { db: true }, () => {
       }),
       UNRECORDED_MIRROR,
     );
-    expect(await getRefundAllSummary(listing.id)).toEqual({
+    expect(await readTestPart(refundAllSummaryPart(listing.id))).toEqual({
       blockedBy: "unrecorded_money",
       total: 1,
     });
@@ -253,7 +257,7 @@ describeWithEnv("db > Refund All candidates", { db: true }, () => {
       listingId: listing.id,
     });
 
-    expect(await getRefundAllSummary(listing.id)).toEqual({
+    expect(await readTestPart(refundAllSummaryPart(listing.id))).toEqual({
       blockedBy: "legacy_unindexed",
       total: 2,
     });
@@ -341,7 +345,7 @@ describeWithEnv("db > Refund All candidates", { db: true }, () => {
       reference.provider,
     );
 
-    expect(await getRefundAllSummary(listing.id)).toEqual({
+    expect(await readTestPart(refundAllSummaryPart(listing.id))).toEqual({
       blockedBy: "provider_refund",
       total: 7,
     });

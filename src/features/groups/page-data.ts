@@ -4,7 +4,7 @@ import { listingMoneyTotalsForIdQueryPart } from "#accounting/listing-money-tota
 import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { combinePageParts, primaryPageRows } from "#db/fill-together.ts";
+import { combinePageParts, primaryPart } from "#db/fill-together.ts";
 import {
   type GroupPricing,
   groupAnswerDataParts,
@@ -140,12 +140,14 @@ export const groupRosterPanel = panelPart(
 );
 
 /** The prices keep the whole edit form on the primary. */
-const groupEditPart = (id: number) =>
-  combinePageParts(
+const groupEditPart = (id: number) => {
+  const { dayPrices, rows } = groupPriceParts(id);
+  return combinePageParts(
     {
-      ...groupPriceParts(id, primaryPageRows),
       categories: categoryGroupLinks.choicesWhenEnabledPart(id),
+      dayPrices,
       listings: groupListingsPart(id),
+      rows: primaryPart(rows),
     },
     ({ categories, dayPrices, listings, rows }) => {
       // A null price leaves the box blank. Zero means free in this package.
@@ -167,6 +169,7 @@ const groupEditPart = (id: number) =>
       };
     },
   );
+};
 
 export const groupEditPanel = panelPart(groupEditPart, (data, group: Group) =>
   GroupEditPanel({ ...data, group }),

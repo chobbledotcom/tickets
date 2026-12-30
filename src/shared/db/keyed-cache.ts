@@ -7,7 +7,13 @@
  * Never gate a security decision on this cache. Go to the database.
  */
 
-import { knownPart, type PagePart, readPart } from "#db/fill-together.ts";
+import {
+  knownPart,
+  type PagePart,
+  projectPart,
+  readPart,
+  withNeedsPrimary,
+} from "#db/fill-together.ts";
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { publicPageCache, publicPageValue } from "#db/public-page-reads.ts";
 import { lazyRef, ttlCache, unique } from "#fp";
@@ -25,6 +31,8 @@ export type KeyedCache<T> = CacheReadPolicy & {
   getByIds: (ids: number[]) => Promise<(T | null)[]>;
   getByKey: (key: string) => Promise<T | null>;
   getByKeys: (keys: string[]) => Promise<(T | null)[]>;
+  /** One cached row by id for a page batch, priming the cache on miss. */
+  onePart: (id: number) => PagePart<T | null>;
   /** A cached row by secondary key, without starting a lookup. */
   peekByKey: (key: string) => T | undefined;
   size: () => number;
@@ -50,6 +58,8 @@ export type KeyedCacheConfig<T> = {
    * whole-set load instead.
    */
   fetchByKeys?: (keys: string[]) => Promise<T[]>;
+  /** Optional single-row part for large tables so `onePart` primes the cache. */
+  onePart?: (id: number) => PagePart<T | null>;
   /** Entry lifetime in milliseconds. */
   ttlMs: number;
   /** Clock, injectable for tests. */
@@ -91,21 +101,20 @@ const keyedRows = <T>(
     setFull({ loadedAt: now(), ordered });
   };
 
-  const rawAllPart = (gen: number): PagePart<T[]> => {
-    const raw = config.allPart();
-    return {
-      ...raw,
-      reads: raw.reads.map((read) => ({
-        ...read,
-        needsPrimary: primaryRefill.needsPrimary,
-      })),
-      rows: async () => {
-        const ordered = await raw.rows();
-        if (gen === generation.current()) rememberAll(gen, ordered);
-        return ordered;
-      },
-    };
-  };
+  const refillPart = <Value>(
+    part: PagePart<Value>,
+    gen: number,
+    save: (value: Value) => Value,
+  ): PagePart<Value> =>
+    projectPart(withNeedsPrimary(part, primaryRefill.needsPrimary), (value) =>
+      gen === generation.current() ? save(value) : value,
+    );
+
+  const rawAllPart = (gen: number): PagePart<T[]> =>
+    refillPart(config.allPart(), gen, (ordered) => {
+      rememberAll(gen, ordered);
+      return ordered;
+    });
 
   const freshFull = (): T[] | null => {
     const full = getFull();
@@ -114,7 +123,22 @@ const keyedRows = <T>(
 
   const allPart = (): PagePart<T[]> => {
     const cached = freshFull();
-    return cached ? knownPart(cached) : rawAllPart(generation.current());
+    if (cached) return knownPart(cached);
+    const pending = pageRows?.peek();
+    return pending !== undefined
+      ? { reads: [], rows: () => pending }
+      : rawAllPart(generation.current());
+  };
+
+  const onePart = (id: number): PagePart<T | null> => {
+    const hit = byId.get(id);
+    if (hit !== undefined) return knownPart(hit);
+    const single = config.onePart;
+    if (!single) return projectPart(allPart(), () => byId.get(id) ?? null);
+    const gen = generation.current();
+    return refillPart(single(id), gen, (row) =>
+      row === null ? null : remember(gen, row),
+    );
   };
 
   const loadFull = (): Promise<T[]> =>
@@ -137,11 +161,11 @@ const keyedRows = <T>(
       cache.get(key),
     );
     const fetchedEntries = async (): Promise<readonly [Key, T][]> => {
+      if (missing.length === 0) return [];
       if (!fetchRows) {
         await getAll();
         return [];
       }
-      if (missing.length === 0) return [];
       const gen = generation.current();
       const rows = await primaryRefill.fetch(() => fetchRows(missing));
       return rows.map((row) => [keyOfRow(row), remember(gen, row)] as const);
@@ -171,6 +195,7 @@ const keyedRows = <T>(
       byKey.invalidate();
       setFull(null);
     },
+    onePart,
     peekByKey: (key: string) => byKey.get(key),
     size: () => byId.size(),
   };
@@ -201,6 +226,7 @@ export const createKeyedCache = <T>(
       rows.clearAll((entry) => entry.invalidate(cause));
     },
     needsPrimary: primaryRefill.needsPrimary,
+    onePart: (id: number) => rows.current().onePart(id),
     peekByKey: (key: string) => rows.current().peekByKey(key),
     size: () => rows.current().size(),
   };

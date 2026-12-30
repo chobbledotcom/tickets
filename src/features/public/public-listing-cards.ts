@@ -7,7 +7,7 @@
 import type { GroupCapacityInfo } from "#booking/package-cap.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import type { CapacitySnapshot } from "#db/attendees/capacity/snapshot.ts";
-import { combinePageParts } from "#db/fill-together.ts";
+import { combinePageParts, readPage } from "#db/fill-together.ts";
 import type { IdFilter } from "#db/select/expression.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
@@ -15,7 +15,7 @@ import {
   selectedAttributesPart,
 } from "#features/attributes/db.ts";
 import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
-import { identity, partition } from "#fp";
+import { partition } from "#fp";
 import {
   groupSortKey,
   listingSortKey,
@@ -37,9 +37,9 @@ import {
   type DiscoveryClassification,
 } from "./discovery.ts";
 import {
-  addCatalogPageImageUrls,
+  catalogPageImageUrlsPart,
+  groupCardImagesPartFor,
   loadCatalogFromScope,
-  loadGroupCardImages,
 } from "./group-liveness.ts";
 import { soldOutPackageIds } from "./group-members.ts";
 import { loadDailyDateAvailability } from "./listing-date-availability.ts";
@@ -106,20 +106,16 @@ const catalogDetails = (
   activeCategorySlug: string | undefined,
   listingIds: IdFilter,
 ) =>
-  combinePageParts(
-    {
-      attributesByListing: selectedAttributesPart("listing", listingIds),
-      holidays: activeHolidaysPart(),
-      nav: publicMenu(
-        null,
-        activeCategorySlug === undefined ? {} : { activeCategorySlug },
-      ),
-    },
-    identity,
-  );
+  combinePageParts({
+    attributesByListing: selectedAttributesPart("listing", listingIds),
+    holidays: activeHolidaysPart(),
+    nav: publicMenu(
+      null,
+      activeCategorySlug === undefined ? {} : { activeCategorySlug },
+    ),
+  });
 
 const finishCatalogPageCards = async (
-  _request: Request,
   requestedDate: string | null,
   rows: readonly ListingWithCount[],
   catalog: CatalogPageResult,
@@ -140,7 +136,7 @@ const finishCatalogPageCards = async (
   );
   const groups = publicGroups.map(({ group }) => group);
   const galleryView = settingsRead.listingMode === "image";
-  const [dates, images] = await Promise.all([
+  const [dates, { images }] = await Promise.all([
     loadPublicDateFilter(
       requestedDate,
       rows,
@@ -149,8 +145,10 @@ const finishCatalogPageCards = async (
       capacity,
       dateSnapshot,
     ),
-    loadGroupCardImages(galleryView, groups),
-    addCatalogPageImageUrls(rows, groups, intro),
+    readPage({
+      images: groupCardImagesPartFor(galleryView, groups),
+      urls: catalogPageImageUrlsPart(rows, groups, intro),
+    }),
   ]);
   const [packageGroups, regularGroups] = partition(
     ({ group }: GroupWithMembers) => group.isPackage,
@@ -246,7 +244,6 @@ export async function loadCatalogPageCards(
         );
   if (result === null) return null;
   const cards = await finishCatalogPageCards(
-    request,
     requestedDate,
     result.listings,
     result,

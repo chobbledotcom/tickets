@@ -10,7 +10,7 @@ import * as v from "valibot";
 import { t } from "#i18n";
 import type { FilterBarOption } from "#shared/filter-bar.ts";
 import { guardFor } from "#shared/validation/guard.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { paramOr, readSearchParams } from "#shared/validation/params.ts";
 import type { ListingType, NamedRecord } from "#types";
 
@@ -92,19 +92,16 @@ export const typeFilterOptions = (
   }));
 };
 
-/**
- * The chosen id, only when it names one of the offered options. An unknown,
- * deleted, or malformed value falls back to "no choice", the same fallback
- * every other filter control uses.
- */
-export const readChosenId = (
+/** Keep `id` only when it matches one of the offered options. */
+export const chosenOptionId = (
   options: readonly { id: number }[],
-  raw: string | null,
-): number | null => {
-  const id = raw === null ? null : parsePositiveInt(raw);
-  if (id === null) return null;
-  return options.some((option) => option.id === id) ? id : null;
-};
+  id: number | null,
+): number | null =>
+  id !== null && options.some((option) => option.id === id) ? id : null;
+
+const GroupFilterQuerySchema = v.object({
+  group: paramOr(PositiveIntSchema, null),
+});
 
 /** Parse the ?group= filter from a request URL the way the pages read ?type=.
  * Shared by the listings index and its CSV export. */
@@ -112,7 +109,10 @@ export const groupIdFromRequest = (
   request: Request,
   groups: readonly NamedRecord[],
 ): number | null =>
-  readChosenId(groups, new URL(request.url).searchParams.get("group"));
+  chosenOptionId(
+    groups,
+    readSearchParams(request, GroupFilterQuerySchema).group,
+  );
 
 /** The options of the group filter bar: "All groups" plus each stored group. */
 export const groupFilterOptions = (

@@ -6,7 +6,7 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import type { TxScope } from "#db/client.ts";
 import { getVisits, hashEmail, hashPhone } from "#db/contact-preferences.ts";
-import { combinePageParts, readPart } from "#db/fill-together.ts";
+import { combinePageParts } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { addToTotal, byId, requiredMapValue, unique } from "#fp";
@@ -216,9 +216,7 @@ export const buyerVisits = async (
       usable(phone) ? hashPhone(phone) : null,
     ].filter((hash): hash is Promise<string> => hash !== null),
   );
-  if (hashes.length === 0) return 0;
-  const counts = await Promise.all(hashes.map(getVisits));
-  return Math.max(0, ...counts);
+  return getVisits(hashes);
 };
 
 export type ResolveOptions = {
@@ -405,11 +403,6 @@ export const bookingFieldsPart = (
       promoCodesEnabled: active.some((m) => m.trigger === "code"),
     }),
   );
-
-export const getBookingFields = (
-  pageListingIds: number[],
-  questionListingIds = pageListingIds,
-) => readPart(bookingFieldsPart(pageListingIds, questionListingIds));
 
 /** Shared reachability check for live and candidate add-on scopes. */
 export const childOnlyAddOnNameWithScopes = (
