@@ -1,11 +1,12 @@
 /** The free-text answers of two attendees, merged onto the target. They are
  * read before the merge batch deletes the source's rows. */
 
+import { readPage } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { TextAnswer } from "#db/question-types.ts";
 import {
-  getAttendeeLineAnswers,
-  getAttendeeTextAnswers,
+  attendeeLineAnswersPart,
+  attendeeTextAnswersPart,
   type LineAnswer,
   textAnswersOf,
 } from "#db/questions/attendee-answers/reads.ts";
@@ -44,14 +45,14 @@ export const mergedFreeTexts = async (
   const ownerKey = () => Promise.resolve(privateKey);
   // The merge replaces the target's answers with this set. A replica can lag
   // behind a recent save, so these reads use the primary.
-  const [targetTexts, sourceTexts, targetLines, sourceLines] =
+  const { sourceLines, sourceTexts, targetLines, targetTexts } =
     await runWithPrimaryReads(() =>
-      Promise.all([
-        getAttendeeTextAnswers(targetId, privateKey),
-        getAttendeeTextAnswers(sourceId, privateKey),
-        getAttendeeLineAnswers(targetId, ownerKey),
-        getAttendeeLineAnswers(sourceId, ownerKey),
-      ]),
+      readPage({
+        sourceLines: attendeeLineAnswersPart(sourceId, ownerKey),
+        sourceTexts: attendeeTextAnswersPart(sourceId, privateKey),
+        targetLines: attendeeLineAnswersPart(targetId, ownerKey),
+        targetTexts: attendeeTextAnswersPart(targetId, privateKey),
+      }),
     );
   return {
     lineAnswers: keptLineAnswers(targetLines, sourceLines, copiedRows),

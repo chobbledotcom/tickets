@@ -3,8 +3,8 @@ import { describe, it } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import {
-  choiceAnswerIdsPrimary,
-  getAttendeeTextAnswers,
+  attendeeTextAnswersPart,
+  choiceAnswersPart,
   listingChoiceAnswersPart,
 } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
@@ -51,6 +51,12 @@ const seedAttendeeHoldingRed = async (): Promise<{
 };
 
 /** One attendee's stored text answers, decrypted for the edit form. */
+const choiceAnswerIdsPrimary = (ids: number[]) =>
+  readTestPart(choiceAnswersPart(ids));
+
+const getAttendeeTextAnswers = (attendeeId: number, privateKey: CryptoKey) =>
+  readTestPart(attendeeTextAnswersPart(attendeeId, privateKey));
+
 const textAnswersOf = async (attendeeId: number) =>
   await getAttendeeTextAnswers(attendeeId, await getTestPrivateKey());
 

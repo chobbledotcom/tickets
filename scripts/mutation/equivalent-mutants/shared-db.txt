@@ -151,8 +151,6 @@ src/shared/db/listings/records.ts::withDayPrices~12esd4i  ?? → || audited:111f
 src/shared/db/listings/records.ts::withDayPrices~0bvguyx  ?? → || audited:0w2a4ze # An image projection is an object. Only undefined selects the fetch.
 src/shared/db/listings/records.ts::getStoredListingWithCount~0s7oh7g  ?? → || audited:111fbze # The array element is a listing object or undefined. Every listing object is truthy.
 
-src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:0tbuehr # readOneRow returns a row object or null. Each row object is truthy.
-
 src/shared/db/attendees/queries.ts::rawAttendeePart~003jwqk  ?? → || audited:0p7b1s7 # The first result is a row object or undefined. Only undefined selects the fallback.
 
 # A booking event posts its legs once, together: the store rejects adding a

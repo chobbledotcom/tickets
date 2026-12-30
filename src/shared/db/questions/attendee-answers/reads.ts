@@ -13,10 +13,8 @@ import {
   knownPart,
   type PagePart,
   projectPageRows,
-  readPart,
+  projectPart,
 } from "#db/fill-together.ts";
-import { runWithPrimaryReads } from "#db/primary-reads.ts";
-import type { ListsByIds } from "#db/query.ts";
 import {
   type AnswerBookingColumns,
   BOOKING_ANSWER_LEVELS,
@@ -120,10 +118,6 @@ export const choiceAnswersPart = (
         attendeeIds,
         questions.flatMap(({ answers }) => answers.map(({ id }) => id)),
       );
-
-/** Registration emails need the answers that this request just saved. */
-export const choiceAnswerIdsPrimary: ListsByIds = (ids) =>
-  runWithPrimaryReads(() => readPart(choiceAnswersPart(ids)));
 
 /** Only choices on this listing count. No free text or private key is needed. */
 export const listingChoiceAnswersPart = (listingId: number) =>
@@ -298,14 +292,15 @@ export const textAnswersOf = (
 ): { questionId: number; text: string }[] =>
   [...texts].map(([questionId, text]) => ({ questionId, text }));
 
-/** Get free-text answers for one attendee, decrypted for owner/admin edit. */
-export const getAttendeeTextAnswers = async (
+/** Free-text answers for one attendee, decrypted for owner/admin edit. */
+export const attendeeTextAnswersPart = (
   attendeeId: number,
   privateKey: CryptoKey,
-): Promise<Map<number, string>> => {
-  const texts = await readPart(textAnswersPart([attendeeId], privateKey));
-  return texts.get(attendeeId) ?? new Map();
-};
+): PagePart<Map<number, string>> =>
+  projectPart(
+    textAnswersPart([attendeeId], privateKey),
+    (texts) => texts.get(attendeeId) ?? new Map(),
+  );
 
 /** One answer for one ticket of one booking line, with the line's booked
  * quantity. A ticket at or above the quantity is no longer booked. */
@@ -359,11 +354,6 @@ export const attendeeLineAnswersPart = (
     lineAnswersStatement(sql`attendee_answer.attendee_id = ${attendeeId}`),
     (rows) => openLineAnswers(rows, privateKey),
   );
-
-export const getAttendeeLineAnswers = (
-  attendeeId: number,
-  privateKey: OwnerKeyReader,
-) => readPart(attendeeLineAnswersPart(attendeeId, privateKey));
 
 export const lineAnswersPart = (
   attendeeIds: IdFilter,

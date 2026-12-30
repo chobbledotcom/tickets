@@ -429,9 +429,6 @@ export const packageMemberPricingPart = (groupIds: readonly number[]) =>
       ),
   );
 
-export const loadPackageMemberPricingByGroupIds = (groupIds: number[]) =>
-  readPart(packageMemberPricingPart(groupIds));
-
 const applyPackageMembers = async (
   groupId: number,
   members: PackageMemberInput[],

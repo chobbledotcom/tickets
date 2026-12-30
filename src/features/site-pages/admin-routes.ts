@@ -13,8 +13,9 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
  * route wiring.
  */
 
-import { getNonStandaloneChildIds } from "#db/listing-parents.ts";
-import { getListingOfferFlags } from "#db/listings/catalog.ts";
+import { readPage } from "#db/fill-together.ts";
+import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
+import { listingOfferFlagsPart } from "#db/listings/catalog.ts";
 import { readExists } from "#db/read.ts";
 import {
   contentPagePaths,
@@ -115,10 +116,10 @@ const isEligibleTarget = async (
   if (type === "listing") {
     // Mirror the picker: only an offerable listing can be added. Single-row
     // reads — a POST validation never decrypts or scans the whole catalog.
-    const [flags, childIds] = await Promise.all([
-      getListingOfferFlags(itemId),
-      getNonStandaloneChildIds([itemId]),
-    ]);
+    const { childIds, flags } = await readPage({
+      childIds: nonStandaloneChildIdsPart([itemId]),
+      flags: listingOfferFlagsPart(itemId),
+    });
     return flags !== undefined && offerableListing(itemId, flags, childIds);
   }
   if (type === "group") {

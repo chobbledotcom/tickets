@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import { executeBatch } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import {
-  countLegacyPaymentReferences,
+  legacyPaymentReferenceCountPart,
   legacyPaymentReferencePage,
 } from "#features/migrate/db.ts";
 import { t } from "#i18n";
@@ -13,9 +13,13 @@ import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookLegacyPaidAttendee } from "#test-utils/historical-payment-references.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 import { bookTaggedWithBlankIndex } from "#test-utils/tagged-payment-rows.ts";
+
+const countLegacyPaymentReferences = () =>
+  readTestPart(legacyPaymentReferenceCountPart());
 
 const REBUILD_PATH = "/admin/migrate/rebuild-payment-references";
 

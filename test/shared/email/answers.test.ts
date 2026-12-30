@@ -267,36 +267,35 @@ describeWithEnv("order answer lines", { db: true }, () => {
     });
   }
 
-  /** Orders that spend two reads: how many entries the order has, and the
-   * free texts it holds. A free text that rests in no package reads no
+  /** Orders that spend one batched read: how many entries the order has, and
+   * the free texts it holds. A free text that rests in no package reads no
    * package names. */
-  const TWO_READS: [string, number, (listingId: number) => FreeTextAnswers][] =
+  const ONE_READ: [string, number, (listingId: number) => FreeTextAnswers][] = [
+    ["however many entries the order has", 2, () => new Map()],
     [
-      ["however many entries the order has", 2, () => new Map()],
-      [
-        "with free texts that rest in no package",
-        1,
-        (listingId) =>
-          new Map<FreeTextKey, string>([
-            ["12", "Coming by bus"],
-            [`question13_line${listingId}_0_0_ticket0`, "Ava"],
-          ]),
-      ],
-    ];
+      "with free texts that rest in no package",
+      1,
+      (listingId) =>
+        new Map<FreeTextKey, string>([
+          ["12", "Coming by bus"],
+          [`question13_line${listingId}_0_0_ticket0`, "Ava"],
+        ]),
+    ],
+  ];
 
-  for (const [name, entryCount, freeTexts] of TWO_READS) {
+  for (const [name, entryCount, freeTexts] of ONE_READ) {
     it(`spends fixed database reads ${name}`, async () => {
       const { attendee, listing } = await buyerWithChosenAnswer("Fete");
       const entry = makeTestEntry({ id: listing.id }, { id: attendee.id });
 
-      const calls = await countDatabaseCalls(2, () =>
+      const calls = await countDatabaseCalls(1, () =>
         loadOrderAnswerLines(
           Array.from({ length: entryCount }, () => entry),
           freeTexts(listing.id),
         ),
       );
 
-      expect(calls).toBe(2);
+      expect(calls).toBe(1);
     });
   }
 });
