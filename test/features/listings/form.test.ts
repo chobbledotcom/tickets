@@ -5,7 +5,7 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { getDb } from "#db/client.ts";
 import { getGroupPackagePrices } from "#db/groups.ts";
 import { getImagesForItem } from "#db/images.ts";
-import { getListingDayPrices } from "#db/listing-prices.ts";
+import { listingDayPricesPart } from "#db/listing-prices.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import {
   getListingWithCount,
@@ -37,6 +37,7 @@ import {
   listingWithOneBooking,
 } from "#test-utils/db-helpers/listings.ts";
 import { testFormParams } from "#test-utils/form-values.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { testEachRefusal } from "#test-utils/refusal-table.ts";
 import { adminFormPost, apiRequest } from "#test-utils/session.ts";
 
@@ -47,6 +48,9 @@ import {
   tryCreateListing,
   updateListing,
 } from "./form/helpers.ts";
+
+const getListingDayPrices = (listingId: number) =>
+  readTestPart(listingDayPricesPart(listingId));
 
 describeWithEnv("listings form", { db: true }, () => {
   describe("create", () => {
