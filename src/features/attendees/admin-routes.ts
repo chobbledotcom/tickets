@@ -23,7 +23,11 @@ import {
 } from "#features/admin/route-tables.ts";
 import { handleAttendeeLogisticsPost } from "#features/logistics/attendee-routes.ts";
 import { redirect } from "#features/response.ts";
-import { featureRoutes, formPolicyAt } from "#features/route-gates.ts";
+import {
+  type DestinationGates,
+  featureRoutes,
+  guardedDestinationRoutes,
+} from "#features/route-gates.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { partition } from "#fp";
 import { t } from "#i18n";
@@ -72,9 +76,9 @@ import {
 } from "./delete.ts";
 import { handleRefreshPayment } from "./edit.ts";
 import {
-  handleAttendeeEditPost,
-  handleAttendeeNewGet,
-  handleAttendeeNewPost,
+  createAttendeeGet,
+  createAttendeePost,
+  editAttendeePost,
 } from "./form-routes.ts";
 import { hiddenAnswerHandlers } from "./hidden-answers.ts";
 import { handleAttendeesCsvExport, handleAttendeesListGet } from "./list.ts";
@@ -163,13 +167,15 @@ const buildCreateAttendeeInput = (
   };
 };
 
-const handleAddAttendee: TypedRouteHandler<"POST /admin/listing/:listingId/attendee"> =
+const addAttendeePost = (
+  formPolicy: DestinationGates["formPolicy"],
+): TypedRouteHandler<"POST /admin/listing/:listingId/attendee"> =>
   createAuthedFormRoute<
     AddAttendeeFormValues,
     { listingId: number },
     ListingWithCount
   >({
-    auth: formPolicyAt("/admin/listing/:listingId/attendee"),
+    auth: formPolicy,
     form: (listing) => ({
       validate: (form) =>
         validateForm<AddAttendeeFormValues>(
@@ -444,8 +450,17 @@ export const adminHandlers = defineAdminRoutes({
   ...entityTabRoutes(adminPattern("attendee"), attendeePage),
   ...paymentReviewHandlers,
   ...hiddenAnswerHandlers,
+  ...guardedDestinationRoutes({
+    attendee: { post: ({ formGuard }) => editAttendeePost(formGuard) },
+    attendeeNew: {
+      get: ({ page }) => createAttendeeGet(page),
+      post: ({ formGuard }) => createAttendeePost(formGuard),
+    },
+    listingAttendeeAdd: {
+      post: ({ formPolicy }) => addAttendeePost(formPolicy),
+    },
+  }),
   ...destinationRoutes({
-    attendee: { post: handleAttendeeEditPost },
     attendeeDelete: {
       delete: handleAttendeeDelete,
       get: handleAdminAttendeeDeleteGet,
@@ -453,7 +468,6 @@ export const adminHandlers = defineAdminRoutes({
     },
     attendeeLogistics: { post: handleAttendeeLogisticsPost },
     attendeeMerge: { post: handleMergePost },
-    attendeeNew: { get: handleAttendeeNewGet, post: handleAttendeeNewPost },
     attendeeRefreshPayment: { post: handleRefreshPayment },
     attendeeResend: {
       get: handleAdminResendNotificationGet,
@@ -461,7 +475,6 @@ export const adminHandlers = defineAdminRoutes({
     },
     attendees: { get: handleAttendeesListGet },
     attendeesCsv: { get: handleAttendeesCsvExport },
-    listingAttendeeAdd: { post: handleAddAttendee },
     // The check-in page reads `listingId`, the name this route declares.
     listingAttendeeCheckin: {
       get: handleAttendeeCheckinGet,

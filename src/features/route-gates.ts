@@ -61,7 +61,7 @@ export const formGuardAt = (
   formGuard(formPolicyAt(route));
 
 /** A multipart POST's policy at a declared route. */
-const multipartPolicyAt = policyAt(multipartPolicyFor);
+export const multipartPolicyAt = policyAt(multipartPolicyFor);
 
 /** A JSON route's policy at a declared route, with an optional CSRF max-age
  *  override. */
@@ -73,6 +73,7 @@ export const jsonPolicyAt = (
 /** Guards and policies derived from one declared admin destination id. */
 export type DestinationGates = {
   readonly formGuard: Guard<[session: AuthSession, form: FormParams]>;
+  readonly formPolicy: AuthPolicy<"form">;
   readonly jsonPolicy: (csrfMaxAge?: number) => AuthPolicy<"json">;
   readonly multipart: (
     handle: ResponseHandler<[session: AuthSession, formData: FormData]>,
@@ -86,6 +87,7 @@ const gatesFor = (id: AdminDestinationId): DestinationGates => {
   const pageGuard = pageGuardAt(id);
   return {
     formGuard: formGuardAt(id),
+    formPolicy: formPolicyAt(id),
     jsonPolicy: (csrfMaxAge) => jsonPolicyAt(id, csrfMaxAge),
     multipart: gatedPost(multipartPolicyAt(id)),
     page: authPage(pageGuard),
