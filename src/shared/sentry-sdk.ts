@@ -5,7 +5,7 @@
  * unused Sentry exports without evaluating the SDK during module load.
  */
 
-// @ts-types="./core-surface.d.ts"
+// @ts-types="./sentry-core-surface.d.ts"
 import {
   createStackParser,
   createTransport,
@@ -13,7 +13,7 @@ import {
   nodeStackLineParser,
   type Scope,
 } from "@sentry/core";
-// @ts-types="./deno-surface.d.ts"
+// @ts-types="./sentry-deno-surface.d.ts"
 import {
   breadcrumbsIntegration,
   captureException,
@@ -26,8 +26,8 @@ import {
   isInitialized,
   linkedErrorsIntegration,
 } from "@sentry/deno";
+import { linesForRequest } from "#shared/sentry/breadcrumbs.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
-import { linesForRequest } from "./breadcrumbs.ts";
 
 type InitOptions = {
   dsn: string;

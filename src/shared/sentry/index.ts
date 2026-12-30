@@ -18,7 +18,7 @@ import { type ErrorContext, formatErrorMessage } from "#shared/logger.ts";
 import { getRequestId, getRequestTrace } from "#shared/request-context.ts";
 import { getTracedRoute, getTracedUrl } from "#shared/request-trace.ts";
 
-type SentrySdk = typeof import("./sdk.ts")["sentrySdk"];
+type SentrySdk = typeof import("#shared/sentry-sdk.ts")["sentrySdk"];
 type LoadedSentry = {
   client: ReturnType<SentrySdk["init"]>;
   sdk: SentrySdk;
@@ -48,7 +48,7 @@ const loadSentry = async (): Promise<LoadedSentry | null> => {
   const loaded = getLoadedSentry();
   if (loaded?.sdk.isInitialized()) return loaded;
 
-  const sdk = (await import("./sdk.ts")).sentrySdk;
+  const sdk = (await import("#shared/sentry-sdk.ts")).sentrySdk;
   const next = {
     client: sdk.init({
       dsn,

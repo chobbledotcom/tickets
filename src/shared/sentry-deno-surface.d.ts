@@ -8,9 +8,9 @@ import type {
   StackParser,
   Transport,
   TransportMakeRequestResponse,
-} from "./core-surface.d.ts";
+} from "./sentry-core-surface.d.ts";
 
-export type { ErrorEvent } from "./core-surface.d.ts";
+export type { ErrorEvent } from "./sentry-core-surface.d.ts";
 
 interface DenoClientOptions {
   beforeSend?: ((event: ErrorEvent) => ErrorEvent | null) | undefined;

@@ -1,2 +1,2 @@
-// @ts-types="./storage-surface.d.ts"
+// @ts-types="./bunny-storage-surface.d.ts"
 export { file, regions, zone } from "@bunny.net/storage-sdk";

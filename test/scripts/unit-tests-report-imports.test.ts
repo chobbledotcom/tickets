@@ -110,7 +110,7 @@ describe("parseImportSpecifiers", () => {
 describe("resolveImportToSourceOrNull", () => {
   it("maps a directory alias's tail onto the source root", () => {
     expect(
-      resolveImportToSourceOrNull("#shared/email/index.ts", importMap, "src"),
+      resolveImportToSourceOrNull("#shared/email.ts", importMap, "src"),
     ).toBe("src/shared/email.ts");
   });
 

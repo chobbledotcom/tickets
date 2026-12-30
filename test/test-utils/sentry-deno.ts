@@ -1,4 +1,4 @@
-// @ts-types="../../src/shared/sentry/deno-surface.d.ts"
+// @ts-types="../../src/shared/sentry-deno-surface.d.ts"
 export {
   DenoClient,
   type ErrorEvent,
