@@ -6,9 +6,16 @@
  */
 
 import { markAdminFooter } from "#templates/admin/footer.tsx";
+import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 
-export const AgentHeader = ({ title }: { title: string }): JSX.Element => {
-  markAdminFooter("agent");
+export const AgentHeader = ({
+  surface,
+  title,
+}: {
+  surface: SurfaceViewer;
+  title: string;
+}): JSX.Element => {
+  markAdminFooter(surface);
   return (
     <header class="agent-header">
       <h1>{title}</h1>

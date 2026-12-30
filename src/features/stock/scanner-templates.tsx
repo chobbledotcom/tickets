@@ -5,7 +5,6 @@
  * always-available USB/keyboard scan input.
  */
 
-import { guideFooter } from "#features/guide/footer.tsx";
 import {
   ConfirmOverlay,
   ScannerInputField,
@@ -42,6 +41,7 @@ export const stockScannerPage = ({
     session,
     {
       active: isStaff ? "stockScanner" : "home",
+      guide: guideOf("stockScanner"),
       headExtra: `<meta name="csrf-token" content="${getCurrentCsrfToken()}" /><script src="${STOCK_SCANNER_JS_PATH}" type="module"></script>`,
       title: t("stock.scanner.title"),
     },
@@ -169,7 +169,6 @@ export const stockScannerPage = ({
           )}
         </div>
       </article>
-      {guideFooter(guideOf("stockScanner"), session.adminLevel)}
     </>,
   );
 };
