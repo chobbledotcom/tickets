@@ -11,7 +11,7 @@ import {
   postPanelPart,
 } from "#features/admin/entity-pages.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
+import { activityLogForPage } from "#templates/admin/activity-log.tsx";
 import { isOwnerRole } from "#types";
 import type { CustomerMoneyRecord } from "./ledger-panel.ts";
 import { attendeeBannerPart } from "./overview-data.ts";
@@ -47,7 +47,7 @@ const customerPanel = <Data>(
 
 export const activityPanel = customerPanel(
   (entity) => attendeeActivityPart(entity.attendee.id, ATTENDEE_LOG_LIMIT),
-  (entries) => ActivityLogTable({ entries }),
+  activityLogForPage,
 );
 
 export const stockPanel = (error?: string) =>

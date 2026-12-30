@@ -17,8 +17,9 @@ import {
   groupedRecordFields,
 } from "#templates/admin/resource-pages.tsx";
 import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
+import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 import { fieldsToBoxes } from "#templates/fields/record-fields.ts";
-import type { AdminLevel, Modifier } from "#types";
+import type { Modifier } from "#types";
 import {
   type AnswerLinks,
   AnswerLinksForm,
@@ -169,19 +170,19 @@ export const modifierPages = defineRecordPages(modifierRecord, {
 });
 
 export const ModifierEditPanel = ({
-  adminLevel,
   answerLinks,
   error,
   ledger,
   links,
   modifier,
+  surface,
   values,
 }: ModifierValuesProps & {
-  adminLevel: AdminLevel;
   answerLinks: AnswerLinks | null;
   error?: string;
   ledger?: AccountLedgerData;
   links: ScopeLinks | null;
+  surface: SurfaceViewer;
 }): JSX.Element =>
   editPanel(error)(
     <>
@@ -191,10 +192,10 @@ export const ModifierEditPanel = ({
         {...submittedValues(values)}
       />
       <MoneyAdjustSection
-        adminLevel={adminLevel}
         currentValue={modifier.totalRevenue}
         destination="modifierRevenue"
         id={modifier.id}
+        surface={surface}
       />
       {ledger && <ModifierLedgerSection ledger={ledger} />}
       {links && <ScopeLinksForm links={links} modifier={modifier} />}
