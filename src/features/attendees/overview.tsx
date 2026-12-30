@@ -2,11 +2,11 @@
 
 import type { ActivityLogEntry } from "#db/activity-log.ts";
 import type { BookedAnswer } from "#db/question-types.ts";
-import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import { CustomerReservations } from "#features/stock/customer-reservations.tsx";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
@@ -17,7 +17,8 @@ import {
   type StatItem,
   StatStrip,
 } from "#templates/components/dashboard.tsx";
-import type { Attendee } from "#types";
+import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
+import { type Attendee, isOwnerRole } from "#types";
 import { AttendeeCheckins } from "./checkins.tsx";
 import {
   AttendeeAnswersTable,
@@ -48,7 +49,6 @@ export interface AttendeeOverviewProps {
   readonly bookings: AttendeeBooking[];
   readonly contactRecords: ContactRecordsByChannel;
   readonly customerRows: SummaryRow[];
-  readonly isOwner: boolean;
   readonly lineAnswers: readonly LineAnswerRow[];
   readonly orderRows: SummaryRow[];
   readonly pastOrderCount: number;
@@ -56,6 +56,7 @@ export interface AttendeeOverviewProps {
   readonly paymentRefresh: PaymentRefreshControl;
   readonly previousBookings: PreviousBooking[];
   readonly reservations: readonly CustomerReservation[];
+  readonly surface: SurfaceViewer;
 }
 
 const summaryItems = (rows: readonly SummaryRow[]) =>
@@ -71,6 +72,7 @@ const summaryItems = (rows: readonly SummaryRow[]) =>
 const checkedInStat = (
   attendeeId: number,
   bookings: readonly AttendeeBooking[],
+  canCheckin: boolean,
 ): StatItem => {
   const totalQuantity = sumOf((booking: AttendeeBooking) => booking.quantity)(
     bookings,
@@ -97,7 +99,7 @@ const checkedInStat = (
   return {
     detail,
     label: t("attendee_form.checked_in"),
-    value: siteAllowsAdminPost("listingAttendeeCheckin") ? (
+    value: canCheckin ? (
       <CheckinTriggerButton attendeeId={attendeeId} className="link-button">
         {count}
       </CheckinTriggerButton>
@@ -163,7 +165,6 @@ export const AttendeeOverviewRecordSheet = ({
   attendee,
   bookings,
   contactRecords,
-  isOwner,
   lineAnswers,
   paymentRefresh,
   previousBookings,
@@ -172,65 +173,78 @@ export const AttendeeOverviewRecordSheet = ({
   customerRows,
   orderRows,
   reservations,
-}: AttendeeOverviewProps): JSX.Element => (
-  <RecordSheet
-    className="attendee-record"
-    document={
-      <>
-        <AttendeeBookingsTable bookings={bookings} />
-        <CustomerReservations rows={reservations} />
-        {AttendeeLineAnswersTable(lineAnswers)}
-        {AttendeeAnswersTable(atBooking)}
-        <PaymentDetails
-          attendee={attendee}
-          refresh={paymentRefresh}
-          showBalanceLink={isOwner}
-        />
-        <ContactHistory attendee={attendee} contactRecords={contactRecords} />
-        <AttendeeOrderHistoryTable
-          rows={previousBookings}
-          total={pastOrderCount}
-        />
-        <RecordActivityPanel
-          allHref={`/admin/attendees/${attendee.id}/activity`}
-          compactDates
-          entries={activity}
-          title={t("attendee_detail.recent_activity")}
-        />
-      </>
-    }
-    sidebar={
-      <>
-        <SidebarDetails
-          action={
-            siteAllowsAdminPost("listingAttendeeCheckin") && (
-              <AttendeeCheckins attendeeId={attendee.id} bookings={bookings} />
-            )
-          }
-          rows={orderRows}
-          stats={[
-            checkedInStat(attendee.id, bookings),
-            paymentStat(attendee, isOwner),
-          ]}
-          title={t("attendee_detail.this_order")}
-        />
-        <SidebarDetails
-          action={<SendEmailAction attendee={attendee} isOwner={isOwner} />}
-          rows={customerRows}
-          title={t("attendee_form.details_heading")}
-        />
-        <Panel title={t("attendee_detail.past_orders")}>
-          <StatStrip
-            items={[
-              { label: t("terms.bookings"), value: pastOrderCount },
-              {
-                label: t("attendee_detail.total_spend"),
-                value: formatCurrency(pastOrderValue),
-              },
-            ]}
+  surface,
+}: AttendeeOverviewProps): JSX.Element => {
+  const isOwner = isOwnerRole(surface.adminLevel);
+  const canCheckin = adminDestinationAllowed(
+    "listingAttendeeCheckin",
+    surface.adminLevel,
+    surface.mode,
+    "POST",
+  );
+  return (
+    <RecordSheet
+      className="attendee-record"
+      document={
+        <>
+          <AttendeeBookingsTable bookings={bookings} />
+          <CustomerReservations rows={reservations} />
+          {AttendeeLineAnswersTable(lineAnswers)}
+          {AttendeeAnswersTable(atBooking)}
+          <PaymentDetails
+            attendee={attendee}
+            refresh={paymentRefresh}
+            showBalanceLink={isOwner}
           />
-        </Panel>
-      </>
-    }
-  />
-);
+          <ContactHistory attendee={attendee} contactRecords={contactRecords} />
+          <AttendeeOrderHistoryTable
+            rows={previousBookings}
+            total={pastOrderCount}
+          />
+          <RecordActivityPanel
+            allHref={`/admin/attendees/${attendee.id}/activity`}
+            compactDates
+            entries={activity}
+            title={t("attendee_detail.recent_activity")}
+          />
+        </>
+      }
+      sidebar={
+        <>
+          <SidebarDetails
+            action={
+              canCheckin && (
+                <AttendeeCheckins
+                  attendeeId={attendee.id}
+                  bookings={bookings}
+                />
+              )
+            }
+            rows={orderRows}
+            stats={[
+              checkedInStat(attendee.id, bookings, canCheckin),
+              paymentStat(attendee, isOwner),
+            ]}
+            title={t("attendee_detail.this_order")}
+          />
+          <SidebarDetails
+            action={<SendEmailAction attendee={attendee} isOwner={isOwner} />}
+            rows={customerRows}
+            title={t("attendee_form.details_heading")}
+          />
+          <Panel title={t("attendee_detail.past_orders")}>
+            <StatStrip
+              items={[
+                { label: t("terms.bookings"), value: pastOrderCount },
+                {
+                  label: t("attendee_detail.total_spend"),
+                  value: formatCurrency(pastOrderValue),
+                },
+              ]}
+            />
+          </Panel>
+        </>
+      }
+    />
+  );
+};

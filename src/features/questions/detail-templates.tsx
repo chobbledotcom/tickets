@@ -8,9 +8,9 @@
 
 import type { ListingOption } from "#db/listings/catalog.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { errorFlash } from "#templates/admin/admin-page.tsx";
@@ -23,6 +23,7 @@ import {
 } from "#templates/components/linked-items.tsx";
 import { orderedChildSection } from "#templates/components/reorder-list.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
+import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 import { answerTextForm, getQuestionTextForm } from "./forms.ts";
 
 /** Which listings a question applies to: the assign-to-listings form (or, in
@@ -31,10 +32,12 @@ const QuestionListingAssignment = ({
   allListings,
   assignedListingIds,
   question,
+  surface,
 }: {
   allListings: ListingOption[];
   assignedListingIds: Set<number>;
   question: QuestionWithAnswers;
+  surface: SurfaceViewer;
 }): JSX.Element => {
   if (allListings.length === 0) {
     return (
@@ -49,7 +52,14 @@ const QuestionListingAssignment = ({
         .filter((listing) => assignedListingIds.has(listing.id))
         .map((listing) => listing.name)
         .join(", ");
-  if (!siteAllowsAdminPost("questionListings")) {
+  if (
+    !adminDestinationAllowed(
+      "questionListings",
+      surface.adminLevel,
+      surface.mode,
+      "POST",
+    )
+  ) {
     return <p>{listingText}</p>;
   }
   return (
@@ -177,10 +187,12 @@ export const QuestionListingsSection = ({
   question,
   allListings,
   assignedListingIds,
+  surface,
 }: {
   question: QuestionWithAnswers;
   allListings: ListingOption[];
   assignedListingIds: Set<number>;
+  surface: SurfaceViewer;
 }): JSX.Element => (
   <>
     <h2>{t("questions.assign_to_listings")}</h2>
@@ -188,6 +200,7 @@ export const QuestionListingsSection = ({
       allListings={allListings}
       assignedListingIds={assignedListingIds}
       question={question}
+      surface={surface}
     />
   </>
 );
