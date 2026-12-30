@@ -4,8 +4,8 @@
 import { getGroupById, groups } from "#db/groups.ts";
 import { tables } from "#db/select/tables.ts";
 import { DEMO_GROUP_NAMES } from "#shared/demo/samples.ts";
+import { describeDemoNameSaves } from "#test/features/groups/demo-name-saves.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { describeDemoNameSaves } from "#test-utils/demo-name-saves.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 const groupFields = (name: string) => ({

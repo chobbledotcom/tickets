@@ -6,6 +6,7 @@
  * This module wires them to the new/edit/duplicate pages.
  */
 
+import { readPage, whenPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { anyHiddenPackageGroup, groups } from "#db/groups.ts";
 import { getImagesByIds } from "#db/images.ts";
@@ -19,6 +20,7 @@ import {
   getStoredListingWithCount,
   requireListingWithCount,
 } from "#db/listings/records.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { withEntityFromParam } from "#features/admin/entity-handlers.ts";
 import { makeMoneyAdjustHandler } from "#features/admin/money-adjust.ts";
 import {
@@ -27,7 +29,7 @@ import {
   contentMultipartRoute,
   withAuth,
 } from "#features/auth.ts";
-import { getAdminCategories } from "#features/categories/db.ts";
+import { adminCategoriesPart } from "#features/categories/db.ts";
 import { entityPageById } from "#features/entity.ts";
 import { listingGuideVideoUrl } from "#features/guide/listing-video.ts";
 import { currentGuideVideos } from "#features/guide/videos.ts";
@@ -121,10 +123,14 @@ const renderNewListingPage = async (
   opts: NonNullable<Parameters<typeof adminListingNewPage>[2]>,
   status?: number,
 ): Promise<Response> => {
-  const [allGroups, allCategories] = await Promise.all([
-    groups.getAll(),
-    getAdminCategories(),
-  ]);
+  const { allCategories, allGroups } = await readPage({
+    allCategories: whenPart(
+      settingsRead.features.categories,
+      adminCategoriesPart,
+      [],
+    ),
+    allGroups: groups.allPart(),
+  });
   const guideVideoUrl = listingGuideVideoUrl(
     currentGuideVideos(),
     opts.templateId,

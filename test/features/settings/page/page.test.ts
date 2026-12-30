@@ -5,6 +5,10 @@ import { settings } from "#db/settings.ts";
 import type { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { buildFlashCookie } from "#shared/cookies.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
+import {
+  secureAdminCookie,
+  secureAdminGet,
+} from "#test/features/settings/secure-admin.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   FLASH_TEST_ID,
@@ -18,7 +22,6 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
-import { secureAdminCookie, secureAdminGet } from "#test-utils/secure-admin.ts";
 import { adminGet, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin settings)", { db: true }, () => {

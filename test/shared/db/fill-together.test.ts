@@ -17,10 +17,7 @@ import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { hasNewsPostsPart } from "#features/news/db.ts";
 import { sitePages, sitePagesNavPart } from "#features/site-pages/db.ts";
-import {
-  allPageItemsPart,
-  getAllPageItems,
-} from "#features/site-pages/items-db.ts";
+import { allPageItemsPart } from "#features/site-pages/items-db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
@@ -53,7 +50,7 @@ describeWithEnv("db > fill-together", { db: true }, () => {
         });
         expect(await readPart(hasNewsPostsPart())).toBe(false);
         expect(await sitePages.getAll()).toEqual([]);
-        expect(await getAllPageItems()).toEqual([]);
+        expect(await readPart(allPageItemsPart())).toEqual([]);
       });
 
       expect(calls).toBe(0);

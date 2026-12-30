@@ -5,12 +5,14 @@ import {
   getGroupById,
   getGroupPackagePrices,
   groups,
-  loadPackageMemberPricingByGroupIds,
+  packageMemberPricingPart,
+  packagePathsPart,
 } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import type { GroupInput } from "#features/groups/fields.ts";
 import { requiredMapValue } from "#fp";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import type { Group, ListingWithCount } from "#types";
 import { createTestListing } from "./listings.ts";
 import {
@@ -103,9 +105,11 @@ export const createHiddenPackageGroup = async (
   })) as Group;
 };
 
+export const loadPackagePaths = () => readTestPart(packagePathsPart());
+
 export const testPackagePrices = async (group: Group) =>
   requiredMapValue(
-    await loadPackageMemberPricingByGroupIds([group.id]),
+    await readTestPart(packageMemberPricingPart([group.id])),
     group.id,
   );
 

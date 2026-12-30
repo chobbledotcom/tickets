@@ -3,18 +3,20 @@ import type {
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
 import type { BookingSlotKey } from "#db/attendees/booking-slot.ts";
-import { knownPart, type PagePart, projectPart } from "#db/fill-together.ts";
-import { runWithPrimaryReads } from "#db/primary-reads.ts";
+import {
+  knownPart,
+  type PagePart,
+  primaryPart,
+  projectPart,
+  readPage,
+} from "#db/fill-together.ts";
 import type {
   AnswerRowDate,
   LineTicket,
   QuestionWithAnswers,
 } from "#db/question-types.ts";
 import { loadAnswerLineNames } from "#db/questions/attendee-answers/names.ts";
-import {
-  attendeeLineAnswersPart,
-  getAttendeeLineAnswers,
-} from "#db/questions/attendee-answers/reads.ts";
+import { attendeeLineAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import {
   type AttendeeLineAnswerWrite,
   lineAnswerWriteKey,
@@ -32,7 +34,7 @@ import {
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import { byId } from "#fp";
 import { t } from "#i18n";
-import { type FreeTextAnswers, heldFreeTexts } from "#shared/email/answers.ts";
+import { heldFreeTexts } from "#shared/email/answers.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { firstDuplicateOrNull } from "#shared/seen-before.ts";
@@ -42,7 +44,7 @@ import {
   answerSlotOf,
   asksOnSlot,
   datedTicketAnswerName,
-  questionsForAnswerSlots,
+  questionsForAnswerSlotsPart,
   slotAsksUnit,
 } from "./answer-slots.ts";
 import type { EditQuestions } from "./questions.ts";
@@ -53,14 +55,6 @@ export type EditLineAnswerField = {
   slot: AnswerSlot;
   text: string;
   unit: number;
-};
-
-const savedTexts = async (attendeeId: number): Promise<FreeTextAnswers> => {
-  const answers = await getAttendeeLineAnswers(
-    attendeeId,
-    requireRequestPrivateKey,
-  );
-  return heldFreeTexts([], answers);
 };
 
 /** Only questions asked on held rows have controls. On refusal the submitted
@@ -175,10 +169,14 @@ export const parseEditLineAnswers = async (
   if (edited.length === 0) return okResult([]);
   // The parse skips a field whose text matches the stored text. A replica can
   // lag behind a recent save, so this read uses the primary.
-  const [saved, { questionListingMap, questions }] = await Promise.all([
-    runWithPrimaryReads(() => savedTexts(attendeeId)),
-    questionsForAnswerSlots(desired),
-  ]);
+  const { answers, assigned } = await readPage({
+    answers: primaryPart(
+      attendeeLineAnswersPart(attendeeId, requireRequestPrivateKey),
+    ),
+    assigned: questionsForAnswerSlotsPart(desired),
+  });
+  const saved = heldFreeTexts([], answers);
+  const { questionListingMap, questions } = assigned;
   const questionsById = byId(questions);
   const slotsByField = Map.groupBy(
     desired.map((line) => {

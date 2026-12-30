@@ -5,7 +5,7 @@ import { execute, queryOne } from "#db/client.ts";
 import { getRefundPaymentReferences } from "#db/payment-references.ts";
 import { sql } from "#db/sql.ts";
 import {
-  countLegacyPaymentReferences,
+  legacyPaymentReferenceCountPart,
   legacyPaymentReferencePage,
   rebuildLegacyPaymentReferences,
 } from "#features/migrate/db.ts";
@@ -22,7 +22,11 @@ import {
   expectProcessedPaymentReference,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { bookTaggedWithBlankIndex } from "#test-utils/tagged-payment-rows.ts";
+
+const countLegacyPaymentReferences = () =>
+  readTestPart(legacyPaymentReferenceCountPart());
 
 describeWithEnv("db > legacy payment reference rebuild", { db: true }, () => {
   test("a legacy payment is refused before the rebuild and refundable after", async () => {

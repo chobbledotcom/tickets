@@ -67,6 +67,7 @@ describe("parsePositiveMinorUnits", () => {
     ["1,000", null],
     ["1,000.00", null],
     ["12.34abc", null],
+    ["1e2", null],
     ["  10.50  ", 1050], // trimmed before validating
     // Minor units beyond Number.MAX_SAFE_INTEGER are rejected.
     ["99999999999999999", null],

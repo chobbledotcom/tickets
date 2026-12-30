@@ -144,12 +144,12 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     const current = pageKey(page.id);
 
     const calls = await withRequestContext(() =>
-      // The forest's two reads answer everything: with no leaf on the page,
+      // One batched forest read answers everything: with no leaf on the page,
       // the resolution reads no listings and no groups.
-      countDatabaseCalls(2, () => publicNavModel(current)),
+      countDatabaseCalls(1, () => publicNavModel(current)),
     );
 
-    expect(calls).toBe(2);
+    expect(calls).toBe(1);
   });
 
   it("resolves a page's listing item to a live link", async () => {

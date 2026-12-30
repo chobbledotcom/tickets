@@ -32,6 +32,7 @@ import { AdminModalTemplate } from "#templates/admin/modal.tsx";
 import { AdminNav, navCtx, StaffAdminNav } from "#templates/admin/nav.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { HeadedContent } from "#templates/components/prose-heading.tsx";
+import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 import {
   renderListPartTable,
   type TableContextOptions,
@@ -238,11 +239,12 @@ const listBody = <TItem, TContext>(
 /** The guide link under a page body, when the page names a section. */
 const pageGuideFooter = <TItem, TContext>(
   spec: AdminPageSpec<TItem, TContext>,
+  surface: SurfaceViewer,
 ): JSX.Element | null => {
   if (spec.guide === undefined) return null;
   return guideFooter(
     spec.guide === true ? guideOf(spec.route) : spec.guide,
-    spec.session.adminLevel,
+    surface,
   );
 };
 
@@ -295,18 +297,19 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
           <StaffAdminNav
             active={navActiveOf(spec.route)}
             session={spec.session}
+            surface={surface}
           />
         }
         family="admin"
         title={spec.title}
       >
         {spec.session.adminLevel === "agent" ? (
-          <AgentHeader title={spec.title} />
+          <AgentHeader surface={surface} title={spec.title} />
         ) : (
           spec.staff.heading
         )}
         {resolveSurfaceBody(spec.body, surface)}
-        {pageGuideFooter(spec)}
+        {pageGuideFooter(spec, surface)}
       </Layout>,
     );
   }
@@ -346,7 +349,7 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
     >
       {/* jscpd:ignore-end */}
       {body}
-      {pageGuideFooter(spec)}
+      {pageGuideFooter(spec, surface)}
     </AdminPage>,
   );
 };

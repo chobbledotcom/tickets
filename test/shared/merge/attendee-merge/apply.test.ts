@@ -2,13 +2,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
-import { getAttendeeTextAnswers } from "#db/questions/attendee-answers/reads.ts";
+import { attendeeTextAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
 import { expectMergeAnswer } from "#test-utils/attendees/merge.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedListingLevelQuestion } from "#test-utils/db-helpers/question-seeds.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   createAttendee,
   createFreeTextQuestion,
@@ -31,9 +32,8 @@ const expectMergedTextAnswer = async (
   expected: string,
 ) => {
   await runMerge({ source, target });
-  const textAnswers = await getAttendeeTextAnswers(
-    target.id,
-    await getTestPrivateKey(),
+  const textAnswers = await readTestPart(
+    attendeeTextAnswersPart(target.id, await getTestPrivateKey()),
   );
   expect(textAnswers.get(questionId)).toBe(expected);
 };

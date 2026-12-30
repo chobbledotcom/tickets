@@ -1,5 +1,6 @@
 import { getQuestionBookings } from "#db/questions/attendee-answers/bookings.ts";
 import { getQuestionWithAnswers } from "#db/questions/queries.ts";
+import { loadAnswerParent } from "#features/admin/child-parent-loaders.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { jsonResponse } from "#features/response.ts";
 import type { RouteHandlerFn } from "#features/router.ts";
@@ -43,6 +44,7 @@ export const apiHandlers = recordApi(questionRecord, {
   childHandlers: {
     answers: recordTextChild(questionRecord, "answers", {
       childLabel: "Answer",
+      loadForAdd: loadAnswerParent,
       // Free-text questions collect a typed value, never an answer id, so
       // the request is refused with the same message the HTML form answers.
       refuseAdd: (question) =>

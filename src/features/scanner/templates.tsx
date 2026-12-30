@@ -3,6 +3,7 @@
  * Admin QR scanner page template
  */
 
+import type { GuideSectionId } from "#features/guide/anchors.ts";
 import { guideFooter } from "#features/guide/footer.tsx";
 import { t, tWithHoles } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
@@ -12,7 +13,7 @@ import { adminPath } from "#shared/admin-surface.ts";
 import { SCANNER_JS_PATH } from "#shared/asset-paths.ts";
 import { getCurrentCsrfToken } from "#shared/request-context.ts";
 import { SCANNER_WORD_TABLE } from "#shared/scanner-words.ts";
-import { AdminNav } from "#templates/admin/nav.tsx";
+import { AdminNav, navCtx } from "#templates/admin/nav.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminGetForm } from "#templates/components/admin-form.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
@@ -138,17 +139,20 @@ export const scannerShell = (
   session: AdminSession,
   opts: {
     active?: AdminDestinationId;
+    guide?: GuideSectionId;
     headExtra?: string | undefined;
     title: string;
   },
   body: Child,
-): string =>
-  String(
+): string => {
+  const surface = navCtx(session.adminLevel);
+  return String(
     <Layout
       beforeContent={
         <AdminNav
           active={navActiveOf(opts.active ?? "home")}
           session={session}
+          surface={surface}
         />
       }
       family="admin"
@@ -156,8 +160,10 @@ export const scannerShell = (
       title={opts.title}
     >
       {body}
+      {opts.guide && guideFooter(opts.guide, surface)}
     </Layout>,
   );
+};
 
 /** The routes one door's page talks to: the scan, its offline list, and
  * its name search. */
@@ -184,6 +190,7 @@ export const adminScannerPage = (
   scannerShell(
     session,
     {
+      guide: guideOf("listingScanner"),
       headExtra: `<meta name="csrf-token" content="${getCurrentCsrfToken()}" /><script src="${SCANNER_JS_PATH}" type="module"></script>`,
       title: t("admin.scanner.title", { name: subject.name }),
     },
@@ -282,7 +289,6 @@ export const adminScannerPage = (
           </SubmitButton>
         </AdminGetForm>
       </article>
-      {guideFooter(guideOf("listingScanner"), session.adminLevel)}
     </>,
   );
 

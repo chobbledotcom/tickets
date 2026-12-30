@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getAttendeeTextAnswers } from "#db/questions/attendee-answers/reads.ts";
+import { attendeeTextAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { handleRequest } from "#routes";
 import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
@@ -12,6 +12,7 @@ import {
   seedQuestion,
 } from "#test-utils/db-helpers/question-seeds.ts";
 import { signedMeta } from "#test-utils/factories.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { mockWebhookRequest } from "#test-utils/request.ts";
 import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
 import {
@@ -232,9 +233,8 @@ describeWithEnv(
       // The same attendee is linked to both listings, so both free-text
       // answers land on the one attendee.
       const attendeeId = await expectSharedAttendee(listing1.id, listing2.id);
-      const textAnswers = await getAttendeeTextAnswers(
-        attendeeId,
-        await getTestPrivateKey(),
+      const textAnswers = await readTestPart(
+        attendeeTextAnswersPart(attendeeId, await getTestPrivateKey()),
       );
       expect(textAnswers.get(q1.id)).toBe("Wheelchair access");
       expect(textAnswers.get(q2.id)).toBe("Vegan");

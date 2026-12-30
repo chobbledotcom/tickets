@@ -14,11 +14,14 @@ import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { provenancePointerStatement } from "#db/attendees/payment-provenance.ts";
 import { decryptPiiBlob } from "#db/attendees/pii.ts";
 import { sealedContactsOf } from "#db/attendees/reads.ts";
+import { executeBatchWithResults, queryAllPrimary } from "#db/client.ts";
 import {
-  executeBatchWithResults,
-  queryAllPrimary,
-  queryOnePrimary,
-} from "#db/client.ts";
+  knownPart,
+  primaryPageRows,
+  projectPart,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
 import { totalRowsAffected } from "#db/on-tx.ts";
 import {
   type IndexedPaymentReferenceSource,
@@ -27,7 +30,13 @@ import {
   storePaymentReference,
 } from "#db/payment-reference-store.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  typedSql,
+} from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { compact, mapSequential, requiredMapValue } from "#fp";
 import {
@@ -51,17 +60,23 @@ const LEGACY_ROW_PREDICATE = sql`
        AND payment_reference_index = ''
        AND attendee_id IS NOT NULL`;
 
-export const countLegacyPaymentReferences = async (): Promise<number> => {
-  const row = requireValue(
-    await queryOnePrimary<{ total: number }>(
+const primaryCountPart = (
+  statement: RowsStatement<{ total: number }>,
+  missingMessage: string,
+) =>
+  projectPart(primaryPageRows(statement), (rows) =>
+    Number(requireValue(rows[0], missingMessage).total),
+  );
+
+export const legacyPaymentReferenceCountPart = () =>
+  primaryCountPart(
+    typedSql<RowsStatement<{ total: number }>>(
       sql`SELECT COUNT(*) AS total
          FROM processed_payments
         WHERE ${LEGACY_ROW_PREDICATE}`,
     ),
     "Legacy payment reference count returned no row",
   );
-  return Number(row.total);
-};
 
 /** A still-legacy row: the indexed-source shape with its attendee linkage,
  * its index still blank. */
@@ -70,15 +85,20 @@ type LegacyPaymentReferenceRow = IndexedPaymentReferenceSource & {
   processed_at: string;
 };
 
+const LEGACY_PAGE_STATEMENT = typedSql<
+  RowsStatement<LegacyPaymentReferenceRow>
+>(
+  sql`SELECT attendee_id, payment_reference, payment_reference_index,
+             payment_session_id, processed_at
+        FROM processed_payments
+       WHERE ${LEGACY_ROW_PREDICATE}
+       ORDER BY processed_at, payment_session_id
+       LIMIT ${REBUILD_PAGE_SIZE}`,
+);
+
 const loadLegacyPaymentReferencePage = (): Promise<
   LegacyPaymentReferenceRow[]
-> =>
-  queryAllPrimary<LegacyPaymentReferenceRow>(sql`SELECT attendee_id, payment_reference, payment_reference_index,
-                 payment_session_id, processed_at
-              FROM processed_payments
-             WHERE ${LEGACY_ROW_PREDICATE}
-             ORDER BY processed_at, payment_session_id
-             LIMIT ${REBUILD_PAGE_SIZE}`);
+> => queryAllPrimary<LegacyPaymentReferenceRow>(LEGACY_PAGE_STATEMENT);
 
 /** The provider each row takes: the one it already names, or the one the
  * owner stated for that row. An untagged row with no stated provider fails the
@@ -152,22 +172,25 @@ const attendeePiiPaymentIds = (
 /** The rows the next run rewrites, read for the owner to state a
  * provider against. The page is the one the run takes, so a provider is never
  * chosen for a row the run will not touch. */
-export const legacyPaymentReferencePage = async (
-  privateKey: CryptoKey,
-): Promise<LegacyPaymentReferencePreview[]> => {
-  const rows = await loadLegacyPaymentReferencePage();
-  return Promise.all(
-    rows.map(async (row) => {
-      const payment = await loadRowPaymentReference(row, privateKey);
-      return {
-        alreadyTagged: payment.kind === "tagged",
-        paymentSessionId: row.payment_session_id,
-        processedAt: row.processed_at,
-        reference: payment.reference,
-      };
-    }),
+export const legacyPaymentReferencePagePart = (privateKey: CryptoKey) =>
+  projectPart(primaryPageRows(LEGACY_PAGE_STATEMENT), (rows) =>
+    Promise.all(
+      rows.map(async (row) => {
+        const payment = await loadRowPaymentReference(row, privateKey);
+        return {
+          alreadyTagged: payment.kind === "tagged",
+          paymentSessionId: row.payment_session_id,
+          processedAt: row.processed_at,
+          reference: payment.reference,
+        };
+      }),
+    ),
   );
-};
+
+export const legacyPaymentReferencePage = (
+  privateKey: CryptoKey,
+): Promise<LegacyPaymentReferencePreview[]> =>
+  readPart(legacyPaymentReferencePagePart(privateKey));
 
 /** Give one row the modern reference write: the encrypted tag beside its
  * index. The guard prevents a replayed or concurrent rebuild from overwriting
@@ -208,23 +231,18 @@ export type RebuiltLegacyReferences = {
  * after the batch instead of counted in the loop. Several rows can belong to
  * one attendee, and an attendee already pointed by earlier work was never
  * unqualified. */
-const countUnqualifiedAttendees = async (
-  attendeeIds: readonly number[],
-): Promise<number> => {
-  if (attendeeIds.length === 0) {
-    return 0;
-  }
-  const row = requireValue(
-    await queryOnePrimary<{ total: number }>(
-      sql`SELECT COUNT(*) AS total
-         FROM attendees
-        WHERE id IN (${sqlList(attendeeIds)})
-          AND (pii_payment_session_id IS NULL OR pii_payment_session_id = '')`,
-    ),
-    "Unqualified attendee count returned no row",
-  );
-  return Number(row.total);
-};
+const unqualifiedAttendeesCountPart = (attendeeIds: readonly number[]) =>
+  attendeeIds.length === 0
+    ? knownPart(0)
+    : primaryCountPart(
+        typedSql<RowsStatement<{ total: number }>>(
+          sql`SELECT COUNT(*) AS total
+             FROM attendees
+            WHERE id IN (${sqlList(attendeeIds)})
+              AND (pii_payment_session_id IS NULL OR pii_payment_session_id = '')`,
+        ),
+        "Unqualified attendee count returned no row",
+      );
 
 /** Rebuild one bounded page of legacy payment rows, oldest first. Returns the
  * rebuilt count, how many rows still wait, and how many of the page's
@@ -265,9 +283,11 @@ export const rebuildLegacyPaymentReferences = async (
       ? await executeBatchWithResults([...referenceWrites, ...provenanceWrites])
       : [];
   const rebuilt = totalRowsAffected(results.slice(0, referenceWrites.length));
-  const [remaining, unqualifiedAttendees] = await Promise.all([
-    countLegacyPaymentReferences(),
-    countUnqualifiedAttendees([...new Set(rows.map((row) => row.attendee_id))]),
-  ]);
+  const { remaining, unqualifiedAttendees } = await readPage({
+    remaining: legacyPaymentReferenceCountPart(),
+    unqualifiedAttendees: unqualifiedAttendeesCountPart([
+      ...new Set(rows.map((row) => row.attendee_id)),
+    ]),
+  });
   return { rebuilt, remaining, unqualifiedAttendees };
 };

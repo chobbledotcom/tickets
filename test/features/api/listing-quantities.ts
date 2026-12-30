@@ -1,8 +1,8 @@
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { ListingWithCount } from "#types";
-import { createTestListing } from "./listings.ts";
 
 type StoredQuantities = { maxQuantity?: number; minQuantity?: number };
 

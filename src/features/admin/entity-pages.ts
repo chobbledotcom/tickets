@@ -13,7 +13,10 @@ import { type AuthSession, recordPageGuardFor } from "#features/auth.ts";
 import { applyFlash } from "#features/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
 import { getBaseUrl } from "#features/url.ts";
-import type { AdminRouteIntent } from "#shared/admin-surface/definitions.ts";
+import type {
+  AdminRouteIntent,
+  AdminSurfaceContext,
+} from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import {
   adminDestination,
@@ -77,6 +80,8 @@ export interface PageCtx {
   /** The canonical URL of the active tab — what sub-actions return to. */
   returnUrl: string;
   session: AuthSession;
+  /** Per-render surface context shared across the page's tabs and panels. */
+  surface: AdminSurfaceContext;
   /** Mint a sibling tab's URL (for example, an Overview preview linking to the full
    * Activity tab). The only sanctioned way to build a tab URL. */
   tabHref: (slug: string) => string;

@@ -37,9 +37,8 @@ import { adminGroupDeletePage } from "./delete-page.tsx";
 import { GROUP_FIELDS, type GroupInput } from "./fields.ts";
 import { groupForms } from "./form-fields.ts";
 import {
+  groupRemoveListingsRoutes,
   handleAddListingsToGroup,
-  handleRemoveListingsGet,
-  handleRemoveListingsPost,
   handleSetGroupListings,
 } from "./listing-forms.ts";
 import { groupPage } from "./page.ts";
@@ -125,7 +124,7 @@ export const withGroup = withEntityLoader((id: number) => getGroupById(id));
 export const adminHandlers = defineAdminRoutes({
   ...recordRoutes(groupRecord, pages, groupPage),
   ...bindNoteRoutes("/admin/groups", "id", groupNoteFeature.routes),
-  "GET /admin/groups/:id/remove-listings": handleRemoveListingsGet,
+  ...groupRemoveListingsRoutes,
   "POST /admin/groups/:id/add-listings": handleAddListingsToGroup,
   "POST /admin/groups/:id/set-listings": handleSetGroupListings,
   ...imagePanelRoutes({
@@ -133,5 +132,4 @@ export const adminHandlers = defineAdminRoutes({
     load: (id) => getGroupById(id),
     nameOf: (group) => group.name,
   }),
-  "POST /admin/groups/:id/remove-listings": handleRemoveListingsPost,
 });

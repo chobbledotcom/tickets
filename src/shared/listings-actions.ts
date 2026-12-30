@@ -10,7 +10,11 @@ import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
-import { combinePageParts, type PagePart } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  readPage,
+} from "#db/fill-together.ts";
 import { checkGroupListingSettings } from "#db/groups/homogeneity.ts";
 import { getGroupsById, getListingsByGroupIds } from "#db/groups.ts";
 import {
@@ -126,13 +130,13 @@ const packageMembershipError = async (
   if (!group.isPackage) return null;
   // A create has no edges yet, and pay-what-you-want is decided by the listing
   // alone — either way the rules run without an edge read.
-  const [childIds, parentIds] =
+  const { childIds, parentIds } =
     existingId === undefined || canPayMore
-      ? [[], []]
-      : await Promise.all([
-          listingChildren.getIds(existingId),
-          listingParents.getIds(existingId),
-        ]);
+      ? { childIds: [], parentIds: [] }
+      : await readPage({
+          childIds: listingChildren.idsPart(existingId),
+          parentIds: listingParents.idsPart(existingId),
+        });
   return packageMemberError(
     { canPayMore: canPayMore, name },
     { childIds, parentIds },

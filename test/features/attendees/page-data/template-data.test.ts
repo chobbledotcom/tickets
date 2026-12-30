@@ -4,10 +4,12 @@ import { records } from "#db/record-table.ts";
 import {
   buildCreateForm,
   buildTemplateData,
-  loadPackagePaths,
 } from "#features/attendees/page-data.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
+import {
+  createTestGroup,
+  loadPackagePaths,
+} from "#test-utils/db-helpers/groups.ts";
 import {
   createTestListing,
   deactivateTestListing,

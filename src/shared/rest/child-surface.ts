@@ -72,8 +72,9 @@ const childDoor = (
 export const recordChild = <
   ChildKey extends string,
   ChildSpec extends SchemaChild,
-  Parent extends { id: number },
+  Parent extends AddParent,
   Child,
+  AddParent extends { id: number } = Parent,
 >(
   record: RecordWithChildren<Parent, ChildKey, ChildSpec>,
   childKey: ChildKey,
@@ -82,7 +83,7 @@ export const recordChild = <
     confirmLabel: string;
     confirmText: (child: Child) => string;
     create: (
-      parent: Parent,
+      parent: AddParent,
       body: v.InferOutput<ChildSpec["createBodySchema"]>,
       session: AuthSession,
       respond: ParentRowResponder,
@@ -91,6 +92,7 @@ export const recordChild = <
       parent: Parent,
       childId: number,
     ) => Child | null | undefined | Promise<Child | null | undefined>;
+    loadForAdd?: LoadAfterWriteCommand<AddParent>;
     remove: (parent: Parent, child: Child) => Promise<unknown>;
     update: (
       parent: Parent,
@@ -104,15 +106,17 @@ export const recordChild = <
   const { parentParam, policy } = childDoor(record);
   const childSpec = record.api.children[childKey];
   const childParam = childSpec.idParam;
+  const { loadForAdd = record.loadAfterWrite } = config;
 
-  const withParent = (
+  const withParent = <Row>(
     request: Request,
     params: RouteParams,
-    run: EntityHandler<Parent>,
+    load: LoadAfterWriteCommand<Row>,
+    run: EntityHandler<Row>,
   ) =>
     withApiEntity(
       request,
-      record.loadAfterWrite,
+      load,
       params[parentParam] as number,
       record.api.label,
       run,
@@ -127,19 +131,24 @@ export const recordChild = <
       ) => Promise<Response>,
     ): RouteHandlerFn =>
     (request, params) =>
-      withParent(request, params, async (parent, session, body) => {
-        const child = await config.loadChild(
-          parent,
-          params[childParam] as number,
-        );
-        return child
-          ? run(parent, child, session, body)
-          : childNotFound(config.childLabel);
-      });
+      withParent(
+        request,
+        params,
+        record.loadAfterWrite,
+        async (parent, session, body) => {
+          const child = await config.loadChild(
+            parent,
+            params[childParam] as number,
+          );
+          return child
+            ? run(parent, child, session, body)
+            : childNotFound(config.childLabel);
+        },
+      );
 
   return (respond) => ({
     create: (request, params) =>
-      withParent(request, params, (parent, session, rawBody) =>
+      withParent(request, params, loadForAdd, (parent, session, rawBody) =>
         answerParsed(
           parseApiBody(childSpec.createBodySchema, rawBody),
           (body) => config.create(parent, body, session, respond),
@@ -216,20 +225,22 @@ type TextOptionChild = AdminApiChild & {
 export const recordTextChild = <
   ChildKey extends string,
   Child extends { id: number; text: string },
-  Parent extends { id: number } & Record<ChildKey, readonly Child[]>,
+  ParentFacts extends { id: number },
+  Parent extends ParentFacts & Record<ChildKey, readonly Child[]>,
 >(
   record: RecordWithChildren<Parent, ChildKey, TextOptionChild>,
   childKey: ChildKey,
   config: {
     childLabel: string;
-    refuseAdd?: (parent: Parent) => Response | null;
+    loadForAdd: LoadAfterWriteCommand<ParentFacts>;
+    refuseAdd?: (parent: ParentFacts) => Response | null;
     textLabelKey: string;
-    writes: TextChildMutations<Parent, Child>;
+    writes: TextChildMutations<ParentFacts, Child>;
   },
 ): ((respond: ParentRowResponder) => CrudChildHandlers) => {
   const { add, remove, rename } = config.writes;
   const saveText = async (
-    parent: Parent,
+    parent: ParentFacts,
     child: Child | null,
     text: string,
     session: AuthSession,
@@ -259,6 +270,7 @@ export const recordTextChild = <
       saveText(parent, null, text, session, respond),
     loadChild: (parent, childId) =>
       parent[childKey].find((row) => row.id === childId),
+    loadForAdd: config.loadForAdd,
     remove,
     update: (parent, child, { text }, session, respond) =>
       saveText(parent, child, text, session, respond),

@@ -138,7 +138,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
           logAndNotifyRegistration(entries, { source: "public" }),
         ),
       ),
-    ).toBe(3);
+    ).toBe(2);
   });
 
   it("shares one package fact load between webhook and email", async () => {
@@ -146,14 +146,14 @@ describeWithEnv("registration notification budget", { db: true }, () => {
     await configureTestEmail();
 
     // The one load serves both senders: the count stays at the email-off
-    // flow's calls plus the email send's own two, not two fact loads.
+    // flow's calls plus the email send's own batched read, not two fact loads.
     expect(
       await countDatabaseCalls(REGISTRATION_CALL_LIMIT, () =>
         withRequestContext(() =>
           logAndNotifyRegistration(entries, { source: "public" }),
         ),
       ),
-    ).toBe(5);
+    ).toBe(3);
   });
 
   it("reads package facts before an oversized webhook list refuses the send", async () => {
@@ -178,7 +178,7 @@ describeWithEnv("registration notification budget", { db: true }, () => {
           logAndNotifyRegistration(groups.flat(), { source: "public" }),
         ),
       ),
-    ).toBe(4);
+    ).toBe(3);
   });
 
   it("uses supplied package facts without reading the database", async () => {

@@ -24,7 +24,6 @@ import {
 import {
   createEntityHandler,
   type IdRouteHandler,
-  orNotFound,
   throughParent,
 } from "#features/entity.ts";
 import {
@@ -75,7 +74,7 @@ export type OrderedTextChildWrites<
 export const orderedTextChildWrites = <
   Name extends TableWithId,
   Parent extends IdRow,
-  Child extends TextChildRow,
+  Child extends TextChildRow = TextChildRow,
 >(config: {
   deleteRow: (id: number) => Promise<boolean>;
   noun: string;
@@ -173,7 +172,8 @@ export type OrderedChildRoutes<RowPath extends ChildRowPath> = {
  *  routes. */
 export const orderedTextChildRoutes = <
   RowPath extends ChildRowPath,
-  Parent extends IdRow,
+  ParentFacts extends IdRow,
+  Parent extends ParentFacts,
   Child extends TextChildRow,
 >(config: {
   childrenOf: (parent: Parent) => readonly Child[];
@@ -184,7 +184,8 @@ export const orderedTextChildRoutes = <
   onEdit?: ChildEditSave<Parent, Child>;
   order: OrderedCollection<"id", string>;
   parent: { readonly loadAfterWrite: LoadAfterWriteCommand<Parent> };
-  refuseAdd?: (parent: Parent) => string | null;
+  refuseAdd?: (parent: ParentFacts) => string | null;
+  loadForAdd: (id: number) => Promise<ParentFacts | null>;
   renderDelete: (
     context: { parent: Parent; row: Child },
     session: AdminSession,
@@ -197,7 +198,7 @@ export const orderedTextChildRoutes = <
     error: string | undefined,
   ) => string | Promise<string>;
   writes: Pick<
-    OrderedTextChildWrites<Parent, Child>,
+    OrderedTextChildWrites<ParentFacts, Child>,
     "add" | "remove" | "rename"
   >;
 }) => {
@@ -239,23 +240,23 @@ export const orderedTextChildRoutes = <
   const entity = createEntityHandler<Params, Context>(loadContext);
 
   const { add, remove, rename } = config.writes;
-  const { messagePrefix } = config;
-  const handleAdd = createAuthedFormRoute<{ text: string }, { id: number }>({
+  const { loadForAdd, messagePrefix } = config;
+  const handleAdd = createAuthedFormRoute<
+    { text: string },
+    { id: number },
+    ParentFacts
+  >({
     auth: formPolicyAt(collectionPath),
     form: config.form,
+    loadContext: ({ id }) => loadForAdd(id),
     onInvalid: ({ error, params }) =>
       errorRedirect(parentPath(params.id), error),
-    onValid: ({ params, values: { text } }) =>
-      orNotFound(loadAfterWrite(params.id), async (parent) => {
-        const refusal = config.refuseAdd?.(parent);
-        if (refusal) return errorRedirect(parentPath(parent.id), refusal);
-        await add(parent, text);
-        return redirect(
-          parentPath(parent.id),
-          t(`${messagePrefix}_added`),
-          true,
-        );
-      }),
+    onValid: async ({ context: parent, values: { text } }) => {
+      const refusal = config.refuseAdd?.(parent);
+      if (refusal) return errorRedirect(parentPath(parent.id), refusal);
+      await add(parent, text);
+      return redirect(parentPath(parent.id), t(`${messagePrefix}_added`), true);
+    },
   });
 
   const handleDeleteGet = entity(pageGuardAt(deletePattern))(

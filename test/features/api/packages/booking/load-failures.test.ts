@@ -34,10 +34,13 @@ describePackageBooking(() => {
     let packageFactFailureRan = false;
     const restoreDb = wrapDbClient({
       batch: () => {},
-      execute: (statement) => {
+      execute: () => null,
+      takeBatch: (statements) => {
         if (
-          !statement.sql.includes(
-            "groupRow.hide_package_listings AS hidePackageListings",
+          !statements.some((statement) =>
+            statement.sql.includes(
+              "groupRow.hide_package_listings AS hidePackageListings",
+            ),
           )
         ) {
           return null;
