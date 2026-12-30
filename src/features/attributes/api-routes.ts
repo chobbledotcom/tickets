@@ -4,6 +4,7 @@
  * attribute record.
  */
 
+import { loadAttributeOptionParent } from "#features/admin/child-parent-loaders.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
@@ -31,6 +32,7 @@ export const apiHandlers = recordApi(attributeRecord, {
   childHandlers: {
     options: recordTextChild(attributeRecord, "options", {
       childLabel: "Attribute option",
+      loadForAdd: loadAttributeOptionParent,
       textLabelKey: "attributes.option_label",
       writes: attributeOptionWrites,
     }),

@@ -34,7 +34,7 @@ import {
   type ValuesStatement,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Node, Query, Where } from "#db/select/shape.ts";
+import type { ColumnOf, Node, Picked, Query, Where } from "#db/select/shape.ts";
 import {
   type DecodedRowOf,
   type RequiredFieldsOf,
@@ -133,6 +133,15 @@ const findRow = findRowWith(readOneRow);
 /** The row with this id, read on the primary. A write that reads its own
  *  row back uses this, because a replica can lag behind the write. */
 const findRowPrimary = findRowWith(queryOnePrimary);
+
+/** Read just the fields a write needs. A deleted parent gives null. */
+export const primaryFieldsByIdOrNull =
+  <Name extends TableWithId, Column extends ColumnOf<Node<Name>>>(
+    table: TableHandle<Name>,
+    ...columns: readonly Column[]
+  ): ((id: number) => Promise<Picked<Node<Name>, Column> | null>) =>
+  (id) =>
+    queryOnePrimary(rowsById(table, id).pick(...columns));
 
 /** Only the choices that the query permits, in id order. */
 export const orderedNameRows = <
