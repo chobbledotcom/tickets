@@ -17,17 +17,25 @@ import {
   AccountStatementSection,
   adminAccountStatementPage,
 } from "#features/ledger/statement.tsx";
+import { withAdminSurface } from "#shared/admin-surface/context.ts";
 import { formatCurrency } from "#shared/currency/index.ts";
 import { account } from "#shared/ledger/account.ts";
 import { statementFor } from "#shared/ledger/project.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,
+  testAdminSurface,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { featureSetting, useSetting } from "#test-utils/settings.ts";
 import { attendeeLinkRefs, names, transfer } from "./helpers.ts";
+
+const OWNER_SURFACE = testAdminSurface("owner");
+const renderSection = (
+  props: Parameters<typeof AccountStatementSection>[0],
+): string =>
+  withAdminSurface(OWNER_SURFACE, () => String(AccountStatementSection(props)));
 
 describe("statementBalanceKey", () => {
   beforeAll(setupAdminPageTest);
@@ -63,7 +71,6 @@ describe("AccountStatementSection", () => {
   beforeAll(setupAdminPageTest);
 
   const acct = account("attendee", 1);
-  const surface = { adminLevel: "owner", mode: "normal" } as const;
 
   /** Two legs against attendee 1: a 5000 sale (debit) then a 5000 payment
    * (credit), so the running balance rises to 5000 then settles at 0. */
@@ -87,13 +94,10 @@ describe("AccountStatementSection", () => {
 
   it("reverses the attendee figures so a charge reads positive and a payment brings it down", () => {
     const refs = names({ listings: new Map([[1, "Concert"]]) });
-    const html = String(
-      AccountStatementSection({
-        ledger: { account: acct, lines: lines(), names: refs },
-        returnUrl: "/admin/ledger/attendee/1",
-        surface,
-      }),
-    );
+    const html = renderSection({
+      ledger: { account: acct, lines: lines(), names: refs },
+      returnUrl: "/admin/ledger/attendee/1",
+    });
     expectIncludesAll(html, [
       "<th>Other side</th>",
       // Leg 1: counterparty is the revenue listing (this account is the source).
@@ -116,24 +120,21 @@ describe("AccountStatementSection", () => {
     // Reversal is attendee-only: a revenue account's statement still shows the
     // ledger's own signs, so the convention isn't flipped for every account.
     const revenue = account("revenue", 1);
-    const html = String(
-      AccountStatementSection({
-        ledger: {
-          account: revenue,
-          lines: statementFor(revenue)([
-            transfer({
-              amount: 5000,
-              destination: account("revenue", 1),
-              kind: "sale",
-              source: account("attendee", 1),
-            }),
-          ]),
-          names: names(),
-        },
-        returnUrl: "/admin/ledger/revenue/1",
-        surface,
-      }),
-    );
+    const html = renderSection({
+      ledger: {
+        account: revenue,
+        lines: statementFor(revenue)([
+          transfer({
+            amount: 5000,
+            destination: account("revenue", 1),
+            kind: "sale",
+            source: account("attendee", 1),
+          }),
+        ]),
+        names: names(),
+      },
+      returnUrl: "/admin/ledger/revenue/1",
+    });
     // Revenue received the sale: a +5000 credit and a +5000 running balance,
     // unflipped.
     assertStringIncludes(html, `+${formatCurrency(5000)}`);
@@ -142,32 +143,29 @@ describe("AccountStatementSection", () => {
 
   it("shows servicing costs as positive outgoings and reductions as negative", () => {
     const cost = account("cost", 1);
-    const html = String(
-      AccountStatementSection({
-        ledger: {
-          account: cost,
-          lines: statementFor(cost)([
-            transfer({
-              amount: 5000,
-              destination: account("external", "world"),
-              id: 1,
-              kind: "service_cost",
-              source: cost,
-            }),
-            transfer({
-              amount: 2000,
-              destination: cost,
-              id: 2,
-              kind: "service_cost",
-              source: account("external", "world"),
-            }),
-          ]),
-          names: names({ listings: new Map([[1, "Concert"]]) }),
-        },
-        returnUrl: "/admin/ledger/cost/1",
-        surface,
-      }),
-    );
+    const html = renderSection({
+      ledger: {
+        account: cost,
+        lines: statementFor(cost)([
+          transfer({
+            amount: 5000,
+            destination: account("external", "world"),
+            id: 1,
+            kind: "service_cost",
+            source: cost,
+          }),
+          transfer({
+            amount: 2000,
+            destination: cost,
+            id: 2,
+            kind: "service_cost",
+            source: account("external", "world"),
+          }),
+        ]),
+        names: names({ listings: new Map([[1, "Concert"]]) }),
+      },
+      returnUrl: "/admin/ledger/cost/1",
+    });
     const rows = html.split("<tr>");
     assertStringIncludes(rows[2] ?? "", "Service event cost added for");
     assertStringIncludes(rows[2] ?? "", "+£50");
@@ -178,58 +176,49 @@ describe("AccountStatementSection", () => {
   });
 
   it("shows the operator's own description on an owner-entered charge", () => {
-    const html = String(
-      AccountStatementSection({
-        ledger: {
-          account: acct,
-          lines: statementFor(acct)([
-            transfer({
-              destination: account("writeoff", "default"),
-              id: 5,
-              kind: "manual_attendee_charge",
-              memo: "Delivery",
-              source: account("attendee", 1),
-            }),
-          ]),
-          names: names({ attendees: attendeeLinkRefs([[1, "Ada"]]) }),
-        },
-        returnUrl: "/admin/ledger/attendee/1",
-        surface,
-      }),
-    );
+    const html = renderSection({
+      ledger: {
+        account: acct,
+        lines: statementFor(acct)([
+          transfer({
+            destination: account("writeoff", "default"),
+            id: 5,
+            kind: "manual_attendee_charge",
+            memo: "Delivery",
+            source: account("attendee", 1),
+          }),
+        ]),
+        names: names({ attendees: attendeeLinkRefs([[1, "Ada"]]) }),
+      },
+      returnUrl: "/admin/ledger/attendee/1",
+    });
     expectIncludesAll(html, ["Extra amount now owed by", "Delivery", "Ada"]);
   });
 
   it("renders the empty state row spanning all five columns", () => {
-    const html = String(
-      AccountStatementSection({
-        ledger: { account: acct, lines: [], names: names() },
-        returnUrl: "/admin/ledger/attendee/1",
-        surface,
-      }),
-    );
+    const html = renderSection({
+      ledger: { account: acct, lines: [], names: names() },
+      returnUrl: "/admin/ledger/attendee/1",
+    });
     expectIncludesAll(html, ['colspan="5"', "No money changes yet."]);
   });
 
   const renderStatement = (returnUrl: string): string =>
-    String(
-      AccountStatementSection({
-        ledger: {
-          account: acct,
-          lines: statementFor(acct)([
-            transfer({
-              destination: account("attendee", 1),
-              id: 1,
-              kind: MANUAL_ATTENDEE_PAYMENT,
-              source: account("external", "world"),
-            }),
-          ]),
-          names: names(),
-        },
-        returnUrl,
-        surface,
-      }),
-    );
+    renderSection({
+      ledger: {
+        account: acct,
+        lines: statementFor(acct)([
+          transfer({
+            destination: account("attendee", 1),
+            id: 1,
+            kind: MANUAL_ATTENDEE_PAYMENT,
+            source: account("external", "world"),
+          }),
+        ]),
+        names: names(),
+      },
+      returnUrl,
+    });
 
   it("links manual statement deltas to the edit page when a return URL is supplied", () => {
     const html = renderStatement("/admin/attendees/1");
@@ -240,13 +229,10 @@ describe("AccountStatementSection", () => {
   });
 
   it("does not link checkout-event statement deltas to the maintenance route", () => {
-    const html = String(
-      AccountStatementSection({
-        ledger: { account: acct, lines: lines(), names: names() },
-        returnUrl: "/admin/attendees/1",
-        surface,
-      }),
-    );
+    const html = renderSection({
+      ledger: { account: acct, lines: lines(), names: names() },
+      returnUrl: "/admin/attendees/1",
+    });
     assert(!html.includes("/admin/ledger/entries/1/edit"));
     assert(!html.includes("/admin/ledger/entries/2/edit"));
     assertStringIncludes(html, `+${formatCurrency(5000)}`);
@@ -319,18 +305,15 @@ describe("adminAccountStatementPage", () => {
   });
 
   it("keeps the full-ledger action for accounts that cannot add entries", () => {
-    const html = String(
-      AccountStatementSection({
-        fullLedgerHref: "/admin/ledger/writeoff/default",
-        ledger: {
-          account: account("writeoff", "default"),
-          lines: [],
-          names: names(),
-        },
-        returnUrl: "/admin/listing/7",
-        surface: { adminLevel: "owner", mode: "normal" },
-      }),
-    );
+    const html = renderSection({
+      fullLedgerHref: "/admin/ledger/writeoff/default",
+      ledger: {
+        account: account("writeoff", "default"),
+        lines: [],
+        names: names(),
+      },
+      returnUrl: "/admin/listing/7",
+    });
     assertStringIncludes(
       html,
       'href="/admin/ledger/writeoff/default"><span>View all money changes</span></a>',

@@ -52,7 +52,6 @@ export const listingEditPanel = (
           ? opts.selectedGroupIds
           : ctxData.selectedGroupIds,
       session: ctx.session,
-      surface: ctx.surface,
     }),
   );
 

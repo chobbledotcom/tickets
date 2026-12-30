@@ -5,13 +5,13 @@ import type { AuthSession } from "#features/auth/index.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import {
-  adminDestinationAllowed,
-  adminPath,
-} from "#shared/admin-surface/index.ts";
+  currentSurfaceAllows,
+  ensureAdminSurface,
+} from "#shared/admin-surface/context.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { datetimeDayLabel } from "#shared/dates/labels.ts";
 import type { FlashFields } from "#shared/flash/fields.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { siteMode } from "#shared/read-only-mode.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
@@ -94,32 +94,30 @@ export const adminInvoicesPage = ({
   invoices: InvoiceSummary[];
   session: AuthSession;
 }): string =>
-  renderAdminPageSpec({
-    actions: adminDestinationAllowed(
-      "invoiceNew",
-      session.adminLevel,
-      siteMode(),
-    ) && (
-      <ActionButton href={adminPath("invoiceNew", {})}>
-        {t("invoices.action.create")}
-      </ActionButton>
-    ),
-    flash,
-    list: {
-      columns: invoiceListTable.columns,
-      empty: t("invoices.empty"),
-      items: invoices.map((invoice) => ({
-        // A legacy invoice can outlive its customer.
-        attendeeName: attendeeNames.get(invoice.attendeeId) ?? "",
-        created: invoice.created,
-        id: invoice.id,
-        status: invoice.status,
-      })),
-    },
-    route: "invoices",
-    session,
-    title: t("invoices.title"),
-  });
+  ensureAdminSurface(session.adminLevel, () =>
+    renderAdminPageSpec({
+      actions: currentSurfaceAllows("invoiceNew") && (
+        <ActionButton href={adminPath("invoiceNew", {})}>
+          {t("invoices.action.create")}
+        </ActionButton>
+      ),
+      flash,
+      list: {
+        columns: invoiceListTable.columns,
+        empty: t("invoices.empty"),
+        items: invoices.map((invoice) => ({
+          // A legacy invoice can outlive its customer.
+          attendeeName: attendeeNames.get(invoice.attendeeId) ?? "",
+          created: invoice.created,
+          id: invoice.id,
+          status: invoice.status,
+        })),
+      },
+      route: "invoices",
+      session,
+      title: t("invoices.title"),
+    }),
+  );
 
 /** The create form, with the next free invoice number prefilled. */
 export const adminInvoiceNewPage = ({

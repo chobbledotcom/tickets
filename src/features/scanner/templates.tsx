@@ -7,13 +7,14 @@ import type { GuideSectionId } from "#features/guide/anchors.ts";
 import { guideFooter } from "#features/guide/footer.tsx";
 import { t, tWithHoles } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
 import { guideOf, navActiveOf } from "#shared/admin-surface/faces.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
 import { SCANNER_JS_PATH } from "#shared/asset-paths.ts";
 import { getCurrentCsrfToken } from "#shared/request/context.ts";
 import { SCANNER_WORD_TABLE } from "#shared/scanner-words.ts";
-import { AdminNav, navCtx } from "#templates/admin/nav.tsx";
+import { AdminNav } from "#templates/admin/nav.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminGetForm } from "#templates/components/admin-form.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
@@ -144,26 +145,25 @@ export const scannerShell = (
     title: string;
   },
   body: Child,
-): string => {
-  const surface = navCtx(session.adminLevel);
-  return String(
-    <Layout
-      beforeContent={
-        <AdminNav
-          active={navActiveOf(opts.active ?? "home")}
-          session={session}
-          surface={surface}
-        />
-      }
-      family="admin"
-      headExtra={opts.headExtra}
-      title={opts.title}
-    >
-      {body}
-      {opts.guide && guideFooter(opts.guide, surface)}
-    </Layout>,
+): string =>
+  ensureAdminSurface(session.adminLevel, () =>
+    String(
+      <Layout
+        beforeContent={
+          <AdminNav
+            active={navActiveOf(opts.active ?? "home")}
+            session={session}
+          />
+        }
+        family="admin"
+        headExtra={opts.headExtra}
+        title={opts.title}
+      >
+        {body}
+        {opts.guide && guideFooter(opts.guide)}
+      </Layout>,
+    ),
   );
-};
 
 /** The routes one door's page talks to: the scan, its offline list, and
  * its name search. */

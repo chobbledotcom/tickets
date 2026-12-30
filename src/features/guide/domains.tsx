@@ -8,12 +8,12 @@ import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminEntryAllowed } from "#shared/admin-pages.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
-import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import {
-  adminDestination,
-  adminDestinationAllowed,
-} from "#shared/admin-surface/index.ts";
+  currentAdminSurfaceOrNull,
+  currentSurfaceAllows,
+} from "#shared/admin-surface/context.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { adminDestination } from "#shared/admin-surface/index.ts";
 import {
   SETTINGS_NAV_ENTRIES,
   type SettingsNavEntry,
@@ -24,17 +24,10 @@ import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
 import { sectionHeading } from "./anchors.ts";
 import { custom, faqWith, type GuideSection } from "./components.tsx";
 
-const destinationLink = (
-  id: AdminDestinationId,
-  label: string,
-  ctx?: AdminSurfaceContext,
-): string => {
-  const allowed =
-    ctx === undefined || adminDestinationAllowed(id, ctx.adminLevel, ctx.mode);
-  return allowed
+const destinationLink = (id: AdminDestinationId, label: string): string =>
+  currentAdminSurfaceOrNull() === null || currentSurfaceAllows(id)
     ? `<a href="${adminDestination(id).pattern}">${escapeHtml(label)}</a>`
     : escapeHtml(label);
-};
 
 const availabilityNote = (entry: SettingsNavEntry, label: string): string => {
   if (entry.availableWhen === undefined) return "";
@@ -43,12 +36,9 @@ const availabilityNote = (entry: SettingsNavEntry, label: string): string => {
     : t("guide.available_settings.when_feature", { feature: label });
 };
 
-const AvailableSettingsAnswer = ({
-  ctx,
-}: {
-  ctx: AdminSurfaceContext | undefined;
-}): JSX.Element => {
-  const settingsLink = destinationLink("settings", t("nav.settings"), ctx);
+const AvailableSettingsAnswer = (): JSX.Element => {
+  const ctx = currentAdminSurfaceOrNull();
+  const settingsLink = destinationLink("settings", t("nav.settings"));
   return (
     <>
       <Raw
@@ -60,7 +50,7 @@ const AvailableSettingsAnswer = ({
         {SETTINGS_NAV_ENTRIES.map((entry) => {
           const label = t(entry.labelKey);
           const summary = t(entry.summaryKey).replace(/\.$/, "");
-          const allowed = ctx === undefined || adminEntryAllowed(entry, ctx);
+          const allowed = ctx === null || adminEntryAllowed(entry, ctx);
           return (
             <li>
               {allowed ? (
@@ -76,8 +66,8 @@ const AvailableSettingsAnswer = ({
       </ul>
       <Raw
         html={t("guide.available_settings.outro", {
-          debug: destinationLink("debug", t("nav.sub.debug"), ctx),
-          schemaAtlas: destinationLink("schemaAtlas", t("nav.sub.schema"), ctx),
+          debug: destinationLink("debug", t("nav.sub.debug")),
+          schemaAtlas: destinationLink("schemaAtlas", t("nav.sub.schema")),
           settings: settingsLink,
         })}
       />
@@ -86,10 +76,9 @@ const AvailableSettingsAnswer = ({
 };
 
 /* jscpd:ignore-start -- static admin guide section data, not code */
-export const domainsSections = (
-  surface?: AdminSurfaceContext,
-): GuideSection[] =>
-  compact<GuideSection>([
+export const domainsSections = (): GuideSection[] => {
+  const surface = currentAdminSurfaceOrNull();
+  return compact<GuideSection>([
     {
       entries: [
         "what_is_host_subdomain",
@@ -112,7 +101,7 @@ export const domainsSections = (
     /* jscpd:ignore-end */
     {
       entries: [
-        custom("available_settings", <AvailableSettingsAnswer ctx={surface} />),
+        custom("available_settings", <AvailableSettingsAnswer />),
         faqWith("promote_chobble_tickets", CHOBBLE_TICKETS_COPY),
         faqWith("how_does_the_header_image_work", {
           maxSize: formatBytes(MAX_IMAGE_SIZE),
@@ -139,3 +128,4 @@ export const domainsSections = (
         }
       : null,
   ]);
+};

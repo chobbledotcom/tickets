@@ -18,7 +18,6 @@ import {
 } from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
 import { getFlash, getFlashFormId } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -115,11 +114,9 @@ export type LogisticsAgentCreateError = {
 export const LogisticsAgentsPanel = ({
   agents,
   createError,
-  surface,
 }: {
   agents: LogisticsAgent[];
   createError?: LogisticsAgentCreateError | undefined;
-  surface: Pick<AdminSurfaceContext, "mode">;
 }): JSX.Element => {
   const pageFlash =
     getFlashFormId() === undefined ? flashNotice(getFlash()) : null;
@@ -133,7 +130,6 @@ export const LogisticsAgentsPanel = ({
         action="logistics"
         id="logistics-agent-create"
         resource="logistics"
-        surface={surface}
       >
         <Raw
           html={getLogisticsAgentForm().render(
@@ -177,14 +173,10 @@ export const adminLogisticsAgentsPage = (
   createError?: LogisticsAgentCreateError,
 ): string =>
   renderAdminPageSpec({
-    body: (surface) =>
+    body: () =>
       logisticsTabBody(
         "agents",
-        <LogisticsAgentsPanel
-          agents={agents}
-          createError={createError}
-          surface={surface}
-        />,
+        <LogisticsAgentsPanel agents={agents} createError={createError} />,
       ),
     guide: true,
     route: "logistics",

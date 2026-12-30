@@ -19,12 +19,10 @@ import {
   actionSection,
   defineEntityPage,
   type EntityPage,
-  type PageCtx,
   panelPart,
 } from "#features/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
-import { adminDestinationAllowed } from "#shared/admin-surface/index.ts";
-import { siteMode } from "#shared/read-only-mode.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { CONTENT_ADMIN_LEVELS, type Group, isContentRole } from "#types";
@@ -90,8 +88,8 @@ const GROUP_ACTIONS: readonly ActionDef<GroupSaleState | null>[] = [
 
 /** Editors and staff in read-only mode only need the export. */
 const groupActionsPanel = panelPart<Group, GroupSaleState | null>(
-  (id, { session }: PageCtx) =>
-    adminDestinationAllowed("groupDeactivate", session.adminLevel, siteMode())
+  (id) =>
+    currentSurfaceAllows("groupDeactivate")
       ? groupSaleStatePart(id)
       : knownPart(null),
   (state, group, ctx) => [

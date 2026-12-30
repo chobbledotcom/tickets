@@ -1,19 +1,38 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { withAdminSurface } from "#shared/admin-surface/context.ts";
 import { SurfaceLink } from "#templates/components/surface-link.tsx";
+import { testAdminSurface } from "#test-utils/admin-page-test.ts";
+
+const OWNER_SURFACE = testAdminSurface("owner");
+const EDITOR_SURFACE = testAdminSurface("editor");
+const OWNER_READ_ONLY = testAdminSurface("owner", { mode: "read-only" });
+
+const renderLink = (
+  surface: ReturnType<typeof testAdminSurface>,
+  build: () => JSX.Element,
+): string => withAdminSurface(surface, () => String(build()));
 
 describe("SurfaceLink", () => {
+  it("fails closed outside an active admin surface scope", () => {
+    expect(() =>
+      SurfaceLink({
+        children: "Check Square settings",
+        route: "settingsPayment",
+      }),
+    ).toThrow("Admin surface context is not active");
+  });
+
   it("renders a link with optional class and fragment when allowed", () => {
-    const html = String(
+    const html = renderLink(OWNER_SURFACE, () => (
       <SurfaceLink
         class="small"
         fragment="settings-square-webhook"
         route="settingsPayment"
-        surface={{ adminLevel: "owner", mode: "normal" }}
       >
         Check Square settings
-      </SurfaceLink>,
-    );
+      </SurfaceLink>
+    ));
     expect(html).toBe(
       '<a class="small" href="/admin/settings/payment#settings-square-webhook">Check Square settings</a>',
     );
@@ -21,55 +40,41 @@ describe("SurfaceLink", () => {
 
   it("fills route parameters and falls back to plain text or nothing when disallowed", () => {
     expect(
-      String(
-        <SurfaceLink
-          params={{ hmac: "abc" }}
-          route="contactHistory"
-          surface={{ adminLevel: "owner", mode: "normal" }}
-        >
+      renderLink(OWNER_SURFACE, () => (
+        <SurfaceLink params={{ hmac: "abc" }} route="contactHistory">
           Edit contact
-        </SurfaceLink>,
-      ),
+        </SurfaceLink>
+      )),
     ).toBe('<a href="/admin/history/abc">Edit contact</a>');
 
     expect(
-      String(
-        <SurfaceLink
-          params={{ hmac: "abc" }}
-          route="contactHistory"
-          surface={{ adminLevel: "editor", mode: "normal" }}
-        >
+      renderLink(EDITOR_SURFACE, () => (
+        <SurfaceLink params={{ hmac: "abc" }} route="contactHistory">
           Edit &amp; review
-        </SurfaceLink>,
-      ),
+        </SurfaceLink>
+      )),
     ).toBe("Edit &amp; review");
 
     expect(
-      String(
+      renderLink(EDITOR_SURFACE, () => (
         <SurfaceLink
           fallback="hide"
           params={{ hmac: "abc" }}
           route="contactHistory"
-          surface={{ adminLevel: "editor", mode: "normal" }}
         >
           Edit contact
-        </SurfaceLink>,
-      ),
+        </SurfaceLink>
+      )),
     ).toBe("");
   });
 
   it("honours an explicit gate override for read-page shells around edit views", () => {
     expect(
-      String(
-        <SurfaceLink
-          gate="statusEdit"
-          params={{ id: 5 }}
-          route="status"
-          surface={{ adminLevel: "owner", mode: "read-only" }}
-        >
+      renderLink(OWNER_READ_ONLY, () => (
+        <SurfaceLink gate="statusEdit" params={{ id: 5 }} route="status">
           VIP
-        </SurfaceLink>,
-      ),
+        </SurfaceLink>
+      )),
     ).toBe("VIP");
   });
 });

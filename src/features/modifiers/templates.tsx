@@ -17,7 +17,6 @@ import {
   groupedRecordFields,
 } from "#templates/admin/resource-pages.tsx";
 import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
-import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 import { fieldsToBoxes } from "#templates/fields/record-fields.ts";
 import type { Modifier } from "#types";
 import {
@@ -92,16 +91,13 @@ const renderModifierFormFields = (
 
 const ModifierLedgerSection = ({
   ledger,
-  surface,
 }: {
   ledger: AccountLedgerData;
-  surface: SurfaceViewer;
 }): JSX.Element =>
   EmbeddedAccountStatementSection({
     fullLedgerHref: `/admin/ledger/${ledger.account.type}/${ledger.account.id}`,
     ledger,
     returnUrl: `/admin/modifiers/${ledger.account.id}/edit`,
-    surface,
   });
 
 type ModifierRenderValues = Record<string, string | number | null>;
@@ -178,14 +174,12 @@ export const ModifierEditPanel = ({
   ledger,
   links,
   modifier,
-  surface,
   values,
 }: ModifierValuesProps & {
   answerLinks: AnswerLinks | null;
   error?: string;
   ledger?: AccountLedgerData;
   links: ScopeLinks | null;
-  surface: SurfaceViewer;
 }): JSX.Element =>
   editPanel(error)(
     <>
@@ -198,9 +192,8 @@ export const ModifierEditPanel = ({
         currentValue={modifier.totalRevenue}
         destination="modifierRevenue"
         id={modifier.id}
-        surface={surface}
       />
-      {ledger && <ModifierLedgerSection ledger={ledger} surface={surface} />}
+      {ledger && <ModifierLedgerSection ledger={ledger} />}
       {links && <ScopeLinksForm links={links} modifier={modifier} />}
       {answerLinks && (
         <AnswerLinksForm answerLinks={answerLinks} modifier={modifier} />

@@ -15,12 +15,12 @@ import { upcomingServicingSection } from "#features/servicing/events-template.ts
 import { filter, joinStrings, map, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
-import type { AdminStaticDestinationId } from "#shared/admin-surface/ids.ts";
 import {
-  adminDestinationAllowed,
-  adminPattern,
-} from "#shared/admin-surface/index.ts";
+  currentAdminSurface,
+  currentSurfaceAllows,
+} from "#shared/admin-surface/context.ts";
+import type { AdminStaticDestinationId } from "#shared/admin-surface/ids.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import { groupAttendeeRows } from "#shared/attendees/table-rows.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { formatCurrency } from "#shared/currency/index.ts";
@@ -35,8 +35,8 @@ import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import type { ListingColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
 import {
+  type PageBody,
   renderAdminPageSpec,
-  type SurfaceBody,
 } from "#templates/admin/admin-page-spec.tsx";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
 import {
@@ -109,13 +109,9 @@ const DASHBOARD_QUICK_ACTIONS: readonly QuickAction[] = [
   },
 ];
 
-const DashboardQuickActions = ({
-  surface,
-}: {
-  surface: AdminSurfaceContext;
-}): JSX.Element | null => {
+const DashboardQuickActions = (): JSX.Element | null => {
   const allowed = DASHBOARD_QUICK_ACTIONS.filter(({ destination }) =>
-    adminDestinationAllowed(destination, surface.adminLevel, surface.mode),
+    currentSurfaceAllows(destination),
   );
   if (allowed.length === 0) return null;
   return (
@@ -285,7 +281,7 @@ export const pendingNotificationsSection = (count: number): string =>
 
 /** Open the admin dashboard at `/admin/` under the Listings title. */
 const renderDashboard = (
-  body: SurfaceBody,
+  body: PageBody,
   flash: { error?: string | undefined; success?: string | undefined },
   session: AdminSession,
 ): string =>
@@ -354,13 +350,13 @@ export const adminDashboardPage = (
   );
 
   return renderDashboard(
-    (surface) => (
+    () => (
       <>
-        {showWelcome && surface.mode === "normal" && (
-          <WelcomeBanner surface={surface} />
+        {showWelcome && currentAdminSurface().mode === "normal" && (
+          <WelcomeBanner />
         )}
 
-        <DashboardQuickActions surface={surface} />
+        <DashboardQuickActions />
 
         <ListingsTableBlock
           columnKeys={columnKeys}

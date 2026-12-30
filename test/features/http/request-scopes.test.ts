@@ -5,6 +5,7 @@ import {
   requestScopedHandler,
   runWithRequestScopes,
 } from "#features/http/request-scopes.ts";
+import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { getLocale, getRequestClientIp } from "#shared/request/context.ts";
 import {
@@ -56,7 +57,7 @@ describe("request scopes", () => {
 
   it("keeps an ambient admin footer marker out of a request", async () => {
     await withRequestContext(async () => {
-      markAdminFooter({ adminLevel: "owner", mode: "normal" });
+      ensureAdminSurface("owner", markAdminFooter);
 
       const response = await runWithRequestScopes(
         new Request("https://example.com/public"),

@@ -23,9 +23,9 @@ import {
 } from "#accounting/manual-entries.ts";
 import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
 import {
   type AdminDestinationId,
-  adminDestinationAllowed,
   adminPath,
   adminRecordPath,
 } from "#shared/admin-surface/index.ts";
@@ -43,13 +43,12 @@ import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import {
+  type PageBody,
   renderAdminPageSpec,
-  type SurfaceBody,
 } from "#templates/admin/admin-page-spec.tsx";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
-import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { TableActionRow } from "#templates/components/table-action-row.tsx";
 import type { ColumnKind } from "#templates/components/table-columns.ts";
@@ -181,13 +180,10 @@ export const accountLabelText = (
  * a `<Component/>` so the plain-text case can stay un-wrapped, like the activity
  * log's bare link cells. */
 export const accountCellFor =
-  (names: LedgerNames, surface: SurfaceViewer) =>
+  (names: LedgerNames) =>
   (account: AccountRef): JSX.Element | string => {
     const { text, destination } = resolveAccountLabel(account, names);
-    if (
-      destination === undefined ||
-      !adminDestinationAllowed(destination, surface.adminLevel, surface.mode)
-    ) {
+    if (destination === undefined || !currentSurfaceAllows(destination)) {
       return text;
     }
     return <a href={adminRecordPath(destination, account.id)}>{text}</a>;
@@ -196,29 +192,13 @@ export const accountCellFor =
 export const canAddLedgerEntry = (
   account: AccountRef,
   names: LedgerNames,
-  surface: SurfaceViewer,
 ): boolean =>
-  adminDestinationAllowed(
-    "ledgerAdd",
-    surface.adminLevel,
-    surface.mode,
-    "POST",
-  ) &&
+  currentSurfaceAllows("ledgerAdd", "POST") &&
   manualLedgerEntryOptionsFor(account).length > 0 &&
   resolveAccountLabel(account, names).destination !== undefined;
 
-export const ledgerEditReturnUrl = (
-  surface: SurfaceViewer,
-  returnUrl: string,
-): string | undefined =>
-  adminDestinationAllowed(
-    "ledgerEdit",
-    surface.adminLevel,
-    surface.mode,
-    "POST",
-  )
-    ? returnUrl
-    : undefined;
+export const ledgerEditReturnUrl = (returnUrl: string): string | undefined =>
+  currentSurfaceAllows("ledgerEdit", "POST") ? returnUrl : undefined;
 
 export const amountCell = (
   transfer: Transfer,
@@ -284,7 +264,6 @@ type TransferTableData = {
   transfers: Transfer[];
   names: LedgerNames;
   returnUrl?: string | undefined;
-  surface: SurfaceViewer;
 };
 
 type TransferColumns = (
@@ -294,9 +273,9 @@ type TransferColumns = (
 
 const makeTransferTable =
   (columns: TransferColumns) =>
-  ({ transfers, names, returnUrl, surface }: TransferTableData): JSX.Element =>
+  ({ transfers, names, returnUrl }: TransferTableData): JSX.Element =>
     LedgerColumnsTable({
-      columns: columns(accountCellFor(names, surface), returnUrl),
+      columns: columns(accountCellFor(names), returnUrl),
       rows: transfers,
     });
 
@@ -365,11 +344,11 @@ const LedgerStats = ({ data }: { data: LedgerPageData }): JSX.Element => (
   </>
 );
 
-/** Render a page under the Ledger nav section, supplying the per-render surface. */
+/** Render a page under the Ledger nav section. */
 export const ledgerPage = (
   session: AdminSession,
   title: string,
-  body: SurfaceBody,
+  body: PageBody,
   opts: { error?: string | undefined; guide?: true } = {},
 ): string =>
   renderAdminPageSpec({
@@ -394,18 +373,13 @@ export const adminLedgerPage = (
   ledgerPage(
     session,
     t("admin.ledger.heading"),
-    (surface) => (
+    () => (
       <>
         <LedgerStats data={data} />
         <PageBlock>
           <LedgerDateRange data={data} />
           <ScopeFilter data={data} />
-          {adminDestinationAllowed(
-            "servicingNew",
-            surface.adminLevel,
-            surface.mode,
-            "POST",
-          ) && (
+          {currentSurfaceAllows("servicingNew", "POST") && (
             <TableActionRow>
               <a href={adminPath("servicingNew", {})}>
                 {t("admin.ledger.record_business_cost")}
@@ -415,8 +389,7 @@ export const adminLedgerPage = (
           <LedgerViewToggle data={data} />
           {(data.filters.view === "dual" ? LedgerTable : HumanLedgerTable)({
             names: data.names,
-            returnUrl: ledgerEditReturnUrl(surface, data.returnUrl),
-            surface,
+            returnUrl: ledgerEditReturnUrl(data.returnUrl),
             transfers: data.transfers,
           })}
           {data.truncated && <p>{t("admin.ledger.recent")}</p>}

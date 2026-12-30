@@ -8,7 +8,7 @@
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type {
   AdminDestinationId,
   AdminStaticDestinationId,
@@ -25,8 +25,8 @@ import type {
   TableColumn,
 } from "#shared/tables/column.ts";
 import {
+  type PageBody,
   renderAdminPageSpec,
-  type SurfaceBody,
 } from "#templates/admin/admin-page-spec.tsx";
 import { catalogParagraph } from "#templates/admin/resource-pages.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
@@ -103,7 +103,7 @@ export const SettingsPageIntro = ({
 export const settingsPage =
   (title: string, route: AdminDestinationId) =>
   (session: AdminSession, theme: Theme) =>
-  (body: SurfaceBody): string =>
+  (body: PageBody): string =>
     renderAdminPageSpec({
       body,
       guide: true,
@@ -119,7 +119,6 @@ type InlineCreateFormProps = {
   children: Child;
   id?: string | undefined;
   resource: string;
-  surface: Pick<AdminSurfaceContext, "mode">;
 };
 
 /** An inline create form on a settings list page, hidden in read-only mode. */
@@ -128,9 +127,8 @@ export const InlineCreateForm = ({
   children,
   id,
   resource,
-  surface,
 }: InlineCreateFormProps): JSX.Element | null =>
-  surface.mode !== "normal" ? null : (
+  currentAdminSurface().mode !== "normal" ? null : (
     <AdminSaveForm
       action={adminPattern(action)}
       id={id}

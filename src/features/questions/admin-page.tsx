@@ -34,7 +34,7 @@ import {
 
 const loadOverview: EditPanelLoader<QuestionWithAnswers> = async (
   question,
-  ctx,
+  _ctx,
   rejected,
 ) => {
   const { answerCounts, listings } = await readPage({
@@ -57,7 +57,6 @@ const loadOverview: EditPanelLoader<QuestionWithAnswers> = async (
         allListings={listings.options}
         assignedListingIds={new Set(listings.selected)}
         question={question}
-        surface={ctx.surface}
       />
     </>
   );
