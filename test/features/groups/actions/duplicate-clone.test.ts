@@ -19,7 +19,10 @@ import {
   getTestPackagePrices,
 } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { measureWarmRequest } from "#test-utils/record-queries.ts";
+import {
+  measureWarmRequest,
+  readTestPart,
+} from "#test-utils/record-queries.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import type { Group } from "#types";
 
@@ -128,9 +131,11 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
     }
 
     it("copies the package flag, hide option, and remapped member overrides", async () => {
-      const { getGroupDayPrices, getListingDayPrices } = await import(
+      const { getGroupDayPrices, listingDayPricesPart } = await import(
         "#db/listing-prices.ts"
       );
+      const getListingDayPrices = (listingId: number) =>
+        readTestPart(listingDayPricesPart(listingId));
       const group = await createTestGroup({
         isPackage: true,
         name: "Pkg Source",

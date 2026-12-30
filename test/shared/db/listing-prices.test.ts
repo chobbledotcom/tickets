@@ -5,10 +5,10 @@ import { queryAll } from "#db/client.ts";
 import {
   dayCountPriceStatements,
   getGroupDayPrices,
-  getListingDayPrices,
   groupDayPriceStatements,
   groupDayPricesByGroupPart,
   groupFlatPriceStatements,
+  listingDayPricesPart,
   removeGroupPricesStatement,
 } from "#db/listing-prices.ts";
 import { deleteListing } from "#db/listings/delete.ts";
@@ -18,6 +18,10 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { updateTestListing } from "#test-utils/db-helpers/listings.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+
+const getListingDayPrices = (listingId: number) =>
+  readTestPart(listingDayPricesPart(listingId));
+
 import { placed } from "#test-utils/sql-text.ts";
 import {
   createDayPricedListing,

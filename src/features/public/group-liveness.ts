@@ -7,12 +7,7 @@ import {
   linkedGroupCapacityRowsPart,
   type StockCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
-import {
-  knownPart,
-  type PagePart,
-  readPage,
-  whenPart,
-} from "#db/fill-together.ts";
+import { knownPart, type PagePart, readPage } from "#db/fill-together.ts";
 import { activeGroupListingIdsQuery, listingGroups } from "#db/groups/table.ts";
 import {
   activeGroupMembersPart,
@@ -23,12 +18,10 @@ import {
   indexGroupMembers,
 } from "#db/groups.ts";
 import { pageImageUrls } from "#db/image-urls.ts";
-import { groupCardImagesPart } from "#db/images.ts";
 import { activeListingIdsQuery } from "#db/listing-ids.ts";
 import {
   listingEdges,
   listingIdsWithLinks,
-  listingParents,
   nonStandaloneChildIdsPart,
   primeListingLinks,
 } from "#db/listing-parents.ts";
@@ -45,16 +38,17 @@ import {
   categoryListingIdsQuery,
   categoryListingsPart,
   categoryPackageGroupIds,
+  visibleCategoryGroupIds,
 } from "#features/categories/catalog-db.ts";
 import { categoryBySlugIndexPart } from "#features/categories/db.ts";
 import { byId, compact, mapNotNullish, unique } from "#fp";
+import { mapMapValues } from "#shared/fp-records.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import type {
   Category,
   Group,
   GroupListing,
   GroupWithMembers,
-  ItemImageColumns,
   ListingWithCount,
 } from "#types";
 import { loadPackageCapacity, ticketCapacity } from "./child-listings.ts";
@@ -72,17 +66,6 @@ import {
   withMembers,
 } from "./group-members.ts";
 import { distinctListings, listingBatch } from "./ticket-listings.ts";
-
-/** Batch-load first images for public group cards when card display mode is on. */
-export const groupCardImagesPartFor = (
-  galleryView: boolean,
-  groupList: readonly Group[],
-): PagePart<Map<number, ItemImageColumns> | undefined> =>
-  whenPart(
-    galleryView,
-    () => groupCardImagesPart(groupList.map((group) => group.id)),
-    undefined,
-  );
 
 /** Resolve embedded image shortcodes across a catalog page's intro, items, and footer. */
 export const catalogPageImageUrlsPart = (
@@ -157,20 +140,18 @@ const packagePrices = (packages: readonly Group[]) =>
 
 type DirectoryRead<T> = {
   details: T;
+  links: ReadonlyMap<number, { readonly pointedAtBy: readonly number[] }>;
   prices: PricesByGroup;
   remaining: ReadonlyMap<number, number>;
 };
 
 const settleDirectory = async <T>(
   entries: GroupWithMembers[],
-  ids: number[],
-  members: ListingWithCount[],
   data: DirectoryRead<T>,
 ) => {
-  const [parents, capacity] = await Promise.all([
-    listingParents.getIdsByKeys(ids),
-    loadPackageCapacity(members, data.remaining),
-  ]);
+  const { members } = directoryListingSet(entries);
+  const parents = mapMapValues(data.links, ({ pointedAtBy }) => pointedAtBy);
+  const capacity = await loadPackageCapacity(members, data.remaining);
   const kept = eligibleGroups(
     entries,
     listingIdsWithLinks(parents),
@@ -201,15 +182,15 @@ const directory = async <T>(
   details: PagePart<T>,
   prices?: PricesByGroup,
 ) => {
-  const { ids, members, packageIds, packages } = directoryListingSet(entries);
+  const { ids, packageIds, packages } = directoryListingSet(entries);
   const data = await readPage({
     details,
-    edges: listingEdges.bothPart(ids),
     groupMemberships: listingGroups.idsByKeyPart(packageIds),
+    links: listingEdges.bothPart(ids),
     prices: prices ? knownPart(prices) : packagePrices(groupsOf(packages)),
     remaining: datelessGroupRemainingForListingsPart(packageIds),
   });
-  return settleDirectory(entries, ids, members, data);
+  return settleDirectory(entries, data);
 };
 
 export const loadGroupDirectory = async <T>(
@@ -234,12 +215,7 @@ export const loadGroupDirectory = async <T>(
   );
   const activeIds = batch.members.map(({ member }) => member.id);
   primeListingLinks(activeIds, batch.memberships, batch.links);
-  const { ids, members } = directoryListingSet(entries);
-  return settleDirectory(entries, ids, members, {
-    details: batch.details,
-    prices: batch.prices,
-    remaining: batch.remaining,
-  });
+  return settleDirectory(entries, batch);
 };
 
 /** The admin overview already holds the members and can also hold the prices. */
@@ -335,7 +311,7 @@ type ScopedCatalogOptions = {
 
 type ScopedCatalogRun<T> = {
   readonly date: string | null;
-  readonly details: (ids: IdFilter) => PagePart<T>;
+  readonly details: (ids: IdFilter, groupIds: IdFilter) => PagePart<T>;
   readonly options: ScopedCatalogOptions;
   readonly stockFor: "displayed" | "order";
 };
@@ -386,7 +362,7 @@ const loadCategoryCatalog = async <T>(
     ...catalogBatchParts(
       ids,
       categoryPackageGroupIds(scope.category),
-      run.details(ids),
+      run.details(ids, visibleCategoryGroupIds(scope.category)),
     ),
     category: categoryBySlugIndexPart(scope.category.slugIndex),
     groups: categoryGroupsPart(scope.category),
@@ -418,7 +394,7 @@ type ScopedCatalogResult<T> = Awaited<
 >;
 
 type ScopedLoadArgs<T> = [
-  details: (ids: IdFilter) => PagePart<T>,
+  details: (ids: IdFilter, groupIds: IdFilter) => PagePart<T>,
   stockFor?: "displayed" | "order",
   date?: string | null,
   options?: ScopedCatalogOptions,
@@ -435,7 +411,7 @@ export async function loadCatalogFromScope<T>(
 ): Promise<(ScopedCatalogResult<T> & { readonly category: Category }) | null>;
 export async function loadCatalogFromScope<T>(
   scope: CatalogScope,
-  details: (ids: IdFilter) => PagePart<T>,
+  details: (ids: IdFilter, groupIds: IdFilter) => PagePart<T>,
   stockFor: "displayed" | "order" = "displayed",
   date: string | null = null,
   options: ScopedCatalogOptions = {},
@@ -445,11 +421,12 @@ export async function loadCatalogFromScope<T>(
     return loadCategoryCatalog(scope, run);
   }
   const activeIds = activeListingIdsQuery();
+  const visible = visibleGroupQuery(scope);
   const batch = await readPage({
     ...catalogBatchParts(
       activeIds,
       visibleGroupQuery("packages"),
-      details(activeIds),
+      details(activeIds, visible),
     ),
     groups: groups.allPart(),
     listings: allListingsPart(),

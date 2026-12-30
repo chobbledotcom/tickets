@@ -14,9 +14,9 @@ import {
   getImagesByIds,
   getImagesForItem,
   getImageUsesForImage,
-  getListingImage,
   imageLinks,
   insertImageRecord,
+  listingImagePart,
   setImagesForItem,
   setItemsForImage,
 } from "#db/images.ts";
@@ -215,7 +215,7 @@ describeWithEnv("db > images", { db: true }, () => {
     });
 
     it("returns empty image fields for an item without an image", async () => {
-      expect(await getListingImage(9999)).toEqual({
+      expect(await readTestPart(listingImagePart(9999))).toEqual({
         imageAltText: "",
         imageThumbUrl: "",
         imageUrl: "",

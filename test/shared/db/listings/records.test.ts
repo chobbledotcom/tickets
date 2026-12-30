@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { execute, queryOne } from "#db/client.ts";
-import { getListingDayPrices } from "#db/listing-prices.ts";
+import { listingDayPricesPart } from "#db/listing-prices.ts";
 import { listingLinkPart } from "#db/listings/catalog.ts";
 import {
   createListing,
@@ -29,8 +29,11 @@ import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { readTestPart } from "#test-utils/record-queries.ts";
+import { readTestPart, recordQueries } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+
+const getListingDayPrices = (listingId: number) =>
+  readTestPart(listingDayPricesPart(listingId));
 
 describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
   describe("batch queries", () => {
@@ -217,6 +220,24 @@ describeWithEnv(
       expect(prices[2]).toBe(undefined);
       expect(prices[3]).toBe(900);
       expect(await storedBasePrice(listing.id)).toBe(800);
+    });
+
+    it("batches day price and image reads on a partial update", async () => {
+      const listing = await insertPriced();
+      const seen: string[] = [];
+      const restore = recordQueries(seen);
+      try {
+        await updateListing(listing.id, { active: false });
+      } finally {
+        restore();
+      }
+      const combined = seen.filter(
+        (entry) =>
+          entry.startsWith("batch[") &&
+          entry.includes("listing_prices") &&
+          entry.includes("image_uses"),
+      );
+      expect(combined).toHaveLength(1);
     });
 
     it("a booked listing's profit is its income minus its cost", async () => {
