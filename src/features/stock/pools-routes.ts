@@ -6,10 +6,12 @@ import { panelPart } from "#features/admin/entity-pages.ts";
 import { recordPanelPage } from "#features/admin/record-edit-page.ts";
 import {
   defineAdminRoutes,
-  destinationRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { featureRoutes } from "#features/route-gates.ts";
+import {
+  featureRoutes,
+  guardedDestinationRoutes,
+} from "#features/route-gates.ts";
 import { t } from "#i18n";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
@@ -54,7 +56,7 @@ const pages = recordPages(stockPoolRecord, {
 
 const stockPoolRoutes = defineAdminRoutes({
   ...recordRoutes(stockPoolRecord, pages, stockPoolPage),
-  ...destinationRoutes({
+  ...guardedDestinationRoutes({
     stockPoolListingAttach: { post: poolListingForms.attach },
     stockPoolListingDetach: { post: poolListingForms.detach },
   }),

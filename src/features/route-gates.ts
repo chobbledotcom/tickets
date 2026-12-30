@@ -72,6 +72,7 @@ export const jsonPolicyAt = (
 
 /** Guards and policies derived from one declared admin destination id. */
 export type DestinationGates = {
+  readonly destination: AdminDestinationId;
   readonly formGuard: Guard<[session: AuthSession, form: FormParams]>;
   readonly formPolicy: AuthPolicy<"form">;
   readonly jsonPolicy: (csrfMaxAge?: number) => AuthPolicy<"json">;
@@ -86,6 +87,7 @@ export type DestinationGates = {
 const gatesFor = (id: AdminDestinationId): DestinationGates => {
   const pageGuard = pageGuardAt(id);
   return {
+    destination: id,
     formGuard: formGuardAt(id),
     formPolicy: formPolicyAt(id),
     jsonPolicy: (csrfMaxAge) => jsonPolicyAt(id, csrfMaxAge),
