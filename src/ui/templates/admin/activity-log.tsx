@@ -4,7 +4,7 @@
 
 import type { ActivityLogEntry } from "#db/activity-log.ts";
 import { t } from "#i18n";
-import type { Child, SafeHtml } from "#jsx/jsx-runtime.ts";
+import type { SafeHtml } from "#jsx/jsx-runtime.ts";
 import {
   type AttendeeLinkRefs,
   attendeeAdminPath,
@@ -24,20 +24,6 @@ import {
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
-
-/** The two activity-log pages (per-listing and global) share this shell: the
- *  spec render at /admin/log with the guide footer after the body. */
-const activityLogPage =
-  (title: string) =>
-  (session: AdminSession) =>
-  (body: Child): string =>
-    renderAdminPageSpec({
-      body,
-      guide: "activity-log",
-      route: "log",
-      session,
-      title,
-    });
 
 /** Label of the Square signature error, used to spot it in log messages */
 const SQUARE_SIGNATURE_LABEL = errorCodeLabel[ErrorCode.SQUARE_SIGNATURE];
@@ -212,6 +198,13 @@ export const ActivityLogTable = ({
         empty: t("admin.log.no_activity"),
       });
 
+/** Render a record tab's activity table using the page's resolved surface. */
+export const activityLogForPage = (
+  entries: ActivityLogEntry[],
+  _entity: unknown,
+  ctx: { readonly surface: SurfaceViewer },
+): JSX.Element => ActivityLogTable({ entries, surface: ctx.surface });
+
 /** Recent-activity card for a record-sheet overview. Keeps the full-log link
  * in the panel header so flush table bodies stay aligned. */
 export const RecordActivityPanel = ({
@@ -247,13 +240,15 @@ export const adminGlobalActivityLogPage = (
   session: AdminSession,
   refs: ActivityLogRefs,
 ): string =>
-  activityLogPage(t("admin.log.heading"))(session)(
-    <>
-      <ActivityLogTable
-        entries={entries}
-        refs={refs}
-        surface={{ adminLevel: session.adminLevel, mode: siteMode() }}
-      />
-      {truncated && <p>{t("admin.log.recent_entries")}</p>}
-    </>,
-  );
+  renderAdminPageSpec({
+    body: (surface) => (
+      <>
+        <ActivityLogTable entries={entries} refs={refs} surface={surface} />
+        {truncated && <p>{t("admin.log.recent_entries")}</p>}
+      </>
+    ),
+    guide: "activity-log",
+    route: "log",
+    session,
+    title: t("admin.log.heading"),
+  });
