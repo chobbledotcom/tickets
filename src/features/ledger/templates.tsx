@@ -22,15 +22,16 @@ import {
   manualLedgerEntryOptionsFor,
 } from "#accounting/manual-entries.ts";
 import { isServicing } from "#db/attendees/kind.ts";
-import {
-  siteAllowsAction,
-  siteAllowsAdminPost,
-} from "#features/app/action-availability.ts";
 import { t } from "#i18n";
-import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
+import {
+  type AdminDestinationId,
+  adminDestinationAllowed,
+  adminPath,
+  adminRecordPath,
+} from "#shared/admin-surface.ts";
 import {
   type AttendeeLinkRefs,
-  attendeeAdminPath,
+  attendeeDestination,
 } from "#shared/attendee-links.ts";
 import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
@@ -38,10 +39,14 @@ import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import { ledgerEntryEditHref } from "#shared/ledger-links.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import {
+  renderAdminPageSpec,
+  type SurfaceBody,
+} from "#templates/admin/admin-page-spec.tsx";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
+import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { TableActionRow } from "#templates/components/table-action-row.tsx";
 import type { ColumnKind } from "#templates/components/table-columns.ts";
@@ -72,20 +77,20 @@ export interface LedgerNames {
 }
 
 /** Resolved presentation of one account leg: the display text and an optional
- * link to the owning record. Singletons and deleted entities have no link. */
-type AccountLabel = { text: string; href?: string };
+ * destination to the owning record. Singletons and deleted entities have no link. */
+type AccountLabel = { text: string; destination?: AdminDestinationId };
 
 type RowAccountKind = {
   name: (id: number, refs: LedgerNames) => string | undefined;
-  href: (id: number, refs: LedgerNames) => string;
+  destination: (id: number, refs: LedgerNames) => AdminDestinationId;
   fallbackKey: string;
 };
 
 /** Both `cost` and `revenue` legs are backed by a listing, so they read the
  * same names, link to the same listing page, and share one fallback key. */
 const listingBackedKind: RowAccountKind = {
+  destination: () => "listing",
   fallbackKey: "admin.ledger.fallback.revenue",
-  href: (id) => adminRecordPath("listing", id),
   name: (id, refs) => refs.listings.get(id),
 };
 
@@ -96,16 +101,16 @@ const listingBackedKind: RowAccountKind = {
  * here. */
 const ROW_ACCOUNT_KINDS: Record<RowAccountType, RowAccountKind> = {
   attendee: {
-    fallbackKey: "admin.ledger.fallback.attendee",
     // A service event is an attendee row of its own kind, so the kind picks
     // between the attendee page and the service event page.
-    href: (id, refs) =>
-      attendeeAdminPath({ id, kind: refs.attendees.kinds.get(id) }),
+    destination: (id, refs) =>
+      attendeeDestination(refs.attendees.kinds.get(id)),
+    fallbackKey: "admin.ledger.fallback.attendee",
     name: (id, refs) => refs.attendees.names.get(id),
   },
   business_cost: {
+    destination: () => "servicingEdit",
     fallbackKey: "admin.ledger.fallback.business_cost",
-    href: (id) => adminRecordPath("servicingEdit", id),
     name: (id, refs) =>
       isServicing(refs.attendees.kinds.get(id))
         ? refs.attendees.names.get(id)
@@ -113,8 +118,8 @@ const ROW_ACCOUNT_KINDS: Record<RowAccountType, RowAccountKind> = {
   },
   cost: listingBackedKind,
   modifier: {
+    destination: () => "modifier",
     fallbackKey: "admin.ledger.fallback.modifier",
-    href: (id) => adminRecordPath("modifier", id),
     name: (id, refs) => refs.modifiers.get(id),
   },
   revenue: listingBackedKind,
@@ -159,7 +164,7 @@ const resolveAccountLabel = (
   const name = ledgerNameOrNull(account.type, id, names);
   return name === null
     ? { text: t(kind.fallbackKey, { id }) }
-    : { href: kind.href(id, names), text: name };
+    : { destination: kind.destination(id, names), text: name };
 };
 
 /** The plain display text for an account (no link), for headings/captions. */
@@ -173,29 +178,51 @@ export const accountLabelText = (
  * a `<Component/>` so the plain-text case can stay un-wrapped, like the activity
  * log's bare link cells. */
 export const accountCellFor =
-  (names: LedgerNames) =>
+  (names: LedgerNames, surface: SurfaceViewer) =>
   (account: AccountRef): JSX.Element | string => {
-    const { text, href } = resolveAccountLabel(account, names);
-    if (href === undefined || !siteAllowsAction(href, "GET")) return text;
-    return <a href={href}>{text}</a>;
+    const { text, destination } = resolveAccountLabel(account, names);
+    if (
+      destination === undefined ||
+      !adminDestinationAllowed(destination, surface.adminLevel, surface.mode)
+    ) {
+      return text;
+    }
+    return <a href={adminRecordPath(destination, account.id)}>{text}</a>;
   };
 
 export const canAddLedgerEntry = (
   account: AccountRef,
   names: LedgerNames,
+  surface: SurfaceViewer,
 ): boolean =>
-  siteAllowsAdminPost("ledgerAdd") &&
+  adminDestinationAllowed(
+    "ledgerAdd",
+    surface.adminLevel,
+    surface.mode,
+    "POST",
+  ) &&
   manualLedgerEntryOptionsFor(account).length > 0 &&
-  resolveAccountLabel(account, names).href !== undefined;
+  resolveAccountLabel(account, names).destination !== undefined;
+
+export const ledgerEditReturnUrl = (
+  surface: SurfaceViewer,
+  returnUrl: string,
+): string | undefined =>
+  adminDestinationAllowed(
+    "ledgerEdit",
+    surface.adminLevel,
+    surface.mode,
+    "POST",
+  )
+    ? returnUrl
+    : undefined;
 
 export const amountCell = (
   transfer: Transfer,
   label: string,
   returnUrl?: string,
 ): JSX.Element | string =>
-  !returnUrl ||
-  !siteAllowsAdminPost("ledgerEdit") ||
-  !isManualLedgerTransfer(transfer) ? (
+  !returnUrl || !isManualLedgerTransfer(transfer) ? (
     label
   ) : (
     <a href={ledgerEntryEditHref(transfer.id, returnUrl)}>{label}</a>
@@ -253,7 +280,8 @@ export const timeColumn = <Row,>(
 type TransferTableData = {
   transfers: Transfer[];
   names: LedgerNames;
-  returnUrl?: string;
+  returnUrl?: string | undefined;
+  surface: SurfaceViewer;
 };
 
 type TransferColumns = (
@@ -263,9 +291,9 @@ type TransferColumns = (
 
 const makeTransferTable =
   (columns: TransferColumns) =>
-  ({ transfers, names, returnUrl }: TransferTableData): JSX.Element =>
+  ({ transfers, names, returnUrl, surface }: TransferTableData): JSX.Element =>
     LedgerColumnsTable({
-      columns: columns(accountCellFor(names), returnUrl),
+      columns: columns(accountCellFor(names, surface), returnUrl),
       rows: transfers,
     });
 
@@ -334,6 +362,22 @@ const LedgerStats = ({ data }: { data: LedgerPageData }): JSX.Element => (
   </>
 );
 
+/** Render a page under the Ledger nav section, supplying the per-render surface. */
+export const ledgerPage = (
+  session: AdminSession,
+  title: string,
+  body: SurfaceBody,
+  opts: { error?: string | undefined; guide?: true } = {},
+): string =>
+  renderAdminPageSpec({
+    body,
+    flash: { error: opts.error },
+    guide: opts.guide,
+    route: "ledger",
+    session,
+    title,
+  });
+
 /**
  * The operator ledger page: range-scoped stats, dates, listing/group scope, then
  * the visible transfer list (newest first, cash legs
@@ -344,14 +388,21 @@ export const adminLedgerPage = (
   data: LedgerPageData,
   session: AdminSession,
 ): string =>
-  renderAdminPageSpec({
-    body: (
+  ledgerPage(
+    session,
+    t("admin.ledger.heading"),
+    (surface) => (
       <>
         <LedgerStats data={data} />
         <PageBlock>
           <LedgerDateRange data={data} />
           <ScopeFilter data={data} />
-          {siteAllowsAdminPost("servicingNew") && (
+          {adminDestinationAllowed(
+            "servicingNew",
+            surface.adminLevel,
+            surface.mode,
+            "POST",
+          ) && (
             <TableActionRow>
               <a href={adminPath("servicingNew", {})}>
                 {t("admin.ledger.record_business_cost")}
@@ -361,15 +412,13 @@ export const adminLedgerPage = (
           <LedgerViewToggle data={data} />
           {(data.filters.view === "dual" ? LedgerTable : HumanLedgerTable)({
             names: data.names,
-            returnUrl: data.returnUrl,
+            returnUrl: ledgerEditReturnUrl(surface, data.returnUrl),
+            surface,
             transfers: data.transfers,
           })}
           {data.truncated && <p>{t("admin.ledger.recent")}</p>}
         </PageBlock>
       </>
     ),
-    guide: true,
-    route: "ledger",
-    session,
-    title: t("admin.ledger.heading"),
-  });
+    { guide: true },
+  );

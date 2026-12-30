@@ -63,6 +63,7 @@ describe("AccountStatementSection", () => {
   beforeAll(setupAdminPageTest);
 
   const acct = account("attendee", 1);
+  const surface = { adminLevel: "owner", mode: "normal" } as const;
 
   /** Two legs against attendee 1: a 5000 sale (debit) then a 5000 payment
    * (credit), so the running balance rises to 5000 then settles at 0. */
@@ -90,6 +91,7 @@ describe("AccountStatementSection", () => {
       AccountStatementSection({
         ledger: { account: acct, lines: lines(), names: refs },
         returnUrl: "/admin/ledger/attendee/1",
+        surface,
       }),
     );
     expectIncludesAll(html, [
@@ -129,6 +131,7 @@ describe("AccountStatementSection", () => {
           names: names(),
         },
         returnUrl: "/admin/ledger/revenue/1",
+        surface,
       }),
     );
     // Revenue received the sale: a +5000 credit and a +5000 running balance,
@@ -162,6 +165,7 @@ describe("AccountStatementSection", () => {
           names: names({ listings: new Map([[1, "Concert"]]) }),
         },
         returnUrl: "/admin/ledger/cost/1",
+        surface,
       }),
     );
     const rows = html.split("<tr>");
@@ -190,6 +194,7 @@ describe("AccountStatementSection", () => {
           names: names({ attendees: attendeeLinkRefs([[1, "Ada"]]) }),
         },
         returnUrl: "/admin/ledger/attendee/1",
+        surface,
       }),
     );
     expectIncludesAll(html, ["Extra amount now owed by", "Delivery", "Ada"]);
@@ -200,6 +205,7 @@ describe("AccountStatementSection", () => {
       AccountStatementSection({
         ledger: { account: acct, lines: [], names: names() },
         returnUrl: "/admin/ledger/attendee/1",
+        surface,
       }),
     );
     expectIncludesAll(html, ['colspan="5"', "No money changes yet."]);
@@ -221,6 +227,7 @@ describe("AccountStatementSection", () => {
           names: names(),
         },
         returnUrl,
+        surface,
       }),
     );
 
@@ -237,6 +244,7 @@ describe("AccountStatementSection", () => {
       AccountStatementSection({
         ledger: { account: acct, lines: lines(), names: names() },
         returnUrl: "/admin/attendees/1",
+        surface,
       }),
     );
     assert(!html.includes("/admin/ledger/entries/1/edit"));
@@ -320,6 +328,7 @@ describe("adminAccountStatementPage", () => {
           names: names(),
         },
         returnUrl: "/admin/listing/7",
+        surface: { adminLevel: "owner", mode: "normal" },
       }),
     );
     assertStringIncludes(
