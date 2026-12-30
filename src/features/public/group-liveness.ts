@@ -7,7 +7,12 @@ import {
   linkedGroupCapacityRowsPart,
   type StockCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
-import { knownPart, type PagePart, readPage } from "#db/fill-together.ts";
+import {
+  knownPart,
+  type PagePart,
+  readPage,
+  readWhenPresent,
+} from "#db/fill-together.ts";
 import { activeGroupListingIdsQuery, listingGroups } from "#db/groups/table.ts";
 import {
   activeGroupMembersPart,
@@ -358,18 +363,21 @@ const loadCategoryCatalog = async <T>(
   run: ScopedCatalogRun<T>,
 ) => {
   const ids = categoryListingIdsQuery(scope.category);
-  const batch = await readPage({
-    ...catalogBatchParts(
-      ids,
-      categoryPackageGroupIds(scope.category),
-      run.details(ids, visibleCategoryGroupIds(scope.category)),
-    ),
-    category: categoryBySlugIndexPart(scope.category.slugIndex),
-    groups: categoryGroupsPart(scope.category),
-    listings: categoryListingsPart(scope.category),
-    members: categoryGroupListingsPart(scope.category),
-  });
-  if (batch.category === null) return null;
+  const loaded = await readWhenPresent(
+    categoryBySlugIndexPart(scope.category.slugIndex),
+    {
+      ...catalogBatchParts(
+        ids,
+        categoryPackageGroupIds(scope.category),
+        run.details(ids, visibleCategoryGroupIds(scope.category)),
+      ),
+      groups: categoryGroupsPart(scope.category),
+      listings: categoryListingsPart(scope.category),
+      members: categoryGroupListingsPart(scope.category),
+    },
+  );
+  if (loaded === null) return null;
+  const { primary: category, ...batch } = loaded;
   const active = indexGroupMembers(groupIds(batch.groups), batch.members);
   const groupsWithMembers = withMembers(batch.groups, active);
   const membersById = byId([...active.values()].flat());
@@ -386,7 +394,7 @@ const loadCategoryCatalog = async <T>(
     loadedIds,
     run,
   );
-  return { ...result, category: batch.category };
+  return { ...result, category };
 };
 
 type ScopedCatalogResult<T> = Awaited<

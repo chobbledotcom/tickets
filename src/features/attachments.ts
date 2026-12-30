@@ -6,9 +6,10 @@
  * Each download increments the attendee's attachment_downloads counter.
  */
 
-import { hasActiveBookingLine } from "#db/attendees/queries.ts";
+import { activeBookingLineExistsPart } from "#db/attendees/queries.ts";
 import { incrementAttachmentDownloads } from "#db/attendees/update.ts";
-import { getListingWithCount } from "#db/listings/records.ts";
+import { readWhenPresent } from "#db/fill-together.ts";
+import { listingWithCountPart } from "#db/listings/records.ts";
 import { notFoundResponse } from "#features/response.ts";
 import { defineRoutes, type TypedRouteHandler } from "#features/router.ts";
 import { getAttachmentMediaType } from "#shared/attachment-media-type.ts";
@@ -79,16 +80,18 @@ const handleAttachmentDownload: TypedRouteHandler<
   const valid = await verifyAttachmentUrl(id, attendeeId, exp, sig);
   if (!valid) return new Response("Forbidden", { status: 403 });
 
-  // Look up listing and verify it has an attachment
-  const listing = await getListingWithCount(id);
-  if (!listing?.attachmentUrl) return notFoundResponse();
-
-  // Authorize against the EXACT (attendee, listing) booking row with a real
-  // (quantity > 0) line — not a left-joined sibling row. A line later marked
-  // no-quantity stops authorizing the protected attachment.
-  if (!(await hasActiveBookingLine(attendeeId, id))) {
+  // Authorize against the exact (attendee, listing) booking row with a real
+  // (quantity > 0) line — a no-quantity line stops authorizing downloads.
+  const loaded = await readWhenPresent(
+    listingWithCountPart(id),
+    { hasBooking: activeBookingLineExistsPart(attendeeId, id) },
+    (listing) => Boolean(listing.attachmentUrl),
+  );
+  if (!loaded) return notFoundResponse();
+  if (!loaded.hasBooking) {
     return new Response("Forbidden", { status: 403 });
   }
+  const { primary: listing } = loaded;
 
   // Download and decrypt from CDN
   const data = await downloadImage(listing.attachmentUrl);
