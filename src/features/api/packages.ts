@@ -159,9 +159,9 @@ export const handleGetPackage = withPackageContext(
     // Members and their children are already availability-resolved on the ctx
     // (ONE hydration pass). The response builds without re-querying edges,
     // holidays, or group remaining per member.
-    const holidays = await getActiveHolidays();
     const memberQuantities = fixedQuantitiesByListingId(tree);
     const bookableChildren = bookableChildIds(ctx.childrenByParentId);
+    const holidays = group.hidePackageListings ? [] : await getActiveHolidays();
     const members = group.hidePackageListings
       ? undefined
       : ctx.listings.map((e) => {

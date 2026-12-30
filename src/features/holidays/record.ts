@@ -9,7 +9,7 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { type Holiday, type HolidayInput, holidays } from "./db.ts";
+import { allHolidaysPart, type Holiday, type HolidayInput } from "./db.ts";
 
 /** The one holiday rule: an end on or after the day the holiday starts. Both
  * doors answer this message. */
@@ -21,8 +21,8 @@ export const holidayRule = (input: HolidayInput): Result<HolidayInput> =>
 export const holidayRecord = defineNamedRowRecord<
   RecordShapeOf<Holiday, HolidayInput>
 >()({
+  allPart: allHolidaysPart,
   api: ADMIN_API_RESOURCES.holidays,
-  getAll: holidays.getAll,
   nameLabel: "holidays.name_label",
   rule: holidayRule,
   surface: "holidays",

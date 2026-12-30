@@ -1,11 +1,14 @@
 import { expect } from "@std/expect";
 import { describe, test } from "@std/testing/bdd";
-import { findApiKeyForUser, getApiKeysForUser } from "#features/api-keys/db.ts";
+import {
+  apiKeysForUserPart,
+  findApiKeyForUser,
+} from "#features/api-keys/db.ts";
 import { apiKeyRecord } from "#features/api-keys/record.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { deleteConfirmLabel } from "#test-utils/record-labels.ts";
-import { wrapDbClient } from "#test-utils/record-queries.ts";
+import { readTestPart, wrapDbClient } from "#test-utils/record-queries.ts";
 import {
   createTestApiKeyFull,
   getTestAuthSession,
@@ -144,7 +147,7 @@ describeWithEnv("API key records", { db: true }, () => {
       expect(
         await apiKeyRecord.create({ name: " " }, undefined, actor),
       ).toEqual({ kind: "refused", message: "Name is required" });
-      expect(await getApiKeysForUser(1)).toEqual([]);
+      expect(await readTestPart(apiKeysForUserPart(1))).toEqual([]);
     });
 
     test("create refuses when the new key cannot be read back", async () => {
@@ -165,7 +168,7 @@ describeWithEnv("API key records", { db: true }, () => {
       expect(await apiKeyRecord.remove(id, undefined, actor)).toEqual({
         kind: "deleted",
       });
-      expect(await getApiKeysForUser(1)).toEqual([]);
+      expect(await readTestPart(apiKeysForUserPart(1))).toEqual([]);
     });
 
     test("remove answers not-found for an unknown key", async () => {

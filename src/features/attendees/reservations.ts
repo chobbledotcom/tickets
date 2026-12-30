@@ -14,6 +14,7 @@ import type { FlashLevel } from "#shared/cookies.ts";
 import {
   type BulkHandoverCommand,
   type HandoverCommand,
+  handoverEventAndTargets,
   type LossCommand,
   RESERVE_ACTION,
   ReservationForm,
@@ -122,22 +123,28 @@ const handoverConfirmation = (
     : t("stock.custody.back", { bin: command.destination[1], name });
 };
 
+const handoverFlashMessage = (
+  command: Parameters<typeof handoverConfirmation>[0],
+  name: string,
+  warnings: readonly string[],
+): string => {
+  const confirmation = handoverConfirmation(command, name);
+  return warnings.length
+    ? `${confirmation} ${t("stock.custody.warning", { paths: warnings.join(", ") })}`
+    : confirmation;
+};
+
 const saveHandover = async (
   id: number,
   command: HandoverCommand | BulkHandoverCommand,
   path: string,
   back: string,
 ) => {
-  const isBulk = command.action === "bulk_handover";
-  const event = isBulk ? command.event : command.action;
-  const targets = isBulk ? command.targets : [command];
+  const { event, isBulk, targets } = handoverEventAndTargets(command);
   const outcome = await handOver(id, command.bookingId, event, targets);
   if (typeof outcome === "string") return outcome;
   const { name, root, warnings } = outcome;
-  const confirmation = handoverConfirmation(command, name);
-  const message = warnings.length
-    ? `${confirmation} ${t("stock.custody.warning", { paths: warnings.join(", ") })}`
-    : confirmation;
+  const message = handoverFlashMessage(command, name, warnings);
   const targetRoot =
     isBulk && warnings.length > 0 ? { ...root, stockItemId: 0 } : root;
   return showSavedChange(

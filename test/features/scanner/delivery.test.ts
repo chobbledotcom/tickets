@@ -10,6 +10,7 @@ import type { AttendeeWithBookings } from "#db/attendee-types.ts";
 import { scopeAttendees } from "#features/scanner/answer.ts";
 import {
   attendeeByTokenHash,
+  parseScanBody,
   type QueuedDelivery,
   queuedDelivery,
 } from "#features/scanner/delivery.ts";
@@ -51,16 +52,19 @@ const refusalBody = async (
   return (await (refused as Response).json()) as Record<string, unknown>;
 };
 
+const parseDelivery = (body: Record<string, unknown>) =>
+  queuedDelivery(parseScanBody(body));
+
 describeWithEnv("the queued delivery's identity", { db: true }, () => {
   it("answers the id and digest pair the body names", () => {
     expect(
-      queuedDelivery({ operation_id: "op-1", token_hash: "digest-a" }),
+      parseDelivery({ operation_id: "op-1", token_hash: "digest-a" }),
     ).toEqual({ operationId: "op-1", tokenHash: "digest-a" });
   });
 
   it("carries the quantity pick the body names beside the pair", () => {
     expect(
-      queuedDelivery({
+      parseDelivery({
         operation_id: "op-1",
         quantity: 2,
         token_hash: "digest-a",
@@ -68,7 +72,7 @@ describeWithEnv("the queued delivery's identity", { db: true }, () => {
     ).toEqual({ operationId: "op-1", quantity: 2, tokenHash: "digest-a" });
     // No pick names no quantity: a one-place line admits without one.
     expect(
-      queuedDelivery({
+      parseDelivery({
         operation_id: "op-1",
         quantity: 0,
         token_hash: "digest-a",
@@ -77,16 +81,16 @@ describeWithEnv("the queued delivery's identity", { db: true }, () => {
   });
 
   it("answers undefined when the body names no digest", () => {
-    expect(queuedDelivery({})).toBe(undefined);
-    expect(queuedDelivery({ attendee_id: 7 })).toBe(undefined);
-    expect(queuedDelivery({ operation_id: "op-1", token_hash: 7 })).toBe(
+    expect(parseDelivery({})).toBe(undefined);
+    expect(parseDelivery({ attendee_id: 7 })).toBe(undefined);
+    expect(parseDelivery({ operation_id: "op-1", token_hash: 7 })).toBe(
       undefined,
     );
   });
 
   it("refuses a digest that names no operation", async () => {
     expect(
-      await refusalBody(queuedDelivery({ token_hash: "digest-a" })),
+      await refusalBody(parseDelivery({ token_hash: "digest-a" })),
     ).toEqual({
       error: "Invalid operation",
     });
@@ -95,9 +99,7 @@ describeWithEnv("the queued delivery's identity", { db: true }, () => {
   it("refuses an operation id that is not a plain short string", async () => {
     for (const id of ["", 7, "x".repeat(101)]) {
       expect(
-        await refusalBody(
-          queuedDelivery({ operation_id: id, token_hash: "d" }),
-        ),
+        await refusalBody(parseDelivery({ operation_id: id, token_hash: "d" })),
       ).toEqual({ error: "Invalid operation" });
     }
   });
@@ -107,7 +109,7 @@ describeWithEnv("the queued delivery's identity", { db: true }, () => {
       { operation_id: "op-1", token: "raw-token" },
       { attendee_id: 7, operation_id: "op-1" },
     ]) {
-      expect(await refusalBody(queuedDelivery(body))).toEqual({
+      expect(await refusalBody(parseDelivery(body))).toEqual({
         error: "Invalid operation",
       });
     }

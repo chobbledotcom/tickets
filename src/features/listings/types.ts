@@ -6,6 +6,7 @@ import type { ListingAggregateRecalculation } from "#db/listings/aggregates.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import type { WarningsByAttendee } from "#features/attendees/warnings.ts";
 import type { ListingPublicPageState } from "#features/public/page-listings.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type {
   AttendeeListSetup,
   AttendeeListState,
@@ -99,6 +100,7 @@ export type ListingEditPanelOptions = {
   groups: Group[];
   categories?: readonly Category[] | undefined;
   session: AdminSession;
+  surface?: AdminSurfaceContext | undefined;
   error?: string | undefined;
   aggregateRecalculation?: ListingAggregateRecalculation | undefined;
   parents?: ListingParentsSection | undefined;

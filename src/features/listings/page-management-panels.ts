@@ -18,7 +18,7 @@ import { imageChoicesOf } from "#shared/images/picker.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
 import { parseListingFields } from "#shared/listing-fields.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
-import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
+import { activityLogForPage } from "#templates/admin/activity-log.tsx";
 import type { ListingWithCount } from "#types";
 import { ListingEditPanel } from "./edit-panel.tsx";
 import { ListingImagesPanel } from "./images-panel.tsx";
@@ -52,6 +52,7 @@ export const listingEditPanel = (
           ? opts.selectedGroupIds
           : ctxData.selectedGroupIds,
       session: ctx.session,
+      surface: ctx.surface,
     }),
   );
 
@@ -106,9 +107,9 @@ export const listingStock = listingPanel(listingStockPart, ({ id }, stock) =>
   ListingStockPanel({ ...stock, listingId: id }),
 );
 
-export const listingActivity = listingPanel(
+export const listingActivity = panelPart(
   (id) => listingActivityPart(id),
-  (_listing, entries) => ActivityLogTable({ entries }),
+  activityLogForPage,
 );
 
 export const listingQr = listingPanel(

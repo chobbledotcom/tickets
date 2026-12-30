@@ -8,16 +8,17 @@
 import {
   defineEntityPage,
   deleteActionTab,
+  type EntityBannerOnly,
   type EntityPage,
-  type EntityPageDef,
+  type EntityPageBase,
   overviewTab,
   type PageCtx,
   type PanelContent,
+  type PanelTabPart,
   panelSections,
   type SlotLoader,
   type TabDef,
   type TabGates,
-  type TabPart,
 } from "#features/admin/entity-pages.ts";
 import type { AuthSession } from "#features/auth.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
@@ -57,7 +58,7 @@ type RejectedEditPanelLoader<Entity> = EditPanelLoaderWith<
 >;
 
 type EditWithPart<Entity> = {
-  part: (rejected?: RejectedEdit) => TabPart<Entity>;
+  part: (rejected?: RejectedEdit) => PanelTabPart<Entity>;
 };
 
 export type EditErrorRenderer<Id = number> = (
@@ -115,16 +116,17 @@ export const writeFormTab: PanelTab = panelTabWithIntent("write-form");
 
 /** A record can open on an Overview before its Edit and Actions tabs. */
 export type EditEntityPageDef<Entity extends { id: number; name: string }> =
-  Omit<EntityPageDef<Entity>, "tabs" | "titleOf"> & {
-    /** The write route the delete action leads to. */
-    deleteDestination: AdminDestinationId;
-    deleteLabelKey: string;
-    deleteVisible?: (row: Entity, session: AuthSession) => boolean;
-    edit: EditPanelLoader<Entity> | EditWithPart<Entity>;
-    editSlug?: string;
-    extraTabs?: readonly TabDef<Entity>[];
-    overview?: TabPart<Entity>;
-  };
+  Omit<EntityPageBase<Entity>, "tabs" | "titleOf"> &
+    EntityBannerOnly<Entity> & {
+      /** The write route the delete action leads to. */
+      deleteDestination: AdminDestinationId;
+      deleteLabelKey: string;
+      deleteVisible?: (row: Entity, session: AuthSession) => boolean;
+      edit: EditPanelLoader<Entity> | EditWithPart<Entity>;
+      editSlug?: string;
+      extraTabs?: readonly TabDef<Entity>[];
+      overview?: PanelTabPart<Entity>;
+    };
 
 export const defineEditEntityPage = <
   Entity extends { id: number; name: string },

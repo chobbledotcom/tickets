@@ -29,6 +29,7 @@ import {
   getRequestPrivateKey,
   requireRequestPrivateKey,
 } from "#shared/session-private-key.ts";
+import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 import { scanOperationGuard } from "./db.ts";
 import {
   decideScan,
@@ -43,8 +44,10 @@ import {
   foundDelivery,
   isAdmitCount,
   type PersonLoader,
+  parseScanBody,
   type QueuedDelivery,
   queuedDelivery,
+  type ScanBody,
 } from "./delivery.ts";
 import {
   type AdmissionWrite,
@@ -322,15 +325,14 @@ type ScanPersonRef =
   | { kind: "token"; token: string }
   | { kind: "token_hash"; tokenHash: string };
 
-const personRef = (body: Record<string, unknown>): ScanPersonRef | null => {
-  const token = typeof body.token === "string" ? body.token : undefined;
-  const tokenHash =
-    typeof body.token_hash === "string" ? body.token_hash : undefined;
-  const attendeeId =
-    typeof body.attendee_id === "number" ? body.attendee_id : undefined;
-  if (token !== undefined) return { kind: "token", token };
-  if (tokenHash !== undefined) return { kind: "token_hash", tokenHash };
-  if (attendeeId !== undefined) return { id: attendeeId, kind: "attendee_id" };
+const personRef = (parsed: ScanBody): ScanPersonRef | null => {
+  if (parsed.token !== null) return { kind: "token", token: parsed.token };
+  if (parsed.tokenHash !== null) {
+    return { kind: "token_hash", tokenHash: parsed.tokenHash };
+  }
+  if (parsed.attendeeId !== null && isPositiveSafeInteger(parsed.attendeeId)) {
+    return { id: parsed.attendeeId, kind: "attendee_id" };
+  }
   return null;
 };
 
@@ -360,12 +362,13 @@ export const processScan = async (
   body: Record<string, unknown>,
   door: string,
 ): Promise<Response> => {
-  if (body.quantity !== undefined && !isAdmitCount(body.quantity)) {
+  const parsed = parseScanBody(body);
+  if (parsed.quantity !== undefined && !isAdmitCount(parsed.quantity)) {
     return apiErrorResponse("Invalid quantity");
   }
-  const delivery = queuedDelivery(body);
+  const delivery = queuedDelivery(parsed);
   if (delivery instanceof Response) return delivery;
-  const ref = personRef(body);
+  const ref = personRef(parsed);
   if (!ref) return apiErrorResponse("Missing token");
   const privateKey = await getRequestPrivateKey();
   if (!privateKey) {
@@ -385,9 +388,9 @@ export const processScan = async (
     scope,
     personLoader(scope, ref, door),
     {
-      count: isAdmitCount(body.quantity) ? body.quantity : undefined,
-      force: body.force === true && ref.kind === "token",
-      idVerified: body.id_verified === true,
+      count: isAdmitCount(parsed.quantity) ? parsed.quantity : undefined,
+      force: parsed.force && ref.kind === "token",
+      idVerified: parsed.idVerified,
     },
     privateKey,
     ref.kind !== "token",

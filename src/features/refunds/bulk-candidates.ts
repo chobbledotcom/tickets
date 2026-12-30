@@ -14,10 +14,17 @@ import {
   refundedForBooking,
   refundedRowOf,
 } from "#db/attendees/select.ts";
-import { queryAllPrimary, queryBatchPrimary, resultRows } from "#db/client.ts";
+import { queryBatchPrimary, resultRows } from "#db/client.ts";
+import { primaryPageRows, projectPart } from "#db/fill-together.ts";
 import { paymentAnchorSessionCondition } from "#db/payment-anchor/session.ts";
 import { and } from "#db/select/expression.ts";
-import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlLiteral,
+  typedSql,
+} from "#db/sql.ts";
 import { rowWorkMirrorSql } from "#payment/admit-move.ts";
 import { refundAuthorityWorkSql } from "#payment/refund-authority-lifecycle.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -235,12 +242,13 @@ const answered = <Row>(result: ResultSet | undefined, what: string): Row[] =>
     requireValue(result, `Refund All admission returned no ${what} result`),
   );
 
-/** Count the complete refundable set and report its visible send blockers. */
-export const getRefundAllSummary = async (
-  listingId: number,
-): Promise<RefundAllSummary> =>
-  readSummary(
-    await queryAllPrimary<RefundAllSummaryRow>(summaryStatement(listingId)),
+/** Primary-pinned page part for the refundable summary of a listing. */
+export const refundAllSummaryPart = (listingId: number) =>
+  projectPart(
+    primaryPageRows(
+      typedSql<RowsStatement<RefundAllSummaryRow>>(summaryStatement(listingId)),
+    ),
+    readSummary,
   );
 
 /** Check complete safety facts and select only one claim-first candidate batch. */

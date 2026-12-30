@@ -15,7 +15,7 @@ import { unused, widgetRoutes } from "#test-utils/record-api.ts";
 type HolidayShape = RecordShapeOf<Holiday, HolidayInput>;
 const holidayFields = {
   activityName: "Holiday",
-  getAll: () => Promise.resolve([] as Holiday[]),
+  allPart: () => ({ reads: [], rows: () => [] as Holiday[] }),
   list: "holidays",
   logName: (input: HolidayInput) => input.name,
   nameField: "name",

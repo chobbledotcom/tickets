@@ -85,6 +85,7 @@ export const onUsersInvalidated = (listener: () => void): void => {
   usersInvalidationListeners.push(listener);
 };
 
+export const allUsersPart = () => usersCache.allPart();
 export const getAllUsers = (): Promise<User[]> => usersCache.getAll();
 
 /** Invalidate the users cache (for testing or after writes). */

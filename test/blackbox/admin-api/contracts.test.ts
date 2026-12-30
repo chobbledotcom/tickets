@@ -230,6 +230,15 @@ describeWithEnv(
           { recurring_interval: "fortnight" },
           "recurring_interval has an invalid value",
         ],
+        [
+          { date: "2026-02-31T00:00:00Z" },
+          "date must be a UTC instant of a real calendar day",
+        ],
+        [{ months_per_unit: 25 }, "months_per_unit has an invalid value"],
+        [
+          { initial_site_months: 121 },
+          "initial_site_months has an invalid value",
+        ],
       ] as const;
       await expectRefusedApiWrites(
         api,
@@ -238,9 +247,40 @@ describeWithEnv(
         cases.map(([fields, error]) => [{ ...body, ...fields }, error]),
         path,
       );
-      const listing = await addListing(api, body);
+      const created = await api.post(path, { ...body, date: null });
+      expect(created.status).toBe(201);
+      const listing = (created.body as { listing: { id: number } }).listing;
       const edit = `${path}/${listing.id}`;
       await expectRefusedApiWrites(api, "PUT", edit, cases, edit);
+      const unknown = await api.post(path, { ...body, surprise_key: true });
+      expect(unknown.status).toBe(400);
+      const sitePage = await api.post("/api/admin/site-pages", {
+        name: "Page",
+        slug: "valid-page",
+      });
+      const pageId = (sitePage.body as { page: { id: number } }).page.id;
+      const badParent = await api.put(`/api/admin/site-pages/${pageId}`, {
+        parent: 0,
+      });
+      expect(badParent.status).toBe(400);
+      const badStatus = await api.post("/api/admin/attendees", {
+        lines: [{ listingId: listing.id, quantity: 1 }],
+        name: "Test",
+        status: "   ",
+      });
+      expect(badStatus.status).toBe(400);
+      const badToken = await api.post("/api/admin/attendees", {
+        lines: [{ listingId: listing.id, quantity: 1 }],
+        name: "Test",
+        ticketToken: "   ",
+      });
+      expect(badToken.status).toBe(400);
+      const badAdjustment = await api.post("/api/admin/attendees", {
+        adjustments: [{ amount: 100, description: "   " }],
+        lines: [{ listingId: listing.id, quantity: 1 }],
+        name: "Test",
+      });
+      expect(badAdjustment.status).toBe(400);
     });
 
     it("keeps group and listing links usable after slug edits", async () => {

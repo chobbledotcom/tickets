@@ -13,7 +13,10 @@ import { type AuthSession, recordPageGuardFor } from "#features/auth.ts";
 import { applyFlash } from "#features/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
 import { getBaseUrl } from "#features/url.ts";
-import type { AdminRouteIntent } from "#shared/admin-surface/definitions.ts";
+import type {
+  AdminRouteIntent,
+  AdminSurfaceContext,
+} from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import {
   adminDestination,
@@ -77,6 +80,8 @@ export interface PageCtx {
   /** The canonical URL of the active tab — what sub-actions return to. */
   returnUrl: string;
   session: AuthSession;
+  /** Per-render surface context shared across the page's tabs and panels. */
+  surface: AdminSurfaceContext;
   /** Mint a sibling tab's URL (for example, an Overview preview linking to the full
    * Activity tab). The only sanctioned way to build a tab URL. */
   tabHref: (slug: string) => string;
@@ -156,17 +161,29 @@ export const summarySection = <E>(
   rows: (entity: E, ctx: PageCtx) => Promise<SummaryRow[]>,
 ): Section<E> => ({ kind: "summary", rows });
 
-/** One entity's whole page, as data. */
-export type EntityPageDef<E, Id extends EntityId = number> = {
+/** Stage 1 id-keyed banner slot shared by entity and edit page definitions. */
+export type EntityBannerOnly<E, Id extends EntityId = number> = {
+  /** Stage 1 id-keyed banner part batched with the entity read. */
+  bannerPart?: EntityBannerPart<E, Id>;
+};
+
+/** Stage 1 and Stage 2 banner slots are mutually exclusive so Stage 1 never
+ *  queries a banner that Stage 2 discards. */
+type EntityBannerSlot<E, Id extends EntityId = number> =
+  | (EntityBannerOnly<E, Id> & { postBannerPart?: never })
+  | {
+      bannerPart?: never;
+      /** Stage 2 banner part batched with post-entity tab parts. */
+      postBannerPart?: PostBannerPart<E>;
+    };
+
+/** Shared non-banner fields of an entity page declaration. */
+export type EntityPageBase<E, Id extends EntityId = number> = {
   /** Stage 1 entity part batched with banner, title nav, and active tab. */
   entityPart: PartFactory<Id, E | null>;
   /** The roles this page's tabs serve when the folded floor beneath the record path
    * is wider than the tabs — see `recordPageGuardFor` (the scanner doors are routes). */
   audience?: readonly AdminLevel[];
-  /** Stage 1 id-keyed banner part batched with the entity read. */
-  bannerPart?: EntityBannerPart<E, Id>;
-  /** Stage 2 banner part batched with post-entity tab parts. */
-  postBannerPart?: PostBannerPart<E>;
   /** The route this page serves. Its declaration gives the page both its URLs
    * and its GET auth floor — the weakest role that can see any tab. Neither
    * is written here a second time. */
@@ -186,6 +203,13 @@ export type EntityPageDef<E, Id extends EntityId = number> = {
   titleNavPart?: EntityTitleNavPart<E, Id>;
   titleOf: (entity: E) => string;
 };
+
+/** One entity's whole page, as data. */
+export type EntityPageDef<E, Id extends EntityId = number> = EntityPageBase<
+  E,
+  Id
+> &
+  EntityBannerSlot<E, Id>;
 
 /** The per-record view arguments the page parts share: the entity the part
  *  renders against, the page context, and the record id the page serves. */

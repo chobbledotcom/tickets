@@ -144,6 +144,7 @@ export const groupRecord = defineNamedRowRecord<
     );
     await categoryGroupLinks.setItemCategoriesTx(tx, id, input.categoryIds);
   },
+  /* jscpd:ignore-start -- static data, not code */
   allPart: groups.allPart,
   api: ADMIN_API_RESOURCES.groups,
   deleteRefusal: soldHiddenPackageError,
@@ -156,4 +157,5 @@ export const groupRecord = defineNamedRowRecord<
   saveLanding: "group",
   surface: "groups",
   table: tables.groups,
+  /* jscpd:ignore-end */
 });

@@ -3,14 +3,17 @@
  * Admin QR scanner page template
  */
 
+import type { GuideSectionId } from "#features/guide/anchors.ts";
 import { guideFooter } from "#features/guide/footer.tsx";
 import { t, tWithHoles } from "#i18n";
+import type { Child } from "#jsx/jsx-runtime.ts";
 import { guideOf, navActiveOf } from "#shared/admin-surface/faces.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { SCANNER_JS_PATH } from "#shared/asset-paths.ts";
 import { getCurrentCsrfToken } from "#shared/request-context.ts";
 import { SCANNER_WORD_TABLE } from "#shared/scanner-words.ts";
-import { AdminNav } from "#templates/admin/nav.tsx";
+import { AdminNav, navCtx } from "#templates/admin/nav.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminGetForm } from "#templates/components/admin-form.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
@@ -99,25 +102,68 @@ export const ConfirmOverlay = (
     name: "confirm",
   });
 
-/** The shell both scanner pages wrap: the admin nav over the page's title.
- * The camera page adds its own script through `headExtra`. */
-const scannerShell = (
+/** Shared labelled text-input group for manual scanner search forms. */
+export const ScannerInputField = ({
+  children,
+  inputAttrs,
+  inputId,
+  label,
+  placeholder,
+  wrapperClass,
+}: {
+  children: Child;
+  inputAttrs: Record<string, string | boolean>;
+  inputId: string;
+  label: string;
+  placeholder: string;
+  wrapperClass: string;
+}): JSX.Element => (
+  <>
+    <label for={inputId}>{label}</label>
+    <div class={wrapperClass}>
+      <input
+        {...inputAttrs}
+        autocomplete="off"
+        id={inputId}
+        placeholder={placeholder}
+        type="text"
+      />
+      {children}
+    </div>
+  </>
+);
+
+/** The shell all scanner pages wrap: the admin nav over the page's title.
+ * The camera pages add their own script through `headExtra`. */
+export const scannerShell = (
   session: AdminSession,
-  opts: { headExtra?: string | undefined; title: string },
-  body: JSX.Element,
-): string =>
-  String(
+  opts: {
+    active?: AdminDestinationId;
+    guide?: GuideSectionId;
+    headExtra?: string | undefined;
+    title: string;
+  },
+  body: Child,
+): string => {
+  const surface = navCtx(session.adminLevel);
+  return String(
     <Layout
       beforeContent={
-        <AdminNav active={navActiveOf("home")} session={session} />
+        <AdminNav
+          active={navActiveOf(opts.active ?? "home")}
+          session={session}
+          surface={surface}
+        />
       }
       family="admin"
       headExtra={opts.headExtra}
       title={opts.title}
     >
       {body}
+      {opts.guide && guideFooter(opts.guide, surface)}
     </Layout>,
   );
+};
 
 /** The routes one door's page talks to: the scan, its offline list, and
  * its name search. */
@@ -144,6 +190,7 @@ export const adminScannerPage = (
   scannerShell(
     session,
     {
+      guide: guideOf("listingScanner"),
       headExtra: `<meta name="csrf-token" content="${getCurrentCsrfToken()}" /><script src="${SCANNER_JS_PATH}" type="module"></script>`,
       title: t("admin.scanner.title", { name: subject.name }),
     },
@@ -217,34 +264,31 @@ export const adminScannerPage = (
       <article>
         <h2>{t("admin.scanner.manual_checkin")}</h2>
         <AdminGetForm id="manual-checkin" layout="inline">
-          <label for="manual-checkin-input">
-            {t("admin.scanner.search_label")}
-          </label>
-          <div class="combobox">
-            <input
-              aria-autocomplete="list"
-              aria-controls="ticket-options"
-              aria-expanded="false"
-              autocomplete="off"
-              id="manual-checkin-input"
-              placeholder={t("admin.scanner.search_placeholder")}
-              required
-              role="combobox"
-              type="text"
-            />
+          <ScannerInputField
+            inputAttrs={{
+              "aria-autocomplete": "list",
+              "aria-controls": "ticket-options",
+              "aria-expanded": "false",
+              required: true,
+              role: "combobox",
+            }}
+            inputId="manual-checkin-input"
+            label={t("admin.scanner.search_label")}
+            placeholder={t("admin.scanner.search_placeholder")}
+            wrapperClass="combobox"
+          >
             <div
               class="combobox-list hidden"
               id="ticket-options"
               role="listbox"
             ></div>
-          </div>
+          </ScannerInputField>
           <div class="hidden" id="manual-checkin-status"></div>
           <SubmitButton icon="search" id="manual-checkin-submit">
             {t("admin.scanner.search_button")}
           </SubmitButton>
         </AdminGetForm>
       </article>
-      {guideFooter(guideOf("listingScanner"), session.adminLevel)}
     </>,
   );
 

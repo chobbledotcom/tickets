@@ -2,8 +2,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { hashEmail, hashPhone } from "#db/contact-preferences.ts";
 import {
+  bookingFieldsPart,
   buyerVisits,
-  getBookingFields,
   oversubscribedAnswerTiers,
   resolveModifiers,
 } from "#features/modifiers/resolve-db.ts";
@@ -15,6 +15,7 @@ import {
   insertModifierUsage,
   patchModifier,
 } from "#test-utils/modifiers.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /**
  * The counting edges of the pricing engine: how many visits a buyer has, how
@@ -102,7 +103,8 @@ describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
       });
       await patchModifier(penny.id, { trigger: "optional" });
 
-      const [offered] = (await getBookingFields([1])).addOns;
+      const [offered] = (await readTestPart(bookingFieldsPart([1], [1])))
+        .addOns;
       expect(offered).toMatchObject({
         name: "Penny",
         priceLabel: "+£0.01",
@@ -119,7 +121,8 @@ describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
       });
       await patchModifier(rebate.id, { trigger: "optional" });
 
-      const [offered] = (await getBookingFields([1])).addOns;
+      const [offered] = (await readTestPart(bookingFieldsPart([1], [1])))
+        .addOns;
       expect(offered).toMatchObject({ name: "Rebate", requiresPayment: false });
     });
   });

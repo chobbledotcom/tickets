@@ -125,6 +125,10 @@ const handleImageEditGet = imageHandlers.get(
 );
 
 const handleImageEditPost = imageHandlers.post(async (image, form, session) => {
+  const targets = parseItemLinkTargets(form, "imageItems");
+  if (!targets.ok) {
+    return imageRefusalRedirect("imageEdit", image.id, targets.error);
+  }
   const features = settingsRead.features;
   const preserveHiddenKinds = ItemLinkTypeSchema.options.filter(
     (kind) => itemLinkKindRefusal(session.adminLevel, features, kind) !== null,
@@ -135,7 +139,7 @@ const handleImageEditPost = imageHandlers.post(async (image, form, session) => {
       altText: form.getString("altText"),
       filename: image.filename,
       filenameThumb: image.filenameThumb,
-      items: parseItemLinkTargets(form, "imageItems"),
+      items: targets.value,
       name: form.getString("name"),
       preserveHiddenKinds,
       skipMissingItems: true,

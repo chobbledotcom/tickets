@@ -5,7 +5,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { execute, queryOne } from "#db/client.ts";
-import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
+import { paymentMovePart } from "#db/payment-admit-move.ts";
 import { sql } from "#db/sql.ts";
 import { getSubscribedRowOrNull } from "#features/subscriptions/db.ts";
 import { listingDeleteErrorPart } from "#shared/listings-actions.ts";
@@ -40,12 +40,12 @@ const attendeeStillThere = async (attendeeId: number): Promise<boolean> =>
 describeWithEnv("removing a subscribed booking", { db: true }, () => {
   it("blocks the delete of an attendee with a live subscription, not the merge", async () => {
     const ada = await subscribe("Ada", MONTHLY);
-    expect((await loadPaymentMoveSnapshot([ada.attendeeId])).admission).toEqual(
-      {
-        delete: { kind: "blocked", reason: LIVE_REFUSAL },
-        merge: { kind: "available" },
-      },
-    );
+    expect(
+      (await readTestPart(paymentMovePart([ada.attendeeId]))).admission,
+    ).toEqual({
+      delete: { kind: "blocked", reason: LIVE_REFUSAL },
+      merge: { kind: "available" },
+    });
   });
 
   it("refuses to delete an attendee with a live subscription", async () => {
@@ -59,7 +59,7 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
   it("deletes an attendee whose subscription ended", async () => {
     const ada = await subscribe("Ada", ENDED);
     expect(
-      (await loadPaymentMoveSnapshot([ada.attendeeId])).admission.delete,
+      (await readTestPart(paymentMovePart([ada.attendeeId]))).admission.delete,
     ).toEqual({ kind: "available" });
     await deleteAttendee(ada.attendeeId);
     expect(await attendeeStillThere(ada.attendeeId)).toBe(false);

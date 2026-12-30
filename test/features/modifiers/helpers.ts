@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getAllModifiers } from "#features/modifiers/db.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { getAllModifiers } from "#test-utils/modifiers.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import type { Modifier } from "#types";
 

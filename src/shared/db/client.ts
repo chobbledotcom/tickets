@@ -209,12 +209,22 @@ export const resultsOf = <Statements extends readonly SqlStatement[]>(
   results: ResultSet[],
 ): ResultsOf<Statements> => results as ResultsOf<Statements>;
 
-/** Reject any non-SELECT statement passed to a read-only batch or snapshot. */
+/** Reject any non-SELECT or duplicate (sql, args) statement in a read batch. */
 const requireReadStatements = (statements: readonly SqlStatement[]): void => {
   for (const statement of statements) {
     if (!isReadSql(statement.sql)) {
       throw new Error(
         `Read-only batch executors accept only SELECT statements: ${statement.sql}`,
+      );
+    }
+  }
+  const byQuery = Map.groupBy(statements, (statement) =>
+    JSON.stringify([statement.sql, statement.args]),
+  );
+  for (const group of byQuery.values()) {
+    if (group.length > 1) {
+      throw new Error(
+        `Read-only batch received duplicate statement: ${requireValue(group[0], "Read group is empty").sql}`,
       );
     }
   }

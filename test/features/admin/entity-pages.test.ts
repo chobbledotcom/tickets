@@ -400,14 +400,14 @@ describe("batched entityPage", () => {
     expectIncludesAll(await summary.text(), ['<th scope="row">Name</th>']);
     expect((await skip.renderPage(SESSION, 7, "empty")).status).toBe(200);
     const override = await skip.renderPage(SESSION, 7, "actions", {
-      panel: panelPart(
-        () => staticPart("err"),
+      panel: postPanelPart(
+        (e) => staticPart(`err-${e.id}`),
         (err, e) => Raw({ html: `<p>${e.name}:${err}</p>` }),
       ),
       status: 400,
     });
     expect(override.status).toBe(400);
-    assertStringIncludes(await override.text(), "<p>Item:err</p>");
+    assertStringIncludes(await override.text(), "<p>Item:err-7</p>");
   });
 
   it("batches Stage 2 parts and handles missing banners", async () => {
@@ -420,23 +420,19 @@ describe("batched entityPage", () => {
     });
     expect((await bare.renderPage(SESSION, 1, "")).status).toBe(200);
     const { calls, record } = recorder();
+    const rec = <T>(key: string, value: T) => {
+      record(key);
+      return staticPart(value);
+    };
     const staged = defineEntityPage<Fixture>({
       destination: "holiday",
-      entityPart: (id) => {
-        record(`entity:${id}`);
-        return staticPart({ id, name: "Staged", paid: false });
-      },
-      postBannerPart: (e) => {
-        record(`postBanner:${e.name}`);
-        return staticPart(p(`PB:${e.name}`));
-      },
+      entityPart: (id) =>
+        rec(`entity:${id}`, { id, name: "Staged", paid: false }),
+      postBannerPart: (e) => rec(`postBanner:${e.name}`, p(`PB:${e.name}`)),
       tabs: [
         overviewTab(
           postPanelPart(
-            (e) => {
-              record(`after:${e.id}`);
-              return staticPart(`post-${e.id}`);
-            },
+            (e) => rec(`after:${e.id}`, `post-${e.id}`),
             (data, e) => p(`${e.name}:${data}`),
           ),
         ),
@@ -445,14 +441,9 @@ describe("batched entityPage", () => {
           slug: "edit",
           ...twoStagePanelPart<Fixture, string, string>({
             render: (data, e) => p(`${e.name}:${data}`),
-            stage1: (id) => {
-              record(`s1:${id}`);
-              return staticPart(`first-${id}`);
-            },
-            stage2: (e, _ctx, first) => {
-              record(`s2:${e.name}:${first}`);
-              return staticPart(`${first}-second`);
-            },
+            stage1: (id) => rec(`s1:${id}`, `first-${id}`),
+            stage2: (e, _ctx, first) =>
+              rec(`s2:${e.name}:${first}`, `${first}-second`),
           }),
         },
         { labelKey: "entity.tab.activity", sections: [], slug: "plain" },
@@ -477,15 +468,31 @@ describe("batched entityPage", () => {
       "s2:Staged:first-9",
     ]);
     assertStringIncludes(await textOf("plain"), "<p>PB:Staged</p>");
-    const noBanner = defineEntityPage<Fixture>({
+    const fallback = defineEntityPage<Fixture>({
       destination: "holiday",
-      entityPart: (id) => staticPart({ id, name: "Solo", paid: false }),
-      tabs: [overviewTab(postPanelPart((e) => staticPart(`solo-${e.id}`), p))],
+      entityPart: (id) => staticPart({ id, name: "Fallback", paid: false }),
+      tabs: [
+        {
+          labelKey: "entity.tab.overview",
+          slug: "hidden-first",
+          visible: (e) => e.paid,
+          ...panelPart(() => staticPart("WRONG"), p),
+        },
+        {
+          labelKey: "entity.tab.edit",
+          slug: "next",
+          visible: (e) => e.id === 7,
+          ...panelPart((id) => staticPart(`RIGHT-${id}`), p),
+        },
+        { labelKey: "entity.tab.activity", sections: [], slug: "plain" },
+      ],
       titleOf: (e) => e.name,
     });
-    assertStringIncludes(
-      await (await noBanner.renderPage(SESSION, 3, "")).text(),
-      "<p>solo-3</p>",
-    );
+    const html = await (await fallback.renderPage(SESSION, 7, "")).text();
+    expectIncludesAll(html, ["<p>RIGHT-7</p>"]);
+    expect(html.includes("WRONG")).toBe(false);
+    const plain = await (await fallback.renderPage(SESSION, 8, "")).text();
+    expect(plain.includes("WRONG")).toBe(false);
+    expect(plain.includes("RIGHT-")).toBe(false);
   });
 });

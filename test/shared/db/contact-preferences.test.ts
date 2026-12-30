@@ -173,6 +173,15 @@ describeWithEnv("contact-preferences: visit counter", { db: true }, () => {
     expect(await getVisits(email)).toBe(1);
     expect(await getVisits(phone)).toBe(2);
   });
+
+  it("getVisits accepts a list of hashes and returns 0 for an empty list", async () => {
+    expect(await getVisits([])).toBe(0);
+    const email = await hashEmail("batch-email@example.com");
+    const phone = await hashPhone("07700 900333");
+    await setContactVisits(email, 1);
+    await setContactVisits(phone, 3);
+    expect(await getVisits([email, phone])).toBe(3);
+  });
 });
 
 describeWithEnv("contact-preferences: erasure", { db: true }, () => {

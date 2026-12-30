@@ -25,7 +25,7 @@ import {
   resultRows,
   type TxScope,
 } from "#db/client.ts";
-import { projectPageRows, readPart } from "#db/fill-together.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { batchOnScope } from "#db/scope-batch.ts";
 import { desc, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -284,9 +284,6 @@ export const listingActivityPart = activityFor((listingId) => ({ listingId }));
 export const attendeeActivityPart = activityFor((attendeeId) => ({
   attendeeId,
 }));
-
-export const getAttendeeActivityLog = (attendeeId: number, limit?: number) =>
-  readPart(attendeeActivityPart(attendeeId, limit));
 
 /** The extra row signals more history. Never open its message or look up its names. */
 export const globalActivityReads = (limit: number) => {

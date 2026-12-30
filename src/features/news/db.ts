@@ -18,7 +18,7 @@ import {
   useTransaction,
 } from "#db/client.ts";
 import { existenceProbe } from "#db/existence.ts";
-import { pageRows, projectPageRows } from "#db/fill-together.ts";
+import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
 import {
   itemImageValues,
   openItemImages,
@@ -26,7 +26,6 @@ import {
 } from "#db/images.ts";
 import { clearItemLinkStatements } from "#db/item-link-cleanup.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
-import { readRows } from "#db/read.ts";
 import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -77,11 +76,14 @@ export const hasNewsPostsPart = existenceProbe(
   sql`SELECT id FROM news_posts LIMIT 1`,
 );
 
+export const newsPostSummariesPart = () =>
+  pageRows(newestFirst.select(summaryColumns));
+
 /** Load the summary projection for every post, newest first: id, created,
  * slug, name, snippet — no image reads or decrypts. Feeds the RSS feed and the
  * admin list, which render no images. */
 export const getNewsPostSummaries = (): Promise<NewsPostSummary[]> =>
-  readRows(newestFirst.select(summaryColumns));
+  readPart(newsPostSummariesPart());
 
 export const newsPostSlugsPart = () => pageRows(newestFirst.pick("slug"));
 

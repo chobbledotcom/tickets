@@ -62,7 +62,11 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import { commaParts } from "#shared/split.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
-import { parseParams, pickListIdsParam } from "#shared/validation/params.ts";
+import {
+  parseParams,
+  pickListIdsParam,
+  whenFieldShown,
+} from "#shared/validation/params.ts";
 import {
   type DayPrices,
   type ListingType,
@@ -202,17 +206,14 @@ const readListingForm = <Values extends ListingFormValues>(
   const links = parseParams(
     submitted,
     v.object({
-      categoryIds: pickListIdsParam("terms.categories"),
+      categoryIds: whenFieldShown(
+        settingsRead.features.categories,
+        pickListIdsParam("terms.categories"),
+      ),
       groupIds: pickListIdsParam("terms.groups"),
     }),
   );
   if (!links.ok) return links;
-  if (
-    !settingsRead.features.categories &&
-    submitted.getAll("categoryIds").length > 0
-  ) {
-    return errorResult(t("fields.validation.unshown_field"));
-  }
   const fields = formFieldsInput(
     LISTING_FIELDS,
     { ...values, useDefaults: submitted.getString("useDefaults") },
@@ -226,9 +227,7 @@ const readListingForm = <Values extends ListingFormValues>(
         fields.listingType,
         mode,
       ),
-      categoryIds: settingsRead.features.categories
-        ? links.value.categoryIds
-        : undefined,
+      categoryIds: links.value.categoryIds,
       dayPrices: parseDayPricesFromForm(submitted, checkedDurationDays(values)),
       groupIds: links.value.groupIds,
     },

@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { addTicketPageImageUrls } from "#db/image-urls.ts";
+import { ticketPageImageUrlsPart } from "#db/image-urls.ts";
 import type { AttributeWithOptions } from "#features/attributes/db.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
@@ -21,6 +21,7 @@ import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasInputWithValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 const attributeWithOptions = (
@@ -206,12 +207,14 @@ describe("ticketPage — packages", () => {
           pagePackage(7, [1], { name: "Tent Bundle" }),
         ];
         await withRequestContext(async () => {
-          await addTicketPageImageUrls({
-            listings: [],
-            packages: kits(`![Kit](img#${kit.id})`),
-            questions: [],
-            terms: null,
-          });
+          await readTestPart(
+            ticketPageImageUrlsPart({
+              listings: [],
+              packages: kits(`![Kit](img#${kit.id})`),
+              questions: [],
+              terms: null,
+            }),
+          );
           const html = ticketPage({
             listings: tentAndChairListings(),
             packages: kits(`![Kit](img#${kit.id})`),

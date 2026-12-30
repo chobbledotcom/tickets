@@ -141,12 +141,14 @@ describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
     });
     const publicPath = `/ticket/${listing.slug}`;
 
-    // Empty body and read-only keys write nothing and log no activity.
-    const noop = await api.put(APPEARANCE_PATH, {
-      custom_css_bunny_fonts: true,
-    });
+    // Empty body writes nothing and logs no activity; read-only keys are rejected.
+    const noop = await api.put(APPEARANCE_PATH, {});
     expect(noop.status).toBe(200);
     expectAppearance(noop.body);
+    const rejected = await api.put(APPEARANCE_PATH, {
+      custom_css_bunny_fonts: true,
+    });
+    expect(rejected.status).toBe(400);
     expect(await activityLog(app)).not.toContain("Appearance settings updated");
 
     const versionBefore = customCssVersion((await app.get(publicPath)).html);

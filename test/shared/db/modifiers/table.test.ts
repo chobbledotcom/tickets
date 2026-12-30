@@ -7,7 +7,6 @@ import { sql } from "#db/sql.ts";
 import {
   adjustModifierRevenue,
   getActiveModifiers,
-  getAllModifiers,
   getModifier,
   getModifierGroupListingIdsByModifierId,
   MODIFIER_AGGREGATE_FIELDS,
@@ -15,7 +14,7 @@ import {
 } from "#features/modifiers/db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { insertModifierWithUsages } from "#test-utils/db-helpers/modifier-usages.ts";
-import { insertModifier } from "#test-utils/modifiers.ts";
+import { getAllModifiers, insertModifier } from "#test-utils/modifiers.ts";
 
 describeWithEnv("db modifiers table", { db: true }, () => {
   describe("modifiersTable", () => {

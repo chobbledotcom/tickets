@@ -6,7 +6,7 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import { getAllListings } from "#db/listings/records.ts";
+import { countPublicListings } from "#db/listings/catalog.ts";
 import { settings } from "#db/settings.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { authFlashPage } from "#features/auth-flash-page.ts";
@@ -30,7 +30,6 @@ import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import { maxTextareaValidator } from "#shared/forms/textarea-limit.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type { ListingMode } from "#shared/listing-mode.ts";
-import { isPublicListing } from "#shared/listing-visibility.ts";
 import {
   type PublicListingsMode,
   publicListingsPageServes,
@@ -49,12 +48,6 @@ import {
   adminSiteHomePage,
   adminSiteOrderPage,
 } from "./templates.tsx";
-
-/** Count active, visible listings — every one appears on the order page. */
-const countOrderListings = async (): Promise<number> => {
-  const listings = await getAllListings();
-  return listings.filter(isPublicListing).length;
-};
 
 type PageRenderer = (
   session: AuthSession,
@@ -288,7 +281,7 @@ const sitePageRoutes = Object.fromEntries([
  * show, then renders the toggle + intro-text forms. */
 const handleSiteOrderGet = authPageAt("siteOrder")(
   async (session, _request, flash) => {
-    const listingCount = await countOrderListings();
+    const listingCount = await countPublicListings();
     return adminSiteOrderPage(
       session,
       settings.orderIntroText,

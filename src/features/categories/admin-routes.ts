@@ -45,16 +45,12 @@ import type { FormParams } from "#shared/form-data.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
 import { listWith } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
-import {
-  PositiveIntSchema,
-  parsePositiveInt,
-} from "#shared/validation/number.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
 import {
   parseParams,
   repeatedParam,
@@ -109,17 +105,6 @@ const parentOptionsFor = (
     }));
 };
 
-/** Read the submitted parent. Blank means the top level. */
-const parentIdOf = (form: FormParams): number | null => {
-  const raw = form.getString("parentCategoryId");
-  return raw === ""
-    ? null
-    : requireValue(
-        parsePositiveInt(raw),
-        "The category parent box holds no category id",
-      );
-};
-
 const extraFieldsSchema = () =>
   v.object({
     groupIds: repeatedParam(
@@ -136,65 +121,59 @@ const extraFieldsSchema = () =>
     ),
   });
 
-/** Check the page controls outside the shared form schema. */
-const validateExtraFields = (form: FormParams): string | null => {
-  const parsed = parseParams(form, extraFieldsSchema());
-  return parsed.ok ? null : parsed.error;
-};
+type CategoryExtraFields = v.InferOutput<ReturnType<typeof extraFieldsSchema>>;
 
 const categoryFieldsInput = formInput(CATEGORY_FIELDS);
 
 /** One category write input from a form and its generated or submitted slug. */
 const categoryInput = (
   values: FormValues<typeof categoryForms.create>,
-  form: FormParams,
+  extra: CategoryExtraFields,
   slug: string,
-  links?: { groupIds: readonly number[]; listingIds: readonly number[] },
+  withLinks: boolean,
 ): CategoryInput => ({
   ...categoryFieldsInput(values),
-  ...links,
-  parentCategoryId: parentIdOf(form),
+  ...(withLinks
+    ? { groupIds: extra.groupIds, listingIds: extra.listingIds }
+    : {}),
+  parentCategoryId: extra.parentCategoryId,
   slug,
 });
 
 const toCreateInput = async (
   values: FormValues<typeof categoryForms.create>,
-  form: FormParams,
+  _form: FormParams,
+  extra: CategoryExtraFields,
 ): Promise<CategoryInput> => {
   const { slug } = await generateUniqueEntitySlug(isCategorySlugTaken);
-  return categoryInput(values, form, slug);
+  return categoryInput(values, extra, slug, false);
 };
 
 const toEditInput = (
   values: FormValues<typeof categoryForms.edit>,
-  form: FormParams,
+  _form: FormParams,
+  extra: CategoryExtraFields,
 ): CategoryInput =>
-  categoryInput(values, form, normalizeSlug(values.slug), {
-    groupIds: form.getNumberArray("groupIds"),
-    listingIds: form.getNumberArray("listingIds"),
-  });
+  categoryInput(values, extra, normalizeSlug(values.slug), true);
 
 /** The Edit tab's panel, with the parents the loaded categories allow and the
  *  listings and groups the category can link. */
 const editPart = (id: number, rejected?: RejectedEdit) =>
-  combinePageParts(
-    {
-      all: adminCategoryRowsPart(),
-      groups: choicePart({
-        options: groupChoicesPart(),
-        selected:
-          rejected?.form.getNumberArray("groupIds") ??
-          categoryGroupLinks.itemIdsPart(id),
-      }),
-      listings: choicePart({
-        options: listingOptionsPart(),
-        selected:
-          rejected?.form.getNumberArray("listingIds") ??
-          categoryListingLinks.itemIdsPart(id),
-      }),
-    },
-    (data) => data,
-  );
+  combinePageParts({
+    all: adminCategoryRowsPart(),
+    groups: choicePart({
+      options: groupChoicesPart(),
+      selected:
+        rejected?.form.getNumberArray("groupIds") ??
+        categoryGroupLinks.itemIdsPart(id),
+    }),
+    listings: choicePart({
+      options: listingOptionsPart(),
+      selected:
+        rejected?.form.getNumberArray("listingIds") ??
+        categoryListingLinks.itemIdsPart(id),
+    }),
+  });
 
 const editPanel = (rejected?: RejectedEdit) =>
   panelPart<Category, Awaited<ReturnType<ReturnType<typeof editPart>["rows"]>>>(
@@ -272,16 +251,13 @@ const overviewLinksPart = (id: number) => {
   const tickets = from(tables.category_listings, { listing: {} }).where({
     categoryId: id,
   });
-  return combinePageParts(
-    {
-      linkedGroups: linkedNames(groups, (link) => link.group),
-      listings: linkedNames(tickets, (link) => link.listing),
-      relatives: pageRows(
-        family.pick("id", "name", "sortOrder", "parentCategoryId"),
-      ),
-    },
-    (links) => links,
-  );
+  return combinePageParts({
+    linkedGroups: linkedNames(groups, (link) => link.group),
+    listings: linkedNames(tickets, (link) => link.listing),
+    relatives: pageRows(
+      family.pick("id", "name", "sortOrder", "parentCategoryId"),
+    ),
+  });
 };
 
 /** The read-only Overview summary rows and description for one category. */
@@ -392,6 +368,7 @@ const pages = recordPages(categoryRecord, {
     ),
   editForm: categoryForms.edit(),
   form: categoryForms.create(),
+  parseExtraForm: (form) => parseParams(form, extraFieldsSchema()),
   renderDelete: categoryDeletePage,
   renderEditError: editErrorRenderer(() => categoryPage, "edit", {
     part: editPanel,
@@ -409,7 +386,6 @@ const pages = recordPages(categoryRecord, {
   },
   toEditInput,
   toInput: toCreateInput,
-  validateForm: validateExtraFields,
 });
 
 export const adminHandlers = defineAdminRoutes({

@@ -3,13 +3,18 @@ import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
   cachedPart,
+  combinePageParts,
+  primaryPart,
   projectPart,
   readPage,
+  readPageWithStatement,
   readPart,
   readWhenPresent,
   whenPart,
+  withAlongside,
 } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
 import { hasNewsPostsPart } from "#features/news/db.ts";
 import { sitePages, sitePagesNavPart } from "#features/site-pages/db.ts";
 import {
@@ -173,5 +178,49 @@ describeWithEnv("db > fill-together", { db: true }, () => {
     const result = await readWhenPresent(primary, { secondary });
     expect(result).toBeNull();
     expect(events).toEqual(["alongside"]);
+  });
+
+  it("deduplicates identical SQL statements inside one readPage and fans results to all listeners", async () => {
+    const page = await records.site_pages.insert({
+      hidden: false,
+      name: "Dedup page",
+      slug: "dedup-page",
+      slugIndex: await hmacHash("dedup-page"),
+      sortOrder: 1,
+    });
+    const calls = await countDatabaseCalls(1, async () => {
+      const result = await readPage({
+        first: records.site_pages.onePart(page.id),
+        second: records.site_pages.onePart(page.id),
+      });
+      expect(result.first?.id).toBe(page.id);
+      expect(result.second?.id).toBe(page.id);
+    });
+    expect(calls).toBe(1);
+    const saved = await readPageWithStatement(
+      {
+        first: records.site_pages.onePart(page.id),
+        second: records.site_pages.onePart(page.id),
+      },
+      sql`SELECT 1`,
+    );
+    expect(saved.first?.id).toBe(page.id);
+    expect(saved.second?.id).toBe(page.id);
+  });
+
+  it("primaryPart marks reads primary and withAlongside merges inner alongside promises", async () => {
+    const events: string[] = [];
+    const record = async (name: string) => {
+      await Promise.resolve();
+      // single-assignment-ignore: records test call order
+      events.push(name);
+    };
+    const inner = cachedPart([], () => "ok", record("inner"));
+    const wrapped = withAlongside(inner, record("outer"));
+    const combined = combinePageParts({ wrapped });
+    expect(await readPart(combined)).toEqual({ wrapped: "ok" });
+    expect(events).toEqual(["inner", "outer"]);
+    const forced = primaryPart(records.site_pages.onePart(999999));
+    expect(forced.reads[0]?.needsPrimary?.()).toBe(true);
   });
 });

@@ -7,7 +7,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { jsonResponse } from "#features/response.ts";
-import { authResponsePageRoute } from "#features/route-gates.ts";
+import { guardedDestinationRoutes } from "#features/route-gates.ts";
 import {
   BOOKING_OPTION_KINDS,
   type BookingOption,
@@ -40,5 +40,9 @@ const loadBookingOptions = async () => {
 };
 
 export const adminHandlers = defineAdminRoutes({
-  ...authResponsePageRoute("/admin/bookings/options")(loadBookingOptions),
+  ...guardedDestinationRoutes({
+    bookingOptions: {
+      get: ({ responsePage }) => responsePage(loadBookingOptions),
+    },
+  }),
 });

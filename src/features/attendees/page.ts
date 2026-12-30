@@ -7,6 +7,7 @@
 
 import { combinePageParts } from "#db/fill-together.ts";
 import { packagePathsPart } from "#db/groups.ts";
+import { allListingsPart } from "#db/listings/records.ts";
 import {
   type PaymentMoveSnapshot,
   paymentMovePart,
@@ -30,7 +31,6 @@ import {
 } from "#features/logistics/attendee-tab.ts";
 import { AttendeeLogisticsPanel } from "#features/logistics/attendee-tab-template.tsx";
 import { refundReferenceProblemMessage } from "#features/refunds/readiness-problem.ts";
-import { identity } from "#fp";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
@@ -54,7 +54,7 @@ import { attendeeSummaryRows } from "./page.tsx";
 import {
   buildEditFormFromAttendee,
   buildTemplateDataPart,
-  getRenderListings,
+  selectRenderListings,
 } from "./page-data.ts";
 import { activityPanel, customerBannerPart, stockPanel } from "./panels.ts";
 import { questionsForAttendeePart } from "./questions.ts";
@@ -188,17 +188,19 @@ const editPanel = twoStagePanelPart({
   render: (data: AttendeeFormTemplateData) => AttendeeFormPanel({ data }),
   stage1: async (id: number) => {
     const key = await requireRequestPrivateKey();
-    return combinePageParts(
-      {
-        paths: packagePathsPart(),
-        selection: questionsForAttendeePart(id, key),
-      },
-      identity,
-    );
+    return combinePageParts({
+      listings: allListingsPart(),
+      paths: packagePathsPart(),
+      selection: questionsForAttendeePart(id, key),
+    });
   },
-  stage2: async (entity: CustomerMoneyRecord, ctx, { paths, selection }) => {
+  stage2: (
+    entity: CustomerMoneyRecord,
+    ctx,
+    { listings, paths, selection },
+  ) => {
     const { attendee, existing } = entity;
-    const renderListings = await getRenderListings(existing);
+    const renderListings = selectRenderListings(listings, existing);
     const { parsed, hasMixedTimings } = buildEditFormFromAttendee(
       attendee,
       existing,
@@ -249,17 +251,14 @@ export const logisticsPanel = (submitted?: SubmittedLogistics) =>
 
 const actionsPanel = postPanelPart(
   (entity: CustomerMoneyRecord, ctx) =>
-    combinePageParts(
-      {
-        merge: mergePanelPart(
-          entity.attendee,
-          entity.existing,
-          ctx.query.get("token"),
-        ),
-        paymentMove: paymentMovePart([entity.attendee.id]),
-      },
-      identity,
-    ),
+    combinePageParts({
+      merge: mergePanelPart(
+        entity.attendee,
+        entity.existing,
+        ctx.query.get("token"),
+      ),
+      paymentMove: paymentMovePart([entity.attendee.id]),
+    }),
   ({ merge, paymentMove }, entity: CustomerMoneyRecord, ctx) => [
     actionSection(ATTENDEE_ACTIONS, "entity.tab.actions", {
       ctx,

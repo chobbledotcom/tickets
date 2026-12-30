@@ -125,10 +125,9 @@ describe("limits", () => {
       expect(positiveIntOrDefault("abc", 99)).toBe(99);
     });
 
-    it("truncates fractional part (parseInt behaviour)", () => {
-      // parseInt("3.9") === 3. This documents observed behaviour — callers
-      // passing a float string get the floor, not a rounded value.
-      expect(positiveIntOrDefault("3.9", 99)).toBe(3);
+    it("falls back for fractional or trailing-garbage input", () => {
+      expect(positiveIntOrDefault("3.9", 99)).toBe(99);
+      expect(positiveIntOrDefault("12abc", 99)).toBe(99);
     });
   });
 

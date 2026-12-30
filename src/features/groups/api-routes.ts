@@ -7,7 +7,7 @@ import { combinePageParts } from "#db/fill-together.ts";
 import { generateUniqueGroupSlug, groupPackagePricesPart } from "#db/groups.ts";
 import { groupDayPricesByGroupIdPart } from "#db/listing-prices.ts";
 import { categoryGroupLinks } from "#features/categories/db.ts";
-import { identity, mapById } from "#fp";
+import { mapById } from "#fp";
 import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import {
   closedFieldsFor,
@@ -100,14 +100,11 @@ const groupHydration: RecordHydration<
       };
     })(rows),
   part: (ids) =>
-    combinePageParts(
-      {
-        categoriesOf: categoryGroupLinks.categoriesByItemWhenEnabledPart(ids),
-        dayPricesByGroup: groupDayPricesByGroupIdPart(ids),
-        rowsByGroup: groupPackagePricesPart(ids),
-      },
-      identity,
-    ),
+    combinePageParts({
+      categoriesOf: categoryGroupLinks.categoriesByItemWhenEnabledPart(ids),
+      dayPricesByGroup: groupDayPricesByGroupIdPart(ids),
+      rowsByGroup: groupPackagePricesPart(ids),
+    }),
 };
 
 export const apiHandlers = recordApi(groupRecord, {

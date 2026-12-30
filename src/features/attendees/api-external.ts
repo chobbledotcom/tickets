@@ -4,6 +4,7 @@
  * the first run stored. */
 
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
+import { knownPart, type PagePart } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
 import {
   externalIdHeldRefusal,
@@ -19,13 +20,25 @@ import type { Attendee } from "#types";
 /** The source a create body names, and the attendee's id there. */
 export type ApiExternalLink = { externalId: string; source: ExternalSource };
 
-/** Look up the external source for a validated link reference. The read pins
- *  to the primary, so a source created just before is always found. */
-export const resolveExternalLink = async (
-  link: { readonly externalId: string; readonly sourceId: number } | undefined,
-): Promise<Result<ApiExternalLink | undefined, ParamFault<"link">>> => {
+type ExternalLinkRef = {
+  readonly externalId: string;
+  readonly sourceId: number;
+};
+
+/** Primary-pinned lookup for an optional external source link reference. */
+export const externalSourceLinkPart = (
+  link: ExternalLinkRef | undefined,
+): PagePart<ExternalSource | null> =>
+  link === undefined
+    ? knownPart(null)
+    : records.external_sources.onePrimaryPart(link.sourceId);
+
+/** Turn a preloaded external source into the validated API link, or refuse. */
+export const resolveExternalSource = (
+  link: ExternalLinkRef | undefined,
+  source: ExternalSource | null,
+): Result<ApiExternalLink | undefined, ParamFault<"link">> => {
   if (link === undefined) return okResult(undefined);
-  const source = await records.external_sources.findPrimary(link.sourceId);
   if (source === null) {
     return errorResult(paramFault("link", "", "Unknown external source"));
   }

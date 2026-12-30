@@ -2,9 +2,10 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { decryptPiiBlob } from "#db/attendees/pii.ts";
+import { readWhenPresent } from "#db/fill-together.ts";
 import {
-  getListingWithCount,
   getListingWithCountPrimary,
+  listingWithCountPart,
 } from "#db/listings/records.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
@@ -21,9 +22,9 @@ import { fail, ok } from "#shared/response.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { ListingWithCount } from "#types";
 import {
-  getRefundAllSummary,
   loadRefundAllBatch,
   type RefundAllSummary,
+  refundAllSummaryPart,
 } from "./bulk-candidates.ts";
 import { getRefundCandidates } from "./candidates.ts";
 import {
@@ -50,10 +51,12 @@ const handleAdminRefundAllGet = (
   { id }: ListingRouteParams,
 ): Promise<Response> =>
   pageGuardRun("/admin/listing/:id/refund-all", request, async (session) => {
-    const listing = await getListingWithCount(id);
-    if (listing === null) return notFoundResponse();
+    const loaded = await readWhenPresent(listingWithCountPart(id), {
+      summary: refundAllSummaryPart(id),
+    });
+    if (loaded === null) return notFoundResponse();
+    const { primary: listing, summary } = loaded;
     const flash = applyFlash(request);
-    const summary = await getRefundAllSummary(id);
     const blocker = refundAllBlockerMessage(summary.blockedBy);
     const { total } = summary;
     return total === 0

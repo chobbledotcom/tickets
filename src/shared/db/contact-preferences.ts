@@ -20,7 +20,8 @@ import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { execute, executeBatch, queryOne } from "#db/client.ts";
 import { projectPageRows } from "#db/fill-together.ts";
 import { queryColumnSet } from "#db/query.ts";
-import { readBatch } from "#db/read.ts";
+import { readBatch, readRows } from "#db/read.ts";
+import { among } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -115,11 +116,18 @@ export const getUnsubscribedHashSet = (): Promise<Set<string>> =>
     "contactHash",
   );
 
-export const getVisits = async (hash: string): Promise<number> => {
-  const row = await queryOne<{ visits: number }>(
-    preferenceOf(hash).pick("visits"),
+/** Highest visit count stored across one or more contact hashes, or 0. */
+export const getVisits = async (
+  target: string | readonly string[],
+): Promise<number> => {
+  const hashes = typeof target === "string" ? [target] : [...target];
+  if (hashes.length === 0) return 0;
+  const rows = await readRows(
+    from(tables.contact_preferences)
+      .where((row) => among(row.contactHash, hashes))
+      .pick("visits"),
   );
-  return row?.visits ?? 0;
+  return Math.max(0, ...rows.map((row) => row.visits));
 };
 
 /** Delete a contact's record (GDPR erasure). Returns 1 when a record existed

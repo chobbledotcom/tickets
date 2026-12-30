@@ -18,14 +18,24 @@ import {
   type TxScope,
   useTransaction,
 } from "#db/client.ts";
-import { cachedReadPart, type PagePart } from "#db/fill-together.ts";
+import { cachedReadPart, type PagePart, pageRows } from "#db/fill-together.ts";
 import { clearItemLinkStatements } from "#db/item-link-cleanup.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { existsOn } from "#db/record-table.ts";
-import type { Condition } from "#db/select/expression.ts";
+import {
+  type Condition,
+  type IdFilter,
+  idFilterSql,
+  queryWhenIds,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  typedSql,
+} from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
 import { requestCache } from "#shared/request-cache.ts";
@@ -79,6 +89,16 @@ registerTableInvalidation(["site_page_items"], itemsCache.invalidate);
 /** Every edge, ordered — the single read the public nav's forest is built from. */
 export const getAllPageItems = (): Promise<SitePageItem[]> =>
   itemsCache.getAll();
+
+/** Parent page edges pointing to the given child page ids. */
+export const pageParentEdgePart = (ids: IdFilter): PagePart<SitePageItem[]> =>
+  pageRows(
+    queryWhenIds(ids, () =>
+      typedSql<RowsStatement<SitePageItem>>(
+        sql`SELECT ${SELECT_COLS} FROM site_page_items WHERE item_type = 'page' AND item_id IN (${idFilterSql(ids)})`,
+      ),
+    ),
+  );
 
 /** The same read, as a page part the nav can batch with its other reads. */
 export const allPageItemsPart = (): PagePart<SitePageItem[]> =>

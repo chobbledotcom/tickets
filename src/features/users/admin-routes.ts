@@ -4,7 +4,7 @@ import {
   entityTabRoutes,
 } from "#features/admin/route-tables.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
-import { fieldById, keepAndTake, requiredMapValue } from "#fp";
+import { fieldById, requiredMapValue } from "#fp";
 
 /**
  * Admin user management routes - owner only
@@ -14,15 +14,22 @@ import { unwrapKeyWithToken, wrapKeyWithToken } from "#crypto/keys.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { combinePageParts, readPage, whenPart } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  readPart,
+  whenPart,
+} from "#db/fill-together.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import {
+  allUsersPart,
   createInvitedUser,
   decryptAdminLevel,
   decryptUsername,
   deleteUser,
-  getAllUsers,
   hashInviteCode,
   isInviteExpired,
   isUsernameTaken,
@@ -135,31 +142,53 @@ const toDisplayUser = async (user: User): Promise<DisplayUser> => {
   };
 };
 
-/** Only drivers need assignment names. The Agents tab reuses both reads. */
-const displayUsers = async (rows: User[]): Promise<DisplayUser[]> => {
-  const users = await Promise.all(rows.map(toDisplayUser));
-  if (!settingsRead.features.logistics) return users;
-  const drivers = keepAndTake(
-    (user: DisplayUser) => user.adminLevel === "agent",
-    (user) => user.id,
-  )(users);
-  if (!drivers.length) return users;
-  const { agents, assignments } = await readPage({
-    agents: logisticsAgentsPart(),
-    assignments: userAgents.idsByKeyPart(drivers),
-  });
-  const names = fieldById("name")(agents);
-  return users.map((user) => {
-    if (user.adminLevel !== "agent") return user;
-    const ids = requiredMapValue(assignments, user.id);
-    return {
-      ...user,
-      agentNames: ids.map((id) => requiredMapValue(names, id)),
-    };
-  });
-};
+const withDriverAgents = <Users, Assignments, Result>(
+  usersPart: PagePart<Users>,
+  assignmentsPart: () => PagePart<Assignments>,
+  emptyAssignments: Assignments,
+  project: (
+    users: Users,
+    agents: LogisticsAgent[],
+    assignments: Assignments,
+  ) => Promise<Result>,
+) =>
+  combinePageParts(
+    {
+      agents: assignableAgentsPart(),
+      assignments: whenPart(
+        settingsRead.features.logistics,
+        assignmentsPart,
+        emptyAssignments,
+      ),
+      users: usersPart,
+    },
+    ({ agents, assignments, users }) => project(users, agents, assignments),
+  );
 
-const loadDisplayUsers = async () => displayUsers(await getAllUsers());
+const withAgentNames = (
+  user: DisplayUser,
+  names: ReadonlyMap<number, string>,
+  ids: readonly number[],
+): DisplayUser =>
+  user.adminLevel !== "agent"
+    ? user
+    : { ...user, agentNames: ids.map((id) => requiredMapValue(names, id)) };
+
+/** Only drivers need assignment names. The Agents tab reuses both reads. */
+const allDisplayUsersPart = () =>
+  withDriverAgents(
+    allUsersPart(),
+    () => userAgents.idsByKeyPart(from(tables.users).values((user) => user.id)),
+    new Map<number, number[]>(),
+    async (rows, agents, assignments): Promise<DisplayUser[]> => {
+      const users = await Promise.all(rows.map(toDisplayUser));
+      if (!settingsRead.features.logistics) return users;
+      const names = fieldById("name")(agents);
+      return users.map((user) =>
+        withAgentNames(user, names, assignments.get(user.id) ?? []),
+      );
+    },
+  );
 
 /** Render users page with an error message and return an HTML response */
 const usersErrorResponse = async (
@@ -168,7 +197,7 @@ const usersErrorResponse = async (
   status: number,
 ): Promise<Response> =>
   htmlResponse(
-    adminUsersPage(await loadDisplayUsers(), session, {
+    adminUsersPage(await readPart(allDisplayUsersPart()), session, {
       error,
       inviteLink: "",
     }),
@@ -186,29 +215,16 @@ const assignableAgentsPart = () =>
 
 /** One user with decrypted fields and (for drivers) assigned agent names. */
 const displayUserPart = (id: number) =>
-  combinePageParts(
-    {
-      agents: assignableAgentsPart(),
-      assignments: whenPart(
-        settingsRead.features.logistics,
-        () => userAgents.idsPart(id),
-        [],
-      ),
-      user: userByIdPart(id),
-    },
-    async ({ agents, assignments, user }) => {
+  withDriverAgents(
+    userByIdPart(id),
+    () => userAgents.idsPart(id),
+    [] as number[],
+    async (user, agents, assignments) => {
       if (!user) return null;
       const display = await toDisplayUser(user);
-      if (display.adminLevel !== "agent" || !settingsRead.features.logistics) {
-        return display;
-      }
-      const names = fieldById("name")(agents);
-      return {
-        ...display,
-        agentNames: assignments.map((agentId) =>
-          requiredMapValue(names, agentId),
-        ),
-      };
+      return settingsRead.features.logistics
+        ? withAgentNames(display, fieldById("name")(agents), assignments)
+        : display;
     },
   );
 
@@ -245,13 +261,10 @@ const userPage: EntityPage<DisplayUser> = defineEntityPage({
       "users.agents.edit_link",
       panelPart(
         (id) =>
-          combinePageParts(
-            {
-              agents: assignableAgentsPart(),
-              selectedIds: userAgents.idsPart(id),
-            },
-            (data) => data,
-          ),
+          combinePageParts({
+            agents: assignableAgentsPart(),
+            selectedIds: userAgents.idsPart(id),
+          }),
         ({ agents, selectedIds }, user: DisplayUser) =>
           UserAgentsPanel({
             action: userPage.path(user.id, "agents"),
@@ -343,7 +356,7 @@ const usernameOf = (user: DisplayUser): string => user.username;
 /** The user record: its display read, its name, and its delete. */
 const userRecord = defineRecord<RecordShapeOf<DisplayUser, DisplayUser>>()({
   activityName: "User",
-  getAll: loadDisplayUsers,
+  allPart: allDisplayUsersPart,
   logName: usernameOf,
   nameLabel: "users.name_label",
   nameOf: usernameOf,

@@ -21,7 +21,7 @@ import {
   resultRows,
   type TxScope,
 } from "#db/client.ts";
-import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
+import { orRefusal, paymentMovePart } from "#db/payment-admit-move.ts";
 import { from } from "#db/select/query.ts";
 import {
   type RowOf,
@@ -57,6 +57,7 @@ import {
   seedBooking,
   withModelDb,
 } from "#scripts/verify-models/fixtures/db.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** Compare stored bytes. Even a fresh encryption of the same value is a change. */
 const stored = <Name extends TableName>(table: TableHandle<Name>) =>
@@ -291,7 +292,7 @@ const prepareDeleteRace = async (input: RecordScenario) => {
   await execute(
     sql`UPDATE listing_attendees SET subscription_status = 'canceled' WHERE id = 1`,
   );
-  const preview = await loadPaymentMoveSnapshot([1]);
+  const preview = await readTestPart(paymentMovePart([1]));
   await execute(
     sql`UPDATE listing_attendees SET subscription_status = 'active' WHERE id = 1`,
   );

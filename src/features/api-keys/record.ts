@@ -6,6 +6,8 @@
 
 import { unwrapSessionDataKey } from "#crypto/keys.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
+import { readPart } from "#db/fill-together.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { t } from "#i18n";
 import {
   fieldsTooLongErrorOrNull,
@@ -23,10 +25,10 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { requiredTrimmedText } from "#shared/validation/string.ts";
 import {
   apiKeyDisplayPart,
+  apiKeysForUserPart,
   createApiKey,
   deleteApiKey,
   findApiKeyForUser,
-  getApiKeysForUser,
 } from "./db.ts";
 
 /** One API key as the page lists it. The secret is present only on a create
@@ -79,10 +81,10 @@ const createApiKeyCommand = async (
         dataKey,
         generateSecureToken,
       );
-      const row = (await getApiKeysForUser(session.userId)).find(
-        (key) => key.id === created.id,
+      const row = await runWithPrimaryReads(() =>
+        readPart(apiKeyDisplayPart(created.id, session.userId)),
       );
-      if (row === undefined) {
+      if (row === null) {
         throw new Error(`API key ${created.id} was created but not read back`);
       }
       return { kind: "written", row: { ...row, secret: created.apiKey } };
@@ -94,7 +96,7 @@ export const apiKeyRecord = defineRecord<
   RecordShapeOf<ApiKeyDisplay, ApiKeyInput>
 >()({
   activityName: "API key",
-  getAll: (actor) => getApiKeysForUser(sessionOf(actor).userId),
+  allPart: (actor) => apiKeysForUserPart(sessionOf(actor).userId),
   logName: (input) => input.name,
   nameLabel: "api_keys.name_label",
   nameOf: (key) => key.name,

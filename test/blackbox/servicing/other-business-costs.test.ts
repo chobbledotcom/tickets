@@ -9,6 +9,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { formatDateLabel } from "#shared/date-labels.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
@@ -354,6 +355,15 @@ describeWithEnv(
           targetListingId: "not_a_target",
         });
         expect(recordedNotes(invalidTarget)).toEqual(["Policy"]);
+
+        const tooLongMemo = await recordCost(app, id, {
+          amount: "12.00",
+          memo: "a".repeat(MAX_INPUT_LENGTH + 1),
+          targetListingId: "other",
+        });
+        expect(tooLongMemo.status).toBe(422);
+        expect(tooLongMemo.html).toContain(`${MAX_INPUT_LENGTH}`);
+        expect(recordedNotes(tooLongMemo)).toEqual(["Policy"]);
 
         const afterPurge = await followed(
           app,

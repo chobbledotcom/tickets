@@ -16,7 +16,8 @@ import { putJson } from "#test-utils/api/admin-json.ts";
 import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { describeWithSitePages } from "#test-utils/feature-suites.ts";
-import { racedBy } from "#test-utils/record-queries.ts";
+import { racedBy, recordQueries } from "#test-utils/record-queries.ts";
+import { apiRequest } from "#test-utils/session.ts";
 import { settingsAsStored } from "#test-utils/settings.ts";
 
 describeWithSitePages(
@@ -104,6 +105,34 @@ describeWithSitePages(
       );
       await settingsAsStored();
       expect(settings.terms).toBe(existing);
+    });
+
+    it("hydrates a single site page parent with a narrow item_id edge read", async () => {
+      const parent = await createTestSitePage("parent-narrow");
+      const child = await createTestSitePage("child-narrow");
+      await assertJson(
+        putJson(`/api/admin/site-pages/${child.id}`, { parent: parent.id }),
+        200,
+      );
+      const seen: string[] = [];
+      const restore = recordQueries(seen);
+      try {
+        const body = await assertJson<{ page: { parent: number | null } }>(
+          apiRequest(`/api/admin/site-pages/${child.id}`),
+          200,
+        );
+        expect(body.page.parent).toBe(parent.id);
+      } finally {
+        restore();
+      }
+      expect(
+        seen.some(
+          (query) =>
+            query.includes("FROM site_page_items") &&
+            query.includes("item_type = 'page'") &&
+            query.includes("item_id IN"),
+        ),
+      ).toBe(true);
     });
   },
 );

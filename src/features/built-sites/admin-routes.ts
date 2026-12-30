@@ -1,5 +1,6 @@
 import { mapValues } from "@std/collections/map-values";
 import { logActivity } from "#db/activity-log.ts";
+import { combinePageParts } from "#db/fill-together.ts";
 import {
   defineAdminRoutes,
   recordRoutes,
@@ -9,13 +10,15 @@ import type { RouteHandlerFn } from "#features/router.ts";
 import { t } from "#i18n";
 import { isBuilderEnabled } from "#shared/config.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
-import { getQualifyingTierListings } from "#shared/renewal-tier.ts";
+import { qualifyingTierListingsPart } from "#shared/renewal-tier.ts";
+import { listWithPart } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { rotateRenewalToken } from "#shared/site-renewal.ts";
 import { addMissingSiteSecrets } from "#shared/site-secrets.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { getBuiltSiteForm } from "#templates/fields/admin.ts";
 import { databaseKeyRoutes } from "./database-key.ts";
+import { allBuiltSitesPart } from "./db.ts";
 import { builtSiteFormPost } from "./form.ts";
 import { inBuiltSitesOrder, readBuiltSitesSort } from "./list.ts";
 import { builtSitePage } from "./page.tsx";
@@ -77,16 +80,23 @@ const pages = recordPages(builtSiteRecord, {
   form: getBuiltSiteForm(),
   renderDelete: adminBuiltSiteDeletePage,
   renderEditError: builtSitePage.renderEditError,
-  renderListRequest: async (sites, session, success, request) => {
-    const sortOrder = readBuiltSitesSort(new URL(request.url).searchParams);
-    return adminBuiltSitesPage(
-      inBuiltSitesOrder(sortOrder)(sites),
-      session,
-      success,
-      await getQualifyingTierListings(),
-      sortOrder,
-    );
-  },
+  renderList: listWithPart(
+    () =>
+      combinePageParts({
+        sites: allBuiltSitesPart(),
+        tierListings: qualifyingTierListingsPart(),
+      }),
+    ({ sites, tierListings }, session, success, request) => {
+      const sortOrder = readBuiltSitesSort(new URL(request.url).searchParams);
+      return adminBuiltSitesPage(
+        inBuiltSitesOrder(sortOrder)(sites),
+        session,
+        success,
+        tierListings,
+        sortOrder,
+      );
+    },
+  ),
   renderNew: builtSitePages.newPage,
   toInput: extractBuiltSiteInput,
 });

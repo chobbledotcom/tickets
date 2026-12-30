@@ -3,8 +3,8 @@
  *  the write, where it reads the whole tree in one transaction. */
 
 import {
+  allStockLocationsPart,
   deleteStockLocation,
-  getAllStockLocations,
   type StockLocation,
   type StockLocationInput,
   type StockLocationWithCapacity,
@@ -38,7 +38,7 @@ export const stockLocationRecord = defineNamedRowRecord<
 >()(
   stockRecordSpec(
     "location",
-    getAllStockLocations,
+    allStockLocationsPart,
     stockLocationPart,
     stockLocationRefusals,
     stockLocationWrites,

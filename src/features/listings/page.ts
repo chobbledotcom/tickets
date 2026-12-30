@@ -16,8 +16,8 @@ import {
   type EntityPage,
   panelPart,
   type TabDef,
-  type TabPart,
 } from "#features/admin/entity-pages.ts";
+import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
@@ -113,20 +113,6 @@ const ownerFeature =
   (feature: "questions" | "attributes") => (session: AuthSession) =>
     isOwnerRole(session.adminLevel) && settingsRead.features[feature];
 
-const partTab = (
-  slug: string,
-  labelKey: string,
-  part: TabPart<LoadedListing>,
-  visibleWhen: (session: AuthSession) => boolean,
-  intent: "view" | "write-form" = "write-form",
-): TabDef<LoadedListing> => ({
-  intent,
-  labelKey,
-  slug,
-  visibleWhen,
-  ...part,
-});
-
 const actionsTab: TabDef<LoadedListing> = {
   labelKey: "entity.tab.actions",
   slug: "actions",
@@ -164,48 +150,27 @@ const tabs: TabDef<LoadedListing>[] = [
     visible: (entity) => !entity.listing.purchaseOnly,
     visibleWhen: staffOnly,
   },
-  {
-    ...listingEditPanel(),
-    intent: "write-form",
-    labelKey: "entity.tab.edit",
-    slug: "edit",
-  },
-  partTab("images", "entity.tab.images", listingImages, () =>
-    isStorageEnabled(),
-  ),
-  partTab(
-    "attributes",
-    "entity.tab.attributes",
-    listingAttributes,
-    ownerFeature("attributes"),
-  ),
-  partTab(
-    "questions",
-    "entity.tab.questions",
-    listingQuestions,
-    ownerFeature("questions"),
-  ),
-  partTab(
-    "stock",
-    "entity.tab.stock",
-    listingStock,
-    (session) => staffOnly(session) && settingsRead.features.warehouse,
-  ),
-  {
-    ...listingQr,
-    intent: "write-form",
-    labelKey: "entity.tab.qr",
-    slug: "qr",
+  writeFormTab("edit", "entity.tab.edit", listingEditPanel()),
+  writeFormTab("images", "entity.tab.images", listingImages, {
+    visibleWhen: () => isStorageEnabled(),
+  }),
+  writeFormTab("attributes", "entity.tab.attributes", listingAttributes, {
+    visibleWhen: ownerFeature("attributes"),
+  }),
+  writeFormTab("questions", "entity.tab.questions", listingQuestions, {
+    visibleWhen: ownerFeature("questions"),
+  }),
+  writeFormTab("stock", "entity.tab.stock", listingStock, {
+    visibleWhen: (session) =>
+      staffOnly(session) && settingsRead.features.warehouse,
+  }),
+  writeFormTab("qr", "entity.tab.qr", listingQr, {
     visible: (entity) => entity.publicPage === "available",
     visibleWhen: staffOnly,
-  },
-  partTab(
-    "activity",
-    "entity.tab.activity",
-    listingActivity,
-    staffOnly,
-    "view",
-  ),
+  }),
+  panelTab("activity", "entity.tab.activity", listingActivity, {
+    visibleWhen: staffOnly,
+  }),
   actionsTab,
 ];
 

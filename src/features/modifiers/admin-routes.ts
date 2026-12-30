@@ -17,6 +17,7 @@ import {
   recalculateRoute,
 } from "#features/admin/aggregate-recalculation.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
+import type { PageCtx } from "#features/admin/entity-pages.ts";
 import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
 import { makeMoneyAdjustHandler } from "#features/admin/money-adjust.ts";
 import { recordEditPage } from "#features/admin/record-edit-page.ts";
@@ -35,7 +36,7 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { exceedsCurrencyPrecision } from "#shared/validation/money.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import { getModifierAggregateFields } from "#templates/fields/aggregate.ts";
-import type { AdminSession, Modifier } from "#types";
+import type { Modifier } from "#types";
 import type { ScopeLinks } from "./admin-links.tsx";
 import {
   adjustModifierRevenue,
@@ -139,7 +140,7 @@ const scopeLinksFor = ({
 
 const loadModifierEditPanel = async (
   modifier: Modifier,
-  session: AdminSession,
+  ctx: Pick<PageCtx, "session" | "surface">,
   error?: string,
   values?: Record<string, string | number | null>,
 ): Promise<JSX.Element> => {
@@ -152,7 +153,7 @@ const loadModifierEditPanel = async (
           })
         : knownPart(null),
     ledger:
-      session.adminLevel === "owner"
+      ctx.session.adminLevel === "owner"
         ? accountLedgerPart(modifierAccount(modifier.id), {
             modifiers: new Map([[modifier.id, modifier.name]]),
           })
@@ -160,10 +161,10 @@ const loadModifierEditPanel = async (
     links: scopeLinksFor(modifier),
   });
   return ModifierEditPanel({
-    adminLevel: session.adminLevel,
     answerLinks,
     links,
     modifier,
+    surface: ctx.surface,
     ...(error ? { error } : {}),
     ...(ledger ? { ledger } : {}),
     ...(values ? { values } : {}),
@@ -174,7 +175,7 @@ const modifierPage: EditEntityPage<Modifier> = recordEditPage(modifierRecord, {
   edit: (modifier, ctx, rejected) =>
     loadModifierEditPanel(
       modifier,
-      ctx.session,
+      ctx,
       rejected?.error,
       rejected?.form.toRenderValues(),
     ),

@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  getApiKeysForUser,
+  apiKeysForUserPart,
   touchApiKeyLastUsed,
 } from "#features/api-keys/db.ts";
 import { handleRequest } from "#routes";
@@ -11,6 +11,7 @@ import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import {
   adminFormPost,
@@ -128,7 +129,7 @@ describeWithEnv("API key manage page", { db: true }, () => {
         "API key deleted",
         true,
       )(response);
-      expect(await getApiKeysForUser(1)).toEqual([]);
+      expect(await readTestPart(apiKeysForUserPart(1))).toEqual([]);
     });
 
     it("mismatched-name POST re-renders the page with the error notice", async () => {

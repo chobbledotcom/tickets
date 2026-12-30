@@ -21,7 +21,6 @@ import {
 } from "#features/admin/route-tables.ts";
 import { getAdminCategories } from "#features/categories/db.ts";
 import { imagePanelRoutes } from "#features/images/item-routes.ts";
-import { t } from "#i18n";
 import {
   applyDemoOverrides,
   GROUP_DEMO_FIELDS,
@@ -30,15 +29,16 @@ import type { FormParams } from "#shared/form-data.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { normalizeSlug } from "#shared/slug.ts";
-import { parseIdList, pickListError } from "#shared/validation/params.ts";
+import { pickListIdsParam, whenFieldShown } from "#shared/validation/params.ts";
+import { parseResult } from "#shared/validation/parse.ts";
 import { adminGroupDeletePage } from "./delete-page.tsx";
 import { GROUP_FIELDS, type GroupInput } from "./fields.ts";
 import { groupForms } from "./form-fields.ts";
 import {
+  groupRemoveListingsRoutes,
   handleAddListingsToGroup,
-  handleRemoveListingsGet,
-  handleRemoveListingsPost,
   handleSetGroupListings,
 } from "./listing-forms.ts";
 import { groupPage } from "./page.ts";
@@ -47,36 +47,37 @@ import { groupRecord, soldHiddenPackageErrorPart } from "./record.ts";
 
 const sharedGroupFields = formInput(GROUP_FIELDS);
 
-const categoryIdsFromForm = (
-  form: FormParams,
-): { categoryIds?: readonly number[] } =>
-  settingsRead.features.categories
-    ? { categoryIds: form.getNumberArray("categoryIds") }
-    : {};
+type GroupExtraForm = {
+  readonly categoryIds: readonly number[] | undefined;
+  readonly packageMembers: ReturnType<typeof parsePackageMembers>;
+};
 
-const validateGroupForm = (form: FormParams): string | null => {
+const parseGroupExtraForm = (form: FormParams): Result<GroupExtraForm> => {
   const packageError = validatePackageMemberForm(form);
-  if (packageError !== null) return packageError;
-  const parsed = parseIdList(
-    form,
-    "categoryIds",
-    pickListError("terms.categories"),
+  if (packageError !== null) return errorResult(packageError);
+  const categoryIds = parseResult(
+    whenFieldShown(
+      settingsRead.features.categories,
+      pickListIdsParam("terms.categories"),
+    ),
+    form.getAll("categoryIds"),
   );
-  if (!parsed.ok) return parsed.error;
-  return !settingsRead.features.categories &&
-    form.getAll("categoryIds").length > 0
-    ? t("fields.validation.unshown_field")
-    : null;
+  if (!categoryIds.ok) return categoryIds;
+  return okResult({
+    categoryIds: categoryIds.value,
+    packageMembers: parsePackageMembers(form),
+  });
 };
 
 const extractGroupCreateInput = async (
   values: FormValues<typeof groupForms.create>,
-  form: FormParams,
+  _form: FormParams,
+  extra: GroupExtraForm,
 ): Promise<GroupInput> => {
   const { slug, slugIndex } = await generateUniqueGroupSlug();
   return {
     ...sharedGroupFields(values),
-    ...categoryIdsFromForm(form),
+    categoryIds: extra.categoryIds,
     slug,
     slugIndex,
   };
@@ -86,14 +87,15 @@ const extractGroupCreateInput = async (
  * the raw form. The record's package write runs on it. */
 const extractGroupEditInput = async (
   values: FormValues<typeof groupForms.edit>,
-  form: FormParams,
+  _form: FormParams,
+  extra: GroupExtraForm,
 ): Promise<GroupInput> => {
   const slug = normalizeSlug(values.slug);
   const fields = sharedGroupFields(values);
   return {
     ...fields,
-    ...categoryIdsFromForm(form),
-    packageMembers: fields.isPackage ? parsePackageMembers(form) : [],
+    categoryIds: extra.categoryIds,
+    packageMembers: fields.isPackage ? extra.packageMembers : [],
     slug,
     slugIndex: await hmacHash(slug),
   };
@@ -103,6 +105,7 @@ const pages = recordPages(groupRecord, {
   deleteGuardPart: soldHiddenPackageErrorPart,
   editForm: groupForms.edit(),
   form: groupForms.create(),
+  parseExtraForm: parseGroupExtraForm,
   preprocessForm: (form) => applyDemoOverrides(form, GROUP_DEMO_FIELDS),
   renderDelete: adminGroupDeletePage,
   renderList: groupPages.listPage,
@@ -114,7 +117,6 @@ const pages = recordPages(groupRecord, {
     ),
   toEditInput: extractGroupEditInput,
   toInput: extractGroupCreateInput,
-  validateForm: validateGroupForm,
 });
 
 export const withGroup = withEntityLoader((id: number) => getGroupById(id));
@@ -122,7 +124,7 @@ export const withGroup = withEntityLoader((id: number) => getGroupById(id));
 export const adminHandlers = defineAdminRoutes({
   ...recordRoutes(groupRecord, pages, groupPage),
   ...bindNoteRoutes("/admin/groups", "id", groupNoteFeature.routes),
-  "GET /admin/groups/:id/remove-listings": handleRemoveListingsGet,
+  ...groupRemoveListingsRoutes,
   "POST /admin/groups/:id/add-listings": handleAddListingsToGroup,
   "POST /admin/groups/:id/set-listings": handleSetGroupListings,
   ...imagePanelRoutes({
@@ -130,5 +132,4 @@ export const adminHandlers = defineAdminRoutes({
     load: (id) => getGroupById(id),
     nameOf: (group) => group.name,
   }),
-  "POST /admin/groups/:id/remove-listings": handleRemoveListingsPost,
 });

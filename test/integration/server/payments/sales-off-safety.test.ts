@@ -177,7 +177,7 @@ describeWithEnv(
       it("an operator can refund an existing paid booking", async () => {
         await setupStripe();
         const { setupRefundTest } = await import(
-          "#test/features/admin/refunds-helpers.ts"
+          "#test/features/refunds/helpers.ts"
         );
         const { submitRefund } = await import("#test-utils/refund-routes.ts");
         const ctx = await setupRefundTest("pi_off_admin");

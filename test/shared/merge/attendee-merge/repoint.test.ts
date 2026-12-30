@@ -13,8 +13,8 @@ import { queryAll, queryOne, withTransaction } from "#db/client.ts";
 import { reserveSession } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
 import {
-  getRefundAllSummary,
   loadRefundAllBatch,
+  refundAllSummaryPart,
 } from "#features/refunds/bulk-candidates.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -25,6 +25,7 @@ import {
   refundReferencesFor,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import type { Attendee } from "#types";
 import {
   createAttendee,
@@ -239,7 +240,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
         sql`SELECT pii_payment_session_id FROM attendees WHERE id = ${target.id}`,
       ),
     ).toEqual({ pii_payment_session_id: null });
-    expect(await getRefundAllSummary(sourceListing.id)).toEqual({
+    expect(await readTestPart(refundAllSummaryPart(sourceListing.id))).toEqual({
       blockedBy: "legacy_unindexed",
       total: 1,
     });

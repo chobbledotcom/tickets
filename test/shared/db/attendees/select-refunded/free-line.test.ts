@@ -12,7 +12,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { mapRefund } from "#accounting/mappers.ts";
 import { postTransferGroups } from "#accounting/store.ts";
-import { createPaidListing } from "#test/features/admin/refunds-helpers.ts";
+import { createPaidListing } from "#test/features/refunds/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookPaidAndFreeOrder,

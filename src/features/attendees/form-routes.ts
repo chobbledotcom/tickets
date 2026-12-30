@@ -14,19 +14,20 @@ import {
   removedLineAnswersFor,
 } from "#db/attendees/atomic-update.ts";
 import type { StoredBooking } from "#db/attendees/booking-review.ts";
-import { getAllListings } from "#db/listings/records.ts";
+import { readPage } from "#db/fill-together.ts";
+import { packagePathsPart } from "#db/groups.ts";
+import { allListingsPart, getAllListings } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { type AuthSession, withAuth } from "#features/auth.ts";
-import { applyFlash } from "#features/csrf.ts";
+import type { AuthSession } from "#features/auth.ts";
 import { guideVideoFor } from "#features/guide/video.ts";
 import { currentGuideVideos } from "#features/guide/videos.ts";
 import { logisticsAgents } from "#features/logistics/agents-db.ts";
 import { parseLogisticsPlan } from "#features/logistics/attendee-logistics.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
+import type { DestinationGates } from "#features/route-gates.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
 import { attendeeStatuses } from "#features/statuses/db.ts";
 import { getSearchParam } from "#features/url.ts";
@@ -80,6 +81,7 @@ import {
   loadPackagePaths,
   type PackagePath,
   packagesByListingIdFrom,
+  selectRenderListings,
 } from "./page-data.ts";
 import {
   type EditQuestions,
@@ -97,15 +99,15 @@ const withCreateGuideVideo = (
 
 /** Handle GET /admin/attendees/new — render the create form, pre-filled from a
  * calendar deep link when present. */
-export const handleAttendeeNewGet: TypedRouteHandler<
-  "GET /admin/attendees/new"
-> = (request) =>
-  pageGuardRun("/admin/attendees/new", request, async (session) => {
-    applyFlash(request);
-    const [renderListings, paths] = await Promise.all([
-      getRenderListings([]),
-      loadPackagePaths(),
-    ]);
+export const createAttendeeGet = (
+  page: DestinationGates["page"],
+): TypedRouteHandler<"GET /admin/attendees/new"> =>
+  page(async (session, request) => {
+    const { listings, paths } = await readPage({
+      listings: allListingsPart(),
+      paths: packagePathsPart(),
+    });
+    const renderListings = selectRenderListings(listings, []);
     const params = new URL(request.url).searchParams;
     const parsed = buildCreateForm(
       renderListings,
@@ -116,7 +118,7 @@ export const handleAttendeeNewGet: TypedRouteHandler<
     const data = await buildTemplateData(paths, parsed, null, {
       returnUrl: getSearchParam(request, "return_url"),
     });
-    return htmlResponse(attendeeFormPage(withCreateGuideVideo(data), session));
+    return attendeeFormPage(withCreateGuideVideo(data), session);
   });
 
 // ---------------------------------------------------------------------------
@@ -276,9 +278,13 @@ const submitEdit = async (
 
 /** Common submit handler for create + edit. `attendeeId` is null in create. */
 const handleSubmit =
-  (mode: "create" | "edit", attendeeId: number | null) =>
+  (
+    mode: "create" | "edit",
+    attendeeId: number | null,
+    formGuard: DestinationGates["formGuard"],
+  ) =>
   (request: Request): Promise<Response> =>
-    withAuth(request, formPolicyAt("/admin/attendees/new"), (session, form) =>
+    formGuard(request, (session, form) =>
       handleSubmitInner(mode, attendeeId, session, form),
     );
 
@@ -405,10 +411,15 @@ const handleSubmitInner = async (
 // ---------------------------------------------------------------------------
 
 /** Handle POST /admin/attendees/new — create a new attendee. */
-export const handleAttendeeNewPost: TypedRouteHandler<"POST /admin/attendees/new"> =
-  handleSubmit("create", null);
+export const createAttendeePost = (
+  formGuard: DestinationGates["formGuard"],
+): TypedRouteHandler<"POST /admin/attendees/new"> =>
+  handleSubmit("create", null, formGuard);
 
 /** Handle POST /admin/attendees/:attendeeId — update an existing attendee. */
-export const handleAttendeeEditPost: TypedRouteHandler<
-  "POST /admin/attendees/:attendeeId"
-> = (request, { attendeeId }) => handleSubmit("edit", attendeeId)(request);
+export const editAttendeePost =
+  (
+    formGuard: DestinationGates["formGuard"],
+  ): TypedRouteHandler<"POST /admin/attendees/:attendeeId"> =>
+  (request, { attendeeId }) =>
+    handleSubmit("edit", attendeeId, formGuard)(request);

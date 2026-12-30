@@ -18,7 +18,7 @@ import {
   type Transfer,
   type TransferInput,
 } from "#shared/ledger/types.ts";
-import { createPaidListing } from "#test/features/admin/refunds-helpers.ts";
+import { createPaidListing } from "#test/features/refunds/helpers.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import {
   createDailyTestListing,

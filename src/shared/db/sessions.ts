@@ -7,6 +7,7 @@ import { hashSessionToken } from "#crypto/hashing.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { execute, queryAll, queryOne, type TxScope } from "#db/client.ts";
 import {
+  cachedPart,
   type FillableRead,
   projectPageRows,
   readPart,
@@ -194,7 +195,10 @@ export const getSessionWithUser = async (
     joinedSessionOrNull(tokenHash, row),
   );
   // Revocation on another server does not invalidate this server's cache.
-  return runWithPrimaryReads(() => readPart(lookup, prime));
+  const part = prime.length
+    ? cachedPart([...prime, ...lookup.reads], lookup.rows)
+    : lookup;
+  return runWithPrimaryReads(() => readPart(part));
 };
 
 /**

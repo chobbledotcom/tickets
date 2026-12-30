@@ -3,8 +3,8 @@
 import { recordsOf } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import {
+  allStockItemsPart,
   deleteStockItem,
-  getAllStockItems,
   type StockItem,
   type StockItemInput,
   stockItemWrites,
@@ -82,7 +82,7 @@ export const stockItemRecord = defineNamedRowRecord<
 >()(
   stockRecordSpec(
     "item",
-    getAllStockItems,
+    allStockItemsPart,
     recordsOf(tables.stock_items).onePart,
     stockItemRefusals,
     stockItemWrites,

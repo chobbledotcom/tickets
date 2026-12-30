@@ -2,12 +2,11 @@
 import { t } from "#i18n";
 import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
-import { siteMode } from "#shared/read-only-mode.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { LabelledAmount } from "#templates/components/labelled-amount.tsx";
 import { PriceInput } from "#templates/components/price-input.tsx";
-import type { AdminLevel } from "#types";
+import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 
 const ADJUSTMENTS = {
   listingIncome: {
@@ -29,15 +28,15 @@ const ADJUSTMENTS = {
 } as const;
 
 export const MoneyAdjustSection = ({
-  adminLevel,
   currentValue,
   destination,
   id,
+  surface,
 }: {
-  adminLevel: AdminLevel;
   currentValue: number;
   destination: keyof typeof ADJUSTMENTS;
   id: number;
+  surface: SurfaceViewer;
 }): JSX.Element => {
   const fields = ADJUSTMENTS[destination];
   const currentLabel = t(fields.current);
@@ -50,7 +49,14 @@ export const MoneyAdjustSection = ({
       </small>
     </p>
   );
-  if (!adminDestinationAllowed(destination, adminLevel, siteMode(), "POST")) {
+  if (
+    !adminDestinationAllowed(
+      destination,
+      surface.adminLevel,
+      surface.mode,
+      "POST",
+    )
+  ) {
     return (
       <>
         <p>

@@ -453,7 +453,7 @@ export const buildRecord = <
     ...surface,
     ...commands,
     activityName,
-    ...(allPart === undefined ? {} : { allPart }),
+    allPart,
     getAll,
     load,
     loadAfterWrite,

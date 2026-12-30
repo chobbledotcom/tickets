@@ -8,7 +8,7 @@ describeWithEnv("Admin API hold requests", { db: true }, () => {
   it("accepts part of a batch but only releases an entire hold", async () => {
     const room = await stockRoom();
     const { api } = room;
-    const item = await addBulkItem(room, { extra: true });
+    const item = await addBulkItem(room);
     const hold = await placeHold(api, item, "Ada", undefined, 2);
     expect(hold.quantity).toBe(2);
     const release = await api.post(`${HOLD_API}/${hold.id}/release`, {

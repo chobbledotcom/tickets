@@ -56,7 +56,7 @@ describe("request scopes", () => {
 
   it("keeps an ambient admin footer marker out of a request", async () => {
     await withRequestContext(async () => {
-      markAdminFooter("owner");
+      markAdminFooter({ adminLevel: "owner", mode: "normal" });
 
       const response = await runWithRequestScopes(
         new Request("https://example.com/public"),

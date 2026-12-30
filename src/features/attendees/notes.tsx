@@ -86,6 +86,16 @@ const NoteBody = ({ isOwner, note }: NoteViewProps): JSX.Element => (
   />
 );
 
+const NoteCard = ({
+  alert,
+  isOwner,
+  note,
+}: NoteViewProps & { alert?: boolean }): JSX.Element => (
+  <div class={alert ? "system-note system-note-alert" : "system-note"}>
+    <NoteBody isOwner={isOwner} note={note} />
+  </div>
+);
+
 const NoteActions = ({
   returnUrl,
   submit,
@@ -252,11 +262,7 @@ export const AttendeeNotesSummary = ({
   AttendeeAlertsSummary({
     alerts: groupNotesByTargetId(notes),
     names,
-    render: (note: SystemNote) => (
-      <div class="system-note">
-        <NoteBody isOwner={isOwner} note={note} />
-      </div>
-    ),
+    render: (note: SystemNote) => <NoteCard isOwner={isOwner} note={note} />,
     summary,
   });
 
@@ -341,16 +347,12 @@ export const adminNoteDeletePage = ({
     error,
     label: "",
     name: "",
-    prefix: (
-      <div
-        class={
-          note.type === "system"
-            ? "system-note system-note-alert"
-            : "system-note"
-        }
-      >
-        <NoteBody isOwner={isOwnerRole(session.adminLevel)} note={note} />
-      </div>
+    prefix: (surface) => (
+      <NoteCard
+        alert={note.type === "system"}
+        isOwner={isOwnerRole(surface.adminLevel)}
+        note={note}
+      />
     ),
     returnUrl,
     route,
