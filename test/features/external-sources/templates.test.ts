@@ -10,6 +10,7 @@ import type {
 } from "#features/external-sources/types.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { featureSetting, useSetting } from "#test-utils/settings.ts";
 
 const mockSession = {
@@ -83,12 +84,30 @@ describeWithEnv("external sources page", { encryptionKey: true }, () => {
         links: [
           link({ id: 2, linkId: 3, linkType: "attendee" }),
           link({ id: 3, linkId: 4, linkType: "group" }),
+          link({ id: 4, linkId: 5, linkType: "review" }),
         ],
         source,
       },
     ]);
     assertStringIncludes(html, '<a href="/admin/attendees/3">Customer 3</a>');
     assertStringIncludes(html, '<a href="/admin/groups/4">Group 4</a>');
+    assertStringIncludes(
+      html,
+      '<a href="/admin/site/reviews/5/edit">Review 5</a>',
+    );
+  });
+
+  it("hides review edit links in read-only mode while keeping view links", () => {
+    using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
+    const html = pageOf([
+      {
+        links: [link({ id: 4, linkId: 5, linkType: "review" }), link()],
+        source,
+      },
+    ]);
+    assertStringIncludes(html, "Review 5");
+    assert(!html.includes('href="/admin/site/reviews/5/edit"'));
+    assertStringIncludes(html, '<a href="/admin/listing/7">Listing 7</a>');
   });
 
   it("says when the directory holds no sources", () => {

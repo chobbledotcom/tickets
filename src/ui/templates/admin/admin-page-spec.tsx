@@ -271,12 +271,12 @@ export const dataPageRenderer =
   <Data,>(
     route: AdminDestinationId,
     titleKey: string,
-    renderBody: (data: Data) => Child,
+    renderBody: (data: Data, surface: AdminSurfaceContext) => Child,
     guide?: true,
   ): FlashDataRenderer<Data> =>
   (session, data, error, success) =>
     renderAdminPageSpec({
-      body: renderBody(data),
+      body: (surface) => renderBody(data, surface),
       flash: { error, success },
       guide,
       route,

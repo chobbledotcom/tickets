@@ -6,7 +6,12 @@
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import {
+  adminDestinationAllowed,
+  adminRecordPath,
+} from "#shared/admin-surface.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
@@ -24,34 +29,40 @@ export type ExternalSourceEntry = {
   source: ExternalSource;
 };
 
-/** The site's word for each kind of record a link can name. */
-const RECORD_KIND: Record<ExternalSourceLink["linkType"], string> = {
-  attendee: "Customer",
-  group: "Group",
-  listing: "Listing",
-  review: "Review",
+type ExternalRecordTarget = {
+  readonly destination: AdminDestinationId;
+  readonly label: string;
 };
 
-/** The admin page of the record a link names. */
-const recordPath = (link: ExternalSourceLink): string => {
-  if (link.linkType === "attendee") {
-    return adminPath("attendee", { attendeeId: link.linkId });
-  }
-  if (link.linkType === "group") {
-    return adminPath("group", { id: link.linkId });
-  }
-  if (link.linkType === "review") {
-    return adminPath("reviewEdit", { id: link.linkId });
-  }
-  return adminPath("listing", { id: link.linkId });
+/** The site's word and admin route for each kind of record a link can name. */
+/* jscpd:ignore-start -- static data, not code */
+const RECORD_TARGETS: Record<
+  ExternalSourceLink["linkType"],
+  ExternalRecordTarget
+> = {
+  attendee: { destination: "attendee", label: "Customer" },
+  group: { destination: "group", label: "Group" },
+  listing: { destination: "listing", label: "Listing" },
+  review: { destination: "reviewEdit", label: "Review" },
 };
+/* jscpd:ignore-end */
 
-/** The record a link names, opening its own admin page. */
-const recordLink = (link: ExternalSourceLink): Child => (
-  <a href={recordPath(link)}>
-    {`${RECORD_KIND[link.linkType]} ${link.linkId}`}
-  </a>
-);
+const recordLink = (
+  { link }: ExternalLinkMatch,
+  surface: AdminSurfaceContext,
+): Child => {
+  const { destination, label } = RECORD_TARGETS[link.linkType];
+  const text = `${label} ${link.linkId}`;
+  return adminDestinationAllowed(
+    destination,
+    surface.adminLevel,
+    surface.mode,
+  ) ? (
+    <a href={adminRecordPath(destination, link.linkId)}>{text}</a>
+  ) : (
+    text
+  );
+};
 
 /** The address the source's pattern gives this link, or the site's word for a
  *  record the other system has not named yet. */
@@ -64,10 +75,8 @@ const addressCell = ({ link, source }: ExternalLinkMatch): Child => {
   );
 };
 
-const linkColumns: TableColumn<ExternalLinkMatch>[] = [
-  translatedTableColumn("features.external_sources.record", ({ link }) =>
-    recordLink(link),
-  ),
+const linkColumns: TableColumn<ExternalLinkMatch, AdminSurfaceContext>[] = [
+  translatedTableColumn("features.external_sources.record", recordLink),
   translatedTableColumn(
     "features.external_sources.external_id",
     ({ link }) => link.externalId ?? t("features.external_sources.not_named"),
@@ -82,7 +91,10 @@ const linkColumns: TableColumn<ExternalLinkMatch>[] = [
 const linkTable = defineTable(linkColumns);
 
 /** One source: what it stores, and the rows that name it. */
-const sourceSection = ({ links, source }: ExternalSourceEntry): Child => (
+const sourceSection = (
+  { links, source }: ExternalSourceEntry,
+  surface: AdminSurfaceContext,
+): Child => (
   <section>
     <h2>{source.name}</h2>
     <p>
@@ -98,6 +110,7 @@ const sourceSection = ({ links, source }: ExternalSourceEntry): Child => (
       renderTable(
         linkTable,
         links.map((link) => ({ link, source })),
+        { context: surface },
       )
     )}
   </section>
@@ -106,12 +119,12 @@ const sourceSection = ({ links, source }: ExternalSourceEntry): Child => (
 export const adminExternalSourcesPage = dataPageRenderer(
   "externalSources",
   "features.external_sources.name",
-  (entries: readonly ExternalSourceEntry[]) => (
+  (entries: readonly ExternalSourceEntry[], surface) => (
     <div class="prose">
       {entries.length === 0 ? (
         <p>{t("features.external_sources.empty")}</p>
       ) : (
-        entries.map(sourceSection)
+        entries.map((entry) => sourceSection(entry, surface))
       )}
     </div>
   ),

@@ -298,4 +298,14 @@ describe("the page that shows loaded data", () => {
 
     assert(!html.includes("guide-footer"));
   });
+
+  it("passes the resolved surface to the body builder", () => {
+    const html = dataPageRenderer(
+      "backup",
+      "backup.page_title",
+      (_data, surface) => <p>{`${surface.adminLevel}:${surface.mode}`}</p>,
+    )(OWNER_SESSION, undefined);
+
+    assertStringIncludes(html, "<p>owner:normal</p>");
+  });
 });
