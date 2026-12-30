@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute, getDb } from "#db/client.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { getAttendeeTextAnswers } from "#db/questions/attendee-answers/reads.ts";
+import { attendeeTextAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import type { CreatedEntry } from "#features/api/payment-processing/create.ts";
@@ -13,6 +13,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createQuestionWithAnswer } from "#test-utils/db-helpers/questions.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 const bookedEntry = async (): Promise<CreatedEntry> => {
   const listing = await createTestListing({ maxAttendees: 5 });
@@ -80,9 +81,8 @@ describeWithEnv("paid booking answer saves", { db: true }, () => {
         string_id: expect.any(Number),
       },
     ]);
-    const texts = await getAttendeeTextAnswers(
-      entry.attendee.id,
-      await getTestPrivateKey(),
+    const texts = await readTestPart(
+      attendeeTextAnswersPart(entry.attendee.id, await getTestPrivateKey()),
     );
     expect(texts.get(question.id)).toBe("The saved detail");
   });

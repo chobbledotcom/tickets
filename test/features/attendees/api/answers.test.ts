@@ -4,7 +4,7 @@ import { queryAll } from "#db/client.ts";
 import { bookedAnswersPart } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   attendeeQuestionDataPart,
-  getAttendeeTextAnswers,
+  attendeeTextAnswersPart,
 } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { sql } from "#db/sql.ts";
@@ -63,9 +63,9 @@ describeWithEnv(
       const privateKey = await getTestPrivateKey();
       expect(await attendeeAnswerIds(attendeeId)).toEqual([veggie.id]);
       expect(
-        (await getAttendeeTextAnswers(attendeeId, privateKey)).get(
-          allergies.id,
-        ),
+        (
+          await readTestPart(attendeeTextAnswersPart(attendeeId, privateKey))
+        ).get(allergies.id),
       ).toBe("Peanuts");
 
       // The admin attendee page's own loader shows both answers.

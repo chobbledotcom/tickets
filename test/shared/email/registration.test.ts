@@ -310,13 +310,13 @@ describeWithEnv(
         pricingByGroup: new Map(),
       };
 
-      // The two reads are the order's answers: one for the questions of the
-      // booked listings, one for the attendees' chosen answer ids.
+      // One batched read answers the order's questions for the booked listings
+      // and the attendees' chosen answer ids.
       expect(
-        await countDatabaseCalls(2, () =>
+        await countDatabaseCalls(1, () =>
           sendRegistrationEmails([entry], "GBP", facts),
         ),
-      ).toBe(2);
+      ).toBe(1);
       const body = fetch.getFetchJsonBody();
       assertStringIncludes(body.subject, "Supplied package");
       assert(!body.html.includes("Test Listing"));

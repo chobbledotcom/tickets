@@ -16,10 +16,10 @@ import {
 import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { readPage } from "#db/fill-together.ts";
 import { packagePathsPart } from "#db/groups.ts";
-import { allListingsPart, getAllListings } from "#db/listings/records.ts";
+import { allListingsPart } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
-import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
+import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { AuthSession } from "#features/auth.ts";
 import { guideVideoFor } from "#features/guide/video.ts";
@@ -29,7 +29,7 @@ import { parseLogisticsPlan } from "#features/logistics/attendee-logistics.ts";
 import { htmlResponse, notFoundResponse } from "#features/response.ts";
 import type { DestinationGates } from "#features/route-gates.ts";
 import type { TypedRouteHandler } from "#features/router.ts";
-import { attendeeStatuses } from "#features/statuses/db.ts";
+import { attendeeStatusesPart } from "#features/statuses/db.ts";
 import { getSearchParam } from "#features/url.ts";
 import { fieldById, identity, mapById } from "#fp";
 import { t } from "#i18n";
@@ -76,9 +76,7 @@ import {
   buildCreateForm,
   buildEditFormFromAttendee,
   buildTemplateData,
-  getRenderListings,
   loadAttendeeForEdit,
-  loadPackagePaths,
   type PackagePath,
   packagesByListingIdFrom,
   selectRenderListings,
@@ -186,11 +184,12 @@ const renderBookingConflict = async (
   showErrors: ShowSubmitErrors,
 ): Promise<Response> => {
   const freshExisting = await loadExistingLines(attendee.id);
-  const [renderListings, packagePaths, assigned] = await Promise.all([
-    getRenderListings(freshExisting),
-    loadPackagePaths(),
-    getQuestionsWithListingIds(existingListingIds(freshExisting)),
-  ]);
+  const { assigned, listings, packagePaths } = await readPage({
+    assigned: assignedQuestionsPart(existingListingIds(freshExisting)),
+    listings: allListingsPart(),
+    packagePaths: packagePathsPart(),
+  });
+  const renderListings = selectRenderListings(listings, freshExisting);
   const fresh = buildEditFormFromAttendee(
     attendee,
     freshExisting,
@@ -310,18 +309,18 @@ const handleSubmitInner = async (
     selectedTextAnswers,
   } = edit;
 
-  const allListings = await getAllListings();
+  // Coerce a missing/blank status back to the public default (the form offers
+  // no "no status" choice) — the same resolver the template pre-selects with.
+  const { allListings, paths, statuses } = await readPage({
+    allListings: allListingsPart(),
+    paths: packagePathsPart(),
+    statuses: attendeeStatusesPart(),
+  });
   const listingsById = mapById(identity<ListingWithCount>)(allListings);
   const sharedDates = resolveSharedDates(
     [...existingByKey.values()],
     fieldById("listingType")(allListings),
   );
-  // Coerce a missing/blank status back to the public default (the form offers
-  // no "no status" choice) — the same resolver the template pre-selects with.
-  const [statuses, paths] = await Promise.all([
-    attendeeStatuses.getAll(),
-    loadPackagePaths(),
-  ]);
   const rawParsed = parseAttendeeForm(
     form,
     listingsById,

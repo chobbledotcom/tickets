@@ -9,7 +9,7 @@
  * the entry of its booking row, named by its line and ticket.
  */
 
-import { getGroupNamesByIds } from "#db/groups/names.ts";
+import { primaryPart, readPage } from "#db/fill-together.ts";
 import type {
   AnswerRowDate,
   AnswerRowIdentity,
@@ -19,7 +19,7 @@ import type {
   ScopedQuestion,
   TextAnswer,
 } from "#db/question-types.ts";
-import { choiceAnswerIdsPrimary } from "#db/questions/attendee-answers/reads.ts";
+import { choiceAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import {
   asksEachLine,
   type HeldFieldName,
@@ -32,9 +32,11 @@ import {
   namesWithMissing,
 } from "#db/questions/line-answers.ts";
 import {
-  getQuestionsWithListingIds,
+  assignedQuestionsPart,
   type QuestionListingMap,
 } from "#db/questions/queries.ts";
+import { namesByIdsPart } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
 import { compact, filter, requiredMapValue, unique, uniqueBy } from "#fp";
 import { withMessageGroups } from "#i18n";
 import { formatDateLabel } from "#shared/date-labels.ts";
@@ -241,12 +243,12 @@ export const loadOrderAnswerLines = async (
   // Only a line answer names its package.
   const namedPackageIds =
     heldLines.length === 0 ? [] : packageIds.filter((id) => id !== 0);
-  const [{ questions, questionListingMap }, chosen, packages] =
-    await Promise.all([
-      getQuestionsWithListingIds(listingIds),
-      choiceAnswerIdsPrimary(attendeeIds),
-      getGroupNamesByIds(namedPackageIds),
-    ]);
+  const { assigned, chosen, packages } = await readPage({
+    assigned: assignedQuestionsPart(listingIds),
+    chosen: primaryPart(choiceAnswersPart(attendeeIds)),
+    packages: namesByIdsPart(tables.groups, namedPackageIds),
+  });
+  const { questionListingMap, questions } = assigned;
   const context: QuestionContext = {
     chosenByAttendee: chosen,
     freeTexts,

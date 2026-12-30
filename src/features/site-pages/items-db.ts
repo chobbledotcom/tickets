@@ -86,10 +86,6 @@ const itemsCache = requestCache(() =>
 );
 registerTableInvalidation(["site_page_items"], itemsCache.invalidate);
 
-/** Every edge, ordered — the single read the public nav's forest is built from. */
-export const getAllPageItems = (): Promise<SitePageItem[]> =>
-  itemsCache.getAll();
-
 /** Parent page edges pointing to the given child page ids. */
 export const pageParentEdgePart = (ids: IdFilter): PagePart<SitePageItem[]> =>
   pageRows(
@@ -100,7 +96,7 @@ export const pageParentEdgePart = (ids: IdFilter): PagePart<SitePageItem[]> =>
     ),
   );
 
-/** The same read, as a page part the nav can batch with its other reads. */
+/** Every edge, ordered — as a page part the nav can batch with its other reads. */
 export const allPageItemsPart = (): PagePart<SitePageItem[]> =>
   cachedReadPart(allItemsStatement, itemsCache);
 

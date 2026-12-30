@@ -6,9 +6,9 @@ import {
   buildCreateForm,
   buildEditFormFromAttendee,
   buildTemplateData,
-  getRenderListings,
   type PackagePath,
   packagesByListingIdFrom,
+  selectRenderListings,
 } from "#features/attendees/page-data.ts";
 import { createPaidListing } from "#test/features/refunds/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -17,6 +17,7 @@ import {
   createDailyTestListing,
   createTestListing,
   deactivateTestListing,
+  getAllListings,
 } from "#test-utils/db-helpers/listings.ts";
 import {
   bookingRow,
@@ -259,7 +260,7 @@ describeWithEnv("server (admin refund UI)", { db: true }, () => {
       await deactivateTestListing(inactiveUnbooked.id);
       const existing = [existingLine(inactiveBooked.id)];
 
-      const names = (await getRenderListings(existing)).map(
+      const names = selectRenderListings(await getAllListings(), existing).map(
         (listing) => listing.name,
       );
 

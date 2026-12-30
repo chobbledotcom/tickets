@@ -7,6 +7,7 @@
  * of old rows can span several. */
 
 import { logActivity } from "#db/activity-log.ts";
+import { readPage } from "#db/fill-together.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
@@ -19,9 +20,10 @@ import type { FormParams } from "#shared/form-data.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { isPaymentProvider } from "#types";
 import {
-  countLegacyPaymentReferences,
   type LegacyPaymentReferencePreview,
+  legacyPaymentReferenceCountPart,
   legacyPaymentReferencePage,
+  legacyPaymentReferencePagePart,
   rebuildLegacyPaymentReferences,
   type StatedPaymentProviders,
 } from "./db.ts";
@@ -58,10 +60,10 @@ const rowsNeedingProvider = (
 
 const rebuildGetRoute = authResponsePageRoute(REBUILD_PATH)(
   async (session, _request, flash) => {
-    const [remaining, page] = await Promise.all([
-      countLegacyPaymentReferences(),
-      legacyPaymentReferencePage(await requireRequestPrivateKey()),
-    ]);
+    const { page, remaining } = await readPage({
+      page: legacyPaymentReferencePagePart(await requireRequestPrivateKey()),
+      remaining: legacyPaymentReferenceCountPart(),
+    });
     return htmlResponse(
       adminMigrateRebuildPaymentsPage(session, {
         error: flash.error,

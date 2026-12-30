@@ -7,12 +7,13 @@ import {
 } from "#db/attendees/notification-flags.ts";
 import { getAttendeeBookingRowsRaw } from "#db/attendees/queries.ts";
 import { storedBookingSource } from "#db/contact-tokens.ts";
+import { readPage } from "#db/fill-together.ts";
 import { resendWebhookPart } from "#db/listings/catalog.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { hasAnyPaymentReference } from "#db/payment-references.ts";
 import {
-  getAttendeeLineAnswers,
-  getAttendeeTextAnswers,
+  attendeeLineAnswersPart,
+  attendeeTextAnswersPart,
   textAnswersOf,
 } from "#db/questions/attendee-answers/reads.ts";
 import { isTicketHeld } from "#db/questions/line-answers.ts";
@@ -360,10 +361,12 @@ const resendNotification = async (
   // one path that reads the buyer's free-text answers straight from the
   // strings table.
   const privateKey = await requireRequestPrivateKey();
-  const [bookingTexts, lineAnswers] = await Promise.all([
-    getAttendeeTextAnswers(attendeeId, privateKey),
-    getAttendeeLineAnswers(attendeeId, () => Promise.resolve(privateKey)),
-  ]);
+  const { bookingTexts, lineAnswers } = await readPage({
+    bookingTexts: attendeeTextAnswersPart(attendeeId, privateKey),
+    lineAnswers: attendeeLineAnswersPart(attendeeId, () =>
+      Promise.resolve(privateKey),
+    ),
+  });
   const freeTexts = heldFreeTexts(
     textAnswersOf(bookingTexts),
     lineAnswers.filter(({ unit, quantity }) => isTicketHeld(unit, quantity)),

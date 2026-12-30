@@ -1,4 +1,4 @@
-import { getListingWithCount } from "#db/listings/records.ts";
+import { allListingsPart, getListingWithCount } from "#db/listings/records.ts";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -14,6 +14,7 @@ import {
 } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import type { BookAttendeeOpts } from "#test-utils/internal.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import type { Listing, ListingWithCount } from "#types";
 import {
   buildCreateListingForm,
@@ -26,6 +27,8 @@ import {
 } from "./request.ts";
 
 export const allDays: string[] = [...VALID_DAY_NAMES];
+
+export const getAllListings = () => readTestPart(allListingsPart());
 
 /** A minute-precision ISO timestamp one minute in the past — always already
  * closed. The reference `closesAt` value for "registration closed" tests. */
