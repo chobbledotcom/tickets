@@ -6,6 +6,7 @@ import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
+import { setupTwoDailyBookingAttendees } from "#test/features/calendar/daily-booking-pairs.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectCsvDownloadHeaders,
@@ -14,7 +15,6 @@ import {
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { setupTwoDailyBookingAttendees } from "#test-utils/db-helpers/daily-booking-pairs.ts";
 import {
   createDailyTestListing,
   createTestListing,

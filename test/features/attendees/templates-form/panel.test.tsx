@@ -6,12 +6,12 @@ import {
   attendeeFormPage,
 } from "#features/attendees/form.tsx";
 import type { AttendeeFormTemplateData } from "#features/attendees/form-types.ts";
+import { attendeeFormLine } from "#test/features/attendees/form-factories.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";
 import { data, parsed, question, statuses } from "./fixtures.ts";
 
 const render = (overrides: Partial<AttendeeFormTemplateData> = {}): string =>

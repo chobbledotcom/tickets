@@ -8,9 +8,9 @@ import type {
 } from "#features/attendees/form-model.ts";
 import type { AttendeeFormTemplateData } from "#features/attendees/form-types.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { attendeeFormLine } from "#test/features/attendees/form-factories.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";
 import { bookingRow, testListingWithCount } from "#test-utils/factories.ts";
 import { formData } from "./fixtures.ts";
 

@@ -3,11 +3,11 @@ import { it } from "@std/testing/bdd";
 import { getAllListings } from "#db/listings/records.ts";
 import { importCatalog } from "#features/catalog-transfer/import.ts";
 import { t } from "#i18n";
-import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createPlanListing,
   importChildOfHiddenGroupMember,
-} from "#test-utils/db-helpers/catalog-import-fixtures.ts";
+} from "#test/features/catalog-transfer/import-fixtures.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";

@@ -7,11 +7,11 @@ import { sql, sqlLiteral } from "#db/sql.ts";
 import { importCatalog } from "#features/catalog-transfer/import.ts";
 import { t } from "#i18n";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
+import { createPlanListing } from "#test/features/catalog-transfer/import-fixtures.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { requireEntityImport } from "#test-utils/catalog-import.ts";
 import { importRefusal } from "#test-utils/catalog-import-refusal.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createPlanListing } from "#test-utils/db-helpers/catalog-import-fixtures.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
 

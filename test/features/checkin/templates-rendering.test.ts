@@ -3,6 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
+import { createTwoListingBooking } from "#test/features/checkin/booking-helpers.ts";
 import {
   postCheckin,
   readTicketPage,
@@ -20,7 +21,6 @@ import {
   createMultiBookingAttendee,
   createTestAttendeeWithToken,
 } from "#test-utils/db-helpers/attendees.ts";
-import { createTwoListingBooking } from "#test-utils/db-helpers/bookings.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";

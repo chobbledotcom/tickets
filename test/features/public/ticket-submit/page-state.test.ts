@@ -10,9 +10,9 @@ import { bookingError } from "#booking/form.ts";
 import { buildTicketListing } from "#booking/model.ts";
 import { validateFormState } from "#features/public/ticket-submit/parse.ts";
 import type { TicketCtx } from "#features/public/types.ts";
+import { hiddenPackageWithMember } from "#test/features/public/hidden-package.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { hiddenPackageWithMember } from "#test-utils/hidden-package.ts";
 import { insertModifier, patchModifier } from "#test-utils/modifiers.ts";
 import {
   oneListingTicketContext,

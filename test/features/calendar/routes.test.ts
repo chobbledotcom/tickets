@@ -6,6 +6,7 @@ import { sql } from "#db/sql.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
+import { setupTwoDailyBookingAttendees } from "#test/features/calendar/daily-booking-pairs.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -14,7 +15,6 @@ import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
-import { setupTwoDailyBookingAttendees } from "#test-utils/db-helpers/daily-booking-pairs.ts";
 import {
   createDailyTestListing,
   createTestListing,

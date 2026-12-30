@@ -6,6 +6,10 @@ import * as v from "valibot";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import { handleRequest } from "#routes";
 import { stripeApi } from "#shared/stripe.ts";
+import {
+  webhookEvent,
+  withWebhookVerify,
+} from "#test/features/api/webhook-verify-helpers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -24,10 +28,6 @@ import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { mockWebhookRequest } from "#test-utils/request.ts";
 import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
 import { stripeClient } from "#test-utils/stripe/fixtures.ts";
-import {
-  webhookEvent,
-  withWebhookVerify,
-} from "#test-utils/webhook-verify-helpers.ts";
 import {
   postWebhook,
   setupMismatchWithFailingRefund,

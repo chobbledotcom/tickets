@@ -6,6 +6,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
+import { createTwoListingBooking } from "#test/features/checkin/booking-helpers.ts";
 import {
   checkOneLegAsStaff,
   postCheckin,
@@ -17,7 +18,6 @@ import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
-import { createTwoListingBooking } from "#test-utils/db-helpers/bookings.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { testCsrfToken } from "#test-utils/session.ts";
 
