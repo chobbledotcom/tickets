@@ -5,7 +5,7 @@ import { packageLimitInfo } from "#booking/package-cap.ts";
 import {
   buildPageTree,
   packagePageAvailability,
-} from "#templates/public/reservations/availability.ts";
+} from "#features/public/reservations/availability.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";
 import { tl } from "#test-utils/package-cap-fixtures.ts";
 

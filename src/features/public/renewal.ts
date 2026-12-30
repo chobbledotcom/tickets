@@ -16,7 +16,7 @@ import { formatDateLabel } from "#shared/date-labels.ts";
 import { listingDateToCalendarDate } from "#shared/dates.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
 import { getQualifyingTierListings } from "#shared/renewal-tier.ts";
-import { renewalErrorPage } from "#templates/public/renewal.tsx";
+import { renewalErrorPage } from "./renewal-templates.tsx";
 import { renderTicketFlow } from "./ticket-submit.ts";
 import { applyNoindex } from "./types.ts";
 

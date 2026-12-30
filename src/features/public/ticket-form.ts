@@ -12,6 +12,7 @@ import type {
 } from "#db/question-types.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
+import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
 import { errorRedirect, htmlResponse } from "#features/response.ts";
 import { filter, groupToMap, map } from "#fp";
 import { t } from "#i18n";
@@ -19,7 +20,6 @@ import { countsPerDate } from "#shared/capacity-rules.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
-import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import type { ListingQty, TicketCtx } from "./types.ts";
 
 /** Parse a quantity value from a raw string, lifting a too-small count to

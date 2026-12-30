@@ -3,19 +3,19 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { TicketListing } from "#booking/model.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
-import { t } from "#i18n";
-import { buildPageTree } from "#templates/public/reservations/availability.ts";
+import { buildPageTree } from "#features/public/reservations/availability.ts";
 import {
   buildPageListingRows,
   renderListingDescription,
   soldOutLabel,
-} from "#templates/public/reservations/listing-rows.ts";
-import { quantityOptions } from "#templates/public/reservations/quantities.ts";
+} from "#features/public/reservations/listing-rows.ts";
+import { quantityOptions } from "#features/public/reservations/quantities.ts";
 import type {
   BookingPrefill,
   ChildRenderCtx,
   TicketPrefill,
-} from "#templates/public/reservations/types.ts";
+} from "#features/public/reservations/types.ts";
+import { t } from "#i18n";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";
 import { pagePackage, tl } from "#test-utils/package-cap-fixtures.ts";

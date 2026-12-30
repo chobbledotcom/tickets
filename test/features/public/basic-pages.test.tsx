@@ -1,9 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-
+import { contactPage, publicSitePage } from "#features/public/basic-pages.tsx";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { contactPage, publicSitePage } from "#templates/public/basic-pages.tsx";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";

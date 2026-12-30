@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
-import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
+import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
 import {
   registerPublicTemplateHooks,
   ticketListing,

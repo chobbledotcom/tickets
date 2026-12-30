@@ -13,7 +13,7 @@ import {
   type PublicNavProps,
   publicPage,
   titleWithSiteName,
-} from "./shared.tsx";
+} from "#templates/public/shared.tsx";
 
 export type PublicPageType = "home" | "terms";
 

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { buildOgTags } from "#templates/public/reservations/og-tags.ts";
+import { buildOgTags } from "#features/public/reservations/og-tags.ts";
 
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";

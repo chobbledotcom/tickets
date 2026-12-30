@@ -6,7 +6,7 @@
  */
 
 import { t } from "#i18n";
-import { simplePublicPage } from "./prose-page.tsx";
+import { simplePublicPage } from "#templates/public/prose-page.tsx";
 
 type RenewalErrorPageProps = {
   siteName: string;

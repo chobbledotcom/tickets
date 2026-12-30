@@ -6,7 +6,7 @@ import {
   renderDayCountSelector,
   renderPayMoreInput,
   renderTermsAndCheckbox,
-} from "#templates/public/reservations/controls.ts";
+} from "#features/public/reservations/controls.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { reservesHint, reservesHintStart } from "#test-utils/duration-hint.ts";

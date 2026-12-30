@@ -4,7 +4,7 @@
 src/ui/templates/layout.tsx::Layout.resolvedTheme~0v2gk9u  ?? → || audited:0f3pjo9 # Theme is "light"|"dark" or undefined, so every present value is truthy
 
 # Parent/child per-unit render (reservations contact-fields.ts).
-src/ui/templates/public/reservations/form.tsx::TicketPageForm.html~1470qil   → "mutated" audited:1se2hws # TicketPageForm's only caller supplies YYYY-MM-DD options; the fallback affects HTML only if it equals an option, which "mutated" never can
+src/features/public/reservations/form.tsx::TicketPageForm.html~1470qil   → "mutated" audited:1se2hws # TicketPageForm's only caller supplies YYYY-MM-DD options; the fallback affects HTML only if it equals an option, which "mutated" never can
 
 # attendee table values and columns
 src/ui/templates/attendee-table/values.ts::compareAttendeeRows~17u7hro  0→1 audited:1xduf91 # reached only for rows equal on every sort key, and the mutant returns 1 in both argument orders; Deno's stable toSorted leaves fully-equal rows in input order under a comparator that is never negative — verified with a two-row tie, a hundred-row tie run, and a tie pair interleaved with rows that differ in id, so no test distinguishes 0 from 1 here

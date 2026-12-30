@@ -1,5 +1,5 @@
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import { renewalErrorPage } from "#templates/public/renewal.tsx";
+import { renewalErrorPage } from "#features/public/renewal-templates.tsx";
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

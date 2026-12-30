@@ -8,13 +8,13 @@ import type { PagePackage } from "#booking/page-packages.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
-import { splitParts } from "#shared/split.ts";
 import type {
   GroupAvailability,
   TicketAvailabilityData,
   TicketDisplayFields,
   TicketRenderExtras,
-} from "#templates/public/reservations/types.ts";
+} from "#features/public/reservations/types.ts";
+import { splitParts } from "#shared/split.ts";
 import type { ListingWithCount } from "#types";
 
 /** Parent listing id → its bookable-child candidates, each hydrated to a

@@ -3,6 +3,10 @@
 
 import { placeOrder, withPaidBookingMetadata } from "#booking/place-order.ts";
 import { withCsrfForm } from "#features/csrf.ts";
+import {
+  orderSummary,
+  orderSummaryMessage,
+} from "#features/public/order-summary.tsx";
 import { ticketFormErrorResponse } from "#features/public/ticket-form.ts";
 import { ticketPageUrl } from "#features/public/ticket-page-url.ts";
 import { checkAvailability } from "#features/public/ticket-payment.ts";
@@ -15,10 +19,6 @@ import {
   applyDemoOverrides,
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import {
-  orderSummary,
-  orderSummaryMessage,
-} from "#templates/public/order-summary.tsx";
 import { validateTicketFields } from "./parse.ts";
 import {
   reserveTicketOrder,

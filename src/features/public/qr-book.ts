@@ -19,6 +19,10 @@ import {
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
 import { isRegistrationClosed } from "#features/format.ts";
 import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
+import type {
+  BookingPrefill,
+  TicketPrefill,
+} from "#features/public/reservations/types.ts";
 import { publicPageResponse } from "#features/response.ts";
 import { subscriptionOrderError } from "#features/subscriptions/checkout-rules.ts";
 import { getSearchParam } from "#features/url.ts";
@@ -38,10 +42,6 @@ import {
   qrBookCheckoutErrorPage,
   qrBookErrorPage,
 } from "#templates/public/errors.tsx";
-import type {
-  BookingPrefill,
-  TicketPrefill,
-} from "#templates/public/reservations/types.ts";
 import type { ListingWithCount } from "#types";
 import { runCheckoutFlow } from "./ticket-payment.ts";
 import { handleTicket } from "./ticket-submit.ts";

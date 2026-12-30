@@ -21,12 +21,12 @@ import { generateQrSvg } from "#shared/qr.ts";
 import { addedTaxByOrder } from "#shared/tax/added.ts";
 import { taxAssessmentsPart } from "#shared/tax/store.ts";
 import { buildCheckinUrl } from "#shared/ticket-url.ts";
-import { type TicketCard, ticketViewPage } from "#templates/tickets.tsx";
 import {
   type ModifierLine,
   splitModifiersAcrossCards,
   splitTaxAcrossCards,
 } from "./modifier-shares.ts";
+import { type TicketCard, ticketViewPage } from "./templates.tsx";
 import {
   createTokenRoute,
   resolveTokenEntries,
