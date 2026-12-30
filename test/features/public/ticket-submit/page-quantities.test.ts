@@ -9,10 +9,10 @@ import { describe, it } from "@std/testing/bdd";
 import { packageQuantityFieldName } from "#booking/tree.ts";
 import { resolvePageQuantities } from "#features/public/ticket-submit/parse.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { hiddenPackageWithMember } from "#test/features/public/hidden-package.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import type { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { hiddenPackageWithMember } from "#test-utils/hidden-package.ts";
 import {
   pageBookingTree,
   quantityForm,

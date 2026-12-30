@@ -15,14 +15,6 @@ import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { todayInTz } from "#shared/timezone.ts";
-import { groupDoor, scanAtDoor } from "#test/features/scanner/support.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { orphanAttendeeBooking } from "#test-utils/db-fault.ts";
-import {
-  bookTestAttendee,
-  createMultiBookingAttendee,
-} from "#test-utils/db-helpers/attendees.ts";
-import { storedCheckinRows } from "#test-utils/db-helpers/checkin-rows.ts";
 import {
   bookedScanAnswer,
   doorWithAttendee,
@@ -32,7 +24,15 @@ import {
   expectPlacesTaken,
   expectScanAnswer,
   strangerAtAnotherDoor,
-} from "#test-utils/door-scan.ts";
+} from "#test/features/scanner/door-scan-helpers.ts";
+import { groupDoor, scanAtDoor } from "#test/features/scanner/support.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { orphanAttendeeBooking } from "#test-utils/db-fault.ts";
+import {
+  bookTestAttendee,
+  createMultiBookingAttendee,
+} from "#test-utils/db-helpers/attendees.ts";
+import { storedCheckinRows } from "#test-utils/db-helpers/checkin-rows.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { refundThroughLedger } from "#test-utils/ledger.ts";
 import { insertSecondBookingRow } from "#test-utils/logistics.ts";

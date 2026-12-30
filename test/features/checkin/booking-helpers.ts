@@ -1,9 +1,9 @@
 /** Booking fixtures that span several listings — the shared-ticket shapes
  * the check-in suites and door stories read. */
 
+import { createMultiBookingAttendee } from "#test-utils/db-helpers/attendees.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { Attendee, Listing } from "#types";
-import { createMultiBookingAttendee } from "./attendees.ts";
-import { createTestListing } from "./listings.ts";
 
 /** One attendee booked on two listings — one ticket token covering both
  * rows, exactly what a package order hands a guest. */

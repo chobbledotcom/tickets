@@ -4,6 +4,7 @@ import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
 import { stripeApi } from "#shared/stripe.ts";
+import { testRejectsEmptyField } from "#test/features/settings/form-refusals.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectErrorFlash,
@@ -15,7 +16,6 @@ import {
   expectRedirect,
   redirectFormId,
 } from "#test-utils/assertions.ts";
-import { testRejectsEmptyField } from "#test-utils/form-refusals.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import {

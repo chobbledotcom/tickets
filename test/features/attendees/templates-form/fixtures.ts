@@ -4,7 +4,7 @@ import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type { ParsedAttendeeForm } from "#features/attendees/form-model.ts";
 import type { AttendeeFormTemplateData } from "#features/attendees/form-types.ts";
 import type { AttendeeStatus } from "#features/statuses/db.ts";
-import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";
+import { attendeeFormLine } from "#test/features/attendees/form-factories.ts";
 
 export const parsed = (
   overrides: Partial<ParsedAttendeeForm> = {},
