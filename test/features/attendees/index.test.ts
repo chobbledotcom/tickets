@@ -24,10 +24,7 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost } from "#test-utils/session.ts";
-import {
-  expectClearOutcome,
-  stuckPaidAttendee,
-} from "./attendees/incomplete.ts";
+import { expectClearOutcome, stuckPaidAttendee } from "./incomplete.ts";
 
 /** Whether the roster row for one attendee on one listing is checked in. */
 const isCheckedIn = async (

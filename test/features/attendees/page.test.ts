@@ -33,7 +33,7 @@ import {
   OWNER,
   renderTab,
   tabHtml,
-} from "./attendee-page/helpers.ts";
+} from "./page/helpers.ts";
 
 describeWithEnv("the attendee page", { db: true }, () => {
   describe("its URLs", () => {
