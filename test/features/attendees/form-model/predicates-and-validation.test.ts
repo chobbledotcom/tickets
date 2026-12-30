@@ -12,7 +12,7 @@ import type { AttendeeStatus } from "#features/statuses/db.ts";
 import {
   line,
   parsedBase,
-} from "#test/features/admin/attendee-form-model/fixtures.ts";
+} from "#test/features/attendees/form-model/fixtures.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 describe("isBookedLine", () => {

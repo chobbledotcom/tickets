@@ -8,7 +8,7 @@ import { attendeeBalanceNotice } from "#features/attendees/form-validation.ts";
 import {
   line,
   makeForm,
-} from "#test/features/admin/attendee-form-model/fixtures.ts";
+} from "#test/features/attendees/form-model/fixtures.ts";
 import { bookingRow } from "#test-utils/factories.ts";
 
 describe("attendee form model > boundaries", () => {

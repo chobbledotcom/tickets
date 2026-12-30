@@ -21,7 +21,7 @@ import { validateParsedForm } from "#features/attendees/form-validation.ts";
 import {
   line,
   parsedBase,
-} from "#test/features/admin/attendee-form-model/fixtures.ts";
+} from "#test/features/attendees/form-model/fixtures.ts";
 import { bookingRow, testListingWithCount } from "#test-utils/factories.ts";
 
 describe("toCreateInput", () => {

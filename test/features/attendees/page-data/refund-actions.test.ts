@@ -5,10 +5,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { loadAttendeeForEdit } from "#features/attendees/page-data.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
-import {
-  MANAGER,
-  tabHtml,
-} from "#test/features/admin/attendee-page/helpers.ts";
+import { MANAGER, tabHtml } from "#test/features/attendees/page/helpers.ts";
 import {
   createPaidListing,
   createRefundableAttendee,
