@@ -9,6 +9,7 @@ import {
 import { guideSections } from "#features/guide/templates.tsx";
 import { unique } from "#fp";
 import { GUIDE_MESSAGE_GROUPS } from "#locales/manifest.ts";
+import { guideSurface } from "#test-utils/guide.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 const en = await allEnglishMessages([...GUIDE_MESSAGE_GROUPS, "reviews"]);
@@ -27,17 +28,19 @@ const en = await allEnglishMessages([...GUIDE_MESSAGE_GROUPS, "reviews"]);
  *     other admin pages use, e.g. /admin/guide#modifiers);
  *   - every section is non-empty (a heading with no entries is dead markup).
  *
- * `builderEnabled` is set so the conditionally-included Built Sites section is
+ * `builder` is set so the conditionally-included Built Sites section is
  * covered too.
  */
 const allSections = (): GuideSection[] =>
-  guideSections({
-    builderEnabled: true,
-    hostAppleWalletPassTypeId: null,
-    hostEmailFromAddress: null,
-    hostEmailProvider: null,
-    hostGoogleWalletIssuerId: null,
-  });
+  guideSections(
+    {
+      hostAppleWalletPassTypeId: null,
+      hostEmailFromAddress: null,
+      hostEmailProvider: null,
+      hostGoogleWalletIssuerId: null,
+    },
+    guideSurface("owner", [], true),
+  );
 
 const faqIdOf = (entry: GuideEntry): string | undefined =>
   typeof entry === "string" ? entry : "id" in entry ? entry.id : undefined;

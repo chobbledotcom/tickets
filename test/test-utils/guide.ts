@@ -1,6 +1,13 @@
 import { expect } from "@std/expect";
+import {
+  type AdminFeatureKey,
+  parseEnabledFeatures,
+  setFeatureEnabled,
+} from "#shared/admin-features.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { cachedAdminPage } from "#test-utils/assertions/html.ts";
 import { withEnv } from "#test-utils/env.ts";
+import type { AdminLevel } from "#types";
 
 /**
  * The guide page as the owner sees it by default.
@@ -34,3 +41,21 @@ export const availableSettingsHtml = (html: string): string => {
   expect(end).not.toBe(-1);
   return html.slice(start, end);
 };
+
+/** An admin surface context for guide tests with optional features and builder. */
+export const guideSurface = (
+  adminLevel: AdminLevel,
+  enabled: readonly AdminFeatureKey[],
+  builder = false,
+): AdminSurfaceContext => ({
+  adminLevel,
+  builder,
+  domains: false,
+  enabledFeatures: enabled.reduce(
+    (features, key) => setFeatureEnabled(features, key, true),
+    parseEnabledFeatures(""),
+  ),
+  mode: "normal",
+  storage: false,
+  support: false,
+});
