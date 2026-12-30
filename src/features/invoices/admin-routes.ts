@@ -11,32 +11,32 @@ import { readWhenPresent } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { withAuth } from "#features/auth.ts";
-import { applyFlash } from "#features/csrf.ts";
-import { createIdEntityHandler } from "#features/entity.ts";
+import { withAuth } from "#features/auth/index.ts";
+import { applyFlash } from "#features/http/csrf.ts";
+import { createIdEntityHandler } from "#features/http/entity.ts";
 import {
   adminRedirect,
   errorRedirect,
   htmlResponse,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
 import {
   authPageAt,
   formGuardAt,
   formPolicyAt,
   pageGuardAt,
-} from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+} from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { getActiveEmailConfig } from "#shared/email.ts";
-import { sendEmailOk } from "#shared/email-ok.ts";
+import { getActiveEmailConfig } from "#shared/email/index.ts";
+import { sendEmailOk } from "#shared/email/ok.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
+import { markdownSource } from "#shared/markdown/source.ts";
 import { nowIso } from "#shared/now.ts";
-import { orderLineItems } from "#shared/order-line-items.ts";
+import { orderLineItems } from "#shared/order/line-items.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";

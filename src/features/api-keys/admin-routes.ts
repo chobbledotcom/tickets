@@ -11,10 +11,10 @@ import {
   defineAdminRoutes,
   entityTabRoutes,
 } from "#features/admin/route-tables.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { htmlResponse } from "#features/response.ts";
-import { pageGuardRun } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { htmlResponse } from "#features/http/response.ts";
+import { pageGuardRun } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { apiDocs } from "#shared/admin-api-example.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";

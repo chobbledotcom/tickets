@@ -6,15 +6,15 @@
  * friendly page rather than a "contact support" error.
  */
 
+import type { BookingIntent } from "#booking/intent.ts";
 import { bookedPathGroupIds, lineGroupIds } from "#booking/signed-metadata.ts";
 import { getGroupsInOrder } from "#db/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { paymentErrorResponse } from "#features/payment-response.ts";
+import { paymentErrorResponse } from "#features/http/payment-response.ts";
+import { publicPageResponse } from "#features/http/response.ts";
 import { bookableGroups } from "#features/public/group-liveness.ts";
 import { lacksStandalonePublicPage } from "#features/public/page-listings.ts";
-import { publicPageResponse } from "#features/response.ts";
 import { t } from "#i18n";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import { hasNamedBookingPath } from "#shared/package-privacy.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";

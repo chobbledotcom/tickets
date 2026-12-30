@@ -4,8 +4,8 @@ import {
   bookingShortcode,
   parseBookingShortcode,
   renderBookingEmbedIframe,
-} from "#shared/booking-embed.ts";
-import { renderMarkdown, renderPageMarkdown } from "#shared/markdown.ts";
+} from "#booking/embed.ts";
+import { renderMarkdown, renderPageMarkdown } from "#shared/markdown/index.ts";
 import { withRequestStore } from "#shared/request-context.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 

@@ -13,9 +13,9 @@ import { orRefusal } from "#db/payment-admit-move.ts";
 import {
   type AttendeeRouteParams,
   createEntityHandler,
-} from "#features/entity.ts";
-import { errorRedirect, redirect } from "#features/response.ts";
-import { formGuardAt } from "#features/route-gates.ts";
+} from "#features/http/entity.ts";
+import { errorRedirect, redirect } from "#features/http/response.ts";
+import { formGuardAt } from "#features/http/route-gates.ts";
 import { filter, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { contactInfoFrom } from "#shared/contact-info.ts";

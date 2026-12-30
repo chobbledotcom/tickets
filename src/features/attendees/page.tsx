@@ -17,7 +17,7 @@ import { adminPath } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { formatRecordDate } from "#shared/date-labels.ts";
 import type { LineItem } from "#shared/line-item.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";

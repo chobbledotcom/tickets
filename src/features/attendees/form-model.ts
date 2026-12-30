@@ -7,6 +7,7 @@
  * with no add/remove buttons and no server round-trips.
  */
 
+import { parseBookingDays } from "#booking/timing.ts";
 import type { DesiredListingLine, ListingBooking } from "#db/attendee-types.ts";
 import type {
   BookingSnapshot,
@@ -17,7 +18,6 @@ import {
   type AttendeeStatus,
   publicDefaultStatusOf,
 } from "#features/statuses/db.ts";
-import { parseBookingDays } from "#shared/booking-timing.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
 import {
@@ -27,7 +27,7 @@ import {
 } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { billedUnitPrice } from "#shared/manual-add-bill.ts";
-import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
+import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order/select.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
 import type { ContactInfo, ListingWithCount } from "#types";

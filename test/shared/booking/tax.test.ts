@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { processBooking } from "#booking/index.ts";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
-import { processBooking } from "#shared/booking.ts";
 import { readTaxAssessments } from "#shared/tax/store.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

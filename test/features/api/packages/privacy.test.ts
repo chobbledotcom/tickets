@@ -9,7 +9,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { settings } from "#db/settings.ts";
-import { apiBookPackage } from "#test/features/api/packages/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
@@ -23,6 +22,7 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { apiGet } from "#test-utils/parents.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
+import { apiBookPackage } from "./helpers.ts";
 
 /** The generic refusal every failed client request reads on a concealed
  * package: no probe may distinguish a real member or child from a guess. */

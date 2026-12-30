@@ -13,8 +13,11 @@ import {
   adminRedirect,
   htmlResponse,
   notFoundResponse,
-} from "#features/response.ts";
-import { authResponsePageRoute, formPolicyAt } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import {
+  authResponsePageRoute,
+  formPolicyAt,
+} from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { isSupportEnabled } from "#shared/admin-email.ts";
 import { adminPattern } from "#shared/admin-surface.ts";

@@ -1,5 +1,5 @@
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 
 /**
  * Admin session management routes
@@ -7,8 +7,8 @@ import type { TypedRouteHandler } from "#features/router.ts";
 
 import { hashSessionToken } from "#crypto/hashing.ts";
 import { deleteOtherSessions, getAllSessions } from "#db/sessions.ts";
-import { adminRedirect } from "#features/response.ts";
-import { authPageAt, gatedPostAt } from "#features/route-gates.ts";
+import { adminRedirect } from "#features/http/response.ts";
+import { authPageAt, gatedPostAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { adminSessionsPage } from "./templates.tsx";
 

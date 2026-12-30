@@ -13,8 +13,8 @@
  *     the start date or length changes.
  */
 
-import { weekdayDateLabel } from "#shared/booking-date-labels.ts";
-import { utcDay } from "#shared/booking-days.ts";
+import { weekdayDateLabel } from "#booking/date-labels.ts";
+import { utcDay } from "#booking/days.ts";
 
 export const initAttendeeDates = (): void => {
   const start = document.querySelector<HTMLInputElement>(

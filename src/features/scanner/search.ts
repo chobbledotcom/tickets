@@ -4,7 +4,7 @@
  * download in `scan-cache.ts`. */
 
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { jsonResponse } from "#features/response.ts";
+import { jsonResponse } from "#features/http/response.ts";
 import { matchingPeople, SEARCH_MIN_LENGTH } from "#shared/roster-option.ts";
 import { scopeAttendees } from "./answer.ts";
 import { doorListingNames, doorRoster, doorRoutes } from "./door.ts";

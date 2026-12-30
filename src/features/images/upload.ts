@@ -4,8 +4,8 @@
  * form to them.
  */
 
-import { formDataToParams } from "#features/csrf.ts";
-import { notFoundResponse, redirect } from "#features/response.ts";
+import { formDataToParams } from "#features/http/csrf.ts";
+import { notFoundResponse, redirect } from "#features/http/response.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";

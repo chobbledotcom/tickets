@@ -11,7 +11,7 @@ import { loadOrderAnswerLines } from "#shared/email/answers.ts";
 import {
   buildTemplateData,
   renderEmailContent,
-} from "#shared/email-renderer.ts";
+} from "#shared/email/renderer.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
 import {

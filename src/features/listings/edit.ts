@@ -28,14 +28,14 @@ import {
   CONTENT_MULTIPART,
   contentMultipartRoute,
   withAuth,
-} from "#features/auth.ts";
+} from "#features/auth/index.ts";
 import { adminCategoriesPart } from "#features/categories/db.ts";
-import { entityPageById } from "#features/entity.ts";
 import { listingGuideVideoUrl } from "#features/guide/listing-video.ts";
 import { currentGuideVideos } from "#features/guide/videos.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import { pageGuardAt } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import { entityPageById } from "#features/http/entity.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
+import { pageGuardAt } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { unique } from "#fp";
 import { t } from "#i18n";
 import { adminLandingPath, entityReturnPath } from "#shared/admin-pages.ts";
@@ -48,7 +48,7 @@ import {
   LISTING_TEMPLATES,
   type ListingTemplate,
   submissionRequiresDate,
-} from "#shared/listing-templates.ts";
+} from "#shared/listings/templates.ts";
 import {
   type AdminSession,
   isListingType,

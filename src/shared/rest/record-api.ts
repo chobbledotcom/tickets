@@ -6,9 +6,13 @@ import type { PagePart } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyIdentifierOrJsonError } from "#features/admin/confirmation.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import {
+  type AuthPolicy,
+  type AuthSession,
+  withAuth,
+} from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import {
   type AdminApiChild,
   type AdminApiResource,

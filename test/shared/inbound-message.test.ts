@@ -11,7 +11,7 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { type EmailConfig, hostEmail } from "#shared/email.ts";
+import { type EmailConfig, hostEmail } from "#shared/email/index.ts";
 import {
   buildMessageHtml,
   buildMessageText,

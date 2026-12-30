@@ -6,13 +6,13 @@
 
 import { findStockIdByScanToken } from "#db/stock/scan.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { AuthSession, SessionGuard } from "#features/auth.ts";
-import { notFoundResponse, redirectResponse } from "#features/response.ts";
+import type { AuthSession, SessionGuard } from "#features/auth/index.ts";
+import { notFoundResponse, redirectResponse } from "#features/http/response.ts";
 import {
   featureRoutes,
   guardedDestinationRoutes,
-} from "#features/route-gates.ts";
-import { getSearchParam } from "#features/url.ts";
+} from "#features/http/route-gates.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { StockScanTokenSchema } from "#shared/stock/primitives.ts";
 import {

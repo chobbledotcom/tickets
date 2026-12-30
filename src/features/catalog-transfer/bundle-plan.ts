@@ -11,8 +11,8 @@
 
 import { pick } from "@std/collections/pick";
 import { compact } from "#fp";
-import { listingInputToEdge } from "#shared/listing-edge.ts";
-import type { EdgeListing } from "#shared/listing-parents-rules.ts";
+import { listingInputToEdge } from "#shared/listings/edge.ts";
+import type { EdgeListing } from "#shared/listings/parents-rules.ts";
 import {
   memberBlockKey,
   packageMemberMessage,

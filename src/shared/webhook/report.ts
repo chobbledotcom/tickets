@@ -6,7 +6,7 @@ import { t, withMessageGroups } from "#i18n";
 import { ErrorCode, logErrorLocal } from "#shared/logger.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
-import { captureServerError } from "#shared/sentry.ts";
+import { captureServerError } from "#shared/sentry/index.ts";
 
 /** Record the operator-facing activity line for one refused delivery. */
 export const recordRegistrationDeliveryFailure = async (): Promise<void> => {

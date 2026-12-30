@@ -3,7 +3,7 @@
 
 import { compact } from "#fp";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
+import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
 import type { ItemImageColumns } from "#types";
 
 /** OpenGraph meta tags for a public listing page. */

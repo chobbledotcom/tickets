@@ -6,7 +6,7 @@ import {
   saveSiteSupportMessage,
   supportMessageApi,
   supportMessageTooLong,
-} from "#shared/site-support-message.ts";
+} from "#shared/site/support-message.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { withMocks } from "#test-utils/mocks.ts";

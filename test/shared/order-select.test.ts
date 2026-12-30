@@ -7,7 +7,7 @@ import {
   SELECT_PREFIX,
   selectedListingQuantities,
   selectedStartDate,
-} from "#shared/order-select.ts";
+} from "#shared/order/select.ts";
 
 describe("parseSelectedListingIds", () => {
   it("extracts selected listing ids in ascending order", () => {

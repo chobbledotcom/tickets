@@ -12,7 +12,7 @@ import type {
 } from "#shared/bulk-email-targets/types.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";

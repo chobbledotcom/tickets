@@ -9,6 +9,7 @@
  * providers in lock-step and gives later pricing features one place to plug in.
  */
 
+import { feeSubtotalFor, getBookingFeeAmount } from "#booking/fee.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
   modifierCoversListing,
@@ -16,7 +17,6 @@ import {
 } from "#features/modifiers/price.ts";
 import type { ModifierUsage } from "#features/modifiers/usage-db.ts";
 import { sum, sumByKey, sumOf } from "#fp";
-import { feeSubtotalFor, getBookingFeeAmount } from "#shared/booking-fee.ts";
 import { groupCartPrices } from "#shared/cart-price-lines.ts";
 import { replaceMatching } from "#shared/fp-records.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";

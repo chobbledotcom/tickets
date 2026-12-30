@@ -9,7 +9,7 @@
 
 import { actionsRunUrl } from "#scripts/github-actions.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import { type ServerReport, sentrySdk } from "#shared/sentry-sdk.ts";
+import { type ServerReport, sentrySdk } from "#shared/sentry/sdk.ts";
 import { config } from "./config.ts";
 import { log, warn } from "./log.ts";
 

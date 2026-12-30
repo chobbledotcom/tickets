@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { settings } from "#db/settings.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import {
   openAdminPage,
   scenarioBrowser,

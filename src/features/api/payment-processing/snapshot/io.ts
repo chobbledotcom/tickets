@@ -1,4 +1,5 @@
 import { bookingEventGroup } from "#accounting/mappers.ts";
+import type { BookingIntent } from "#booking/intent.ts";
 import { lineGroupIds } from "#booking/signed-metadata.ts";
 import { hashEmail, hashPhone } from "#db/contact-preferences.ts";
 import { decryptListingWithCount } from "#db/listings/records.ts";
@@ -20,7 +21,6 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { unique } from "#fp";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { GroupListing, ListingWithCount } from "#types";
 import { buildPaidOrderSnapshot } from "./build.ts";

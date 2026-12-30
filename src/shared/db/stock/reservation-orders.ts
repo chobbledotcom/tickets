@@ -1,3 +1,4 @@
+import type { BookingPeriod } from "#booking/timing.ts";
 import { attendeeNames } from "#db/attendees/queries.ts";
 import { attendeesWithIds } from "#db/attendees/reads.ts";
 import {
@@ -11,7 +12,6 @@ import type { CountRow, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
-import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayDateInTz } from "#shared/timezone.ts";

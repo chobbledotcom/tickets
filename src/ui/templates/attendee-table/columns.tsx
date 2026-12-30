@@ -1,8 +1,8 @@
 // effects: pure
 import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
-import { attendeeAdminPath } from "#shared/attendee-links.ts";
-import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
+import { attendeeAdminPath } from "#shared/attendees/links.ts";
+import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { normalizePhone } from "#shared/phone.ts";

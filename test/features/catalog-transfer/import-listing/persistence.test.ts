@@ -18,7 +18,7 @@ import { t } from "#i18n";
 import {
   generateUniqueListingSlug,
   validateListingInput,
-} from "#shared/listings-actions.ts";
+} from "#shared/listings/actions.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { requireEntityImport } from "#test-utils/catalog-import.ts";
 import { importRefusal } from "#test-utils/catalog-import-refusal.ts";

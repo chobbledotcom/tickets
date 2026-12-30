@@ -15,7 +15,7 @@ import {
 } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { handleSitemapXml } from "#features/sitemap.ts";
+import { handleSitemapXml } from "#features/public/sitemap.ts";
 import { handleRequest } from "#routes";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

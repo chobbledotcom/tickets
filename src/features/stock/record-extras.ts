@@ -12,14 +12,14 @@ import {
 } from "#features/admin/record-notes.ts";
 import { attributeChoicesPart } from "#features/attributes/db.ts";
 import { RecordAttributesPanel } from "#features/attributes/templates.tsx";
-import type { EntityLoader } from "#features/entity.ts";
+import type { EntityLoader } from "#features/http/entity.ts";
+import { redirect } from "#features/http/response.ts";
+import { featureRoutes } from "#features/http/route-gates.ts";
 import {
   imagePanelRoutes,
   itemImagesPart,
 } from "#features/images/item-routes.ts";
 import { ItemImagesPanel } from "#features/images/templates.tsx";
-import { redirect } from "#features/response.ts";
-import { featureRoutes } from "#features/route-gates.ts";
 import { t } from "#i18n";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";

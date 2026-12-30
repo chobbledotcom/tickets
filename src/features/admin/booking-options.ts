@@ -2,17 +2,17 @@
  * Active listings and groups offered by the markdown editor's booking picker.
  */
 
-import { pageRows, readPage } from "#db/fill-together.ts";
-import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
-import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { jsonResponse } from "#features/response.ts";
-import { guardedDestinationRoutes } from "#features/route-gates.ts";
 import {
   BOOKING_OPTION_KINDS,
   type BookingOption,
   type BookingOptionKind,
-} from "#shared/booking-embed.ts";
+} from "#booking/embed.ts";
+import { pageRows, readPage } from "#db/fill-together.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
+import { defineAdminRoutes } from "#features/admin/route-tables.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import { guardedDestinationRoutes } from "#features/http/route-gates.ts";
 
 const groups = from(tables.groups).pick("name", "slug");
 const activeListings = from(tables.listings)

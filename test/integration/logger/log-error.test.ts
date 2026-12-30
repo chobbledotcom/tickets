@@ -14,7 +14,7 @@ import {
 } from "#db/query-log.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql, sqlList } from "#db/sql.ts";
-import { sendEmail } from "#shared/email.ts";
+import { sendEmail } from "#shared/email/index.ts";
 import {
   bestEffort,
   ErrorCode,

@@ -4,9 +4,9 @@
  * session carries, before anything downstream processes or refunds it.
  */
 
+import type { BookingIntent } from "#booking/intent.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { SignedVerdict } from "#features/api/webhook-types.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import { verifiedPriceTotalOrNull } from "#shared/payment-signature.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { readSessionOrder, requireSignedListingId } from "./metadata.ts";

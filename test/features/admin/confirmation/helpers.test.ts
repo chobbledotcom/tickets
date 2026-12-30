@@ -11,7 +11,7 @@ import {
   verifyIdentifierOrJsonError,
   verifyOrRedirect,
 } from "#features/admin/confirmation.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import { resetI18nForTest, t } from "#i18n";
 import type { AuthedHandlerArgs } from "#shared/app-forms.ts";
 import { FormParams } from "#shared/form-data.ts";

@@ -40,7 +40,7 @@ import { idSet } from "#shared/fp-records.ts";
 import {
   type EdgeListing,
   edgeFieldError,
-} from "#shared/listing-parents-rules.ts";
+} from "#shared/listings/parents-rules.ts";
 import {
   type PackageChildEdgeBlock,
   packageChildEdgeError,

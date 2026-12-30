@@ -11,7 +11,7 @@ import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { MessageFields } from "#shared/forms/message-fields.tsx";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { RawParagraph } from "#templates/components/prose-heading.tsx";

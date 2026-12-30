@@ -7,7 +7,7 @@ import {
   deleteAllImageStorageFiles,
   deleteAllListingAttachmentFiles,
   deleteImageStorageFilesStrict,
-} from "#shared/storage-cleanup.ts";
+} from "#shared/storage/cleanup.ts";
 import { setDeleteOverride } from "#shared/test-overrides.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

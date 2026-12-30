@@ -21,7 +21,7 @@ import {
   BookingOptionsReplySchema,
   type BookingPickerNote,
   bookingShortcode,
-} from "#shared/booking-embed.ts";
+} from "#booking/embed.ts";
 import { makeCounter } from "#shared/counter.ts";
 import { stateCell } from "#shared/fp-cells.ts";
 import {

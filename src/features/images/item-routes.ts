@@ -13,10 +13,10 @@ import {
   formGuard,
   formPolicyFor,
   multipartPolicyFor,
-} from "#features/auth.ts";
-import { createEntityHandler } from "#features/entity.ts";
-import { notFoundResponse, redirect } from "#features/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+} from "#features/auth/index.ts";
+import { createEntityHandler } from "#features/http/entity.ts";
+import { notFoundResponse, redirect } from "#features/http/response.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import { byId, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";

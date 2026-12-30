@@ -11,8 +11,8 @@ import {
   type PublicListing,
   toPublicListing,
 } from "#features/api/public-listing.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
-import { EXAMPLE_LISTING } from "#shared/webhook-example.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
+import { EXAMPLE_LISTING } from "#shared/webhook/example.ts";
 import type { ListingWithCount } from "#types";
 
 /** Example listing matching the webhook example data */

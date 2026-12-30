@@ -3,7 +3,7 @@ import {
   entityTabHandler,
   entityTabRoutes,
 } from "#features/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { fieldById, requiredMapValue } from "#fp";
 
 /**
@@ -45,15 +45,19 @@ import {
   type TabDef,
 } from "#features/admin/entity-pages.ts";
 import { writeFormTab } from "#features/admin/entity-write-tab.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { entityFormById } from "#features/entity.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { entityFormById } from "#features/http/entity.ts";
+import {
+  adminRedirect,
+  htmlResponse,
+  redirect,
+} from "#features/http/response.ts";
+import { formPolicyAt } from "#features/http/route-gates.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import {
   logisticsAgents,
   logisticsAgentsPart,
 } from "#features/logistics/agents-db.ts";
-import { adminRedirect, htmlResponse, redirect } from "#features/response.ts";
-import { formPolicyAt } from "#features/route-gates.ts";
-import { getSearchParam } from "#features/url.ts";
 import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";

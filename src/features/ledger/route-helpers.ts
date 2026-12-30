@@ -1,6 +1,6 @@
 import { pageFoundOr404 } from "#features/admin/page-route.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { htmlResponse } from "#features/response.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { htmlResponse } from "#features/http/response.ts";
 
 export const pageHtml = (
   pattern: string,

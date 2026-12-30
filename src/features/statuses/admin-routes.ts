@@ -2,7 +2,7 @@ import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { htmlResponse } from "#features/response.ts";
+import { htmlResponse } from "#features/http/response.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";

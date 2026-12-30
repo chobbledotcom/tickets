@@ -5,9 +5,9 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
-import { gatedPost } from "#features/auth.ts";
-import { errorRedirect } from "#features/response.ts";
-import { multipartPolicyAt } from "#features/route-gates.ts";
+import { gatedPost } from "#features/auth/index.ts";
+import { errorRedirect } from "#features/http/response.ts";
+import { multipartPolicyAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { FULL_IMAGE_TARGET } from "#shared/images/targets.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
@@ -17,14 +17,14 @@ import {
   settingsFormId,
 } from "#shared/settings/endpoints.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
+import { tryDeleteFile } from "#shared/storage/cleanup.ts";
 import {
   deleteFile,
   IMAGE_ERROR_MESSAGES,
   isStorageEnabled,
   uploadImageTargets,
   validateImage,
-} from "#shared/storage.ts";
-import { tryDeleteFile } from "#shared/storage-cleanup.ts";
+} from "#shared/storage/index.ts";
 import { settingsEndpointOk, settingsPageRoute } from "./helpers.ts";
 
 const APPEARANCE_PATH = settingsPagePath("appearance");

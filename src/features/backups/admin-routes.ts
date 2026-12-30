@@ -8,9 +8,9 @@ import {
   errorRedirect,
   htmlResponse,
   redirect,
-} from "#features/response.ts";
-import { authPageAt, pageGuardRun } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+} from "#features/http/response.ts";
+import { authPageAt, pageGuardRun } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { formatDatetimeLabel } from "#shared/dates.ts";
@@ -24,7 +24,7 @@ import {
   getBasename,
   listFilesWithMeta,
   type StorageFileMeta,
-} from "#shared/storage.ts";
+} from "#shared/storage/index.ts";
 import {
   BackupStorageError,
   backupBudget,

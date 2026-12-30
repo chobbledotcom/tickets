@@ -25,18 +25,18 @@ import {
   type StaffPaymentFacts,
   staffPaymentDiagnostics,
 } from "#features/api/payment-processing/staff-diagnostics.ts";
-import { paymentErrorResponse } from "#features/payment-response.ts";
-import { getFromEmailIfConfigured } from "#features/public/ticket-routes.ts";
+import { paymentErrorResponse } from "#features/http/payment-response.ts";
 import {
   htmlResponse,
   publicPageResponse,
   redirectResponse,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
+import { getSearchParam } from "#features/http/url.ts";
+import { getFromEmailIfConfigured } from "#features/public/ticket-routes.ts";
 import {
   parseTokens,
   withTokenLookupRateLimit,
 } from "#features/tickets/token-utils.ts";
-import { getSearchParam } from "#features/url.ts";
 import { unique } from "#fp";
 import { t } from "#i18n";
 import { encodedAfter } from "#shared/encoded-after.ts";

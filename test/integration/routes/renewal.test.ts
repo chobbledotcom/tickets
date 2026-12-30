@@ -5,7 +5,7 @@ import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import { handleRequest } from "#routes";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { postExpectingNoCheckout } from "#test/integration/routes/_shared-checkout.ts";
 import {

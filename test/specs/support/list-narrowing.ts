@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { LISTING_FILTERS } from "#shared/listing-filter.ts";
+import { LISTING_FILTERS } from "#shared/listings/filter.ts";
 import {
   browserSeenBy,
   CUSTOMER,

@@ -5,7 +5,7 @@ import {
   listFilesWithMeta,
   runWithStorageConfig,
   uploadRaw,
-} from "#shared/storage.ts";
+} from "#shared/storage/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { tempDir } from "#test-utils/files.ts";

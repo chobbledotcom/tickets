@@ -6,15 +6,15 @@ import {
 } from "#db/contact-preferences.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { type AuthSession, withAuth } from "#features/auth.ts";
-import { applyFlash } from "#features/csrf.ts";
+import { type AuthSession, withAuth } from "#features/auth/index.ts";
+import { applyFlash } from "#features/http/csrf.ts";
 import {
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#features/response.ts";
-import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+} from "#features/http/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";

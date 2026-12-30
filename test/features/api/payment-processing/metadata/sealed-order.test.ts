@@ -6,12 +6,12 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import type { BookingItem } from "#booking/intent.ts";
 import { sealCheckoutBundle } from "#db/checkout-bundles.ts";
 import {
   extractIntent,
   readSessionOrder,
 } from "#features/api/payment-processing/metadata.ts";
-import type { BookingItem } from "#shared/booking-intent.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { CARD_PROVIDERS, withProof } from "#test-utils/sealed-checkout.ts";

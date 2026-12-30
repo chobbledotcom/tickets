@@ -10,7 +10,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { ADMIN_API, jsonPolicyFor, withAuth } from "#features/auth.ts";
+import { ADMIN_API, jsonPolicyFor, withAuth } from "#features/auth/index.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";

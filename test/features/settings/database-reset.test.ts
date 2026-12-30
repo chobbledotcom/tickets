@@ -11,7 +11,7 @@ import { resetI18nForTest } from "#i18n";
 import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { runWithStorageConfig } from "#shared/storage.ts";
+import { runWithStorageConfig } from "#shared/storage/index.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import {

@@ -8,7 +8,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
-import type { EmailEntry } from "#shared/email.ts";
+import type { EmailEntry } from "#shared/email/index.ts";
 import type { RegistrationPackageFacts } from "#shared/registration-package-facts.ts";
 import {
   logAndNotifyRegistration,

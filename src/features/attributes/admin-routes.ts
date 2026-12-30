@@ -7,8 +7,8 @@ import {
   orderedTextChildWrites,
 } from "#features/admin/ordered-child-routes.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { entityPageById, orNotFound } from "#features/entity.ts";
-import { htmlResponse } from "#features/response.ts";
+import { entityPageById, orNotFound } from "#features/http/entity.ts";
+import { htmlResponse } from "#features/http/response.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";

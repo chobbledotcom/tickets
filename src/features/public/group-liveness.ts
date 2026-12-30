@@ -48,7 +48,7 @@ import {
 } from "#features/categories/catalog-db.ts";
 import { categoryBySlugIndexPart } from "#features/categories/db.ts";
 import { byId, compact, mapNotNullish, unique } from "#fp";
-import { isPublicListing } from "#shared/listing-visibility.ts";
+import { isPublicListing } from "#shared/listings/visibility.ts";
 import type {
   Category,
   Group,

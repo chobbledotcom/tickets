@@ -5,7 +5,7 @@
  */
 
 import { packageMembersError } from "#db/groups.ts";
-import { dayPriceFieldsFromInput } from "#shared/listing-edge.ts";
+import { dayPriceFieldsFromInput } from "#shared/listings/edge.ts";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ListingWithCount } from "#types";

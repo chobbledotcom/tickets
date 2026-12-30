@@ -40,7 +40,7 @@ import {
 } from "#features/public/types.ts";
 import { byId } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
-import { getTicketFieldsSetting } from "#shared/listing-fields.ts";
+import { getTicketFieldsSetting } from "#shared/listings/fields.ts";
 import { verifyQrBookToken } from "#shared/qr-token.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";

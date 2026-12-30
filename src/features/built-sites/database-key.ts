@@ -1,9 +1,9 @@
 /** The database key option on a built site: the two steps that replace the
  * site's key, and the timer page between them. */
 
-import { createIdEntityHandler } from "#features/entity.ts";
-import { htmlResponse, redirectResponse } from "#features/response.ts";
-import { pageGuardAt } from "#features/route-gates.ts";
+import { createIdEntityHandler } from "#features/http/entity.ts";
+import { htmlResponse, redirectResponse } from "#features/http/response.ts";
+import { pageGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import {

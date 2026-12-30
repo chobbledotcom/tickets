@@ -9,7 +9,7 @@ import {
   edgeFieldError,
   scopeIsChildDeadEnd,
   scopeReachesPage,
-} from "#shared/listing-parents-rules.ts";
+} from "#shared/listings/parents-rules.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { edgeListing } from "./listing-parents-rules/helpers.ts";
 

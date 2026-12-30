@@ -11,7 +11,7 @@ import {
   postPanelPart,
   twoStagePanelPart,
 } from "#features/admin/entity-pages.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

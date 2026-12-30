@@ -6,13 +6,13 @@ import { it } from "@std/testing/bdd";
 import { contentPagePaths, saveContent } from "#features/admin/content-save.ts";
 import { newsRecord } from "#features/news/record.ts";
 import { sitePageRecord } from "#features/site-pages/record.ts";
-import { expectAreaRoutes } from "#test/features/admin/area-routes-helpers.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { expectAreaRoutes } from "./area-routes-helpers.ts";
 
 const saved = {
   flashMessage: "Saved it",

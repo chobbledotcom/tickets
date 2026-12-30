@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { TemplateData } from "#shared/email-renderer.ts";
+import type { TemplateData } from "#shared/email/renderer.ts";
 import { createBaseLiquidEngine } from "#shared/liquid-engine.ts";
 import {
   LOOP_EXAMPLE,

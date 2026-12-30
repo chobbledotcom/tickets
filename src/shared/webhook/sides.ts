@@ -2,8 +2,8 @@
  * settled report, and what that report says about the side's pending flag. */
 
 import type { PendingNotificationSide } from "#shared/attendees/notification-flags.ts";
+import type { EmailEntry } from "#shared/email/index.ts";
 import type { RegistrationEmailResult } from "#shared/email/registration.ts";
-import type { EmailEntry } from "#shared/email.ts";
 import {
   RegistrationDeliveryError,
   type RegistrationDeliveryResult,

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { renderMarkdown, renderPageMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown, renderPageMarkdown } from "#shared/markdown/index.ts";
 import {
   mediaEmbedShortcode,
   parseMediaEmbedShortcode,

@@ -9,7 +9,7 @@ import {
 import {
   assignAndNotifyBuiltSites,
   validateSiteAssignmentConfig,
-} from "#shared/site-assignment.ts";
+} from "#shared/site/assignment.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";

@@ -14,17 +14,17 @@ import {
   setEffectiveDomainForTest,
 } from "#shared/config.ts";
 import {
-  buildWebhookPayload,
-  type RegistrationEntry,
-} from "#shared/webhook.ts";
-import {
   EXAMPLE_ATTENDEE,
   EXAMPLE_BUSINESS_EMAIL,
   EXAMPLE_CURRENCY,
   EXAMPLE_LISTING,
   WEBHOOK_EXAMPLE_JSON,
   WEBHOOK_EXAMPLE_PAYLOAD,
-} from "#shared/webhook-example.ts";
+} from "#shared/webhook/example.ts";
+import {
+  buildWebhookPayload,
+  type RegistrationEntry,
+} from "#shared/webhook/index.ts";
 import { createTestDbWithSetup, resetDb } from "#test-utils/db.ts";
 
 /** Extract the domain from the example ticket_url (e.g. "https://x.com/t/..." → "x.com") */

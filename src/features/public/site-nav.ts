@@ -47,7 +47,7 @@ import type {
   TargetMap,
 } from "#features/site-pages/types.ts";
 import { filter, map, pipe, unique } from "#fp";
-import { isStandaloneBookable } from "#shared/listing-visibility.ts";
+import { isStandaloneBookable } from "#shared/listings/visibility.ts";
 import {
   effectivePublicListingsMode,
   type PublicListingsMode,

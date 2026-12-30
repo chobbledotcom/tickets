@@ -29,16 +29,16 @@ const ENTRY = "src/serve-app.ts";
  */
 const DEFERRED_MODULES = [
   // Admin auth pulled into request handling only when `/api/admin/` matches.
-  "src/features/auth.ts",
+  "src/features/auth/index.ts",
   // Schema migration code loaded only for database-backed requests.
   "src/shared/db/migrations.ts",
   // Broad public page + Markdown rendering kept off the error-page path.
   "src/ui/templates/public/shared.tsx",
   // Storage helpers split out so generic layouts do not pull them in.
-  "src/shared/storage.ts",
+  "src/shared/storage/index.ts",
   // Static asset, health, robots, and sitemap routes load behind the first
   // request, so importers of `#routes` do not pull the sitemap's DB graph.
-  "src/features/static.ts",
+  "src/features/public/static.ts",
 ];
 
 const endsWith =

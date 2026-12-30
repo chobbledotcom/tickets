@@ -8,8 +8,8 @@
  */
 
 import type { OrderedCollection } from "#db/ordered-collection.ts";
-import { notFoundResponse, redirect } from "#features/response.ts";
-import { formPolicyAt } from "#features/route-gates.ts";
+import { notFoundResponse, redirect } from "#features/http/response.ts";
+import { formPolicyAt } from "#features/http/route-gates.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { authedHandlerWithStep } from "#shared/app-forms.ts";

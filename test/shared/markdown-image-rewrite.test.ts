@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { rewriteImageDestinations } from "#shared/markdown.ts";
+import { rewriteImageDestinations } from "#shared/markdown/index.ts";
 
 describe("rewriteImageDestinations", () => {
   const toPoster = (href: string): string | undefined =>

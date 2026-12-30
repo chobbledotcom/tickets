@@ -20,7 +20,7 @@ import {
   type TabDef,
   type TabGates,
 } from "#features/admin/entity-pages.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { FormParams, SubmittedValueProps } from "#shared/form-data.ts";
 

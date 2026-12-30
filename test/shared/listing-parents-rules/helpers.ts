@@ -1,4 +1,4 @@
-import type { EdgeListing } from "#shared/listing-parents-rules.ts";
+import type { EdgeListing } from "#shared/listings/parents-rules.ts";
 
 /** A minimal compatible edge listing; `over` layers the field a test varies. */
 export const edgeListing = (over: Partial<EdgeListing> = {}): EdgeListing => ({

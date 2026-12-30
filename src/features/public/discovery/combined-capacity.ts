@@ -16,8 +16,8 @@ import {
 } from "#booking/model.ts";
 import type { SharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { isRegistrationClosed } from "#features/format.ts";
 import type { Holiday } from "#features/holidays/db.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
 import { requiredMapValue, sumByKey } from "#fp";
 import {
   type ChildCapacityPart,

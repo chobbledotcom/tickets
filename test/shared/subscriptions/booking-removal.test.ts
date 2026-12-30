@@ -8,7 +8,7 @@ import { execute, queryOne } from "#db/client.ts";
 import { paymentMovePart } from "#db/payment-admit-move.ts";
 import { sql } from "#db/sql.ts";
 import { getSubscribedRowOrNull } from "#features/subscriptions/db.ts";
-import { listingDeleteErrorPart } from "#shared/listings-actions.ts";
+import { listingDeleteErrorPart } from "#shared/listings/actions.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   mergePair,

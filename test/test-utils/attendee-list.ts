@@ -9,7 +9,7 @@ import {
   type AttendeeListState,
   type AttendeeSort,
   readAttendeeListState,
-} from "#shared/attendee-list-controls.ts";
+} from "#shared/attendees/list-controls.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 

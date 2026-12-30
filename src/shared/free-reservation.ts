@@ -4,6 +4,11 @@
 
 import { formatAtomicError } from "#booking/form.ts";
 import {
+  bookingsForOrder,
+  checkoutBookingLines,
+  createdBookingEntries,
+} from "#booking/lines.ts";
+import {
   bookingActivityStatements,
   sealBookedActivities,
 } from "#db/activity-log.ts";
@@ -20,15 +25,10 @@ import {
 import type { ModifierUsage } from "#features/modifiers/usage-db.ts";
 import { requirePublicStatusId } from "#features/statuses/db.ts";
 import { requiredMapValue } from "#fp";
-import { refusedOrderItem } from "#shared/attendee-failures.ts";
-import {
-  bookingsForOrder,
-  checkoutBookingLines,
-  createdBookingEntries,
-} from "#shared/booking-lines.ts";
+import { refusedOrderItem } from "#shared/attendees/failures.ts";
 import { bookingBatchPlan } from "#shared/checkout-complete.ts";
 import type { PricedOrder } from "#shared/checkout-pricing.ts";
-import type { EmailEntry } from "#shared/email.ts";
+import type { EmailEntry } from "#shared/email/index.ts";
 import { nowIso } from "#shared/now.ts";
 import type { CheckoutItem } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";

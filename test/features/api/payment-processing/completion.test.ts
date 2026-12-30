@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import type { BookingIntent } from "#booking/intent.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { sql, sqlName } from "#db/sql.ts";
 import { completePaidBooking } from "#features/api/payment-processing/completion.ts";
 import type { CreatedEntry } from "#features/api/payment-processing/create.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { RegistrationPackageFacts } from "#shared/registration-package-facts.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { configureTestEmail } from "#test-utils/email.ts";

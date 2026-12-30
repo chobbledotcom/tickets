@@ -2,6 +2,7 @@
 
 import { pick } from "@std/collections/pick";
 import * as v from "valibot";
+import type { BookingPeriod } from "#booking/timing.ts";
 import { hmacHashSync } from "#crypto/hashing.ts";
 import { constantTimeEqual } from "#crypto/utils.ts";
 import { logActivities } from "#db/activity-log.ts";
@@ -19,7 +20,6 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { update } from "#db/write.ts";
 import { byId, requiredMapValue, uniqueBy } from "#fp";
-import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { nowIso } from "#shared/now.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { nameActivity } from "#shared/rest/record.ts";

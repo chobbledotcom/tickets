@@ -1,5 +1,5 @@
 // effects: pure
-import { START_DATE_FIELD } from "#shared/order-select.ts";
+import { START_DATE_FIELD } from "#shared/order/select.ts";
 
 export const CATALOG_DATE_FIELD = "date";
 const FEEDS = "feeds";

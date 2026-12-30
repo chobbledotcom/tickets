@@ -10,7 +10,7 @@
  * Pass" group, and that group lists it as a member.
  */
 
-import { storedListingFields } from "#shared/listing-fields.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
 import {
   CATALOG_TRANSFER_VERSION,
   type CatalogBundle,

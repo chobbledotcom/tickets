@@ -12,8 +12,8 @@
 
 import type { CallbackOutcome } from "#features/api/payment-callback.ts";
 import type { PaymentFailureResult } from "#features/api/webhook-types.ts";
-import { paymentErrorResponse } from "#features/payment-response.ts";
-import { publicPageResponse } from "#features/response.ts";
+import { paymentErrorResponse } from "#features/http/payment-response.ts";
+import { publicPageResponse } from "#features/http/response.ts";
 import { t } from "#i18n";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { successPage } from "#templates/payment.tsx";

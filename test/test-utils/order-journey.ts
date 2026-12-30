@@ -27,7 +27,7 @@ import {
   PACKAGE_SELECT_PREFIX,
   SELECT_PREFIX,
   START_DATE_FIELD,
-} from "#shared/order-select.ts";
+} from "#shared/order/select.ts";
 import { assembleCheckoutMetadata } from "#shared/payment-helpers.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";

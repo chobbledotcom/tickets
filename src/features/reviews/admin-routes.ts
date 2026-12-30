@@ -3,8 +3,8 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { entityPageById } from "#features/entity.ts";
-import { htmlResponse } from "#features/response.ts";
+import { entityPageById } from "#features/http/entity.ts";
+import { htmlResponse } from "#features/http/response.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";

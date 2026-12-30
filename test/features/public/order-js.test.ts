@@ -5,7 +5,7 @@ import { spy } from "@std/testing/mock";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
-import { orderWidgetBody } from "#features/assets.ts";
+import { orderWidgetBody } from "#features/app/assets.ts";
 import { handleRequest } from "#routes";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

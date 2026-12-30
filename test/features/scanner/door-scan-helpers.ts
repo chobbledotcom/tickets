@@ -2,10 +2,10 @@
  *  edges start from, and the assertions each answer case repeats. */
 
 import { expect } from "@std/expect";
-import { groupDoor, scanAtDoor } from "#test/features/scanner/support.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { storedCheckinRows } from "#test-utils/db-helpers/checkin-rows.ts";
 import type { Attendee, Group, ListingWithCount } from "#types";
+import { groupDoor, scanAtDoor } from "./support.ts";
 
 /** One answer from the group scan route: the HTTP response and its JSON body. */
 export type DoorAnswer = {

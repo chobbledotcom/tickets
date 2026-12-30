@@ -14,9 +14,9 @@ import {
   storedFormLines,
 } from "#features/attendees/page-data.ts";
 import { attendeeFormPost } from "#features/attendees/route-helpers.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { notFoundResponse, redirect } from "#features/response.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { notFoundResponse, redirect } from "#features/http/response.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
 import {
   LOGISTICS_DEMO_FIELDS,

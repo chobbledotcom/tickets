@@ -22,7 +22,7 @@ import type {
 } from "#features/attributes/db.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { renderListingAttributes } from "#templates/public/listing-attributes.ts";
 import { renderListingImage } from "#templates/public/shared.tsx";

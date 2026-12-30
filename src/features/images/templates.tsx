@@ -8,8 +8,8 @@ import { adminPath } from "#shared/admin-surface.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { idSet } from "#shared/fp-records.ts";
-import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { LAZY_THUMBNAIL_FROM } from "#shared/images/picker.ts";
+import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type {

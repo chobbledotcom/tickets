@@ -4,7 +4,6 @@ import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { getActiveHolidays } from "#features/holidays/db.ts";
 import { getAvailableDates } from "#shared/dates.ts";
-import { publicDailyParentWithMondayChild } from "#test/features/api/listings/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookableStartDates,
@@ -21,6 +20,7 @@ import {
   makeParentWithDeactivatedChild,
 } from "#test-utils/parents.ts";
 import { enablePublicApi } from "#test-utils/settings.ts";
+import { publicDailyParentWithMondayChild } from "./helpers.ts";
 
 describeWithEnv(
   "server > parents booking — JSON API detail & collection",

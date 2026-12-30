@@ -5,7 +5,7 @@ import { SupportMessagePanel } from "#features/built-sites/support-message-templ
 import type { BuiltSite } from "#features/built-sites/types.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
-import type { SupportMessageResult } from "#shared/site-support-message.ts";
+import type { SupportMessageResult } from "#shared/site/support-message.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";

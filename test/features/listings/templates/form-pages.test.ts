@@ -6,13 +6,10 @@ import {
   adminDuplicateListingPage,
   adminListingNewPage,
 } from "#features/listings/form-pages.tsx";
-import {
-  editPanelHtml,
-  registerListingTemplateHooks,
-} from "#test/features/listings/templates/helpers.ts";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { testGroup, testListingWithCount } from "#test-utils/factories.ts";
+import { editPanelHtml, registerListingTemplateHooks } from "./helpers.ts";
 
 /** The new-listing form opened from one picker card. */
 const newPageFor = (templateId: string): string =>

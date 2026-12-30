@@ -7,12 +7,12 @@ import {
   getAssignableBuiltSites,
   insertBuiltSite,
 } from "#features/built-sites/db.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { ErrorCode } from "#shared/logger.ts";
 import { nowIso } from "#shared/now.ts";
 import { pickTierListing } from "#shared/renewal-tier.ts";
-import { assignAndNotifyBuiltSites } from "#shared/site-assignment.ts";
+import { assignAndNotifyBuiltSites } from "#shared/site/assignment.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";

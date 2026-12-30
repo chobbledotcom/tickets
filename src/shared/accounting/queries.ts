@@ -35,8 +35,8 @@ import {
 } from "#db/sql.ts";
 import { groupToMap, unique, uniqueBy } from "#fp";
 import { accountKey } from "#shared/ledger/account.ts";
+import type { TransferListScope } from "#shared/ledger/scope.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
-import type { TransferListScope } from "#shared/ledger-scope.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import {
   ATTENDEE,

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { markdownToPlainText } from "#shared/markdown-plain-text.ts";
+import { markdownToPlainText } from "#shared/markdown/plain-text.ts";
 
 type Case = { markdown: string; name: string; plain: string };
 

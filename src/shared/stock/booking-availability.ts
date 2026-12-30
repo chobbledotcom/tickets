@@ -1,7 +1,7 @@
 // effects: pure
 import * as v from "valibot";
+import type { BookingPeriod } from "#booking/timing.ts";
 import { byId, requiredMapValue } from "#fp";
-import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { dailyBookingSpan } from "#shared/dates.ts";
 import { mapDefinedBy } from "#shared/fp-records.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";

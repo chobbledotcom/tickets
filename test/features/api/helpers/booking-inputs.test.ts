@@ -12,7 +12,7 @@ import {
 } from "#features/api/helpers.ts";
 import { ListingBookingBodySchema } from "#features/api/request-schemas.ts";
 import { MAX_BOOKING_ATTEMPTS } from "#shared/limits.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestListing,

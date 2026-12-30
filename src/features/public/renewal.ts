@@ -11,7 +11,10 @@ import { datelessGroupRemainingForListingsPart } from "#db/attendees/capacity/gr
 import { readPage } from "#db/fill-together.ts";
 import { listingLinkParts } from "#db/listing-parents.ts";
 import { getBuiltSiteByRenewalTokenIndex } from "#features/built-sites/db.ts";
-import { notFoundResponse, publicPageResponse } from "#features/response.ts";
+import {
+  notFoundResponse,
+  publicPageResponse,
+} from "#features/http/response.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { listingDateToCalendarDate } from "#shared/dates.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";

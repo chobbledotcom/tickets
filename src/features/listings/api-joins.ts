@@ -10,7 +10,7 @@ import {
   requireListingChildrenPackageCheck,
   setListingChildrenWithPackageCheckTx,
 } from "#db/listing-parents.ts";
-import { listingInputToEdge } from "#shared/listing-edge.ts";
+import { listingInputToEdge } from "#shared/listings/edge.ts";
 import {
   hasChildEdges,
   packageChildEdgeConflict,

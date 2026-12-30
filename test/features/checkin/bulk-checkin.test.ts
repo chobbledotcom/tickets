@@ -1,11 +1,11 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { createTwoListingBooking } from "#test/features/checkin/booking-helpers.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { testCsrfToken } from "#test-utils/session.ts";
+import { createTwoListingBooking } from "./booking-helpers.ts";
 import {
   checkOneLegAsStaff,
   postCheckin,

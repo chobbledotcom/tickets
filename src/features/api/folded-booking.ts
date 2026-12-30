@@ -1,6 +1,7 @@
 import { buildBookingTree } from "#booking/build-tree.ts";
 import type { ChildChoice, ChildChoices } from "#booking/child-choices.ts";
 import type { FoldBase, FoldChildrenResult } from "#booking/fold-tree.ts";
+import { placeApiOrder } from "#booking/index.ts";
 import { buildOrderLines, nodeQuantitiesFor } from "#booking/order-lines.ts";
 import { withPaidBookingMetadata } from "#booking/place-order.ts";
 import type { BookingTree } from "#booking/tree.ts";
@@ -14,6 +15,7 @@ import type {
   ApiChildSelection,
   ListingBookingBody,
 } from "#features/api/request-schemas.ts";
+import { getBaseUrl } from "#features/http/url.ts";
 import { buildTicketListingsWithGroupCapacity } from "#features/public/ticket-listings.ts";
 import {
   checkAvailability,
@@ -22,11 +24,9 @@ import {
   getTicketContext,
 } from "#features/public/ticket-payment.ts";
 import type { TicketCtx } from "#features/public/types.ts";
-import { getBaseUrl } from "#features/url.ts";
 import { requiredMapValue, sumOf } from "#fp";
-import { placeApiOrder } from "#shared/booking.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
-import { mergeListingFields } from "#shared/listing-fields.ts";
+import { mergeListingFields } from "#shared/listings/fields.ts";
 import type { CheckoutItem } from "#shared/payments.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";

@@ -27,8 +27,11 @@ import {
   htmlResponse,
   notFoundResponse,
   redirectResponse,
-} from "#features/response.ts";
-import { authResponsePageRoute, gatedPostAt } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import {
+  authResponsePageRoute,
+  gatedPostAt,
+} from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import {
   composeSummaryPart,
@@ -44,13 +47,13 @@ import type { BulkEmailTarget } from "#shared/bulk-email-targets/types.ts";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { sendBulkEmails } from "#shared/email/bulk.ts";
+import { type EmailConfig, getEmailConfig } from "#shared/email/index.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
-import { type EmailConfig, getEmailConfig } from "#shared/email.ts";
 import {
   absoluteImageUrls,
   resolveImageReferences,
 } from "#shared/images/resolve-references.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { fail, ok } from "#shared/response.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";

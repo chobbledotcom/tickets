@@ -69,7 +69,7 @@ const SKIPPED_TOP_LEVEL_PREFIXES = ["coverage", ".jscpd", "docs-output"];
 /** Files left out of the copy: secrets, local databases and caches, and the
  *  browser-asset build's own records. Dirty source and test edits and the built
  *  browser assets do come along. A suite that reads the assets at module load
- *  (`src/features/assets.ts` is one) would die at import inside the copy
+ *  (`src/features/app/assets.ts` is one) would die at import inside the copy
  *  without them. */
 const SKIPPED_FILE_NAMES = new Set([
   ".build-tag",
@@ -149,7 +149,7 @@ export const shouldCopySnapshotPath = (relativePath: string): boolean => {
   if (SKIPPED_FILE_NAMES.has(name) || isDatabaseFile(name)) return false;
   // Everything else comes along, built browser assets included — a snapshot
   // must stay as runnable as the checkout it was copied from, and modules
-  // like src/features/assets.ts read those files at import time.
+  // like src/features/app/assets.ts read those files at import time.
   return true;
 };
 

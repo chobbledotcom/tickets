@@ -25,6 +25,9 @@ import { allIdsQuery } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { listingWithCountHandler } from "#features/admin/listing-entity.ts";
 import { categoryListingLinks } from "#features/categories/db.ts";
+import { redirect } from "#features/http/response.ts";
+import { formGuardAt } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { resolveWouldBeAddOns } from "#features/modifiers/add-on-reachability.ts";
 import {
   childOnlyAddOnNameWithScopes,
@@ -32,9 +35,6 @@ import {
   optionalAddOnsWithScopes,
   toListingGroupMembership,
 } from "#features/modifiers/resolve-db.ts";
-import { redirect } from "#features/response.ts";
-import { formGuardAt } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
 import {
   byId,
   compact,
@@ -44,14 +44,14 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
-import { resolveListingDate } from "#shared/listing-defaults.ts";
+import { resolveListingDate } from "#shared/listings/defaults.ts";
 import {
   childEdgeIneligibility,
   childSelectionError,
   type EdgeBookingFacts,
   type EdgeListing,
   type ParentChildEdge,
-} from "#shared/listing-parents-rules.ts";
+} from "#shared/listings/parents-rules.ts";
 import {
   type PackageChildEdgeBlock,
   packageChildEdgeError,

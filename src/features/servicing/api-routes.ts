@@ -3,9 +3,9 @@ import type * as v from "valibot";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+import { withAuth } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,

@@ -3,8 +3,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { logActivities } from "#db/activity-log.ts";
 import { lazyRef } from "#fp";
-import { initSentry } from "#shared/sentry.ts";
-import { runWithStorageConfig, uploadRaw } from "#shared/storage.ts";
+import { initSentry } from "#shared/sentry/index.ts";
+import { runWithStorageConfig, uploadRaw } from "#shared/storage/index.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtml,

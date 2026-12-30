@@ -11,7 +11,7 @@ import {
   sha1Hex,
   trimAuthToken,
 } from "#shared/apple-wallet.ts";
-import { WALLET_ICONS } from "#shared/wallet-icons.ts";
+import { WALLET_ICONS } from "#shared/wallets/icons.ts";
 import { unzipSync } from "#shared/zip.ts";
 import { generateTestCerts } from "#test-utils/crypto.ts";
 

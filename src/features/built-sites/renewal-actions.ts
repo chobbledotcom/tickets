@@ -12,7 +12,7 @@ import {
   provisionSiteRenewal,
   renewalUrlFor,
   syncReadOnlyFrom,
-} from "#shared/site-renewal.ts";
+} from "#shared/site/renewal.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { type BuiltSitePost, builtSiteFormPost } from "./form.ts";

@@ -10,13 +10,13 @@
  * details/summary disclosure.
  */
 
+import type { BookingPeriod } from "#booking/timing.ts";
 import type { BookedAnswer } from "#db/question-types.ts";
 import type { BookingStock } from "#db/stock/booking-stock.ts";
 import { stockBookingId } from "#features/stock/booking-link.ts";
 import { compact, groupToMap, sumOf } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import type { BookingPeriod } from "#shared/booking-timing.ts";
 import {
   formatRecordBookingRange,
   formatRecordDate,

@@ -26,7 +26,7 @@
  * @module
  */
 
-export * from "#shared/booking.ts";
+export * from "#booking/index.ts";
 export * from "#shared/payment-helpers.ts";
 export * from "#shared/payments.ts";
 export * from "#shared/provider-line-items.ts";

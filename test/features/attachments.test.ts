@@ -8,7 +8,7 @@ import { updateListing } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { signAttachmentUrl } from "#shared/attachment-url.ts";
-import { runWithStorageConfig } from "#shared/storage.ts";
+import { runWithStorageConfig } from "#shared/storage/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { TEST_STORAGE_ZONE } from "#test-utils/internal.ts";

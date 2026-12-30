@@ -5,7 +5,7 @@
  */
 
 import { countRows } from "#db/client.ts";
-import { errorRedirect } from "#features/response.ts";
+import { errorRedirect } from "#features/http/response.ts";
 import { t } from "#i18n";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import type { BulkEmailTarget } from "#shared/bulk-email-targets/types.ts";

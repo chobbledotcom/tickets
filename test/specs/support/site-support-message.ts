@@ -7,7 +7,7 @@
  */
 
 import { stub } from "@std/testing/mock";
-import { supportMessageApi } from "#shared/site-support-message.ts";
+import { supportMessageApi } from "#shared/site/support-message.ts";
 import { uploadsAPicture } from "#test/specs/support/attendee-images.ts";
 import { type ActOnOneThing, scenarioEnv } from "#test/specs/support/world.ts";
 import { createTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";

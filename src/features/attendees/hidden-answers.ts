@@ -10,7 +10,7 @@ import {
 } from "#db/questions/attendee-answers/hidden.ts";
 import { namedLineAnswersPart } from "#db/questions/attendee-answers/names.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { adminRedirect, errorRedirect } from "#features/response.ts";
+import { adminRedirect, errorRedirect } from "#features/http/response.ts";
 import { isNotNullish } from "#fp";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";

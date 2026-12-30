@@ -16,7 +16,7 @@ import {
 import { decrypt, ENCRYPTION_PREFIX } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { combinePageParts, readPart } from "#db/fill-together.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { mapParallel } from "#fp";
 import { statementFor } from "#shared/ledger/project.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";

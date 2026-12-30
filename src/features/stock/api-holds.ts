@@ -1,7 +1,7 @@
 import { tables } from "#db/select/tables.ts";
 import { createStockHold, releaseStockHold } from "#db/stock/holds.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
-import { jsonResponse } from "#features/response.ts";
+import { jsonResponse } from "#features/http/response.ts";
 import { camelCaseKeys } from "#shared/column-names.ts";
 import {
   answerParsed,

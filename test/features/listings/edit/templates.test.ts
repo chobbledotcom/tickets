@@ -12,7 +12,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { LISTING_TEMPLATES } from "#shared/listing-templates.ts";
+import { LISTING_TEMPLATES } from "#shared/listings/templates.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";

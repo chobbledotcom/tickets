@@ -27,9 +27,9 @@ import {
   createEntityHandler,
   createIdEntityHandler,
   throughParent,
-} from "#features/entity.ts";
-import { errorRedirect } from "#features/response.ts";
-import { formGuardAt } from "#features/route-gates.ts";
+} from "#features/http/entity.ts";
+import { errorRedirect } from "#features/http/response.ts";
+import { formGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";

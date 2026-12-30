@@ -6,7 +6,7 @@ import { getContactForm } from "#shared/forms/contact.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { MessageFields } from "#shared/forms/message-fields.tsx";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
-import { renderPageMarkdown } from "#shared/markdown.ts";
+import { renderPageMarkdown } from "#shared/markdown/index.ts";
 import {
   feedDiscoveryTags,
   MarkdownProse,

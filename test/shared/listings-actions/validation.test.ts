@@ -5,7 +5,7 @@ import type { BlindIndex } from "#crypto/sealed.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
-import { validateListingInput } from "#shared/listings-actions.ts";
+import { validateListingInput } from "#shared/listings/actions.ts";
 import {
   inputFor,
   storedInputFor,

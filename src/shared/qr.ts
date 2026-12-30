@@ -8,7 +8,7 @@ import { knownPart, projectPart, readPart } from "#db/fill-together.ts";
 import { listingQuestionsPart } from "#db/questions/queries.ts";
 import { range } from "#fp";
 import type { RawImage } from "#shared/images/types.ts";
-import { parseListingFields } from "#shared/listing-fields.ts";
+import { parseListingFields } from "#shared/listings/fields.ts";
 import type { ListingWithCount } from "#types";
 
 /**

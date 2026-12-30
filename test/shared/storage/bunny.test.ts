@@ -9,7 +9,7 @@ import {
   listFilesWithMeta,
   runWithStorageConfig,
   uploadRaw,
-} from "#shared/storage.ts";
+} from "#shared/storage/index.ts";
 import {
   runWithSubrequestBudget,
   withSubrequestAllowance,

@@ -16,7 +16,7 @@ import { ListingStockPanel } from "#features/stock/item-listings.tsx";
 import { getBookableStartDates } from "#shared/dates.ts";
 import { imageChoicesOf } from "#shared/images/picker.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
-import { parseListingFields } from "#shared/listing-fields.ts";
+import { parseListingFields } from "#shared/listings/fields.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
 import { activityLogForPage } from "#templates/admin/activity-log.tsx";
 import type { ListingWithCount } from "#types";

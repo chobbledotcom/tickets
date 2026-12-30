@@ -25,14 +25,14 @@ import {
   createEntityHandler,
   type IdRouteHandler,
   throughParent,
-} from "#features/entity.ts";
+} from "#features/http/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#features/response.ts";
-import { formPolicyAt, pageGuardAt } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import { formPolicyAt, pageGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import {
   createAuthedFormRoute,

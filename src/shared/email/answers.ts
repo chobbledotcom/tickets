@@ -40,7 +40,7 @@ import { tables } from "#db/select/tables.ts";
 import { compact, filter, requiredMapValue, unique, uniqueBy } from "#fp";
 import { withMessageGroups } from "#i18n";
 import { formatDateLabel } from "#shared/date-labels.ts";
-import type { EmailEntry } from "#shared/email.ts";
+import type { EmailEntry } from "./index.ts";
 
 /** One answered question: the words the buyer saw, and the answer they gave.
  * A line answer in a package also holds its words with the package named in

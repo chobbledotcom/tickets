@@ -5,12 +5,12 @@ import { t } from "#i18n";
 import {
   attendeeListHref,
   attendeeListOrder,
-} from "#shared/attendee-list-controls.ts";
+} from "#shared/attendees/list-controls.ts";
 import {
   type AttendeeTableRow,
   attendeeLineRow,
   withPairBookings,
-} from "#shared/attendee-table-rows.ts";
+} from "#shared/attendees/table-rows.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   buildStatDetailRows,

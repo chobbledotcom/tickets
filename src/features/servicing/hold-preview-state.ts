@@ -4,13 +4,13 @@
  * event hold preview rendered on the server and updated in the admin client.
  */
 
-import { compact, mapNotNullish, partition } from "#fp";
-import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
+import { bookedRangeLabel } from "#booking/date-labels.ts";
 import {
   keepIndividualDates,
   parseBookingDays,
   type SharedDates,
-} from "#shared/booking-timing.ts";
+} from "#booking/timing.ts";
+import { compact, mapNotNullish, partition } from "#fp";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 

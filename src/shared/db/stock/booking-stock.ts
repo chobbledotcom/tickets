@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { uniqueListingIds } from "#booking/listing-ids.ts";
+import type { BookingPeriod } from "#booking/timing.ts";
 import type { AttendeeCoreBundle } from "#db/attendees/page-read.ts";
 import { attendeeNames } from "#db/attendees/queries.ts";
 import { sealedContactsOf } from "#db/attendees/reads.ts";
@@ -9,7 +10,6 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { groupToMap, mapNotNullish, requiredMapValue, unique } from "#fp";
-import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";

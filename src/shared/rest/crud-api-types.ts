@@ -5,8 +5,8 @@ import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
 import type { PagePart } from "#db/fill-together.ts";
 import type { IdFilter } from "#db/select/expression.ts";
-import type { AuthSession } from "#features/auth.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import type {
   AdminApiChild,
   AdminApiCustomRoute,

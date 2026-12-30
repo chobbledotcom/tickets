@@ -5,7 +5,7 @@ import {
   attendeeLineRow,
   groupAttendeeRows,
   withPairBookings,
-} from "#shared/attendee-table-rows.ts";
+} from "#shared/attendees/table-rows.ts";
 import { pairKey } from "#shared/keys.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 import type { DisplayAttendee, NamedRecord } from "#types";

@@ -9,7 +9,7 @@ import {
   compareOptionalDates,
   inDateAndNameOrder,
   inRegistrationOrder,
-} from "#shared/attendee-list-controls.ts";
+} from "#shared/attendees/list-controls.ts";
 
 describe("registration order", () => {
   const rows = [{ id: 2 }, { id: 9 }, { id: 5 }];

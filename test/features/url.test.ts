@@ -5,7 +5,7 @@ import {
   getSearchParam,
   parseCookies,
   parseRequest,
-} from "#features/url.ts";
+} from "#features/http/url.ts";
 
 it("parses request cookies", () => {
   const request = new Request("https://example.test", {

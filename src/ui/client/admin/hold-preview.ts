@@ -15,7 +15,7 @@ import {
   MIXED_DAYS_ATTR,
   MIXED_START_ATTR,
 } from "#features/servicing/hold-preview-state.ts";
-import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
+import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order/select.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   forEachMatch,

@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { sql } from "#db/sql.ts";
-import { siteDbApi, withSiteDb } from "#shared/site-db.ts";
+import { siteDbApi, withSiteDb } from "#shared/site/db.ts";
 import {
   getSubrequestUsage,
   runWithSubrequestBudget,

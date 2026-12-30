@@ -6,21 +6,21 @@
 import { getAdminFeatureUsage } from "#db/admin-features.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { serializeTaxPolicy } from "#db/settings/tax.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { applyFlash } from "#features/csrf.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import { pageGuardRun } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { applyFlash } from "#features/http/csrf.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
+import { pageGuardRun } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { enabledFeaturesWithUsage } from "#shared/admin-features.ts";
-import { getCdnHostname } from "#shared/bunny-cdn.ts";
+import { getCdnHostname } from "#shared/bunny/cdn.ts";
 import {
   getBunnyDnsSubdomainSuffix,
   isBunnyCdnEnabled,
   isBunnyDnsEnabled,
   isDomainsEnabled,
 } from "#shared/config.ts";
+import { hostEmail } from "#shared/email/index.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
-import { hostEmail } from "#shared/email.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import { getFlashFormId } from "#shared/flash-context.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";

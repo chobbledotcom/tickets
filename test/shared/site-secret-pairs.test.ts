@@ -4,7 +4,7 @@ import {
   addMissingSiteSecrets,
   expectedSiteSecrets,
   loadSiteSecretsStatus,
-} from "#shared/site-secrets.ts";
+} from "#shared/site/secrets.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   recordingSecretSetter,

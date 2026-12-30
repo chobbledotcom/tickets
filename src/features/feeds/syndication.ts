@@ -8,14 +8,14 @@ import type { CoreListingFields } from "#features/api/public-listing.ts";
 import type { Holiday } from "#features/holidays/db.ts";
 import { compact, mapNotNullish } from "#fp";
 import { t } from "#i18n";
-import { inDateAndNameOrder } from "#shared/attendee-list-controls.ts";
+import { inDateAndNameOrder } from "#shared/attendees/list-controls.ts";
 import {
   groupSortKey,
   listingSortKey,
   sortWithCatalogKeys,
   visibleGroupMembers,
 } from "#shared/catalog-order.ts";
-import { isStandaloneBookable } from "#shared/listing-visibility.ts";
+import { isStandaloneBookable } from "#shared/listings/visibility.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { replacing } from "#shared/replacements.ts";
 import { formatDatetimeInTz } from "#shared/timezone.ts";

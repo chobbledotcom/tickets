@@ -16,7 +16,7 @@ import {
   loadSiteSupportMessage,
   SUPPORT_MESSAGE_KEY,
   supportMessageApi,
-} from "#shared/site-support-message.ts";
+} from "#shared/site/support-message.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { bunnySite, expectErrorResult } from "./fixtures.ts";

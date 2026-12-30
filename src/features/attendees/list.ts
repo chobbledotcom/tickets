@@ -19,14 +19,14 @@ import { loadCatalogPair } from "#db/name-registry.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { csvResponse } from "#features/admin/actions.ts";
 import { withPageData } from "#features/admin/page-route.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import {
   generateCalendarCsv,
   toCalendarAttendees,
 } from "#features/calendar/csv.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
-import { htmlResponse } from "#features/response.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import { htmlResponse } from "#features/http/response.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { fieldById } from "#fp";
 import { adminPattern } from "#shared/admin-surface.ts";
 import {
@@ -34,11 +34,14 @@ import {
   type AttendeeListState,
   type AttendeeSort,
   readAttendeeListState,
-} from "#shared/attendee-list-controls.ts";
-import { groupAttendeeRows } from "#shared/attendee-table-rows.ts";
+} from "#shared/attendees/list-controls.ts";
+import { groupAttendeeRows } from "#shared/attendees/table-rows.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { groupScopeOptions } from "#shared/ledger-scope.ts";
-import { type ListingFilter, listingCategory } from "#shared/listing-filter.ts";
+import { groupScopeOptions } from "#shared/ledger/scope.ts";
+import {
+  type ListingFilter,
+  listingCategory,
+} from "#shared/listings/filter.ts";
 import { readAllPages } from "#shared/paged-read.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { sortListings } from "#shared/sort-listings.ts";

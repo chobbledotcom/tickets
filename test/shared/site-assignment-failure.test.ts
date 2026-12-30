@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { hostEmail } from "#shared/email.ts";
+import { hostEmail } from "#shared/email/index.ts";
 import { ErrorCode } from "#shared/logger.ts";
 import {
   reportOutOfStockBuyers,
   reportSiteAssignmentFailure,
-} from "#shared/site-assignment-failure.ts";
+} from "#shared/site/assignment-failure.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { validEmail } from "#test-utils/email.ts";

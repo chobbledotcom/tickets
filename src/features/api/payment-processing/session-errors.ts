@@ -4,7 +4,7 @@
  * reads the same refusal on both.
  */
 
-import { paymentErrorResponse } from "#features/payment-response.ts";
+import { paymentErrorResponse } from "#features/http/payment-response.ts";
 import { t } from "#i18n";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { staffPaymentDiagnostics } from "./staff-diagnostics.ts";

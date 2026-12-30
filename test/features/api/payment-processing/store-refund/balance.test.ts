@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { processBooking } from "#booking/index.ts";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { settleBalanceSession } from "#features/api/payment-processing/store-refund.ts";
-import { processBooking } from "#shared/booking.ts";
 import {
   bookingIntent,
   paymentSession,

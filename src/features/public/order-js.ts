@@ -8,8 +8,8 @@
 
 import { catalogListingsPart } from "#db/listings/catalog.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { orderWidgetBody } from "#features/assets.ts";
-import { encodeBody } from "#features/response.ts";
+import { orderWidgetBody } from "#features/app/assets.ts";
+import { encodeBody } from "#features/http/response.ts";
 import { getDecimalPlaces } from "#shared/currency.ts";
 import { parseEmbedHosts } from "#shared/embed-hosts.ts";
 import {

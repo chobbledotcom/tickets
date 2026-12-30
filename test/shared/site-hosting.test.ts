@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { siteHostingAccess } from "#shared/site-hosting.ts";
+import { siteHostingAccess } from "#shared/site/hosting.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("site hosting access", {}, () => {

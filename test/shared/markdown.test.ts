@@ -7,7 +7,7 @@ import {
   isSimpleMarkdown,
   renderMarkdown,
   withoutLinksTo,
-} from "#shared/markdown.ts";
+} from "#shared/markdown/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 

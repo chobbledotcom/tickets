@@ -7,8 +7,8 @@ import { type Stub, stub } from "@std/testing/mock";
 import { getAllListings } from "#db/listings/records.ts";
 import { builderApi } from "#features/builder/build.ts";
 import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import { hostEmail } from "#shared/email.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
+import { hostEmail } from "#shared/email/index.ts";
 import {
   createTestListing,
   deactivateTestListing,

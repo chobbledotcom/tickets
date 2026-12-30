@@ -10,7 +10,7 @@ import type { BuiltSite } from "#features/built-sites/types.ts";
 import {
   type SupportMessageResult,
   supportMessageApi,
-} from "#shared/site-support-message.ts";
+} from "#shared/site/support-message.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";
 import { type FetchReply, stubFetch } from "#test-utils/fetch-stub.ts";
 import { withMocks } from "#test-utils/mocks.ts";

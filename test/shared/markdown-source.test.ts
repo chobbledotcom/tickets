@@ -2,7 +2,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { markdownSource } from "#shared/markdown-source.ts";
+import { markdownSource } from "#shared/markdown/source.ts";
 
 const cases: [name: string, pairs: [input: string, stored: string][]][] = [
   [

@@ -6,7 +6,7 @@ import {
   parseListingFields,
   storedListingFields,
   withRequiredEmail,
-} from "#shared/listing-fields.ts";
+} from "#shared/listings/fields.ts";
 import { CONTACT_FIELDS } from "#types";
 
 describe("listing-fields", () => {

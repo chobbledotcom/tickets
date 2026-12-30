@@ -23,8 +23,8 @@ import {
 import { getAttendeesPageByListingIds } from "#db/listings/attendees.ts";
 import { decryptUsername, getUserById } from "#db/users.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
 import { chunk, flatMap, mapParallel } from "#fp";
 import { sortedByString } from "#fp-strings";
 import { expiresIn } from "#shared/now.ts";

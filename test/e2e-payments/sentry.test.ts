@@ -6,7 +6,7 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { config } from "#e2e/config.ts";
 import { reportCrash, reportFailure } from "#e2e/sentry.ts";
-import { sentrySdk } from "#shared/sentry-sdk.ts";
+import { sentrySdk } from "#shared/sentry/sdk.ts";
 import { withEnv } from "#test-utils/env.ts";
 
 const DSN = "https://key@bugs.example.test/2";

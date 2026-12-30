@@ -13,7 +13,7 @@ import { compact } from "#fp";
 import { t } from "#i18n";
 import { signManifest } from "#shared/apple-wallet/cms.ts";
 import { currencyFormat } from "#shared/currency-format.ts";
-import { WALLET_ICONS } from "#shared/wallet-icons.ts";
+import { WALLET_ICONS } from "#shared/wallets/icons.ts";
 import { zipSync } from "#shared/zip.ts";
 
 /** Shared wallet pass data common to both Apple and Google Wallet */

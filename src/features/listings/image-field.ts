@@ -4,7 +4,7 @@
  * that its create accepts the chosen ids.
  */
 
-import { newListingCollectsImages } from "#shared/listing-templates.ts";
+import { newListingCollectsImages } from "#shared/listings/templates.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 
 /** Whether this template's new-listing form collects pictures. */

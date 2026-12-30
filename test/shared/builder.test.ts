@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { builderApi } from "#features/builder/build.ts";
-import { bunnyDbProvider } from "#shared/bunny-db.ts";
+import { bunnyDbProvider } from "#shared/bunny/db.ts";
 import { okResult } from "#shared/result.ts";
 import { tursoDbProvider } from "#shared/turso-api.ts";
 import {

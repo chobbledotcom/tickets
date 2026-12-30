@@ -39,7 +39,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { fieldById, unique } from "#fp";
-import type { AttendeeSort } from "#shared/attendee-list-controls.ts";
+import type { AttendeeSort } from "#shared/attendees/list-controls.ts";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import type { PagedRows } from "#shared/paged-read.ts";
 import type { Attendee } from "#types";

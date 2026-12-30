@@ -14,14 +14,14 @@ import {
   type Guard,
   pageGuardFor,
   type SessionGuard,
-} from "#features/auth.ts";
-import { idRouteFor } from "#features/entity.ts";
+} from "#features/auth/index.ts";
+import { idRouteFor } from "#features/http/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
 import { asString } from "#fp";
 import { t } from "#i18n";
 import { adminDestinationAt } from "#shared/admin-surface.ts";

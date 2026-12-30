@@ -20,13 +20,13 @@ import {
   attendeeForListingPart,
   withAttendee,
 } from "#features/attendees/route-helpers.ts";
-import { type AuthSession, withAuth } from "#features/auth.ts";
+import { type AuthSession, withAuth } from "#features/auth/index.ts";
 import {
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#features/response.ts";
-import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";

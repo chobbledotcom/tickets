@@ -12,8 +12,8 @@ import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { htmlResponse } from "#features/response.ts";
-import { authPageAt, featureRoutes } from "#features/route-gates.ts";
+import { htmlResponse } from "#features/http/response.ts";
+import { authPageAt, featureRoutes } from "#features/http/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { formInput } from "#shared/rest/field-reads.ts";

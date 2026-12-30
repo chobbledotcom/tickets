@@ -12,8 +12,8 @@ import type {
   AttendeeListSetup,
   AttendeeListState,
   AttendeeSort,
-} from "#shared/attendee-list-controls.ts";
-import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
+} from "#shared/attendees/list-controls.ts";
+import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { FilteredAttendeeTable } from "#templates/attendee-table/controls.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";

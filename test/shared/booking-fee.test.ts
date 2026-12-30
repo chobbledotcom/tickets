@@ -5,7 +5,7 @@ import {
   feeSubtotalFor,
   getBookingFeeAmount,
   itemsSubtotal,
-} from "#shared/booking-fee.ts";
+} from "#booking/fee.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
 

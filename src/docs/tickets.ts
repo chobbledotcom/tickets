@@ -13,4 +13,4 @@ export * from "#shared/apple-wallet.ts";
 export * from "#shared/qr.ts";
 export * from "#shared/svg-ticket.ts";
 export * from "#shared/ticket-url.ts";
-export * from "#shared/wallet-icons.ts";
+export * from "#shared/wallets/icons.ts";

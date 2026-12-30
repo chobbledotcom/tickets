@@ -4,7 +4,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { recordPageGuardFor } from "#features/auth.ts";
+import { recordPageGuardFor } from "#features/auth/index.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";

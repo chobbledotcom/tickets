@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import type { bunnyCdnApi } from "#shared/bunny-cdn.ts";
+import type { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import { buildFlashCookie } from "#shared/cookies.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import {

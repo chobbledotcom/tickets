@@ -14,6 +14,7 @@ export {
   sendRegistrationWebhooks,
   sendWebhook,
 } from "#shared/webhook/delivery.ts";
+export * from "#shared/webhook/example.ts";
 export {
   buildWebhookPayload,
   type RegistrationEntry,
@@ -21,5 +22,4 @@ export {
   type WebhookListing,
   type WebhookPayload,
   type WebhookTicket,
-} from "#shared/webhook.ts";
-export * from "#shared/webhook-example.ts";
+} from "#shared/webhook/index.ts";

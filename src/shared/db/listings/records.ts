@@ -36,7 +36,7 @@ import { t } from "#i18n";
 import {
   resolveListingDate,
   resolveListingDefaults,
-} from "#shared/listing-defaults.ts";
+} from "#shared/listings/defaults.ts";
 import {
   LISTING_FIELDS,
   type ListingInput,

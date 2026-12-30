@@ -4,13 +4,13 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { SetupAlreadyCompleteError, settings } from "#db/settings.ts";
-import { applyFlash, parseFormWithCsrf } from "#features/csrf.ts";
+import { applyFlash, parseFormWithCsrf } from "#features/http/csrf.ts";
 import {
   errorRedirect,
   htmlResponse,
   redirectResponse,
-} from "#features/response.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
+} from "#features/http/response.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { DEFAULT_COUNTRY, isValidCountry } from "#shared/countries.ts";
 import { signCsrfToken, verifySignedCsrfToken } from "#shared/csrf.ts";

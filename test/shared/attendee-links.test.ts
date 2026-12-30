@@ -10,7 +10,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
-import { attendeeAdminPath } from "#shared/attendee-links.ts";
+import { attendeeAdminPath } from "#shared/attendees/links.ts";
 
 describe("servicing §0 — kind-aware ref link routing", () => {
   const cases: [label: string, kind: string, expectedPath: string][] = [

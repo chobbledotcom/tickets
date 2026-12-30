@@ -3,7 +3,7 @@ import {
   getGroupRemainingByListingId,
   remainingByListingFromGroups,
 } from "#db/attendees/capacity/groups.ts";
-import { isRegistrationClosed } from "#features/format.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
 import { uniqueBy } from "#fp";
 import type { ListingWithCount } from "#types";
 

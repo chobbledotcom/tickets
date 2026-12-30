@@ -10,7 +10,7 @@ import {
   readLedgerFilter,
   resolveLedgerScope,
   transferScopeForLedgerScope,
-} from "#shared/ledger-scope.ts";
+} from "#shared/ledger/scope.ts";
 
 const listing: LedgerScope = { id: 1, kind: "listing", name: "Concert" };
 const group: LedgerScope = { id: 2, kind: "group", name: "Weekend" };

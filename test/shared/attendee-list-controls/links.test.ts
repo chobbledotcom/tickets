@@ -12,7 +12,7 @@ import {
   attendeeListParams,
   attendeeListSortChoices,
   choiceIsActive,
-} from "#shared/attendee-list-controls.ts";
+} from "#shared/attendees/list-controls.ts";
 import {
   readListState,
   testBrowserListSetup,

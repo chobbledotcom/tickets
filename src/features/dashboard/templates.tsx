@@ -21,7 +21,7 @@ import {
   adminDestinationAllowed,
   adminPattern,
 } from "#shared/admin-surface.ts";
-import { groupAttendeeRows } from "#shared/attendee-table-rows.ts";
+import { groupAttendeeRows } from "#shared/attendees/table-rows.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import {
@@ -30,7 +30,7 @@ import {
   type ListingFilter,
   listingCategory,
   typeFilterOptions,
-} from "#shared/listing-filter.ts";
+} from "#shared/listings/filter.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import type { ListingColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";

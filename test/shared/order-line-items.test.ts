@@ -6,7 +6,7 @@ import { storedOrderSummaryPart } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import type { LineItem } from "#shared/line-item.ts";
-import { orderLineItems } from "#shared/order-line-items.ts";
+import { orderLineItems } from "#shared/order/line-items.ts";
 import { createMixedConcealedAttendee } from "#test/integration/balance-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";

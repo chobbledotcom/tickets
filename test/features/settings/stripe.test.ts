@@ -4,7 +4,6 @@ import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
 import { stripeApi } from "#shared/stripe.ts";
-import { testRejectsEmptyField } from "#test/features/settings/form-refusals.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectErrorFlash,
@@ -23,6 +22,7 @@ import {
   describeAdminSettings,
   withSuccessfulStripeWebhook,
 } from "#test-utils/settings.ts";
+import { testRejectsEmptyField } from "./form-refusals.ts";
 
 describeAdminSettings(() => {
   const stubWebhookAndPostStripe = async (

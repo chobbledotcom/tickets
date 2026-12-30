@@ -6,7 +6,7 @@ import { describe, it } from "@std/testing/bdd";
 import { type Stub, spy, stub } from "@std/testing/mock";
 import { config } from "#e2e/config.ts";
 import { failRun, runHarness, sandboxAlerts } from "#e2e/entry.ts";
-import { sentrySdk } from "#shared/sentry-sdk.ts";
+import { sentrySdk } from "#shared/sentry/sdk.ts";
 
 /** Run one boundary call with the process exit status restored afterwards. */
 const withExitCode = async (

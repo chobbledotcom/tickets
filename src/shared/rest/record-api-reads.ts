@@ -9,9 +9,13 @@ import {
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { allIdsQuery } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
-import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import {
+  type AuthPolicy,
+  type AuthSession,
+  withAuth,
+} from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { AdminSession } from "#types";
 import type { HydratedRows, RecordHydration } from "./crud-api-types.ts";

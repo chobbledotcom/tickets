@@ -10,7 +10,7 @@ import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { deleteUser } from "#db/users.ts";
 import { t } from "#i18n";
-import { getActiveEmailConfig } from "#shared/email.ts";
+import { getActiveEmailConfig } from "#shared/email/index.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import {

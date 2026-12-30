@@ -7,6 +7,7 @@
  * follow.
  */
 
+import { createdBookingEntries } from "#booking/lines.ts";
 import { logActivity } from "#db/activity-log.ts";
 import type {
   AttendeeInput,
@@ -22,7 +23,6 @@ import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.t
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { requiredMapValue } from "#fp";
 import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
-import { createdBookingEntries } from "#shared/booking-lines.ts";
 import {
   apiCreateLedgerPoster,
   type CreateReceipts,

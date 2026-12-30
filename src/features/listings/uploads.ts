@@ -9,13 +9,14 @@
 import { logActivity } from "#db/activity-log.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { listingWithCountHandler } from "#features/admin/listing-entity.ts";
-import { redirect } from "#features/response.ts";
-import { formGuardAt } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import { redirect } from "#features/http/response.ts";
+import { formGuardAt } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
+import { tryDeleteFile } from "#shared/storage/cleanup.ts";
 import {
   ATTACHMENT_ERROR_MESSAGES,
   deleteFile,
@@ -23,8 +24,7 @@ import {
   isStorageEnabled,
   uploadAttachment,
   validateAttachment,
-} from "#shared/storage.ts";
-import { tryDeleteFile } from "#shared/storage-cleanup.ts";
+} from "#shared/storage/index.ts";
 
 /** Upload a multipart attachment for a listing, or say why it was rejected. */
 const processFormAttachment = async (

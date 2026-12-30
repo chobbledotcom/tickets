@@ -6,12 +6,6 @@ import { handleRequest } from "#routes";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import {
-  enablePublicOrder,
-  fetchAvailability,
-  orderDate,
-  selectOrder,
-} from "#test/features/public/order/helpers.ts";
-import {
   expectIncludesAll,
   expectRedirect,
   expectStatus,
@@ -25,6 +19,12 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { mockRequest } from "#test-utils/request.ts";
+import {
+  enablePublicOrder,
+  fetchAvailability,
+  orderDate,
+  selectOrder,
+} from "./helpers.ts";
 
 describeWithEnv(
   "server (public order) — selection and live availability",

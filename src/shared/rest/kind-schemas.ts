@@ -4,7 +4,7 @@
 import * as v from "valibot";
 import { RecurringIntervalSchema } from "#features/subscriptions/plan.ts";
 import { columnName } from "#shared/column-names.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
+import { markdownSource } from "#shared/markdown/source.ts";
 import { commaParts } from "#shared/split.ts";
 import { isUtcInstantOfRealDay } from "#shared/validation/date-string.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";

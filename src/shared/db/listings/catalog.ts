@@ -29,7 +29,7 @@ import {
   type ResolvableListing,
   resolveListingDate,
   resolveListingDefaults,
-} from "#shared/listing-defaults.ts";
+} from "#shared/listings/defaults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Listing } from "#types";
 import { listingReadsNeedPrimary } from "./records.ts";

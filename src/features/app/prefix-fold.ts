@@ -4,7 +4,7 @@
  * the maps the app reads.
  */
 
-import type { PathMethodRoute } from "#features/types.ts";
+import type { PathMethodRoute } from "#features/http/types.ts";
 import type { MessageGroup } from "#locales/message-groups.generated.ts";
 
 /** A gate answers before a prefix's message groups load. */

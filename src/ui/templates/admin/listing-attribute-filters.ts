@@ -7,7 +7,7 @@ import {
   toggleAttributeFilter,
 } from "#features/attributes/filter.ts";
 import { compact } from "#fp";
-import type { ListingFilter } from "#shared/listing-filter.ts";
+import type { ListingFilter } from "#shared/listings/filter.ts";
 
 export type ListingAttributeFilterView = {
   activeAttributeFilters: SelectedAttributeFilters;

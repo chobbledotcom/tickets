@@ -9,7 +9,6 @@ import { balanceFinalizeStatements } from "#db/payment-finalize.ts";
 import { reserveSession } from "#db/processed-payments.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
-import type { RefundCtx } from "#test/features/refunds/helpers.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
@@ -38,6 +37,7 @@ import {
 } from "#test-utils/refund-routes.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
 import type { Attendee, Listing } from "#types";
+import type { RefundCtx } from "./helpers.ts";
 
 const refundCtx = async (
   attendee: Attendee,

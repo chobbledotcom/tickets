@@ -8,7 +8,7 @@ import type { SafeHtml } from "#jsx/jsx-runtime.ts";
 import {
   type AttendeeLinkRefs,
   attendeeAdminPath,
-} from "#shared/attendee-links.ts";
+} from "#shared/attendees/links.ts";
 import { formatRecordDate } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";

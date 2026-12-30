@@ -3,7 +3,7 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   hostInfraSecretNames,
   type SiteSecretsView,
-} from "#shared/site-secrets.ts";
+} from "#shared/site/secrets.ts";
 import type { UptimeKumaMonitorDetails } from "#shared/uptime-kuma/matching.ts";
 import type { UptimeKumaMonitorState } from "#shared/uptime-kuma/monitors.ts";
 import { SubmitButton } from "#templates/components/actions.tsx";

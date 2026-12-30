@@ -9,8 +9,8 @@ import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { builtSites, updateBuiltSite } from "#features/built-sites/db.ts";
 import { providerOrBunny } from "#features/built-sites/types.ts";
-import { adminRedirect, notFoundResponse } from "#features/response.ts";
-import { authPageAt, formPolicyAt } from "#features/route-gates.ts";
+import { adminRedirect, notFoundResponse } from "#features/http/response.ts";
+import { authPageAt, formPolicyAt } from "#features/http/route-gates.ts";
 import { lazyRef } from "#fp";
 import { t } from "#i18n";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
@@ -20,7 +20,7 @@ import {
   isDenoDeployEnabled,
   isTursoEnabled,
 } from "#shared/config.ts";
-import { siteBaseUrl } from "#shared/site-address.ts";
+import { siteBaseUrl } from "#shared/site/address.ts";
 import { builderApi } from "./build.ts";
 import { builderForm } from "./fields.ts";
 import { retainPreparedSite } from "./site-build.ts";

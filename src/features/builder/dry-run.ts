@@ -8,7 +8,7 @@
  * dry-run environment without credentials fails loudly on any unmapped call.
  */
 
-import { DRY_RUN_PULL_ZONE } from "#shared/bunny-cache-policy.ts";
+import { DRY_RUN_PULL_ZONE } from "#shared/bunny/cache-policy.ts";
 import { makeCounter } from "#shared/counter.ts";
 import { envFlag } from "#shared/env.ts";
 import { type FetchResult, fetchText } from "#shared/fetch.ts";

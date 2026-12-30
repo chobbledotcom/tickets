@@ -2,7 +2,7 @@ import {
   defineAdminRoutes,
   entityTabRoutes,
 } from "#features/admin/route-tables.ts";
-import { guardedDestinationRoutes } from "#features/route-gates.ts";
+import { guardedDestinationRoutes } from "#features/http/route-gates.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 /**
  * Admin listing management routes — assembled from per-feature modules:

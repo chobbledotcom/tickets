@@ -14,7 +14,7 @@ import {
   PACKAGE_SELECT_PREFIX,
   SELECT_PREFIX,
   START_DATE_FIELD,
-} from "#shared/order-select.ts";
+} from "#shared/order/select.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { Icon, type IconName } from "#templates/components/actions.tsx";
 import { CARD_GRID_CLASS, cardInner } from "#templates/components/card.tsx";

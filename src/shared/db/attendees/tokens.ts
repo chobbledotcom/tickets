@@ -44,7 +44,7 @@ import {
 } from "#db/sql.ts";
 import { groupToMap, requiredMapValue, unique } from "#fp";
 import { withoutKey } from "#shared/fp-records.ts";
-import { resolveListingDate } from "#shared/listing-defaults.ts";
+import { resolveListingDate } from "#shared/listings/defaults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ATTENDEE_KIND } from "./kind.ts";
 import { emailOwedColumn } from "./notification-flags.ts";

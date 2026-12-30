@@ -11,11 +11,6 @@ import {
   recordProviderRefunds,
   requestProviderRefund,
 } from "#shared/provider-refunds.ts";
-import {
-  finishedCounts,
-  processRefundBatchAt,
-  provider,
-} from "#test/features/refunds/provider/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -34,6 +29,7 @@ import {
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { finishedCounts, processRefundBatchAt, provider } from "./helpers.ts";
 
 const SESSION_ID = "sess_uncertain_claim_lifecycle";
 const PAYMENT_REFERENCE = "pi_uncertain_claim_lifecycle";

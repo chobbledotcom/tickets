@@ -10,8 +10,8 @@
 
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
-import { authPageAt } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import { authPageAt } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
@@ -25,7 +25,7 @@ import {
   listingDefaultInputName,
   listingDefaultLabelKey,
   openListingDefaultFields,
-} from "#shared/listing-defaults.ts";
+} from "#shared/listings/defaults.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import { settingsHandler } from "./helpers.ts";

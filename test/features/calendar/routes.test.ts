@@ -6,7 +6,6 @@ import { sql } from "#db/sql.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
-import { setupTwoDailyBookingAttendees } from "#test/features/calendar/daily-booking-pairs.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -22,6 +21,7 @@ import {
 import { makeVan } from "#test-utils/deliveries.ts";
 import { assignBookingToAgent } from "#test-utils/logistics.ts";
 import { featureSetting, withSetting } from "#test-utils/settings.ts";
+import { setupTwoDailyBookingAttendees } from "./daily-booking-pairs.ts";
 import {
   bookDailyTicket,
   fetchCalendarHtml,

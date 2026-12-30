@@ -5,8 +5,8 @@
  * `/api/admin/<resource>` request only evaluates that resource's module.
  */
 
-import { createRouter, type RouteHandlerFn } from "#features/router.ts";
-import type { PathMethodRoute } from "#features/types.ts";
+import { createRouter, type RouteHandlerFn } from "#features/http/router.ts";
+import type { PathMethodRoute } from "#features/http/types.ts";
 import { once } from "#fp";
 import type { AdminApiResourceName } from "#shared/admin-api-resources.ts";
 

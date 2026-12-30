@@ -33,8 +33,8 @@ import {
 } from "#scripts/bunny-site-cache.ts";
 import { bunnyRequest, formatBunnyError } from "#scripts/deploy-edge-lib.ts";
 import type { FetchText } from "#scripts/fetch-text.ts";
-import type { CacheFailureStage } from "#shared/bunny-cache-policy.ts";
-import { siteBaseUrl } from "#shared/site-address.ts";
+import type { CacheFailureStage } from "#shared/bunny/cache-policy.ts";
+import { siteBaseUrl } from "#shared/site/address.ts";
 import {
   fetchUpdatePageBody,
   UPDATE_FLAG_VALUE,

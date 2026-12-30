@@ -3,8 +3,12 @@
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
-import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+import {
+  type AuthPolicy,
+  type AuthSession,
+  withAuth,
+} from "#features/auth/index.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import {
   type ParamFault,
   paramFault,

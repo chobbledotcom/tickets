@@ -1,4 +1,4 @@
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import type { ErrorPageFn } from "#features/settings/helpers.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";

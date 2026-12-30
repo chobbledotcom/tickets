@@ -8,12 +8,12 @@ import { settingsRead } from "#db/settings/read.ts";
 import { flatMap, mapNotNullish, mapParallel, unique } from "#fp";
 import type { PendingNotificationSide } from "#shared/attendees/notification-flags.ts";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";
+import type { EmailEntry } from "#shared/email/index.ts";
 import {
   buyerConfirmationAttempted,
   registrationEmailDelivery,
   sendRegistrationEmails,
 } from "#shared/email/registration.ts";
-import type { EmailEntry } from "#shared/email.ts";
 import { fetchText, ResponseBodyTooLargeError } from "#shared/fetch.ts";
 import { bestEffort, ErrorCode, logError } from "#shared/logger.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
@@ -25,20 +25,20 @@ import {
 } from "#shared/registration-package-facts.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { withErrorHandler } from "#shared/result.ts";
-import { assignAndNotifyBuiltSites } from "#shared/site-assignment.ts";
+import { assignAndNotifyBuiltSites } from "#shared/site/assignment.ts";
 import { isSafeServerFetchUrl } from "#shared/url-safety.ts";
-import {
-  applyRenewalsForEntries,
-  buildWebhookPayload,
-  type RegistrationEntry,
-  type WebhookPayload,
-} from "#shared/webhook.ts";
 import {
   type ChosenSides,
   settleFlagOwningSend,
   sideClaimed,
   sideSelected,
 } from "./flag-settlement.ts";
+import {
+  applyRenewalsForEntries,
+  buildWebhookPayload,
+  type RegistrationEntry,
+  type WebhookPayload,
+} from "./index.ts";
 import {
   recordRegistrationDeliveryFailure,
   reportRegistrationDeliveryError,

@@ -2,7 +2,7 @@
 
 import { getFirstBooking } from "#db/attendees/queries.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { adminRedirect, errorRedirect } from "#features/response.ts";
+import { adminRedirect, errorRedirect } from "#features/http/response.ts";
 import { t } from "#i18n";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import {

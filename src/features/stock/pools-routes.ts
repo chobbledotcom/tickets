@@ -11,7 +11,7 @@ import {
 import {
   featureRoutes,
   guardedDestinationRoutes,
-} from "#features/route-gates.ts";
+} from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { formInput } from "#shared/rest/field-reads.ts";

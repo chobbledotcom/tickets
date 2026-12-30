@@ -10,14 +10,14 @@ import {
 import { getGroupById, packageMembersError } from "#db/groups.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { createVerifiedFormRoute } from "#features/admin/confirmation.ts";
-import { createIdEntityHandler } from "#features/entity.ts";
+import { createIdEntityHandler } from "#features/http/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
   redirect,
   redirectResponse,
-} from "#features/response.ts";
-import { guardedDestinationRoutes } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import { guardedDestinationRoutes } from "#features/http/route-gates.ts";
 import { compact, mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
 import { entityReturnPath } from "#shared/admin-pages.ts";

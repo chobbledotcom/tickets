@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import type { BookingIntent, ModifierRef } from "#booking/intent.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { getDb } from "#db/client.ts";
 import { hashEmail } from "#db/contact-preferences.ts";
@@ -11,7 +12,6 @@ import {
   answerModifierQuantities,
   resolveModifiers,
 } from "#features/modifiers/resolve-db.ts";
-import type { BookingIntent, ModifierRef } from "#shared/booking-intent.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { matchKey } from "#shared/keys.ts";
 import { toModifierRefs } from "#shared/payment-helpers.ts";

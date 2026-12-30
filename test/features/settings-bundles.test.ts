@@ -7,7 +7,7 @@ import {
   recordSettingsLoaded,
   setSettingsAuditEnabled,
 } from "#db/settings-audit.ts";
-import { getPrefix, settingsForPath } from "#features/settings-bundles.ts";
+import { getPrefix, settingsForPath } from "#features/app/settings-bundles.ts";
 import { paymentProviderUsesSandbox } from "#shared/payment-provider-status.ts";
 import { PAYMENT_PROVIDER_IDS } from "#shared/payment-providers.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";

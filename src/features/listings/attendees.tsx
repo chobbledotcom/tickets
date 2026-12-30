@@ -1,8 +1,8 @@
 import { filter, joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import type { AttendeeFilter } from "#shared/attendee-list-controls.ts";
-import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
+import type { AttendeeFilter } from "#shared/attendees/list-controls.ts";
+import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";

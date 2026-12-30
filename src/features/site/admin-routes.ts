@@ -8,14 +8,14 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { countPublicListings } from "#db/listings/catalog.ts";
 import { settings } from "#db/settings.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { authFlashPage } from "#features/auth-flash-page.ts";
-import { errorRedirect, redirect } from "#features/response.ts";
+import { authFlashPage } from "#features/auth/flash-page.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { errorRedirect, redirect } from "#features/http/response.ts";
 import {
   authPageAt,
   formPolicyAt,
   pageGuardAt,
-} from "#features/route-gates.ts";
+} from "#features/http/route-gates.ts";
 import { settingsHandler, settingsToggle } from "#features/settings/helpers.ts";
 import { t } from "#i18n";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
@@ -29,7 +29,7 @@ import {
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import { maxTextareaValidator } from "#shared/forms/textarea-limit.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import type { ListingMode } from "#shared/listing-mode.ts";
+import type { ListingMode } from "#shared/listings/mode.ts";
 import {
   type PublicListingsMode,
   publicListingsPageServes,

@@ -1,7 +1,7 @@
 import { t } from "#i18n";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { booleanToCheckbox } from "#shared/forms/values.ts";
-import { visitSiteUrl } from "#shared/site-address.ts";
+import { visitSiteUrl } from "#shared/site/address.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";

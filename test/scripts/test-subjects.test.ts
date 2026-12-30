@@ -173,7 +173,7 @@ describe("test subjects", () => {
       // what the test is about.
       const files = {
         "test/shared/email.test.ts": [
-          `import { sendEmail } from "#shared/email.ts";`,
+          `import { sendEmail } from "#shared/email/index.ts";`,
           `import { describeWithEnv } from "#test-utils/db.ts";`,
         ].join("\n"),
         "test/test-utils/db.ts": [
@@ -193,7 +193,7 @@ describe("test subjects", () => {
       // utils exclusion must still leave the test naming its one subject.
       const files = {
         "/proj/test/shared/email.test.ts": [
-          `import { sendEmail } from "#shared/email.ts";`,
+          `import { sendEmail } from "#shared/email/index.ts";`,
           `import { setup } from "../test-utils/db.ts";`,
         ].join("\n"),
         "/proj/test/test-utils/db.ts": `import { getDb } from "#db/client.ts";`,

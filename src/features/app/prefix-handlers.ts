@@ -5,13 +5,16 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { publicPageResponse, redirectResponse } from "#features/response.ts";
+import {
+  publicPageResponse,
+  redirectResponse,
+} from "#features/http/response.ts";
 import {
   createRouter,
   defineRoutes,
   type RouteHandlerFn,
-} from "#features/router.ts";
-import type { PathMethodRoute } from "#features/types.ts";
+} from "#features/http/router.ts";
+import type { PathMethodRoute } from "#features/http/types.ts";
 import { once } from "#fp";
 import { withMessageGroups } from "#i18n";
 import {

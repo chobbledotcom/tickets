@@ -15,7 +15,7 @@ import {
   type AttendeeTableRow,
   attendeeLineRow,
   withPairBookings,
-} from "#shared/attendee-table-rows.ts";
+} from "#shared/attendees/table-rows.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { filterHref, type ParamWriter } from "#shared/filter-href.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";

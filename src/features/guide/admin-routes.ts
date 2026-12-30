@@ -5,10 +5,10 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { authPageAt } from "#features/route-gates.ts";
+import { authPageAt } from "#features/http/route-gates.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
+import { hostEmail } from "#shared/email/index.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
-import { hostEmail } from "#shared/email.ts";
 import { navCtx } from "#templates/admin/nav.tsx";
 import { adminFormattingHelpPage, adminGuidePage } from "./templates.tsx";
 

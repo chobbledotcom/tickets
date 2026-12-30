@@ -1,7 +1,7 @@
 // effects: pure
 /** Reusable compact date and date-range elements with ordinal hover tooltips. */
 
-import type { BookingPeriod } from "#shared/booking-timing.ts";
+import type { BookingPeriod } from "#booking/timing.ts";
 import {
   bookingDayRangeOrNull,
   formatOrdinalDate,

@@ -1,12 +1,12 @@
 // effects: pure
 
 import { settingsRead } from "#db/settings/read.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
-import { serviceCostLedgerHref } from "#shared/ledger-links.ts";
+import { serviceCostLedgerHref } from "#shared/ledger/links.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import { SubmitButton } from "#templates/components/actions.tsx";

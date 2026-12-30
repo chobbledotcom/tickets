@@ -7,7 +7,7 @@ import {
   buildGoogleWalletUrl,
   buildJwtPayload,
   signJwt,
-} from "#shared/google-wallet.ts";
+} from "#shared/wallets/google-wallet.ts";
 import { generateGoogleTestCreds } from "#test-utils/crypto.ts";
 
 const makePassData = (

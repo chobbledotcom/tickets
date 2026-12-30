@@ -3,7 +3,7 @@
  * gets a permanent redirect when an operator saved one for the page.
  */
 
-import { permanentRedirectResponse } from "#features/response.ts";
+import { permanentRedirectResponse } from "#features/http/response.ts";
 import { redirectCount, redirectTargetOrNull } from "./db.ts";
 import { redirectKeyOfRequest, redirectsServe } from "./paths.ts";
 

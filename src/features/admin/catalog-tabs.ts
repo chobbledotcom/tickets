@@ -1,5 +1,5 @@
 import { OVERVIEW_TAB } from "#features/admin/entity-pages.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import { isStaffRole } from "#types";
 
 export const staffOnly = (session: AuthSession): boolean =>

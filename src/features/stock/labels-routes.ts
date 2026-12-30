@@ -4,13 +4,13 @@
 
 import { loadStockLabelsForParams } from "#db/stock/labels.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import {
   featureRoutes,
   guardedDestinationRoutes,
-} from "#features/route-gates.ts";
-import { getSearchParams } from "#features/url.ts";
+} from "#features/http/route-gates.ts";
+import { getSearchParams } from "#features/http/url.ts";
 import {
   DEFAULT_LABEL_PRESET,
   STOCK_LABEL_PRESETS,

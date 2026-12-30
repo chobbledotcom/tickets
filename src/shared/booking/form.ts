@@ -3,7 +3,7 @@ import { t } from "#i18n";
 import {
   type AttendeeFailureFormatter,
   attendeeFailureFormatter,
-} from "#shared/attendee-failures.ts";
+} from "#shared/attendees/failures.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { validatePrice } from "#shared/validation/money.ts";
 
