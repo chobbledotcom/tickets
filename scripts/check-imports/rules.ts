@@ -158,7 +158,8 @@ const findSplitImports = (imports: ImportLine[]): ImportIssue[] => {
 /**
  * Flat top-level buckets inside `src/` whose files are independent modules
  * rather than one cohesive topic folder. Every other directory inside `src/`
- * uses `./` for direct siblings instead of spelling out its `#` alias.
+ * or `test/features/` uses `./` for direct siblings instead of spelling out
+ * its `#` alias.
  */
 const FLAT_SRC_BUCKETS = new Set([
   "src/features",
@@ -175,10 +176,10 @@ const FLAT_SRC_BUCKETS = new Set([
   "src/ui/templates/public",
 ]);
 
-const SRC_FILE_DIR_PATTERN = /(?:^|\/)(src\/.+)\/[^/]+$/;
+const SIBLING_DIR_PATTERN = /(?:^|\/)((?:src|test\/features)\/.+)\/[^/]+$/;
 
 const siblingFolderOf = (file: string): string | null => {
-  const folder = SRC_FILE_DIR_PATTERN.exec(file)?.[1];
+  const folder = SIBLING_DIR_PATTERN.exec(file)?.[1];
   return folder && !FLAT_SRC_BUCKETS.has(folder) ? folder : null;
 };
 
