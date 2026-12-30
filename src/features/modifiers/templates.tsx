@@ -92,13 +92,16 @@ const renderModifierFormFields = (
 
 const ModifierLedgerSection = ({
   ledger,
+  surface,
 }: {
   ledger: AccountLedgerData;
+  surface: SurfaceViewer;
 }): JSX.Element =>
   EmbeddedAccountStatementSection({
     fullLedgerHref: `/admin/ledger/${ledger.account.type}/${ledger.account.id}`,
     ledger,
     returnUrl: `/admin/modifiers/${ledger.account.id}/edit`,
+    surface,
   });
 
 type ModifierRenderValues = Record<string, string | number | null>;
@@ -197,7 +200,7 @@ export const ModifierEditPanel = ({
         id={modifier.id}
         surface={surface}
       />
-      {ledger && <ModifierLedgerSection ledger={ledger} />}
+      {ledger && <ModifierLedgerSection ledger={ledger} surface={surface} />}
       {links && <ScopeLinksForm links={links} modifier={modifier} />}
       {answerLinks && (
         <AnswerLinksForm answerLinks={answerLinks} modifier={modifier} />
