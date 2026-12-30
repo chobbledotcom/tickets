@@ -365,5 +365,18 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
         formToken: undefined,
       });
     });
+
+    it("refuses an identifier longer than 250 characters", async () => {
+      const { response } = await adminFormPost("/admin/privacy/erase", {
+        contactType: "email",
+        identifier: "x".repeat(251),
+      });
+
+      await expectFlashRedirect(
+        "/admin/privacy?form=privacy-erase#privacy-erase",
+        "Email or phone number must be 250 characters or fewer",
+        false,
+      )(response);
+    });
   });
 });

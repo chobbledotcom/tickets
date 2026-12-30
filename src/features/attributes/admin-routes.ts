@@ -1,5 +1,6 @@
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { loadAttributeOptionParent } from "#features/admin/child-parent-loaders.ts";
 import { createListingChoicePost } from "#features/admin/listing-choice-post.ts";
 import {
   orderedTextChildRoutes,
@@ -113,7 +114,7 @@ const handleAttributeGet = entityPageById(
  *  the HTML routes and the JSON API routes. */
 export const attributeOptionWrites = orderedTextChildWrites<
   "attribute_options",
-  AttributeWithOptions,
+  Pick<AttributeWithOptions, "id" | "name">,
   AttributeOption
 >({
   deleteRow: deleteAttributeOption,
@@ -128,6 +129,7 @@ const optionCrud = orderedTextChildRoutes({
   childrenOf: (attribute) => attribute.options,
   form: attributeOptionForm,
   list: ORDERED_LISTS.attributeOption,
+  loadForAdd: loadAttributeOptionParent,
   messagePrefix: "attributes.option",
   order: attributeOptionsOrder,
   parent: attributeRecord,

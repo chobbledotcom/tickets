@@ -24,6 +24,7 @@ import {
   parseEditableAggregateForm,
   runRecalculatePost,
 } from "#features/admin/aggregate-recalculation.ts";
+import { loadAnswerParent } from "#features/admin/child-parent-loaders.ts";
 import {
   orderedTextChildRoutes,
   orderedTextChildWrites,
@@ -45,7 +46,7 @@ import { adminAnswerDeletePage, adminAnswerEditPage } from "./templates.tsx";
  *  the HTML routes and the JSON API routes. */
 export const answerWrites = orderedTextChildWrites<
   "answers",
-  QuestionWithAnswers,
+  Pick<QuestionWithAnswers, "id" | "displayType">,
   Answer
 >({
   deleteRow: deleteAnswer,
@@ -65,6 +66,7 @@ const answerCrud = orderedTextChildRoutes({
   childrenOf: (question) => question.answers,
   form: answerTextForm,
   list: ORDERED_LISTS.answer,
+  loadForAdd: loadAnswerParent,
   messagePrefix: "questions.answer",
   onEdit: async ({ child: answer, editPath, form, parent: question, text }) => {
     const rawModifierId = form.getString("modifierId");

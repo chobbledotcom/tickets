@@ -207,7 +207,7 @@ src/features/listings/edit.ts::saveListingEdit.view~05pdzdo  custom → "" audit
 src/features/attendees/admin-routes.ts::resendNotification.source~108rkxt  ?? → || audited:0mhtwwt # storedBookingSource returns "admin", "public" or null. Only null selects the fallback.
 src/features/attendees/admin-routes.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:0mhtwwt # A customisable daily listing always offers priced day counts. The required day count field supplies a positive number, so requireValue never throws.
 src/features/invoices/admin-routes.ts::withInvoiceForm.submitted~0wbopww   → "mutated" audited:14qcu0s # The fallback applies only without a body field. Then only the length check uses submitted. The template comes from missingText.
-src/features/attributes/admin-routes.ts::renderAttributePage~1hfgugd  ?? → || audited:1j1nlxs # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text
+src/features/attributes/admin-routes.ts::renderAttributePage~1hfgugd  ?? → || audited:182gl4d # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text
 src/features/built-sites/admin-routes.ts::extractBuiltSiteInput~027ez9p  && → || audited:0uo52mw # values.updates is null when the select is omitted and a tier otherwise, because validateUpdateTier refuses every other word, so both operators carry the key for the same inputs
 
 # Sealed checkout orders (payment-processing).
