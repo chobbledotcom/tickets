@@ -16,7 +16,6 @@ import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -157,37 +156,42 @@ export const statusPages = {
     success?: string,
     error?: string,
     values?: FormParams,
-  ): string => {
-    const writable = !isReadOnly();
-    return renderAdminPageSpec({
-      body: (
-        <div
-          class={
-            writable
-              ? "settings-status-columns"
-              : "settings-status-columns settings-status-columns--single"
-          }
-        >
-          <section>
-            <ProseIntro html={t("statuses.attendee_statuses_description")} />
-            {settingsListTable(statuses, statusColumns, {
-              reorder: ORDERED_LISTS.status.column(),
-            })}
-          </section>
-          {writable ? (
+  ): string =>
+    renderAdminPageSpec({
+      body: (surface) => {
+        const writable = surface.mode === "normal";
+        return (
+          <div
+            class={
+              writable
+                ? "settings-status-columns"
+                : "settings-status-columns settings-status-columns--single"
+            }
+          >
             <section>
-              <InlineCreateForm action="statuses" resource="statuses">
-                {statusFields(undefined, values)}
-              </InlineCreateForm>
+              <ProseIntro html={t("statuses.attendee_statuses_description")} />
+              {settingsListTable(statuses, statusColumns, {
+                reorder: ORDERED_LISTS.status.column(),
+              })}
             </section>
-          ) : null}
-        </div>
-      ),
+            {writable ? (
+              <section>
+                <InlineCreateForm
+                  action="statuses"
+                  resource="statuses"
+                  surface={surface}
+                >
+                  {statusFields(undefined, values)}
+                </InlineCreateForm>
+              </section>
+            ) : null}
+          </div>
+        );
+      },
       flash: { error, success },
       guide: true,
       route: "statuses",
       session,
       title: t("terms.statuses"),
-    });
-  },
+    }),
 };

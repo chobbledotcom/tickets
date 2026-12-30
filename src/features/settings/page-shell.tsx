@@ -8,12 +8,12 @@
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type {
   AdminDestinationId,
   AdminStaticDestinationId,
 } from "#shared/admin-surface/ids.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   EMAILS_ADMIN_PATH,
   EMAILS_CONFIRMATION_PATH,
@@ -116,6 +116,7 @@ type InlineCreateFormProps = {
   children: Child;
   id?: string | undefined;
   resource: string;
+  surface: Pick<AdminSurfaceContext, "mode">;
 };
 
 /** An inline create form on a settings list page, hidden in read-only mode. */
@@ -124,8 +125,9 @@ export const InlineCreateForm = ({
   children,
   id,
   resource,
+  surface,
 }: InlineCreateFormProps): JSX.Element | null =>
-  isReadOnly() ? null : (
+  surface.mode !== "normal" ? null : (
     <AdminSaveForm
       action={adminPattern(action)}
       id={id}
