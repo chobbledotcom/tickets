@@ -148,9 +148,6 @@ const requireRolesOr =
     return isResponse(result) ? result : handler(result);
   };
 
-/** Require a content-editing session (staff or editor). */
-export const requireContentOr = requireRolesOr(CONTENT_ADMIN_LEVELS);
-
 /** Require a delivery-run-sheet session (staff or agent). */
 export const requireDeliveryOr = requireRolesOr(DELIVERY_ADMIN_LEVELS);
 
@@ -228,9 +225,6 @@ export const authPage =
     authResponsePage(requireSession)(async (session, request, flash) =>
       htmlResponse(await render(session, request, flash)),
     );
-
-/** Content-editing GET page (staff or editor). */
-export const contentPage = authPage(requireContentOr);
 
 /** Delivery-run-sheet GET page (staff or agent). */
 export const deliveryPage = authPage(requireDeliveryOr);
