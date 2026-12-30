@@ -22,12 +22,7 @@ import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
 import { sectionHeading } from "./anchors.ts";
-import {
-  custom,
-  faqWith,
-  type GuideHostConfig,
-  type GuideSection,
-} from "./components.tsx";
+import { custom, faqWith, type GuideSection } from "./components.tsx";
 
 const destinationLink = (
   id: AdminDestinationId,
@@ -92,8 +87,7 @@ const AvailableSettingsAnswer = ({
 
 /* jscpd:ignore-start -- static admin guide section data, not code */
 export const domainsSections = (
-  hostConfig?: GuideHostConfig,
-  ctx?: AdminSurfaceContext,
+  surface?: AdminSurfaceContext,
 ): GuideSection[] =>
   compact<GuideSection>([
     {
@@ -118,7 +112,7 @@ export const domainsSections = (
     /* jscpd:ignore-end */
     {
       entries: [
-        custom("available_settings", <AvailableSettingsAnswer ctx={ctx} />),
+        custom("available_settings", <AvailableSettingsAnswer ctx={surface} />),
         faqWith("promote_chobble_tickets", CHOBBLE_TICKETS_COPY),
         faqWith("how_does_the_header_image_work", {
           maxSize: formatBytes(MAX_IMAGE_SIZE),
@@ -132,7 +126,7 @@ export const domainsSections = (
       ...sectionHeading("settings"),
     },
 
-    hostConfig?.builderEnabled
+    surface?.builder
       ? {
           entries: [
             "what_are_built_sites",

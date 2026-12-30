@@ -8,7 +8,11 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import {
+  renderAdminPageSpec,
+  resolveSurfaceBody,
+  type SurfaceBody,
+} from "#templates/admin/admin-page-spec.tsx";
 import type { AdminSession } from "#types";
 import { accountsSections } from "./accounts.tsx";
 import {
@@ -31,7 +35,7 @@ import { ticketsSections } from "./tickets.tsx";
 /** The whole guide as one ordered list of sections. */
 export const guideSections = (
   hostConfig?: GuideHostConfig,
-  ctx?: AdminSurfaceContext,
+  surface?: AdminSurfaceContext,
 ): GuideSection[] => [
   ...gettingStartedSections(),
   ...listingsSections(),
@@ -41,7 +45,7 @@ export const guideSections = (
   ...ticketsSections(hostConfig),
   ...accountsSections(),
   ...emailSections(hostConfig),
-  ...domainsSections(hostConfig, ctx),
+  ...domainsSections(surface),
   ...integrationsSections(),
   externalSourcesSection,
   ...operationsSections(),
@@ -55,7 +59,7 @@ type GuideShellProps = {
   route: AdminDestinationId;
   heading: string;
   proseExtra?: Child;
-  sections: JSX.Element;
+  sections: SurfaceBody;
   session: AdminSession;
   title: string;
 };
@@ -69,13 +73,13 @@ const guideShell = ({
   title,
 }: GuideShellProps): string =>
   renderAdminPageSpec({
-    body: (
+    body: (surface) => (
       <>
         <div class="prose">
           <h2>{heading}</h2>
           {proseExtra}
         </div>
-        {sections}
+        {resolveSurfaceBody(sections, surface)}
       </>
     ),
     bodyClass: "guide",
@@ -88,13 +92,13 @@ const guideShell = ({
 export const adminGuidePage = (
   adminSession: AdminSession,
   hostConfig?: GuideHostConfig,
-  ctx?: AdminSurfaceContext,
 ): string =>
   guideShell({
     heading: t("guide.title"),
     proseExtra: <p class="search-hint">{t("guide.search_hint")}</p>,
     route: "guide",
-    sections: renderGuideSections(guideSections(hostConfig, ctx)),
+    sections: (surface) =>
+      renderGuideSections(guideSections(hostConfig, surface)),
     session: adminSession,
     title: t("guide.title"),
   });
