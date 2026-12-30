@@ -9,7 +9,7 @@ import {
   combinePageParts,
   type PagePart,
   projectPart,
-  readPage,
+  readWhenPresent,
   withAlongside,
 } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -97,26 +97,17 @@ export const getListingAndGroups = async (
   selectedCategoryIds: number[] | undefined;
   selectedGroupIds: number[];
 } | null> => {
-  const { allGroups, categories, selectedGroupIds, stored, totals } =
-    await runWithPrimaryReads(() =>
-      readPage({
-        allGroups: groups.allPart(),
-        categories: categoryListingLinks.choicesWhenEnabledPart(listingId),
-        selectedGroupIds: listingGroups.idsPart(listingId),
-        stored: storedListingPart(listingId),
-        totals: listingAggregatePart(listingId),
-      }),
-    );
+  const loaded = await runWithPrimaryReads(() =>
+    readWhenPresent(storedListingPart(listingId), {
+      allGroups: groups.allPart(),
+      categories: categoryListingLinks.choicesWhenEnabledPart(listingId),
+      selectedGroupIds: listingGroups.idsPart(listingId),
+      totals: listingAggregatePart(listingId),
+    }),
+  );
+  if (loaded === null) return null;
   // Do not pre-fill the stale date that a daily listing can still store.
-  const listing = stored === null ? null : resolveListingDate(stored);
-  return listing
-    ? listingEditFields(listing, {
-        allGroups,
-        categories,
-        selectedGroupIds,
-        totals,
-      })
-    : null;
+  return listingEditFields(resolveListingDate(loaded.primary), loaded);
 };
 
 export type LoadedListing = {

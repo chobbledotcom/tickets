@@ -19,7 +19,7 @@ import {
   recordContacts,
 } from "#db/contact-preferences.ts";
 import { composeTemplatesPart } from "#db/email-templates.ts";
-import { readPage } from "#db/fill-together.ts";
+import { readWhenPresent } from "#db/fill-together.ts";
 import { imageUrlsFor, mergePageImageUrls } from "#db/image-urls.ts";
 import { settings } from "#db/settings.ts";
 import {
@@ -190,16 +190,14 @@ const composeGetRoute = authResponsePageRoute(COMPOSE_PATH)(
     const selectedTemplateId = templateParam
       ? parsePositiveInt(templateParam)
       : null;
-    const { openTemplates, summary } = await readPage({
-      openTemplates: composeTemplatesPart(selectedTemplateId),
-      summary: await composeSummaryPart(target, privateKey),
-    });
-    if (!summary) return notFoundResponse();
+    const loaded = await readWhenPresent(
+      await composeSummaryPart(target, privateKey),
+      { templates: composeTemplatesPart(selectedTemplateId) },
+    );
+    if (!loaded) return notFoundResponse();
+    const { primary: summary, templates } = loaded;
     const { canBulkSend, disabledReason } = getBulkAvailability();
-    const [templates, savedDraft] = await Promise.all([
-      openTemplates(),
-      parseSavedDraft(privateKey),
-    ]);
+    const savedDraft = await parseSavedDraft(privateKey);
     const selectedTemplate = templates.find(
       ({ id }) => id === selectedTemplateId,
     );

@@ -4,7 +4,7 @@ import {
   WORLD,
 } from "#accounting/accounts.ts";
 import { postTransfers } from "#accounting/store.ts";
-import { mergeBookingsPart } from "#db/attendees/queries.ts";
+import { mergeBookingsByIdsPart } from "#db/attendees/queries.ts";
 import { readPart } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
 import {
@@ -15,6 +15,7 @@ import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
 } from "#features/attendees/merge-types.ts";
+import { requiredMapValue } from "#fp";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
@@ -40,8 +41,11 @@ export const createAttendeeOn = (
 
 /** Get bookings for an attendee — `refunded` is projected from the ledger, the
  *  same shape production's merge loader returns. */
-export const getBookings = (attendeeId: number) =>
-  readPart(mergeBookingsPart(attendeeId));
+export const getBookings = async (attendeeId: number) =>
+  requiredMapValue(
+    await readPart(mergeBookingsByIdsPart([attendeeId])),
+    attendeeId,
+  );
 
 /** Create a question with answers and assign to listing */
 export const createQuestionWithAnswers = <

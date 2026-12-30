@@ -41,10 +41,12 @@ import {
   type RowsStatement,
   type SqlStatement,
   sql,
+  sqlList,
   sqlName,
   typedSql,
 } from "#db/sql.ts";
-import { groupToMap, mapParallel } from "#fp";
+import { groupToMap, mapParallel, requiredMapValue } from "#fp";
+import { groupToMapForKeys } from "#shared/fp-records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import { changedAnswersPart } from "./at-booking.ts";
 import { type OwnerKeyReader, openOwnerAnswerRowsWith } from "./owner-text.ts";
@@ -344,15 +346,33 @@ const openLineAnswers = openOwnerAnswerRowsWith(
   }),
 );
 
+/** The attendees' answers for each line and ticket, decrypted for the owner,
+ * in the owner's question order, then by line, then by ticket. */
+export const attendeeLineAnswersByIdsPart = (
+  attendeeIds: readonly [number, ...number[]],
+  privateKey: OwnerKeyReader,
+): PagePart<Map<number, LineAnswer[]>> =>
+  projectPageRows(
+    lineAnswersStatement(
+      sql`attendee_answer.attendee_id IN (${sqlList(attendeeIds)})`,
+    ),
+    async (rows) =>
+      groupToMapForKeys(
+        attendeeIds,
+        (row: LineAnswer & { attendeeId: number }) => row.attendeeId,
+        ({ attendeeId: _attendeeId, ...answer }) => answer,
+      )(await openLineAnswers(rows, privateKey)),
+  );
+
 /** The attendee's answers for each line and ticket, decrypted for the owner,
  * in the owner's question order, then by line, then by ticket. */
 export const attendeeLineAnswersPart = (
   attendeeId: number,
   privateKey: OwnerKeyReader,
 ): PagePart<LineAnswer[]> =>
-  projectPageRows(
-    lineAnswersStatement(sql`attendee_answer.attendee_id = ${attendeeId}`),
-    (rows) => openLineAnswers(rows, privateKey),
+  projectPart(
+    attendeeLineAnswersByIdsPart([attendeeId], privateKey),
+    (byAttendee) => requiredMapValue(byAttendee, attendeeId),
   );
 
 export const lineAnswersPart = (

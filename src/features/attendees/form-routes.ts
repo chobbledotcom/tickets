@@ -9,12 +9,12 @@
 
 import {
   existingByKeyMap,
-  existingListingIds,
-  loadExistingLines,
+  existingLinesPart,
   removedLineAnswersFor,
 } from "#db/attendees/atomic-update.ts";
 import type { StoredBooking } from "#db/attendees/booking-review.ts";
-import { readPage } from "#db/fill-together.ts";
+import { attendeeCorePart } from "#db/attendees/page-read.ts";
+import { readPage, readWhenPresent } from "#db/fill-together.ts";
 import { packagePathsPart } from "#db/groups.ts";
 import { allListingsPart } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
@@ -47,6 +47,7 @@ import {
   selectedListingQuantities,
   selectedStartDate,
 } from "#shared/order-select.ts";
+import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { confirmedTaxSavePlanOrNull } from "#shared/tax/save.ts";
 import type { Attendee, ListingWithCount } from "#types";
 import { AttendeeFormPanel, attendeeFormPage } from "./form.tsx";
@@ -76,15 +77,15 @@ import {
   buildCreateForm,
   buildEditFormFromAttendee,
   buildTemplateData,
-  loadAttendeeForEdit,
   type PackagePath,
   packagesByListingIdFrom,
   selectRenderListings,
 } from "./page-data.ts";
 import {
+  attendeeListingIdsQuery,
   type EditQuestions,
   emptySelectedQuestionAnswers,
-  loadQuestionsForExisting,
+  questionsForAttendeePart,
 } from "./questions.ts";
 
 /** Add the guide video to a create form. Edit pages have no link. */
@@ -135,19 +136,32 @@ const EMPTY_EDIT_CONTEXT: EditContext = {
   ...emptySelectedQuestionAnswers(),
 };
 
-/** Edit mode: load the attendee, its existing lines (indexed by key), and its
- * question/answer context. Returns null when the attendee does not exist. */
-const loadEditContext = async (
-  attendeeId: number,
-): Promise<EditContext | null> => {
-  const loaded = await loadAttendeeForEdit(attendeeId);
-  if (!loaded) return null;
+const submitParts = () => ({
+  allListings: allListingsPart(),
+  paths: packagePathsPart(),
+  statuses: attendeeStatusesPart(),
+});
+
+const loadEditSubmit = async (attendeeId: number) => {
+  const key = await requireRequestPrivateKey();
+  const loaded = await readWhenPresent(attendeeCorePart(attendeeId, key), {
+    ...submitParts(),
+    editQuestions: questionsForAttendeePart(attendeeId, key),
+  });
+  if (loaded === null) return null;
+  const { editQuestions, primary, ...catalog } = loaded;
   return {
-    attendee: loaded.attendee,
-    existingByKey: existingByKeyMap(loaded.existing),
-    ...(await loadQuestionsForExisting(attendeeId, loaded.existing)),
+    ...catalog,
+    ...editQuestions,
+    attendee: primary.attendee,
+    existingByKey: existingByKeyMap(primary.existing),
   };
 };
+
+const loadCreateSubmit = async () => ({
+  ...EMPTY_EDIT_CONTEXT,
+  ...(await readPage(submitParts())),
+});
 
 /** Re-render the submitted form in place: the bare create page in create
  * mode, the entity page's Edit tab in edit mode. Entered values and their
@@ -183,9 +197,9 @@ const renderBookingConflict = async (
   parsed: ParsedAttendeeForm,
   showErrors: ShowSubmitErrors,
 ): Promise<Response> => {
-  const freshExisting = await loadExistingLines(attendee.id);
-  const { assigned, listings, packagePaths } = await readPage({
-    assigned: assignedQuestionsPart(existingListingIds(freshExisting)),
+  const { assigned, freshExisting, listings, packagePaths } = await readPage({
+    assigned: assignedQuestionsPart(attendeeListingIdsQuery(attendee.id)),
+    freshExisting: existingLinesPart(attendee.id),
     listings: allListingsPart(),
     packagePaths: packagePathsPart(),
   });
@@ -296,26 +310,24 @@ const handleSubmitInner = async (
 ): Promise<Response> => {
   const edit = await loadAfterDemoOverrides(form, ATTENDEE_DEMO_FIELDS, () =>
     mode === "edit" && attendeeId !== null
-      ? runWithPrimaryReads(() => loadEditContext(attendeeId))
-      : Promise.resolve(EMPTY_EDIT_CONTEXT),
+      ? runWithPrimaryReads(() => loadEditSubmit(attendeeId))
+      : loadCreateSubmit(),
   );
   if (edit === null) return notFoundResponse();
   const {
+    allListings,
     atBooking,
     attendee,
     existingByKey,
+    paths,
     questions,
     selectedAnswerIds,
     selectedTextAnswers,
+    statuses,
   } = edit;
 
   // Coerce a missing/blank status back to the public default (the form offers
   // no "no status" choice) — the same resolver the template pre-selects with.
-  const { allListings, paths, statuses } = await readPage({
-    allListings: allListingsPart(),
-    paths: packagePathsPart(),
-    statuses: attendeeStatusesPart(),
-  });
   const listingsById = mapById(identity<ListingWithCount>)(allListings);
   const sharedDates = resolveSharedDates(
     [...existingByKey.values()],

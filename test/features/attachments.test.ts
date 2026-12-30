@@ -17,6 +17,7 @@ import {
   withFetchMock,
   withStorageDisabled,
 } from "#test-utils/mocks.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv(
@@ -335,6 +336,27 @@ describeWithEnv(
       const setup = await setupAttachment();
       const response = await fetchAttachment(setup);
       expect(response.headers.get("cache-control")).toBe("private, no-store");
+    });
+
+    it("checks the listing and booking line in one batch before download", async () => {
+      const setup = await setupAttachment();
+      const seen: string[] = [];
+      const restore = recordQueries(seen);
+      const response = await (async () => {
+        try {
+          return await fetchAttachment(setup);
+        } finally {
+          restore();
+        }
+      })();
+      expect(response.status).toBe(200);
+      const authBatches = seen.filter(
+        (entry) =>
+          entry.startsWith("batch[") &&
+          entry.includes("FROM listings") &&
+          entry.includes("FROM listing_attendees"),
+      );
+      expect(authBatches).toHaveLength(1);
     });
   },
 );

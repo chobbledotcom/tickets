@@ -18,7 +18,7 @@ const measuredGet = (app: App, path: string) => {
 };
 
 describeWithEnv("admin export reads", { db: true }, () => {
-  it("exports a listing with its facets in three calls", async () => {
+  it("exports a listing with its facets in two calls", async () => {
     const { api, app } = await openShop();
     const group = await addGroup(api, "Export Group");
     const child = await addListing(api, {
@@ -35,11 +35,11 @@ describeWithEnv("admin export reads", { db: true }, () => {
       app,
       `/admin/listing/${child.id}/export.json`,
     );
-    expect(calls).toBe(3);
+    expect(calls).toBe(2);
     expect(JSON.parse(result.html).parents).toEqual(["Export Parent"]);
   });
 
-  it("exports a group with its members in three calls", async () => {
+  it("exports a group with its members in two calls", async () => {
     const { api, app } = await openShop();
     const group = await addGroup(api, "Export Package");
     await addListing(api, {
@@ -51,7 +51,7 @@ describeWithEnv("admin export reads", { db: true }, () => {
       app,
       `/admin/groups/${group}/export.json`,
     );
-    expect(calls).toBe(3);
+    expect(calls).toBe(2);
     expect(JSON.parse(result.html).members[0].listing).toBe("Package Member");
   });
 
