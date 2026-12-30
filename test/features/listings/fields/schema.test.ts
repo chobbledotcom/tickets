@@ -11,7 +11,7 @@ import type { ClosedReason } from "#shared/rest/field-specs.ts";
 import {
   LISTING_FIELDS,
   SLUG_FIELD,
-} from "#test/ui/templates/fields/listing/expected-fields.ts";
+} from "#test/features/listings/fields/expected-fields.ts";
 import { fieldShape } from "#test-utils/field-shape.ts";
 
 // The builders resolve their copy while building, so the catalog must be in

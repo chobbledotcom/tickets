@@ -2,7 +2,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   listingForm,
   ownerFields,
-} from "#test/ui/templates/fields/listing/owner-form.ts";
+} from "#test/features/listings/fields/owner-form.ts";
 import { expectInvalid, expectValid } from "#test-utils/validation.ts";
 
 describe("listing form pricing", () => {

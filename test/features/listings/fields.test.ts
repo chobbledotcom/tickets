@@ -4,7 +4,7 @@ import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   listingForm,
   ownerFields,
-} from "#test/ui/templates/fields/listing/owner-form.ts";
+} from "#test/features/listings/fields/owner-form.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { baseListingForm } from "#test-utils/factories.ts";
 import { expectInvalid, expectValid } from "#test-utils/validation.ts";
