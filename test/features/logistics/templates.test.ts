@@ -14,7 +14,6 @@ import {
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
 import type { LogisticsAgent } from "#types";
 
 const agent: LogisticsAgent = { id: 7, name: "Van 1" };
@@ -114,7 +113,9 @@ describe("logistics agent delete and new pages", () => {
   });
 
   it("renders the add-agent form posting to the logistics base path", () => {
-    const html = String(LogisticsAgentsPanel({ agents: [] }));
+    const html = String(
+      LogisticsAgentsPanel({ agents: [], surface: { mode: "normal" } }),
+    );
     expectIncludesAll(html, [
       "Add logistics agent",
       "Create agent",
@@ -134,7 +135,9 @@ describeWithEnv(
     });
 
     it("renders agent management with the table and create form", () => {
-      const html = String(LogisticsAgentsPanel({ agents: [agent] }));
+      const html = String(
+        LogisticsAgentsPanel({ agents: [agent], surface: { mode: "normal" } }),
+      );
 
       assert(!html.includes('action="/admin/logistics/has-logistics"'));
       assert(!html.includes('name="hasLogistics"'));
@@ -152,7 +155,9 @@ describeWithEnv(
     });
 
     it("shows the empty-state placeholder with no agents", () => {
-      const html = String(LogisticsAgentsPanel({ agents: [] }));
+      const html = String(
+        LogisticsAgentsPanel({ agents: [], surface: { mode: "normal" } }),
+      );
 
       expectIncludesAll(html, ["Logistics agents", "No logistics agents yet."]);
       // No agent rows are rendered.
@@ -160,8 +165,9 @@ describeWithEnv(
     });
 
     it("shows no create form in read-only mode", () => {
-      using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-      const html = String(LogisticsAgentsPanel({ agents: [] }));
+      const html = String(
+        LogisticsAgentsPanel({ agents: [], surface: { mode: "read-only" } }),
+      );
 
       expectIncludesAll(html, ["Logistics agents", "No logistics agents yet."]);
       assert(!html.includes('action="/admin/logistics"'));
