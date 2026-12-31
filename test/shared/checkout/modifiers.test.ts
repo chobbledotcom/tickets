@@ -7,7 +7,7 @@ import {
   type PricedLine,
 } from "#shared/checkout/pricing.ts";
 import { checkoutItem } from "#test-utils/checkout-items.ts";
-import { modifier } from "./checkout-pricing/fixtures.ts";
+import { modifier } from "./pricing/fixtures.ts";
 
 const line = (overrides: Partial<PricedLine> = {}): PricedLine => ({
   chargedUnitAmount: 1000,

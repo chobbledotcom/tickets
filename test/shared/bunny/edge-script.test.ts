@@ -5,7 +5,7 @@ import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { withMocks } from "#test-utils/mocks.ts";
-import { expectErrorResult } from "./bunny/fixtures.ts";
+import { expectErrorResult } from "./fixtures.ts";
 
 describeWithEnv(
   "createEdgeScript",

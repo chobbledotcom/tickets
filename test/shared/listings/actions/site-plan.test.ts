@@ -10,7 +10,7 @@ import { validateListingInput } from "#shared/listings/actions.ts";
 import {
   inputFor,
   storedInputFor,
-} from "#test/shared/listings-actions/helpers.ts";
+} from "#test/shared/listings/actions/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

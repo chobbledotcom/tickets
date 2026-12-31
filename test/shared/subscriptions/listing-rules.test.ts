@@ -4,7 +4,7 @@ import { settings } from "#db/settings.ts";
 import { recurringPlanError } from "#features/subscriptions/listing-rules.ts";
 import { t } from "#i18n";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
-import { inputFor } from "#test/shared/listings-actions/helpers.ts";
+import { inputFor } from "#test/shared/listings/actions/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 

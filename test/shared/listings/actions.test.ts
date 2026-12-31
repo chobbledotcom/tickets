@@ -31,7 +31,7 @@ import { testListingInput } from "#test-utils/factories.ts";
 import { withLocalStorageEnabled } from "#test-utils/mocks.ts";
 import { makeParent } from "#test-utils/parents-scenario.ts";
 import type { ListingWithCount } from "#types";
-import { inputFor } from "./listings-actions/helpers.ts";
+import { inputFor } from "./actions/helpers.ts";
 
 setupTestEncryptionKey();
 
