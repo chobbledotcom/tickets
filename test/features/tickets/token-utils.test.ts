@@ -240,6 +240,10 @@ describeWithEnv("ticket token utils", { db: true }, () => {
   });
 
   it("resolveTokenEntries returns entries and reports failed tokens", async () => {
+    expect(await resolveTokenEntries([])).toEqual({
+      entries: [],
+      failedTokens: [],
+    });
     const listing = await createTestListing({ maxAttendees: 10 });
     const { attendee, token } = await createTestAttendeeDirect(
       listing.id,
@@ -247,7 +251,12 @@ describeWithEnv("ticket token utils", { db: true }, () => {
       "kay@example.com",
     );
     const sentinel = await zeroTicket(listing.id);
-    const loaded = await resolveTokenEntries([token, "nope", sentinel]);
+    const { calls, result: loaded } = await measureWarmRequest(
+      () =>
+        createTestAttendeeDirect(listing.id, "Warm", "warm-token@example.com"),
+      () => resolveTokenEntries([token, "nope", sentinel]),
+    );
+    expect(calls).toBe(1);
     expect(loaded.entries.map((entry) => entry.attendee.id)).toEqual([
       attendee.id,
     ]);

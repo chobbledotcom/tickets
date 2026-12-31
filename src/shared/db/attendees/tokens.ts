@@ -10,7 +10,9 @@ import type {
   TokenBookingRow,
 } from "#db/attendee-types.ts";
 import {
+  combinePageParts,
   knownPart,
+  type PagePart,
   pageRows,
   primaryPageRows,
   projectPageRows,
@@ -161,48 +163,63 @@ export const mergeCustomerPart = (token: string) => {
 type AttendeeScanRow = Omit<AttendeeWithBookings, "bookings" | "ticket_token">;
 
 /** Both reads use the same scope. An attendee with no lines still has a record. */
-const ordersBy = async <Key>(
+const ordersByPart = <Key>(
   scope: SqlStatement,
   keyOf: (row: AttendeeScanRow) => Key,
-): Promise<Map<Key, AttendeeWithBookings>> => {
+): PagePart<Map<Key, AttendeeWithBookings>> => {
   const where = sql`WHERE ${scope} AND ${IS_ATTENDEE_KIND}`;
-  const [customers, lines] = await readBatch([
-    typedSql<RowsStatement<AttendeeScanRow>>(
-      sql`SELECT ${ATTENDEE_SCAN_COLUMNS} FROM attendees AS attendee ${where}`,
-    ),
-    typedSql<RowsStatement<RowWithAttendee<TokenBookingRow>>>(
-      sql`SELECT listingAttendee.attendee_id,
-            ${listingAttendeeRowColumnsFrom("listingAttendee")},
-            ${emailOwedColumn(sql`listingAttendee.listing_id`)}
-          FROM attendees AS attendee
-          JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id
-          ${where} ORDER BY ${BOOKING_ROWS_ORDER}`,
-    ),
-  ]);
-  const bookings = groupToMap(
-    (row: RowWithAttendee<TokenBookingRow>) => row.attendee_id,
-    bookingRowWithoutAttendee,
-  )(lines);
-  return new Map(
-    customers.map((row) => [
-      keyOf(row),
-      { ...row, bookings: bookings.get(row.id) ?? [], ticket_token: "" },
-    ]),
+  return combinePageParts(
+    {
+      customers: pageRows(
+        typedSql<RowsStatement<AttendeeScanRow>>(
+          sql`SELECT ${ATTENDEE_SCAN_COLUMNS} FROM attendees AS attendee ${where}`,
+        ),
+      ),
+      lines: pageRows(
+        typedSql<RowsStatement<RowWithAttendee<TokenBookingRow>>>(
+          sql`SELECT listingAttendee.attendee_id,
+                ${listingAttendeeRowColumnsFrom("listingAttendee")},
+                ${emailOwedColumn(sql`listingAttendee.listing_id`)}
+              FROM attendees AS attendee
+              JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id
+              ${where} ORDER BY ${BOOKING_ROWS_ORDER}`,
+        ),
+      ),
+    },
+    ({ customers, lines }) => {
+      const bookings = groupToMap(
+        (row: RowWithAttendee<TokenBookingRow>) => row.attendee_id,
+        bookingRowWithoutAttendee,
+      )(lines);
+      return new Map(
+        customers.map((row) => [
+          keyOf(row),
+          { ...row, bookings: bookings.get(row.id) ?? [], ticket_token: "" },
+        ]),
+      );
+    },
   );
 };
 
 /** Keep missing tokens and repeats in their original positions. */
-export const getAttendeesByTokens = async (
+export const attendeesByTokensPart = (
   tokens: string[],
-): Promise<(AttendeeWithBookings | null)[]> => {
-  if (!tokens.length) return [];
+): PagePart<(AttendeeWithBookings | null)[]> => {
+  if (!tokens.length) return knownPart([]);
   const indexes = tokenIndexesFor(tokens);
-  const orders = await ordersBy(
-    sql`attendee.ticket_token_index IN (${sqlList(unique(indexes))})`,
-    (row) => row.ticket_token_index,
+  return projectPart(
+    ordersByPart(
+      sql`attendee.ticket_token_index IN (${sqlList(unique(indexes))})`,
+      (row) => row.ticket_token_index,
+    ),
+    (orders) => indexes.map((index) => orders.get(index) ?? null),
   );
-  return indexes.map((index) => orders.get(index) ?? null);
 };
+
+export const getAttendeesByTokens = (
+  tokens: string[],
+): Promise<(AttendeeWithBookings | null)[]> =>
+  readPart(attendeesByTokensPart(tokens));
 
 /** A refunded ticket still has a page. A capacity hold or a zero line does not. */
 const ticketLines = (indexes: readonly BlindIndex[]) =>
@@ -210,6 +227,25 @@ const ticketLines = (indexes: readonly BlindIndex[]) =>
     greaterThan(line.quantity, 0),
     among(line.attendee.ticketTokenIndex, indexes),
   ]);
+
+const lineIdValues = (
+  lines: ReturnType<typeof ticketLines>,
+  key: "attendeeId" | "listingId" | "packageGroupId",
+) => lines.values((line) => line[key]);
+
+/** Same-batch subqueries for every positive-quantity ticket line of `tokens`. */
+export const tokenTicketQueries = (tokens: string[]) => {
+  const lines = ticketLines(unique(tokenIndexesFor(tokens)));
+  const packageLines = lines.where((line) =>
+    greaterThan(line.packageGroupId, 0),
+  );
+  return {
+    attendeeIds: lineIdValues(lines, "attendeeId"),
+    ledgerEventGroups: lines.values((line) => line.ledgerEventGroup),
+    listingIds: lineIdValues(lines, "listingId"),
+    packageGroupIds: lineIdValues(packageLines, "packageGroupId"),
+  };
+};
 
 const listedTickets = (token: string) =>
   ticketLines([hmacHashSync(token)]).join(
@@ -320,7 +356,9 @@ export const ticketConfirmation = async (
 
 /** Manual check-in uses the authorised customer ids, not a ticket credential. */
 export const getAttendeesByIdsWithBookings = (ids: number[]) =>
-  ordersBy(sql`attendee.id IN (${sqlList(ids)})`, (row) => row.id);
+  readPart(
+    ordersByPart(sql`attendee.id IN (${sqlList(ids)})`, (row) => row.id),
+  );
 
 type OrderHeader = Omit<AttendeeBookingRows, "bookings"> & {
   past_order_count: number;

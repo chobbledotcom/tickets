@@ -3,7 +3,12 @@
  */
 
 import { unwrapKeyWithToken } from "#crypto/keys.ts";
-import { deleteSession, getSessionWithUser } from "#db/sessions.ts";
+import { knownPart, type PagePart, projectPart } from "#db/fill-together.ts";
+import {
+  deleteSession,
+  getSessionWithUser,
+  sessionWithUserPart,
+} from "#db/sessions.ts";
 import { decryptAdminLevel } from "#db/users.ts";
 import { apiKeyLimiter } from "#features/api-keys/attempts.ts";
 import { readApiKeyAuth, touchApiKeyLastUsed } from "#features/api-keys/db.ts";
@@ -16,6 +21,7 @@ import { addPendingWork } from "#shared/pending-work.ts";
 import {
   currentRequestStore,
   getRequestClientIp,
+  writeRequestField,
 } from "#shared/request/context.ts";
 import { getCachedSession, setCachedSession } from "#shared/session/context.ts";
 import { getSettingsNagItemsForOwner } from "#shared/settings-nags.ts";
@@ -32,6 +38,19 @@ const invalidateSession = async (token?: string): Promise<null> => {
   if (token) await deleteSession(token);
   setCachedSession(null);
   return null;
+};
+
+/** Preload the cookie session in a caller's batch so `getAuthenticatedSession`
+ * reuses it without a second round trip. */
+export const cookieSessionLookupPart = async (
+  request: Request,
+): Promise<PagePart<void>> => {
+  const cookieName = getSessionCookieName();
+  const token = parseCookies(request).get(cookieName);
+  if (!token) return knownPart(undefined);
+  return projectPart(await sessionWithUserPart(token), (found) => {
+    writeRequestField("adminSessionLookup", { cookieName, found, token });
+  });
 };
 
 /**

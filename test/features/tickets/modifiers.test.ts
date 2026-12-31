@@ -89,7 +89,7 @@ describeWithEnv("ticket view > modifiers", { db: true }, () => {
     });
     const read = () => ticketPageHtml(attendee);
     const { calls, result: html } = await measureWarmRequest(read, read);
-    expect(calls).toBeLessThanOrEqual(6);
+    expect(calls).toBeLessThanOrEqual(4);
     expectIncludesAll(html, [
       `Price: ${formatCurrency(1000)}`,
       `Service charge <span class="ticket-card-modifier-amount">${formatSignedCurrency(100)}</span>`,

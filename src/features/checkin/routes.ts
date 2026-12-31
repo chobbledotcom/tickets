@@ -11,8 +11,8 @@ import {
   ticketCount,
 } from "#booking/ticket-moves.ts";
 import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
+import { readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { userAgents } from "#db/user-agents.ts";
 import { siteAllowsAction } from "#features/app/action-availability.ts";
 import { authFailure } from "#features/auth/failures.ts";
 import {
@@ -20,7 +20,10 @@ import {
   type AuthSession,
   withAuth,
 } from "#features/auth/index.ts";
-import { getAuthenticatedSession } from "#features/auth/session.ts";
+import {
+  cookieSessionLookupPart,
+  getAuthenticatedSession,
+} from "#features/auth/session.ts";
 import {
   htmlResponse,
   notFoundResponse,
@@ -31,6 +34,7 @@ import { getSearchParam } from "#features/http/url.ts";
 import {
   getAgentRunSheetBookings,
   runSheetBookingKey,
+  userAgentIdsQuery,
 } from "#features/logistics/run-sheet-db.ts";
 import {
   createTokenRoute,
@@ -38,6 +42,8 @@ import {
   resolveTokenEntries,
   type TokenEntry,
   type TokenMethodHandler,
+  tokenEntriesPart,
+  withResolvedEntries,
 } from "#features/tickets/token-utils.ts";
 import { filter, lazyRef, map, requiredMapValue } from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -99,12 +105,11 @@ const entriesVisibleToSession = async (
   if (isDoorRole(session.adminLevel)) return entries;
   if (session.adminLevel !== "agent") return [];
 
-  const agentIds = await userAgents.getIds(session.userId);
   // The agent sees booking rows whose drop-off or collection leg is on their
   // run sheet for today or tomorrow. Matching at row granularity ensures a
   // row outside the run sheet never leaks alongside an assigned sibling row.
   const allowedBookings = await getAgentRunSheetBookings(
-    agentIds,
+    userAgentIdsQuery(session.userId),
     agentRunSheetDates(),
     entries.map(entryBookingRef),
   );
@@ -158,39 +163,35 @@ const renderAdminCheckin = async (
 
 /** Handle GET /checkin/:tokens - show current status */
 const handleCheckinGet: TokenMethodHandler = async (request, tokens) => {
-  const { entries, failedTokens } = await resolveTokenEntries(tokens);
-  if (entries.length === 0) {
-    return { failedTokens, response: await notFoundResponse() };
-  }
+  const { resolved } = await readPage({
+    resolved: tokenEntriesPart(tokens),
+    session: await cookieSessionLookupPart(request),
+  });
+  return withResolvedEntries(resolved, async (entries) => {
+    const session = await getAuthenticatedSession(request);
+    if (!session) {
+      return publicPageResponse(checkinPublicPage);
+    }
 
-  const session = await getAuthenticatedSession(request);
-  if (!session) {
-    return {
-      failedTokens,
-      response: await publicPageResponse(checkinPublicPage),
-    };
-  }
-
-  const visibleEntries = await entriesVisibleToSession(session, entries);
-  // Door roles can toggle check-in. Only staff can follow attendee and
-  // listing links into admin, which a scanner login cannot open. A door-only
-  // login (a scanner) reads door facts only. An agent's own delivery rows
-  // still show contact details, which the run sheet needs. The toggle form
-  // renders only when POST can change a row.
-  const door = isDoorRole(session.adminLevel);
-  const canCheckIn =
-    door &&
-    siteAllowsAction(request.url, "POST") &&
-    entries.some((e) => !e.attendee.refunded && !e.listing.purchaseOnly);
-  const response =
-    visibleEntries.length === 0
+    const visibleEntries = await entriesVisibleToSession(session, entries);
+    // Door roles can toggle check-in. Only staff can follow attendee and
+    // listing links into admin, which a scanner login cannot open. A door-only
+    // login (a scanner) reads door facts only. An agent's own delivery rows
+    // still show contact details, which the run sheet needs. The toggle form
+    // renders only when POST can change a row.
+    const door = isDoorRole(session.adminLevel);
+    const canCheckIn =
+      door &&
+      siteAllowsAction(request.url, "POST") &&
+      entries.some((e) => !e.attendee.refunded && !e.listing.purchaseOnly);
+    return visibleEntries.length === 0
       ? authFailure("html", "forbidden")
       : renderAdminCheckin(request, tokens, visibleEntries, {
           canCheckIn,
           doorOnly: door && !isStaffRole(session.adminLevel),
           linkAdminPages: isStaffRole(session.adminLevel),
         });
-  return { failedTokens, response: await response };
+  });
 };
 
 /** Move the door's tickets with their activity rows. Each (person, listing)
