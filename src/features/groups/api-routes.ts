@@ -4,7 +4,11 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import { combinePageParts } from "#db/fill-together.ts";
-import { generateUniqueGroupSlug, groupPackagePricesPart } from "#db/groups.ts";
+import {
+  generateUniqueGroupSlug,
+  groupPackagePricesPart,
+  type PackagePricingRows,
+} from "#db/groups.ts";
 import { groupDayPricesByGroupIdPart } from "#db/listing-prices.ts";
 import { categoryGroupLinks } from "#features/categories/db.ts";
 import { mapById } from "#fp";
@@ -78,11 +82,7 @@ const toMember = (
 
 const groupHydration: RecordHydration<
   Group,
-  {
-    categoriesOf: (id: number) => number[];
-    dayPricesByGroup: Map<number, Map<number, Map<number, number>>>;
-    rowsByGroup: Map<number, GroupListing[]>;
-  }
+  { categoriesOf: (id: number) => number[] } & PackagePricingRows
 > = {
   extras: (rows, { categoriesOf, dayPricesByGroup, rowsByGroup }) =>
     mapById((row: Group) => {

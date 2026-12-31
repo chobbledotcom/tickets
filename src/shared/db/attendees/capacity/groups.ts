@@ -5,12 +5,14 @@ import {
 } from "#db/capacity.ts";
 import {
   combinePageParts,
+  fillRows,
   type PagePart,
   pageRows,
   projectPageRows,
   readPart,
 } from "#db/fill-together.ts";
 import { groupMemberships, listingGroups } from "#db/groups/table.ts";
+import { readRows } from "#db/read.ts";
 import {
   among,
   equal,
@@ -22,14 +24,17 @@ import {
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
-import { flatMap, partition, unique } from "#fp";
+import { compact, flatMap, identity, mapById, partition, unique } from "#fp";
+import { registerTableInvalidation } from "#shared/cache/registry.ts";
 import { tightestGroupLimit } from "#shared/capacity/group.ts";
 import { countsPerDate } from "#shared/capacity/rules.ts";
 import { mapDefinedBy } from "#shared/fp/records.ts";
+import { requestBatchCache } from "#shared/request/cache.ts";
 import {
   type CappedGroupTotal,
   cappedGroups,
   cappedGroupTotals,
+  cappedGroupTotalsQuery,
   groupIdsForListingQuery,
   remainingOf,
   spotsLeft,
@@ -69,10 +74,63 @@ const groupCountOn = (date: string | null) => {
     buildGroupCountSql(dayRange, null, group.id);
 };
 
-const bookedGroups = (ids: number[], date: string | null) =>
-  ids.length
-    ? cappedGroupTotals(cappedGroupsAmong(ids), groupCountOn(date))
-    : null;
+const datelessTotalsQuery = (ids: readonly number[]) =>
+  cappedGroupTotalsQuery(cappedGroupsAmong(ids), groupCountOn(null));
+
+const datelessTotalsByIds = (
+  ids: readonly number[],
+  rows: readonly CappedGroupTotal[],
+): Map<number, CappedGroupTotal | null> => {
+  const byGroupId = mapById(identity<CappedGroupTotal>)(rows);
+  return mapDefinedBy(
+    ids,
+    (id) => id,
+    (id) => byGroupId.get(id) ?? null,
+  );
+};
+
+const datelessTotalsCache = requestBatchCache<CappedGroupTotal | null>(
+  async (ids) =>
+    datelessTotalsByIds(ids, await readRows(datelessTotalsQuery(ids))),
+);
+registerTableInvalidation(
+  ["groups", "group_listings", "listings", "listing_attendees", "transfers"],
+  datelessTotalsCache.invalidate,
+);
+
+/** Cached date-less capped-group totals, reading only unseen group ids. */
+const datelessTotalsPart = (
+  groupIds: readonly number[],
+): PagePart<CappedGroupTotal[]> => {
+  const ids = uniquePositiveGroupIds([...groupIds]);
+  const plan = datelessTotalsCache.planBatch(ids);
+  const rows = async () => compact([...(await plan.result()).values()]);
+  if (plan.cached) return { reads: [], rows };
+  return {
+    reads: [
+      fillRows(
+        datelessTotalsQuery(plan.missing),
+        (loaded) => plan.prime(datelessTotalsByIds(plan.missing, loaded)),
+        datelessTotalsCache.needsPrimary,
+      ),
+    ],
+    rows,
+  };
+};
+
+/** Remember date-less totals already read by a page batch. Uncapped groups of
+ * covered cumulative listings are cached as null so later reads skip them. */
+export const primeDatelessGroupTotals = (
+  rows: readonly CappedGroupTotal[],
+  listings: readonly ListingForGroupLookup[],
+  membership: ReadonlyMap<number, number[]>,
+): void => {
+  const coveredIds = uniquePositiveGroupIds([
+    ...groupsOf(membership)(listings.filter(cumulative)),
+    ...rows.map((row) => row.id),
+  ]);
+  datelessTotalsCache.prime(datelessTotalsByIds(coveredIds, rows));
+};
 
 /** Capped-group totals for the children of one daily parent, read with the
  * parent's link and holiday batch. The count reads the same running total as
@@ -119,16 +177,24 @@ export type StockCapacityOptions = {
 export const sharedGroupCapacitiesRowsPart = (
   listings: ListingForGroupLookup[],
   options?: StockCapacityOptions,
+  membership?: ReadonlyMap<number, number[]>,
 ): PagePart<StockCapacityRows> => {
   const [members, perDate] = partition(cumulative)(listings);
   const daily = options?.includeDailyTotals
     ? perDate
     : (options?.dailyChildren ?? perDate);
-  const memberIds = members.map((member) => member.id);
   const dailyIds = daily.map((member) => member.id);
-  const totalIds = options?.includeDailyTotals
-    ? [...memberIds, ...dailyIds]
-    : memberIds;
+  const totalListings = options?.includeDailyTotals
+    ? [...members, ...daily]
+    : members;
+  const totals = membership
+    ? datelessTotalsPart(groupsOf(membership)(totalListings))
+    : pageRows<CappedGroupTotal>(
+        cappedGroupTotals(
+          cappedGroupsAmongListings(totalListings.map((member) => member.id)),
+          groupCountOn(null),
+        ),
+      );
   return combinePageParts(
     {
       caps: pageRows<CappedGroupStatic>(
@@ -136,12 +202,7 @@ export const sharedGroupCapacitiesRowsPart = (
           ? cappedGroupStaticForListings(dailyIds)
           : null,
       ),
-      totals: pageRows<CappedGroupTotal>(
-        cappedGroupTotals(
-          cappedGroupsAmongListings(totalIds),
-          groupCountOn(null),
-        ),
-      ),
+      totals,
     },
     (rows) => rows,
   );
@@ -167,24 +228,29 @@ export const listingGroupPart = (listingId: number, date: string | null) => {
   });
 };
 
-/** Remaining capacity for each capped group. */
-export const groupRemainingPart = (
-  groupIds: number[],
-  date: string | null = null,
-) =>
-  projectPageRows(
-    bookedGroups(uniquePositiveGroupIds(groupIds), date),
-    remainingOf,
-  );
-
-export const getGroupRemainingByGroupId: RemainingLookup<number> = (
+export const getGroupRemainingByGroupId: RemainingLookup<number> = async (
   groupIds,
-  date,
-) => readPart(groupRemainingPart(groupIds, date));
+  date = null,
+) => {
+  const ids = uniquePositiveGroupIds(groupIds);
+  if (ids.length === 0) return new Map();
+  if (date !== null) {
+    return readPart(
+      projectPageRows(
+        cappedGroupTotalsQuery(cappedGroupsAmong(ids), groupCountOn(date)),
+        remainingOf,
+      ),
+    );
+  }
+  return remainingOf(
+    compact([...(await datelessTotalsCache.getMany(ids)).values()]),
+  );
+};
 
 export {
-  datelessGroupRemainingForGroupMembersPart,
   datelessGroupRemainingForListingsPart,
+  datelessGroupTotalsForGroupMembersPart,
+  datelessGroupTotalsForListingsPart,
   groupPerDayForListingsPart,
 } from "./listing-groups.ts";
 
@@ -215,44 +281,23 @@ export const remainingByListingOverGroups = (
     (id) => tightestGroupLimit(listingGroups.idsFor(membership, id), byGroup),
   );
 
-const remainingByListingWith = async (
-  listings: readonly ListingForGroupLookup[],
-  loadByGroup: (
-    candidates: ListingForGroupLookup[],
-    membership: ReadonlyMap<number, number[]>,
-  ) => Promise<ReadonlyMap<number, number>>,
-  keepDated = false,
-): Promise<RemainingMap> => {
-  const candidates: ListingForGroupLookup[] = keepDated
-    ? [...listings]
-    : listings.filter(cumulative);
+/** Tightest remaining capped-group capacity for each listing. */
+export const getGroupRemainingByListingId: RemainingLookup<
+  ListingForGroupLookup
+> = async (listings, date = null) => {
+  const candidates: ListingForGroupLookup[] =
+    date !== null ? [...listings] : listings.filter(cumulative);
   const membership = await getListingGroupMembership(candidates);
-  const byGroup = await loadByGroup(candidates, membership);
+  const byGroup = await getGroupRemainingByGroupId(
+    groupsOf(membership)(candidates),
+    date,
+  );
   return remainingByListingOverGroups(
     candidates.map((listing) => listing.id),
     membership,
     byGroup,
   );
 };
-
-/** Tightest remaining capped-group capacity for each listing when the group
- * totals already came from the same batch as its links. */
-export const remainingByListingFromGroups = (
-  listings: readonly ListingForGroupLookup[],
-  byGroup: ReadonlyMap<number, number>,
-): Promise<RemainingMap> =>
-  remainingByListingWith(listings, () => Promise.resolve(byGroup));
-
-/** Tightest remaining capped-group capacity for each listing. */
-export const getGroupRemainingByListingId: RemainingLookup<
-  ListingForGroupLookup
-> = (listings, date = null) =>
-  remainingByListingWith(
-    listings,
-    (candidates, membership) =>
-      getGroupRemainingByGroupId(groupsOf(membership)(candidates), date),
-    date !== null,
-  );
 
 /** Listing ids covering `listingIds` and their direct parent/child neighbours. */
 export const relatedListings = (listingIds: IdFilter) =>

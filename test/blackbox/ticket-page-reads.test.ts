@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { mapSequential } from "#fp";
 import { FAIR_DATES, linesOnDates } from "#test/blackbox/bookings/discos.ts";
+import type { App } from "#test/blackbox/driver.ts";
 import { createGroup } from "#test/blackbox/feeds/support.ts";
 import { addListing, createdId, openShop } from "#test/blackbox/seed.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
@@ -9,7 +10,22 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { bookRefundedSibling } from "#test-utils/attendees/refunded-sibling.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { expectWarmPage } from "#test-utils/public/page-reads.ts";
-import { measureWarmRequest } from "#test-utils/record-queries.ts";
+import {
+  measureWarmRequest,
+  recordQueries,
+} from "#test-utils/record-queries.ts";
+
+const enablePublicApi = async (app: App): Promise<void> => {
+  expect(
+    (
+      await app.submit(
+        "/admin/settings/advanced",
+        { showPublicApi: "true" },
+        "/admin/settings/show-public-api",
+      )
+    ).status,
+  ).toBe(302);
+};
 
 describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
   it("keeps one listing lookup for a cold ticket and its whole order at the door", async () => {
@@ -158,7 +174,8 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
   });
 
   it("batches cold and warm reads for parent, package, and cart booking pages", async () => {
-    const { api } = await openShop();
+    const { api, app } = await openShop();
+    await enablePublicApi(app);
     const sharedCap = await createGroup(api, {
       max_attendees: 10,
       name: "Hall cap",
@@ -185,6 +202,16 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
       max_attendees: 8,
       name: "Bundle host",
     });
+    const pkg2 = await createGroup(api, {
+      is_package: true,
+      max_attendees: 10,
+      name: "Second bundle",
+    });
+    await addListing(api, {
+      group_ids: [pkg2.id],
+      max_attendees: 8,
+      name: "Second host",
+    });
     const extra = await addListing(api, {
       max_attendees: 10,
       name: "Add-on poster",
@@ -201,11 +228,18 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
         },
         () => assertPublicHtml(path, ...expected),
       );
+    const seenParentSql: string[] = [];
+    const stopRecording = recordQueries(seenParentSql);
     const parentCold = await measureCold("one", `/ticket/${parent.slug}`, [
       parent.slug,
       "Main hall",
       "Side seat",
     ]);
+    stopRecording();
+    const capQueries = seenParentSql.filter((sql) =>
+      sql.includes("max_attendees > 0"),
+    );
+    expect(capQueries.length).toBeLessThanOrEqual(1);
     const parentWarm = await measureWarmRequest(
       () => assertPublicHtml(`/ticket/${parent.slug}`, "Main hall"),
       () =>
@@ -237,11 +271,73 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
           "Poster",
         ),
     );
+    const packageCartCold = await measureCold(
+      "four",
+      `/ticket/${pkg.slug}+${pkg2.slug}`,
+      ["Bundle pass", "Bundle host", "Second bundle", "Second host"],
+    );
+    const packageCartWarm = await measureWarmRequest(
+      () => assertPublicHtml(`/ticket/${pkg.slug}+${pkg2.slug}`, "Bundle pass"),
+      () =>
+        assertPublicHtml(
+          `/ticket/${pkg.slug}+${pkg2.slug}`,
+          "Bundle pass",
+          "Second bundle",
+        ),
+    );
+    const pkgApiCold = await measureWarmRequest(
+      () =>
+        api.put(`/api/admin/groups/${pkg.id}`, {
+          name: "Bundle pass",
+        }),
+      () => api.get(`/api/packages/${pkg.slug}`),
+    );
+    expect(pkgApiCold.result.status).toBe(200);
+    const pkgApiWarm = await measureWarmRequest(
+      () => api.get(`/api/packages/${pkg.slug}`),
+      () => api.get(`/api/packages/${pkg.slug}`),
+    );
+    expect(pkgApiWarm.result.status).toBe(200);
     expect(parentCold.calls).toBeLessThanOrEqual(4);
     expect(parentWarm.calls).toBeLessThanOrEqual(3);
     expect(pkgCold.calls).toBeLessThanOrEqual(4);
     expect(pkgWarm.calls).toBeLessThanOrEqual(3);
     expect(cartCold.calls).toBeLessThanOrEqual(5);
     expect(cartWarm.calls).toBeLessThanOrEqual(4);
+    expect(packageCartCold.calls).toBeLessThanOrEqual(4);
+    expect(packageCartWarm.calls).toBeLessThanOrEqual(3);
+    expect(pkgApiCold.calls).toBeLessThanOrEqual(3);
+    expect(pkgApiWarm.calls).toBeLessThanOrEqual(3);
+  });
+
+  it("rejects a package whose member belongs to another exhausted capped group", async () => {
+    const { api, app } = await openShop();
+    await enablePublicApi(app);
+    const sharedCap = await createGroup(api, {
+      max_attendees: 1,
+      name: "Tight cap",
+    });
+    const pkg = await createGroup(api, {
+      is_package: true,
+      name: "Shared bundle",
+    });
+    const host = await addListing(api, {
+      group_ids: [pkg.id, sharedCap.id],
+      max_attendees: 5,
+      name: "Shared host",
+    });
+    const sibling = await addListing(api, {
+      group_ids: [sharedCap.id],
+      max_attendees: 5,
+      name: "Cap taker",
+    });
+    await createdId(api, "/api/admin/attendees", "attendee", {
+      lines: [{ listingId: sibling.id, quantity: 1 }],
+      name: "First buyer",
+    });
+    expect(host.id).toBeGreaterThan(0);
+
+    expect((await app.get(`/ticket/${pkg.slug}`)).status).toBe(404);
+    expect((await api.get(`/api/packages/${pkg.slug}`)).status).toBe(404);
   });
 });

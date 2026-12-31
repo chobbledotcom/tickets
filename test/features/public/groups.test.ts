@@ -68,13 +68,37 @@ const coldCartCalls = (slugs: string[]): Promise<number> => {
 };
 
 describeWithEnv("public package slug loading", { db: true }, () => {
-  it("sells a package whose whole bundle still fits", async () => {
+  it("sells a package whose whole bundle still fits in one cold read", async () => {
     const group = await packageWithMembers("Bookable bundle", 1);
+    groups.invalidate();
+    invalidateListingsCache();
 
-    const loaded = await loadBookablePackageBySlug(group.slug);
-    expect(loaded).not.toBeNull();
-    expect(loaded?.group.id).toBe(group.id);
-    expect(loaded?.listings).toHaveLength(1);
+    await withRequestContext(async () => {
+      const calls = await countDatabaseCalls(1, async () => {
+        const loaded = await loadBookablePackageBySlug(group.slug);
+        expect(loaded).not.toBeNull();
+        expect(loaded?.group.id).toBe(group.id);
+        expect(loaded?.listings).toHaveLength(1);
+      });
+      expect(calls).toBe(1);
+    });
+  });
+
+  it("returns null for a missing or sold-out package slug", async () => {
+    const group = await createTestGroup({
+      isPackage: true,
+      name: "Full bundle",
+    });
+    await createTestListing({
+      groupId: group.id,
+      maxAttendees: 0,
+      name: "Full member",
+    });
+
+    await withRequestContext(async () => {
+      expect(await loadBookablePackageBySlug("missing-bundle")).toBeNull();
+      expect(await loadBookablePackageBySlug(group.slug)).toBeNull();
+    });
   });
 
   it("does not sell a plain group as a package", async () => {

@@ -2,9 +2,10 @@
 
 import type { BlindIndex } from "#crypto/sealed.ts";
 import {
-  datelessGroupRemainingForGroupMembersPart,
-  datelessGroupRemainingForListingsPart,
+  datelessGroupTotalsForGroupMembersPart,
+  datelessGroupTotalsForListingsPart,
   linkedGroupCapacityRowsPart,
+  primeDatelessGroupTotals,
   type StockCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
 import {
@@ -155,7 +156,6 @@ type DirectoryRead<T> = {
   details: T;
   links: ReadonlyMap<number, { readonly pointedAtBy: readonly number[] }>;
   prices: PricesByGroup;
-  remaining: ReadonlyMap<number, number>;
 };
 
 const settleDirectory = async <T>(
@@ -164,7 +164,7 @@ const settleDirectory = async <T>(
 ) => {
   const { members } = directoryListingSet(entries);
   const parents = mapMapValues(data.links, ({ pointedAtBy }) => pointedAtBy);
-  const capacity = await loadPackageCapacity(members, data.remaining);
+  const capacity = await loadPackageCapacity(members);
   const kept = eligibleGroups(
     entries,
     listingIdsWithLinks(parents),
@@ -195,14 +195,15 @@ const directory = async <T>(
   details: PagePart<T>,
   prices?: PricesByGroup,
 ) => {
-  const { ids, packageIds, packages } = directoryListingSet(entries);
+  const { ids, members, packageIds, packages } = directoryListingSet(entries);
   const data = await readPage({
     details,
     groupMemberships: listingGroups.idsByKeyPart(packageIds),
     links: listingEdges.bothPart(ids),
     prices: prices ? knownPart(prices) : packagePrices(groupsOf(packages)),
-    remaining: datelessGroupRemainingForListingsPart(packageIds),
+    totals: datelessGroupTotalsForListingsPart(packageIds),
   });
+  primeDatelessGroupTotals(data.totals, members, data.groupMemberships);
   return settleDirectory(entries, data);
 };
 
@@ -219,15 +220,21 @@ export const loadGroupDirectory = async <T>(
     members: visibleGroupMembersPart(scope),
     memberships: listingGroups.idsByKeyPart(activeMemberIds),
     prices: groupPackagePricesPart(visibleGroupQuery("packages")),
-    remaining: datelessGroupRemainingForGroupMembersPart(visible),
+    totals: datelessGroupTotalsForGroupMembersPart(visible),
   });
   const candidates = visibleGroups(scope, batch.groups);
   const entries = withMembers(
     candidates,
     indexGroupMembers(groupIds(candidates), batch.members),
   );
-  const activeIds = batch.members.map(({ member }) => member.id);
-  primeListingLinks(activeIds, batch.memberships, batch.links);
+  const activeListings = batch.members.map(({ member }) => member);
+  const activeIds = activeListings.map((listing) => listing.id);
+  const memberships = primeListingLinks(
+    activeIds,
+    batch.memberships,
+    batch.links,
+  );
+  primeDatelessGroupTotals(batch.totals, activeListings, memberships);
   return settleDirectory(entries, batch);
 };
 

@@ -37,7 +37,6 @@ export type PackageCapacity = GroupCapacityInfo & {
  * A new request reads the current stock. Checkout checks the chosen dates. */
 export const loadPackageCapacity = async (
   members: readonly ListingWithCount[],
-  preloadedGroupRemaining?: ReadonlyMap<number, number>,
 ): Promise<PackageCapacity> => {
   const children = await childRows(members.map((member) => member.id));
   const { all, ids } = listingBatch([
@@ -45,9 +44,10 @@ export const loadPackageCapacity = async (
     ...[...children.values()].flat(),
   ]);
   const groupIdsByListingId = await listingGroups.getIdsByKeys(ids);
-  const groupRemainingByGroupId =
-    preloadedGroupRemaining ??
-    (await getDatelessGroupRemaining(all, groupIdsByListingId));
+  const groupRemainingByGroupId = await getDatelessGroupRemaining(
+    all,
+    groupIdsByListingId,
+  );
   const remaining = remainingByListingOverGroups(
     ids,
     groupIdsByListingId,
@@ -88,12 +88,10 @@ export const ticketCapacity = (
  */
 export const loadChildrenByParentId = async (
   listings: TicketListing[],
-  groupRemainingByGroupId?: ReadonlyMap<number, number>,
 ): Promise<ChildrenByParentId> => {
   const children = await childRows(listings.map((e) => e.listing.id));
   const hydrated = await buildTicketListingsWithGroupCapacity(
     distinctListings([...children.values()].flat()),
-    groupRemainingByGroupId,
   );
   const byId = new Map(hydrated.map((info) => [info.listing.id, info]));
   return mapMapValues(children, ticketsFrom(byId));

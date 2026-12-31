@@ -12,17 +12,14 @@ import { buildPagePackage } from "#booking/page-packages.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { readPage } from "#db/fill-together.ts";
 import { groups } from "#db/groups.ts";
+import { primeBookingLinks } from "#db/listing-parents.ts";
 import { listingsBySlugIndexesPart } from "#db/listings/records.ts";
 import { notFoundResponse } from "#features/http/response.ts";
 import { requiredMapValue, unique, uniqueBy } from "#fp";
 import { idSet } from "#shared/fp/records.ts";
 import type { ListingWithCount } from "#types";
 import { loadPackageCapacity } from "./child-listings.ts";
-import {
-  type CartPackage,
-  loadCartPackagesBySlugs,
-  primeBookingLinks,
-} from "./groups.ts";
+import { type CartPackage, loadCartPackagesBySlugs } from "./groups.ts";
 import { dropChildListings } from "./page-listings.ts";
 import { distinctListings } from "./ticket-listings.ts";
 import {
@@ -119,22 +116,21 @@ export const handleCartBySlugs: BySlugsHandler<
 > = async (request, slugs, mode) => {
   const items = await resolveCartSlugs(slugs);
   if (items === null) return null;
+  const standalone = items.filter((item) => item.kind === "listing");
   const soloChildIds = new Set(
-    items.flatMap((item) =>
-      item.kind === "listing" && item.listing.bookableAlone
-        ? [item.listing.id]
-        : [],
+    standalone.flatMap((item) =>
+      item.listing.bookableAlone ? [item.listing.id] : [],
     ),
   );
   const listings = cartListings(items);
-  const groupRemaining = await primeBookingLinks(listings);
+  await primeBookingLinks(standalone.map((item) => item.listing));
   const topLevelIds = idSet(await dropChildListings(listings));
   const withoutChildren = listings.filter(
     (listing) => topLevelIds.has(listing.id) || soloChildIds.has(listing.id),
   );
   if (withoutChildren.length === 0) return notFoundResponse();
   const survivingIds = idSet(withoutChildren);
-  const capacity = await loadPackageCapacity(withoutChildren, groupRemaining);
+  const capacity = await loadPackageCapacity(withoutChildren);
   const activeListings = capacity.ticketsFor(withoutChildren);
   const packages = items.flatMap((item) => {
     if (item.kind === "listing") return [];

@@ -31,7 +31,6 @@ type BookingRequest = {
   /** Slugs forming the default `/ticket/<slugs>` form action. */
   slugs: string[];
   listings: TicketListing[];
-  groupRemaining?: ReadonlyMap<number, number> | undefined;
   selection?: Parameters<typeof getTicketContext>[1];
   overrides?: Partial<TicketSharedContext> | undefined;
   prefill?: TicketCtx["prefill"] | undefined;
@@ -43,19 +42,11 @@ type BookingRequest = {
 /** Build the rendering context: derive the booking context from the listings
  * and mint a fresh CSRF token. */
 const buildTicketCtx = async (
-  {
-    request,
-    slugs,
-    listings,
-    groupRemaining,
-    selection,
-    overrides,
-    prefill,
-  }: BookingRequest,
+  { request, slugs, listings, selection, overrides, prefill }: BookingRequest,
   showPage: boolean,
 ): Promise<TicketCtx> => {
   const [sharedCtx] = await Promise.all([
-    getTicketContext(listings, selection, showPage, groupRemaining),
+    getTicketContext(listings, selection, showPage),
     signCsrfToken(),
   ]);
   return {
@@ -127,9 +118,8 @@ export const handleBySlugs: BySlugsHandler<Promise<Response>> = (
   slugs,
   mode,
 ) =>
-  withActiveListings(slugs, (listings, groupRemaining) =>
+  withActiveListings(slugs, (listings) =>
     handleTicket({
-      groupRemaining,
       listings,
       mode,
       prefill: parseQuantityPrefill(request, listings),
@@ -151,7 +141,6 @@ export const renderTicketFlow =
     slugs: string[],
     options: {
       bookingGroup?: BookingGroup;
-      groupRemaining?: ReadonlyMap<number, number>;
       overrides?: Partial<TicketSharedContext>;
       prefill?: BookingPrefill;
       mode?: "calculate";
@@ -172,18 +161,10 @@ export const renderTicketFlow =
     // caller (group/order/renewal) already hands a non-empty set, so this fires
     // exactly for the all-children case.
     if (withoutChildren.length === 0) return notFoundResponse();
-    const groupRemaining =
-      options.bookingGroup && "groupRemaining" in options.bookingGroup
-        ? options.bookingGroup.groupRemaining
-        : options.groupRemaining;
     const activeListings =
       options.bookingGroup?.capacity?.ticketsFor(withoutChildren) ??
-      (await buildTicketListingsWithGroupCapacity(
-        withoutChildren,
-        groupRemaining,
-      ));
+      (await buildTicketListingsWithGroupCapacity(withoutChildren));
     return handleTicket({
-      groupRemaining,
       listings: activeListings,
       mode: options.mode,
       overrides: options.overrides,

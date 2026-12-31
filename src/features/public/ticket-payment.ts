@@ -243,11 +243,7 @@ export const foldSelectedChildren = async (
 };
 
 export type BookingGroup = { group: Group } & (
-  | {
-      pricing: null;
-      capacity: null;
-      groupRemaining?: ReadonlyMap<number, number>;
-    }
+  | { pricing: null; capacity: null }
   | { pricing: PackagePrices; capacity: PackageCapacity }
 );
 
@@ -255,11 +251,10 @@ export const prepareBookingGroup = async (
   group: Group,
   pricing: PackagePrices | null,
   members: readonly ListingWithCount[],
-  groupRemaining?: ReadonlyMap<number, number>,
 ): Promise<BookingGroup> =>
   pricing
     ? {
-        capacity: await loadPackageCapacity(members, groupRemaining),
+        capacity: await loadPackageCapacity(members),
         group,
         pricing,
       }
@@ -267,7 +262,6 @@ export const prepareBookingGroup = async (
         capacity: null,
         group,
         pricing: null,
-        ...(groupRemaining ? { groupRemaining } : {}),
       };
 
 /** The page header whose gallery is shown: a group takes priority, otherwise a
@@ -370,7 +364,6 @@ export const getTicketContext = async (
   activeListings: TicketListing[],
   selection?: BookingGroup | CartSelection,
   showPage = false,
-  groupRemaining?: ReadonlyMap<number, number>,
 ): Promise<
   TicketSharedContext &
     GroupAvailability &
@@ -383,13 +376,9 @@ export const getTicketContext = async (
     selection,
   );
   const capacity = selection?.capacity;
-  const knownGroupRemaining =
-    selection && "groupRemaining" in selection
-      ? selection.groupRemaining
-      : groupRemaining;
   const childrenByParentId =
     capacity?.childrenByParentId ??
-    (await loadChildrenByParentId(activeListings, knownGroupRemaining));
+    (await loadChildrenByParentId(activeListings));
   const globalTerms = settingsRead.terms;
   const galleryTarget = ticketGalleryTarget(activeListings, group);
   const allListingIds = listingIdsWithChildren(listingIds, childrenByParentId);
