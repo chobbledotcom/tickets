@@ -15,8 +15,6 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { FlankingNav, TabLink } from "#shared/entity-pages/core.ts";
-import { getFlashFormId } from "#shared/flash/context.ts";
-import { requestFlash } from "#shared/forms/flash.tsx";
 import { dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
 import {
   type AdminPageSpec,
@@ -186,7 +184,6 @@ export const entityPageView = (view: EntityPageView): string => {
   return renderAdminPageSpec({
     body: (
       <>
-        {getFlashFormId() === undefined && requestFlash()}
         <div class="prose entity-header">
           {view.titleNav ? (
             <div class="title-nav">

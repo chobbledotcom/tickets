@@ -15,7 +15,6 @@ import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
 import type { AuthSession } from "#features/auth/index.ts";
-import { applyFlash } from "#features/http/csrf.ts";
 import {
   createEntityHandler,
   entityFormById,
@@ -276,7 +275,7 @@ const confirmationPage =
       async ({ data, extra }, session, request) => {
         const returnUrl = getSearchParam(request, "return_url");
         const page = await prepare(data, extra);
-        const error = page.reason ?? applyFlash(request).error;
+        const error = page.reason ?? undefined;
         return htmlResponse(
           await page.render(data, session, returnUrl, error),
           page.reason === null ? 200 : 400,

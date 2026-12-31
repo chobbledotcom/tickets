@@ -10,7 +10,6 @@ import {
 } from "#shared/admin-features.ts";
 import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
-import { Flash } from "#shared/forms/flash.tsx";
 import { renderField } from "#shared/forms/rendering.tsx";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -89,20 +88,16 @@ const WarehouseUsage = ({
 
 export const adminFeaturePage = ({
   enabled,
-  error,
   feature,
   inUse,
   session,
-  success,
   theme,
   warehouse,
 }: {
   enabled: boolean;
-  error?: string | undefined;
   feature: AdminFeatureDefinition;
   inUse: boolean;
   session: AdminSession;
-  success?: string | undefined;
   theme: Theme;
   warehouse?: WarehouseBlockingOrders | null;
 }): string =>
@@ -112,7 +107,6 @@ export const adminFeaturePage = ({
         <h1>{t(feature.labelKey)}</h1>
         <p>{t(feature.descriptionKey)}</p>
       </div>
-      <Flash error={error} success={success} />
       {inUse || currentAdminSurface().mode !== "normal" ? (
         <div class="prose">
           <p>

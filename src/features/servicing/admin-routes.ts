@@ -9,7 +9,6 @@ import {
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import type { AuthSession } from "#features/auth/index.ts";
-import { applyFlash } from "#features/http/csrf.ts";
 import {
   createEntityHandler,
   createIdEntityHandler,
@@ -123,7 +122,6 @@ const servicingGet =
   ): TypedRouteHandler<"GET /admin/servicing/:id"> =>
   (request, { id }) =>
     pageGuard(request, async (session) => {
-      applyFlash(request);
       const { costs, event, listings } = await readPage({
         costs: servicingCostsPart(id),
         event: servicingEventPart(id),

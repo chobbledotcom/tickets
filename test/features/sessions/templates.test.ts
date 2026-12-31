@@ -40,29 +40,24 @@ describe("adminSessionsPage", () => {
         wrappedDataKey: null,
       },
     ];
-    const html = adminSessionsPage(
-      sessions,
-      "abcdefghijklmnop",
-      OWNER_SESSION,
-      "",
-    );
+    const html = adminSessionsPage(sessions, "abcdefghijklmnop", OWNER_SESSION);
     expectIncludesAll(html, ["abcdefgh...", "qrstuvwx...", "Current"]);
   });
 
   it("renders empty state when no sessions", () => {
-    const html = adminSessionsPage([], "some-token", OWNER_SESSION, "");
+    const html = adminSessionsPage([], "some-token", OWNER_SESSION);
     assertStringIncludes(html, "No sessions");
   });
 
   it("marks the row that matches the current token as current", () => {
     const s = mkSession("abcdefghijklmnop");
-    const html = adminSessionsPage([s], s.token, OWNER_SESSION, "");
+    const html = adminSessionsPage([s], s.token, OWNER_SESSION);
     assertStringIncludes(html, "Current");
   });
 
   it("does not mark a row whose token is not the current one", () => {
     const s = mkSession("abcdefghijklmnop");
-    const html = adminSessionsPage([s], "a-different-token", OWNER_SESSION, "");
+    const html = adminSessionsPage([s], "a-different-token", OWNER_SESSION);
     assert(!html.includes("Current"));
   });
 
@@ -72,7 +67,6 @@ describe("adminSessionsPage", () => {
       [current, mkSession("bbbbbbbbbbbbbbbb"), mkSession("cccccccccccccccc")],
       current.token,
       OWNER_SESSION,
-      "",
     );
     // Two sessions other than the current one.
     assertStringIncludes(html, "Log out of all other sessions (2)");
@@ -80,7 +74,7 @@ describe("adminSessionsPage", () => {
 
   it("hides the logout-others control when there are no other sessions", () => {
     const s = mkSession("aaaaaaaaaaaaaaaa");
-    const html = adminSessionsPage([s], s.token, OWNER_SESSION, "");
+    const html = adminSessionsPage([s], s.token, OWNER_SESSION);
     assert(!html.includes("Log out of all other sessions"));
   });
 });

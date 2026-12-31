@@ -13,14 +13,8 @@ import { adminExternalSourcesPage } from "./templates.tsx";
 
 const LIST_PATH = adminPattern("externalSources");
 
-const handleExternalSourcesGet = authPageAt(LIST_PATH)(
-  async (session, _request, flash) =>
-    adminExternalSourcesPage(
-      session,
-      await externalSourceDirectory(),
-      flash.error,
-      flash.success,
-    ),
+const handleExternalSourcesGet = authPageAt(LIST_PATH)(async (session) =>
+  adminExternalSourcesPage(session, await externalSourceDirectory()),
 );
 
 const externalSourceRoutes = defineAdminRoutes({

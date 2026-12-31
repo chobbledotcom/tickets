@@ -67,17 +67,12 @@ describe("adminDashboardPage", () => {
       testAttendee({ id: 1, listing_id: 1, name: "Alice" }),
       testAttendee({ id: 2, listing_id: 1, name: "Bob" }),
     ];
-    const html = adminDashboardPage(
-      listings,
-      OWNER_SESSION,
-      undefined,
-      attendees,
-    );
+    const html = adminDashboardPage(listings, OWNER_SESSION, attendees);
     expectIncludesAll(html, ["<details open", "Newest 2 Customers"]);
   });
 
   it("newest attendees section not shown when no attendees", () => {
-    const html = adminDashboardPage([], OWNER_SESSION, undefined, []);
+    const html = adminDashboardPage([], OWNER_SESSION, []);
     assert(!html.includes("Newest"));
     assert(!html.includes("<details open"));
   });
@@ -85,9 +80,7 @@ describe("adminDashboardPage", () => {
     const html = adminDashboardPage(
       [],
       OWNER_SESSION,
-      undefined,
       [],
-      undefined,
       undefined,
       undefined,
       "all",
@@ -116,9 +109,7 @@ describe("adminDashboardPage", () => {
     const html = adminDashboardPage(
       listings,
       OWNER_SESSION,
-      undefined,
       [],
-      undefined,
       undefined,
       undefined,
       "all",
@@ -154,24 +145,14 @@ describe("adminDashboardPage", () => {
   it("newest attendees shows singular for single attendee", () => {
     const listings = [testListingWithCount({ id: 1 })];
     const attendees = [testAttendee({ id: 1, listing_id: 1 })];
-    const html = adminDashboardPage(
-      listings,
-      OWNER_SESSION,
-      undefined,
-      attendees,
-    );
+    const html = adminDashboardPage(listings, OWNER_SESSION, attendees);
     assertStringIncludes(html, "Newest 1 Customer</summary>");
   });
 
   it("newest attendees shows the Listings column", () => {
     const listings = [testListingWithCount({ id: 1, name: "Workshop" })];
     const attendees = [testAttendee({ id: 1, listing_id: 1 })];
-    const html = adminDashboardPage(
-      listings,
-      OWNER_SESSION,
-      undefined,
-      attendees,
-    );
+    const html = adminDashboardPage(listings, OWNER_SESSION, attendees);
     expectIncludesAll(html, ["<th>Listings</th>", "Workshop"]);
   });
 
@@ -186,12 +167,7 @@ describe("adminDashboardPage", () => {
       testAttendee({ id: 1, listing_id: 2, name: "Alice" }),
       testAttendee({ id: 1, listing_id: 1, name: "Alice" }),
     ];
-    const html = adminDashboardPage(
-      listings,
-      OWNER_SESSION,
-      undefined,
-      attendees,
-    );
+    const html = adminDashboardPage(listings, OWNER_SESSION, attendees);
     expectIncludesAll(html, [
       "Newest 1 Customer</summary>",
       '<span class="listings-cell" title="Gala, Workshop">' +
@@ -203,12 +179,7 @@ describe("adminDashboardPage", () => {
   it("newest attendees not shown when all attendees have unknown listing_id", () => {
     const listings = [testListingWithCount({ id: 1 })];
     const attendees = [testAttendee({ id: 1, listing_id: 999 })];
-    const html = adminDashboardPage(
-      listings,
-      OWNER_SESSION,
-      undefined,
-      attendees,
-    );
+    const html = adminDashboardPage(listings, OWNER_SESSION, attendees);
     assert(!html.includes("Newest"));
     assert(!html.includes("<details open"));
   });
@@ -219,12 +190,7 @@ describe("adminDashboardPage", () => {
       testAttendee({ id: 1, listing_id: 1, name: "Valid" }),
       testAttendee({ id: 2, listing_id: 999, name: "Orphan" }),
     ];
-    const html = adminDashboardPage(
-      listings,
-      OWNER_SESSION,
-      undefined,
-      attendees,
-    );
+    const html = adminDashboardPage(listings, OWNER_SESSION, attendees);
     assertStringIncludes(html, "Valid");
     assert(!html.includes("Orphan"));
     assertStringIncludes(html, "Newest 1 Customer</summary>");
@@ -259,9 +225,7 @@ describe("adminDashboardPage with column template filters", () => {
     const html = adminDashboardPage(
       listings,
       OWNER_SESSION,
-      undefined,
       [],
-      undefined,
       null,
       listingTable.layout.parse('{{name}}, {{created | date: "%B %Y"}}'),
     );
@@ -275,9 +239,7 @@ describe("adminDashboardPage with column template filters", () => {
     const html = adminDashboardPage(
       listings,
       OWNER_SESSION,
-      undefined,
       [],
-      undefined,
       null,
       listingTable.layout.parse("{{name}}, {{created}}"),
     );
@@ -329,30 +291,16 @@ describe("adminDashboardPage active listing statistics", () => {
   beforeAll(setupAdminPageTest);
 
   it("shows stats section when stats provided", () => {
-    const html = adminDashboardPage(
-      [],
-      OWNER_SESSION,
-      undefined,
-      [],
-      undefined,
-      {
-        attendees: 10,
-        income: 1000,
-        tickets: 5,
-      },
-    );
+    const html = adminDashboardPage([], OWNER_SESSION, [], {
+      attendees: 10,
+      income: 1000,
+      tickets: 5,
+    });
     assertStringIncludes(html, "Active Listing Statistics");
   });
 
   it("does not show stats section when stats is null", () => {
-    const html = adminDashboardPage(
-      [],
-      OWNER_SESSION,
-      undefined,
-      [],
-      undefined,
-      null,
-    );
+    const html = adminDashboardPage([], OWNER_SESSION, [], null);
     assert(!html.includes("Active Listing Statistics"));
   });
 
@@ -418,9 +366,7 @@ describe("adminDashboardPage type filter", () => {
     const html = adminDashboardPage(
       [standardInactive, daily],
       OWNER_SESSION,
-      undefined,
       [],
-      undefined,
       null,
       undefined,
       "daily",

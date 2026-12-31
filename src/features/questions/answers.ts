@@ -37,7 +37,6 @@ import {
 import { errorRedirect, notFoundResponse } from "#features/http/response.ts";
 import { t } from "#i18n";
 import { adminDestinationAt } from "#shared/admin-surface/index.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
@@ -108,7 +107,7 @@ const answerCrud = orderedTextChildRoutes({
       ? t("questions.answers.free_text_no_options")
       : null,
   renderDelete: adminAnswerDeletePage,
-  renderEdit: async (question, answer, session, error) => {
+  renderEdit: async (question, answer, session) => {
     const parts = {
       details: answerEditPart(answer.id),
       modifiers: pageRows(modifierOptions),
@@ -120,7 +119,6 @@ const answerCrud = orderedTextChildRoutes({
       question,
       answer,
       session,
-      error,
       { timesSelected: details.timesSelected },
       modifiers,
       details.modifierId,
@@ -146,15 +144,9 @@ const recalculateDestination = adminDestinationAt(
 /** Handle GET /admin/questions/:id/answers/:answerId/recalculate */
 const handleAnswerRecalculateGet = answerCrud.entity(
   pageGuardFor(recalculateDestination),
-)(({ child: answer, parent: question }, session) => {
-  const flash = getFlash();
-  return renderAnswerRecalculatePage(
-    { answer, question },
-    session,
-    flash.error,
-    flash.success,
-  );
-});
+)(({ child: answer, parent: question }, session) =>
+  renderAnswerRecalculatePage({ answer, question }, session),
+);
 
 /** Handle POST /admin/questions/:id/answers/:answerId/recalculate */
 const handleAnswerRecalculatePost = answerCrud.entity(

@@ -53,7 +53,6 @@ describe("built-site templates", () => {
       const byCreated = adminBuiltSitesPage(
         [testBuiltSite()],
         OWNER_SESSION,
-        undefined,
         [],
         "created",
       );
@@ -83,7 +82,7 @@ describe("built-site templates", () => {
 
     it("warns when no qualifying renewal tier is configured", () => {
       const site = testBuiltSite({ readOnlyFrom: "" });
-      const html = adminBuiltSitesPage([site], OWNER_SESSION, undefined, []);
+      const html = adminBuiltSitesPage([site], OWNER_SESSION, []);
       expectIncludesAll(html, [
         "Renewal tiers",
         "No renewal tier listing is configured",
@@ -133,7 +132,7 @@ describe("built-site templates", () => {
         unitPrice: 5000,
       });
       const site = testBuiltSite({ readOnlyFrom: "" });
-      const html = adminBuiltSitesPage([site], OWNER_SESSION, undefined, [
+      const html = adminBuiltSitesPage([site], OWNER_SESSION, [
         monthly,
         annual,
       ]);

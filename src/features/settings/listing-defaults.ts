@@ -177,14 +177,12 @@ export const parseListingDefaultsForm = (
 
 /** GET /admin/listing-defaults — owner only. */
 export const handleListingDefaultsGet: TypedRouteHandler<"GET /admin/listing-defaults"> =
-  authPageAt("/admin/listing-defaults")((session, _request, flash) =>
+  authPageAt("/admin/listing-defaults")((session) =>
     adminListingDefaultsPage(
       session,
       settings.listingDefaults,
       settings.features.logistics,
       settings.listingDefaults.bookNowText ?? "",
-      flash.error,
-      flash.success,
     ),
   );
 

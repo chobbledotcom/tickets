@@ -6,17 +6,11 @@
  */
 
 import { t } from "#i18n";
-import {
-  type FlashPageRenderer,
-  renderAdminPageSpec,
-} from "#templates/admin/admin-page-spec.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
+import type { AdminSession } from "#types";
 
-export const adminCatalogImportPage: FlashPageRenderer = (
-  session,
-  error,
-  success,
-) =>
+export const adminCatalogImportPage = (session: AdminSession): string =>
   renderAdminPageSpec({
     body: (
       <AdminSaveForm
@@ -38,7 +32,6 @@ export const adminCatalogImportPage: FlashPageRenderer = (
         </label>
       </AdminSaveForm>
     ),
-    flash: { error, success },
     guide: true,
     route: "catalogImport",
     session,

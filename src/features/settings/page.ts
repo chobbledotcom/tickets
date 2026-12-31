@@ -7,7 +7,6 @@ import { getAdminFeatureUsage } from "#db/admin-features.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { serializeTaxPolicy } from "#db/settings/tax.ts";
 import type { AuthSession } from "#features/auth/index.ts";
-import { applyFlash } from "#features/http/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import { pageGuardRun } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
@@ -27,7 +26,7 @@ import {
 } from "#shared/config.ts";
 import { hostEmail } from "#shared/email/index.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
-import { getFlashFormId } from "#shared/flash/context.ts";
+import { getFlash, getFlashFormId } from "#shared/flash/context.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { settingsFormId } from "#shared/settings/endpoints.ts";
 import {
@@ -191,7 +190,6 @@ const getAdvancedSettingsPageState = async (
 
 const renderSettingsSubpage = async (
   session: AuthSession,
-  request: Request,
   page: SettingsPageKey,
   emailTab?: SettingsEmailTab,
 ): Promise<Response> => {
@@ -201,9 +199,9 @@ const renderSettingsSubpage = async (
   ) {
     return notFoundResponse();
   }
-  const flash = applyFlash(request);
-  const [subdomainPreview = "", subdomainPreviewFullDomain = ""] = flash.result
-    ? flash.result.split("\n")
+  const { result } = getFlash();
+  const [subdomainPreview = "", subdomainPreviewFullDomain = ""] = result
+    ? result.split("\n")
     : [];
   const [settings, advanced] = await Promise.all([
     getSettingsPageState(page),
@@ -233,7 +231,7 @@ export const handleSettingsPageGet =
   (page: SettingsPageKey) =>
   (request: Request): Promise<Response> =>
     pageGuardRun(settingsPagePath(page), request, (session) =>
-      renderSettingsSubpage(session, request, page),
+      renderSettingsSubpage(session, page),
     );
 
 const handleEmailsTabGet =
@@ -243,7 +241,7 @@ const handleEmailsTabGet =
   ): TypedRouteHandler<`GET ${Path}`> =>
   (request) =>
     pageGuardRun(path, request, (session) =>
-      renderSettingsSubpage(session, request, "emails", tab),
+      renderSettingsSubpage(session, "emails", tab),
     );
 
 /** Handle GET /admin/settings/emails/confirmation — owner only. */

@@ -131,7 +131,6 @@ export const reorderableListPage = <T,>(
     title: string;
     route: AdminDestinationId;
     session: AdminSession;
-    error: string | undefined;
     columns: readonly TableColumn<T>[];
   },
 ): string =>
@@ -142,7 +141,6 @@ export const reorderableListPage = <T,>(
       opts.reorder,
       opts.columns,
     ),
-    flash: { error: opts.error },
     guide: true,
     route: opts.route,
     session: opts.session,

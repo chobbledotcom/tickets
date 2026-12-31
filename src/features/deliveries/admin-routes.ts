@@ -36,7 +36,6 @@ import {
 import { byId, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { addDays } from "#shared/dates/index.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { todayDateInTz } from "#shared/timezone/index.ts";
@@ -152,7 +151,6 @@ const loadLegLookups = async (
 /** Handle GET /admin/deliveries. The date scope is the module header's agent
  * pin for agents and the calendar picker for staff. */
 const handleDeliveriesGet = deliveryPage(async (session, request) => {
-  const flash = getFlash();
   const staff = isStaffRole(session.adminLevel);
   const today = todayDateInTz(settingsRead.timezone);
   // Only staff can open a different date. An agent's date and month params
@@ -175,9 +173,7 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
       [],
       {
         editTemplateHref: editTemplateHref(session),
-        error: flash.error,
         noAgents,
-        success: flash.success,
       },
       session,
       null,
@@ -203,9 +199,7 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
     days,
     {
       editTemplateHref: editTemplateHref(session),
-      error: flash.error,
       noAgents: false,
-      success: flash.success,
     },
     session,
     dateNav,

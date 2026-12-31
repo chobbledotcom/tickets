@@ -126,7 +126,6 @@ const usageTable = (kind: AttributeTargetKind, showOptions: boolean) => {
 export const adminAttributesPage = (
   attributes: AttributeWithOptions[],
   session: AdminSession,
-  error?: string,
 ): string =>
   /* jscpd:ignore-start -- declarative shared-factory page specs matching questions.tsx */
   reorderableListPage({
@@ -138,7 +137,6 @@ export const adminAttributesPage = (
       labelHeader: t("attributes.attribute_column"),
     }),
     emptyText: t("attributes.none"),
-    error,
     items: attributes,
     reorder: ORDERED_LISTS.attribute.column(),
     route: "attributes",
@@ -287,10 +285,9 @@ export const adminAttributeOptionEditPage = (
   attribute: AttributeWithOptions,
   option: AttributeOption,
   session: AdminSession,
-  error: string | undefined,
   usageGroups: AttributeUsageGroup[],
 ): string =>
-  renderOptionEditPage(attribute, option, session, error, {
+  renderOptionEditPage(attribute, option, session, {
     after: (
       <AttributeUsageSections showOptions={false} usageGroups={usageGroups} />
     ),

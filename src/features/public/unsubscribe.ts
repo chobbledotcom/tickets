@@ -12,7 +12,6 @@ import {
   resubscribeHash,
   unsubscribeHash,
 } from "#db/contact-preferences.ts";
-import { flashForPage } from "#features/http/flash-for-page.ts";
 import {
   errorRedirect,
   infoRedirect,
@@ -21,7 +20,9 @@ import {
 } from "#features/http/response.ts";
 import { t } from "#i18n";
 import { createFormRoute } from "#shared/app-forms.ts";
+import { signCsrfToken } from "#shared/csrf.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
+import { getFlash } from "#shared/flash/context.ts";
 import {
   contactHashOrNull,
   unsubscribeForm,
@@ -35,7 +36,8 @@ const pagePath = encodedAfter(`${UNSUBSCRIBE_PATH}?email=`);
 export const handleUnsubscribeGet = async (
   request: Request,
 ): Promise<Response> => {
-  const flash = await flashForPage(request);
+  await signCsrfToken();
+  const flash = getFlash();
   const hash = contactHashOrNull(new URL(request.url).searchParams);
   const unsubscribed = hash ? await isHashUnsubscribed(hash) : false;
   return publicPageResponse(() =>

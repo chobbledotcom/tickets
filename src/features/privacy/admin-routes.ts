@@ -25,7 +25,6 @@ import {
 } from "#db/provider-refund-cases.ts";
 import { settings } from "#db/settings.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { applyFlash } from "#features/http/csrf.ts";
 import {
   adminRedirect,
   errorRedirect,
@@ -85,7 +84,7 @@ const paymentWorkCursor = (request: Request) => {
 };
 
 const privacyGetRoute = authResponsePageRoute(PRIVACY_PATH)(
-  async (session, request, flash) => {
+  async (session, request) => {
     const refundCursor = new URL(request.url).searchParams.get("refund_after");
     const refundAfter =
       refundCursor === null
@@ -103,10 +102,7 @@ const privacyGetRoute = authResponsePageRoute(PRIVACY_PATH)(
       adminPrivacyPage(session, {
         ...queues,
         autoPurgeOrphans: settings.autoPurgeOrphans,
-        error: flash.error,
-        info: flash.info,
         orphanRetention: settings.orphanPurgeRetention,
-        success: flash.success,
       }),
     );
   },
@@ -125,9 +121,7 @@ const handleRefundCaseGet: RefundCaseRoute = (request, { id }) =>
     );
     return refundCase === null
       ? notFoundResponse()
-      : htmlResponse(
-          adminProviderRefundCasePage(session, refundCase, applyFlash(request)),
-        );
+      : htmlResponse(adminProviderRefundCasePage(session, refundCase));
   });
 
 type ExistingProviderRefundResult = Exclude<

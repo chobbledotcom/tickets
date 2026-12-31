@@ -133,11 +133,9 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
         "Copy your API key now",
         // The key sits in its code block, exactly, with no stray newline.
         "<code>BARE-KEY-123</code>",
-        // The page's own message is empty, so the only flash on the page is
-        // the layout backstop's — which sits first inside <main>. A non-empty
-        // page message would render inside the page body instead.
-        '<main id="main-content" tabindex="-1"><div class="success"',
       ]);
+      // The message part before the newline is empty, so no alert banner shows.
+      assert(!html.includes('class="success"'));
     });
   });
 

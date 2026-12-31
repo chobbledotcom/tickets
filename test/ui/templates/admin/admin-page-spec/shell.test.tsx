@@ -7,6 +7,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import {
   AdminPage,
@@ -19,6 +20,7 @@ import {
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withStorageDisabled, withStorageEnabled } from "#test-utils/mocks.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 import type { AdminSession } from "#types";
 
 const AGENT_SESSION: AdminSession = { adminLevel: "agent" };
@@ -147,6 +149,91 @@ describe("the page staff and agents share", () => {
       '<header class="agent-header"><h1>Deliveries</h1></header>',
       "<p>Run sheet</p>",
     ]);
+  });
+  it("shows an unconsumed request flash once below the nav", async () => {
+    const html = await withRequestContext(() => page(), {
+      flash: { success: "Saved once" },
+    });
+
+    expect((html.match(/Saved once/g) ?? []).length).toBe(1);
+    expect(html.indexOf("Saved once")).toBeGreaterThan(html.indexOf("</nav>"));
+    expect(html.indexOf("Saved once")).toBeLessThan(
+      html.indexOf("<p>Body</p>"),
+    );
+  });
+
+  it("does not duplicate a request flash claimed by a targeted CsrfForm", async () => {
+    const html = await withRequestContext(
+      () =>
+        page({
+          children: (
+            <CsrfForm action="/admin/save" id="target">
+              <p>Fields</p>
+            </CsrfForm>
+          ),
+        }),
+      { flash: { error: "Fix field" }, formId: "target" },
+    );
+
+    expect((html.match(/Fix field/g) ?? []).length).toBe(1);
+    expect(html.indexOf("Fix field")).toBeGreaterThan(
+      html.indexOf('id="target"'),
+    );
+  });
+
+  it("prefers explicit spec flash without duplicating request flash", async () => {
+    const html = await withRequestContext(
+      () =>
+        renderAdminPageSpec({
+          body: <p>Body</p>,
+          flash: { error: "Explicit error" },
+          route: "settings",
+          session: OWNER_SESSION,
+          title: "Settings",
+        }),
+      { flash: { success: "Request success" } },
+    );
+
+    expectIncludesAll(html, ["Explicit error"]);
+    assert(!html.includes("Request success"));
+    expect((html.match(/Explicit error/g) ?? []).length).toBe(1);
+  });
+
+  it("gives staff and agents an unconsumed request flash once after the heading", async () => {
+    const html = await withRequestContext(() => staffPage(AGENT_SESSION), {
+      flash: { info: "Staff notice" },
+    });
+
+    expect((html.match(/Staff notice/g) ?? []).length).toBe(1);
+    expect(html.indexOf("Staff notice")).toBeGreaterThan(
+      html.indexOf('<header class="agent-header">'),
+    );
+    expect(html.indexOf("Staff notice")).toBeLessThan(
+      html.indexOf("<p>Run sheet</p>"),
+    );
+  });
+
+  it("does not duplicate a staff request flash claimed by a targeted CsrfForm", async () => {
+    const html = await withRequestContext(
+      () =>
+        renderAdminPageSpec({
+          body: (
+            <CsrfForm action="/admin/deliveries" id="run-sheet">
+              <p>Run sheet</p>
+            </CsrfForm>
+          ),
+          route: "deliveries",
+          session: AGENT_SESSION,
+          staff: {},
+          title: "Deliveries",
+        }),
+      { flash: { success: "Marked done" }, formId: "run-sheet" },
+    );
+
+    expect((html.match(/Marked done/g) ?? []).length).toBe(1);
+    expect(html.indexOf("Marked done")).toBeGreaterThan(
+      html.indexOf('id="run-sheet"'),
+    );
   });
 });
 
@@ -277,12 +364,10 @@ describe("the page that shows loaded data", () => {
     assert(!html.includes('role="alert"'));
   });
 
-  it("shows the notices its route passes back", () => {
-    const html = dataPage(
-      OWNER_SESSION,
-      { note: "Snapshot" },
-      "Restore failed",
-      "Backup saved",
+  it("renders request flash messages when present", async () => {
+    const html = await withRequestContext(
+      () => dataPage(OWNER_SESSION, { note: "Snapshot" }),
+      { flash: { error: "Restore failed", success: "Backup saved" } },
     );
 
     expectIncludesAll(html, [

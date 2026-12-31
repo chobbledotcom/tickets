@@ -20,7 +20,6 @@ import { type BuiltSite, DEFAULT_UPDATE_TIER } from "./types.ts";
 export const adminBuiltSitesPage = (
   sites: BuiltSite[],
   session: AdminSession,
-  successMessage?: string,
   renewalTiers: ListingWithCount[] = [],
   sort: BuiltSitesSort = "name",
 ): string => {
@@ -39,7 +38,6 @@ export const adminBuiltSitesPage = (
         sort={sort}
       />
     ),
-    flash: { success: successMessage },
     guide: true,
     route: "builtSites",
     session,

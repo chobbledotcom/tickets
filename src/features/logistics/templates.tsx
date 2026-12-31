@@ -19,10 +19,8 @@ import {
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
-import { getFlash, getFlashFormId } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
-import { flashNotice } from "#shared/forms/flash.tsx";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import {
   LOGISTICS_RUN_SHEET_PATH,
@@ -117,12 +115,9 @@ export const LogisticsAgentsPanel = ({
 }: {
   agents: LogisticsAgent[];
   createError?: LogisticsAgentCreateError | undefined;
-}): JSX.Element => {
-  const pageFlash =
-    getFlashFormId() === undefined ? flashNotice(getFlash()) : null;
-  return agentsArticle(
+}): JSX.Element =>
+  agentsArticle(
     <>
-      {pageFlash}
       {createError === undefined ? null : (
         <p class="error">{createError.error}</p>
       )}
@@ -146,7 +141,6 @@ export const LogisticsAgentsPanel = ({
       )}
     </>,
   );
-};
 
 export const logisticsAgentDeletePage = recordDeletePage<LogisticsAgent>(
   "logisticsDelete",

@@ -38,7 +38,6 @@ import {
   createAuthedFormRoute,
   type FormValidator,
 } from "#shared/app-forms.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type {
   IdRow,
@@ -189,13 +188,11 @@ export const orderedTextChildRoutes = <
   renderDelete: (
     context: { parent: Parent; row: Child },
     session: AdminSession,
-    error: string | undefined,
   ) => string;
   renderEdit: (
     parent: Parent,
     child: Child,
     session: AdminSession,
-    error: string | undefined,
   ) => string | Promise<string>;
   writes: Pick<
     OrderedTextChildWrites<ParentFacts, Child>,
@@ -261,16 +258,12 @@ export const orderedTextChildRoutes = <
 
   const handleDeleteGet = entity(pageGuardAt(deletePattern))(
     ({ child, parent }, session) =>
-      htmlResponse(
-        config.renderDelete({ parent, row: child }, session, getFlash().error),
-      ),
+      htmlResponse(config.renderDelete({ parent, row: child }, session)),
   );
 
   const handleEditGet = entity(pageGuardAt(editPattern))(
     async ({ child, parent }, session) =>
-      htmlResponse(
-        await config.renderEdit(parent, child, session, getFlash().error),
-      ),
+      htmlResponse(await config.renderEdit(parent, child, session)),
   );
 
   const handleDeletePost = createVerifiedFormRoute<Params, Context>({

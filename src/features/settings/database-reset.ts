@@ -52,9 +52,7 @@ const demoResetRoute =
     withDemoResetAccess(() => handle(request));
 
 /** Handle GET /demo/reset - show reset confirmation page */
-const handleDemoResetGet = demoResetRoute((request) =>
-  publicFormPage(request, demoResetPage),
-);
+const handleDemoResetGet = demoResetRoute(() => publicFormPage(demoResetPage));
 
 export const deleteStorageAndResetDatabase = async (): Promise<void> => {
   if (isStorageEnabled()) {

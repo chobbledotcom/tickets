@@ -14,7 +14,6 @@ import {
 import { logActivity, logClaimedActivity } from "#db/activity-log.ts";
 import { knownPart, readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { applyFlash } from "#features/http/csrf.ts";
 import type { IdParam } from "#features/http/entity.ts";
 import {
   errorRedirect,
@@ -153,26 +152,19 @@ type PostedTransferHandler = ResponseHandler<
   [posted: PostedTransfer, form: FormParams, charge: TaxedCharge | null]
 >;
 
-/** Load the record an entry GET page is about, then render the page with the
- * request's flash error and return URL. A missing record renders nothing
- * (null), which the owner page wrappers turn into a 404. Shared by the add
- * and edit pages so the load-flash-render shape stays one mechanism. */
+/** Load the record an entry GET page is about, then render the page with its
+ * return URL. A missing record renders nothing (null), which the owner page
+ * wrappers turn into a 404. */
 const loadedEntryPage = async <Loaded>(
   request: Request,
   load: Promise<Loaded | null>,
   fallbackReturnUrl: (loaded: Loaded) => string,
-  render: (
-    loaded: Loaded,
-    error: string | undefined,
-    returnUrl: string,
-  ) => string | Promise<string>,
+  render: (loaded: Loaded, returnUrl: string) => string | Promise<string>,
 ): Promise<string | null> => {
   const loaded = await load;
   if (!loaded) return null;
-  const flash = applyFlash(request);
   return render(
     loaded,
-    flash.error,
     returnUrlFromRequest(request, fallbackReturnUrl(loaded)),
   );
 };
@@ -207,10 +199,9 @@ export const handleLedgerEntryAddGet: TypedRouteHandler<"GET /admin/ledger/:type
         request,
         loadAddableAccount(type, ref),
         (loaded) => accountStatementPath(loaded.account),
-        (loaded, error, returnUrl) =>
+        (loaded, returnUrl) =>
           adminLedgerEntryNewPage({
             ...loaded,
-            error,
             returnUrl,
             session,
             values: blankEntryValues(loaded.options),
@@ -293,7 +284,7 @@ export const handleLedgerEntryEditGet: TypedRouteHandler<
       request,
       getEditableTransferById(id),
       () => "/admin/ledger",
-      async (transfer, error, returnUrl) => {
+      async (transfer, returnUrl) => {
         const { charge, names } = await readPage({
           charge: taxedChargePart(transfer),
           names: ledgerNamesPart({ transfers: [transfer] }),
@@ -301,7 +292,6 @@ export const handleLedgerEntryEditGet: TypedRouteHandler<
         const amount = shownAmount(transfer, charge);
         return adminLedgerEntryEditPage({
           amount,
-          error,
           names,
           returnUrl,
           session,

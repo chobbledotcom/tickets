@@ -30,7 +30,6 @@ type SmsPageOptions = {
   configured: boolean;
   draft?: string;
   queueCount: number;
-  flash: { success?: string | undefined; error?: string | undefined };
   target?: { attendee: Attendee; listing: ListingWithCount };
   history: SmsHistoryItem[];
 };
@@ -120,7 +119,6 @@ export const smsPage = (session: AdminSession, opts: SmsPageOptions): string =>
         )}
       </>
     ),
-    flash: { error: opts.flash.error, success: opts.flash.success },
     guide: true,
     route: "sms",
     session,

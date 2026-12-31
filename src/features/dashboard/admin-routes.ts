@@ -46,7 +46,6 @@ import {
 import { type AuthSession, withSession } from "#features/auth/index.ts";
 import { groupMembersPart } from "#features/groups/filter.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
-import { flashForPage } from "#features/http/flash-for-page.ts";
 import {
   htmlResponse,
   redirect,
@@ -58,6 +57,7 @@ import { upcomingServicingPart } from "#features/servicing/db.ts";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import { adminLandingPath } from "#shared/admin-pages.ts";
+import { signCsrfToken } from "#shared/csrf.ts";
 import { getFlash } from "#shared/flash/context.ts";
 import { groupScopeOptions } from "#shared/ledger/scope.ts";
 import {
@@ -79,9 +79,9 @@ export const loginResponse = async (
 ): Promise<Response> => {
   // success (for example, "Logged out") is rendered by the Layout backstop
   // from context.
-  const flash = await flashForPage(request);
+  await signCsrfToken();
   return htmlResponse(
-    adminLoginPage(flash.error, returnPathFromQuery(request)),
+    adminLoginPage(getFlash().error, returnPathFromQuery(request)),
     status,
   );
 };
@@ -124,7 +124,6 @@ const fullDashboard = async (
   session: AdminSession,
   request: Request,
 ): Promise<Response> => {
-  const { error: imageError, success: successMessage } = getFlash();
   const privateKey = await requireRequestPrivateKey();
   const features = settingsRead.features;
   const { attributes, holidays, listings, newest, pending, upcoming } =
@@ -148,9 +147,7 @@ const fullDashboard = async (
     adminDashboardPage(
       sortedListings,
       session,
-      imageError,
       await decryptAttendees(newest, privateKey),
-      successMessage,
       getActiveListingStats(sortedListings),
       settings.listingColumnLayout,
       listingTypeFromRequest(request),

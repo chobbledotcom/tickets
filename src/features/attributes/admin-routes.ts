@@ -9,7 +9,6 @@ import {
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { entityPageById, orNotFound } from "#features/http/entity.ts";
 import { htmlResponse } from "#features/http/response.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
@@ -60,8 +59,7 @@ const pages = recordPages(attributeRecord, {
         400,
       ),
     ),
-  renderList: (rows, session) =>
-    adminAttributesPage(rows, session, getFlash().error),
+  renderList: (rows, session) => adminAttributesPage(rows, session),
   renderNew: defineRecordPages(attributeRecord, {
     renderFields: formFields(getAttributeForm),
   }).newPage,
@@ -97,7 +95,7 @@ const renderAttributePage = async (
   return adminAttributePage(
     attribute,
     session,
-    submitted.error ?? getFlash().error,
+    submitted.error,
     { counts, usageGroups: groupsFor(attribute.options) },
     submitted.values,
   );
@@ -134,13 +132,12 @@ const optionCrud = orderedTextChildRoutes({
   order: attributeOptionsOrder,
   parent: attributeRecord,
   renderDelete: adminAttributeOptionDeletePage,
-  renderEdit: async (attribute, option, session, error) => {
+  renderEdit: async (attribute, option, session) => {
     const { groupsFor } = await loadAttributeUse(attribute);
     return adminAttributeOptionEditPage(
       attribute,
       option,
       session,
-      error,
       groupsFor([option]),
     );
   },

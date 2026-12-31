@@ -7,14 +7,12 @@ import {
   signCsrfToken,
   verifySignedCsrfToken,
 } from "#shared/csrf.ts";
-import { type Flash, getFlash, setFlashFormId } from "#shared/flash/context.ts";
 import { FormParams } from "#shared/form-data.ts";
 import {
   clearSavedFormData,
   setSavedFormData,
 } from "#shared/forms/saved-data.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import { getSearchParam } from "./url.ts";
 
 export { FormParams } from "#shared/form-data.ts";
 
@@ -78,15 +76,4 @@ export const withCsrfForm = async (
 
   await signCsrfToken();
   return onInvalid(csrfInvalidFormMessage(), 403);
-};
-
-/**
- * Record the form a redirect targeted (`?form=`) so a matching CsrfForm renders
- * the flash inline, and return the flash for callers that need it. The flash
- * itself is already in the request context (set by middleware). The Layout
- * backstop or the targeted form renders it. Handlers no longer thread it.
- */
-export const applyFlash = (request: Request): Flash => {
-  setFlashFormId(getSearchParam(request, "form"));
-  return getFlash();
 };

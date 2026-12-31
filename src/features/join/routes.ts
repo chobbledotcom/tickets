@@ -89,8 +89,8 @@ const joinRoute =
 /**
  * Handle GET /join/:code
  */
-const handleJoinGet = joinRoute((request, code, _user, username) =>
-  publicFormPage(request, (flash) =>
+const handleJoinGet = joinRoute((_request, code, _user, username) =>
+  publicFormPage((flash) =>
     joinPage(code, username, getJoinForm().render(), flash.error),
   ),
 );

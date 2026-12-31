@@ -91,9 +91,7 @@ const handleGroupExport: TypedRouteHandler<
   );
 
 const handleImportGet: TypedRouteHandler<"GET /admin/catalog/import"> =
-  contentPage((session, _request, flash) =>
-    adminCatalogImportPage(session, flash.error, flash.success),
-  );
+  contentPage((session) => adminCatalogImportPage(session));
 
 const handleImportPost: TypedRouteHandler<"POST /admin/catalog/import"> =
   contentMultipartRoute(async (session, formData) => {

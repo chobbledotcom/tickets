@@ -8,14 +8,9 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { countPublicListings } from "#db/listings/catalog.ts";
 import { settings } from "#db/settings.ts";
-import { authFlashPage } from "#features/auth/flash-page.ts";
 import type { AuthSession } from "#features/auth/index.ts";
 import { errorRedirect, redirect } from "#features/http/response.ts";
-import {
-  authPageAt,
-  formPolicyAt,
-  pageGuardAt,
-} from "#features/http/route-gates.ts";
+import { authPageAt, formPolicyAt } from "#features/http/route-gates.ts";
 import { settingsHandler, settingsToggle } from "#features/settings/helpers.ts";
 import { t } from "#i18n";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
@@ -49,59 +44,37 @@ import {
   adminSiteOrderPage,
 } from "./templates.tsx";
 
-type PageRenderer = (
-  session: AuthSession,
-  error?: string,
-  success?: string,
-) => string;
+type PageRenderer = (session: AuthSession) => string;
 
 /** Site-editing GET route that renders a site editor page */
 const siteGetRoute = (route: string, render: PageRenderer): RequestRoute =>
-  authFlashPage(pageGuardAt(route), render);
+  authPageAt(route)(render);
 
 /** Render homepage editor with current state */
-const renderHomePage: PageRenderer = (session, error, success) =>
-  adminSiteHomePage(
-    session,
-    settings.websiteTitle,
-    settings.homepageText,
-    error,
-    success,
-  );
+const renderHomePage: PageRenderer = (session) =>
+  adminSiteHomePage(session, settings.websiteTitle, settings.homepageText);
 
 /** Render contact editor with current state */
-const renderContactPage: PageRenderer = (session, error, success) =>
-  adminSiteContactPage(
-    session,
-    settings.contactPageText,
-    {
-      botpoisonEnabled: isBotpoisonEnabled(),
-      enabled: settings.contactFormEnabled,
-      hasBusinessEmail: settings.businessEmail !== "",
-    },
-    error,
-    success,
-  );
+const renderContactPage: PageRenderer = (session) =>
+  adminSiteContactPage(session, settings.contactPageText, {
+    botpoisonEnabled: isBotpoisonEnabled(),
+    enabled: settings.contactFormEnabled,
+    hasBusinessEmail: settings.businessEmail !== "",
+  });
 
 /** Render listings page editor with current state */
-const renderListingsPage: PageRenderer = (session, error, success) =>
-  adminSiteListingsPage(
-    session,
-    settings.listingsIntroText,
-    {
-      categoriesEnabled: settings.features.categories,
-      listingMode: settings.listingMode,
-      publicListingsMode: settings.publicListingsMode,
-      publicUrlEnabled:
-        settings.features.site &&
-        publicListingsPageServes(
-          settings.features.categories,
-          settings.publicListingsMode,
-        ),
-    },
-    error,
-    success,
-  );
+const renderListingsPage: PageRenderer = (session) =>
+  adminSiteListingsPage(session, settings.listingsIntroText, {
+    categoriesEnabled: settings.features.categories,
+    listingMode: settings.listingMode,
+    publicListingsMode: settings.publicListingsMode,
+    publicUrlEnabled:
+      settings.features.site &&
+      publicListingsPageServes(
+        settings.features.categories,
+        settings.publicListingsMode,
+      ),
+  });
 
 /** Handle POST /admin/site - save homepage */
 const handleSiteHomePost = createAuthedFormRoute({
@@ -279,18 +252,13 @@ const sitePageRoutes = Object.fromEntries([
 /** Handle GET /admin/site/order - order page editor.
  * Loads the live listing count so the editor can warn when there is nothing to
  * show, then renders the toggle + intro-text forms. */
-const handleSiteOrderGet = authPageAt("siteOrder")(
-  async (session, _request, flash) => {
-    const listingCount = await countPublicListings();
-    return adminSiteOrderPage(
-      session,
-      settings.orderIntroText,
-      { enabled: settings.orderEnabled, listingCount },
-      flash.error,
-      flash.success,
-    );
-  },
-);
+const handleSiteOrderGet = authPageAt("siteOrder")(async (session) => {
+  const listingCount = await countPublicListings();
+  return adminSiteOrderPage(session, settings.orderIntroText, {
+    enabled: settings.orderEnabled,
+    listingCount,
+  });
+});
 
 /** Site editor routes */
 export const adminHandlers = defineAdminRoutes({

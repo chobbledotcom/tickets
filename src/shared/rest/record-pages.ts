@@ -38,7 +38,6 @@ import {
   adminDestination,
   afterSavePath,
 } from "#shared/admin-surface/index.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
@@ -117,10 +116,7 @@ export type RecordPagesConfig<
   RecordListConfig<Shape> &
   PagePathConfig & {
     renderDelete?: RenderDelete<Shape>;
-    renderNew?: (
-      session: AdminSession,
-      error?: string,
-    ) => string | Promise<string>;
+    renderNew?: (session: AdminSession) => string | Promise<string>;
     /** Render a rejected create on a page that keeps the submitted values. */
     renderCreateError?: (
       session: AdminSession,
@@ -384,7 +380,7 @@ export const recordPages = <
   const newGet =
     auth.new === null || renderNew === undefined
       ? null
-      : authPage(auth.new)((session) => renderNew(session, getFlash().error));
+      : authPage(auth.new)((session) => renderNew(session));
 
   /** Parse one submitted form, then run the handler or answer its error. */
   const runParsedForm = async (

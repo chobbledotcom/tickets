@@ -123,10 +123,12 @@ export const runWithRequestContext = <T>(
   fn: PromiseTask<T>,
 ): Promise<T> => {
   const url = new URL(request.url);
+  const formId = url.searchParams.get("form");
   return requestScope.run(
     {
       cache: new Map(),
       clientIp: facts.clientIp,
+      ...(formId ? { flash: { formId } } : {}),
       iframe: url.searchParams.get("iframe") === "true",
       locale: facts.locale,
       requestId: generateRequestId(),

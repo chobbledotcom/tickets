@@ -44,7 +44,6 @@ import {
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface/index.ts";
-import type { Flash } from "#shared/flash/context.ts";
 import { maxLengthMessage } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
@@ -258,13 +257,9 @@ const stockItemListContent = async (
 const renderStockItemsList = async (
   request: Request,
   session: Parameters<typeof stockItemListPage>[2],
-  flash: Flash,
 ) => {
   const { rows, status, view } = await stockItemListContent(request);
-  return htmlResponse(
-    stockItemListPage(rows, view, session, flash.success, flash.error),
-    status,
-  );
+  return htmlResponse(stockItemListPage(rows, view, session), status);
 };
 
 const pages = recordPages(stockItemRecord, {
@@ -309,8 +304,8 @@ const stockItemRoutes = defineAdminRoutes({
     stockItemListingDetach: { post: itemListingForms.detach },
     stockItems: {
       get: ({ responsePage }) =>
-        responsePage((session, request, flash) =>
-          renderStockItemsList(request, session, flash),
+        responsePage((session, request) =>
+          renderStockItemsList(request, session),
         ),
     },
   }),

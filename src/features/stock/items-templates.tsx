@@ -323,8 +323,6 @@ export const stockItemListPage = (
   rows: StockItemListRow[],
   view: StockItemListView,
   session: AdminSession,
-  success?: string,
-  error?: string,
 ): string => {
   const words = stockListWords(view.bar, rows.length > 0);
   return renderAdminPageSpec({
@@ -335,7 +333,6 @@ export const stockItemListPage = (
         {t("stock.labels.print_action")}
       </ActionButton>
     ),
-    flash: { error, success },
     guide: true,
     list: {
       columns: itemColumns,

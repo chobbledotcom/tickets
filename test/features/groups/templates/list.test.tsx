@@ -11,6 +11,7 @@ import {
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testGroup } from "#test-utils/factories.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 import type { AdminSession } from "#types";
 
 const EDITOR_SESSION: AdminSession = { adminLevel: "editor" };
@@ -58,16 +59,22 @@ describe("admin groups pages", () => {
     assertStringIncludes(html, '<a class="active" href="/admin/groups">');
   });
 
-  it("renders the empty state without an empty table", () => {
-    const html = groupPages.listPage([], OWNER_SESSION, "Group deleted.");
+  it("renders the empty state without an empty table", async () => {
+    const html = await withRequestContext(
+      () => groupPages.listPage([], OWNER_SESSION),
+      { flash: { success: "Group deleted." } },
+    );
 
     expectIncludesAll(html, ["Group deleted.", "No groups configured."]);
     assert(!html.includes("<table"));
     assertStringIncludes(html, 'href="/admin/guide#packages"');
   });
 
-  it("renders the create form with empty group fields and no editable slug", () => {
-    const html = adminGroupNewPage(OWNER_SESSION, "Fix the group.");
+  it("renders the create form with empty group fields and no editable slug", async () => {
+    const html = await withRequestContext(
+      () => adminGroupNewPage(OWNER_SESSION),
+      { flash: { error: "Fix the group." } },
+    );
 
     expectIncludesAll(html, [
       "Fix the group.",

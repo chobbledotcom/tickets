@@ -100,14 +100,7 @@ const getBackupPageState = async (): Promise<BackupPageState> => {
 
 const handleBackupGet: TypedRouteHandler<"GET /admin/backup"> = authPageAt(
   "/admin/backup",
-)(async (session, _request, flash) =>
-  adminBackupPage(
-    session,
-    await getBackupPageState(),
-    flash.error,
-    flash.success,
-  ),
-);
+)(async (session) => adminBackupPage(session, await getBackupPageState()));
 
 const backupPage = adminPattern("backup");
 

@@ -3,14 +3,14 @@ import {
   type AuthSession,
   withAuth,
 } from "#features/auth/index.ts";
-import { applyFlash, withCsrfForm } from "#features/http/csrf.ts";
+import { withCsrfForm } from "#features/http/csrf.ts";
 import {
   notFoundResponse,
   publicPageResponse,
 } from "#features/http/response.ts";
 import { formPolicyAt } from "#features/http/route-gates.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import type { Flash } from "#shared/flash/context.ts";
+import { type Flash, getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ValidationResult } from "#shared/forms/validation.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
@@ -186,11 +186,10 @@ type PublicFormRouteConfig<TValues, TParams> = {
  * GET-side partner of {@link createFormRoute} (the join and demo-reset pages
  * use both). */
 export const publicFormPage = async (
-  request: Request,
   render: (flash: Flash) => string,
 ): Promise<Response> => {
   await signCsrfToken();
-  return publicPageResponse(() => render(applyFlash(request)));
+  return publicPageResponse(() => render(getFlash()));
 };
 
 /** CSRF-only (no auth): validate a typed form, then dispatch. */

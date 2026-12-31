@@ -62,14 +62,12 @@ import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface/index.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { nowMs } from "#shared/now.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
-import { flashProps } from "#templates/admin/admin-page-spec.tsx";
 import {
   getInviteUserForm,
   type InviteUserFormValues,
@@ -207,12 +205,6 @@ const usersErrorResponse = async (
     }),
     status,
   );
-
-/** Flash notices carried onto the users page. */
-const userPageOpts = (): { error?: string; success?: string } => {
-  const flash = getFlash();
-  return flashProps(flash.error, flash.success);
-};
 
 const assignableAgentsPart = () =>
   whenPart(settingsRead.features.logistics, logisticsAgentsPart, []);
@@ -379,17 +371,15 @@ const pages = recordPages(userRecord, {
       : null,
   deleteSuccessMessage: t("success.user_deleted"),
   renderDelete: adminUserDeletePage,
-  renderListRequest: (users, session, _success, request) =>
+  renderListRequest: (users, session, request) =>
     adminUsersPage(users, session, {
-      ...userPageOpts(),
       inviteLink: getSearchParam(request, "invite"),
     }),
-  renderNew: async (session, error) => {
+  renderNew: async (session) => {
     const agents = await loadAssignableAgents();
     return adminUserNewPage(
       session,
       settingsRead.features.logistics ? agents : null,
-      error,
     );
   },
 });

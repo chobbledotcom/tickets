@@ -33,7 +33,6 @@ import type {
   AdminPatternFor,
 } from "#shared/admin-surface/ids.ts";
 import { adminDestinationAt } from "#shared/admin-surface/index.ts";
-import type { Flash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import { gateRoutesByFeature } from "#shared/rest/resource-feature.ts";
@@ -164,10 +163,9 @@ export const pageGuardRun = (
  * declares. */
 export const authPageAt = (route: string) => authPage(pageGuardAt(route));
 
-/** What a response page's builder returns from: the session, the request, and
- * the flashed message values. */
+/** What a response page's builder returns from: the session and the request. */
 type ResponsePageBuilder = ResponseHandler<
-  [session: AuthSession, request: Request, flash: Flash]
+  [session: AuthSession, request: Request]
 >;
 
 /** One guarded GET route, keyed by the pattern it serves, ready to spread into

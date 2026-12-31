@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { setFlashContext, setFlashFormId } from "#shared/flash/context.ts";
+import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import {
   entityPageView,
   renderSection,
@@ -278,19 +278,39 @@ describe("entityPageView", () => {
     expect((html.match(/class="page-block"/g) ?? []).length).toBe(1);
   });
 
-  it("a form-scoped flash waits outside the page, not inside its regions", async () => {
-    const scoped = await withRequestContext(() => {
-      // A redirect targeted a form, so the flash belongs to that form — the
-      // page must leave it for the layout's backstop above the page regions.
-      setFlashContext({ success: "Saved." });
-      setFlashFormId("entity-edit");
-      return entityPageView(view);
+  it("renders an unconsumed request flash inside the admin page below the nav", async () => {
+    const scoped = await withRequestContext(() => entityPageView(view), {
+      flash: { success: "Saved." },
+      formId: "entity-edit",
     });
     assertStringIncludes(scoped, "Saved.");
-    // The backstop renders before the admin nav; a page-level render would
-    // sit inside the page regions, below it.
-    expect(scoped.indexOf('role="alert">Saved.')).toBeLessThan(
+    expect(scoped.indexOf('role="alert">Saved.')).toBeGreaterThan(
       scoped.indexOf('class="admin-nav-group"'),
+    );
+    expect((scoped.match(/Saved\./g) ?? []).length).toBe(1);
+  });
+
+  it("places a targeted request flash inside the matching entity CsrfForm", async () => {
+    const scoped = await withRequestContext(
+      () =>
+        entityPageView({
+          ...view,
+          sections: [
+            {
+              html: CsrfForm({
+                action: "/admin/attendees/5/edit",
+                children: Raw({ html: "<p>Edit fields</p>" }),
+                id: "entity-edit",
+              }),
+              kind: "custom",
+            },
+          ],
+        }),
+      { flash: { success: "Saved." }, formId: "entity-edit" },
+    );
+    expect((scoped.match(/Saved\./g) ?? []).length).toBe(1);
+    expect(scoped.indexOf('role="alert">Saved.')).toBeGreaterThan(
+      scoped.indexOf('id="entity-edit"'),
     );
   });
 });

@@ -225,8 +225,6 @@ export const adminListingDefaultsPage = (
   defaults: ListingDefaults,
   hasLogistics: boolean,
   bookNowText: string,
-  error?: string,
-  success?: string,
 ): string => {
   const fields = openListingDefaultFields(hasLogistics);
   const renderField = (field: ListingDefaultField) => (
@@ -250,7 +248,6 @@ export const adminListingDefaultsPage = (
         </AdminFieldset>
       </AdminSaveForm>
     ),
-    flash: { error, success },
     guide: "listings",
     route: "listingDefaults",
     session,

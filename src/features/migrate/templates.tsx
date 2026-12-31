@@ -10,8 +10,6 @@
 import { t } from "#i18n";
 import { PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
-import type { FlashFields } from "#shared/flash/fields.ts";
-import { Flash } from "#shared/forms/flash.tsx";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { SubmitRow } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
@@ -23,7 +21,7 @@ export type RebuildPaymentsPageData = {
   page: readonly LegacyPaymentReferencePreview[];
   /** Payment rows that still wait for the rebuild. */
   remaining: number;
-} & FlashFields;
+};
 
 /** The form field one row's provider choice arrives in. */
 const providerField = encodedAfter("provider");
@@ -105,7 +103,6 @@ export const adminMigrateRebuildPaymentsPage = dataPageRenderer(
         <p>{t("migrate.rebuild.records_waiting", { count: data.remaining })}</p>
         {data.remaining === 0 && <p>{t("migrate.rebuild.nothing_to_do")}</p>}
       </ProseHtml>
-      <Flash {...data} />
       {data.remaining > 0 && <RebuildForm page={data.page} />}
     </>
   ),

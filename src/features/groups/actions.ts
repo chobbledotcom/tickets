@@ -53,7 +53,6 @@ import {
   shiftUtcIsoByDays,
 } from "#shared/bulk-replace.ts";
 import { xCount } from "#shared/count-text.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import { matchKey } from "#shared/keys.ts";
 import { buildDuplicateListingInput } from "#shared/listings/actions.ts";
 import { sitePlanMemberError } from "#shared/packages/membership.ts";
@@ -100,8 +99,7 @@ const groupListingsPage =
     pageGuardRun(destination, request, (session) =>
       withGroup(id)(async (group) => {
         const listings = sortListings(await getListingsByGroupId(group.id), []);
-        const flash = getFlash();
-        return htmlResponse(render(group, listings, session, flash.error));
+        return htmlResponse(render(group, listings, session));
       }),
     );
 

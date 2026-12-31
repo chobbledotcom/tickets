@@ -6,7 +6,6 @@ import { imageTargetsPart } from "#db/images.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import type { AuthSession } from "#features/auth/index.ts";
-import { applyFlash } from "#features/http/csrf.ts";
 import {
   createIdEntityHandler,
   type IdRouteHandler,
@@ -110,7 +109,6 @@ const handleImageEditGet = imageHandlers.get(
     // The modal shows the form alone. Its save answers the library page, so
     // the modal takes no flash of its own.
     const modal = getSearchParam(request, MODAL_VIEW) !== "";
-    if (!modal) applyFlash(request);
     const links = await readItemLinkChoices(
       session.adminLevel,
       imageTargetsPart(image.id),
@@ -164,10 +162,9 @@ const imageRefusalRedirect = (
   message: string,
 ): Response => adminRedirect(destination, { id }, message, false);
 
-const handleImageDeleteGet = imageHandlers.get((image, session, request) => {
-  applyFlash(request);
-  return htmlResponse(adminImageDeletePage(image, session));
-});
+const handleImageDeleteGet = imageHandlers.get((image, session) =>
+  htmlResponse(adminImageDeletePage(image, session)),
+);
 
 const confirmDelete = (form: FormParams, image: Image): string | null =>
   form.getString("confirmIdentifier") === image.name

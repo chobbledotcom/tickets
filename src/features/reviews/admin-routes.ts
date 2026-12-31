@@ -6,7 +6,6 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { entityPageById } from "#features/http/entity.ts";
 import { htmlResponse } from "#features/http/response.ts";
 import { adminPattern } from "#shared/admin-surface/index.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { readItemLinkChoices } from "#shared/item-links/options.ts";
 import {
@@ -42,15 +41,15 @@ const pages = recordPages(reviewRecord, {
   form: getReviewForm(),
   parseExtraForm: (form) => parseItemLinkTargets(form, "reviewItems"),
   renderDelete: reviewDeletePage,
-  renderList: (rows, session, success) =>
+  renderList: (rows, session) =>
     getReviewPages(
       reviewListIntro({
         enabled: settingsRead.reviewsEnabled,
         introText: settingsRead.reviewsIntroText,
       }),
-    ).listPage(rows, session, success),
-  renderNew: async (session, error) =>
-    adminReviewNewPage(session, await linkContent(session), error),
+    ).listPage(rows, session),
+  renderNew: async (session) =>
+    adminReviewNewPage(session, await linkContent(session)),
   toInput: (values, _form, targets) => ({
     ...reviewInput(values),
     items: targets.filter((target) => isReviewItemLinkType(target.kind)),
@@ -66,7 +65,6 @@ const handleReviewEditGet = entityPageById(
         review,
         await linkContent(session, review.id),
         session,
-        getFlash().error,
       ),
     ),
 );

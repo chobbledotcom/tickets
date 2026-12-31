@@ -12,11 +12,7 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { Flash } from "#shared/forms/flash.tsx";
-import {
-  flashProps,
-  renderAdminPageSpec,
-} from "#templates/admin/admin-page-spec.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { DatePicker, type DatePickerDate } from "#templates/date-picker.tsx";
 import type { AdminSession } from "#types";
 import type { RunSheetDay } from "./run-sheet.tsx";
@@ -59,10 +55,8 @@ export interface DeliveriesPageOpts {
   /** Where the run-sheet template lives, or null when this viewer cannot edit
    * it. Owners see it. Agents are pinned to their round. */
   editTemplateHref?: string | null;
-  error?: string | undefined;
   /** True when the user has no logistics agents assigned to them. */
   noAgents: boolean;
-  success?: string | undefined;
 }
 
 /**
@@ -79,7 +73,6 @@ export const agentDeliveriesPage = (
   renderAdminPageSpec({
     body: (
       <>
-        <Flash {...flashProps(opts.error, opts.success)} />
         {dateNav && <DeliveriesDatePicker nav={dateNav} />}
         {opts.editTemplateHref && (
           <p class="muted">

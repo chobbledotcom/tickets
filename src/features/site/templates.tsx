@@ -33,13 +33,7 @@ export const siteDataPage = <A, B>(
     ),
     true,
   );
-  return (
-    session: AdminSession,
-    a: A,
-    b: B,
-    error?: string,
-    success?: string,
-  ): string => page(session, [a, b], error, success);
+  return (session: AdminSession, a: A, b: B): string => page(session, [a, b]);
 };
 
 /**

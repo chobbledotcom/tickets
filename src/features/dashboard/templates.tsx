@@ -34,10 +34,7 @@ import {
 import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import type { ListingColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
-import {
-  type PageBody,
-  renderAdminPageSpec,
-} from "#templates/admin/admin-page-spec.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
 import {
   attributeFilterHref,
@@ -279,30 +276,13 @@ export const pendingNotificationsSection = (count: number): string =>
         </p>,
       );
 
-/** Open the admin dashboard at `/admin/` under the Listings title. */
-const renderDashboard = (
-  body: PageBody,
-  flash: { error?: string | undefined; success?: string | undefined },
-  session: AdminSession,
-): string =>
-  renderAdminPageSpec({
-    body,
-    flash,
-    guide: "dashboard",
-    route: "home",
-    session,
-    title: t("terms.listings"),
-  });
-
 /**
  * Admin dashboard page
  */
 export const adminDashboardPage = (
   listings: ListingWithCount[],
   session: AdminSession,
-  imageError?: string,
   newestAttendees: DisplayAttendee[] = [],
-  successMessage?: string,
   stats?: ActiveListingStats | null,
   listingColumnLayout?: TableLayout<ListingColumnKey>,
   activeType: ListingFilter = "all",
@@ -349,8 +329,8 @@ export const adminDashboardPage = (
     </>
   );
 
-  return renderDashboard(
-    () => (
+  return renderAdminPageSpec({
+    body: () => (
       <>
         {showWelcome && currentAdminSurface().mode === "normal" && (
           <WelcomeBanner />
@@ -380,9 +360,11 @@ export const adminDashboardPage = (
         <Raw html={newestAttendeesSection(newestAttendees, listings)} />
       </>
     ),
-    { error: imageError, success: successMessage },
+    guide: "dashboard",
+    route: "home",
     session,
-  );
+    title: t("terms.listings"),
+  });
 };
 
 /** Admin listings index page with active and deactivated listings split. */

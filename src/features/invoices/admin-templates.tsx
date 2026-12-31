@@ -85,12 +85,10 @@ const invoiceFormPage = (
 /** The invoices list. `attendeeNames` holds each row's decrypted name. */
 export const adminInvoicesPage = ({
   attendeeNames,
-  flash,
   invoices,
   session,
 }: {
   attendeeNames: ReadonlyMap<number, string>;
-  flash: FlashFields;
   invoices: InvoiceSummary[];
   session: AuthSession;
 }): string =>
@@ -101,7 +99,6 @@ export const adminInvoicesPage = ({
           {t("invoices.action.create")}
         </ActionButton>
       ),
-      flash,
       list: {
         columns: invoiceListTable.columns,
         empty: t("invoices.empty"),
@@ -122,12 +119,10 @@ export const adminInvoicesPage = ({
 /** The create form, with the next free invoice number prefilled. */
 export const adminInvoiceNewPage = ({
   attendeeId,
-  flash,
   nextNumber,
   session,
 }: {
   attendeeId: number | null;
-  flash: FlashFields;
   nextNumber: number;
   session: AuthSession;
 }): string =>
@@ -145,7 +140,6 @@ export const adminInvoiceNewPage = ({
     </>,
     session,
     t("invoices.new_title"),
-    flash,
   );
 
 /** The preview step: the template the operator edits, the invoice it makes for
@@ -213,7 +207,6 @@ export const adminInvoicePage = ({
   attendeeEmail,
   attendeeName,
   bodyHtml,
-  flash,
   invoice,
   session,
   shareUrl,
@@ -221,7 +214,6 @@ export const adminInvoicePage = ({
   attendeeEmail: string;
   attendeeName: string;
   bodyHtml: string;
-  flash: FlashFields;
   invoice: Pick<InvoiceRow, "created" | "id" | "status">;
   session: AuthSession;
   shareUrl: string;
@@ -268,7 +260,6 @@ export const adminInvoicePage = ({
         <Raw html={bodyHtml} />
       </>
     ),
-    flash,
     route: "invoices",
     session,
     title: t("invoices.detail.title", { number: invoice.id }),

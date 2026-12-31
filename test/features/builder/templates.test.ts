@@ -6,6 +6,7 @@ import {
 } from "#features/builder/templates.tsx";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
 describe("adminBuilderPage", () => {
   it("renders form fields", () => {
@@ -69,17 +70,18 @@ describe("adminBuilderPage", () => {
     assert(!html.includes("bunny.run"));
   });
 
-  it("renders error message", () => {
-    const html = adminBuilderPage(OWNER_SESSION, [], "Something went wrong");
+  it("renders error message", async () => {
+    const html = await withRequestContext(
+      () => adminBuilderPage(OWNER_SESSION, []),
+      { flash: { error: "Something went wrong" } },
+    );
     expectIncludesAll(html, ["Something went wrong", 'class="error"']);
   });
 
-  it("renders success message", () => {
-    const html = adminBuilderPage(
-      OWNER_SESSION,
-      [],
-      undefined,
-      "Site created!",
+  it("renders success message", async () => {
+    const html = await withRequestContext(
+      () => adminBuilderPage(OWNER_SESSION, []),
+      { flash: { success: "Site created!" } },
     );
     expectIncludesAll(html, ["Site created!", 'class="success"']);
   });

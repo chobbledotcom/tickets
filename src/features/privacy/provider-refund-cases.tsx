@@ -12,8 +12,6 @@ import {
   refundNodeSendsMoney,
 } from "#payment/refund-machine-spec.ts";
 import { formatCurrency } from "#shared/currency/index.ts";
-import type { FlashFields } from "#shared/flash/fields.ts";
-import { Flash } from "#shared/forms/flash.tsx";
 import {
   REFUND_OWNER_CHOICES,
   REFUND_RECORDED,
@@ -254,37 +252,33 @@ const RefundCaseForm = ({
 export const adminProviderRefundCasePage = (
   session: AdminSession,
   refundCase: ProviderRefundCase,
-  flash: FlashFields,
 ): string =>
   renderAdminPageSpec({
     body: (
-      <>
-        <Flash error={flash.error} info={flash.info} success={flash.success} />
-        <div class="prose">
-          <dl>
-            <dt>{t("privacy.refunds.provider")}</dt>
-            <dd>{PAYMENT_PROVIDERS[refundCase.provider].label}</dd>
-            <dt>{t("privacy.refunds.reference")}</dt>
-            <dd>{refundCase.reference.reference}</dd>
-            {detailMoneyRows(refundCase).map(([label, value]) => (
-              <>
-                <dt>{t(label)}</dt>
-                <dd>{formattedMoney(value)}</dd>
-              </>
-            ))}
-            <dt>{t("common.status")}</dt>
-            <dd>{stateLabel(refundCase.state)}</dd>
-            {refundCase.reason !== null && (
-              <>
-                <dt>{t("privacy.refunds.reason")}</dt>
-                <dd>{t(REASON_LABELS[refundCase.reason])}</dd>
-              </>
-            )}
-          </dl>
-          <p>{t(STATE_EXPLANATIONS[refundCase.state])}</p>
-          <RefundCaseForm refundCase={refundCase} />
-        </div>
-      </>
+      <div class="prose">
+        <dl>
+          <dt>{t("privacy.refunds.provider")}</dt>
+          <dd>{PAYMENT_PROVIDERS[refundCase.provider].label}</dd>
+          <dt>{t("privacy.refunds.reference")}</dt>
+          <dd>{refundCase.reference.reference}</dd>
+          {detailMoneyRows(refundCase).map(([label, value]) => (
+            <>
+              <dt>{t(label)}</dt>
+              <dd>{formattedMoney(value)}</dd>
+            </>
+          ))}
+          <dt>{t("common.status")}</dt>
+          <dd>{stateLabel(refundCase.state)}</dd>
+          {refundCase.reason !== null && (
+            <>
+              <dt>{t("privacy.refunds.reason")}</dt>
+              <dd>{t(REASON_LABELS[refundCase.reason])}</dd>
+            </>
+          )}
+        </dl>
+        <p>{t(STATE_EXPLANATIONS[refundCase.state])}</p>
+        <RefundCaseForm refundCase={refundCase} />
+      </div>
     ),
     route: "privacy",
     session,

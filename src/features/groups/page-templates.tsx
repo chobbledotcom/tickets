@@ -33,10 +33,9 @@ export const groupPages = defineRecordPages(groupRecord, {
 /** Render the group create page with optional category checkboxes. */
 export const adminGroupNewPage = (
   session: AdminSession,
-  error?: string,
   categories?: readonly Category[],
 ): string =>
   defineRecordPages(groupRecord, {
     fieldLayout: "sections",
     renderFields: () => groupCreateFields(categories),
-  }).newPage(session, error);
+  }).newPage(session);
