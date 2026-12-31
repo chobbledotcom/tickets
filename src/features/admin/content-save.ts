@@ -12,7 +12,10 @@ import {
   type ImagePanelRecord,
   imagePanelRoutes,
 } from "#features/images/item-routes.ts";
-import { adminDestination, type RecordAreaId } from "#shared/admin-surface.ts";
+import {
+  adminDestination,
+  type RecordAreaId,
+} from "#shared/admin-surface/index.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import type { RecordSurface } from "#shared/rest/record.ts";

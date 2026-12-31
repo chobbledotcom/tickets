@@ -1,7 +1,7 @@
 import {
   updateBuildTagMeta,
   updatePageMeta,
-} from "#shared/update-page-markers.ts";
+} from "#shared/update/page-markers.ts";
 
 /** A wait clock the update-wait tests step forward on every sleep, so a
  * timed-out wait needs no real delay. */

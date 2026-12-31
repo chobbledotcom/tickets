@@ -24,9 +24,9 @@ import {
   adminApiCustomRoute,
   type adminApiList,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { addDays } from "#shared/dates.ts";
+} from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type {
@@ -34,7 +34,7 @@ import type {
   StoredStatus,
 } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 
 const LOCATIONS = ADMIN_API_RESOURCES["stock-locations"];
 const ITEMS = ADMIN_API_RESOURCES["stock-items"];

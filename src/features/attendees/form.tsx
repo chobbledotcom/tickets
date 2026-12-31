@@ -11,8 +11,8 @@
 import { LogisticsSection } from "#features/logistics/attendee-form.tsx";
 import { compact, range } from "#fp";
 import { t } from "#i18n";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   DAY_COUNT_FIELD,

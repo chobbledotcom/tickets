@@ -10,7 +10,7 @@
  */
 
 import { IFRAME_RESIZER_PARENT_JS_PATH } from "#shared/asset-paths.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { createElement } from "#src/ui/client/dom.ts";
 import "#src/ui/client/window-globals.ts";

@@ -5,7 +5,7 @@
 import { dirname, fromFileUrl, join } from "@std/path";
 import { encodeBody } from "#features/http/response.ts";
 import { once } from "#fp";
-import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
+import { PUBLIC_IMMUTABLE } from "#shared/cache/headers.ts";
 import { CSS, JS, SVG } from "#shared/content-types.ts";
 
 const currentDir = dirname(fromFileUrl(import.meta.url));

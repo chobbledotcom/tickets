@@ -7,7 +7,7 @@ import { formPost } from "#features/auth/index.ts";
 import { errorRedirect } from "#features/http/response.ts";
 import { formPolicyAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import {
   targetFromForm,
   targetQuery,

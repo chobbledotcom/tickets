@@ -20,7 +20,7 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import {
   formatRecordBookingRange,
   formatRecordDate,
-} from "#shared/date-labels.ts";
+} from "#shared/dates/labels.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { type AnswerRow, answerRows } from "#templates/admin/answer-rows.ts";

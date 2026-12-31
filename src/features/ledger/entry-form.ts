@@ -4,7 +4,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { defineForm, type FormDefinition } from "#shared/forms/definition.ts";
 import { requireChoiceOptions } from "#shared/forms/field.ts";
-import { localToUtc } from "#shared/timezone.ts";
+import { localToUtc } from "#shared/timezone/index.ts";
 import { parsePositiveMinorUnits } from "#shared/validation/money.ts";
 
 export type LedgerEntryAddOption = ManualLedgerEntryOption & {

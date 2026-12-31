@@ -31,8 +31,8 @@ import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { mapParallel, unique } from "#fp";
-import { CONTACT_INFO_KEYS } from "#shared/contact-info.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { CONTACT_INFO_KEYS } from "#shared/contact/info.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import { nowIso } from "#shared/now.ts";
 import {
   mergedFreeTexts,

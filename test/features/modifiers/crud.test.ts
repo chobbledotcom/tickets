@@ -4,7 +4,7 @@ import { stub } from "@std/testing/mock";
 import { MAX_PERCENT_CHARGE } from "#features/modifiers/price.ts";
 import { modifierRecord } from "#features/modifiers/record.ts";
 import { handleRequest } from "#routes";
-import { toMinorUnits } from "#shared/currency.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse, expectStatus } from "#test-utils/assertions.ts";

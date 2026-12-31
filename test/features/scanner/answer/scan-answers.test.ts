@@ -14,7 +14,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import {
   bookedScanAnswer,
   doorWithAttendee,

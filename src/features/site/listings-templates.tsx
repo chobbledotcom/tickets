@@ -10,7 +10,7 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { ChoiceOption } from "#shared/choice.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import type { ListingMode } from "#shared/listings/mode.ts";
-import type { PublicListingsMode } from "#shared/public-listings-mode.ts";
+import type { PublicListingsMode } from "#shared/public/listings-mode.ts";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";

@@ -1,6 +1,7 @@
 import { type Spy, spy, stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import type { RowClaim } from "#features/refunds/claim.ts";
+import { paymentsApi } from "#payment/index.ts";
 import type {
   RefundAttemptResult,
   RefundRequest,
@@ -9,7 +10,6 @@ import type { ChargeMoney } from "#payment/resources.ts";
 import type { PaymentReviewReason } from "#payment/review.ts";
 import type { PaymentReviewChange } from "#payment/row-transitions.ts";
 import { handleRequest } from "#routes";
-import { paymentsApi } from "#shared/payments.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { mockProviderType, withMocks } from "#test-utils/mocks.ts";
 import {
@@ -136,7 +136,7 @@ export const expectSingleRefundIssued = async (
 };
 
 type StripeProvider =
-  typeof import("#shared/stripe-provider.ts")["stripePaymentProvider"];
+  typeof import("#shared/stripe/provider.ts")["stripePaymentProvider"];
 
 /** Configure Stripe as the active provider and hand its provider object to
  *  `body`, which stubs whichever methods it needs. Centralises the
@@ -153,7 +153,7 @@ const withStripeProvider = async (
       ),
     async () => {
       const { stripePaymentProvider } = await import(
-        "#shared/stripe-provider.ts"
+        "#shared/stripe/provider.ts"
       );
       await body(stripePaymentProvider);
     },

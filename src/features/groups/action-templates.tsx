@@ -11,7 +11,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { partition } from "#fp";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import {
   buildDuplicatePreview,
   type DuplicatePreviewRow,

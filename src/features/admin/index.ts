@@ -25,9 +25,9 @@ import { ADMIN_SHELL_MESSAGE_GROUPS } from "#locales/groups.ts";
 import type { MessageGroup } from "#locales/message-groups.generated.ts";
 import { adminPathSegment } from "#shared/admin-surface/definitions.ts";
 import type { AdminAreaId } from "#shared/admin-surface/ids.ts";
-import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
+import { ADMIN_SURFACE } from "#shared/admin-surface/index.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
-import { writeRequestField } from "#shared/request-context.ts";
+import { writeRequestField } from "#shared/request/context.ts";
 import { isStaffRole } from "#types";
 
 type AdminSegment = {

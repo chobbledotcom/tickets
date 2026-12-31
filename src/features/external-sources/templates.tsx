@@ -6,7 +6,7 @@
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";

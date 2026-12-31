@@ -9,7 +9,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   expectApiDeleteOk,

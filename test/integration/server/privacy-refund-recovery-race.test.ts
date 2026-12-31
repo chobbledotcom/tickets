@@ -7,8 +7,8 @@ import { stub } from "@std/testing/mock";
 import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { refundRequestIdentityIndex } from "#payment/refund-request-identity.ts";
-import { requestProviderRefund } from "#shared/provider-refunds.ts";
-import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
+import { requestProviderRefund } from "#shared/provider-refunds/index.ts";
+import { sumupPaymentProvider } from "#shared/sumup/provider.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { chargeMoney, foundCharge } from "#test-utils/payment-state.ts";
 import {

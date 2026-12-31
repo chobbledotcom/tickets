@@ -6,8 +6,8 @@ import { sql } from "#db/sql.ts";
 import { requirePaidDefaultStatus } from "#features/statuses/db.ts";
 import { handleRequest } from "#routes";
 import { signBalanceToken } from "#shared/balance-link.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import type { StripeCheckoutSession } from "#shared/stripe/schemas.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   createNonReservationAttendee,

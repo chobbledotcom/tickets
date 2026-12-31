@@ -39,12 +39,12 @@ import {
   loadAfterDemoOverrides,
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { idSet } from "#shared/fp-records.ts";
+import { idSet } from "#shared/fp/records.ts";
 import {
   selectedListingQuantities,
   selectedStartDate,
 } from "#shared/order/select.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { confirmedTaxSavePlanOrNull } from "#shared/tax/save.ts";
 import type { Attendee, ListingWithCount } from "#types";
 import { AttendeeFormPanel, attendeeFormPage } from "./form.tsx";

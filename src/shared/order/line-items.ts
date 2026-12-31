@@ -4,7 +4,7 @@
 import type { OrderLine } from "#db/attendees/balance.ts";
 import { sumOf } from "#fp";
 import type { LineItem } from "#shared/line-item.ts";
-import { groupPackageRows } from "#shared/package-rows.ts";
+import { groupPackageRows } from "#shared/packages/rows.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** Each group has one public name, even if it covers several listings. */

@@ -6,7 +6,7 @@ import { fieldById, map, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { navActiveOf } from "#shared/admin-surface/faces.ts";
-import { countsPerDate } from "#shared/capacity-rules.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";

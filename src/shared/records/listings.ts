@@ -19,7 +19,7 @@ import {
 import { queryOneOn } from "#db/on-tx.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import {
   performListingDelete,
   refuseUndatedListingSwitch,

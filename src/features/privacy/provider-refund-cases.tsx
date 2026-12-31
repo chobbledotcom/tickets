@@ -4,20 +4,20 @@ import type {
   ProviderRefundCasePage,
 } from "#db/provider-refund-cases.ts";
 import { t } from "#i18n";
+import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import type { RefundOwnerChoiceName } from "#payment/refund-authority-choice.ts";
 import type { RefundOwnerChoiceReason } from "#payment/refund-authority-state.ts";
 import {
   refundChoiceTarget,
   refundNodeSendsMoney,
 } from "#payment/refund-machine-spec.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import type { FlashFields } from "#shared/flash-fields.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import type { FlashFields } from "#shared/flash/fields.ts";
 import { Flash } from "#shared/forms/flash.tsx";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import {
   REFUND_OWNER_CHOICES,
   REFUND_RECORDED,
-} from "#shared/provider-refund-choices.ts";
+} from "#shared/provider-refunds/choices.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { WritableLink } from "#templates/admin/writable-only.tsx";
 import { SubmitRow } from "#templates/components/actions.tsx";

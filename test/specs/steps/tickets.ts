@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import {
   customerBuysBundles,
   organiserSellsAsBundle,

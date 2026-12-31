@@ -3,7 +3,7 @@ import type {
   ExtraLine,
   PricedLine,
   PricedOrder,
-} from "#shared/checkout-pricing.ts";
+} from "#shared/checkout/pricing.ts";
 
 /** Render ticket and extra charges in the same order for every provider. */
 export const buildProviderLineItems = <Item>(

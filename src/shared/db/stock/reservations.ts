@@ -31,7 +31,7 @@ import {
   STOCK_ALLOCATION_MACHINE,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { heldUnits, liveHoldRows } from "./hold-reads.ts";
 import { loansFor } from "./on-hand.ts";

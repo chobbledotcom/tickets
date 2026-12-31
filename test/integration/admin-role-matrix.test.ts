@@ -27,7 +27,7 @@ import { beforeEach, describe, it } from "@std/testing/bdd";
 import { ADMIN_AREA_LOADERS } from "#features/admin/area-loaders.ts";
 import { requiredMapValue } from "#fp";
 import type { AdminDestinationDef } from "#shared/admin-surface/definitions.ts";
-import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
+import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface/index.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";

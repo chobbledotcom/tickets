@@ -17,9 +17,9 @@ import {
   navActiveOf,
 } from "#shared/admin-surface/faces.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import type { FlashFields } from "#shared/flash-fields.ts";
+import type { FlashFields } from "#shared/flash/fields.ts";
 import { flashNotice } from "#shared/forms/flash.tsx";
-import { addEmbedFrameOrigin } from "#shared/request-context.ts";
+import { addEmbedFrameOrigin } from "#shared/request/context.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,

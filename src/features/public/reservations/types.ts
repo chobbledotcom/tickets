@@ -9,7 +9,7 @@ import type { QuestionListingMap } from "#db/questions/queries.ts";
 import type { ListingAttributesById } from "#features/attributes/db.ts";
 import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
 import type { Review } from "#features/reviews/types.ts";
-import type { GroupIdsByListingId } from "#shared/group-capacity.ts";
+import type { GroupIdsByListingId } from "#shared/capacity/group.ts";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
 import type { Image, ItemImageColumns } from "#types";
 

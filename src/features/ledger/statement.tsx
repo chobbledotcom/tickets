@@ -1,5 +1,8 @@
 import { t } from "#i18n";
-import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
+import {
+  formatCurrency,
+  formatSignedCurrency,
+} from "#shared/currency/index.ts";
 import { sameAccount } from "#shared/ledger/account.ts";
 import { ledgerEntryAddHref } from "#shared/ledger/links.ts";
 import type { StatementLine } from "#shared/ledger/project.ts";

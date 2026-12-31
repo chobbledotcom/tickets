@@ -4,9 +4,12 @@
 import type { AuthSession } from "#features/auth/index.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
-import { datetimeDayLabel } from "#shared/date-labels.ts";
-import type { FlashFields } from "#shared/flash-fields.ts";
+import {
+  adminDestinationAllowed,
+  adminPath,
+} from "#shared/admin-surface/index.ts";
+import { datetimeDayLabel } from "#shared/dates/labels.ts";
+import type { FlashFields } from "#shared/flash/fields.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
 import { defineTable } from "#shared/tables/definition.ts";

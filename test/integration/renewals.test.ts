@@ -6,7 +6,7 @@ import { FakeTime } from "@std/testing/time";
 import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import type { BuiltSite } from "#features/built-sites/types.ts";
 import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
-import { addMonthsIso } from "#shared/dates.ts";
+import { addMonthsIso } from "#shared/dates/index.ts";
 import { applyRenewalsForEntries } from "#shared/webhook/index.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

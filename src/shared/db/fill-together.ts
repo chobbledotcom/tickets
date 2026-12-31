@@ -11,8 +11,8 @@ import {
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { Read, RowsStatement, SqlStatement } from "#db/sql.ts";
 import { identity, mapNotNullish, mapParallel } from "#fp";
-import { stateCell } from "#shared/fp-cells.ts";
-import type { RequestCollectionCache } from "#shared/request-cache.ts";
+import { stateCell } from "#shared/fp/cells.ts";
+import type { RequestCollectionCache } from "#shared/request/cache.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** One cached read that can take its answer from a shared batch. */

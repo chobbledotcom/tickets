@@ -5,7 +5,7 @@ import {
   type RefundAuthorityReceipt,
   recordProviderRefunds,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import { recordAttendeeRefundsBatch } from "#shared/refund-ledger/record.ts";
 import type { CandidateRefund } from "./attempt.ts";
 import {

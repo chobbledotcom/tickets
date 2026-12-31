@@ -4,7 +4,7 @@
  *  A parent ticket takes one place in each capped group the parent belongs
  *  to. Each required child line takes one place in each capped group that
  *  child belongs to. The exact search over a set of children lives in
- *  {@link #shared/capacity-fit.ts}. This module folds the children's own
+ *  {@link #shared/capacity/fit.ts}. This module folds the children's own
  *  gates and dates into it, once per offered (date, day count) pair. */
 
 import {
@@ -22,9 +22,9 @@ import { requiredMapValue, sumByKey } from "#fp";
 import {
   type ChildCapacityPart,
   combinedChildCapacityForParent,
-} from "#shared/capacity-fit.ts";
-import { getBookableStartDates } from "#shared/dates.ts";
-import { sharedGroupCapacity } from "#shared/group-capacity.ts";
+} from "#shared/capacity/fit.ts";
+import { sharedGroupCapacity } from "#shared/capacity/group.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
 import type { ListingWithCount } from "#types";
 import {
   childOfferedOnDate,

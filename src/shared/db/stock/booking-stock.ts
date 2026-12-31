@@ -12,7 +12,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { groupToMap, mapNotNullish, requiredMapValue, unique } from "#fp";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import {
   availabilityPage,
   type BookingAvailability,
@@ -37,7 +37,7 @@ import {
   bookingCoverageFor,
 } from "#shared/stock/kit-counts.ts";
 import { ActiveAllocationStatusSchema } from "#shared/stock/machines.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { availabilityReads } from "./booking-availability.ts";
 import { liveHoldRows } from "./hold-reads.ts";

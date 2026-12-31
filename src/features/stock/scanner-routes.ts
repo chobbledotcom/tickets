@@ -13,7 +13,7 @@ import {
   guardedDestinationRoutes,
 } from "#features/http/route-gates.ts";
 import { getSearchParam } from "#features/http/url.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { StockScanTokenSchema } from "#shared/stock/primitives.ts";
 import {
   STOCK_TARGETS,

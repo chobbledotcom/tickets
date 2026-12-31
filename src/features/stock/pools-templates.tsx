@@ -8,7 +8,7 @@ import type {
 } from "#db/stock/pools.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";

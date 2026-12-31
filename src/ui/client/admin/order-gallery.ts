@@ -2,7 +2,7 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import * as v from "valibot";
-import { type StateCell, stateCell } from "#shared/fp-cells.ts";
+import { type StateCell, stateCell } from "#shared/fp/cells.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 import { requiredAttribute, setValue } from "#src/ui/client/dom.ts";
 import { createAbortSlot, createTimerSlot } from "#src/ui/client/lifecycle.ts";

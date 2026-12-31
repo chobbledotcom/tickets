@@ -9,7 +9,7 @@
 
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import type { TxScope } from "#db/client.ts";
-import type { ContactInfoKey } from "#shared/contact-info.ts";
+import type { ContactInfoKey } from "#shared/contact/info.ts";
 import type { ContactInfo } from "#types";
 
 // ---------------------------------------------------------------------------

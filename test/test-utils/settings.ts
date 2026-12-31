@@ -241,7 +241,7 @@ export const activateStripe = async (
 export const withSuccessfulStripeWebhook = async (
   body: () => void | Promise<void>,
 ): Promise<void> => {
-  const { stripeApi } = await import("#shared/stripe.ts");
+  const { stripeApi } = await import("#shared/stripe/index.ts");
   await withMocks(
     () => ({
       cleanupStub: stub(stripeApi, "cleanupOldWebhookEndpoints", () =>
@@ -330,7 +330,7 @@ export const stubWebhookVerify = async (listingData: {
   type: string;
   data: { object: Record<string, unknown> };
 }) => {
-  const { stripePaymentProvider } = await import("#shared/stripe-provider.ts");
+  const { stripePaymentProvider } = await import("#shared/stripe/provider.ts");
   return stub(stripePaymentProvider, "verifyWebhookSignature", () =>
     Promise.resolve({ listing: listingData, valid: true as const }),
   );

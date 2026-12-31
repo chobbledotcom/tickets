@@ -2,7 +2,7 @@
 /** The data an invoice body renders from, and the one render into HTML. */
 
 import { t } from "#i18n";
-import { datetimeDayLabel } from "#shared/date-labels.ts";
+import { datetimeDayLabel } from "#shared/dates/labels.ts";
 import type { LineItem } from "#shared/line-item.ts";
 import { plainLiquidEngine } from "#shared/liquid-engine.ts";
 import { renderMarkdown } from "#shared/markdown/index.ts";

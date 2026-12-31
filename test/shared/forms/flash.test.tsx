@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { flashConsumed } from "#shared/flash-context.ts";
+import { flashConsumed } from "#shared/flash/context.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";

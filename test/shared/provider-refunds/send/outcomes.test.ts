@@ -8,7 +8,7 @@ import {
   type RefundRequestGeneration,
   writeRefundAuthorityState,
 } from "#payment/refund-authority-state.ts";
-import { requestProviderRefund } from "#shared/provider-refunds.ts";
+import { requestProviderRefund } from "#shared/provider-refunds/index.ts";
 import {
   fakeRefundProvider,
   notSentRefundProvider,

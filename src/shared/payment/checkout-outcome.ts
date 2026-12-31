@@ -4,13 +4,13 @@
  * {@link startCheckoutWith}, then maps each kind to its own response.
  */
 
+import { requireValue } from "#shared/required-value.ts";
 import {
   type CheckoutIntent,
   type CheckoutSessionResult,
   getActivePaymentProvider,
   type PaymentProvider,
-} from "#shared/payments.ts";
-import { requireValue } from "#shared/required-value.ts";
+} from "./index.ts";
 
 /** A checkout the buyer can go to, the provider's own refusal, or no session. */
 export type CheckoutOutcome =

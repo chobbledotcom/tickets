@@ -18,13 +18,13 @@ import {
   type AttendeeStatus,
   publicDefaultStatusOf,
 } from "#features/statuses/db.ts";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import { listPriceOrder, type PricedOrder } from "#shared/checkout/pricing.ts";
 import {
   CONTACT_INFO_FIELDS,
   contactInfoFrom,
   pickContactInfo,
-} from "#shared/contact-info.ts";
+} from "#shared/contact/info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { billedUnitPrice } from "#shared/manual-add-bill.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order/select.ts";

@@ -14,7 +14,7 @@ import {
   withSession,
 } from "#features/auth/index.ts";
 import { t } from "#i18n";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { adminDestinationAt } from "#shared/admin-surface/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestAgentSession,

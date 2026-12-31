@@ -33,7 +33,7 @@ import type { ListingMode } from "#shared/listings/mode.ts";
 import {
   type PublicListingsMode,
   publicListingsPageServes,
-} from "#shared/public-listings-mode.ts";
+} from "#shared/public/listings-mode.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import {
   SITE_LISTINGS_CHOICES,

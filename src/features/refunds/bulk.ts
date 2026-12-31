@@ -19,7 +19,7 @@ import { compact } from "#fp";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { fail, ok } from "#shared/response.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { ListingWithCount } from "#types";
 import {
   loadRefundAllBatch,

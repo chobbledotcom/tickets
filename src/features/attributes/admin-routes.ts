@@ -9,11 +9,11 @@ import {
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { entityPageById, orNotFound } from "#features/http/entity.ts";
 import { htmlResponse } from "#features/http/response.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import { getFlash } from "#shared/flash/context.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
-import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
+import { idRows, orderedListRoutes } from "#shared/ordered-lists/routes.ts";
 import { formFieldsInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {

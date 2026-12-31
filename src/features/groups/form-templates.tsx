@@ -2,7 +2,7 @@
 
 import { ListingCategorySelect } from "#features/listings/category-select.tsx";
 import { t } from "#i18n";
-import { toMajorUnits } from "#shared/currency.ts";
+import { toMajorUnits } from "#shared/currency/index.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { requireValue } from "#shared/required-value.ts";

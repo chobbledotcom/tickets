@@ -27,17 +27,17 @@ import type {
 } from "#features/public/reservations/types.ts";
 import { subscriptionOrderError } from "#features/subscriptions/checkout-rules.ts";
 import { t } from "#i18n";
-import { capacityDateFor, countsPerDate } from "#shared/capacity-rules.ts";
-import { priceCheckout } from "#shared/checkout-pricing.ts";
-import { saleProviderOrNull } from "#shared/config.ts";
-import { getBookableStartDates } from "#shared/dates.ts";
 import {
   type CheckoutIntent,
   checkoutItem,
   paymentsApi,
-} from "#shared/payments.ts";
-import { listingSupportsDirectCheckout } from "#shared/qr.ts";
-import { type QrBookPayload, verifyQrBookToken } from "#shared/qr-token.ts";
+} from "#payment/index.ts";
+import { capacityDateFor, countsPerDate } from "#shared/capacity/rules.ts";
+import { priceCheckout } from "#shared/checkout/pricing.ts";
+import { saleProviderOrNull } from "#shared/config.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
+import { listingSupportsDirectCheckout } from "#shared/qr/index.ts";
+import { type QrBookPayload, verifyQrBookToken } from "#shared/qr/token.ts";
 import {
   qrBookCheckoutErrorPage,
   qrBookErrorPage,

@@ -23,9 +23,9 @@ import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { flatMap, partition, unique } from "#fp";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { mapDefinedBy } from "#shared/fp-records.ts";
-import { tightestGroupLimit } from "#shared/group-capacity.ts";
+import { tightestGroupLimit } from "#shared/capacity/group.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import { mapDefinedBy } from "#shared/fp/records.ts";
 import {
   type CappedGroupTotal,
   cappedGroups,

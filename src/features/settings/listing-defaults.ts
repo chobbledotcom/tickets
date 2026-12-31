@@ -13,7 +13,7 @@ import { settings } from "#db/settings.ts";
 import { authPageAt } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { maxLengthError } from "#shared/forms/text-cap.ts";

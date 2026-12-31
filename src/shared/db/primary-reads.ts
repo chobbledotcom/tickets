@@ -1,7 +1,7 @@
 import { publicPageCache } from "#db/public-page-reads.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { nowMs } from "#shared/now.ts";
-import { createBooleanScope } from "#shared/request-scoped.ts";
+import { createBooleanScope } from "#shared/request/scoped.ts";
 
 /** Keep refills on the primary while a nearby replica catches up. */
 const PRIMARY_READ_AFTER_WRITE_MS = 30_000;

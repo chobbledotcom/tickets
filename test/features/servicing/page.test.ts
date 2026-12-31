@@ -7,8 +7,8 @@ import {
   renderServicingList,
   renderServicingPage,
 } from "#features/servicing/page.tsx";
-import { formatCurrency } from "#shared/currency.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

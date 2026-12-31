@@ -41,9 +41,9 @@ import {
 } from "#features/tickets/token-utils.ts";
 import { filter, lazyRef, map, requiredMapValue } from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { addDays } from "#shared/dates.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import {
   type Attendee,
   DOOR_ADMIN_LEVELS,

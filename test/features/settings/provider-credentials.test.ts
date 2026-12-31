@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { defineProviderCredentialsRoute } from "#features/settings/provider-credentials.ts";
 import { resetI18nForTest } from "#i18n";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
+import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectFlash,

@@ -15,7 +15,7 @@ import {
   generateBandNames,
   generateDescriptions,
   generateVenueNames,
-} from "#shared/band-name-generator.ts";
+} from "#shared/band-name-generator/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** Pick a random element from an array */

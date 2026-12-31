@@ -1,8 +1,8 @@
 // effects: pure
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
-import { datetimeDayLabel } from "#shared/date-labels.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
+import { datetimeDayLabel } from "#shared/dates/labels.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import type { ColumnKind } from "./table-columns.ts";
 

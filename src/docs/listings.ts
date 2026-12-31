@@ -8,6 +8,6 @@
  * @module
  */
 
-export * from "#shared/dates.ts";
+export * from "#shared/dates/index.ts";
 export * from "#shared/listings/fields.ts";
 export * from "#shared/sort-listings.ts";

@@ -1,7 +1,7 @@
 import { settingsRead } from "#db/settings/read.ts";
 import { sameOn } from "#fp";
+import { cachedClientFactory } from "#payment/helpers.ts";
 import type { FetchResult } from "#shared/fetch.ts";
-import { cachedClientFactory } from "#shared/payment-helpers.ts";
 import {
   type SquareRequestOptions,
   squareFetch,

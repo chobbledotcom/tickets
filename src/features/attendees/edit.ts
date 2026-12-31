@@ -27,7 +27,7 @@ import {
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { reportRefundNotRecorded } from "#shared/invariant-errors.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { Attendee } from "#types";
 import { attendeeActions } from "./route-helpers.ts";
 

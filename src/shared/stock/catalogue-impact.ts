@@ -10,7 +10,7 @@ import {
   unique,
 } from "#fp";
 import type { CamelCasedDeep } from "#shared/column-names.ts";
-import { collectItemsWith } from "#shared/fp-cells.ts";
+import { collectItemsWith } from "#shared/fp/cells.ts";
 import type { Result } from "#shared/result.ts";
 import { sha256Hex } from "#shared/sha256.ts";
 import type { ImpactConflictSchema } from "./impact-wire.ts";

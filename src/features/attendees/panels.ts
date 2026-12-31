@@ -10,7 +10,7 @@ import {
   type PostPartFactory,
   postPanelPart,
 } from "#features/admin/entity-pages.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { activityLogForPage } from "#templates/admin/activity-log.tsx";
 import { isOwnerRole } from "#types";
 import type { CustomerMoneyRecord } from "./ledger-panel.ts";

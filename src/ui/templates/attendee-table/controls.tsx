@@ -22,7 +22,7 @@ import {
   choiceIsActive,
   type ListChoice,
 } from "#shared/attendees/list-controls.ts";
-import type { FilterBarOption } from "#shared/filter-bar.ts";
+import type { FilterBarOption } from "#shared/filter/bar.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderSelectOptions } from "#shared/forms/rendering.tsx";
 import {

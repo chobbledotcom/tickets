@@ -4,18 +4,18 @@ import { settingsRead } from "#db/settings/read.ts";
 import { stageSquareLinkEndStatement } from "#db/square-link-ends.ts";
 import { closedCheckoutErrorFor } from "#payment/checkout-failure.ts";
 import { checkoutMetadata } from "#payment/checkout-session.ts";
+import { createWithClient, PaymentUserError } from "#payment/helpers.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { providerLineCopy } from "#payment/provider-line-copy.ts";
 import {
   ProviderTransportError,
   type RejectedBuyerField,
   rejectedBuyerFieldOf,
 } from "#payment/transport-error.ts";
-import { priceCheckout } from "#shared/checkout-pricing.ts";
+import { priceCheckout } from "#shared/checkout/pricing.ts";
 import { xCount } from "#shared/count-text.ts";
 import { CHECKOUT_WINDOW_MS } from "#shared/limits.ts";
 import { ErrorCode, logDebug } from "#shared/logger.ts";
-import { createWithClient, PaymentUserError } from "#shared/payment-helpers.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
 import { normalizePhone } from "#shared/phone.ts";
 import { buildProviderLineItems } from "#shared/provider-line-items.ts";
 import { requireValue } from "#shared/required-value.ts";

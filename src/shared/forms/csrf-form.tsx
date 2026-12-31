@@ -5,11 +5,11 @@ import {
   flashConsumed,
   getFlash,
   getFlashFormId,
-} from "#shared/flash-context.ts";
+} from "#shared/flash/context.ts";
 import {
   appendIframeParam,
   getCurrentCsrfToken,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 import { Flash } from "./flash.tsx";
 
 export const CsrfForm = ({

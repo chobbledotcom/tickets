@@ -13,7 +13,7 @@ import {
 } from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";

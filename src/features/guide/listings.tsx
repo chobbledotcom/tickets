@@ -3,7 +3,7 @@
  * Admin guide — Listings sections.
  */
 
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_ATTACHMENT_SIZE } from "#shared/limits.ts";
 import { sectionHeading } from "./anchors.ts";

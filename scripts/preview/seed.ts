@@ -47,9 +47,9 @@ import { ensureWarehouse } from "#scripts/preview/warehouse.ts";
 import {
   type AdminApiTransport,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
-import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/client.ts";
+import type { ItemRefSchema } from "#shared/admin-api/item-links.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";

@@ -166,7 +166,7 @@ src/shared/stripe/webhook.ts::readHeaderPart.key~05rrw2z  1 → 2 audited:1cuna5
 
 # Square session retrieval returns either an object or null. Objects are
 # truthy, so null is the only value for which either operator takes "skip".
-src/shared/square-provider.ts::squarePaymentProvider.resolveWebhookSession~08j5olw  ?? → || audited:0fzkrhh # RetrieveSessionResult is ValidatedPaymentSession | SessionRejection | null; both non-null members are objects, so ?? and || agree
+src/shared/square/provider.ts::squarePaymentProvider.resolveWebhookSession~08j5olw  ?? → || audited:0fzkrhh # RetrieveSessionResult is ValidatedPaymentSession | SessionRejection | null; both non-null members are objects, so ?? and || agree
 
 # Square's rejected-field reader yields one of two literal words, or nothing.
 src/shared/square/transport.ts::readInvalidField~1u7zvmn  ?? → || audited:0x5q2bn # find yields RejectedBuyerField | undefined; "email" and "phone" are both truthy, so both operators pick the same field or null
@@ -210,7 +210,7 @@ src/features/modifiers/resolve-db.ts::eligibleCandidates~1oaufcv  1 → 0 audite
 # payment-provider-status.ts: settings.stripe.keyMode ?? "unknown" — keyModeOf
 # returns "test" | "live" | null, so the only value ?? and || can disagree on,
 # "", is one the type does not allow.
-src/shared/payment-provider-status.ts::providerMode.stripe~16nb303  ?? → || audited:1gw46nu # keyMode is "test"|"live"|null; no falsy-non-null value exists
+src/shared/payment/provider-status.ts::providerMode.stripe~16nb303  ?? → || audited:1gw46nu # keyMode is "test"|"live"|null; no falsy-non-null value exists
 
 # refund-machine-spec.ts fixtures: the spec runs the machine at one instant
 # (NOW). Every replay-window comparison is strict (refund-authority.ts:54
@@ -241,13 +241,13 @@ src/shared/payment/refund-provider-authorization.ts::durableRefundPermit~0u81rxu
 # sumup-observation.ts: a child verdict names a refusal or vouches for the
 # money, and only the accept step reads the vouching. The ladder refuses on any
 # verdict carrying a failure, so the flag on those arms is never read.
-src/shared/sumup-observation.ts::UNRECORDED_CHILD.moneyVouchedFor~1767ixx  false → true audited:1woqdkh # this verdict always names a failure, so the ladder refuses before the accept step reads the flag
-src/shared/sumup-observation.ts::paidChildVerdict.moneyVouchedFor~1767ixx  false → true audited:1woqdkh # this arm names a failure, so the ladder refuses before the accept step reads the flag
+src/shared/sumup/observation.ts::UNRECORDED_CHILD.moneyVouchedFor~1767ixx  false → true audited:1woqdkh # this verdict always names a failure, so the ladder refuses before the accept step reads the flag
+src/shared/sumup/observation.ts::paidChildVerdict.moneyVouchedFor~1767ixx  false → true audited:1woqdkh # this arm names a failure, so the ladder refuses before the accept step reads the flag
 
 # The reference and lifecycle rungs run before the accept step, so requireValue
 # there can never throw and no test can read the message it would carry.
-src/shared/sumup-observation.ts::toSumupCheckout.reference~1wcwgho  The ladder accepted a SumUp checkout with no reference of ours → "" audited:1woqdkh # the reference rung refuses a null reference first, so this throw is unreachable
-src/shared/sumup-observation.ts::toSumupCheckout.status~1l27hu1  The ladder accepted a SumUp checkout with no known lifecycle → "" audited:1woqdkh # the lifecycle rung refuses a null status first, so this throw is unreachable
+src/shared/sumup/observation.ts::toSumupCheckout.reference~1wcwgho  The ladder accepted a SumUp checkout with no reference of ours → "" audited:1woqdkh # the reference rung refuses a null reference first, so this throw is unreachable
+src/shared/sumup/observation.ts::toSumupCheckout.status~1l27hu1  The ladder accepted a SumUp checkout with no known lifecycle → "" audited:1woqdkh # the lifecycle rung refuses a null status first, so this throw is unreachable
 
 # sumup-provider.ts: the webhook schema types both fields as optional text.
 
@@ -293,6 +293,6 @@ src/shared/rest/field-specs.ts::closedReasonOrNull~1mg5p9w  ??→|| audited:0sul
 src/shared/validation/string.ts::NonEmptyStringSchema~19qgdi8  NonEmptyString→"" audited:00j0158 # valibot stores the brand label on the schema and no validation reads it, so no input behaves differently
 src/features/images/admin-routes.ts::handleImageEditGet~07bwflp  ! → ∅ audited:1sfar3l # applyFlash only records the form id from the form search value, and neither the image edit form (it has no id) nor the layout reads that id for this page, so applying or skipping it gives the same page
 src/shared/rest/field-reads.ts::unshownFieldOrNull~1fs2egm  ??→|| audited:1lkgmcb # find answers a declared field key or undefined, and a declared key is a field name that is never the empty string, so ?? and || fall back on exactly the same values
-src/shared/timezone.ts::todayDateInTz~15vaeki  the configured timezone's clock → "" audited:01q7i1y # The label appears only on a parse failure. The site clock and its request cache both supply a Temporal calendar date in YYYY-MM-DD format.
+src/shared/timezone/index.ts::todayDateInTz~15vaeki  the configured timezone's clock → "" audited:01q7i1y # The label appears only on a parse failure. The site clock and its request cache both supply a Temporal calendar date in YYYY-MM-DD format.
 src/shared/stock/kit-counts.ts::bookingCoverageFor.demand~13kb48u  ??→|| audited:0blnj8w # Each pool group is an array. Every array is truthy. Only an absent group uses NO_POOLS.
 src/shared/stock/kit-counts.ts::bookingCoverageFor.needs~0ws9q6q  ??→|| audited:0blnj8w # The kit items are an array, even for an empty kit. Only a missing kit gives undefined.

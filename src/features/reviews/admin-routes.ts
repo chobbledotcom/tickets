@@ -5,8 +5,8 @@ import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { entityPageById } from "#features/http/entity.ts";
 import { htmlResponse } from "#features/http/response.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
+import { getFlash } from "#shared/flash/context.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { readItemLinkChoices } from "#shared/item-links/options.ts";
 import {

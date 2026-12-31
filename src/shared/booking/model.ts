@@ -1,12 +1,15 @@
 // effects: pure
 import { intersect } from "@std/collections/intersect";
 import type { Holiday } from "#features/holidays/db.ts";
-import { hasDateLessCap } from "#shared/capacity-rules.ts";
-import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
 import {
   PARENT_CHILD_GROUP_UNITS,
   type SharedGroupCapacity,
-} from "#shared/group-capacity.ts";
+} from "#shared/capacity/group.ts";
+import { hasDateLessCap } from "#shared/capacity/rules.ts";
+import {
+  getBookableStartDates,
+  isBookingRangeValid,
+} from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   ascending,

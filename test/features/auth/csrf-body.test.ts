@@ -11,7 +11,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ADMIN_API, jsonPolicyFor, withAuth } from "#features/auth/index.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { adminDestinationAt } from "#shared/admin-surface/index.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

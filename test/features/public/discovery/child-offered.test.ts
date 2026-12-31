@@ -7,7 +7,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { TicketListing } from "#booking/model.ts";
 import { childOfferedOnDate } from "#features/public/discovery/child-offered.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { resolved, today } from "#test-utils/booking-model-fixtures.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";

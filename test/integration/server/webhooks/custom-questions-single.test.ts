@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { attendeeTextAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
-import { assembleCheckoutMetadata } from "#shared/payment-helpers.ts";
+import { assembleCheckoutMetadata } from "#payment/helpers.ts";
 import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

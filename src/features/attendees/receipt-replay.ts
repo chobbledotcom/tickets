@@ -14,7 +14,7 @@ import {
   type CreateReceipts,
   receiptContext,
   receiptLegs,
-} from "#shared/checkout-complete.ts";
+} from "#shared/checkout/complete.ts";
 import { legIdentityDiff } from "#shared/ledger/leg-identity.ts";
 import type { Transfer, TransferInput } from "#shared/ledger/types.ts";
 import {

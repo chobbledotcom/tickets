@@ -28,7 +28,7 @@ import {
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { accountLedgerPart } from "#features/ledger/statements.ts";
 import { t } from "#i18n";
-import { toMinorUnits } from "#shared/currency.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { matchKey } from "#shared/keys.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";

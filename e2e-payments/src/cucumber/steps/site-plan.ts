@@ -152,7 +152,7 @@ Then(
     // the app's own, so the same helpers state what the page must display;
     // the deadline was set when the webhook ran, so a day's rounding drift is
     // allowed on either side.
-    const { addMonthsIso } = await import("#shared/dates.ts");
+    const { addMonthsIso } = await import("#shared/dates/index.ts");
     const { formatDeadlineLabel } = await import(
       "#features/built-sites/renewal-helpers.ts"
     );

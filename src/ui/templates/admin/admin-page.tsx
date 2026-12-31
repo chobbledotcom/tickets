@@ -8,7 +8,7 @@ import type {
   AdminPathParams,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import {
   type AdminFormLayout,

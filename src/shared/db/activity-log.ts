@@ -38,7 +38,7 @@ import { type InsertOptions, insertInto } from "#db/write.ts";
 import { isNullish } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 /** A stored log message: owner-key ciphertext for rows written since the

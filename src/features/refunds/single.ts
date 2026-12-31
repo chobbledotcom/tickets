@@ -22,7 +22,7 @@ import { adminRedirect } from "#features/http/response.ts";
 import { identity } from "#fp";
 import { t } from "#i18n";
 import type { PaymentWork, PaymentWorkStatus } from "#payment/admit-move.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { Attendee } from "#types";
 import { refundWorkRemains } from "./candidates.ts";
 import { processRefundBatch } from "./provider.ts";

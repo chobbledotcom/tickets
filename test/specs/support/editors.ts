@@ -10,7 +10,7 @@ import { getAllListings, getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import type { EvidenceCaptureId } from "#scripts/specs/evidence/declarations.ts";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
-import { toMinorUnits } from "#shared/currency.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   EDITOR,

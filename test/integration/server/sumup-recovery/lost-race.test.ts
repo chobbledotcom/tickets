@@ -3,8 +3,8 @@ import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { execute, queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { sumupApi } from "#shared/sumup/index.ts";
 import { runSumupRecovery } from "#shared/sumup/recovery-run.ts";
-import { sumupApi } from "#shared/sumup.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   makeSumupCheckoutDue,

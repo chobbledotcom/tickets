@@ -6,7 +6,7 @@
  */
 
 import { t } from "#i18n";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { rowDeleteLink } from "#templates/admin/delete-link.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";

@@ -90,7 +90,7 @@ describeWithEnv(
         });
 
         const { stripePaymentProvider } = await import(
-          "#shared/stripe-provider.ts"
+          "#shared/stripe/provider.ts"
         );
         using _mockVerify = stub(
           stripePaymentProvider,
@@ -184,7 +184,7 @@ describeWithEnv(
         // New sales off, but the Stripe provider (and its key) remain stored.
         await settings.update.setPaymentProviderNone();
         const { stripePaymentProvider } = await import(
-          "#shared/stripe-provider.ts"
+          "#shared/stripe/provider.ts"
         );
         using _read = stub(stripePaymentProvider, "readCharge", () =>
           Promise.resolve(foundCharge(chargeMoney())),

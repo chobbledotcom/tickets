@@ -6,7 +6,7 @@ import type { AttributeWithOptions } from "#features/attributes/db.ts";
 import type { AddOnOption } from "#features/modifiers/resolve-db.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { formatDatetimeLabel } from "#shared/dates.ts";
+import { formatDatetimeLabel } from "#shared/dates/index.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";

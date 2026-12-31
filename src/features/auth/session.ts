@@ -16,8 +16,8 @@ import { addPendingWork } from "#shared/pending-work.ts";
 import {
   currentRequestStore,
   getRequestClientIp,
-} from "#shared/request-context.ts";
-import { getCachedSession, setCachedSession } from "#shared/session-context.ts";
+} from "#shared/request/context.ts";
+import { getCachedSession, setCachedSession } from "#shared/session/context.ts";
 import { getSettingsNagItemsForOwner } from "#shared/settings-nags.ts";
 import type { AuthSession } from "./index.ts";
 

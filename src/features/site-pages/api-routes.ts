@@ -18,7 +18,7 @@ import { jsonResponse } from "#features/http/response.ts";
 import type { RouteHandlerFn } from "#features/http/router.ts";
 import { mapById } from "#fp";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { apiBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";

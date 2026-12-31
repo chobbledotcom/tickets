@@ -34,8 +34,11 @@ import {
 import { formGuardAt, pageGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminDestination, afterSavePath } from "#shared/admin-surface.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import {
+  adminDestination,
+  afterSavePath,
+} from "#shared/admin-surface/index.ts";
+import { getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { checkedValues } from "#shared/forms/validation.ts";

@@ -13,6 +13,7 @@ import {
   type ReadyRefundReference,
 } from "#features/refunds/readiness.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
+import type { RefundProviderCapability } from "#payment/providers.ts";
 import type {
   RefundAttemptResult,
   RefundRequest,
@@ -23,8 +24,7 @@ import {
 } from "#payment/refund-provider-authorization.ts";
 import type { RefundState } from "#payment/refund-state.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
-import type { RefundProviderCapability } from "#shared/payment-providers.ts";
-import type { RefundEngineProvider } from "#shared/provider-refunds.ts";
+import type { RefundEngineProvider } from "#shared/provider-refunds/index.ts";
 import {
   acceptedRefund,
   chargeMoney,

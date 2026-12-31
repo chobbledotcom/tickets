@@ -7,8 +7,8 @@ import type { RefundCandidate } from "#features/refunds/candidates.ts";
 import type { HeldRefundClaim } from "#features/refunds/claim.ts";
 import type { RefundReadinessDependencies } from "#features/refunds/readiness.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
+import type { RefundProviderCapability } from "#payment/providers.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
-import type { RefundProviderCapability } from "#shared/payment-providers.ts";
 import * as providerHelpers from "#test/features/refunds/provider/helpers.ts";
 import type { PaymentProviderType } from "#types";
 

@@ -25,7 +25,7 @@ import {
   getActiveEmailConfig,
   sendEmail,
 } from "#shared/email/index.ts";
-import { pickTierListing } from "#shared/renewal-tier.ts";
+import { pickTierListing } from "#shared/renewal/tier.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 import { siteBaseUrl } from "./address.ts";
 import {

@@ -12,7 +12,7 @@ import { withAuth } from "#features/auth/index.ts";
 import { jsonResponse } from "#features/http/response.ts";
 import type { RouteHandlerFn } from "#features/http/router.ts";
 import { compact } from "#fp";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { type CappedText, withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { markdownSource } from "#shared/markdown/source.ts";

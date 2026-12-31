@@ -11,7 +11,7 @@
  */
 
 import BotpoisonDefault from "@botpoison/browser";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { createHiddenInput, setValue } from "#src/ui/client/dom.ts";
 
 const FIELD = "_botpoison";

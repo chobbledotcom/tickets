@@ -13,19 +13,19 @@ import type { WebhookBookingSource } from "#db/contact-tokens.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { getBuiltSiteByRenewalTokenIndex } from "#features/built-sites/db.ts";
 import { sumOf } from "#fp";
-import { bookedSpanDays } from "#shared/dates.ts";
+import { bookedSpanDays } from "#shared/dates/index.ts";
 import type { EmailEntry } from "#shared/email/index.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { nowIso } from "#shared/now.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
 import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";
-import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
+import { isQualifyingTierListing } from "#shared/renewal/tier.ts";
 import { firstOf } from "#shared/required-value.ts";
 import {
   addMonthsToRenewalDeadline,
   syncReadOnlyFrom,
 } from "#shared/site/renewal.ts";
-import { buildTicketUrl } from "#shared/ticket-url.ts";
+import { buildTicketUrl } from "#shared/tickets/url.ts";
 import { type ContactInfo, isPaidListing, type ListingWithCount } from "#types";
 
 /**

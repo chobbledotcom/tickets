@@ -25,7 +25,7 @@ import {
   providerSubscription,
   withModelDb,
 } from "#scripts/verify-models/fixtures/db.ts";
-import { recordCell } from "#shared/fp-cells.ts";
+import { recordCell } from "#shared/fp/cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   cancellationRefusalCases,

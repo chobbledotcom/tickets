@@ -5,7 +5,7 @@ import { ImageRowSchema } from "#features/images/api-schema.ts";
 import {
   ItemLinksAnswerSchema,
   type WireItem,
-} from "#shared/admin-api-item-links.ts";
+} from "#shared/admin-api/item-links.ts";
 import {
   createSessionApi,
   expectApiError,

@@ -8,17 +8,17 @@ import { guideVideoOrigins } from "#features/guide/video.ts";
 import { currentGuideVideos } from "#features/guide/videos.ts";
 import { BUNNY_FONTS_ORIGIN } from "#features/public/bunny-fonts.ts";
 import { compact } from "#fp";
+import { paymentProviderUsesSandbox } from "#payment/provider-status.ts";
+import { providerCheckoutFormOrigins } from "#payment/providers.ts";
 import { ASSET_CDN_ORIGIN } from "#shared/asset-paths.ts";
-import { PRIVATE_NO_STORE } from "#shared/cache-headers.ts";
+import { PRIVATE_NO_STORE } from "#shared/cache/headers.ts";
 import {
   getEmbedHosts,
   isBotpoisonEnabled,
   isSecureMode,
 } from "#shared/config.ts";
-import { buildFrameAncestors } from "#shared/embed-hosts.ts";
-import { paymentProviderUsesSandbox } from "#shared/payment-provider-status.ts";
-import { providerCheckoutFormOrigins } from "#shared/payment-providers.ts";
-import { getEmbedFrameOrigins } from "#shared/request-context.ts";
+import { buildFrameAncestors } from "#shared/embed/hosts.ts";
+import { getEmbedFrameOrigins } from "#shared/request/context.ts";
 import type { PaymentProviderType } from "#types";
 import { encodeBody } from "./response.ts";
 

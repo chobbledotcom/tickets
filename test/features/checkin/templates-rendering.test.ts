@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectIncludesAll,

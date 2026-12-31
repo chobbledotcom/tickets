@@ -6,7 +6,7 @@ import {
 } from "#db/questions/line-answers.ts";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { flatText } from "#shared/flat-text.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { textareaBody } from "#templates/components/textarea.tsx";

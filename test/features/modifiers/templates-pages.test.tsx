@@ -4,7 +4,7 @@ import {
   adminModifierDeletePage,
   modifierPages,
 } from "#features/modifiers/templates.tsx";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import {
   resetFeaturePageTest,
   setupFeaturePageTest,

@@ -19,8 +19,8 @@ import {
   patchRequestSlot,
   requestSlot,
   requestSlotAction,
-} from "#shared/request-context.ts";
-import type { PromiseTask } from "#shared/request-scoped.ts";
+} from "#shared/request/context.ts";
+import type { PromiseTask } from "#shared/request/scoped.ts";
 import {
   BUNNY_SUBREQUEST_LIMIT,
   countSubrequest,

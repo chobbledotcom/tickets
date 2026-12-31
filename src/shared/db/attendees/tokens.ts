@@ -43,7 +43,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { groupToMap, requiredMapValue, unique } from "#fp";
-import { withoutKey } from "#shared/fp-records.ts";
+import { withoutKey } from "#shared/fp/records.ts";
 import { resolveListingDate } from "#shared/listings/defaults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ATTENDEE_KIND } from "./kind.ts";

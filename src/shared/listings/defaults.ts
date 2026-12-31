@@ -14,7 +14,7 @@
 import * as v from "valibot";
 import { mapNotNullish } from "#fp";
 import { columnName } from "#shared/column-names.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import {

@@ -39,7 +39,7 @@ import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { compact, filter, requiredMapValue, unique, uniqueBy } from "#fp";
 import { withMessageGroups } from "#i18n";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import type { EmailEntry } from "./index.ts";
 
 /** One answered question: the words the buyer saw, and the answer they gave.

@@ -21,13 +21,13 @@ import type {
 import { isRegistrationClosed } from "#features/http/format.ts";
 import { requiredMapValue, sumByKey } from "#fp";
 import { t } from "#i18n";
+import type { ValidatedPaymentSession } from "#payment/index.ts";
 import {
   allocatedChildIds,
   allocatedQuantityByChildId,
 } from "#shared/child-parents.ts";
-import { hasNamedBookingPath } from "#shared/package-privacy.ts";
+import { hasNamedBookingPath } from "#shared/packages/privacy.ts";
 import { apiFaultText, paramFault } from "#shared/param-faults.ts";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import type { ListingWithCount } from "#types";
 import {
   anyPackageBundleMismatch,

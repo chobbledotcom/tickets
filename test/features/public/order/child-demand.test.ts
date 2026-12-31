@@ -6,8 +6,8 @@ import {
   judgeOrderOptions,
   loadOrderCatalog,
 } from "#features/public/order-catalog.ts";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import {
   createEarlyWeekPair,
   createSpanKitPair,

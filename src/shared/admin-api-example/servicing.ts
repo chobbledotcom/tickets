@@ -3,7 +3,7 @@ import { servicingStateRevision } from "#features/servicing/rules.ts";
 import {
   ADMIN_API_RESOURCES,
   adminApiIdParam,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { customRouteDoc, type EndpointDoc } from "./endpoint-doc.ts";
 import { serviceExamples } from "./service-fixtures.ts";
 

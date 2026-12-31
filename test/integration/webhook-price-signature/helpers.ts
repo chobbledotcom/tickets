@@ -7,7 +7,7 @@ import { getNoteRows } from "#db/notes/queries.ts";
 import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import { handleRequest } from "#routes";
 import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { provisionTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";

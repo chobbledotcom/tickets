@@ -20,7 +20,7 @@ import {
 } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { isSupportEnabled } from "#shared/admin-email.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getSupportForm } from "#shared/forms/contact.ts";
 import { messageFailureText } from "#shared/inbound-message.ts";

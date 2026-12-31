@@ -12,7 +12,10 @@ import {
   tokenOutcomeFromResponse,
   WALLET_CACHE_CONTROL,
 } from "#features/tickets/token-utils.ts";
-import { buildPkpass, type SigningCredentials } from "#shared/apple-wallet.ts";
+import {
+  buildPkpass,
+  type SigningCredentials,
+} from "#shared/apple-wallet/index.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 

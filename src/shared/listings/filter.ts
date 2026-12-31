@@ -8,7 +8,7 @@
 
 import * as v from "valibot";
 import { t } from "#i18n";
-import type { FilterBarOption } from "#shared/filter-bar.ts";
+import type { FilterBarOption } from "#shared/filter/bar.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { paramOr, readSearchParams } from "#shared/validation/params.ts";

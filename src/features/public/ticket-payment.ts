@@ -34,13 +34,13 @@ import {
   type CheckoutOutcome,
   startCheckoutWith,
 } from "#payment/checkout-outcome.ts";
-import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
-import { logDebug } from "#shared/logger.ts";
 import {
   type CheckoutIntent,
   getActivePaymentProvider,
   type PaymentProvider,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import { dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
+import { logDebug } from "#shared/logger.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Group, ListingWithCount } from "#types";
 import {

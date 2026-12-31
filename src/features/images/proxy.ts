@@ -9,7 +9,7 @@
 import { decryptBytes } from "#crypto/encryption.ts";
 import { notFoundResponse } from "#features/http/response.ts";
 import type { createRouter } from "#features/http/router.ts";
-import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
+import { PUBLIC_IMMUTABLE } from "#shared/cache/headers.ts";
 import {
   BROKEN_IMAGE_FILENAME,
   BROKEN_IMAGE_PNG,

@@ -44,7 +44,7 @@ import {
   type TaggedPaymentReference,
   taggedPaymentReference,
 } from "#payment/provider-reference.ts";
-import { loadByUniqueIds } from "#shared/fp-records.ts";
+import { loadByUniqueIds } from "#shared/fp/records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { PaymentProviderType } from "#types";
 

@@ -35,9 +35,9 @@ import {
 } from "#db/sql.ts";
 import { type ColumnName, columnSql, deleteFrom } from "#db/write.ts";
 import { groupToMap, requiredMapValue, unique } from "#fp";
-import { registerTableInvalidation } from "#shared/cache-registry.ts";
-import { groupToMapForKeys, mapMapValues } from "#shared/fp-records.ts";
-import { requestBatchCache } from "#shared/request-cache.ts";
+import { registerTableInvalidation } from "#shared/cache/registry.ts";
+import { groupToMapForKeys, mapMapValues } from "#shared/fp/records.ts";
+import { requestBatchCache } from "#shared/request/cache.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** A link write run on a caller's open write transaction. */

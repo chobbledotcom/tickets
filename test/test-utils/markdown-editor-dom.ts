@@ -8,7 +8,7 @@
 import { expect } from "@std/expect";
 import { TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { withRequestStore } from "#shared/request-context.ts";
+import { withRequestStore } from "#shared/request/context.ts";
 import { enhanceMarkdownTextarea } from "#src/ui/client/admin/markdown-editor.ts";
 import { BookingPickerTemplate } from "#templates/admin/booking-picker.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";

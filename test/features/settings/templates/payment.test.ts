@@ -8,11 +8,8 @@ import {
   SquareWebhookForm,
 } from "#features/settings/payment.tsx";
 import type { SettingsPageState } from "#features/settings/state.ts";
-import type { PaymentProviderMode } from "#shared/payment-provider-status.ts";
-import {
-  PAYMENT_PROVIDER_IDS,
-  PAYMENT_PROVIDERS,
-} from "#shared/payment-providers.ts";
+import type { PaymentProviderMode } from "#payment/provider-status.ts";
+import { PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasCheckedInput, inputTagWithValue } from "#test-utils/csrf.ts";

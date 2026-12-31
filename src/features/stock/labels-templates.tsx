@@ -4,10 +4,10 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { pageFaultText } from "#shared/param-faults.ts";
-import { generateQrSvg } from "#shared/qr.ts";
+import { generateQrSvg } from "#shared/qr/index.ts";
 import {
   DEFAULT_LABEL_PRESET,
   LABELS_PER_PAGE,

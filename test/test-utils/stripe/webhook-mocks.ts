@@ -1,4 +1,4 @@
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { installUrlHandler, withFetchMock } from "#test-utils/mocks.ts";
 import { stripeErrorResponse } from "#test-utils/stripe/payloads.ts";
 

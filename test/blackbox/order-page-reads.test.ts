@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import {
   assignListing,

@@ -4,10 +4,10 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
-import { idSet } from "#shared/fp-records.ts";
+import { idSet } from "#shared/fp/records.ts";
 import { LAZY_THUMBNAIL_FROM } from "#shared/images/picker.ts";
 import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";

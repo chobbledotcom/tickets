@@ -1,11 +1,11 @@
 import { stub } from "@std/testing/mock";
+import { stripeApi } from "#shared/stripe/index.ts";
 import type {
   StripeCheckoutSession,
   StripeInvoicePayments,
   StripePaidInvoice,
   StripeSubscription,
 } from "#shared/stripe/schemas.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import {
   stripeCheckoutSession,

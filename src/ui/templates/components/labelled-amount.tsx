@@ -1,6 +1,6 @@
 // effects: pure
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 
 /** A label (any content) beside a money amount. */
 export type LabelledAmountProps = { label: Child; amount: number };

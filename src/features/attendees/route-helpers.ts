@@ -40,7 +40,7 @@ import type { FormParams } from "#shared/form-data.ts";
 import { pairKey } from "#shared/keys.ts";
 import { parseListingFields } from "#shared/listings/fields.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type {
   AdminSession,
   Attendee,

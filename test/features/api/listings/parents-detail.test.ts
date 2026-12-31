@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { getActiveHolidays } from "#features/holidays/db.ts";
-import { getAvailableDates } from "#shared/dates.ts";
+import { getAvailableDates } from "#shared/dates/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookableStartDates,

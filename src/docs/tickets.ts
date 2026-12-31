@@ -9,8 +9,8 @@
  * @module
  */
 
-export * from "#shared/apple-wallet.ts";
-export * from "#shared/qr.ts";
-export * from "#shared/svg-ticket.ts";
-export * from "#shared/ticket-url.ts";
+export * from "#shared/apple-wallet/index.ts";
+export * from "#shared/qr/index.ts";
+export * from "#shared/tickets/svg.ts";
+export * from "#shared/tickets/url.ts";
 export * from "#shared/wallets/icons.ts";

@@ -24,7 +24,7 @@ import {
   ADDRESS_LOOKUP_LOCKOUT_MS,
   MAX_ADDRESS_LOOKUPS,
 } from "#shared/limits.ts";
-import { getRequestClientIp } from "#shared/request-context.ts";
+import { getRequestClientIp } from "#shared/request/context.ts";
 import { isStaffRole } from "#types";
 
 /** "address:" namespaces the counters away from login/booking limiters. */

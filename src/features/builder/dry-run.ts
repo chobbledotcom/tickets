@@ -12,7 +12,7 @@ import { DRY_RUN_PULL_ZONE } from "#shared/bunny/cache-policy.ts";
 import { makeCounter } from "#shared/counter.ts";
 import { envFlag } from "#shared/env.ts";
 import { type FetchResult, fetchText } from "#shared/fetch.ts";
-import { createBooleanScope } from "#shared/request-scoped.ts";
+import { createBooleanScope } from "#shared/request/scoped.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
 
 /** True when the site-build surface answers without network. */

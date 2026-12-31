@@ -1,7 +1,7 @@
 // effects: pure
 import * as v from "valibot";
 import { isSecureMode } from "#shared/config.ts";
-import type { Flash } from "#shared/flash-context.ts";
+import type { Flash } from "#shared/flash/context.ts";
 import { SESSION_MAX_AGE_S } from "#shared/limits.ts";
 import { parseJson } from "#shared/validation/parse.ts";
 

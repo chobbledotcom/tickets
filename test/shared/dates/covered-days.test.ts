@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { coveredDays } from "#shared/dates.ts";
+import { coveredDays } from "#shared/dates/index.ts";
 
 describe("coveredDays", () => {
   it("a stay covers every day from its start up to its exclusive end", () => {

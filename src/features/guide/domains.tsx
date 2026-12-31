@@ -11,13 +11,13 @@ import { adminEntryAllowed } from "#shared/admin-pages.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import {
+  adminDestination,
+  adminDestinationAllowed,
+} from "#shared/admin-surface/index.ts";
+import {
   SETTINGS_NAV_ENTRIES,
   type SettingsNavEntry,
 } from "#shared/admin-surface/sections.ts";
-import {
-  adminDestination,
-  adminDestinationAllowed,
-} from "#shared/admin-surface.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";

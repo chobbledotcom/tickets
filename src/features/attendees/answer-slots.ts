@@ -14,7 +14,7 @@ import {
   type QuestionListingMap,
 } from "#db/questions/queries.ts";
 import { unique } from "#fp";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { formatDateRangeLabel } from "#shared/dates/labels.ts";
 import { flatText } from "#shared/flat-text.ts";
 
 export type AnswerSlot = LineSlot & {

@@ -20,7 +20,7 @@ import {
   type AdminApiResource,
   type AdminApiServes,
   adminApiIdParam,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { routeKeysOfLoaders } from "#test/shared/admin-api-example/helpers.ts";
 import {
   recordingTransport,

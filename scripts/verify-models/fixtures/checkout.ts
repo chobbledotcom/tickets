@@ -11,8 +11,10 @@ import { findHeldAnchor } from "#features/api/payment-processing/placeholder-res
 import { ensureDefaultAttendeeStatus } from "#features/statuses/db.ts";
 import type { SubscriptionStart } from "#features/subscriptions/plan.ts";
 import { once, sumOf } from "#fp";
+import type { SessionMetadata } from "#payment/index.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { taggedPaymentReference } from "#payment/provider-reference.ts";
+import { signPrice } from "#payment/signature.ts";
 import {
   installPublicKey,
   MODEL_TIME,
@@ -20,11 +22,9 @@ import {
   seedBooking,
   seedBookingParents,
 } from "#scripts/verify-models/fixtures/db.ts";
-import { type RecordCell, recordCell } from "#shared/fp-cells.ts";
-import { signPrice } from "#shared/payment-signature.ts";
-import type { SessionMetadata } from "#shared/payments.ts";
-import { extractSessionMetadata } from "#shared/session-metadata.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { type RecordCell, recordCell } from "#shared/fp/cells.ts";
+import { extractSessionMetadata } from "#shared/session/metadata.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 
 export const checkoutStart = (
   status: SubscriptionStart["status"] = "trialing",

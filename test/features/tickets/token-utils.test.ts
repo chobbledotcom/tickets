@@ -24,7 +24,7 @@ import {
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { flushPendingWork } from "#shared/pending-work.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { buildCheckinUrl } from "#shared/ticket-url.ts";
+import { buildCheckinUrl } from "#shared/tickets/url.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

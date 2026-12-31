@@ -6,7 +6,7 @@ import { tableCache } from "#db/table-cache.ts";
 import {
   getAllCacheStats,
   invalidateCachesForWrite,
-} from "#shared/cache-registry.ts";
+} from "#shared/cache/registry.ts";
 
 type CachedRow = { id: number; key: string };
 

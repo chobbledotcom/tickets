@@ -39,11 +39,11 @@ import {
 } from "#features/tickets/token-utils.ts";
 import { unique } from "#fp";
 import { t } from "#i18n";
+import type { ValidatedPaymentSession } from "#payment/index.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
-import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
+import { dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
-import { hasNamedBookingPath } from "#shared/package-privacy.ts";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
+import { hasNamedBookingPath } from "#shared/packages/privacy.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import {
   paymentWaitingPage,

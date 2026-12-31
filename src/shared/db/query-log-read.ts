@@ -2,7 +2,7 @@
 /** Request-scoped SQL log readers and wall-clock math for the debug footer. */
 
 import { map, pipe, reduce } from "#fp";
-import { currentRequestStore, storeSlot } from "#shared/request-context.ts";
+import { currentRequestStore, storeSlot } from "#shared/request/context.ts";
 
 /** A single logged query. */
 export type QueryLogEntry = {

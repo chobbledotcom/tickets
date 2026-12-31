@@ -43,7 +43,7 @@ import {
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
 import type { PackageMemberInput } from "#features/groups/fields.ts";
 import { mapNotNullish } from "#fp";
-import { foldGroupedForKeys, mapMapValues } from "#shared/fp-records.ts";
+import { foldGroupedForKeys, mapMapValues } from "#shared/fp/records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";

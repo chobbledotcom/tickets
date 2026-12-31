@@ -1,6 +1,6 @@
 // effects: pure
 import { t } from "#i18n";
-import { buildEmbedSnippets } from "#shared/embed.ts";
+import { buildEmbedSnippets } from "#shared/embed/index.ts";
 import { CopyableInputRow } from "#templates/admin/copyable-row.tsx";
 import { LabelledRow } from "#templates/components/labelled-row.tsx";
 

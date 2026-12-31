@@ -6,8 +6,8 @@ import type {
   ReadyRefundCandidate,
   RefundReadinessResult,
 } from "#features/refunds/readiness.ts";
-import type { RefundProviderCapability } from "#shared/payment-providers.ts";
-import { requestProviderRefund } from "#shared/provider-refunds.ts";
+import type { RefundProviderCapability } from "#payment/providers.ts";
+import { requestProviderRefund } from "#shared/provider-refunds/index.ts";
 import { completedRefund } from "#test-utils/payment-state.ts";
 import type { PaymentProviderType } from "#types";
 import { provider, type RecordingProvider } from "./helpers.ts";

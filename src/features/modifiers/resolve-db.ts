@@ -12,13 +12,13 @@ import { listingGroups } from "#db/groups/table.ts";
 import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { addToTotal, byId, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
-import { formatCurrency, toMinorUnits } from "#shared/currency.ts";
+import type { CheckoutItem, ModifierSpec } from "#payment/index.ts";
+import { formatCurrency, toMinorUnits } from "#shared/currency/index.ts";
 import { matchKey } from "#shared/keys.ts";
 import {
   scopeIsChildDeadEnd,
   scopeReachesPage,
 } from "#shared/listings/parents-rules.ts";
-import type { CheckoutItem, ModifierSpec } from "#shared/payments.ts";
 import type { Modifier } from "#types";
 import {
   bookingModifierRows,

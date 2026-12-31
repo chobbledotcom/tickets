@@ -13,9 +13,9 @@ import {
   type AdminApiTransport,
   adminApiList,
   adminApiListWithSchema,
-} from "#shared/admin-api-client.ts";
-import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/client.ts";
+import type { ItemRefSchema } from "#shared/admin-api/item-links.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 
 type ItemRef = v.InferOutput<typeof ItemRefSchema>;
 

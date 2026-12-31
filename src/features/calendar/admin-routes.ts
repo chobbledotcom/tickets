@@ -65,11 +65,14 @@ import {
 } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { getAvailableDates, listingDateToCalendarDate } from "#shared/dates.ts";
-import { idSet } from "#shared/fp-records.ts";
+import {
+  getAvailableDates,
+  listingDateToCalendarDate,
+} from "#shared/dates/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
+import { idSet } from "#shared/fp/records.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import type { AvailabilityRow } from "#templates/admin/availability-checker.tsx";
 import type { DatePickerDate } from "#templates/date-picker.tsx";
 import {

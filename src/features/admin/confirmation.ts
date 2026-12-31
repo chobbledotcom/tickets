@@ -24,14 +24,14 @@ import {
 } from "#features/http/response.ts";
 import { asString } from "#fp";
 import { t } from "#i18n";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { adminDestinationAt } from "#shared/admin-surface/index.ts";
 import {
   type AuthedBase,
   type AuthedHandlerArgs,
   type AuthedHandleStep,
   authedHandlerWithStep,
 } from "#shared/app-forms.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import { getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";

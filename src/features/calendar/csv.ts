@@ -20,8 +20,8 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import { type Column, CSV } from "#shared/csv/index.ts";
 import { listingDetails } from "#shared/listings/details.ts";
 import { appleMapsUrl, googleMapsUrl } from "#shared/maps.ts";
-import { formatDatetimeShortInTz } from "#shared/timezone.ts";
-import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
+import { DEFAULT_TIMEZONE } from "#shared/timezone/default.ts";
+import { formatDatetimeShortInTz } from "#shared/timezone/index.ts";
 import type { Attendee } from "#types";
 import type { CalendarAttendeeRow } from "./templates.tsx";
 

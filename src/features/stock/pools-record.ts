@@ -9,7 +9,7 @@ import {
   stockPoolPart,
   stockPoolWrites,
 } from "#db/stock/pools.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
 import { refusalVerdict, resultWrites } from "#shared/rest/record-command.ts";

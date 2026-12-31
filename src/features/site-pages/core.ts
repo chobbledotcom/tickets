@@ -12,7 +12,7 @@
 
 import { minWith } from "@std/collections/min-with";
 import { byId, mapNotNullish, requiredMapValue, uniqueBy } from "#fp";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { ancestorWalk, wouldCycle } from "#shared/tree.ts";
 import type { SitePageItem, SitePageItemType, SitePageNavRow } from "#types";
 import { sitePageItemTargets, targetOfPageItem } from "./target.ts";

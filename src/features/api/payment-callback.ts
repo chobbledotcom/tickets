@@ -33,16 +33,16 @@ import type {
   PaymentResult,
 } from "#features/api/webhook-types.ts";
 import {
-  isSessionRejection,
-  type SessionRejection,
-} from "#payment/validated-session.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
-import {
   getPaymentProviderForExistingPayments,
   type RetrieveSessionResult,
   type ValidatedPaymentSession,
   type WebhookSessionResult,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import {
+  isSessionRejection,
+  type SessionRejection,
+} from "#payment/validated-session.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 
 /** A session the provider resolved and the boundary can read. */
 type FoundSession = { readonly session: ValidatedPaymentSession };

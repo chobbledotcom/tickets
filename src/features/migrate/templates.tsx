@@ -8,13 +8,10 @@
  * choice for each row. */
 
 import { t } from "#i18n";
+import { PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
-import type { FlashFields } from "#shared/flash-fields.ts";
+import type { FlashFields } from "#shared/flash/fields.ts";
 import { Flash } from "#shared/forms/flash.tsx";
-import {
-  PAYMENT_PROVIDER_IDS,
-  PAYMENT_PROVIDERS,
-} from "#shared/payment-providers.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { SubmitRow } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";

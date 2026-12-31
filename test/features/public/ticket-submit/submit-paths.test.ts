@@ -9,7 +9,7 @@ import { describe, it } from "@std/testing/bdd";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { settings } from "#db/settings.ts";
 import type { ModifierInput } from "#features/modifiers/db.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";

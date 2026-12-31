@@ -4,7 +4,7 @@
  *  list. */
 
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount-hint.ts";
+import { RESERVATION_AMOUNT_HINT } from "#shared/reservation/amount-hint.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 
 /* jscpd:ignore-start -- a list of strings, not code */

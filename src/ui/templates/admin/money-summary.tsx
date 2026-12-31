@@ -1,5 +1,5 @@
 // effects: pure
-import { formatSignedCurrency } from "#shared/currency.ts";
+import { formatSignedCurrency } from "#shared/currency/index.ts";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { colClass } from "#templates/components/table-columns.ts";
 

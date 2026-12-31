@@ -41,7 +41,7 @@ import {
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { map } from "#fp";
-import { groupToMapForKeys } from "#shared/fp-records.ts";
+import { groupToMapForKeys } from "#shared/fp/records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Modifier } from "#types";
 import type {

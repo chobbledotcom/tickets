@@ -6,7 +6,7 @@ import {
   resolveSumupCheckoutById,
   toSumupPaymentStatus,
 } from "#shared/sumup/checkout-resolution.ts";
-import { sumupApi } from "#shared/sumup.ts";
+import { sumupApi } from "#shared/sumup/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { logLogged, useDebugLogSpy } from "#test-utils/debug-log.ts";
 import {

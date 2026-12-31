@@ -7,14 +7,14 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
+import { paymentProviderHasCredentials } from "#payment/provider-status.ts";
 import { envFlag, getEnv, requireEnv } from "#shared/env.ts";
-import { stateCell } from "#shared/fp-cells.ts";
-import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import {
   currentRequestStore,
   getRequestEffectiveDomain,
   setRequestEffectiveDomain,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 import { slugify } from "#shared/slug.ts";
 import type { PaymentProviderType } from "#types";
 
@@ -165,7 +165,7 @@ export const setEffectiveDomainForTest = (domain: string): void => {
 export const getEmbedHosts = async (): Promise<string[]> => {
   const raw = settingsRead.embedHosts;
   if (!raw) return [];
-  const { parseEmbedHosts } = await import("#shared/embed-hosts.ts");
+  const { parseEmbedHosts } = await import("#shared/embed/hosts.ts");
   return parseEmbedHosts(raw);
 };
 

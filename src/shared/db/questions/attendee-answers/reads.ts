@@ -46,7 +46,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { groupToMap, mapParallel, requiredMapValue } from "#fp";
-import { groupToMapForKeys } from "#shared/fp-records.ts";
+import { groupToMapForKeys } from "#shared/fp/records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import { changedAnswersPart } from "./at-booking.ts";
 import { type OwnerKeyReader, openOwnerAnswerRowsWith } from "./owner-text.ts";

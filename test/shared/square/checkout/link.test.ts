@@ -7,7 +7,7 @@ import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { queryOne } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { squareLinkEndsAt } from "#shared/square/checkout.ts";
 import type { CreatePaymentLinkInput } from "#shared/square/client.ts";

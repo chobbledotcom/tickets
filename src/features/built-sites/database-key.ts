@@ -5,7 +5,7 @@ import { createIdEntityHandler } from "#features/http/entity.ts";
 import { htmlResponse, redirectResponse } from "#features/http/response.ts";
 import { pageGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { adminRecordPath } from "#shared/admin-surface.ts";
+import { adminRecordPath } from "#shared/admin-surface/index.ts";
 import {
   completeDatabaseKeyRotation,
   databaseKeyIssueUrl,

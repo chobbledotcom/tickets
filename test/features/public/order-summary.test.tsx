@@ -1,12 +1,12 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { orderSummary } from "#features/public/order-summary.tsx";
-import { type PricedOrder, priceCheckout } from "#shared/checkout-pricing.ts";
 import {
   type CheckoutIntent,
   type CheckoutItem,
   checkoutItem,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import { type PricedOrder, priceCheckout } from "#shared/checkout/pricing.ts";
 import { testListing } from "#test-utils/factories.ts";
 
 /** One assigned-site plan line through the production constructor. */

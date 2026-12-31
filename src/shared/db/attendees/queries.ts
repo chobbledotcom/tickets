@@ -43,7 +43,7 @@ import {
 import { fieldById, unique } from "#fp";
 import type { AttendeeSort } from "#shared/attendees/list-controls.ts";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
-import { groupToMapForKeys } from "#shared/fp-records.ts";
+import { groupToMapForKeys } from "#shared/fp/records.ts";
 import type { PagedRows } from "#shared/paged-read.ts";
 import type { Attendee } from "#types";
 import { ATTENDEE_KIND } from "./kind.ts";

@@ -12,7 +12,7 @@ import { type SqlStatement, sql } from "#db/sql.ts";
 import {
   registerTableInvalidation,
   type Unregister,
-} from "#shared/cache-registry.ts";
+} from "#shared/cache/registry.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { stubTransaction } from "#test-utils/db-helpers/stub-transaction.ts";

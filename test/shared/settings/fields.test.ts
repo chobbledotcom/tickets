@@ -5,9 +5,9 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
+import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import {
   CUSTOM_SETTINGS_FIELDS,
   emailTemplateSettingsFields,

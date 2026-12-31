@@ -15,7 +15,7 @@ import type { PaymentFailureResult } from "#features/api/webhook-types.ts";
 import { paymentErrorResponse } from "#features/http/payment-response.ts";
 import { publicPageResponse } from "#features/http/response.ts";
 import { t } from "#i18n";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
+import type { ValidatedPaymentSession } from "#payment/index.ts";
 import { successPage } from "#templates/payment.tsx";
 import { formatPaymentError } from "./index.ts";
 import { type LostOrderReason, reportLostOrder } from "./lost-order.ts";

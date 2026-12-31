@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectErrorFlash,

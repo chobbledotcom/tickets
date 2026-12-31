@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { ErrorCode } from "#shared/logger.ts";
-import { runWithRequestContext } from "#shared/request-context.ts";
+import { runWithRequestContext } from "#shared/request/context.ts";
 import "#shared/sentry-sdk.ts";
 import { captureServerError, initSentry } from "#shared/sentry/index.ts";
 import {

@@ -2,10 +2,10 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { adminPath, adminPattern } from "#shared/admin-surface/index.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import { STOCK_TARGETS } from "#shared/stock/targets.ts";
 import type { TableColumn } from "#shared/tables/column.ts";

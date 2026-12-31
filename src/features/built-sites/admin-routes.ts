@@ -10,7 +10,7 @@ import type { RouteHandlerFn } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { isBuilderEnabled } from "#shared/config.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
-import { qualifyingTierListingsPart } from "#shared/renewal-tier.ts";
+import { qualifyingTierListingsPart } from "#shared/renewal/tier.ts";
 import { listWithPart } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { rotateRenewalToken } from "#shared/site/renewal.ts";

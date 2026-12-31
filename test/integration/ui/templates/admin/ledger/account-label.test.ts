@@ -10,7 +10,7 @@ import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
   type AdminDestinationId,
   adminRecordPath,
-} from "#shared/admin-surface.ts";
+} from "#shared/admin-surface/index.ts";
 import { account } from "#shared/ledger/account.ts";
 import {
   attendeeLinkRefs,

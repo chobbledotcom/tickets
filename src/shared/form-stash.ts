@@ -13,7 +13,7 @@
 
 import { generateSecureToken } from "#crypto/utils.ts";
 import { partition } from "#fp";
-import { registerCache } from "#shared/cache-registry.ts";
+import { registerCache } from "#shared/cache/registry.ts";
 import {
   FORM_STASH_MAX_BYTES,
   FORM_STASH_MAX_ENTRIES,

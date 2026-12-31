@@ -33,10 +33,10 @@ import { AttendeeLogisticsPanel } from "#features/logistics/attendee-tab-templat
 import { refundReferenceProblemMessage } from "#features/refunds/readiness-problem.ts";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminRecordPath } from "#shared/admin-surface.ts";
+import { adminRecordPath } from "#shared/admin-surface/index.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { isOwnerRole } from "#types";
 import { AttendeeFormPanel } from "./form.tsx";
 import { bookingsFromExisting } from "./form-dates.ts";

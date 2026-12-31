@@ -8,7 +8,7 @@ import type {
   ProviderRefundDependencies,
   ProviderRefundTarget,
   RefundEngineProvider,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import {
   chargeMoney,
   completedRefund,

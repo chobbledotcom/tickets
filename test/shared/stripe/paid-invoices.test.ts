@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stripeClient } from "#test-utils/stripe/fixtures.ts";
 import { stripePaidInvoice } from "#test-utils/stripe/payloads.ts";

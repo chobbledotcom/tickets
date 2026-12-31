@@ -24,13 +24,13 @@ import { byId } from "#fp";
 import {
   type CreateAdjustment,
   taxableChargeAmounts,
-} from "#shared/checkout-complete.ts";
-import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
+} from "#shared/checkout/complete.ts";
+import { listPriceOrder, type PricedOrder } from "#shared/checkout/pricing.ts";
 import { ATTENDEE_FEATURE_KEYS } from "#shared/records/attendee-answer-keys.ts";
 import { withoutHiddenKeys } from "#shared/records/write-access.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { featureOffResponse } from "#shared/rest/resource-feature.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { Attendee } from "#types";
 import { type ApiExternalLink, holderOfExternalLink } from "./api-external.ts";
 import {

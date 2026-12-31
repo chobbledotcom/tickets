@@ -6,9 +6,9 @@ import {
   getSealedSumupCheckout,
   openSumupCheckout,
 } from "#db/sumup-checkouts.ts";
+import type { ModifierSpec } from "#payment/index.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
-import type { ModifierSpec } from "#shared/payments.ts";
-import { sumupApi } from "#shared/sumup.ts";
+import { sumupApi } from "#shared/sumup/index.ts";
 import {
   expectClosedCheckoutFailure,
   expectSameThrown,

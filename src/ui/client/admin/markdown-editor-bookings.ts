@@ -23,7 +23,7 @@ import {
   bookingShortcode,
 } from "#booking/embed.ts";
 import { makeCounter } from "#shared/counter.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import {
   cloneContent,
   createButton,

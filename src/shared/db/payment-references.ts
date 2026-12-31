@@ -33,7 +33,7 @@ import type {
   UntaggedPaymentReference,
 } from "#payment/provider-reference.ts";
 import { type RefundState, refundStateOf } from "#payment/refund-state.ts";
-import { mapGroupedRows } from "#shared/fp-records.ts";
+import { mapGroupedRows } from "#shared/fp/records.ts";
 
 export type RefundPaymentReferenceSource = {
   id: number;

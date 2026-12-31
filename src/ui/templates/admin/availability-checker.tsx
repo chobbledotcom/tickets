@@ -13,7 +13,7 @@
  */
 
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { SELECT_PREFIX, START_DATE_FIELD } from "#shared/order/select.ts";
 import type { TableColumn } from "#shared/tables/column.ts";

@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
-import { toMajorUnits } from "#shared/currency.ts";
+import { toMajorUnits } from "#shared/currency/index.ts";
 import { runWithStorageConfig } from "#shared/storage/index.ts";
 import { expectImageErrorRedirect } from "#test/integration/server/images/helpers.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";

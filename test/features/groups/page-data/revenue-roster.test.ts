@@ -93,8 +93,8 @@ describeWithEnv(
         // A daily member needs a dated booking; the form helper posts date-less,
         // so book atomically like the checkout would.
         const { attendeesApi } = await import("#db/attendees/api.ts");
-        const { addDays } = await import("#shared/dates.ts");
-        const { todayInTz } = await import("#shared/timezone.ts");
+        const { addDays } = await import("#shared/dates/index.ts");
+        const { todayInTz } = await import("#shared/timezone/index.ts");
         const booked = await attendeesApi.createAttendeeAtomic({
           bookings: [
             {

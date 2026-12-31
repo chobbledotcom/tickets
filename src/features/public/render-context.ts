@@ -15,7 +15,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { selectedAttributesPart } from "#features/attributes/db.ts";
 import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import { bookingFieldsPart } from "#features/modifiers/resolve-db.ts";
-import { getIframeMode } from "#shared/request-context.ts";
+import { getIframeMode } from "#shared/request/context.ts";
 import { allChildListings } from "./child-listings.ts";
 import { childCapacityInfo } from "./discovery/combined-capacity.ts";
 import { applyBookingPageParentSoldOut } from "./discovery.ts";

@@ -12,7 +12,7 @@ import {
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { filter, flatMap, mapNotNullish, pipe, sumByKey, uniqueBy } from "#fp";
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { availableDayCounts, dayPriceFor, type ListingWithCount } from "#types";
 import { answerableQuestion } from "./questions.tsx";
 import type { ChildRenderCtx } from "./types.ts";

@@ -9,8 +9,8 @@ import {
   type AttendeeLinkRefs,
   attendeeAdminPath,
 } from "#shared/attendees/links.ts";
-import { formatRecordDate } from "#shared/date-labels.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
+import { formatRecordDate } from "#shared/dates/labels.ts";
 import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";

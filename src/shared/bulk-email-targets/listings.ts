@@ -10,7 +10,7 @@ import {
 import { dateToRange } from "#db/capacity.ts";
 import { projectPart } from "#db/fill-together.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {

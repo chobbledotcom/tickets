@@ -7,7 +7,7 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import { formatCurrency, getDecimalPlaces } from "#shared/currency.ts";
+import { formatCurrency, getDecimalPlaces } from "#shared/currency/index.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
 import type { Field } from "#shared/forms/field.ts";

@@ -10,7 +10,7 @@ import {
 } from "#features/api/folded-booking.ts";
 import { handleBookPackage } from "#features/api/packages.ts";
 import { ListingBookingBodySchema } from "#features/api/request-schemas.ts";
-import { type CheckoutIntent, checkoutItem } from "#shared/payments.ts";
+import { type CheckoutIntent, checkoutItem } from "#payment/index.ts";
 import { flushAsync, stubWebhookFetch } from "#test/shared/webhook/helpers.ts";
 import type { BookResponseBody } from "#test-utils/api/helpers.ts";
 import {

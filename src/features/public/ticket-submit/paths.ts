@@ -23,17 +23,17 @@ import {
 } from "#features/public/ticket-payment.ts";
 import type { TicketCtx } from "#features/public/types.ts";
 import { requirePublicDefaultStatus } from "#features/statuses/db.ts";
-import { owedOrderForLedger } from "#shared/checkout-ledger.ts";
+import type { CheckoutIntent, CheckoutItem } from "#payment/index.ts";
+import { owedOrderForLedger } from "#shared/checkout/ledger.ts";
 import {
   type PricedOrder,
   priceCheckout,
   ticketPaymentBreakdown,
-} from "#shared/checkout-pricing.ts";
+} from "#shared/checkout/pricing.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
 import { heldFreeTexts } from "#shared/email/answers.ts";
-import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
-import { createFreeReservation } from "#shared/free-reservation.ts";
-import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
+import { dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
+import { createFreeReservation } from "#shared/reservation/free.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 import type { ContactInfo } from "#types";
 

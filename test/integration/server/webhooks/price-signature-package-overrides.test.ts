@@ -143,8 +143,8 @@ describeWithEnv(
       listingId: number,
       price: number,
     ) => {
-      const { addDays } = await import("#shared/dates.ts");
-      const { todayInTz } = await import("#shared/timezone.ts");
+      const { addDays } = await import("#shared/dates/index.ts");
+      const { todayInTz } = await import("#shared/timezone/index.ts");
       return signMeta(
         webhookMeta({
           date: addDays(testDate(todayInTz("UTC")), 2),

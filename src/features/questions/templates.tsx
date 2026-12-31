@@ -8,9 +8,9 @@ import type { AnswerAggregateRecalculation } from "#db/questions/aggregates.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { adminPath, adminPattern } from "#shared/admin-surface/index.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
 import { childEditPage } from "#templates/admin/child-edit-page.tsx";
 import {

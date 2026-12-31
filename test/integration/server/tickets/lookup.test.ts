@@ -12,7 +12,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
-import { verifyAttachmentUrl } from "#shared/attachment-url.ts";
+import { verifyAttachmentUrl } from "#shared/attachments/url.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

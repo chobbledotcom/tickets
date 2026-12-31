@@ -6,11 +6,11 @@
  */
 
 import * as v from "valibot";
+import { paymentWebhookUrl } from "#payment/webhook-address.ts";
 import { formatBunnyError } from "#scripts/deploy-edge-lib.ts";
 import type { FetchText, FetchTextResult } from "#scripts/fetch-text.ts";
 import { parseAnswer } from "#scripts/preview/answers.ts";
 import { eachInOrder } from "#scripts/preview/steps.ts";
-import { paymentWebhookUrl } from "#shared/payment-webhook-address.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 export type StripeIo = { fetchText: FetchText; secretKey: string };

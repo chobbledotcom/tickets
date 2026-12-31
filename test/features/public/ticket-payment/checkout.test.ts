@@ -7,13 +7,13 @@ import {
   checkAvailability,
   runCheckoutFlow,
 } from "#features/public/ticket-payment.ts";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import {
   type CheckoutIntent,
   type CheckoutSessionResult,
   paymentsApi,
-} from "#shared/payments.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+} from "#payment/index.ts";
+import { setSuppressDebugLogs } from "#shared/log-settings.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 const intent: CheckoutIntent = {

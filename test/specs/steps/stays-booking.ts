@@ -1,8 +1,8 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
-import { formatRecordDate } from "#shared/date-labels.ts";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { formatRecordDate } from "#shared/dates/labels.ts";
 import {
   adminBrowser,
   browserSeenBy,

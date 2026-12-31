@@ -10,7 +10,7 @@ import {
   type SelectedAttributeFilters,
 } from "#features/attributes/filter.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { type FilterBarOption, renderFilterBar } from "#shared/filter-bar.ts";
+import { type FilterBarOption, renderFilterBar } from "#shared/filter/bar.ts";
 
 /** The bar's label, or null for a bar whose options name themselves. */
 export type FilterBarProps = {

@@ -49,7 +49,7 @@ import {
   type ContactInfoKey,
   contactInfoFrom,
   pickContactInfo,
-} from "#shared/contact-info.ts";
+} from "#shared/contact/info.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";

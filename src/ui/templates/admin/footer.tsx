@@ -23,13 +23,13 @@ import { escapeHtml } from "#jsx/escape-html.ts";
 import {
   adminDestinationAllowed,
   adminPattern,
-} from "#shared/admin-surface.ts";
-import { type CacheStat, getAllCacheStats } from "#shared/cache-registry.ts";
+} from "#shared/admin-surface/index.ts";
+import { type CacheStat, getAllCacheStats } from "#shared/cache/registry.ts";
 import {
   currentRequestStore,
   storeSlot,
   withRequestStore,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 import { getUptimeSeconds } from "#shared/uptime.ts";
 import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 

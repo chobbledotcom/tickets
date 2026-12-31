@@ -28,7 +28,7 @@ import { activeHolidaysPart } from "#features/holidays/db.ts";
 import { htmlResponse } from "#features/http/response.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { fieldById } from "#fp";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import {
   type AttendeeListSetup,
   type AttendeeListState,
@@ -43,7 +43,7 @@ import {
   listingCategory,
 } from "#shared/listings/filter.ts";
 import { readAllPages } from "#shared/paged-read.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import type { Attendee, NamedRecord } from "#types";
 import { adminAttendeesListPage } from "./list.tsx";

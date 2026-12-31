@@ -20,7 +20,7 @@ import {
   ListingsPageBodySchema,
   ListingsPageWithoutCategoriesBodySchema,
 } from "#features/site-pages/api-schema.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import { crudDocs, type EndpointDoc, json } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";

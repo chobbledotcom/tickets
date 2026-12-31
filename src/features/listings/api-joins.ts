@@ -15,7 +15,7 @@ import {
   hasChildEdges,
   packageChildEdgeConflict,
   packageChildEdgeError,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 import {
   type PreparedListingBaseJoins,
   persistListingBaseJoins,

@@ -14,8 +14,8 @@ import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { mapById } from "#fp";
-import { capacityRuleTypeSql } from "#shared/capacity-rules.ts";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { capacityRuleTypeSql } from "#shared/capacity/rules.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { perDayLoads, spanLoadsOf } from "./range.ts";
 
 /** The read of the groups that carry a cap. */

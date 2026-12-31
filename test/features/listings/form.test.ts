@@ -21,7 +21,7 @@ import {
   updateListingFromForm,
 } from "#features/listings/form.ts";
 import { t } from "#i18n";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { listingRecord } from "#shared/records/listings.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

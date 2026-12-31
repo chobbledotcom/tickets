@@ -15,7 +15,7 @@ import {
 import { fieldById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
-import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
+import { isQualifyingTierListing } from "#shared/renewal/tier.ts";
 import type { SitePage, SitePageItemType } from "#types";
 import type { EditModel, ListModel, ResolvedItem } from "./admin-templates.tsx";
 import { eligibleChildPages } from "./core.ts";

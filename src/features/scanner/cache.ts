@@ -29,12 +29,12 @@ import { chunk, flatMap, mapParallel } from "#fp";
 import { sortedByString } from "#fp-strings";
 import { expiresIn } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { hmacHex, importHmacKey } from "#shared/sha256.ts";
 import type {
   TicketCacheEntry,
   TicketCachePageSchema,
-} from "#shared/ticket-cache.ts";
+} from "#shared/tickets/cache.ts";
 import type { Attendee } from "#types";
 import type { ScanScope } from "./answer.ts";
 import {

@@ -7,9 +7,9 @@
  */
 
 import { stub } from "@std/testing/mock";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import {
   keepsWhatTheOrganiserSaw,
   requireGroup,

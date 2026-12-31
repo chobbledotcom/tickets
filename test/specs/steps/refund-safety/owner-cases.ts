@@ -7,8 +7,8 @@ import {
   type ProviderRefundDependencies,
   type ProviderRefundTarget,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
-import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
+} from "#shared/provider-refunds/index.ts";
+import { sumupPaymentProvider } from "#shared/sumup/provider.ts";
 import { refundProviderFor } from "#test/specs/steps/refund-safety/common.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";

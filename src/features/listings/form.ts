@@ -30,7 +30,7 @@ import { formDataToParams } from "#features/http/csrf.ts";
 import { listingSaveOrphanedAddOnTx } from "#features/modifiers/add-on-reachability.ts";
 import { range } from "#fp";
 import { t } from "#i18n";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import {
   applyDemoOverrides,
   LISTING_DEMO_FIELDS,

@@ -28,13 +28,13 @@ import {
 } from "#features/http/response.ts";
 import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { getFlash } from "#shared/flash-context.ts";
+import { getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { bestEffort } from "#shared/logger.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { tryResultAsync } from "#shared/result.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { parseParams, singleParam } from "#shared/validation/params.ts";
 import { setAttendeePhoneIndexIfEmpty } from "./attendee-phone-index.ts";

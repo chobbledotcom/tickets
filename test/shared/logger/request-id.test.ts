@@ -10,7 +10,7 @@ import {
   logRequest,
   setSuppressRequestLogs,
 } from "#shared/logger.ts";
-import { getRequestId } from "#shared/request-context.ts";
+import { getRequestId } from "#shared/request/context.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withCountedRandomWords } from "#test-utils/random.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";

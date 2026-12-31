@@ -19,7 +19,7 @@ import {
 import { type QuestionInput, questionsOrder } from "#db/questions/tables.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { QUESTION_FIELDS } from "./fields.ts";

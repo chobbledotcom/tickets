@@ -56,7 +56,7 @@ import {
 import { renderMarkdown } from "#shared/markdown/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { fail, ok } from "#shared/response.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   buildBulkPayload,

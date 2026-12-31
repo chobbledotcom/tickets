@@ -15,8 +15,8 @@ import { toBase64Url } from "#crypto/utils.ts";
 import type { WalletPassData } from "#features/tickets/token-utils.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { currencyFormat } from "#shared/currency-format.ts";
-import { startOfHour } from "#shared/dates.ts";
+import { currencyFormat } from "#shared/currency/format.ts";
+import { startOfHour } from "#shared/dates/index.ts";
 
 /** Google Wallet credentials from service account */
 export type GoogleWalletCredentials = {

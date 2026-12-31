@@ -12,8 +12,8 @@ import { getEnv } from "#shared/env.ts";
 import {
   publicPageNow,
   reachedPublicPageCutoff,
-} from "#shared/public-page-deadline.ts";
-import { requestSlot, storeSlot } from "#shared/request-context.ts";
+} from "#shared/public/page-deadline.ts";
+import { requestSlot, storeSlot } from "#shared/request/context.ts";
 import { DAY_MS, parseDateMs } from "#shared/time-constants.ts";
 
 /** Parse positive integer warning days, or return defaultVal on bad input. */

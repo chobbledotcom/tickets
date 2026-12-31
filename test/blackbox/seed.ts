@@ -12,9 +12,9 @@ import {
   PREVIEW_GROUP,
   PREVIEW_LISTING,
 } from "#scripts/preview/fixtures.ts";
-import { adminApiWrite } from "#shared/admin-api-client.ts";
-import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { adminApiWrite } from "#shared/admin-api/client.ts";
+import type { ItemRefSchema } from "#shared/admin-api/item-links.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import type { CreateListingBody } from "#shared/records/listing-body.ts";
 import { type Api, createApi, expectJson } from "#test/blackbox/api.ts";

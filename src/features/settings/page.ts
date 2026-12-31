@@ -11,6 +11,12 @@ import { applyFlash } from "#features/http/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import { pageGuardRun } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
+import { existingPaymentProviderState } from "#payment/existing-provider.ts";
+import {
+  paymentProviderHasCredentials,
+  paymentProviderMode,
+} from "#payment/provider-status.ts";
+import { getPaymentWebhookUrl } from "#payment/webhook-url.ts";
 import { enabledFeaturesWithUsage } from "#shared/admin-features.ts";
 import { getCdnHostname } from "#shared/bunny/cdn.ts";
 import {
@@ -21,14 +27,8 @@ import {
 } from "#shared/config.ts";
 import { hostEmail } from "#shared/email/index.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
-import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
-import { getFlashFormId } from "#shared/flash-context.ts";
+import { getFlashFormId } from "#shared/flash/context.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
-import {
-  paymentProviderHasCredentials,
-  paymentProviderMode,
-} from "#shared/payment-provider-status.ts";
-import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
 import { settingsFormId } from "#shared/settings/endpoints.ts";
 import {
   EMAILS_ADMIN_PATH,

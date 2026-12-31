@@ -12,8 +12,8 @@ import {
 import { authPageAt, pageGuardRun } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { formatDatetimeLabel } from "#shared/dates.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
+import { formatDatetimeLabel } from "#shared/dates/index.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_BACKUPS } from "#shared/limits.ts";
 import { ErrorCode, logError, logErrorLocal } from "#shared/logger.ts";

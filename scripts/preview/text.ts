@@ -15,11 +15,11 @@ import {
 import {
   type AdminApiTransport,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
+} from "#shared/admin-api/client.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 
 type FixedPageAnswer = v.InferOutput<typeof FixedPageResponseSchema>["page"];
 

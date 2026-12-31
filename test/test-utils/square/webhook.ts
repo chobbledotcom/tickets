@@ -1,5 +1,5 @@
-import { computeHmacSha256, hmacToBase64 } from "#shared/payment-crypto.ts";
-import type { WebhookEvent } from "#shared/payments.ts";
+import { computeHmacSha256, hmacToBase64 } from "#payment/crypto.ts";
+import type { WebhookEvent } from "#payment/index.ts";
 
 type SignedSquareWebhook = { payload: string; signature: string };
 

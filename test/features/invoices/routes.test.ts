@@ -6,7 +6,7 @@ import { afterEach, describe, it } from "@std/testing/bdd";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { settings } from "#db/settings.ts";
 import { INVOICE_BODY_TEMPLATE } from "#features/invoices/defaults.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { assertAdminHtmlWithCookie } from "#test-utils/assertions/html.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";

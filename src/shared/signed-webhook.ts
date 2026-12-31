@@ -6,13 +6,13 @@
  * ends the check.
  */
 
-import { nowSeconds } from "#shared/now.ts";
 import {
   computeHmacSha256,
   hmacToBase64,
   hmacToHex,
   secureCompare,
-} from "#shared/payment-crypto.ts";
+} from "#payment/crypto.ts";
+import { nowSeconds } from "#shared/now.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 

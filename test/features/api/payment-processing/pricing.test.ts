@@ -8,8 +8,8 @@ import {
   paidByItem,
   paidPricingRefund,
 } from "#features/api/payment-processing/pricing.ts";
-import { type PricedOrder, priceCheckout } from "#shared/checkout-pricing.ts";
-import type { CheckoutItem, ModifierSpec } from "#shared/payments.ts";
+import type { CheckoutItem, ModifierSpec } from "#payment/index.ts";
+import { type PricedOrder, priceCheckout } from "#shared/checkout/pricing.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { pricedOrder } from "#test-utils/factories-pricing.ts";
 import { testWithSetting } from "#test-utils/settings.ts";

@@ -7,8 +7,8 @@
 
 import { imageUsesPart } from "#db/images.ts";
 import { mapById } from "#fp";
-import { wireItemRefs } from "#shared/admin-api-item-links.ts";
-import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { wireItemRefs } from "#shared/admin-api/item-links.ts";
+import type { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
 import type { WriteBody, WriteMapper } from "#shared/rest/crud-api-types.ts";

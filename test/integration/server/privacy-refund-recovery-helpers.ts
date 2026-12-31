@@ -4,7 +4,7 @@ import { stub } from "@std/testing/mock";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
 import { handleRequest } from "#routes";
-import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
+import { sumupPaymentProvider } from "#shared/sumup/provider.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { foundCharge, fullyRefundedMoney } from "#test-utils/payment-state.ts";

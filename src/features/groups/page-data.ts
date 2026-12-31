@@ -25,7 +25,7 @@ import { packageShareable } from "#features/public/group-liveness.ts";
 import { buyerSeesMember } from "#features/public/group-members.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import { type Group, isOwnerRole, type ListingWithCount } from "#types";
 import { GroupAttendeesPanel } from "./attendees-panel.tsx";

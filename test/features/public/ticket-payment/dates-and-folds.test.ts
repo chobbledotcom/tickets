@@ -18,8 +18,8 @@ import {
 import { loadChildrenByParentId } from "#features/public/child-listings.ts";
 import { foldSelectedChildren } from "#features/public/ticket-payment.ts";
 import type { ChildrenByParentId, TicketCtx } from "#features/public/types.ts";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { allDays, createTestListing } from "#test-utils/db-helpers/listings.ts";

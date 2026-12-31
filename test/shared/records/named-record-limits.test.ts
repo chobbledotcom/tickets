@@ -24,7 +24,7 @@ import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { groupInput } from "#test/features/groups/helpers.ts";
 import { builtSiteFormInput } from "#test/shared/db/built-sites/fixtures.ts";
-import { inputFor } from "#test/shared/listings-actions/helpers.ts";
+import { inputFor } from "#test/shared/listings/actions/helpers.ts";
 import { statusInput } from "#test-utils/db-helpers/attendee-statuses.ts";
 
 const SOURCE_PATTERN = "https://dashboard.stripe.com/invoices/{external_id}";

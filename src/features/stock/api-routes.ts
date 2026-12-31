@@ -35,7 +35,7 @@ import { t } from "#i18n";
 import {
   ADMIN_API_RESOURCES,
   adminApiIdParam,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { apiFaultText, readApiParams } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { RecordHydration } from "#shared/rest/crud-api-types.ts";

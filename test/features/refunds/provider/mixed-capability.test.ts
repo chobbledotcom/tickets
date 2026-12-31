@@ -5,7 +5,7 @@ import { processRefundBatch } from "#features/refunds/provider.ts";
 import {
   recordProviderRefunds,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { markProviderRefundsReturned } from "#test-utils/payment-references.ts";
 import { taggedRefundReference } from "#test-utils/payment-state.ts";

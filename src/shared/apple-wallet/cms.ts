@@ -15,7 +15,7 @@ import {
   importRsaPrivateKey,
   importRsaPublicKey,
 } from "#crypto/rsa-private-key.ts";
-import { startOfHour } from "#shared/dates.ts";
+import { startOfHour } from "#shared/dates/index.ts";
 import { readAppleCertificate, readCertificateBytes } from "./certificate.ts";
 
 // Registered CMS, PKCS #9, PKCS #1, and NIST identifiers written on the wire.

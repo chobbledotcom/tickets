@@ -40,11 +40,11 @@ import {
   recordRoutes,
 } from "#features/admin/route-tables.ts";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
-import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
+import { orderedListRoutes } from "#shared/ordered-lists/routes.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
 import { listWith } from "#shared/rest/record-list.ts";

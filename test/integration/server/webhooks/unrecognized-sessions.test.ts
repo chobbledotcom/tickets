@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { signedMeta, singleItem, webhookMeta } from "#test-utils/factories.ts";
@@ -116,7 +116,7 @@ describeWithEnv("server webhooks > unrecognized sessions", { db: true }, () => {
     await setupStripe();
 
     const { stripePaymentProvider } = await import(
-      "#shared/stripe-provider.ts"
+      "#shared/stripe/provider.ts"
     );
     const mockRetrieveSession = stub(
       stripePaymentProvider,

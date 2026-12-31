@@ -35,11 +35,11 @@ import {
 } from "#features/logistics/run-sheet-db.ts";
 import { byId, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
-import { addDays } from "#shared/dates.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { getFlash } from "#shared/flash/context.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { selectableDates } from "#templates/date-picker.tsx";
 import { type Attendee, isStaffRole } from "#types";

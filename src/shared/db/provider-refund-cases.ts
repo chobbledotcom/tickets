@@ -7,6 +7,7 @@ import {
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { type Money, money } from "#payment/money.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
+import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import {
   type RefundOwnerChoices,
   refundOwnerChoices,
@@ -20,8 +21,7 @@ import {
   refundLocalMirror,
   refundStateMirror,
 } from "#payment/refund-authority-state.ts";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
-import { writeProviderRefundCursor } from "#shared/provider-refund-cursor.ts";
+import { writeProviderRefundCursor } from "#shared/provider-refunds/cursor.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 import { isPaymentProvider, type PaymentProviderType } from "#types";

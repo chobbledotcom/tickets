@@ -11,17 +11,17 @@ import {
   navPathAtOrNull,
 } from "#shared/admin-surface/faces.ts";
 import {
-  type AdminNavEntry,
-  SETTINGS_FOOTER_LINKS,
-  SETTINGS_NAV_ENTRIES,
-} from "#shared/admin-surface/sections.ts";
-import {
   ADMIN_SURFACE,
   adminDestination,
   adminDestinationAllowed,
   adminPath,
   adminRouteOpen,
-} from "#shared/admin-surface.ts";
+} from "#shared/admin-surface/index.ts";
+import {
+  type AdminNavEntry,
+  SETTINGS_FOOTER_LINKS,
+  SETTINGS_NAV_ENTRIES,
+} from "#shared/admin-surface/sections.ts";
 import { normalizePath } from "#shared/path.ts";
 import type { SiteMode } from "#shared/read-only-mode.ts";
 import type { AdminLevel, LabeledLink } from "#types";

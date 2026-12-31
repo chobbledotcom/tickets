@@ -47,7 +47,7 @@ import type { Node, NodeOf, Out, Query, Selection } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { filter, map, mapNotNullish } from "#fp";
-import { mapGroupedRows } from "#shared/fp-records.ts";
+import { mapGroupedRows } from "#shared/fp/records.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** Direct question-to-listing assignments, viewed from either side. */

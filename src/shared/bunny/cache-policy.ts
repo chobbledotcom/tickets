@@ -11,7 +11,7 @@ import {
   PRIVATE_IMMUTABLE,
   PRIVATE_NO_STORE,
   PUBLIC_PAGE_HEADERS,
-} from "#shared/cache-headers.ts";
+} from "#shared/cache/headers.ts";
 import {
   errorResult,
   type Outcome,

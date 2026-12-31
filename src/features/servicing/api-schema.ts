@@ -1,7 +1,7 @@
 // effects: pure
 import * as v from "valibot";
 import { BOOKING_DAY_LIMITS } from "#booking/timing.ts";
-import { resourceTableRow } from "#shared/admin-api-table-row.ts";
+import { resourceTableRow } from "#shared/admin-api/table-row.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";

@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { readyRefund } from "#payment/refund-authority.ts";
+import type { ProviderRefundWork } from "#shared/provider-refunds/index.ts";
 import { withRefundWorkFacts } from "#shared/provider-refunds/work.ts";
-import type { ProviderRefundWork } from "#shared/provider-refunds.ts";
 import { chargeMoney } from "#test-utils/payment-state.ts";
 import { fakeRefundProvider, refundReference } from "./engine-helpers.ts";
 

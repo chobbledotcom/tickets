@@ -5,7 +5,7 @@
 import { logActivity } from "#db/activity-log.ts";
 import { errorRedirect, redirect } from "#features/http/response.ts";
 import { identity } from "#fp";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { tabPath } from "#shared/entity-pages/core.ts";
 import type { Outcome } from "#shared/result.ts";
 

@@ -2,7 +2,7 @@
 import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import { getDecimalPlaces } from "#shared/currency.ts";
+import { getDecimalPlaces } from "#shared/currency/index.ts";
 import { moneySchema, nonNegativeMinorUnitsOr } from "./money-schema.ts";
 import { parserFor } from "./parse.ts";
 

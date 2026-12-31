@@ -2,7 +2,7 @@
 import { assertExists, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { getSessionCookieName, parseFlashValue } from "#shared/cookies.ts";
-import type { Flash } from "#shared/flash-context.ts";
+import type { Flash } from "#shared/flash/context.ts";
 import { expectRedirect } from "#test-utils/assertions.ts";
 import { mockRequest } from "#test-utils/request.ts";
 

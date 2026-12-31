@@ -10,7 +10,7 @@ import {
 } from "#features/http/response.ts";
 import { formPolicyAt } from "#features/http/route-gates.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import type { Flash } from "#shared/flash-context.ts";
+import type { Flash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ValidationResult } from "#shared/forms/validation.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";

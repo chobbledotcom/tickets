@@ -12,7 +12,7 @@ import { requiredMapValue } from "#fp";
 import {
   type ChildCapacityPart,
   childCapacityPartsFor,
-} from "#shared/capacity-fit.ts";
+} from "#shared/capacity/fit.ts";
 import type { ListingWithCount } from "#types";
 import {
   childOfferedOnDate,

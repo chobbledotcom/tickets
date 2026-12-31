@@ -3,8 +3,8 @@
  * but has no "×": a warning goes away only when the booking changes. */
 
 import { t } from "#i18n";
-import { adminRecordPath } from "#shared/admin-surface.ts";
-import type { KindAnswers } from "#shared/fp-bind.ts";
+import { adminRecordPath } from "#shared/admin-surface/index.ts";
+import type { KindAnswers } from "#shared/fp/bind.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import type { LineAnswerRow } from "./line-answers.ts";

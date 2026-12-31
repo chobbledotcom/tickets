@@ -26,7 +26,7 @@ import { records } from "#db/record-table.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import { t } from "#i18n";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import { dayPriceFieldsFromInput } from "#shared/listings/edge.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { firstOf } from "#shared/required-value.ts";

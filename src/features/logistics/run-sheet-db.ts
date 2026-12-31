@@ -34,7 +34,7 @@ import {
 import { userAgents } from "#db/user-agents.ts";
 import { update } from "#db/write.ts";
 import { compact, flatMap, uniqueBy } from "#fp";
-import { mapGroupedRows } from "#shared/fp-records.ts";
+import { mapGroupedRows } from "#shared/fp/records.ts";
 import {
   type AssignmentRow,
   bookingAssignmentKey,

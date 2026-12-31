@@ -11,9 +11,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { EMPTY_QR_VALUES } from "#features/listings/qr-routes.ts";
 import { handleRequest } from "#routes";
-import { addDays } from "#shared/dates.ts";
-import { verifyQrBookToken } from "#shared/qr-token.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { verifyQrBookToken } from "#shared/qr/token.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -40,7 +40,7 @@ describe("EMPTY_QR_VALUES", () => {
  * Shared by two tests that exercise the child-date-constrained QR flow. */
 const setupParentWithMondayChild = async () => {
   const { listingChildren } = await import("#db/listing-parents.ts");
-  const { getBookableStartDates } = await import("#shared/dates.ts");
+  const { getBookableStartDates } = await import("#shared/dates/index.ts");
   const { getActiveHolidays } = await import("#features/holidays/db.ts");
   const { getListingWithCount } = await import("#db/listings/records.ts");
   const parent = await createDailyTestListing({ unitPrice: 500 });

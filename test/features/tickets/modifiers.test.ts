@@ -8,7 +8,7 @@ import {
   formatCurrency,
   formatSignedCurrency,
   toMinorUnits,
-} from "#shared/currency.ts";
+} from "#shared/currency/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { decryptFirstAttendee } from "#test-utils/db-helpers/attendees.ts";

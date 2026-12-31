@@ -21,8 +21,8 @@ import {
 } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
 import { modifierUsedQuantities } from "#features/modifiers/usage-db.ts";
-import { bookingBatchPlan } from "#shared/checkout-complete.ts";
-import type { PricedOrder } from "#shared/checkout-pricing.ts";
+import { bookingBatchPlan } from "#shared/checkout/complete.ts";
+import type { PricedOrder } from "#shared/checkout/pricing.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";

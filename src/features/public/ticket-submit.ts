@@ -12,7 +12,7 @@ import type {
   TicketPrefill,
 } from "#features/public/reservations/types.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { parseIsoDateParam } from "#shared/dates.ts";
+import { parseIsoDateParam } from "#shared/dates/index.ts";
 import { matchKey } from "#shared/keys.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingWithCount } from "#types";

@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { afterEach, beforeEach } from "@std/testing/bdd";
 import { type Spy, spy, stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
+import type { CheckoutIntent, WebhookEvent } from "#payment/index.ts";
 import type { RefundRequest } from "#payment/refund-attempt.ts";
 import {
   type AuthorizedRefundRequest,
@@ -10,7 +11,6 @@ import {
 import { handleRequest } from "#routes";
 import { setEffectiveDomainForTest } from "#shared/config.ts";
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
-import type { CheckoutIntent, WebhookEvent } from "#shared/payments.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";

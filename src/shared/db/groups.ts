@@ -88,8 +88,8 @@ import {
   mapParallel,
   requiredMapValue,
 } from "#fp";
-import { groupToMapForKeys, loadByUniqueIds } from "#shared/fp-records.ts";
-import { packageMemberError } from "#shared/package-membership.ts";
+import { groupToMapForKeys, loadByUniqueIds } from "#shared/fp/records.ts";
+import { packageMemberError } from "#shared/packages/membership.ts";
 import type { SlugWithIndex } from "#shared/slug.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";

@@ -10,8 +10,11 @@ import { requiredMapValue, sumOf } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
-import { formatDatetimeLabel, widestDatedEntry } from "#shared/dates.ts";
+import {
+  formatCurrency,
+  formatSignedCurrency,
+} from "#shared/currency/index.ts";
+import { formatDatetimeLabel, widestDatedEntry } from "#shared/dates/index.ts";
 import { renderMarkdown } from "#shared/markdown/index.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { headingLayoutPage } from "#templates/components/heading-layout.tsx";

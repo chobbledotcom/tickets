@@ -4,8 +4,8 @@ import {
 } from "#db/attendees/booking-review.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { toMajorUnits } from "#shared/currency.ts";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { toMajorUnits } from "#shared/currency/index.ts";
+import { formatDateRangeLabel } from "#shared/dates/labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { requireValue } from "#shared/required-value.ts";
 import type { TableColumn } from "#shared/tables/column.ts";

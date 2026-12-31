@@ -28,13 +28,16 @@ import {
   adminDestinationAllowed,
   adminPath,
   adminRecordPath,
-} from "#shared/admin-surface.ts";
+} from "#shared/admin-surface/index.ts";
 import {
   type AttendeeLinkRefs,
   attendeeDestination,
 } from "#shared/attendees/links.ts";
-import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import {
+  formatCurrency,
+  formatSignedCurrency,
+} from "#shared/currency/index.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
 import { ledgerEntryEditHref } from "#shared/ledger/links.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import type { TableColumn } from "#shared/tables/column.ts";

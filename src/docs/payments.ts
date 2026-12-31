@@ -27,6 +27,6 @@
  */
 
 export * from "#booking/index.ts";
-export * from "#shared/payment-helpers.ts";
-export * from "#shared/payments.ts";
+export * from "#payment/helpers.ts";
+export * from "#payment/index.ts";
 export * from "#shared/provider-line-items.ts";

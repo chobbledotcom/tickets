@@ -3,9 +3,9 @@ import {
   recordRoutes,
 } from "#features/admin/route-tables.ts";
 import { htmlResponse } from "#features/http/response.ts";
-import { getFlash } from "#shared/flash-context.ts";
-import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { getFlash } from "#shared/flash/context.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
+import { orderedListRoutes } from "#shared/ordered-lists/routes.ts";
 import { formFieldsInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { attendeeStatusPage } from "./admin-page.ts";

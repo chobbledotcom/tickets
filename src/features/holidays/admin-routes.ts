@@ -12,7 +12,7 @@ import {
   applyDemoOverrides,
   HOLIDAY_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import { getFlash } from "#shared/flash/context.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { holidayPage } from "./admin-page.ts";

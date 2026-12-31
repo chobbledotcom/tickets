@@ -8,7 +8,7 @@ import {
   type SelectedAttributeFilters,
 } from "#features/attributes/filter.ts";
 import { identity } from "#fp";
-import { filterParams, type ParamWriter } from "#shared/filter-href.ts";
+import { filterParams, type ParamWriter } from "#shared/filter/href.ts";
 import type { StockMeasureItem } from "./calculators.ts";
 import {
   type KitReadinessKind,

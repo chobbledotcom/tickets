@@ -25,8 +25,8 @@ import {
 } from "#scripts/verify-models/fixtures/db.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import type { StripePaidInvoice } from "#shared/stripe/schemas.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import type { IdentityChange, RenewalCase, RenewalPass } from "./cases.ts";
 

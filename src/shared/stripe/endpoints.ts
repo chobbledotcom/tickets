@@ -1,13 +1,13 @@
 import { settingsRead } from "#db/settings/read.ts";
 import { collectPages } from "#fp";
+import type { SetupWebhookEndpoint } from "#payment/index.ts";
+import { getPaymentWebhookUrl } from "#payment/webhook-url.ts";
 import {
   type CredentialCheck,
   refusedCredential,
 } from "#shared/credential-check.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
-import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
-import type { SetupWebhookEndpoint } from "#shared/payments.ts";
 import type { StripeClient } from "./client.ts";
 import { STRIPE_API_VERSION } from "./request.ts";
 import { sanitizeStripeError, stripeClientRuntime } from "./runtime.ts";

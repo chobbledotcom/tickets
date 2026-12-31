@@ -13,7 +13,7 @@ import {
 import { t, tWithHoles } from "#i18n";
 import { guideOf } from "#shared/admin-surface/faces.ts";
 import { STOCK_SCANNER_JS_PATH } from "#shared/asset-paths.ts";
-import { getCurrentCsrfToken } from "#shared/request-context.ts";
+import { getCurrentCsrfToken } from "#shared/request/context.ts";
 import {
   canSendItemEvent,
   STOCK_ITEM_MACHINE,

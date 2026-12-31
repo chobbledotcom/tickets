@@ -2,6 +2,7 @@ import { assertExists } from "@std/assert";
 import { expect } from "@std/expect";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
+import type { CheckoutItem, WebhookEvent } from "#payment/index.ts";
 import type { Currency } from "#payment/money.ts";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import {
@@ -14,7 +15,6 @@ import {
   providerDetail,
   transportError,
 } from "#payment/transport-error.ts";
-import type { CheckoutItem, WebhookEvent } from "#shared/payments.ts";
 import type { StripeClient } from "#shared/stripe/client.ts";
 import { STRIPE_API_VERSION } from "#shared/stripe/request.ts";
 import { stripeClientRuntime } from "#shared/stripe/runtime.ts";

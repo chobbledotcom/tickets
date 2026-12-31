@@ -13,9 +13,12 @@ import { adminRedirect, errorRedirect } from "#features/http/response.ts";
 import { authPageAt, formGuardAt } from "#features/http/route-gates.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
+import {
+  adminDestinationAllowed,
+  adminPath,
+} from "#shared/admin-surface/index.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { cancelOwnerSubscription, type OwnerCancel } from "./cancellation.ts";
 import {
   getSubscribedRowOrNull,

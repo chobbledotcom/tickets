@@ -13,7 +13,7 @@ import {
   insertBuiltSite,
 } from "#features/built-sites/db.ts";
 import type { BuiltSiteFormInput } from "#features/built-sites/types.ts";
-import { getAllCacheStats } from "#shared/cache-registry.ts";
+import { getAllCacheStats } from "#shared/cache/registry.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { TEST_SCHEDULED_KEY } from "#test-utils/scheduled.ts";
 import { storedSiteRow } from "./fixtures.ts";

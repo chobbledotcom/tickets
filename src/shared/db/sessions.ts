@@ -29,7 +29,7 @@ import {
   type CacheInvalidation,
   registerCache,
   registerTableInvalidation,
-} from "#shared/cache-registry.ts";
+} from "#shared/cache/registry.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Session, User } from "#types";
 

@@ -18,7 +18,7 @@ import type {
   AdminSurfaceContext,
 } from "#shared/admin-surface/definitions.ts";
 import type { NavActive } from "#shared/admin-surface/faces.ts";
-import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
+import { ADMIN_SURFACE } from "#shared/admin-surface/index.ts";
 import { normalizePath } from "#shared/path.ts";
 import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 

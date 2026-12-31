@@ -23,8 +23,8 @@ import {
   seedBookingParents,
 } from "#scripts/verify-models/fixtures/db.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { subscriptionStartOf } from "#shared/stripe/subscription.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import { observeCheckoutCase } from "#test/shared/subscriptions/cancellation/checkout-fixture.ts";
 import type {
   RenewalCase,

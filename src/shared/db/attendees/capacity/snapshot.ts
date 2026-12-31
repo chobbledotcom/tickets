@@ -18,8 +18,8 @@ import { listingGroups } from "#db/groups/table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { mapById, mapNotNullish, partition, requiredMapValue } from "#fp";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { foldGroupedForKeys, mapMapValues } from "#shared/fp-records.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import { foldGroupedForKeys, mapMapValues } from "#shared/fp/records.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";
 import {

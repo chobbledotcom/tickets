@@ -15,7 +15,7 @@ import { nowSeconds } from "#shared/now.ts";
 import {
   getCurrentCsrfToken,
   writeRequestField,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 
 const SIGNED_PREFIX = "s1.";
 const DEFAULT_MAX_AGE_S = 3600; // 1 hour

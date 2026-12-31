@@ -25,8 +25,8 @@ import {
   StoredListSchema,
   type TicketCacheEntry,
   TicketCachePageSchema,
-} from "#shared/ticket-cache.ts";
-import { buildCheckinUrl } from "#shared/ticket-url.ts";
+} from "#shared/tickets/cache.ts";
+import { buildCheckinUrl } from "#shared/tickets/url.ts";
 import {
   type BrowserContract,
   testOwnerCookiePair,

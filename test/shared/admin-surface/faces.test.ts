@@ -11,7 +11,7 @@ import {
   navActiveOf,
   navEntryAtOrNull,
 } from "#shared/admin-surface/faces.ts";
-import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
+import { ADMIN_SURFACE } from "#shared/admin-surface/index.ts";
 
 const sectionLandings = ADMIN_SURFACE.sections.map((section) => section.id);
 

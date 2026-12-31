@@ -48,7 +48,7 @@ import {
   clearSessionCookie,
   parseFlashValue,
 } from "#shared/cookies.ts";
-import { hasFlash, setFlashContext } from "#shared/flash-context.ts";
+import { hasFlash, setFlashContext } from "#shared/flash/context.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { takeForm } from "#shared/form-stash.ts";
 import {
@@ -63,10 +63,10 @@ import {
   logRequest,
 } from "#shared/logger.ts";
 import { reportMaintenanceFailure } from "#shared/maintenance/report.ts";
-import { publicPageVariantOrNull } from "#shared/public-page-etag.ts";
+import { publicPageVariantOrNull } from "#shared/public/page-etag.ts";
 import { redactPath } from "#shared/redact-path.ts";
-import { detectIframeMode } from "#shared/request-context.ts";
-import { SessionKeyError } from "#shared/session-private-key.ts";
+import { detectIframeMode } from "#shared/request/context.ts";
+import { SessionKeyError } from "#shared/session/private-key.ts";
 import { getRethrowErrors } from "#shared/test-overrides.ts";
 import {
   finishResponse,

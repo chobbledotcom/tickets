@@ -11,17 +11,17 @@ import { calculateBookingFee } from "#booking/fee.ts";
 import type { BookingIntent } from "#booking/intent.ts";
 import { sumByKey, sumOf } from "#fp";
 import {
-  type PlaceholderRefund,
-  placeholderRefund,
-} from "#payment/placeholder-refund.ts";
-import type { PricedOrder } from "#shared/checkout-pricing.ts";
-import { pickContactInfo } from "#shared/contact-info.ts";
-import {
   type CheckoutIntent,
   type CheckoutItem,
   checkoutItem,
   type ModifierSpec,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import {
+  type PlaceholderRefund,
+  placeholderRefund,
+} from "#payment/placeholder-refund.ts";
+import type { PricedOrder } from "#shared/checkout/pricing.ts";
+import { pickContactInfo } from "#shared/contact/info.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import type { ListingWithCount } from "#types";

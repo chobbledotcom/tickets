@@ -10,7 +10,7 @@ import {
   updateBuiltSiteRenewalState,
 } from "#features/built-sites/db.ts";
 import { ensureBuiltSiteSchedulerKey } from "#features/built-sites/scheduler-db.ts";
-import { isScheduledTaskKey } from "#shared/scheduled-keys.ts";
+import { isScheduledTaskKey } from "#shared/scheduled/keys.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { TEST_SCHEDULED_KEY } from "#test-utils/scheduled.ts";
 

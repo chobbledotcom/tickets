@@ -39,7 +39,7 @@ type StripeRequest = <T>(
  * Per-request options. `idempotencyKey` overrides the default per-POST retry
  * key so a caller can supply the durable refund generation's stable key across
  * process retries (see `refundIdempotencyKey` in
- * `#shared/payment-idempotency.ts`). `maxNetworkRetries` narrows one bounded
+ * `#payment/idempotency.ts`). `maxNetworkRetries` narrows one bounded
  * workflow without weakening retries for unrelated Stripe calls.
  */
 export interface StripeRequestOptions {

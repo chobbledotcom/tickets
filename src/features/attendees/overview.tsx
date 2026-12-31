@@ -6,8 +6,8 @@ import { CustomerReservations } from "#features/stock/customer-reservations.tsx"
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { adminDestinationAllowed } from "#shared/admin-surface.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface/index.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
 import {

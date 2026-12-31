@@ -9,7 +9,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { mapParallel } from "#fp";
-import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
+import { ADMIN_SURFACE } from "#shared/admin-surface/index.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import {
   addShopRecords,

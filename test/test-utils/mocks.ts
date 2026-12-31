@@ -246,8 +246,8 @@ export const withLocalStorageEnabled = async <T>(
   );
 
 export const mockProviderType = (
-  type: import("#shared/payments.ts").PaymentProviderType,
-): import("#shared/payments.ts").PaymentProviderType | null => type;
+  type: import("#payment/index.ts").PaymentProviderType,
+): import("#payment/index.ts").PaymentProviderType | null => type;
 
 export const wait = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));

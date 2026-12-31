@@ -1,11 +1,11 @@
 // effects: pure
 import { FormParams } from "#shared/form-data.ts";
-import { type StateCell, stateCell } from "#shared/fp-cells.ts";
+import { type StateCell, stateCell } from "#shared/fp/cells.ts";
 import {
   currentRequestStore,
   requestSlot,
   storeSlot,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 import type { Field, FieldType } from "./field.ts";
 import { readSubmittedFieldValue } from "./submitted-value.ts";
 

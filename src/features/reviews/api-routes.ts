@@ -17,8 +17,8 @@ import {
   itemTargetOf,
   type WireItem,
   wireItemTargets,
-} from "#shared/admin-api-item-links.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/item-links.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";

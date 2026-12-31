@@ -12,7 +12,7 @@ import { handleRequest } from "#routes";
 import {
   setBuildCommitForTest,
   setBuildTimestampForTest,
-} from "#shared/update.ts";
+} from "#shared/update/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";

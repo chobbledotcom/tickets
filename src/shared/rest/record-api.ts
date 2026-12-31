@@ -19,10 +19,10 @@ import {
   type AdminApiServes,
   adminApiIdParam,
   adminApiServes,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
-import { withoutKeys } from "#shared/fp-records.ts";
+import { withoutKeys } from "#shared/fp/records.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { type AsyncResult, okResult, type Result } from "#shared/result.ts";

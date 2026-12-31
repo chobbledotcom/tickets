@@ -6,7 +6,7 @@
  */
 
 import { assert } from "@std/assert";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { adminBrowser } from "#test/specs/support/browser.ts";
 import {
   listingIdNamed,

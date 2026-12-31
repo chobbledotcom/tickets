@@ -2,7 +2,7 @@ import * as v from "valibot";
 import {
   AdminApiError,
   AdminApiSchemaError,
-} from "#shared/admin-api-client.ts";
+} from "#shared/admin-api/client.ts";
 import { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
 
 /** The failure kinds the CLI reports. Each kind maps to one exit code. */

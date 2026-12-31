@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
+import { buildQrBookPayload, signQrBookToken } from "#shared/qr/token.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { makeParent } from "#test-utils/parents.ts";
 

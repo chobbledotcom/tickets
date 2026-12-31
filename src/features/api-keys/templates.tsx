@@ -7,7 +7,7 @@ import { joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
-import { datetimeDayLabel } from "#shared/date-labels.ts";
+import { datetimeDayLabel } from "#shared/dates/labels.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";

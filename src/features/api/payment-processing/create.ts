@@ -22,16 +22,16 @@ import {
 import type { PaymentResult } from "#features/api/webhook-types.ts";
 import { withSubscriptionPlan } from "#features/subscriptions/booking-plan.ts";
 import { requiredMapValue } from "#fp";
-import { paymentReferenceOf } from "#payment/validated-session.ts";
-import { refusedOrderItem } from "#shared/attendees/failures.ts";
-import { bookingBatchPlan } from "#shared/checkout-complete.ts";
-import type { PricedOrder } from "#shared/checkout-pricing.ts";
-import type { FreeTextAnswers } from "#shared/email/answers.ts";
 import type {
   CheckoutIntent,
   ModifierSpec,
   ValidatedPaymentSession,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import { paymentReferenceOf } from "#payment/validated-session.ts";
+import { refusedOrderItem } from "#shared/attendees/failures.ts";
+import { bookingBatchPlan } from "#shared/checkout/complete.ts";
+import type { PricedOrder } from "#shared/checkout/pricing.ts";
+import type { FreeTextAnswers } from "#shared/email/answers.ts";
 import type { ListingWithCount } from "#types";
 import { businessTime } from "./metadata.ts";
 import type { ValidatedItem } from "./package-pricing.ts";

@@ -22,8 +22,8 @@ import type {
   CatalogListing,
   CatalogPackage,
 } from "#shared/external-order.ts";
-import { type RecordCell, recordCell } from "#shared/fp-cells.ts";
-import { mapGroupedRows } from "#shared/fp-records.ts";
+import { type RecordCell, recordCell } from "#shared/fp/cells.ts";
+import { mapGroupedRows } from "#shared/fp/records.ts";
 import { parseJsonResult } from "#shared/read-json.ts";
 import {
   buildActionButton,

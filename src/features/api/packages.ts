@@ -52,7 +52,7 @@ import {
   concealLineNames,
   ctxStandInNames,
   standInNameFor,
-} from "#shared/package-privacy.ts";
+} from "#shared/packages/privacy.ts";
 import {
   errorResult,
   okResult,
