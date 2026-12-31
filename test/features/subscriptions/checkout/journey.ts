@@ -25,12 +25,12 @@ import {
 import { requireValue } from "#shared/required-value.ts";
 import { stripeApi } from "#shared/stripe/index.ts";
 import { subscriptionStartOf } from "#shared/stripe/subscription.ts";
-import { observeCheckoutCase } from "#test/shared/subscriptions/cancellation/checkout-fixture.ts";
+import { observeCheckoutCase } from "#test/features/subscriptions/cancellation/checkout-fixture.ts";
 import type {
   RenewalCase,
   RenewalPass,
-} from "#test/shared/subscriptions/renewals/cases.ts";
-import { observePass } from "#test/shared/subscriptions/renewals/observations.ts";
+} from "#test/features/subscriptions/renewals/cases.ts";
+import { observePass } from "#test/features/subscriptions/renewals/observations.ts";
 import { checkoutCases, observeCheckout } from "./provider.ts";
 
 /** The stored rows of one provider subscription, and the one the join needs. */

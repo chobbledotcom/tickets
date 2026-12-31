@@ -7,13 +7,10 @@ import {
   getAssignableBuiltSites,
   insertBuiltSite,
 } from "#features/built-sites/db.ts";
-import {
-  createMergePair,
-  runMerge,
-} from "#test/shared/merge/attendee-merge/helpers.ts";
 import { insertCheckoutStage } from "#test-utils/checkout-stages.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { insertRefundConfirmationFixture } from "#test-utils/refund-confirmations.ts";
+import { createMergePair, runMerge } from "./helpers.ts";
 
 describeWithEnv("attendee merge cleanup", { db: true }, () => {
   it("removes checkout stages for both merged attendees", async () => {

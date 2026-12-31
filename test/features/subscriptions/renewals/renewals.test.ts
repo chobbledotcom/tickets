@@ -7,7 +7,7 @@ import { requireValue } from "#shared/required-value.ts";
 import {
   failedJourneyFacts,
   observeJourney,
-} from "#test/shared/subscriptions/checkout/journey.ts";
+} from "#test/features/subscriptions/checkout/journey.ts";
 import { arithmeticFacts, RENEWAL_CASES, type RenewalCase } from "./cases.ts";
 import { assertRenewals, taxShare } from "./laws.ts";
 import { observeCase } from "./observations.ts";

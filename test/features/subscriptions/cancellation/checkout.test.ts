@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import { SubscriptionStatusSchema } from "#features/subscriptions/plan.ts";
 import { once } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
-import { liveStatus } from "#test/shared/subscriptions/records/facts.ts";
+import { liveStatus } from "#test/features/subscriptions/records/facts.ts";
 import { checkoutFacts } from "./checkout-fixture.ts";
 
 /** Replays share the original database, provider calls and payment rows. */

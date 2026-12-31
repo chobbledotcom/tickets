@@ -7,7 +7,7 @@ import { SubscriptionStatusSchema } from "#features/subscriptions/plan.ts";
 import { once } from "#fp";
 import { withModelDb } from "#scripts/verify-models/fixtures/db.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { liveStatus } from "#test/shared/subscriptions/records/facts.ts";
+import { liveStatus } from "#test/features/subscriptions/records/facts.ts";
 import { guardedWriteFacts, ownerFacts } from "./owner-fixture.ts";
 
 const statuses = SubscriptionStatusSchema.options;

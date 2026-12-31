@@ -13,7 +13,7 @@ import { stripeApi } from "#shared/stripe/index.ts";
 import {
   createMergePair,
   runMerge,
-} from "#test/shared/merge/attendee-merge/helpers.ts";
+} from "#test/features/attendees/merge/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import {
