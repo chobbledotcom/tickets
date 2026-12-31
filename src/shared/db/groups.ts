@@ -31,7 +31,7 @@ import {
 import { linkIdsOf } from "#db/listing-parents.ts";
 import {
   groupDayPriceStatements,
-  groupDayPricesByGroupPart,
+  groupDayPricesByGroupIdPart,
   groupFlatPriceStatements,
   removeGroupPricesStatement,
 } from "#db/listing-prices.ts";
@@ -150,10 +150,6 @@ export const groupRowPart = (id: number) =>
     groups.needsPrimary,
   );
 
-/** Get a single group by slug_index from cache. */
-export const getGroupBySlugIndex = (slugIndex: string): Promise<Group | null> =>
-  groups.getByKey(slugIndex);
-
 /** Check whether a group slug is already in use across listings and groups. */
 export const isGroupSlugTaken = slugTakenIn("groups");
 
@@ -219,13 +215,7 @@ export const listingsByGroupPart = (
 ) =>
   projectPageRows(
     groupIds.length ? groupListingRows(groupIds, activeOnly) : null,
-    async (rows) => {
-      const opened = await openGroupMembers(rows);
-      listingGroups.primeLinks(
-        new Map(opened.map(({ groupIds, member }) => [member.id, groupIds])),
-      );
-      return indexGroupMembers(groupIds, opened);
-    },
+    async (rows) => indexGroupMembers(groupIds, await openGroupMembers(rows)),
     groupMembersNeedPrimary,
   );
 
@@ -406,27 +396,39 @@ export const groupPackagePricesPart = (groupIds: IdFilter) =>
     (rows) => Map.groupBy(rows, (row) => row.groupId),
   );
 
+export type PackagePricingRows = {
+  dayPricesByGroup: Map<number, Map<number, Map<number, number>>>;
+  rowsByGroup: Map<number, GroupListing[]>;
+};
+
+export const packagePricingRowsPart = (groupIds: IdFilter) =>
+  combinePageParts({
+    dayPricesByGroup: groupDayPricesByGroupIdPart(groupIds),
+    rowsByGroup: groupPackagePricesPart(groupIds),
+  });
+
+export const indexPackagePricing = (
+  groupIds: readonly number[],
+  { dayPricesByGroup, rowsByGroup }: PackagePricingRows,
+): Map<number, PackageMemberPricing> =>
+  new Map(
+    groupIds.map((groupId) => {
+      const rows = rowsByGroup.get(groupId) ?? [];
+      return [
+        groupId,
+        {
+          ...packageMemberMaps(rows),
+          dayPrices: dayPricesByGroup.get(groupId) ?? new Map(),
+          rows,
+        },
+      ];
+    }),
+  );
+
 /** The membership rows include inactive listings. A partial package cannot sell. */
 export const packageMemberPricingPart = (groupIds: readonly number[]) =>
-  combinePageParts(
-    {
-      dayPricesByGroup: groupDayPricesByGroupPart(groupIds),
-      rowsByGroup: groupPackagePricesPart(groupIds),
-    },
-    ({ rowsByGroup, dayPricesByGroup }) =>
-      new Map<number, PackageMemberPricing>(
-        groupIds.map((groupId) => {
-          const rows = rowsByGroup.get(groupId) ?? [];
-          return [
-            groupId,
-            {
-              ...packageMemberMaps(rows),
-              dayPrices: requiredMapValue(dayPricesByGroup, groupId),
-              rows,
-            },
-          ];
-        }),
-      ),
+  projectPart(packagePricingRowsPart(groupIds), (rows) =>
+    indexPackagePricing(groupIds, rows),
   );
 
 const applyPackageMembers = async (

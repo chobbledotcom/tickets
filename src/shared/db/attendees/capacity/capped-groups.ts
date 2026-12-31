@@ -39,17 +39,21 @@ export type CappedGroupTotal = {
 };
 
 /** Capped groups with the total spent against them. */
+export const cappedGroupTotalsQuery = (
+  rows: ReturnType<typeof cappedGroups>,
+  total: (group: Node<"groups">) => Expr<Counted>,
+) =>
+  rows.select((group) => ({
+    id: group.id,
+    maxAttendees: group.maxAttendees,
+    total: total(group),
+  }));
+
+/** Capped groups with the total spent against them, or null when empty. */
 export const cappedGroupTotals = (
   rows: ReturnType<typeof cappedGroups> | null,
   total: (group: Node<"groups">) => Expr<Counted>,
-) =>
-  rows
-    ? rows.select((group) => ({
-        id: group.id,
-        maxAttendees: group.maxAttendees,
-        total: total(group),
-      }))
-    : null;
+) => (rows ? cappedGroupTotalsQuery(rows, total) : null);
 
 /** Places left against a capped group, never below zero. */
 export const spotsLeft = (row: CappedGroupTotal) =>

@@ -9,7 +9,7 @@ import {
   sharedGroupCapacitiesRowsPart,
   stockFromCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
-import { pageRows, readPage } from "#db/fill-together.ts";
+import { knownPart, pageRows, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { addPageImageUrls, ticketPageImageUrlsPart } from "#db/image-urls.ts";
 import { imageColumns } from "#db/images.ts";
@@ -52,10 +52,17 @@ export const bookingPageFields = async ({
   pageListingIds,
   terms,
 }: BookingPageRenderInput) => {
+  const membershipPlan = listingGroups.idsByKeyPart(allListingIds);
+  const cachedMembership =
+    membershipPlan.reads.length === 0 ? await membershipPlan.rows() : null;
   const { childCapsRows, fields, holidays, membership, ...details } =
     await readPage({
       attributesByListing: selectedAttributesPart("listing", allListingIds),
-      childCapsRows: sharedGroupCapacitiesRowsPart(children),
+      childCapsRows: sharedGroupCapacitiesRowsPart(
+        children,
+        undefined,
+        cachedMembership ?? undefined,
+      ),
       fields: bookingFieldsPart(pageListingIds, allListingIds),
       holidays: includeHolidays
         ? activeHolidaysPart()
@@ -71,7 +78,9 @@ export const bookingPageFields = async ({
         questions: [],
         terms,
       }),
-      membership: listingGroups.idsByKeyPart(allListingIds),
+      membership: cachedMembership
+        ? knownPart(cachedMembership)
+        : membershipPlan,
       ...pageMedia(galleryTarget),
       ...(!getIframeMode() && settingsRead.features.site
         ? { nav: publicMenu(bookingNavKey(galleryTarget)) }

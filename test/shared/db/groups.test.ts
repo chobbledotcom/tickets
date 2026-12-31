@@ -8,7 +8,6 @@ import { listingGroups } from "#db/groups/table.ts";
 import {
   anyHiddenPackageGroup,
   anyListingInPackageGroup,
-  getGroupBySlugIndex,
   getGroupPackagePrices,
   getListingsByGroupIds,
   groupPackagePricesPart,
@@ -68,15 +67,15 @@ describeWithEnv("db > groups", { db: true, triggers: true }, () => {
       expect(allGroups[1]?.name).toBe("Group B");
     });
 
-    it("getGroupBySlugIndex returns group or null", async () => {
+    it("groups.getByKey returns group or null", async () => {
       const group = await createTestGroup({
         name: "Index Group",
         slug: "idx-group",
       });
 
-      const found = await getGroupBySlugIndex(await hmacHash("idx-group"));
+      const found = await groups.getByKey(await hmacHash("idx-group"));
       expect(found?.slug).toBe(group.slug);
-      expect(await getGroupBySlugIndex("missing")).toBeNull();
+      expect(await groups.getByKey("missing")).toBeNull();
     });
 
     it("isGroupSlugTaken checks both groups and listings", async () => {

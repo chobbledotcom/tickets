@@ -43,7 +43,7 @@ import {
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
 import type { PackageMemberInput } from "#features/groups/fields.ts";
 import { mapNotNullish } from "#fp";
-import { foldGroupedForKeys, mapMapValues } from "#shared/fp/records.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -245,17 +245,6 @@ const groupDayPriceRows = (ids: IdFilter) =>
 
 export const groupDayPricesPart = (groupId: number) =>
   projectPageRows(groupDayPriceRows([groupId]), foldGroupDayRows);
-
-/** Include each requested group, even when no member has a day price. */
-export const groupDayPricesByGroupPart = (ids: readonly number[]) =>
-  projectPageRows(
-    ids.length ? groupDayPriceRows(ids) : null,
-    foldGroupedForKeys(
-      ids,
-      (row: DayPriceRow) => parseGroupDayPriceId(row.price_id).groupId,
-      foldGroupDayRows,
-    ),
-  );
 
 /** Day-price overrides keyed by group id for any IdFilter. */
 export const groupDayPricesByGroupIdPart = (ids: IdFilter) =>
