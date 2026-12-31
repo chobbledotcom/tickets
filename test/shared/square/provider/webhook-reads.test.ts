@@ -10,7 +10,7 @@ import { squarePaymentProvider } from "#shared/square/provider.ts";
 import {
   foundPayment,
   withOrderAndPayment,
-} from "#test/shared/square-provider/helpers.ts";
+} from "#test/shared/square/provider/helpers.ts";
 import { asSession } from "#test-utils/payment-session.ts";
 import {
   SQUARE_ORDER_META,

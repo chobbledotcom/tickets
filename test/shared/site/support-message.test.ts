@@ -15,7 +15,7 @@ import {
   expectErrorResult,
   expectReadWith,
   scriptWithVariables,
-} from "./site-support-message/fixtures.ts";
+} from "./support-message/fixtures.ts";
 
 describeWithEnv(
   "site support message",

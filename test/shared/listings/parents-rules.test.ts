@@ -11,7 +11,7 @@ import {
   scopeReachesPage,
 } from "#shared/listings/parents-rules.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { edgeListing } from "./listing-parents-rules/helpers.ts";
+import { edgeListing } from "./parents-rules/helpers.ts";
 
 /** The i18n message a broken edge rule reports for the named listing — the
  * same key production formats, so tests assert WHICH rule won (and whose name

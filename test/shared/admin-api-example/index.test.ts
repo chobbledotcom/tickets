@@ -14,10 +14,7 @@ import {
 } from "#shared/admin-api-example/index.ts";
 import { API_EXAMPLE_LISTING } from "#shared/api-example.ts";
 import { AdminListingSchema } from "#test-utils/api-schemas.ts";
-import {
-  ADMIN_API_ENDPOINTS,
-  documented,
-} from "./admin-api-example/helpers.ts";
+import { ADMIN_API_ENDPOINTS, documented } from "./helpers.ts";
 
 describe("admin API example", () => {
   it("the documented example has every admin listing field", () => {

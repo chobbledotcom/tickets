@@ -9,7 +9,7 @@ import {
 } from "#features/modifiers/add-on-reachability.ts";
 import { t } from "#i18n";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
-import { storedInputFor } from "#test/shared/listings-actions/helpers.ts";
+import { storedInputFor } from "#test/shared/listings/actions/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

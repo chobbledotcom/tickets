@@ -20,7 +20,7 @@ import {
   sendRefundTarget,
   storedRefundAuthority,
   uncertainRefundProvider,
-} from "./provider-refunds/engine-helpers.ts";
+} from "./engine-helpers.ts";
 
 describeWithEnv("provider refund engine", { db: true }, () => {
   it("clean observations remain stateless for one or many charges", async () => {

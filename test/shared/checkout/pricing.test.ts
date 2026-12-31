@@ -6,7 +6,7 @@ import {
 } from "#shared/checkout/pricing.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
-import { modifier } from "./checkout-pricing/fixtures.ts";
+import { modifier } from "./pricing/fixtures.ts";
 
 describe("priceCheckout", () => {
   testWithSetting(

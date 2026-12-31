@@ -13,7 +13,7 @@ import { nonEmptyString } from "#shared/validation/string.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { withBunnyDeleteCapture } from "#test-utils/mocks.ts";
-import { STORAGE_TEST_ENV } from "./storage/fixtures.ts";
+import { STORAGE_TEST_ENV } from "./fixtures.ts";
 
 const image = {
   filename: nonEmptyString("image.webp"),

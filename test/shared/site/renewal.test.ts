@@ -25,7 +25,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { assignmentEntry } from "./site-assignment/contracts-setup.ts";
+import { assignmentEntry } from "./assignment/contracts-setup.ts";
 
 describe("renewal secret pushes", () => {
   it("returns an exact missing-hosting-id error", async () => {

@@ -18,7 +18,7 @@ import { getBookableStartDates } from "#shared/dates/index.ts";
 import {
   inputFor,
   storedInputFor,
-} from "#test/shared/listings-actions/helpers.ts";
+} from "#test/shared/listings/actions/helpers.ts";
 import { optionChosen } from "#test/specs/support/form-controls/reading.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
