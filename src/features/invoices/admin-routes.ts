@@ -12,7 +12,6 @@ import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { withAuth } from "#features/auth/index.ts";
-import { applyFlash } from "#features/http/csrf.ts";
 import { createIdEntityHandler } from "#features/http/entity.ts";
 import {
   adminRedirect,
@@ -98,32 +97,28 @@ const createdMessage = (number: number, delivered: boolean): string =>
     { number },
   );
 
-const handleInvoicesGet = authPageAt("invoices")(
-  async (session, _request, flash) => {
-    const privateKey = await requireRequestPrivateKey();
-    const { contacts, invoices } = await getInvoices();
-    return adminInvoicesPage({
-      attendeeNames: await attendeeNames(contacts, privateKey),
-      flash,
-      invoices,
-      session,
-    });
-  },
-);
+const handleInvoicesGet = authPageAt("invoices")(async (session) => {
+  const privateKey = await requireRequestPrivateKey();
+  const { contacts, invoices } = await getInvoices();
+  return adminInvoicesPage({
+    attendeeNames: await attendeeNames(contacts, privateKey),
+    invoices,
+    session,
+  });
+});
 
 const InvoiceNewQuerySchema = v.object({
   attendee: paramOr(PositiveIntSchema, null),
 });
 
 const handleInvoiceNewGet: TypedRouteHandler<"GET /admin/invoices/new"> =
-  authPageAt("invoiceNew")(async (session, request, flash) => {
+  authPageAt("invoiceNew")(async (session, request) => {
     const { attendee: attendeeId } = readSearchParams(
       request,
       InvoiceNewQuerySchema,
     );
     return adminInvoiceNewPage({
       attendeeId,
-      flash,
       nextNumber: await nextInvoiceNumber(),
       session,
     });
@@ -306,26 +301,23 @@ const invoicePageFor = createIdEntityHandler(getAdminInvoiceOrNull)(
 );
 
 const handleInvoiceGet: TypedRouteHandler<"GET /admin/invoices/:id"> =
-  invoicePageFor(
-    async ({ body, piiBlob, shareToken, ...invoice }, session, request) => {
-      const privateKey = await requireRequestPrivateKey();
-      const [attendee, token] = await Promise.all([
-        openStoredContact(piiBlob, privateKey),
-        decryptWithOwnerKey(shareToken, privateKey),
-      ]);
-      return htmlResponse(
-        adminInvoicePage({
-          attendeeEmail: attendee.email,
-          attendeeName: attendee.name,
-          bodyHtml: await openInvoiceBody(body, token),
-          flash: applyFlash(request),
-          invoice,
-          session,
-          shareUrl: invoiceShareUrl(token),
-        }),
-      );
-    },
-  );
+  invoicePageFor(async ({ body, piiBlob, shareToken, ...invoice }, session) => {
+    const privateKey = await requireRequestPrivateKey();
+    const [attendee, token] = await Promise.all([
+      openStoredContact(piiBlob, privateKey),
+      decryptWithOwnerKey(shareToken, privateKey),
+    ]);
+    return htmlResponse(
+      adminInvoicePage({
+        attendeeEmail: attendee.email,
+        attendeeName: attendee.name,
+        bodyHtml: await openInvoiceBody(body, token),
+        invoice,
+        session,
+        shareUrl: invoiceShareUrl(token),
+      }),
+    );
+  });
 
 /** A command route on one stored invoice, gated by its route declaration. */
 const invoiceCommand = (pattern: AdminDestinationId) =>

@@ -14,6 +14,7 @@ import {
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
 type Item = { count: number; id: number; text: string };
 
@@ -53,11 +54,10 @@ const childSection = (items: Item[]): string =>
     }),
   );
 
-const listPage = (items: Item[], error?: string): string =>
+const listPage = (items: Item[]): string =>
   reorderableListPage({
     columns: COLUMNS,
     emptyText: "Nothing here",
-    error,
     items,
     reorder: REORDER,
     route: "questions",
@@ -131,9 +131,11 @@ describe("reorder list components", () => {
     assert(!html.includes("data-sortable"));
   });
 
-  it("renders the list page empty note, error, and guide", () => {
+  it("renders the list page empty note, error, and guide", async () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
-    const html = listPage([], "Name is required");
+    const html = await withRequestContext(() => listPage([]), {
+      flash: { error: "Name is required" },
+    });
 
     expectIncludesAll(html, [
       "Name is required",

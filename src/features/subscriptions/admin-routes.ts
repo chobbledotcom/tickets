@@ -67,13 +67,11 @@ const subscriberRows = async (showPayments: boolean): Promise<Subscribers> => {
   };
 };
 
-const handleSubscriptionsGet = authPageAt("subscriptions")(
-  async (session, _request, flash) =>
-    adminSubscriptionsPage({
-      flash,
-      session,
-      subscribers: await subscriberRows(currentSurfaceAllows("ledgerAccount")),
-    }),
+const handleSubscriptionsGet = authPageAt("subscriptions")(async (session) =>
+  adminSubscriptionsPage({
+    session,
+    subscribers: await subscriberRows(currentSurfaceAllows("ledgerAccount")),
+  }),
 );
 
 /** What the owner reads after each cancel result, and whether this request

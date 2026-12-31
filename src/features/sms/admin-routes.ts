@@ -28,7 +28,6 @@ import {
 } from "#features/http/response.ts";
 import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { bestEffort } from "#shared/logger.ts";
@@ -115,13 +114,12 @@ const smsQueueCountPart = () =>
 const handleSmsGet = (request: Request): Promise<Response> =>
   pageGuardRun("/admin/sms", request, async (session) => {
     const target = parseParams(request, SmsTargetSchema);
-    const flash = getFlash();
     const configured = getSmsGatewayConfig() !== null;
 
     if (!target.ok) {
       const queueCount = await countRows("sms_messages");
       return htmlResponse(
-        smsPage(session, { configured, flash, history: [], queueCount }),
+        smsPage(session, { configured, history: [], queueCount }),
       );
     }
 
@@ -137,7 +135,6 @@ const handleSmsGet = (request: Request): Promise<Response> =>
       smsPage(session, {
         configured,
         draft: smsDraft(target.value),
-        flash,
         history: smsHistoryOf(loaded.activity),
         queueCount: loaded.queueCount,
         target: loaded.primary,

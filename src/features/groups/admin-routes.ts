@@ -109,10 +109,9 @@ const pages = recordPages(groupRecord, {
   preprocessForm: (form) => applyDemoOverrides(form, GROUP_DEMO_FIELDS),
   renderDelete: adminGroupDeletePage,
   renderList: groupPages.listPage,
-  renderNew: async (session, error) =>
+  renderNew: async (session) =>
     adminGroupNewPage(
       session,
-      error,
       settingsRead.features.categories ? await getAdminCategories() : undefined,
     ),
   toEditInput: extractGroupEditInput,

@@ -62,23 +62,15 @@ const rowsNeedingProvider = (
   page: readonly LegacyPaymentReferencePreview[],
 ): LegacyPaymentReferencePreview[] => page.filter((row) => !row.alreadyTagged);
 
-const rebuildGetRoute = authResponsePageRoute(REBUILD_PATH)(
-  async (session, _request, flash) => {
-    const { page, remaining } = await readPage({
-      page: legacyPaymentReferencePagePart(await requireRequestPrivateKey()),
-      remaining: legacyPaymentReferenceCountPart(),
-    });
-    return htmlResponse(
-      adminMigrateRebuildPaymentsPage(session, {
-        error: flash.error,
-        info: flash.info,
-        page,
-        remaining,
-        success: flash.success,
-      }),
-    );
-  },
-);
+const rebuildGetRoute = authResponsePageRoute(REBUILD_PATH)(async (session) => {
+  const { page, remaining } = await readPage({
+    page: legacyPaymentReferencePagePart(await requireRequestPrivateKey()),
+    remaining: legacyPaymentReferenceCountPart(),
+  });
+  return htmlResponse(
+    adminMigrateRebuildPaymentsPage(session, { page, remaining }),
+  );
+});
 
 const handleRebuildPost = formHandlerAt(REBUILD_PATH)(async ({ form }) => {
   const privateKey = await requireRequestPrivateKey();

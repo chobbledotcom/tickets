@@ -13,7 +13,6 @@ import {
 import { adminPath, adminRecordPath } from "#shared/admin-surface/index.ts";
 import { formatCurrency } from "#shared/currency/index.ts";
 import { formatDatetimeShort } from "#shared/dates/index.ts";
-import type { FlashFields } from "#shared/flash/fields.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -116,7 +115,6 @@ const cancelTable = defineTable<SubscriberRow>([
 
 const renderSubscribers = <Row extends SubscriberRow>(
   session: AuthSession,
-  flash: FlashFields,
   subscribers: Row[],
   columnsToAdd: readonly TableColumn<Row>[],
 ): string => {
@@ -127,7 +125,6 @@ const renderSubscribers = <Row extends SubscriberRow>(
     ...(canCancel ? cancelTable.columns : []),
   ];
   return renderAdminPageSpec<Row>({
-    flash,
     list: {
       columns,
       empty: t("subscriptions.empty"),
@@ -150,16 +147,14 @@ const renderSubscribers = <Row extends SubscriberRow>(
 };
 
 export const adminSubscriptionsPage = ({
-  flash,
   session,
   subscribers,
 }: {
-  flash: FlashFields;
   session: AuthSession;
   subscribers: Subscribers;
 }): string =>
   ensureAdminSurface(session.adminLevel, () =>
     subscribers.withPayments
-      ? renderSubscribers(session, flash, subscribers.rows, paymentColumns)
-      : renderSubscribers(session, flash, subscribers.rows, []),
+      ? renderSubscribers(session, subscribers.rows, paymentColumns)
+      : renderSubscribers(session, subscribers.rows, []),
   );

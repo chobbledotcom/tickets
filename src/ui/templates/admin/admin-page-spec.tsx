@@ -20,8 +20,9 @@ import {
   navActiveOf,
 } from "#shared/admin-surface/faces.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { flashConsumed } from "#shared/flash/context.ts";
 import type { FlashFields } from "#shared/flash/fields.ts";
-import { flashNotice } from "#shared/forms/flash.tsx";
+import { flashNotice, requestFlash } from "#shared/forms/flash.tsx";
 import { addEmbedFrameOrigin } from "#shared/request/context.ts";
 import type {
   ReorderColumnOptions,
@@ -52,9 +53,8 @@ export type AdminPageProps = {
   /** Optional page theme forwarded to <Layout> — the settings/debug pages
    *  preview the site's saved theme (`s.theme`) rather than the viewer's. */
   theme?: Theme;
-  /** Optional flash notice (or any markup) rendered right after <AdminNav>.
-   *  Pass a `<Flash .../>` element — or use `flashProps(error, success)` to
-   *  build its props. */
+  /** Optional flash notice rendered right after <AdminNav>. When omitted or
+   *  empty, AdminPage renders the unconsumed request flash here. */
   flash?: Child;
   /** Optional head markup, for a page that reloads itself or carries a meta
    *  tag of its own. */
@@ -67,6 +67,10 @@ export type AdminPageProps = {
   actions?: Child;
   children: Child;
 };
+
+/** Return the request flash unless a component in the page already rendered it. */
+const unconsumedRequestFlash = (): JSX.Element | null =>
+  flashConsumed() ? null : requestFlash();
 
 /** Render an admin page wrapped in <Layout> + <AdminNav>. */
 export const AdminPage = ({
@@ -86,6 +90,9 @@ export const AdminPage = ({
     // media embed before the page is saved.
     addEmbedFrameOrigin("https:");
     const { storage } = currentAdminSurface();
+    // JSX evaluates `children` before calling AdminPage, so a targeted
+    // CsrfForm or inline Flash inside the body consumes the flash first.
+    const pageFlash = flash ?? unconsumedRequestFlash();
     return (
       <Layout
         beforeContent={<AdminNav active={active} session={session} />}
@@ -97,7 +104,7 @@ export const AdminPage = ({
         {...(theme !== undefined ? { theme } : {})}
         title={title}
       >
-        {flash}
+        {pageFlash}
         {actions !== undefined && <p class="actions">{actions}</p>}
         {children}
         {/* The markdown editor hides its image control on a page without the
@@ -110,22 +117,6 @@ export const AdminPage = ({
       </Layout>
     );
   });
-
-/** Build the props for an optional error/success Flash notice. The dashboards
- *  and landing pages share the
- *    <Flash {...(error !== undefined ? { error } : {})}
- *           {...(success !== undefined ? { success } : {})} />
- *  pattern. This helper centralises it and keeps exactOptionalPropertyTypes
- *  satisfied at the call sites. */
-export const flashProps = (
-  error?: string,
-  success?: string,
-  info?: string,
-): { error?: string; success?: string; info?: string } => ({
-  ...(error !== undefined ? { error } : {}),
-  ...(success !== undefined ? { success } : {}),
-  ...(info !== undefined ? { info } : {}),
-});
 
 /** The `<h1>` heading plus error/success Flash notice that opens most admin
  *  forms. Shared so the heading-then-flash pair is authored once. */
@@ -241,36 +232,18 @@ const pageGuideFooter = <TItem, TContext>(
   return guideFooter(spec.guide === true ? guideOf(spec.route) : spec.guide);
 };
 
-/** The render function of a page with notices from its route. It takes the
- *  viewer and the notices, and returns the HTML. */
-export type FlashPageRenderer = (
-  session: AdminSession,
-  error?: string,
-  success?: string,
-) => string;
-
-/** The render function of a page with loaded data and notices from its route. */
-type FlashDataRenderer<Data> = (
-  session: AdminSession,
-  data: Data,
-  error?: string,
-  success?: string,
-) => string;
-
-/** A page that shows loaded data. A route can pass notices after the data. A
- *  route with none passes the data alone. The viewer and the notices are not
- *  known when the page is defined. */
+/** A page that shows loaded data. The viewer is not known when the page is
+ *  defined. */
 export const dataPageRenderer =
   <Data,>(
     route: AdminDestinationId,
     titleKey: string,
     renderBody: (data: Data) => Child,
     guide?: true,
-  ): FlashDataRenderer<Data> =>
-  (session, data, error, success) =>
+  ): ((session: AdminSession, data: Data) => string) =>
+  (session, data) =>
     renderAdminPageSpec({
       body: () => renderBody(data),
-      flash: { error, success },
       guide,
       route,
       session,
@@ -280,8 +253,10 @@ export const dataPageRenderer =
 const renderStaffSpec = <TItem, TContext>(
   spec: AdminPageSpec<TItem, TContext>,
   heading: Child,
-): string =>
-  String(
+): string => {
+  const body = resolvePageBody(spec.body);
+  const pageFlash = unconsumedRequestFlash();
+  return String(
     <Layout
       beforeContent={
         <StaffAdminNav
@@ -297,10 +272,12 @@ const renderStaffSpec = <TItem, TContext>(
       ) : (
         heading
       )}
-      {resolvePageBody(spec.body)}
+      {pageFlash}
+      {body}
       {pageGuideFooter(spec)}
     </Layout>,
   );
+};
 
 const specBodyContent = <TItem, TContext>(
   spec: AdminPageSpec<TItem, TContext>,

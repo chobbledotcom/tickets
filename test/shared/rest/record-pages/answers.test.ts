@@ -136,32 +136,32 @@ describeWithEnv("the record page answers", { db: true }, () => {
     ]);
   });
 
-  it("the list page renders the rows and the success flash", async () => {
+  it("the list page renders the rows", async () => {
     const seen: unknown[] = [];
     await expectFlashPage("/admin/holidays", "listGet", {
-      renderList: (rows, session, success) => {
-        seen.push([rows, session.adminLevel, success]);
+      renderList: (rows, session) => {
+        seen.push([rows, session.adminLevel]);
         return "listGet";
       },
     });
 
-    expect(seen).toEqual([[[{ id: 7, name: "Widget" }], "owner", "Saved"]]);
+    expect(seen).toEqual([[[{ id: 7, name: "Widget" }], "owner"]]);
   });
 
-  it("the new page renders the error flash", async () => {
+  it("the new page renders for the session", async () => {
     const seen: unknown[] = [];
     const pages = pagesForRecord(
       { surface: "questions" },
       {
-        renderNew: (session, error) => {
-          seen.push([session.adminLevel, error]);
+        renderNew: (session) => {
+          seen.push([session.adminLevel]);
           return "newGet";
         },
       },
     );
     await expectFlashPage("/admin/questions/new", "newGet", {}, pages);
 
-    expect(seen).toEqual([["owner", "Bad"]]);
+    expect(seen).toEqual([["owner"]]);
   });
 
   it("a create parses the create form, not the edit form", async () => {
@@ -183,7 +183,7 @@ describeWithEnv("the record page answers", { db: true }, () => {
 
   it("renderListRequest hands the list renderer the incoming request", async () => {
     const pages = pagesFor({
-      renderListRequest: (rows, _session, _success, request) =>
+      renderListRequest: (rows, _session, request) =>
         `${rows.length}:${new URL(request.url).searchParams.get("sort")}`,
     });
     const response = await callRoute(

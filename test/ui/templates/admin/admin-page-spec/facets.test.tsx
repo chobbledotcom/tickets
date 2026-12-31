@@ -10,7 +10,6 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import {
   type AdminPageListPart,
-  flashProps,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
 import {
@@ -70,18 +69,6 @@ describe("the spec's flash bag", () => {
     assertStringIncludes(spec({ error: "It broke" }), "It broke");
     assertStringIncludes(spec({ success: "It worked" }), "It worked");
     assert(!spec({}).includes("flash"));
-  });
-
-  it("keeps only the notices flashProps was given", () => {
-    expect(flashProps()).toEqual({});
-    expect(flashProps("Bad")).toEqual({ error: "Bad" });
-    expect(flashProps(undefined, "Good")).toEqual({ success: "Good" });
-    expect(flashProps(undefined, undefined, "Note")).toEqual({ info: "Note" });
-    expect(flashProps("Bad", "Good", "Note")).toEqual({
-      error: "Bad",
-      info: "Note",
-      success: "Good",
-    });
   });
 });
 

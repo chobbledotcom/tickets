@@ -35,7 +35,6 @@ export const childEditPage =
     parent: Parent,
     row: IdRow & { text: string },
     session: AdminSession,
-    error: string | undefined,
     slots: { after?: Child; extraFields?: Child } = {},
   ): string => {
     const base = spec.list.column(parent.id).path(row);
@@ -67,7 +66,6 @@ export const childEditPage =
           </p>
         </>
       ),
-      flash: { error },
       route: spec.route,
       session,
       title: t(`${spec.prefix}.title`),

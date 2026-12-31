@@ -6,6 +6,7 @@ import {
 } from "#features/backups/templates.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
 const mockSession = {
   adminLevel: "owner" as const,
@@ -231,21 +232,18 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     ]);
   });
 
-  it("shows error message when provided", () => {
-    const html = adminBackupPage(
-      mockSession,
-      baseState,
-      "Something went wrong",
+  it("shows error message when provided", async () => {
+    const html = await withRequestContext(
+      () => adminBackupPage(mockSession, baseState),
+      { flash: { error: "Something went wrong" } },
     );
     expectIncludesAll(html, ["Something went wrong", "error"]);
   });
 
-  it("shows success message when provided", () => {
-    const html = adminBackupPage(
-      mockSession,
-      baseState,
-      undefined,
-      "Backup created",
+  it("shows success message when provided", async () => {
+    const html = await withRequestContext(
+      () => adminBackupPage(mockSession, baseState),
+      { flash: { success: "Backup created" } },
     );
     expectIncludesAll(html, ["Backup created", "success"]);
   });

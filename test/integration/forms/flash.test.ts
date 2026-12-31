@@ -18,11 +18,13 @@ const csrfFormInFlash = (
   flash: flashContext.Flash,
   formId: string | null,
 ): Promise<string> =>
-  withRequestContext(() => {
-    flashContext.setFlashContext(flash);
-    flashContext.setFlashFormId(formId);
-    return String(CsrfForm(props));
-  });
+  withRequestContext(
+    () => {
+      flashContext.setFlashContext(flash);
+      return String(CsrfForm(props));
+    },
+    formId ? { formId } : {},
+  );
 
 describe("a flash message as HTML", () => {
   it("renders error with role alert", () => {
@@ -187,6 +189,20 @@ describe("CsrfForm", () => {
       "my-form",
     );
     expectIncludesAll(html, ["Something went wrong", 'class="error"']);
+  });
+
+  it("shows info and warning flashes when id matches the targeted form", async () => {
+    const html = await csrfFormInFlash(
+      { action: "/submit", id: "my-form" },
+      { info: "Heads up", warning: "Check this" },
+      "my-form",
+    );
+    expectIncludesAll(html, [
+      "Heads up",
+      'class="info"',
+      "Check this",
+      'class="warning"',
+    ]);
   });
 
   it("does not show error when id does not match", async () => {

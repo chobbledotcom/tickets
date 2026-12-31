@@ -11,7 +11,6 @@ import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import type { ListingRouteParams } from "#features/attendees/route-helpers.ts";
 import { adminRefundAllAttendeesPage } from "#features/attendees/templates.tsx";
-import { applyFlash } from "#features/http/csrf.ts";
 import { entityFormById } from "#features/http/entity.ts";
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import { pageGuardRun } from "#features/http/route-gates.ts";
@@ -56,7 +55,6 @@ const handleAdminRefundAllGet = (
     });
     if (loaded === null) return notFoundResponse();
     const { primary: listing, summary } = loaded;
-    const flash = applyFlash(request);
     const blocker = refundAllBlockerMessage(summary.blockedBy);
     const { total } = summary;
     return total === 0
@@ -65,7 +63,6 @@ const handleAdminRefundAllGet = (
             listing,
             {
               count: 0,
-              flash: flash.error,
               kind: "unavailable",
               reason: t("error.no_attendees_to_refund"),
             },
@@ -77,10 +74,9 @@ const handleAdminRefundAllGet = (
           adminRefundAllAttendeesPage(
             listing,
             blocker === null
-              ? { count: total, flash: flash.error, kind: "available" }
+              ? { count: total, kind: "available" }
               : {
                   count: total,
-                  flash: flash.error,
                   kind: "unavailable",
                   reason: blocker,
                 },

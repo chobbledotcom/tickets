@@ -25,7 +25,6 @@ import {
   NotesSection,
 } from "#features/attendees/notes.tsx";
 import type { AuthSession } from "#features/auth/index.ts";
-import { applyFlash } from "#features/http/csrf.ts";
 import { createEntityHandler } from "#features/http/entity.ts";
 import {
   htmlResponse,
@@ -209,7 +208,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
     record: Record,
     session: AuthSession,
     returnUrl: string,
-    error: string | undefined,
+    error?: string,
     status?: number,
   ): Response =>
     htmlResponse(
@@ -227,12 +226,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
   const addGet: RecordNoteHandlers["addGet"] = (request, id) =>
     requireSession(request, (session) =>
       withLoadedRecord(id, session, (record) =>
-        renderAddNote(
-          record,
-          session,
-          getSearchParam(request, "return_url"),
-          applyFlash(request).error,
-        ),
+        renderAddNote(record, session, getSearchParam(request, "return_url")),
       ),
     );
 
@@ -278,7 +272,6 @@ export const recordNoteFeature = <Record extends { id: number }>(
       await addPageImageUrls([note.note]);
       return htmlResponse(
         adminNoteDeletePage({
-          error: applyFlash(request).error,
           note,
           noteAction: (note) =>
             `${noteBasePath(note.entityId)}/${note.id}/delete`,

@@ -86,12 +86,9 @@ const renderBody = (sites: BuiltSiteDisplay[]): JSX.Element => (
 export const adminBuilderPage = (
   session: AdminSession,
   sites: BuiltSiteDisplay[],
-  error?: string,
-  success?: string,
 ): string =>
   renderAdminPageSpec<BuiltSiteDisplay[]>({
     body: renderBody(sites),
-    flash: { error, success },
     // The builder is a Settings page that the sub-nav does not link. It marks
     // the Settings landing.
     guide: "built-sites",

@@ -374,12 +374,11 @@ const pages = recordPages(categoryRecord, {
     part: editPanel,
   }),
   renderList: listWith(loadCategoryList, categoryListPage),
-  renderNew: async (session, error) => {
+  renderNew: async (session) => {
     const all = await runWithPrimaryReads(() =>
       readPart(adminCategoryRowsPart()),
     );
     return categoryNewPage({
-      ...(error === undefined ? {} : { error }),
       parentOptions: parentOptionsFor(all),
       session,
     });

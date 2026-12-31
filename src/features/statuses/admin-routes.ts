@@ -3,7 +3,6 @@ import {
   recordRoutes,
 } from "#features/admin/route-tables.ts";
 import { htmlResponse } from "#features/http/response.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { orderedListRoutes } from "#shared/ordered-lists/routes.ts";
 import { formFieldsInput } from "#shared/rest/field-reads.ts";
@@ -76,8 +75,7 @@ const pages = recordPages(statusRecord, {
     return retireStatusDeletePage(status, retire, session, error);
   },
   renderEditError: attendeeStatusPage.renderEditError,
-  renderList: (statuses, session, success) =>
-    statusPages.listPage(statuses, session, success, getFlash().error),
+  renderList: (statuses, session) => statusPages.listPage(statuses, session),
   singular: "Status",
   toInput: statusInput,
   updateSavePath: (id) => `/admin/settings/statuses/${id}`,

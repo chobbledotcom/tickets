@@ -36,7 +36,6 @@ export const adminSessionsPage = (
   sessions: Session[],
   currentToken: string,
   adminSession: AdminSession,
-  success?: string,
 ): string => {
   const otherSessionCount = sessions.filter(
     (s) => s.token !== currentToken,
@@ -68,7 +67,6 @@ export const adminSessionsPage = (
         )}
       </>
     ),
-    flash: { success },
     guide: true,
     route: "sessions",
     session: adminSession,

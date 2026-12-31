@@ -85,23 +85,19 @@ describe("agentDeliveriesPage", () => {
     ]);
   });
 
-  it("renders an error flash message", () => {
-    const html = agentDeliveriesPage(
-      [],
-      { error: "Something went wrong", noAgents: true },
-      agentSession,
-      null,
+  it("renders an error flash message", async () => {
+    const html = await withRequestContext(
+      () => agentDeliveriesPage([], { noAgents: true }, agentSession, null),
+      { flash: { error: "Something went wrong" } },
     );
 
     assertStringIncludes(html, "Something went wrong");
   });
 
-  it("renders a success flash message", () => {
-    const html = agentDeliveriesPage(
-      [],
-      { noAgents: true, success: "Marked done" },
-      agentSession,
-      null,
+  it("renders a success flash message", async () => {
+    const html = await withRequestContext(
+      () => agentDeliveriesPage([], { noAgents: true }, agentSession, null),
+      { flash: { success: "Marked done" } },
     );
 
     assertStringIncludes(html, "Marked done");

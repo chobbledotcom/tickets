@@ -260,7 +260,6 @@ describe("attendee refund confirmation pages", () => {
       listing,
       {
         count: 3,
-        flash: "Try again later.",
         kind: "unavailable",
         reason: "Two attendees still have payments in flight.",
       },
@@ -270,12 +269,11 @@ describe("attendee refund confirmation pages", () => {
       "Refund All: Camp",
       "This will issue a full refund for all 3 customer(s)",
       "Two attendees still have payments in flight.",
-      "Try again later.",
     ]);
 
     const ready = adminRefundAllAttendeesPage(
       listing,
-      { count: 2, flash: undefined, kind: "available" },
+      { count: 2, kind: "available" },
       OWNER_SESSION,
     );
     expectIncludesAll(ready, [
@@ -284,7 +282,6 @@ describe("attendee refund confirmation pages", () => {
       '<a class="active" href="/admin/"',
     ]);
     assert(!ready.includes("payments in flight"));
-    assert(!ready.includes("Try again later."));
   });
 
   it("the confirmation pages carry the owed-send pills beside the name", () => {

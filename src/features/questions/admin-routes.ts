@@ -27,7 +27,6 @@ import {
 import { entityFormById } from "#features/http/entity.ts";
 import { notFoundResponse, redirect } from "#features/http/response.ts";
 import { t } from "#i18n";
-import { getFlash } from "#shared/flash/context.ts";
 import { flatField } from "#shared/flat-text.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { orderedListRoutes } from "#shared/ordered-lists/routes.ts";
@@ -49,7 +48,7 @@ const pages = recordPages(questionRecord, {
   renderDelete: adminQuestionDeletePage,
   renderEditError: renderQuestionEditError,
   renderList: listWith(loadQuestionList, (rows, session) =>
-    adminQuestionsPage(rows, session, getFlash().error),
+    adminQuestionsPage(rows, session),
   ),
   renderNew: defineRecordPages(questionRecord, {
     renderFields: formFields(getQuestionTextForm),

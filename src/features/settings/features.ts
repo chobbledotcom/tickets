@@ -6,7 +6,6 @@ import {
 import { settingsRead } from "#db/settings/read.ts";
 import { warehouseBlockingOrders } from "#db/stock/reservation-orders.ts";
 import { withAuth } from "#features/auth/index.ts";
-import { applyFlash } from "#features/http/csrf.ts";
 import {
   errorRedirect,
   htmlResponse,
@@ -62,15 +61,12 @@ export const handleFeatureGet: TypedRouteHandler<
       const enabled = enabledFeaturesWithUsage(settingsRead.features, usage)[
         feature.key
       ];
-      const flash = applyFlash(request);
       return htmlResponse(
         adminFeaturePage({
           enabled,
-          error: flash.error,
           feature,
           inUse: usage[feature.key],
           session,
-          success: flash.success,
           theme: settingsRead.theme,
           warehouse:
             feature.key === "warehouse" &&

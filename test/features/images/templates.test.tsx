@@ -19,6 +19,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withStorageDisabled, withStorageEnabled } from "#test-utils/mocks.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 import type { Image } from "#types";
 
 const image = (id: number, name: string): Image => ({
@@ -160,32 +161,33 @@ describe("admin image templates", () => {
     });
   });
 
-  it("renders the new image upload form", () => {
-    withStorageEnabled(() => {
-      const html = adminImageNewPage(OWNER_SESSION, "Upload failed");
-      expectIncludesAll(html, [
-        "Upload failed",
-        'action="/admin/images"',
-        'enctype="multipart/form-data"',
-        '<a class="active" href="/admin/images">',
-        '<input maxlength="250" name="name" required type="text">',
-        '<input maxlength="250" name="altText" type="text">',
-        '<input accept="image/jpeg,image/png,image/webp" name="image" type="file">',
-        "/icons.svg#save",
-      ]);
+  const newImageWithError = () =>
+    withRequestContext(() => adminImageNewPage(OWNER_SESSION), {
+      flash: { error: "Upload failed" },
     });
+
+  it("renders the new image upload form", async () => {
+    const html = await withStorageEnabled(newImageWithError);
+    expectIncludesAll(html, [
+      "Upload failed",
+      'action="/admin/images"',
+      'enctype="multipart/form-data"',
+      '<a class="active" href="/admin/images">',
+      '<input maxlength="250" name="name" required type="text">',
+      '<input maxlength="250" name="altText" type="text">',
+      '<input accept="image/jpeg,image/png,image/webp" name="image" type="file">',
+      "/icons.svg#save",
+    ]);
   });
 
-  it("renders the new image disabled state when storage is disabled", () => {
-    withStorageDisabled(() => {
-      const html = adminImageNewPage(OWNER_SESSION, "Upload failed");
-      expectIncludesAll(html, [
-        "Upload failed",
-        "File storage is not configured.",
-      ]);
-      assert(!html.includes('enctype="multipart/form-data"'));
-      assert(!html.includes('name="image"'));
-    });
+  it("renders the new image disabled state when storage is disabled", async () => {
+    const html = await withStorageDisabled(newImageWithError);
+    expectIncludesAll(html, [
+      "Upload failed",
+      "File storage is not configured.",
+    ]);
+    assert(!html.includes('enctype="multipart/form-data"'));
+    assert(!html.includes('name="image"'));
   });
 
   it("renders one edit body for the full page and the modal", () => {

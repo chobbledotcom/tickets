@@ -16,10 +16,10 @@ import { adminSessionsPage } from "./templates.tsx";
  * Handle GET /admin/sessions
  */
 const handleAdminSessionsGet: TypedRouteHandler<"GET /admin/sessions"> =
-  authPageAt("/admin/sessions")(async (session, _request, flash) => {
+  authPageAt("/admin/sessions")(async (session) => {
     const sessions = await getAllSessions();
     const tokenHash = await hashSessionToken(session.token);
-    return adminSessionsPage(sessions, tokenHash, session, flash.success);
+    return adminSessionsPage(sessions, tokenHash, session);
   });
 
 /**

@@ -31,8 +31,8 @@ const pages = recordPages(newsRecord, {
   form: getNewsPostForm(),
   renderDelete: adminNewsDeletePage,
   renderEditError: newsPage.renderEditError,
-  renderList: (rows, session, success) =>
-    getNewsListPage(settingsRead.newsIntroText)(rows, session, success),
+  renderList: (rows, session) =>
+    getNewsListPage(settingsRead.newsIntroText)(rows, session),
   renderNew: newsNewPage,
   toEditInput: contentSlugInput(NEWS_FIELDS),
   toInput: formInput(NEWS_FIELDS),

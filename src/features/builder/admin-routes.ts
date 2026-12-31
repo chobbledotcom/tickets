@@ -40,14 +40,8 @@ const toDisplay = (
     siteUrl: s.siteUrl,
   }));
 
-const renderBuilderPage = authPageAt("/admin/builder")(
-  async (session, _request, flash) =>
-    adminBuilderPage(
-      session,
-      toDisplay(await builtSites.getAll()),
-      flash.error,
-      flash.success,
-    ),
+const renderBuilderPage = authPageAt("/admin/builder")(async (session) =>
+  adminBuilderPage(session, toDisplay(await builtSites.getAll())),
 );
 
 /** GET /admin/builder — show builder form and built sites list */

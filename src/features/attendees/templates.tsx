@@ -262,7 +262,6 @@ export const adminResendNotificationPage = attendeeRouteConfirm<ResendPageData>(
  */
 type RefundAllPageState = {
   readonly count: number;
-  readonly flash: string | undefined;
 } & (
   | { readonly kind: "available" }
   | { readonly kind: "unavailable"; readonly reason: string }
@@ -301,7 +300,6 @@ export const adminRefundAllAttendeesPage = (
         confirmation
       ),
     disabled: state.kind === "unavailable",
-    error: state.flash,
     label: t("admin.attendees.refund_all_label"),
     name: listing.name,
     route: "home",

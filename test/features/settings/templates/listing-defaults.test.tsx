@@ -7,6 +7,7 @@ import {
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
 const render = (
   defaults: ListingDefaults = {},
@@ -62,19 +63,18 @@ describe("adminListingDefaultsPage", () => {
     expectIncludesAll(html, ["No default", 'value="1"', 'value="0"']);
   });
 
-  it("shows an error above the form when one is given", () => {
-    const html = adminListingDefaultsPage(OWNER_SESSION, {}, true, "", "Nope");
+  it("shows an error above the form when one is given", async () => {
+    const html = await withRequestContext(
+      () => adminListingDefaultsPage(OWNER_SESSION, {}, true, ""),
+      { flash: { error: "Nope" } },
+    );
     assertStringIncludes(html, "Nope");
   });
 
-  it("shows a success message when one is given", () => {
-    const html = adminListingDefaultsPage(
-      OWNER_SESSION,
-      {},
-      true,
-      "",
-      undefined,
-      "Saved",
+  it("shows a success message when one is given", async () => {
+    const html = await withRequestContext(
+      () => adminListingDefaultsPage(OWNER_SESSION, {}, true, ""),
+      { flash: { success: "Saved" } },
     );
     assertStringIncludes(html, "Saved");
   });

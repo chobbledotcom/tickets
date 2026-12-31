@@ -7,7 +7,6 @@ import {
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { type AuthSession, withAuth } from "#features/auth/index.ts";
-import { applyFlash } from "#features/http/csrf.ts";
 import {
   htmlResponse,
   notFoundResponse,
@@ -61,7 +60,6 @@ const handleContactHistoryGet: TypedRouteHandler<"GET /admin/history/:hmac"> = (
 ) =>
   pageGuardRun("/admin/history/:hmac", request, async (session) => {
     if (isReadOnly()) return notFoundResponse();
-    applyFlash(request);
     const record = await getContactRecord(
       fromContactHashParam(hmac),
       await requireRequestPrivateKey(),

@@ -13,7 +13,6 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import type { UnsubscribeAction } from "#shared/forms/unsubscribe-action.ts";
-import { flashProps } from "#templates/admin/admin-page-spec.tsx";
 import { RawParagraph } from "#templates/components/prose-heading.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { Layout } from "#templates/layout.tsx";
@@ -90,7 +89,7 @@ export const unsubscribePage = (state: UnsubscribeState): string => {
   return String(
     <Layout contentClassName="public-page" family="public" title={title}>
       <h1>{t("unsubscribe.email_preferences")}</h1>
-      <Flash {...flashProps(state.error, state.success, state.info)} />
+      <Flash error={state.error} info={state.info} success={state.success} />
       {!state.hash ? (
         <div class="prose">
           <p>{t("unsubscribe.invalid_link")}</p>

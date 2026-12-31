@@ -10,7 +10,6 @@
  */
 
 import { type AuthSession, recordPageGuardFor } from "#features/auth/index.ts";
-import { applyFlash } from "#features/http/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import { getBaseUrl } from "#features/http/url.ts";
 import {
@@ -380,13 +379,12 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
     id: Id,
     requestedTab: string,
   ): Promise<Response> =>
-    guard(request, (session) => {
-      applyFlash(request);
-      return renderPage(session, id, requestedTab, {
+    guard(request, (session) =>
+      renderPage(session, id, requestedTab, {
         baseUrl: getBaseUrl(request),
         query: new URL(request.url).searchParams,
-      });
-    });
+      }),
+    );
 
   return { path, renderPage, renderTab };
 };

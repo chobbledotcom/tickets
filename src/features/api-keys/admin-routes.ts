@@ -17,7 +17,7 @@ import { pageGuardRun } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { apiDocs } from "#shared/admin-api-example/index.ts";
 import { adminPattern } from "#shared/admin-surface/index.ts";
-import { getFlash } from "#shared/flash/context.ts";
+import { consumeFlash, getFlash } from "#shared/flash/context.ts";
 import { writeAccessFor } from "#shared/records/write-access.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { apiKeyDisplayPart } from "./db.ts";
@@ -80,16 +80,15 @@ const handleApiDocsGet: TypedRouteHandler<"GET /admin/api-keys/docs"> = (
 /** The API key page routes, bound from the API key record's declaration. */
 const pages = recordPages(apiKeyRecord, {
   renderDelete: adminApiKeyDeletePage,
-  renderList: (keys, session, flashSuccess) => {
+  renderList: (keys, session) => {
     // The API key is embedded in the flash success message after a newline.
-    const flash = flashSuccess ?? "";
-    const newLineIdx = flash.indexOf("\n");
-    const success = newLineIdx >= 0 ? flash.slice(0, newLineIdx) : flashSuccess;
-    const newKey = newLineIdx >= 0 ? flash.slice(newLineIdx + 1) : undefined;
+    const flashSuccess = getFlash().success ?? "";
+    const newLineIdx = flashSuccess.indexOf("\n");
+    if (newLineIdx < 0) return adminApiKeysPage(keys, session, {});
+    consumeFlash();
     return adminApiKeysPage(keys, session, {
-      error: getFlash().error,
-      newKey,
-      success,
+      newKey: flashSuccess.slice(newLineIdx + 1),
+      success: flashSuccess.slice(0, newLineIdx),
     });
   },
 });

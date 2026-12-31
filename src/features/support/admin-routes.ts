@@ -37,23 +37,19 @@ import { adminSupportPage } from "./templates.tsx";
 const SUPPORT_PATH = adminPattern("support");
 
 /** GET /admin/support — the page answers 404 when support is off. */
-const supportGetRoute = authResponsePageRoute(SUPPORT_PATH)(
-  async (session, _request, flash) => {
-    if (!isSupportEnabled()) return notFoundResponse();
-    const supportText = getSupportPageText();
-    await addPageImageUrls([supportText]);
-    return htmlResponse(
-      adminSupportPage({
-        error: flash.error,
-        formActive: isSupportFormActive(),
-        nagLabel: supportNagLabel(),
-        session,
-        success: flash.success,
-        supportText,
-      }),
-    );
-  },
-);
+const supportGetRoute = authResponsePageRoute(SUPPORT_PATH)(async (session) => {
+  if (!isSupportEnabled()) return notFoundResponse();
+  const supportText = getSupportPageText();
+  await addPageImageUrls([supportText]);
+  return htmlResponse(
+    adminSupportPage({
+      formActive: isSupportFormActive(),
+      nagLabel: supportNagLabel(),
+      session,
+      supportText,
+    }),
+  );
+});
 
 /** Only the site's business email can identify the sender. */
 const handleSupportPost = createAuthedFormRoute({

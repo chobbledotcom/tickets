@@ -3,7 +3,6 @@
  */
 
 import type { WrappedKey } from "#crypto/sealed.ts";
-import { applyFlash } from "#features/http/csrf.ts";
 import { htmlResponse } from "#features/http/response.ts";
 import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
 import {
@@ -11,7 +10,6 @@ import {
   ownerOnlyAudience,
 } from "#shared/admin-surface/definitions.ts";
 import { adminPageAudience } from "#shared/admin-surface/index.ts";
-import type { Flash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import {
@@ -216,25 +214,19 @@ export const formGuard =
 export const authResponsePage =
   <TSession>(requireSession: SessionGuard<TSession>) =>
   (
-    build: ResponseHandler<[session: TSession, request: Request, flash: Flash]>,
+    build: ResponseHandler<[session: TSession, request: Request]>,
   ): RequestRoute =>
   (request) =>
-    requireSession(request, (session) =>
-      build(session, request, applyFlash(request)),
-    );
+    requireSession(request, (session) => build(session, request));
 
 /** Factory for creating authenticated HTML page handlers. */
 export const authPage =
   <TSession>(requireSession: SessionGuard<TSession>) =>
   (
-    render: (
-      session: TSession,
-      request: Request,
-      flash: Flash,
-    ) => string | Promise<string>,
+    render: (session: TSession, request: Request) => string | Promise<string>,
   ): RequestRoute =>
-    authResponsePage(requireSession)(async (session, request, flash) =>
-      htmlResponse(await render(session, request, flash)),
+    authResponsePage(requireSession)(async (session, request) =>
+      htmlResponse(await render(session, request)),
     );
 
 /** Content-editing GET page (staff or editor). */

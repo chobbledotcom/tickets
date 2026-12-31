@@ -5,7 +5,6 @@ import {
   redirect,
 } from "#features/http/response.ts";
 import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import {
@@ -142,10 +141,7 @@ export const createRecalculateHandlers = <T, F extends string, ID>(config: {
 }): RecalculateHandlers<ID> => ({
   get: (request, id) =>
     pageGuardRun(config.pattern, request, (session) =>
-      config.withEntity(id)((entity) => {
-        const flash = getFlash();
-        return config.render(entity, session, flash.error, flash.success);
-      }),
+      config.withEntity(id)((entity) => config.render(entity, session)),
     ),
   post: (request, id) =>
     withAuth(request, formPolicyAt(config.pattern), (session, form) =>

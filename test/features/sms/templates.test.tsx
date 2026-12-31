@@ -42,7 +42,6 @@ const render = (
 ): string =>
   smsPage(OWNER_SESSION, {
     configured: true,
-    flash: {},
     history: [],
     queueCount: 0,
     target: { attendee: attendeeWith(PHONE), listing: LISTING },
@@ -57,7 +56,6 @@ describe("admin sms page", () => {
     // own type says a target is either there or the key is absent.
     const html = smsPage(OWNER_SESSION, {
       configured: true,
-      flash: {},
       history: [{ created: "2026-08-26T10:00:00.000Z", message: "Ignored" }],
       queueCount: 2,
     });

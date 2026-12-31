@@ -48,7 +48,6 @@ type QuestionListRow = QuestionLabel & {
 export const adminQuestionsPage = (
   questions: QuestionListRow[],
   session: AdminSession,
-  error: string | undefined,
 ): string =>
   reorderableListPage<QuestionListRow>({
     columns: [
@@ -72,7 +71,6 @@ export const adminQuestionsPage = (
       },
     ],
     emptyText: t("questions.no_questions"),
-    error,
     items: questions,
     reorder: ORDERED_LISTS.question.column(),
     route: "questions",
@@ -97,12 +95,11 @@ export const adminAnswerEditPage = (
   question: QuestionWithAnswers,
   answer: Answer,
   session: AdminSession,
-  error: string | undefined,
   aggregateRecalculation: AnswerAggregateRecalculation,
   modifiers: NamedRecord[],
   modifierId: number | null,
 ): string =>
-  renderAnswerEditPage(question, answer, session, error, {
+  renderAnswerEditPage(question, answer, session, {
     extraFields: (
       <>
         <label>

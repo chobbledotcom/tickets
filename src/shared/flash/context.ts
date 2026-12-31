@@ -35,13 +35,6 @@ export type FlashStore = Flash & { formId?: string; consumed?: boolean };
 const FLASH_SLOT = storeSlot("flash", () => ({}));
 const patchFlash = patchRequestSlot(FLASH_SLOT);
 
-/** Record which form a redirect targeted. The matching CsrfForm then renders
- *  the flash inline instead of the Layout rendering it at the top of the
- *  page. */
-export const setFlashFormId = (formId: string | null): void => {
-  if (formId) patchFlash({ formId });
-};
-
 export const getFlashFormId = (): string | undefined =>
   currentRequestStore()?.flash?.formId;
 

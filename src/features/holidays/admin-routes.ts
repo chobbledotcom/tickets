@@ -12,7 +12,6 @@ import {
   applyDemoOverrides,
   HOLIDAY_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { holidayPage } from "./admin-page.ts";
@@ -38,8 +37,7 @@ const pages = recordPages(holidayRecord, {
     ),
   renderDelete: holidayDeletePage,
   renderEditError: holidayPage.renderEditError,
-  renderList: (holidays, session, success) =>
-    holidayPages.listPage(holidays, session, success, getFlash().error),
+  renderList: (holidays, session) => holidayPages.listPage(holidays, session),
   toInput: formInput(HOLIDAY_FIELDS),
 });
 /* jscpd:ignore-end */

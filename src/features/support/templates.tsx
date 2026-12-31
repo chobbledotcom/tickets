@@ -47,8 +47,6 @@ export const adminSupportPage = (opts: {
   supportText: string | null;
   formActive: boolean;
   nagLabel: string | null;
-  success?: string | undefined;
-  error?: string | undefined;
 }): string =>
   renderAdminPageSpec({
     body: (
@@ -63,7 +61,6 @@ export const adminSupportPage = (opts: {
         {opts.formActive && <SupportForm nagLabel={opts.nagLabel} />}
       </>
     ),
-    flash: { error: opts.error, success: opts.success },
     guide: true,
     route: "support",
     session: opts.session,

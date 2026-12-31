@@ -8,7 +8,6 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
-import { flashProps } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { getLoginForm } from "#templates/fields/admin.ts";
 import { layoutPage } from "#templates/layout-page.tsx";
@@ -26,7 +25,7 @@ export const adminLoginPage = (
     // The marker clears the scanner's stored guest lists when this page
     // loads: signing out must not leave a door's names on a shared device.
     <div data-clears-scanner-storage>
-      <Flash {...flashProps(error)} />
+      <Flash error={error} />
       <AdminSaveForm
         action="/admin/login"
         legend={t("login.title")}

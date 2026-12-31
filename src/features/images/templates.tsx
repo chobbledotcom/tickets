@@ -17,10 +17,7 @@ import type {
   TableColumn,
 } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import {
-  type FlashPageRenderer,
-  renderAdminPageSpec,
-} from "#templates/admin/admin-page-spec.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   imageFields,
@@ -188,12 +185,11 @@ export const getImagePages = (): Pick<AdminResourcePages<Image>, "listPage"> =>
     },
   });
 
-export const adminImageNewPage: FlashPageRenderer = (session, error, success) =>
+export const adminImageNewPage = (session: AdminSession): string =>
   renderAdminPageSpec({
     body: isStorageEnabled()
       ? imageUploadForm("/admin/images", "save", t("images.new.submit"))
       : storageDisabledNotice(),
-    flash: { error, success },
     route: "images",
     session,
     title: t("images.new.heading"),

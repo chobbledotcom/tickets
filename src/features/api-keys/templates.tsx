@@ -8,7 +8,6 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
 import { datetimeDayLabel } from "#shared/dates/labels.ts";
-import { Flash } from "#shared/forms/flash.tsx";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -43,13 +42,6 @@ export const apiKeySummaryRows = (apiKey: ApiKeyDisplay): SummaryRow[] => [
   { labelKey: "api_keys.col.last_used", value: lastUsedCell(apiKey) },
 ];
 
-/** The success/error flash shown at the top of a page, read from its opts. */
-const OptsFlash = ({
-  opts,
-}: {
-  opts: { error?: string | undefined; success?: string | undefined };
-}): JSX.Element => <Flash error={opts.error} success={opts.success} />;
-
 const apiKeyColumns: readonly TableColumn<ApiKeyDisplay>[] = [
   translatedTableColumn(
     "common.name",
@@ -72,15 +64,12 @@ export const adminApiKeysPage = (
   adminSession: AdminSession,
   opts: {
     success?: string | undefined;
-    error?: string | undefined;
     newKey?: string | undefined;
   },
 ): string =>
   renderAdminPageSpec({
     body: (
       <>
-        <OptsFlash opts={opts} />
-
         {opts.newKey && (
           <div class="warning">
             <strong>{t("api_keys.copy_notice")}</strong>
@@ -114,6 +103,7 @@ export const adminApiKeysPage = (
         </AdminSaveForm>
       </>
     ),
+    ...(opts.success ? { flash: { success: opts.success } } : {}),
     guide: true,
     route: "apiKeys",
     session: adminSession,
