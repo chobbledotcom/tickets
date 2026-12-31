@@ -57,7 +57,7 @@ export type RequestStore = {
    */
   settingsAudit?: AuditState;
   /** The flash message, allocated when middleware populates it
-   * (src/shared/flash-context.ts). */
+   * (src/shared/flash/context.ts). */
   flash?: FlashStore;
   /** An unverified lookup. The final domain selects the cookie for auth. */
   adminSessionLookup?: {
@@ -117,13 +117,17 @@ export type RequestFacts = { clientIp: string; locale: string };
  * pipeline and the test fixture do — so the pending-work queue drains while
  * the store is still alive.
  */
+const FORM_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
 export const runWithRequestContext = <T>(
   request: Request,
   facts: RequestFacts,
   fn: PromiseTask<T>,
 ): Promise<T> => {
   const url = new URL(request.url);
-  const formId = url.searchParams.get("form");
+  const rawFormId = url.searchParams.get("form");
+  const formId =
+    rawFormId && FORM_ID_PATTERN.test(rawFormId) ? rawFormId : null;
   return requestScope.run(
     {
       cache: new Map(),

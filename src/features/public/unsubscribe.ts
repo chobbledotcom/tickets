@@ -22,7 +22,6 @@ import { t } from "#i18n";
 import { createFormRoute } from "#shared/app-forms.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import {
   contactHashOrNull,
   unsubscribeForm,
@@ -37,18 +36,9 @@ export const handleUnsubscribeGet = async (
   request: Request,
 ): Promise<Response> => {
   await signCsrfToken();
-  const flash = getFlash();
   const hash = contactHashOrNull(new URL(request.url).searchParams);
   const unsubscribed = hash ? await isHashUnsubscribed(hash) : false;
-  return publicPageResponse(() =>
-    unsubscribePage({
-      error: flash.error,
-      hash,
-      info: flash.info,
-      success: flash.success,
-      unsubscribed,
-    }),
-  );
+  return publicPageResponse(() => unsubscribePage({ hash, unsubscribed }));
 };
 
 const unsubscribeRoute = createFormRoute({

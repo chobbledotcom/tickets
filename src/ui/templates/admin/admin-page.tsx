@@ -9,7 +9,7 @@ import type {
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
-import { Flash } from "#shared/forms/flash.tsx";
+import { flashNotice } from "#shared/forms/flash.tsx";
 import {
   type AdminFormLayout,
   AdminSaveForm,
@@ -26,7 +26,7 @@ export const adminListingLink = linkCell(
 
 /** The error notice of an edit panel: nothing when there is no error. */
 export const errorFlash = (error?: string): JSX.Element | null =>
-  error === undefined ? null : <Flash error={error} />;
+  flashNotice({ error });
 
 /** Wrap an entity edit panel with its optional rejected-form error. */
 export const editPanel =

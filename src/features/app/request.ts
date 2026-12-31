@@ -46,9 +46,11 @@ import {
 import {
   clearFlashCookie,
   clearSessionCookie,
+  parseFlashId,
   parseFlashValue,
+  readFlashCookie,
 } from "#shared/cookies.ts";
-import { hasFlash, setFlashContext } from "#shared/flash/context.ts";
+import { setFlashContext } from "#shared/flash/context.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { takeForm } from "#shared/form-stash.ts";
 import {
@@ -181,18 +183,20 @@ const logAndReturn = (
 };
 
 const applyFlashFromCookie = (request: Request, url: URL): string | null => {
-  const flashId = url.searchParams.get("flash");
-  const flashRaw = flashId
-    ? parseCookies(request).get(`flash_${flashId}`)
-    : null;
-  const flash = flashRaw ? parseFlashValue(flashRaw) : null;
-  if (flash) setFlashContext(flash);
-
-  if (flash?.formToken) {
-    const stashed = takeForm(flash.formToken);
-    if (stashed) setSavedFormData(new FormParams(stashed));
+  const flashId = parseFlashId(url.searchParams.get("flash"));
+  if (flashId === null) return null;
+  const flashRaw = readFlashCookie(parseCookies(request), flashId);
+  if (flashRaw === undefined) return null;
+  const parsed = parseFlashValue(flashRaw);
+  if (parsed) {
+    const { formToken, ...flash } = parsed;
+    setFlashContext(flash);
+    if (formToken) {
+      const stashed = takeForm(formToken);
+      if (stashed) setSavedFormData(new FormParams(stashed));
+    }
   }
-  return flash ? flashId : null;
+  return flashId;
 };
 
 const runOrganicMaintenanceAfterResponse = (
@@ -228,7 +232,7 @@ const routeAndFinalize: RequestStep<Response> = async (
   const consumedFlashId = applyFlashFromCookie(request, url);
   const response = await handleRequestInternal(request, path, method);
 
-  if (consumedFlashId && hasFlash()) {
+  if (consumedFlashId) {
     withCookie(response, clearFlashCookie(consumedFlashId));
   }
   return applySecurityHeaders(response, path);

@@ -10,7 +10,6 @@ import {
 } from "#features/http/response.ts";
 import { formPolicyAt } from "#features/http/route-gates.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { type Flash, getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ValidationResult } from "#shared/forms/validation.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
@@ -186,10 +185,10 @@ type PublicFormRouteConfig<TValues, TParams> = {
  * GET-side partner of {@link createFormRoute} (the join and demo-reset pages
  * use both). */
 export const publicFormPage = async (
-  render: (flash: Flash) => string,
+  render: () => string,
 ): Promise<Response> => {
   await signCsrfToken();
-  return publicPageResponse(() => render(getFlash()));
+  return publicPageResponse(render);
 };
 
 /** CSRF-only (no auth): validate a typed form, then dispatch. */

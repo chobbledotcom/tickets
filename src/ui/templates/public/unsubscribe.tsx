@@ -11,7 +11,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
-import { Flash } from "#shared/forms/flash.tsx";
+import { Flash, requestFlash } from "#shared/forms/flash.tsx";
 import type { UnsubscribeAction } from "#shared/forms/unsubscribe-action.ts";
 import { RawParagraph } from "#templates/components/prose-heading.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
@@ -21,9 +21,7 @@ export type UnsubscribeState = {
   /** Opaque contact hash from the link, or null when missing/invalid. */
   hash: string | null;
   unsubscribed: boolean;
-  success?: string | undefined;
   error?: string | undefined;
-  info?: string | undefined;
 };
 
 /** A hidden form field paired with the form's submit button — the shared tail
@@ -89,7 +87,7 @@ export const unsubscribePage = (state: UnsubscribeState): string => {
   return String(
     <Layout contentClassName="public-page" family="public" title={title}>
       <h1>{t("unsubscribe.email_preferences")}</h1>
-      <Flash error={state.error} info={state.info} success={state.success} />
+      {state.error ? <Flash error={state.error} /> : requestFlash()}
       {!state.hash ? (
         <div class="prose">
           <p>{t("unsubscribe.invalid_link")}</p>

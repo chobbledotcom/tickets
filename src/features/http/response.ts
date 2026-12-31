@@ -11,7 +11,8 @@ import type {
 import { adminPath } from "#shared/admin-surface/index.ts";
 import { PRIVATE_NO_STORE } from "#shared/cache/headers.ts";
 import { columnName } from "#shared/column-names.ts";
-import { buildFlashCookie, type FlashLevel } from "#shared/cookies.ts";
+import { buildFlashCookie } from "#shared/cookies.ts";
+import type { FlashLevel } from "#shared/flash/fields.ts";
 import { stashForm } from "#shared/form-stash.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { appendIframeParam, getRequestId } from "#shared/request/context.ts";

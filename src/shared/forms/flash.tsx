@@ -1,14 +1,16 @@
 // effects: pure
-import { consumeFlash, getFlash } from "#shared/flash/context.ts";
-import type { FlashFields } from "#shared/flash/fields.ts";
+import {
+  consumeFlash,
+  flashConsumed,
+  getFlash,
+} from "#shared/flash/context.ts";
+import { type FlashFields, hasFlashMessage } from "#shared/flash/fields.ts";
 import { ErrorAlert } from "#templates/components/error.tsx";
 
 const FLASH_TONES = ["success", "warning", "info"] as const;
 
 export const Flash = (fields: FlashFields): JSX.Element => {
-  if (fields.error || FLASH_TONES.some((tone) => fields[tone])) {
-    consumeFlash();
-  }
+  if (hasFlashMessage(fields)) consumeFlash();
   return (
     <>
       {FLASH_TONES.map((tone) =>
@@ -25,14 +27,8 @@ export const Flash = (fields: FlashFields): JSX.Element => {
 
 /** The Flash notice for a page's own message bag: null when the bag holds no
  *  message, so the page shows no notice at all. */
-export const flashNotice = (fields: FlashFields): JSX.Element | null => {
-  if (
-    fields.error === undefined &&
-    FLASH_TONES.every((tone) => fields[tone] === undefined)
-  ) {
-    return null;
-  }
-  return <Flash {...fields} />;
-};
+export const flashNotice = (fields: FlashFields): JSX.Element | null =>
+  hasFlashMessage(fields) ? <Flash {...fields} /> : null;
 
-export const requestFlash = (): JSX.Element | null => flashNotice(getFlash());
+export const requestFlash = (): JSX.Element | null =>
+  flashConsumed() ? null : flashNotice(getFlash());

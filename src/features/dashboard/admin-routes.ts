@@ -58,7 +58,6 @@ import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import { adminLandingPath } from "#shared/admin-pages.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import { groupScopeOptions } from "#shared/ledger/scope.ts";
 import {
   filterListingsByType,
@@ -77,13 +76,8 @@ export const loginResponse = async (
   request: Request,
   status = 200,
 ): Promise<Response> => {
-  // success (for example, "Logged out") is rendered by the Layout backstop
-  // from context.
   await signCsrfToken();
-  return htmlResponse(
-    adminLoginPage(getFlash().error, returnPathFromQuery(request)),
-    status,
-  );
+  return htmlResponse(adminLoginPage(returnPathFromQuery(request)), status);
 };
 
 const NEWEST_ATTENDEES_LIMIT = 10;

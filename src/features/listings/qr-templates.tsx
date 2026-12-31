@@ -185,7 +185,7 @@ export const ListingQrPanel = ({
           {t("listing_qr.page_description_end")}
         </p>
       </div>
-      <Flash {...(error !== undefined ? { error } : {})} />
+      <Flash error={error} />
       <AdminSaveForm
         action={formAction}
         legend={t("listing_qr.qr_code")}

@@ -250,14 +250,23 @@ describe("adminLoginPage", () => {
     ]);
   });
 
-  it("shows error when provided", () => {
-    const html = adminLoginPage("Invalid password");
+  it("shows error from request flash", async () => {
+    const html = await withRequestContext(() => adminLoginPage(), {
+      flash: { error: "Invalid password" },
+    });
     expectIncludesAll(html, ["Invalid password", 'class="error"']);
   });
 
-  it("escapes error message", () => {
-    const html = adminLoginPage("<script>evil()</script>");
+  it("escapes error message", async () => {
+    const html = await withRequestContext(() => adminLoginPage(), {
+      flash: { error: "<script>evil()</script>" },
+    });
     assertStringIncludes(html, "&lt;script&gt;");
+  });
+
+  it("keeps returnPath in the hidden returnUrl field", () => {
+    const html = adminLoginPage("/admin/users");
+    assertStringIncludes(html, 'value="/admin/users"');
   });
 });
 

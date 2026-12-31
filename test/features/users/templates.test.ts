@@ -13,6 +13,7 @@ import {
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 import type { LogisticsAgent } from "#types";
 
 /** Factory for a {@link DisplayUser} with common defaults. */
@@ -45,9 +46,7 @@ describe("adminUsersPage", () => {
       }),
     ];
     const html = adminUsersPage(users, OWNER_SESSION, {
-      error: "",
       inviteLink: "",
-      success: "",
     });
     expectIncludesAll(html, [
       "Active",
@@ -74,14 +73,12 @@ describe("adminUsersPage", () => {
       }),
     ];
     const html = adminUsersPage(users, OWNER_SESSION, {
-      error: "",
       inviteLink: "",
-      success: "",
     });
     assertStringIncludes(html, "Invite Expired");
   });
 
-  it("renders invite, success, and error messages when provided", () => {
+  it("renders invite, error, and request-scoped success messages", async () => {
     const users: DisplayUser[] = [
       {
         activated: true,
@@ -91,21 +88,31 @@ describe("adminUsersPage", () => {
         username: "owner",
       },
     ];
-    const html = adminUsersPage(users, OWNER_SESSION, {
+    const withError = adminUsersPage(users, OWNER_SESSION, {
       error: "Something went wrong",
       inviteLink: "https://example.com/join/abc123",
-      success: "Invite created",
     });
-    assertStringIncludes(html, "Invite link (share this with the new user)");
+    assertStringIncludes(
+      withError,
+      "Invite link (share this with the new user)",
+    );
     // The invite alert is its own banner, not the page frame's flash copy.
-    expect(html).toMatch(
+    expect(withError).toMatch(
       /class="success" role="alert">\s*<p>Invite link \(share this with the new user\)/,
     );
-    expectIncludesAll(html, [
+    expectIncludesAll(withError, [
       "https://example.com/join/abc123",
-      "Invite created",
       "Something went wrong",
     ]);
+
+    const withSuccess = await withRequestContext(
+      () =>
+        adminUsersPage(users, OWNER_SESSION, {
+          inviteLink: "https://example.com/join/abc123",
+        }),
+      { flash: { success: "Invite created" } },
+    );
+    assertStringIncludes(withSuccess, "Invite created");
   });
 
   it("marks the Users nav link active and links to the roles guide", () => {

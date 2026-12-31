@@ -20,7 +20,6 @@ import {
   navActiveOf,
 } from "#shared/admin-surface/faces.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { flashConsumed } from "#shared/flash/context.ts";
 import type { FlashFields } from "#shared/flash/fields.ts";
 import { flashNotice, requestFlash } from "#shared/forms/flash.tsx";
 import { addEmbedFrameOrigin } from "#shared/request/context.ts";
@@ -68,10 +67,6 @@ export type AdminPageProps = {
   children: Child;
 };
 
-/** Return the request flash unless a component in the page already rendered it. */
-const unconsumedRequestFlash = (): JSX.Element | null =>
-  flashConsumed() ? null : requestFlash();
-
 /** Render an admin page wrapped in <Layout> + <AdminNav>. */
 export const AdminPage = ({
   title,
@@ -92,7 +87,7 @@ export const AdminPage = ({
     const { storage } = currentAdminSurface();
     // JSX evaluates `children` before calling AdminPage, so a targeted
     // CsrfForm or inline Flash inside the body consumes the flash first.
-    const pageFlash = flash ?? unconsumedRequestFlash();
+    const pageFlash = flash ?? requestFlash();
     return (
       <Layout
         beforeContent={<AdminNav active={active} session={session} />}
@@ -170,7 +165,7 @@ export const resolvePageBody = (body: PageBody): Child =>
  *  plus at most one of `list`, `form`, or `body`. Staff pages (the run
  *  sheet, the logout page) set `staff` instead. Staff pages render through
  *  the staff nav with the bare agent header shown to agent users, and their
- *  notices stay inside the body. */
+ *  notices render after the header. */
 export type AdminPageSpec<TItem = never, TContext = undefined> = {
   title: string;
   /** The route that the nav marks for the page. The route's area gives the
@@ -255,7 +250,7 @@ const renderStaffSpec = <TItem, TContext>(
   heading: Child,
 ): string => {
   const body = resolvePageBody(spec.body);
-  const pageFlash = unconsumedRequestFlash();
+  const pageFlash = requestFlash();
   return String(
     <Layout
       beforeContent={
@@ -330,6 +325,3 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
       </AdminPage>,
     );
   });
-
-/** The `<h1>` heading plus error/success Flash notice that opens admin
- *  forms. Shared so the heading-then-flash pair is authored once. */

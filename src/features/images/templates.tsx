@@ -5,7 +5,6 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
-import { Flash } from "#shared/forms/flash.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { idSet } from "#shared/fp/records.ts";
 import { LAZY_THUMBNAIL_FROM } from "#shared/images/picker.ts";
@@ -56,7 +55,6 @@ export type ItemImagePanelProps = {
   uploadAction: string;
   linkedImages: Image[];
   allImages: Image[];
-  error?: string | undefined;
 };
 
 const imageValue = (image?: Image): Record<string, string | number | null> => ({
@@ -252,17 +250,14 @@ export const imageEditBody = ({
  *  from a rejected save. */
 export type ImageEditPageProps = ImageEditContent & {
   session: AdminSession;
-  error?: string | undefined;
 };
 
 export const adminImageEditPage = ({
   session,
-  error,
   ...content
 }: ImageEditPageProps): string =>
   renderAdminPageSpec({
     body: imageEditBody(content),
-    flash: { error },
     route: "images",
     session,
     title: t("images.edit.heading", { name: content.image.name }),
@@ -309,21 +304,14 @@ export const ItemImagesPanel = ({
   uploadAction,
   linkedImages,
   allImages,
-  error,
   reorder,
 }: ItemImagePanelProps): JSX.Element => {
   if (!isStorageEnabled()) {
-    return (
-      <>
-        <Flash error={error} />
-        {storageDisabledNotice()}
-      </>
-    );
+    return storageDisabledNotice();
   }
   const selectedIds = idSet(linkedImages);
   return (
     <>
-      <Flash error={error} />
       <h2>{t("images.item.current")}</h2>
       {linkedImages.length === 0 ? (
         <p>{t("images.item.none")}</p>
