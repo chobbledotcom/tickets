@@ -12,7 +12,6 @@ import type {
 } from "#features/public/reservations/types.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { parseIsoDateParam } from "#shared/dates/index.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import { matchKey } from "#shared/keys.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingWithCount } from "#types";
@@ -68,7 +67,7 @@ export const handleTicket = async (args: BookingRequest): Promise<Response> => {
   const showPage = request.method === "GET";
   const ctx = await buildTicketCtx(args, showPage);
   const response = showPage
-    ? ticketResponse(await renderCtx(ctx))(getFlash().error)
+    ? ticketResponse(await renderCtx(ctx))()
     : mode === "calculate"
       ? await calculateTicket(request, ctx)
       : await submitTicket(request, ctx);

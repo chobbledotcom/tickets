@@ -90,9 +90,7 @@ const joinRoute =
  * Handle GET /join/:code
  */
 const handleJoinGet = joinRoute((_request, code, _user, username) =>
-  publicFormPage((flash) =>
-    joinPage(code, username, getJoinForm().render(), flash.error),
-  ),
+  publicFormPage(() => joinPage(code, username, getJoinForm().render())),
 );
 
 const setPasswordRoute = (code: string, user: User) =>

@@ -16,12 +16,6 @@ import type { FlashFields } from "./fields.ts";
 /** Flash message shape — fields are only present when a message exists */
 export type Flash = FlashFields & {
   result?: string | undefined;
-  /**
-   * Redemption token for the in-memory form re-fill stash. Carried in the
-   * flash cookie and consumed at the read seam. Never stored in the flash
-   * context itself.
-   */
-  formToken?: string | undefined;
 };
 
 /**
@@ -71,15 +65,4 @@ export const getFlash = (): Flash => {
     success: store?.success,
     warning: store?.warning,
   };
-};
-
-/** Whether the current request has a flash message */
-export const hasFlash = (): boolean => {
-  const store = currentRequestStore()?.flash;
-  return (
-    store?.success !== undefined ||
-    store?.error !== undefined ||
-    store?.info !== undefined ||
-    store?.warning !== undefined
-  );
 };

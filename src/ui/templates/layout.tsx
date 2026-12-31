@@ -11,7 +11,6 @@ import {
   JS_PATH,
 } from "#shared/asset-paths.ts";
 import { demoBanner, isDemoMode } from "#shared/demo/mode.ts";
-import { flashConsumed } from "#shared/flash/context.ts";
 import { requestFlash } from "#shared/forms/flash.tsx";
 import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
 import { renderMarkdown } from "#shared/markdown/index.ts";
@@ -132,7 +131,7 @@ export const Layout = ({
                 This is why no page needs to thread flash.success/error to be
                 shown. Placing it once, structurally, removes the whole class
                 of "handler set the cookie but the page dropped it" bug. */}
-            {!flashConsumed() && requestFlash()}
+            {requestFlash()}
             {beforeContent}
             <PageRegions className={contentClassName}>{children}</PageRegions>
           </main>

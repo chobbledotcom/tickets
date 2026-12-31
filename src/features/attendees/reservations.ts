@@ -10,7 +10,7 @@ import { plainResponse, redirect } from "#features/http/response.ts";
 import { singleFields } from "#features/stock/form-input.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import type { FlashLevel } from "#shared/cookies.ts";
+import type { FlashLevel } from "#shared/flash/fields.ts";
 import {
   type BulkHandoverCommand,
   type HandoverCommand,

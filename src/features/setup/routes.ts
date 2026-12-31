@@ -14,7 +14,6 @@ import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { DEFAULT_COUNTRY, isValidCountry } from "#shared/countries.ts";
 import { signCsrfToken, verifySignedCsrfToken } from "#shared/csrf.ts";
-import { getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { ErrorCode, logDbError, logDebug, logError } from "#shared/logger.ts";
@@ -80,7 +79,7 @@ type SetupHandler = (
  */
 const handleSetupGet: SetupHandler = async (_request, isSetupComplete) => {
   if (await isSetupComplete()) return redirectResponse("/");
-  return setupResponse(getFlash().error);
+  return setupResponse();
 };
 
 /**

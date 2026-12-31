@@ -4,7 +4,6 @@
  */
 
 import { t } from "#i18n";
-import type { FlashFields } from "#shared/flash/fields.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
@@ -92,7 +91,8 @@ const usersTable = defineTable<DisplayUser>([
   },
 ]);
 
-export type UsersPageOpts = FlashFields & {
+export type UsersPageOpts = {
+  error?: string | undefined;
   inviteLink: string;
 };
 
@@ -117,7 +117,7 @@ export const adminUsersPage = (
         {renderTable(usersTable, users)}
       </>
     ),
-    flash: opts,
+    ...(opts.error ? { flash: { error: opts.error } } : {}),
     guide: true,
     route: "users",
     session,
@@ -138,7 +138,6 @@ export const adminUserDeletePage = recordDeletePage("userDelete", {
 export const adminUserNewPage = (
   session: AdminSession,
   agents: LogisticsAgent[] | null,
-  error?: string,
 ): string =>
   renderAdminPageSpec({
     body: (
@@ -154,7 +153,6 @@ export const adminUserNewPage = (
         )}
       </NewResourceForm>
     ),
-    flash: { error },
     route: "userNew",
     session,
     title: t("users.invite.title"),

@@ -6,7 +6,7 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
-import { Flash } from "#shared/forms/flash.tsx";
+import { requestFlash } from "#shared/forms/flash.tsx";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { getLoginForm } from "#templates/fields/admin.ts";
@@ -16,16 +16,13 @@ import { layoutPage } from "#templates/layout-page.tsx";
  * Admin login page. `returnPath` is the validated page login returns to. It
  * is a hidden field in the form, so a failed attempt keeps it.
  */
-export const adminLoginPage = (
-  error?: string,
-  returnPath?: string | null,
-): string =>
+export const adminLoginPage = (returnPath?: string | null): string =>
   layoutPage(
     t("login.title"),
     // The marker clears the scanner's stored guest lists when this page
     // loads: signing out must not leave a door's names on a shared device.
     <div data-clears-scanner-storage>
-      <Flash error={error} />
+      {requestFlash()}
       <AdminSaveForm
         action="/admin/login"
         legend={t("login.title")}

@@ -23,7 +23,7 @@ import { once } from "#fp";
 import { t } from "#i18n";
 import { daysAgo } from "#shared/dates/index.ts";
 import type { Field } from "#shared/forms/field.ts";
-import { Flash } from "#shared/forms/flash.tsx";
+import { Flash, requestFlash } from "#shared/forms/flash.tsx";
 import { ctxStandInNames } from "#shared/packages/privacy.ts";
 import { getIframeMode } from "#shared/request/context.ts";
 import { ErrorNote } from "#templates/components/error.tsx";
@@ -313,7 +313,7 @@ export const ticketPage = ({
           singleListing={singleListing}
         />
       )}
-      <Flash error={error} />
+      {error ? <Flash error={error} /> : requestFlash()}
 
       {allUnavailable || blocked ? (
         <ErrorNote>{unavailableMessage(allClosed, isSingleListing)}</ErrorNote>

@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { getFlashFormId } from "#shared/flash/context.ts";
 import {
   appendIframeParam,
   detectIframeMode,
@@ -181,6 +182,25 @@ describe("request-context", () => {
       ]);
       expect(embedded).toBe(true);
       expect(normal).toBe(false);
+    });
+  });
+
+  describe("flash formId", () => {
+    it("seeds a valid form query parameter", async () => {
+      expect(
+        await withRequestContext(() => getFlashFormId(), {
+          formId: "valid-id_1",
+        }),
+      ).toBe("valid-id_1");
+    });
+
+    it("ignores invalid or oversized form query parameters", async () => {
+      const results = await Promise.all(
+        ["bad;id", "bad id", "a/b", "x".repeat(65)].map((formId) =>
+          withRequestContext(() => getFlashFormId(), { formId }),
+        ),
+      );
+      expect(results).toEqual([undefined, undefined, undefined, undefined]);
     });
   });
 

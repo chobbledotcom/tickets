@@ -14,6 +14,7 @@ import {
   clearFlashCookie,
   clearSessionCookie,
   getSessionCookieName,
+  parseFlashId,
   parseFlashValue,
 } from "#shared/cookies.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -273,14 +274,44 @@ describe("parseFlashValue", () => {
 
   it("surfaces the form re-fill token when present", () => {
     const encoded = JSON.stringify({ f: "stash-token", m: "Failed", t: "e" });
-    expect(parseFlashValue(encoded).formToken).toBe("stash-token");
+    expect(parseFlashValue(encoded)?.formToken).toBe("stash-token");
   });
 
-  it("throws for invalid format", () => {
-    expect(() => parseFlashValue("invalid")).toThrow();
-    expect(() =>
-      parseFlashValue(JSON.stringify({ m: "Bad", t: "x" })),
-    ).toThrow();
+  it("returns null for malformed flash values", () => {
+    expect(parseFlashValue("invalid")).toBeNull();
+    expect(parseFlashValue("%E0%A4%A")).toBeNull();
+    expect(parseFlashValue(JSON.stringify({ m: "Bad", t: "x" }))).toBeNull();
+    expect(
+      parseFlashValue(JSON.stringify({ extra: 1, m: "Bad", t: "s" })),
+    ).toBeNull();
+    expect(
+      parseFlashValue(JSON.stringify({ f: "", m: "Bad", t: "e" })),
+    ).toBeNull();
+    expect(
+      parseFlashValue(JSON.stringify({ m: "Bad", r: "", t: "s" })),
+    ).toBeNull();
+  });
+});
+
+describe("parseFlashId", () => {
+  it("accepts safe flash ids", () => {
+    for (const id of ["a1b2", "abc123", "t001", "a_b-1", "x".repeat(32)]) {
+      expect(parseFlashId(id)).toBe(id);
+    }
+  });
+
+  it("rejects unsafe or oversized flash ids", () => {
+    for (const id of [
+      null,
+      "",
+      "a;Path=/",
+      "a=b",
+      "../x",
+      "a b",
+      "x".repeat(33),
+    ]) {
+      expect(parseFlashId(id)).toBeNull();
+    }
   });
 });
 

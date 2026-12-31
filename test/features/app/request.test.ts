@@ -375,4 +375,29 @@ describeWithEnv("request pipeline", { db: true }, () => {
     assertStringIncludes(await response.text(), "Saved from cookie");
     assertStringIncludes(getHeader(response, "set-cookie"), "flash_notice=;");
   });
+
+  it("ignores and clears a malformed flash cookie without failing", async () => {
+    for (const badValue of ["%ZZ", "{broken"]) {
+      const response = await handleRequest(
+        mockRequest("/admin/login?flash=bad1", {
+          headers: { cookie: `flash_bad1=${badValue}` },
+        }),
+      );
+
+      expect(response.status).toBe(200);
+      assertStringIncludes(getHeader(response, "set-cookie"), "flash_bad1=;");
+    }
+  });
+
+  it("ignores an invalid or missing flash cookie without emitting a clear cookie", async () => {
+    for (const path of [
+      "/admin/login?flash=evil%3BPath%3D%2Fadmin",
+      "/admin/login?flash=miss1",
+    ]) {
+      const response = await handleRequest(mockRequest(path));
+
+      expect(response.status).toBe(200);
+      expect(getHeader(response, "set-cookie")).not.toContain("flash_");
+    }
+  });
 });
