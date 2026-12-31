@@ -10,7 +10,6 @@ import {
 } from "#shared/admin-surface/context.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
 import { datetimeDayLabel } from "#shared/dates/labels.ts";
-import type { FlashFields } from "#shared/flash/fields.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -69,13 +68,11 @@ const invoiceFormPage = (
   fields: Child,
   session: AuthSession,
   title: string,
-  flash?: FlashFields,
 ): string =>
   renderAdminPageSpec({
     form: {
       action,
       fields,
-      ...(flash === undefined ? {} : { flash }),
     },
     route: "invoiceNew",
     session,
