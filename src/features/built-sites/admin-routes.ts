@@ -86,11 +86,10 @@ const pages = recordPages(builtSiteRecord, {
         sites: allBuiltSitesPart(),
         tierListings: qualifyingTierListingsPart(),
       }),
-    ({ sites, tierListings }, session, request) => {
+    ({ sites, tierListings }, request) => {
       const sortOrder = readBuiltSitesSort(new URL(request.url).searchParams);
       return adminBuiltSitesPage(
         inBuiltSitesOrder(sortOrder)(sites),
-        session,
         tierListings,
         sortOrder,
       );

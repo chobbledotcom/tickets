@@ -1,9 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { ListingEditPanel } from "#features/listings/edit-panel.tsx";
 import { adminListingNewPage } from "#features/listings/form-pages.tsx";
-import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { testGroup, testListingWithCount } from "#test-utils/factories.ts";
@@ -31,22 +30,13 @@ describe("adminListingEditPage group select", () => {
   it("checks the listing's groups when groups exist", () => {
     const groups = [testGroup({ id: 2, name: "Group Two" })];
     const listing = testListingWithCount({});
-    const html = String(
-      ListingEditPanel({
-        groups,
-        listing,
-        selectedGroupIds: [2],
-        session: OWNER_SESSION,
-      }),
-    );
+    const html = editPanelHtml(listing, { groups, selectedGroupIds: [2] });
     expectIncludesAll(html, ['name="groupIds"', 'value="2"', "checked"]);
   });
 
   it("does not link to the JSON export (that now lives on the Actions tab)", () => {
     const listing = testListingWithCount({ id: 9 });
-    const html = String(
-      ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
-    );
+    const html = editPanelHtml(listing);
     // The Actions tab is now editor-visible too, so the export link lives
     // only there — the Edit panel no longer duplicates it.
     assert(!html.includes(`/admin/listing/${listing.id}/export.json`));
@@ -61,9 +51,7 @@ describe("adminListingEditPage duration warning", () => {
       durationDays: 3,
       listingType: "daily",
     });
-    const html = String(
-      ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
-    );
+    const html = editPanelHtml(listing);
     expectIncludesAll(html, [
       "Changing booking duration will update existing bookings",
       'id="duration-warning"',
@@ -90,9 +78,7 @@ describe("adminListingEditPage day prices", () => {
       dayPrices: { 1: 1000, 2: 1800 },
       durationDays: 2,
     });
-    const html = String(
-      ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
-    );
+    const html = editPanelHtml(listing);
     // One input per day up to the maximum duration, pre-filled from day_prices.
     expectIncludesAll(html, [
       'name="dayPrice1"',
@@ -106,7 +92,7 @@ describe("adminListingEditPage day prices", () => {
   });
 
   it("renders a single blank day-price row on the new-listing form", () => {
-    const html = adminListingNewPage([], OWNER_SESSION);
+    const html = withOwnerRole(() => adminListingNewPage([]));
     assertStringIncludes(html, 'name="dayPrice1"');
     // The maximum defaults to 1 day for a new listing, so only one row shows.
     assert(!html.includes('name="dayPrice2"'));
@@ -126,25 +112,18 @@ describe("adminListingEditPage form sections", () => {
       attendeeCount: 7,
       ticketsCount: 3,
     });
-    const html = String(
-      ListingEditPanel({
-        aggregateRecalculation: {
-          bookedQuantity: { current: 7, recalculated: 4 },
-          ticketsCount: { current: 3, recalculated: 3 },
-        },
-        groups: [],
-        listing,
-        session: OWNER_SESSION,
-      }),
-    );
+    const html = editPanelHtml(listing, {
+      aggregateRecalculation: {
+        bookedQuantity: { current: 7, recalculated: 4 },
+        ticketsCount: { current: 3, recalculated: 3 },
+      },
+    });
     return { html, listing };
   };
 
   it("groups fields under section legends and an Advanced disclosure", () => {
     const listing = testListingWithCount();
-    const html = String(
-      ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
-    );
+    const html = editPanelHtml(listing);
     expectIncludesAll(html, [
       "<legend>Basics</legend>",
       "<legend>Items &amp; Pricing</legend>",
@@ -161,9 +140,7 @@ describe("adminListingEditPage form sections", () => {
       dayPrices: { 1: 1000 },
       durationDays: 1,
     });
-    const html = String(
-      ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
-    );
+    const html = editPanelHtml(listing);
     const customisableIdx = html.indexOf('name="customisableDays"');
     const dayPriceIdx = html.indexOf('name="dayPrice1"');
     const contactFieldsIdx = html.indexOf('name="fields"');
@@ -176,9 +153,7 @@ describe("adminListingEditPage form sections", () => {
 
   it("places the technical fields inside the Advanced disclosure", () => {
     const listing = testListingWithCount();
-    const html = String(
-      ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
-    );
+    const html = editPanelHtml(listing);
     const advancedIdx = html.indexOf("<summary>Advanced settings</summary>");
     expect(advancedIdx).toBeGreaterThan(-1);
     expect(advancedIdx).toBeLessThan(html.indexOf('name="webhookUrl"'));
@@ -191,9 +166,7 @@ describe("adminListingEditPage form sections", () => {
       attendeeCount: 7,
       ticketsCount: 3,
     });
-    const html = String(
-      ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
-    );
+    const html = editPanelHtml(listing);
     expectIncludesAll(html, [
       "<legend>Running totals</legend>",
       "Accuracy is not guaranteed",
@@ -214,9 +187,7 @@ describe("adminListingEditPage form sections", () => {
 
   it("renders the separate income-correction form (decision 14)", () => {
     const listing = testListingWithCount();
-    const html = String(
-      ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
-    );
+    const html = editPanelHtml(listing);
     // Income correction stays in a dedicated warned form, apart from counts.
     expectIncludesAll(html, [
       "<legend>Adjust income</legend>",
@@ -228,9 +199,7 @@ describe("adminListingEditPage form sections", () => {
 
   it("links from the income form to the detail page's money breakdown", () => {
     const listing = testListingWithCount({ id: 4 });
-    const html = String(
-      ListingEditPanel({ groups: [], listing, session: OWNER_SESSION }),
-    );
+    const html = editPanelHtml(listing);
     // A compact pointer beside the adjust-income form to the full reconciliation
     // section on the detail page, so the two figures are explained in one place.
     expectIncludesAll(html, [

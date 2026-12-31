@@ -13,8 +13,8 @@ import {
 import { IMAGE_ORDERS } from "#shared/ordered-lists/lists.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -66,13 +66,13 @@ const expectThumbnailRule = (html: string, count: number): void =>
 
 /** The image library page for `images`, rendered with file storage on. */
 const libraryPage = (images: Image[]): string =>
-  withStorageEnabled(() => getImagePages().listPage(images, OWNER_SESSION));
+  withStorageEnabled(() =>
+    withOwnerRole(() => getImagePages().listPage(images)),
+  );
 
 /** The full edit page for one image's content, rendered with storage on. */
 const editPage = (content: ImageEditContent): string =>
-  withStorageEnabled(() =>
-    adminImageEditPage({ ...content, session: OWNER_SESSION }),
-  );
+  withStorageEnabled(() => withOwnerRole(() => adminImageEditPage(content)));
 
 describe("admin image templates", () => {
   beforeAll(setupAdminPageTest);
@@ -147,9 +147,8 @@ describe("admin image templates", () => {
 
   it("hides the image library table and actions when storage is disabled", () => {
     withStorageDisabled(() => {
-      const html = getImagePages().listPage(
-        [image(8, "Poster")],
-        OWNER_SESSION,
+      const html = withOwnerRole(() =>
+        getImagePages().listPage([image(8, "Poster")]),
       );
       assertStringIncludes(
         html,
@@ -162,7 +161,7 @@ describe("admin image templates", () => {
   });
 
   const newImageWithError = () =>
-    withRequestContext(() => adminImageNewPage(OWNER_SESSION), {
+    withRequestContext(() => withOwnerRole(() => adminImageNewPage()), {
       flash: { error: "Upload failed" },
     });
 
@@ -336,7 +335,7 @@ describe("admin image templates", () => {
 
   it("renders the delete confirmation page", () => {
     const html = withStorageEnabled(() =>
-      adminImageDeletePage(image(2, "Remove me"), OWNER_SESSION, "Nope"),
+      withOwnerRole(() => adminImageDeletePage(image(2, "Remove me"), "Nope")),
     );
     expectIncludesAll(html, [
       "Delete Remove me",

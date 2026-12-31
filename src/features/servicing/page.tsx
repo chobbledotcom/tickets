@@ -1,7 +1,6 @@
 import { BUSINESS_COST } from "#accounting/accounts.ts";
 import { bookedRangeLabel } from "#booking/date-labels.ts";
 import { quantityFieldName } from "#booking/tree.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { fieldById, map, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -142,14 +141,12 @@ const ServicingEditExtras = ({
   costs,
   event,
   heldForCost,
-  session,
 }: {
   costDraft: ServicingCostDraft | null;
   costListingNames: Map<number, string>;
   costs: ServicingCostRecord[];
   event: ServicingEvent;
   heldForCost: ListingWithCount[];
-  session: AuthSession;
 }) => (
   <>
     <AdminSaveForm
@@ -198,7 +195,6 @@ const ServicingEditExtras = ({
       costs={costs}
       eventId={event.id}
       listingNames={costListingNames}
-      session={session}
     />
     <section>
       <p class="muted">{t("servicing.delete_hint")}</p>
@@ -294,7 +290,6 @@ export const renderServicingPage = ({
   guardConflict = false,
   listings,
   prefill = emptyServicingPrefill(),
-  session,
 }: {
   costListingNames?: Map<number, string>;
   costs?: ServicingCostRecord[];
@@ -302,7 +297,6 @@ export const renderServicingPage = ({
   guardConflict?: boolean;
   listings: ListingWithCount[];
   prefill?: ServicingPrefill;
-  session: AuthSession;
 }): string => {
   const { action, icon, label, revision, route, title } =
     servicePageMode(event);
@@ -321,7 +315,7 @@ export const renderServicingPage = ({
     eventDraft,
   );
   return String(
-    <AdminPage active={navActiveOf(route)} session={session} title={title}>
+    <AdminPage active={navActiveOf(route)} title={title}>
       <h1>{title}</h1>
       {event && eventDraft !== null && (
         <p class="warning">
@@ -389,7 +383,6 @@ export const renderServicingPage = ({
           costs={costs}
           event={event}
           heldForCost={heldListingsForCost(listings, event)}
-          session={session}
         />
       )}
     </AdminPage>,
@@ -397,7 +390,6 @@ export const renderServicingPage = ({
 };
 
 export const renderServicingList = (
-  session: AuthSession,
   events: ServicingEventSummary[],
   listings: ListingWithCount[],
 ): string =>
@@ -412,6 +404,5 @@ export const renderServicingList = (
     }),
     guide: true,
     route: "servicing",
-    session,
     title: t("servicing.title"),
   });

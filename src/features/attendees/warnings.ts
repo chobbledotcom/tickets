@@ -197,7 +197,6 @@ type ListScope = { listings: readonly WarningListing[] } & (
  * other listings, but only for the people on the selected date. */
 export const loadAttendeeListDetails = async (
   attendees: readonly BrowserWarningLine[],
-  privateKey: CryptoKey,
   scope: ListScope,
 ) => {
   const people = byId(attendees);
@@ -232,11 +231,8 @@ export const loadAttendeeListDetails = async (
       { questions: scope.kind === "roster" ? scope.questions : [] },
       scope.kind === "roster" ? [scope.listingId] : [],
       attendeeIds,
-      privateKey,
     ),
-    systemNotes: attendeeNotesPart(attendeeIds, () =>
-      Promise.resolve(privateKey),
-    ),
+    systemNotes: attendeeNotesPart(attendeeIds),
   };
   const { childIdsByParent, questionData, systemNotes, ...facts } =
     await readPage({

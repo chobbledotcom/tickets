@@ -28,7 +28,6 @@ import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { assertJson, expectIncludesAll } from "#test-utils/assertions.ts";
 import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
 import { readBookingTokens } from "#test-utils/contact-tokens.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import {
@@ -46,6 +45,7 @@ import {
 } from "#test-utils/processed-payments.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { stubRetrieveCheckoutSession } from "#test-utils/webhooks/stripe.ts";
 
 const contactCountsByHash = async (hash: string) =>
@@ -74,19 +74,21 @@ const expectedBookingReferences = async (
 const expectContactActivity = async (
   email: string,
   phone: string,
-  privateKey: CryptoKey,
   ticketToken: string,
 ): Promise<void> => {
   const expectedCounts = { public_booking_count: 1, visits: 1 };
   expect(await contactCounts(email)).toEqual(expectedCounts);
   expect(await phoneContactCounts(phone)).toEqual(expectedCounts);
   const expectedTokens = [{ source: "public" as const, token: ticketToken }];
-  expect(await readBookingTokens(await hashEmail(email), privateKey)).toEqual(
-    expectedTokens,
+  const [emailHash, phoneHash] = await Promise.all([
+    hashEmail(email),
+    hashPhone(phone),
+  ]);
+  const [emailTokens, phoneTokens] = await withTestSession(() =>
+    Promise.all([readBookingTokens(emailHash), readBookingTokens(phoneHash)]),
   );
-  expect(await readBookingTokens(await hashPhone(phone), privateKey)).toEqual(
-    expectedTokens,
-  );
+  expect(emailTokens).toEqual(expectedTokens);
+  expect(phoneTokens).toEqual(expectedTokens);
 };
 
 describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
@@ -177,11 +179,10 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
         expect(attendee?.quantity).toBe(1);
         expect(attendee?.price_paid).toBe(1000);
         expect(await attendeeAnswerIds(attendee!.id)).toEqual([answer.id]);
-        const privateKey = await getTestPrivateKey();
         // The owner-key reader resolves both the chosen answer and the
         // typed answer's owner-sealed copy, in question order.
-        const booked = await readTestPart(
-          bookedAnswersPart(attendee!.id, getTestPrivateKey),
+        const booked = await withTestSession(() =>
+          readTestPart(bookedAnswersPart(attendee!.id)),
         );
         expect(booked).toEqual([
           {
@@ -203,7 +204,9 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
             questionId: textQuestion.id,
           },
         ]);
-        const [decrypted] = await decryptAttendees([attendee!], privateKey);
+        const [decrypted] = await withTestSession(() =>
+          decryptAttendees([attendee!]),
+        );
         const ticketToken = decrypted!.ticket_token;
         expect({
           id: decrypted!.id,
@@ -237,7 +240,6 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
           attendee!.id,
           sessionId,
           taggedPaymentReference(`pi_${sessionId}`),
-          privateKey,
         );
         const expectedReferences = await expectedBookingReferences(
           sessionId,
@@ -254,7 +256,7 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
         expect(await modifierUsedQuantities([modifier.id])).toEqual(
           new Map([[modifier.id, 1]]),
         );
-        await expectContactActivity(email, phone, privateKey, ticketToken);
+        await expectContactActivity(email, phone, ticketToken);
 
         // The lost result committed the booking without queueing its
         // sends; this recovery queued exactly one buyer confirmation and
@@ -325,7 +327,7 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
         });
         expect(await getProcessedPayment(sessionId)).toBeNull();
         expect(await getAttendeesRaw(listing.id)).toEqual([attendee]);
-        await expectContactActivity(email, phone, privateKey, ticketToken);
+        await expectContactActivity(email, phone, ticketToken);
         // The finalized-session replay answers send-free: the recovery
         // already queued the one send the booking owed.
         expect(registrationCalls()).toBe(1);
@@ -352,8 +354,8 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
         // The replays re-read the same persisted answers: the typed copy
         // still resolves through the owner key, unchanged.
         expect(
-          await readTestPart(
-            bookedAnswersPart(attendee!.id, getTestPrivateKey),
+          await withTestSession(() =>
+            readTestPart(bookedAnswersPart(attendee!.id)),
           ),
         ).toEqual(booked);
         const finalMessages = (await getAllActivityLog()).map(

@@ -33,7 +33,6 @@ import {
   selectedListingQuantities,
   selectedStartDate,
 } from "#shared/order/select.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { parsePositiveMinorUnits } from "#shared/validation/money.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { type ServicingCostRecord, servicingCostsPart } from "./cost-legs.ts";
@@ -78,19 +77,17 @@ const createPrefillFromRequest = (request: Request): ServicingPrefill => {
 };
 
 const renderCreate = async (
-  session: AuthSession,
+  _session: AuthSession,
   request: Request,
 ): Promise<string> =>
   renderServicingPage({
     event: null,
     listings: listingsForServicingEdit(await getAllListings()),
     prefill: createPrefillFromRequest(request),
-    session,
   });
 
 const renderEdit = (
   event: ServicingEvent,
-  session: AuthSession,
   costs: ServicingCostRecord[],
   allListings: Awaited<ReturnType<typeof getAllListings>>,
   guardConflict = false,
@@ -104,16 +101,15 @@ const renderEdit = (
     event,
     guardConflict,
     listings,
-    session,
   });
 };
 
-const renderList = async (session: AuthSession): Promise<string> => {
+const renderList = async (): Promise<string> => {
   const { events, listings } = await readPage({
-    events: allServicingEventsPart(await requireRequestPrivateKey()),
+    events: allServicingEventsPart(),
     listings: allListingsPart(),
   });
-  return renderServicingList(session, events, listings);
+  return renderServicingList(events, listings);
 };
 
 const servicingGet =
@@ -121,21 +117,20 @@ const servicingGet =
     pageGuard: DestinationGates["pageGuard"],
   ): TypedRouteHandler<"GET /admin/servicing/:id"> =>
   (request, { id }) =>
-    pageGuard(request, async (session) => {
+    pageGuard(request, async () => {
       const { costs, event, listings } = await readPage({
         costs: servicingCostsPart(id),
         event: servicingEventPart(id),
         listings: allListingsPart(),
       });
       return event
-        ? htmlResponse(renderEdit(event, session, costs, listings))
+        ? htmlResponse(renderEdit(event, costs, listings))
         : notFoundResponse();
     });
 
 /** Render the captured form in this request. A redirect can reach another isolate. */
 const refusedEdit = async (
   event: ServicingEvent,
-  session: AuthSession,
   error: string,
   status: number = SERVICING_REFUSED_STATUS.invalid,
 ): Promise<Response> => {
@@ -145,10 +140,7 @@ const refusedEdit = async (
     costs: servicingCostsPart(event.id),
     listings: allListingsPart(),
   });
-  return htmlResponse(
-    renderEdit(event, session, costs, listings, conflict),
-    status,
-  );
+  return htmlResponse(renderEdit(event, costs, listings, conflict), status);
 };
 
 const costDestinationName = async (
@@ -161,7 +153,6 @@ const costDestinationName = async (
 
 const handleCostPost = async (
   event: ServicingEvent,
-  session: AuthSession,
   form: FormParams,
 ): Promise<Response> => {
   const amount = parsePositiveMinorUnits(
@@ -171,14 +162,10 @@ const handleCostPost = async (
     form.getString(SERVICING_FIELDS.targetListingId),
   );
   if (amount === null) {
-    return refusedEdit(
-      event,
-      session,
-      t("servicing.error.invalid_cost_amount"),
-    );
+    return refusedEdit(event, t("servicing.error.invalid_cost_amount"));
   }
   if (target === null) {
-    return refusedEdit(event, session, t("servicing.error.invalid_cost"));
+    return refusedEdit(event, t("servicing.error.invalid_cost"));
   }
   const memo = form.getString(SERVICING_FIELDS.memo);
   const memoError = maxLengthError(
@@ -186,7 +173,7 @@ const handleCostPost = async (
     MAX_INPUT_LENGTH,
     memo,
   );
-  if (memoError !== null) return refusedEdit(event, session, memoError);
+  if (memoError !== null) return refusedEdit(event, memoError);
   const listingId = target.kind === "listing" ? target.listingId : null;
   const receipt = await recordEventCost(event, {
     amount,
@@ -200,7 +187,7 @@ const handleCostPost = async (
     return error;
   });
   if (receipt instanceof Error) {
-    return refusedEdit(event, session, costRefusalMessage(receipt));
+    return refusedEdit(event, costRefusalMessage(receipt));
   }
   const destination = await costDestinationName(listingId);
   return adminRedirect(
@@ -265,35 +252,34 @@ const servicingEntity =
 const servicingPost = (
   formGuard: DestinationGates["formGuard"],
 ): TypedRouteHandler<"POST /admin/servicing/:id"> =>
-  servicingEntity(formGuard)(async (event, session, form, _request, { id }) => {
-    const kind = draftFormKind(form);
-    if (kind === SERVICING_FORM_KINDS.cost) {
-      return handleCostPost(event, session, form).catch(missingEventToNotFound);
-    }
-    if (kind === SERVICING_FORM_KINDS.correction) {
-      return refusedEdit(event, session, t("servicing.error.invalid_cost"));
-    }
-    try {
-      const updated = await updateServicingEvent(
-        id,
-        (current) => parseServiceInput(form, current),
-        form.getString(SERVICING_REVISION_FIELD),
-      );
-      return savedEvent(updated, "servicing.success.updated");
-    } catch (err) {
-      if (err instanceof StaleServicingEditError) {
-        return refusedEdit(
-          err.current,
-          session,
-          t("servicing.error.event_changed"),
-          SERVICING_REFUSED_STATUS.conflict,
-        );
+  servicingEntity(formGuard)(
+    async (event, _session, form, _request, { id }) => {
+      const kind = draftFormKind(form);
+      if (kind === SERVICING_FORM_KINDS.cost) {
+        return handleCostPost(event, form).catch(missingEventToNotFound);
       }
-      return eventRefusal(err, (message) =>
-        refusedEdit(event, session, message),
-      );
-    }
-  });
+      if (kind === SERVICING_FORM_KINDS.correction) {
+        return refusedEdit(event, t("servicing.error.invalid_cost"));
+      }
+      try {
+        const updated = await updateServicingEvent(
+          id,
+          (current) => parseServiceInput(form, current),
+          form.getString(SERVICING_REVISION_FIELD),
+        );
+        return savedEvent(updated, "servicing.success.updated");
+      } catch (err) {
+        if (err instanceof StaleServicingEditError) {
+          return refusedEdit(
+            err.current,
+            t("servicing.error.event_changed"),
+            SERVICING_REFUSED_STATUS.conflict,
+          );
+        }
+        return eventRefusal(err, (message) => refusedEdit(event, message));
+      }
+    },
+  );
 
 const servicingAction =
   (run: (id: number) => Promise<Response>) =>

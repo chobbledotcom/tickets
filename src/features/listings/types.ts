@@ -12,13 +12,7 @@ import type {
 } from "#shared/attendees/list-controls.ts";
 import type { CheckedInStats } from "#templates/admin/detail-rows.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
-import type {
-  AdminSession,
-  Attendee,
-  Category,
-  Group,
-  ListingWithCount,
-} from "#types";
+import type { Attendee, Category, Group, ListingWithCount } from "#types";
 import type { AssignPageContext } from "./switch.ts";
 
 export type GroupContext = {
@@ -47,7 +41,6 @@ export type RosterListView = {
 export type ListingPanelOptions = ListingPanelSharedOptions & {
   listing: ListingWithCount;
   attendees: Attendee[];
-  allowedDomain: string;
   list: RosterListView;
   phonePrefix?: string | undefined;
   childNames?: string[] | undefined;
@@ -66,7 +59,6 @@ export type OverviewStats = {
 export type ListingOverviewPanelOptions = ListingPanelSharedOptions & {
   activity?: ActivityLogEntry[] | undefined;
   listing: ListingWithCount;
-  allowedDomain: string;
   stats: OverviewStats;
   noteNames: Map<number, string>;
   /** The one share-eligibility state: why the listing's public page does not
@@ -98,7 +90,6 @@ export type ListingEditPanelOptions = {
   listing: ListingWithCount;
   groups: Group[];
   categories?: readonly Category[] | undefined;
-  session: AdminSession;
   error?: string | undefined;
   aggregateRecalculation?: ListingAggregateRecalculation | undefined;
   parents?: ListingParentsSection | undefined;

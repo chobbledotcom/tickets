@@ -46,7 +46,6 @@ import type { FormParams } from "#shared/forms/data.ts";
 import { validateForm } from "#shared/forms/validation.ts";
 import { bestEffort } from "#shared/logger/index.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   logAndNotifyRegistration,
@@ -245,13 +244,8 @@ const handleAdminResendNotificationGet = attendeeActions[
   resendWebhookPart,
   (_data, hasWebhook) => ({
     reason: null,
-    render: (data, session, returnUrl, error) =>
-      adminResendNotificationPage(
-        { ...data, hasWebhook },
-        session,
-        returnUrl,
-        error,
-      ),
+    render: (data, returnUrl, error) =>
+      adminResendNotificationPage({ ...data, hasWebhook }, returnUrl, error),
   }),
 );
 
@@ -264,11 +258,10 @@ const handleAdminResendNotificationGet = attendeeActions[
  * The assignment's served check needs them to see a claim recorded before
  * the refund. */
 const bookingEntries = async (attendeeId: number): Promise<EmailEntry[]> => {
-  const pk = await requireRequestPrivateKey();
   const rows = await getAttendeeBookingRowsRaw(attendeeId);
   // The route already verified this attendee's active line, so its booking
   // rows exist, decrypt with the same key, and each names a live listing.
-  return attendeeListingEntries(rows, pk);
+  return attendeeListingEntries(rows);
 };
 
 /** The sides a press's form chose. The page defaults to the email, so a
@@ -334,7 +327,6 @@ const resendNotification = async (
       data.attendee.email,
       data.attendee.phone,
       data.attendee.ticket_token,
-      await requireRequestPrivateKey(),
     )) ?? "unknown";
 
   // A refunded line bought nothing now, so the resend must not notify it
@@ -360,12 +352,9 @@ const resendNotification = async (
   // An admin session can spend the owner key. The resend is therefore the
   // one path that reads the buyer's free-text answers straight from the
   // strings table.
-  const privateKey = await requireRequestPrivateKey();
   const { bookingTexts, lineAnswers } = await readPage({
-    bookingTexts: attendeeTextAnswersPart(attendeeId, privateKey),
-    lineAnswers: attendeeLineAnswersPart(attendeeId, () =>
-      Promise.resolve(privateKey),
-    ),
+    bookingTexts: attendeeTextAnswersPart(attendeeId),
+    lineAnswers: attendeeLineAnswersPart(attendeeId),
   });
   const freeTexts = heldFreeTexts(
     textAnswersOf(bookingTexts),

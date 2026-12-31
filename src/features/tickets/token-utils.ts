@@ -215,15 +215,11 @@ export const resolveEntries = async (
   return attendeesWithBookings.flatMap(entriesForAttendee(listings));
 };
 
-/** Decrypt PII in token entries' attendees using the given private key */
+/** Decrypt PII in token entries' attendees using the request private key */
 export const decryptTokenEntries = async (
   entries: TokenEntry[],
-  privateKey: CryptoKey,
 ): Promise<TokenEntry[]> => {
-  const decrypted = await decryptAttendees(
-    entries.map((e) => e.attendee),
-    privateKey,
-  );
+  const decrypted = await decryptAttendees(entries.map((e) => e.attendee));
   return entries.map((e, i) => ({
     ...e,
     attendee: requireValue(decrypted[i], "Missing decrypted attendee entry"),

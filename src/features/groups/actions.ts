@@ -63,7 +63,7 @@ import {
   NAME_FIELD,
 } from "#shared/rest/field-caps.ts";
 import { sortListings } from "#shared/sort-listings.ts";
-import type { AdminSession, Group, ListingWithCount } from "#types";
+import type { Group, ListingWithCount } from "#types";
 import {
   adminDeactivateGroupPage,
   adminDuplicateGroupPage,
@@ -91,15 +91,14 @@ const groupListingsPage =
     render: (
       group: Group,
       listings: ListingWithCount[],
-      session: AdminSession,
       error?: string,
     ) => string,
   ): GroupActionGet =>
   (request, { id }) =>
-    pageGuardRun(destination, request, (session) =>
+    pageGuardRun(destination, request, () =>
       withGroup(id)(async (group) => {
         const listings = sortListings(await getListingsByGroupId(group.id), []);
-        return htmlResponse(render(group, listings, session));
+        return htmlResponse(render(group, listings));
       }),
     );
 

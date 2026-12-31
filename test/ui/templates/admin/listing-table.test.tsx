@@ -38,7 +38,6 @@ describe("listingTable", () => {
   it("keeps configurable table keys separate at compile time and at run time", () => {
     const renderAttendees = () =>
       AttendeeTable({
-        allowedDomain: "example.com",
         // @ts-expect-error Listing layouts cannot be passed to AttendeeTable.
         columnLayout: configurableTableLayouts.listing.defaultLayout,
         rows: [],

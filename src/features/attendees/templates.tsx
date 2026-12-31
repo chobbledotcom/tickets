@@ -26,7 +26,7 @@ import { LabelledParas } from "#templates/components/labelled-para.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { questionControl } from "#templates/components/question-controls.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
-import type { AdminSession, Attendee, ListingWithCount } from "#types";
+import type { Attendee, ListingWithCount } from "#types";
 import { atBookingHints } from "./answer-rows.ts";
 
 /** Render the alert "Refunded" badge when refunded, or the caller's fallback. */
@@ -101,7 +101,6 @@ type AttendeeConfirmConfig = {
 
 const attendeeConfirmPage = (
   attendee: Attendee,
-  session: AdminSession,
   error: string | undefined,
   returnUrl: string | undefined,
   config: AttendeeConfirmConfig,
@@ -128,7 +127,6 @@ const attendeeConfirmPage = (
     name: attendee.name,
     returnUrl,
     route: "home",
-    session,
     title: `${config.titleAction}: ${attendee.name}`,
     warning: (
       <p>
@@ -151,14 +149,9 @@ export const attendeeRouteConfirm =
     config: Omit<AttendeeConfirmConfig, "action">,
     changes: AttendeeConfirmChanges<Data> = noAttendeeConfirmChanges,
   ) =>
-  (
-    data: Data,
-    session: AdminSession,
-    returnUrl?: string,
-    error?: string,
-  ): string => {
+  (data: Data, returnUrl?: string, error?: string): string => {
     const { attendee } = data;
-    return attendeeConfirmPage(attendee, session, error, returnUrl, {
+    return attendeeConfirmPage(attendee, error, returnUrl, {
       ...config,
       ...changes(data),
       action: `/admin/attendees/${attendee.id}/${segment}`,
@@ -270,7 +263,6 @@ type RefundAllPageState = {
 export const adminRefundAllAttendeesPage = (
   listing: ListingWithCount,
   state: RefundAllPageState,
-  session: AdminSession,
 ): string => {
   const confirmation = (
     <p>{t("admin.attendees.refund_all_confirm", { name: listing.name })}</p>
@@ -303,7 +295,6 @@ export const adminRefundAllAttendeesPage = (
     label: t("admin.attendees.refund_all_label"),
     name: listing.name,
     route: "home",
-    session,
     title: `Refund All: ${listing.name}`,
     warning,
   });

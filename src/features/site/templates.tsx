@@ -14,7 +14,6 @@ import {
 } from "#templates/admin/site-page-forms.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { siteHomeForm } from "#templates/fields/site.ts";
-import type { AdminSession } from "#types";
 
 export const siteDataPage = <A, B>(
   titleKey: string,
@@ -33,7 +32,7 @@ export const siteDataPage = <A, B>(
     ),
     true,
   );
-  return (session: AdminSession, a: A, b: B): string => page(session, [a, b]);
+  return (a: A, b: B): string => page([a, b]);
 };
 
 /**

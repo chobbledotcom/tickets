@@ -52,13 +52,10 @@ const describeListingAttendees = async (
 const listingQuery = (listingId: number): string => `?listing=${listingId}`;
 
 /** Build a compose summary when the scope has at least one emailable attendee. */
-const listingComposeSummary = (
-  target: ListingTarget | ListingDayTarget,
-  privateKey: CryptoKey,
-) => {
+const listingComposeSummary = (target: ListingTarget | ListingDayTarget) => {
   const day =
     target.kind === "listing-day" ? dateToRange(target.day) : undefined;
-  const audience = listingAudiencePart(target.listingId, privateKey, day);
+  const audience = listingAudiencePart(target.listingId, day);
   return projectPart(audience, async ({ attendeeCount, hasEmail }) => {
     if (!hasEmail) return null;
     const { targetLabel } = await describeListingAttendees(target);

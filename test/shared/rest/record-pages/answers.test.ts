@@ -6,6 +6,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { RouteTable } from "#features/admin/route-tables.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { setFlashContext } from "#shared/flash/context.ts";
 import { runWithRequestContext } from "#shared/request/context.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -139,8 +140,8 @@ describeWithEnv("the record page answers", { db: true }, () => {
   it("the list page renders the rows", async () => {
     const seen: unknown[] = [];
     await expectFlashPage("/admin/holidays", "listGet", {
-      renderList: (rows, session) => {
-        seen.push([rows, session.adminLevel]);
+      renderList: (rows) => {
+        seen.push([rows, currentAdminSurface().adminLevel]);
         return "listGet";
       },
     });
@@ -153,8 +154,8 @@ describeWithEnv("the record page answers", { db: true }, () => {
     const pages = pagesForRecord(
       { surface: "questions" },
       {
-        renderNew: (session) => {
-          seen.push([session.adminLevel]);
+        renderNew: () => {
+          seen.push([currentAdminSurface().adminLevel]);
           return "newGet";
         },
       },
@@ -183,7 +184,7 @@ describeWithEnv("the record page answers", { db: true }, () => {
 
   it("renderListRequest hands the list renderer the incoming request", async () => {
     const pages = pagesFor({
-      renderListRequest: (rows, _session, request) =>
+      renderListRequest: (rows, request) =>
         `${rows.length}:${new URL(request.url).searchParams.get("sort")}`,
     });
     const response = await callRoute(

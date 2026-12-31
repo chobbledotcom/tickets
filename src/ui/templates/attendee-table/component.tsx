@@ -24,7 +24,6 @@ const buildColumnOptions = (
   const answerMaps = buildAnswerMaps(questionData?.questions ?? []);
   return {
     adminLinks: options.adminLinks ?? true,
-    allowedDomain: options.allowedDomain,
     ...answerMaps,
     phonePrefix: options.phonePrefix || "44",
     questionData,

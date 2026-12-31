@@ -23,7 +23,6 @@ import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
-import type { AdminSession } from "#types";
 import { getPrivacyRefundCaseForm } from "./forms.ts";
 
 const CASE_PATH = "/admin/privacy/refunds";
@@ -250,7 +249,6 @@ const RefundCaseForm = ({
 /** One refund decision. Loading this page opens exactly its one owner-sealed
  * provider reference. The queue above stays blind. */
 export const adminProviderRefundCasePage = (
-  session: AdminSession,
   refundCase: ProviderRefundCase,
 ): string =>
   renderAdminPageSpec({
@@ -281,6 +279,5 @@ export const adminProviderRefundCasePage = (
       </div>
     ),
     route: "privacy",
-    session,
     title: t("privacy.refunds.detail_title", { id: refundCase.id }),
   });

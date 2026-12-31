@@ -37,19 +37,17 @@ export const keptLineAnswers = (
 export const mergedFreeTexts = async (
   targetId: number,
   sourceId: number,
-  privateKey: CryptoKey,
   copiedRows: ReadonlySet<string>,
 ): Promise<{
   lineAnswers: AttendeeLineAnswerWrite[];
   textAnswers: TextAnswer[];
 }> => {
-  const ownerKey = () => Promise.resolve(privateKey);
   // The merge replaces the target's answers with this set. A replica can lag
   // behind a recent save, so these reads use the primary.
   const { lineAnswers, textAnswers } = await runWithPrimaryReads(() =>
     readPage({
-      lineAnswers: attendeeLineAnswersByIdsPart([targetId, sourceId], ownerKey),
-      textAnswers: textAnswersPart([targetId, sourceId], privateKey),
+      lineAnswers: attendeeLineAnswersByIdsPart([targetId, sourceId]),
+      textAnswers: textAnswersPart([targetId, sourceId]),
     }),
   );
   const mergedTexts = new Map(

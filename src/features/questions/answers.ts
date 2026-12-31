@@ -107,7 +107,7 @@ const answerCrud = orderedTextChildRoutes({
       ? t("questions.answers.free_text_no_options")
       : null,
   renderDelete: adminAnswerDeletePage,
-  renderEdit: async (question, answer, session) => {
+  renderEdit: async (question, answer) => {
     const parts = {
       details: answerEditPart(answer.id),
       modifiers: pageRows(modifierOptions),
@@ -118,7 +118,6 @@ const answerCrud = orderedTextChildRoutes({
     return adminAnswerEditPage(
       question,
       answer,
-      session,
       { timesSelected: details.timesSelected },
       modifiers,
       details.modifierId,
@@ -144,14 +143,14 @@ const recalculateDestination = adminDestinationAt(
 /** Handle GET /admin/questions/:id/answers/:answerId/recalculate */
 const handleAnswerRecalculateGet = answerCrud.entity(
   pageGuardFor(recalculateDestination),
-)(({ child: answer, parent: question }, session) =>
-  renderAnswerRecalculatePage({ answer, question }, session),
+)(({ child: answer, parent: question }) =>
+  renderAnswerRecalculatePage({ answer, question }),
 );
 
 /** Handle POST /admin/questions/:id/answers/:answerId/recalculate */
 const handleAnswerRecalculatePost = answerCrud.entity(
   formGuard(formPolicyFor(recalculateDestination)),
-)(({ child: answer, parent: question }, session, form, _request, params) =>
+)(({ child: answer, parent: question }, _session, form, _request, params) =>
   runRecalculatePost({
     fields: ANSWER_AGGREGATE_FIELDS,
     form,
@@ -162,7 +161,6 @@ const handleAnswerRecalculatePost = answerCrud.entity(
     renderChoose: () =>
       renderAnswerRecalculatePage(
         { answer, question },
-        session,
         t("aggregates.recalculate_choose"),
       ),
     reset: (selected) => answerAggregates.reset(answer.id, selected),

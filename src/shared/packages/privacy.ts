@@ -1,5 +1,6 @@
 // effects: pure
 import type { PackageDisplay } from "#db/groups/package-display.ts";
+import type { NonEmptyIds } from "#db/select/expression.ts";
 
 /** Group 0 is a standalone path. An unresolved package cannot reveal names. */
 export const hasNamedBookingPath = (
@@ -66,7 +67,7 @@ export const ctxStandInNames = (ctx: {
 
 export type StandInName = (
   listingId: number,
-  parentIds?: readonly [number, ...number[]],
+  parentIds?: NonEmptyIds,
 ) => string | undefined;
 
 /** A named selection reveals its own name and the names of its selected children. */

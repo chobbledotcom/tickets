@@ -10,10 +10,7 @@ import { guideFooter } from "#features/guide/footer.tsx";
 import { MarkdownPreviewTemplate } from "#features/markdown-preview/templates.tsx";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import {
-  currentAdminSurface,
-  ensureAdminSurface,
-} from "#shared/admin-surface/context.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import {
   guideOf,
   type NavActive,
@@ -40,11 +37,10 @@ import {
   type TableContextOptions,
 } from "#templates/components/table.tsx";
 import { Layout } from "#templates/layout.tsx";
-import type { AdminSession, Theme } from "#types";
+import type { Theme } from "#types";
 
 export type AdminPageProps = {
   title: string;
-  session: AdminSession;
   active: NavActive;
   bodyClass?: string;
   /** Page identity/custom-CSS hook. Defaults to admin-page. */
@@ -70,7 +66,6 @@ export type AdminPageProps = {
 /** Render an admin page wrapped in <Layout> + <AdminNav>. */
 export const AdminPage = ({
   title,
-  session,
   active,
   bodyClass,
   contentClassName = "admin-page",
@@ -79,39 +74,38 @@ export const AdminPage = ({
   headExtra,
   actions,
   children,
-}: AdminPageProps): JSX.Element =>
-  ensureAdminSurface(session.adminLevel, () => {
-    // Admin pages host the Markdown Preview modal, which can preview any HTTPS
-    // media embed before the page is saved.
-    addEmbedFrameOrigin("https:");
-    const { storage } = currentAdminSurface();
-    // JSX evaluates `children` before calling AdminPage, so a targeted
-    // CsrfForm or inline Flash inside the body consumes the flash first.
-    const pageFlash = flash ?? requestFlash();
-    return (
-      <Layout
-        beforeContent={<AdminNav active={active} session={session} />}
-        {...(bodyClass !== undefined ? { bodyClass } : {})}
-        contentClassName={contentClassName}
-        family="admin"
-        headExtra={headExtra}
-        imageStorageOff={!storage}
-        {...(theme !== undefined ? { theme } : {})}
-        title={title}
-      >
-        {pageFlash}
-        {actions !== undefined && <p class="actions">{actions}</p>}
-        {children}
-        {/* The markdown editor hides its image control on a page without the
-            picker, so a page without storage offers no picker. */}
-        {storage && <ImagePickerTemplate />}
-        <BookingPickerTemplate />
-        <MediaEmbedPickerTemplate />
-        <AdminModalTemplate />
-        <MarkdownPreviewTemplate />
-      </Layout>
-    );
-  });
+}: AdminPageProps): JSX.Element => {
+  // Admin pages host the Markdown Preview modal, which can preview any HTTPS
+  // media embed before the page is saved.
+  addEmbedFrameOrigin("https:");
+  const { storage } = currentAdminSurface();
+  // JSX evaluates `children` before calling AdminPage, so a targeted
+  // CsrfForm or inline Flash inside the body consumes the flash first.
+  const pageFlash = flash ?? requestFlash();
+  return (
+    <Layout
+      beforeContent={<AdminNav active={active} />}
+      {...(bodyClass !== undefined ? { bodyClass } : {})}
+      contentClassName={contentClassName}
+      family="admin"
+      headExtra={headExtra}
+      imageStorageOff={!storage}
+      {...(theme !== undefined ? { theme } : {})}
+      title={title}
+    >
+      {pageFlash}
+      {actions !== undefined && <p class="actions">{actions}</p>}
+      {children}
+      {/* The markdown editor hides its image control on a page without the
+          picker, so a page without storage offers no picker. */}
+      {storage && <ImagePickerTemplate />}
+      <BookingPickerTemplate />
+      <MediaEmbedPickerTemplate />
+      <AdminModalTemplate />
+      <MarkdownPreviewTemplate />
+    </Layout>
+  );
+};
 
 /** The `<h1>` heading plus error/success Flash notice that opens most admin
  *  forms. Shared so the heading-then-flash pair is authored once. */
@@ -172,7 +166,6 @@ export type AdminPageSpec<TItem = never, TContext = undefined> = {
    *  section and the guide. A page that shows another route in the nav, such
    *  as the list of its record, names that route. */
   route: AdminDestinationId;
-  session: AdminSession;
   /** Preview the site's saved theme (settings/debug) rather than the
    *  viewer's. */
   theme?: Theme;
@@ -235,13 +228,12 @@ export const dataPageRenderer =
     titleKey: string,
     renderBody: (data: Data) => Child,
     guide?: true,
-  ): ((session: AdminSession, data: Data) => string) =>
-  (session, data) =>
+  ): ((data: Data) => string) =>
+  (data) =>
     renderAdminPageSpec({
       body: () => renderBody(data),
       guide,
       route,
-      session,
       title: t(titleKey),
     });
 
@@ -253,16 +245,11 @@ const renderStaffSpec = <TItem, TContext>(
   const pageFlash = requestFlash();
   return String(
     <Layout
-      beforeContent={
-        <StaffAdminNav
-          active={navActiveOf(spec.route)}
-          session={spec.session}
-        />
-      }
+      beforeContent={<StaffAdminNav active={navActiveOf(spec.route)} />}
       family="admin"
       title={spec.title}
     >
-      {spec.session.adminLevel === "agent" ? (
+      {currentAdminSurface().adminLevel === "agent" ? (
         <AgentHeader title={spec.title} />
       ) : (
         heading
@@ -299,29 +286,27 @@ const specBodyContent = <TItem, TContext>(
  *  page goes through. */
 export const renderAdminPageSpec = <TItem, TContext = undefined>(
   spec: AdminPageSpec<TItem, TContext>,
-): string =>
-  ensureAdminSurface(spec.session.adminLevel, () => {
-    if (spec.staff !== undefined) {
-      return renderStaffSpec(spec, spec.staff.heading);
-    }
-    /* jscpd:ignore-start -- conditional optional AdminPage props forwarding */
-    return String(
-      <AdminPage
-        active={navActiveOf(spec.route)}
-        session={spec.session}
-        title={spec.title}
-        {...(spec.theme !== undefined ? { theme: spec.theme } : {})}
-        {...(spec.contentClassName !== undefined
-          ? { contentClassName: spec.contentClassName }
-          : {})}
-        {...(spec.bodyClass !== undefined ? { bodyClass: spec.bodyClass } : {})}
-        flash={spec.flash === undefined ? null : flashNotice(spec.flash)}
-        headExtra={spec.headExtra}
-        {...(spec.actions !== undefined ? { actions: spec.actions } : {})}
-      >
-        {/* jscpd:ignore-end */}
-        {specBodyContent(spec)}
-        {pageGuideFooter(spec)}
-      </AdminPage>,
-    );
-  });
+): string => {
+  if (spec.staff !== undefined) {
+    return renderStaffSpec(spec, spec.staff.heading);
+  }
+  /* jscpd:ignore-start -- conditional optional AdminPage props forwarding */
+  return String(
+    <AdminPage
+      active={navActiveOf(spec.route)}
+      title={spec.title}
+      {...(spec.theme !== undefined ? { theme: spec.theme } : {})}
+      {...(spec.contentClassName !== undefined
+        ? { contentClassName: spec.contentClassName }
+        : {})}
+      {...(spec.bodyClass !== undefined ? { bodyClass: spec.bodyClass } : {})}
+      flash={spec.flash === undefined ? null : flashNotice(spec.flash)}
+      headExtra={spec.headExtra}
+      {...(spec.actions !== undefined ? { actions: spec.actions } : {})}
+    >
+      {/* jscpd:ignore-end */}
+      {specBodyContent(spec)}
+      {pageGuideFooter(spec)}
+    </AdminPage>,
+  );
+};

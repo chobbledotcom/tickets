@@ -28,7 +28,7 @@ const EMPTY_SHEET: StockLabelPage = {
 };
 
 const renderStockLabels = async (
-  session: AuthSession,
+  _session: AuthSession,
   request: Request,
 ): Promise<Response> => {
   const params = getSearchParams(request);
@@ -38,7 +38,6 @@ const renderStockLabels = async (
       stockLabelSheetPage({
         fault: loaded.error,
         params,
-        session,
         sheet: EMPTY_SHEET,
       }),
       400,
@@ -49,7 +48,6 @@ const renderStockLabels = async (
     stockLabelSheetPage({
       fault: null,
       params,
-      session,
       sheet: loaded.value,
     }),
   );

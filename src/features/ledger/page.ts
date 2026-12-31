@@ -192,7 +192,7 @@ const ledgerScopeAndChoices = async (params: URLSearchParams) => {
 export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
   request,
 ) =>
-  pageGuardRun("/admin/ledger", request, async (session) => {
+  pageGuardRun("/admin/ledger", request, async () => {
     const url = new URL(request.url);
     const params = url.searchParams;
     const { from, fromCal, to, toCal, view } = readSearchParams(
@@ -242,21 +242,18 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
     };
 
     return htmlResponse(
-      adminLedgerPage(
-        {
-          dates,
-          filters,
-          groups: options.groups,
-          listings: options.listings,
-          names,
-          returnUrl: url.pathname + url.search,
-          stats: stats.rows,
-          statsHeading: stats.heading,
-          today,
-          transfers,
-          truncated,
-        },
-        session,
-      ),
+      adminLedgerPage({
+        dates,
+        filters,
+        groups: options.groups,
+        listings: options.listings,
+        names,
+        returnUrl: url.pathname + url.search,
+        stats: stats.rows,
+        statsHeading: stats.heading,
+        today,
+        transfers,
+        truncated,
+      }),
     );
   });

@@ -16,10 +16,10 @@ import {
 import { sql } from "#db/sql.ts";
 import { rowNodeOf } from "#payment/row-machine-spec.ts";
 import { readRowState } from "#payment/row-state.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookedAttendeeId } from "#test-utils/db-helpers/attendee-payments.ts";
 import { taggedPaymentReference } from "#test-utils/processed-payments.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 type StoredAnchor = {
   failure_data: EnvKeyEncrypted | "";
@@ -99,10 +99,11 @@ describeWithEnv("db > payment anchor > attendee", { db: true }, () => {
         `legacy:${attendeeId}:${rows[0]!.payment_reference_index}`,
       );
       expect(
-        await loadPaymentReference(
-          rows[0]!.payment_reference,
-          await getTestPrivateKey(),
-          "attendee payment anchor test",
+        await withTestSession(() =>
+          loadPaymentReference(
+            rows[0]!.payment_reference,
+            "attendee payment anchor test",
+          ),
         ),
       ).toEqual(payment);
     });

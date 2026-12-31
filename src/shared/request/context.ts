@@ -19,6 +19,7 @@ import type { PublicPageClock } from "#shared/public/page-deadline.ts";
 import type { SiteMode } from "#shared/read-only-mode.ts";
 import { redactPath } from "#shared/redact-path.ts";
 import type { SessionState } from "#shared/session/context.ts";
+import type { RequestPrivateKeyState } from "#shared/session/private-key.ts";
 import {
   hasControlCharacter,
   localDestinationPath,
@@ -68,6 +69,9 @@ export type RequestStore = {
   /** Session memoisation, allocated when the session resolves
    * (src/shared/session-context.ts). */
   session?: SessionState;
+  /** Per-request memoised private key derivation
+   * (src/shared/session/private-key.ts). */
+  privateKey?: RequestPrivateKeyState;
   /** The most recently minted CSRF token, for synchronous JSX rendering
    * (src/shared/csrf.ts). */
   csrfToken?: string;

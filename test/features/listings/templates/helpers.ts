@@ -18,8 +18,8 @@ import type {
 import { listingLedgerHref } from "#shared/ledger/links.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { shownLineBookings } from "#test-utils/attendees/pair-bookings.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -76,7 +76,6 @@ export const renderListingDetail = (opts: DetailOptions): string =>
   String(
     ListingOverviewPanel({
       aggregateRecalculation: opts.aggregateRecalculation,
-      allowedDomain: opts.allowedDomain,
       groupContext: opts.groupContext,
       isOwner: opts.isOwner ?? false,
       ledgerHref: opts.moneyTotals
@@ -127,7 +126,6 @@ export const detailHtml = (
   extra: Partial<Parameters<typeof renderListingDetail>[0]> = {},
 ): string =>
   renderListingDetail({
-    allowedDomain: "localhost",
     attendees: [],
     listing,
     ...extra,
@@ -139,8 +137,8 @@ export const editPanelHtml = (
   listing: Parameters<typeof ListingEditPanel>[0]["listing"],
   extra: Partial<Parameters<typeof ListingEditPanel>[0]> = {},
 ): string =>
-  String(
-    ListingEditPanel({ groups: [], listing, session: OWNER_SESSION, ...extra }),
+  withOwnerRole(() =>
+    String(ListingEditPanel({ groups: [], listing, ...extra })),
   );
 
 /** Register the beforeAll hook every listing-template test shares.

@@ -20,7 +20,6 @@ import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
 import type { Result } from "#shared/result.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { serviceWriteFailure } from "./admin-api-failure.ts";
 import { getServicingCosts, type ServicingCostRecord } from "./cost-legs.ts";
 import {
@@ -48,7 +47,7 @@ type CostAnswer = v.InferOutput<typeof costs.singleSchema>;
 
 const listEvents: RouteHandlerFn = (request) =>
   withAuth(request, eventPolicy, async () => {
-    const all = await getAllServicingEvents(await requireRequestPrivateKey());
+    const all = await getAllServicingEvents();
     return jsonResponse({
       [events.path]: all.map(({ bookings, date, id, name }) => ({
         date,

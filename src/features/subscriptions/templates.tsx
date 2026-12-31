@@ -3,13 +3,9 @@
 
 import { ATTENDEE } from "#accounting/accounts.ts";
 import type { PaymentSummary } from "#accounting/attendee-payments.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { t } from "#i18n";
 import { isCancellable } from "#payment/subscription-machine-spec.ts";
-import {
-  currentSurfaceAllows,
-  ensureAdminSurface,
-} from "#shared/admin-surface/context.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
 import { adminPath, adminRecordPath } from "#shared/admin-surface/index.ts";
 import { formatCurrency } from "#shared/currency/index.ts";
 import { formatDatetimeShort } from "#shared/dates/index.ts";
@@ -114,7 +110,6 @@ const cancelTable = defineTable<SubscriberRow>([
 ]);
 
 const renderSubscribers = <Row extends SubscriberRow>(
-  session: AuthSession,
   subscribers: Row[],
   columnsToAdd: readonly TableColumn<Row>[],
 ): string => {
@@ -141,20 +136,15 @@ const renderSubscribers = <Row extends SubscriberRow>(
       items: subscribers,
     },
     route: "subscriptions",
-    session,
     title: t("subscriptions.title"),
   });
 };
 
 export const adminSubscriptionsPage = ({
-  session,
   subscribers,
 }: {
-  session: AuthSession;
   subscribers: Subscribers;
 }): string =>
-  ensureAdminSurface(session.adminLevel, () =>
-    subscribers.withPayments
-      ? renderSubscribers(session, subscribers.rows, paymentColumns)
-      : renderSubscribers(session, subscribers.rows, []),
-  );
+  subscribers.withPayments
+    ? renderSubscribers(subscribers.rows, paymentColumns)
+    : renderSubscribers(subscribers.rows, []);

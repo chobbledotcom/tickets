@@ -43,7 +43,7 @@ export const handleAttendeeCheckinGet = (
   request: Request,
   { attendeeId, listingId }: { attendeeId: number; listingId: number },
 ): Promise<Response> =>
-  pageGuardRun(CHECKIN_PATTERN, request, (session) =>
+  pageGuardRun(CHECKIN_PATTERN, request, () =>
     withAttendeeBooking(
       listingId,
       attendeeId,
@@ -54,7 +54,6 @@ export const handleAttendeeCheckinGet = (
           filter: getSearchParam(request, "return_filter"),
           listingName: listing.name,
           returnUrl: getSearchParam(request, "return_url"),
-          session,
         }),
       ),
     ),

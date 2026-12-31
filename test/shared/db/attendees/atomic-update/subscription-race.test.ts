@@ -17,10 +17,10 @@ import {
   runMerge,
   saveLineAnswer,
 } from "#test/features/attendees/merge/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { givePlan, MONTHLY } from "#test-utils/db-helpers/subscriptions.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { addLine, setupMulti, twoListings } from "./helpers.ts";
 
 /** An attendee with the given bookings, holding the edit a person prepared
@@ -121,7 +121,7 @@ describeWithEnv(
           ),
         ).toEqual(beforePii);
         expect(
-          await getAttendeeOrNull(target.id, await getTestPrivateKey()),
+          await withTestSession(() => getAttendeeOrNull(target.id)),
         ).toMatchObject({ email: "before@example.com", name: "Alice" });
         expect(
           await queryOne(
@@ -149,7 +149,7 @@ describeWithEnv(
         ),
       ).toBeNull();
       expect(
-        await getAttendeeOrNull(attendee.id, await getTestPrivateKey()),
+        await withTestSession(() => getAttendeeOrNull(attendee.id)),
       ).toMatchObject({ email: "before@example.com", name: "Alice" });
     });
 

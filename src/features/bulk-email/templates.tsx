@@ -25,17 +25,12 @@ import { ProsePanel } from "#templates/components/prose-panel.tsx";
 import { rawParagraph } from "#templates/components/raw-paragraph.tsx";
 import { idOptions, SelectField } from "#templates/components/select-field.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
-import type { AdminSession } from "#types";
 import type { BulkEmailDraft } from "./domain.ts";
 
 /** Deep link to the Email Notifications form on the Emails settings page. */
 const EMAIL_SETTINGS_LINK = "/admin/settings/emails#settings-email";
 
-const bulkEmailPage = (
-  session: AdminSession,
-  title: string,
-  body: Child,
-): string =>
+const bulkEmailPage = (title: string, body: Child): string =>
   renderAdminPageSpec({
     body: (
       <>
@@ -46,7 +41,6 @@ const bulkEmailPage = (
     ),
     guide: "bulk-email",
     route: "settingsEmails",
-    session,
     title,
   });
 
@@ -133,13 +127,9 @@ const TargetField = ({
  * Bulk email compose page. The Preview button always works (so the mailto
  * fallback is reachable). Provider sending is gated later, on the preview page.
  */
-export const bulkEmailComposePage = (
-  session: AdminSession,
-  state: BulkEmailComposeState,
-): string => {
+export const bulkEmailComposePage = (state: BulkEmailComposeState): string => {
   const { copy, draft, single, templateLinkBase } = state;
   return bulkEmailPage(
-    session,
     copy.heading,
     <>
       <div class="prose">
@@ -323,15 +313,11 @@ const TypeExplainer = ({ marketing }: { marketing: boolean }): JSX.Element =>
  * (disabled without a bulk-capable provider), and an always-present BCC mailto
  * fallback.
  */
-export const bulkEmailPreviewPage = (
-  session: AdminSession,
-  state: BulkEmailPreviewState,
-): string => {
+export const bulkEmailPreviewPage = (state: BulkEmailPreviewState): string => {
   const { draft } = state;
   const single = state.sendableCount === 1;
   const recipients = `${state.sendableCount} recipient${single ? "" : "s"}`;
   return bulkEmailPage(
-    session,
     t("bulk_email.preview_page_title"),
     <>
       <p>

@@ -19,7 +19,7 @@ import type {
 } from "#shared/schema-atlas/types.ts";
 import { JsonScript } from "#templates/components/json-script.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
-import type { AdminSession, Theme } from "#types";
+import type { Theme } from "#types";
 
 const ACTOR_CLASS: Record<AtlasActor, string> = {
   owner: "schema-actor-owner",
@@ -273,13 +273,12 @@ const UnansweredMoneySection = ({
 /* jscpd:ignore-end */
 
 export const adminSchemaAtlasPage = (
-  session: AdminSession,
   theme: Theme,
   report: SchemaScanReport,
   unanswered: UnansweredSumupMoney,
 ): string => {
   const machines = SCHEMA_ATLAS_MACHINES.map(viewMachine);
-  return settingsPage(t("schema.title"), "schemaAtlas")(session, theme)(
+  return settingsPage(t("schema.title"), "schemaAtlas")(theme)(
     <>
       <ProseHeading heading={t("schema.title")}>
         <p>{t("schema.intro")}</p>

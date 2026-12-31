@@ -14,7 +14,6 @@ import type { IdRow } from "#shared/ordered-lists/index.ts";
 import type { ReorderColumnOptions } from "#shared/tables/column.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
-import type { AdminSession } from "#types";
 
 /** Build the edit-page renderer for one ordered text child type. Derives the
  *  edit and delete paths from the ordered-list spec, and reads heading, save
@@ -34,7 +33,6 @@ export const childEditPage =
   (
     parent: Parent,
     row: IdRow & { text: string },
-    session: AdminSession,
     slots: { after?: Child; extraFields?: Child } = {},
   ): string => {
     const base = spec.list.column(parent.id).path(row);
@@ -67,7 +65,6 @@ export const childEditPage =
         </>
       ),
       route: spec.route,
-      session,
       title: t(`${spec.prefix}.title`),
     });
   };

@@ -11,14 +11,22 @@
  */
 
 import { getPrivateKeyFromSession } from "#crypto/hybrid.ts";
-
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { namedError } from "#shared/named-error.ts";
-import { getCachedSession } from "./context.ts";
+import {
+  currentRequestStore,
+  writeRequestField,
+} from "#shared/request/context.ts";
 
 /** Minimal session shape needed to derive the private key. */
 type KeyedSession = { token: string; wrappedDataKey: WrappedKey | null };
+
+/** Per-request memoised private key derivation keyed to the session token. */
+export type RequestPrivateKeyState = {
+  readonly promise: Promise<CryptoKey | null>;
+  readonly token: string;
+};
 
 /** Thrown when the current session's private key cannot be derived (for
  * example missing wrappedDataKey, no key pair configured, or unwrap failure). */
@@ -29,11 +37,11 @@ export class SessionKeyError extends namedError("SessionKeyError") {
 }
 
 /**
- * Derive the private key for an explicit session, or return null on failure.
+ * Derive the private key for a session, or return null on failure.
  * Failure occurs when there is no wrapped data key, no stored private key, or
  * an unwrap error (for example after a DB_ENCRYPTION_KEY rotation).
  */
-export const getSessionPrivateKey = async (
+const getSessionPrivateKey = async (
   session: KeyedSession,
 ): Promise<CryptoKey | null> => {
   if (!session.wrappedDataKey) return null;
@@ -55,8 +63,15 @@ export const getSessionPrivateKey = async (
  * session in scope or its key cannot be derived.
  */
 export const getRequestPrivateKey = (): Promise<CryptoKey | null> => {
-  const session = getCachedSession();
-  return session ? getSessionPrivateKey(session) : Promise.resolve(null);
+  const store = currentRequestStore();
+  if (!store) return Promise.resolve(null);
+  const session = store.session?.value;
+  if (!session) return Promise.resolve(null);
+  const cached = store.privateKey;
+  if (cached && cached.token === session.token) return cached.promise;
+  const promise = getSessionPrivateKey(session);
+  writeRequestField("privateKey", { promise, token: session.token });
+  return promise;
 };
 
 /**

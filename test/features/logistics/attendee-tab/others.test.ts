@@ -24,7 +24,6 @@ import {
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { DEMO_ADDRESSES } from "#shared/demo/samples.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { buildAttendeeEditForm } from "#test-utils/db-helpers/attendees.ts";
 import {
@@ -38,7 +37,7 @@ import {
   unassignedWindow,
 } from "#test-utils/logistics-tab.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
-import { adminFormPost } from "#test-utils/session.ts";
+import { adminFormPost, withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("attendee Logistics tab — demo mode", { db: true }, () => {
   it("a demo instance masks the address and clears the pin before saving", async () => {
@@ -55,7 +54,7 @@ describeWithEnv("attendee Logistics tab — demo mode", { db: true }, () => {
       setDemoModeForTest(false);
     }
 
-    const saved = (await getAttendeeOrNull(id, await getTestPrivateKey()))!;
+    const saved = (await withTestSession(() => getAttendeeOrNull(id)))!;
     expect(saved.address).not.toBe("1 Real Street, Realtown");
     assertArrayIncludes(DEMO_ADDRESSES, [saved.address]);
     expect(saved.lat).toBe("");
@@ -81,7 +80,7 @@ describeWithEnv("the Edit tab and the Logistics pin", { db: true }, () => {
     });
     const { response } = await adminFormPost(`/admin/attendees/${id}`, form);
     expect(response.status).toBe(302);
-    const saved = (await getAttendeeOrNull(id, await getTestPrivateKey()))!;
+    const saved = (await withTestSession(() => getAttendeeOrNull(id)))!;
     return { lat: saved.lat, lng: saved.lng };
   };
 

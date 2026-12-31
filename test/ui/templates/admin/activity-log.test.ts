@@ -10,7 +10,7 @@ import {
   adminGlobalActivityLogPage,
   RecordActivityPanel,
 } from "#templates/admin/activity-log.tsx";
-import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withCsrfRequest } from "#test-utils/csrf-request.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
@@ -38,7 +38,7 @@ const renderGlobalLog = (
   truncated: boolean | undefined = false,
   refs: ActivityLogRefs = emptyRefs(),
 ): string =>
-  adminGlobalActivityLogPage(entries, truncated, OWNER_SESSION, refs);
+  withOwnerRole(() => adminGlobalActivityLogPage(entries, truncated, refs));
 
 describe("activity log templates", () => {
   testWithSetting(
@@ -177,11 +177,12 @@ describe("activity log templates", () => {
           code: ErrorCode.SQUARE_SIGNATURE,
           detail: "mismatch",
         });
-        const html = adminGlobalActivityLogPage(
-          [logEntry({ message })],
-          false,
-          { ...OWNER_SESSION, adminLevel: "manager" },
-          emptyRefs(),
+        const html = ensureAdminSurface("manager", () =>
+          adminGlobalActivityLogPage(
+            [logEntry({ message })],
+            false,
+            emptyRefs(),
+          ),
         );
         assert(
           !html.includes(

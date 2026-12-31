@@ -38,7 +38,7 @@ const handleRotateDatabaseKey = builtSiteFormPost(async (site) => {
  * every render carries the same signed link for the rotation that waits. */
 const handleShowDatabaseKeyRotation = createIdEntityHandler<BuiltSite>(
   findBuiltSiteByIdPrimary,
-)(pageGuardAt(ROTATION_PATTERN))(async (site, session) => {
+)(pageGuardAt(ROTATION_PATTERN))(async (site) => {
   const started = site.databaseKeyRotationStarted;
   if (started <= 0) {
     return refuseTab(
@@ -54,7 +54,6 @@ const handleShowDatabaseKeyRotation = createIdEntityHandler<BuiltSite>(
   return htmlResponse(
     DatabaseKeyRotationPage({
       finishUrl: await databaseKeyIssueUrl(site.id, started),
-      session,
       site,
     }),
   );

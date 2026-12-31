@@ -10,8 +10,8 @@ import {
   PaymentDetails,
 } from "#features/attendees/templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
@@ -165,11 +165,12 @@ describe("attendee refund confirmation pages", () => {
   beforeEach(setupAdminPageTest);
 
   it("the single-attendee refund page names the person and the warning", () => {
-    const html = adminRefundAttendeePage(
-      // 0x1A parses as decimal 0 under radix 10: an unparsable-looking price
-      // must not show as paid, which a zero radix would read as 26.
-      { attendee: testAttendee({ payment_id: "pi_2", price_paid: "0x1A" }) },
-      OWNER_SESSION,
+    const html = withOwnerRole(() =>
+      adminRefundAttendeePage(
+        // 0x1A parses as decimal 0 under radix 10: an unparsable-looking price
+        // must not show as paid, which a zero radix would read as 26.
+        { attendee: testAttendee({ payment_id: "pi_2", price_paid: "0x1A" }) },
+      ),
     );
     expectIncludesAll(html, [
       "Refund Customer: John Doe",
@@ -183,9 +184,10 @@ describe("attendee refund confirmation pages", () => {
   });
 
   it("the blocked refund page keeps the facts but sends nothing", () => {
-    const blocked = adminBlockedRefundAttendeePage(
-      { attendee: testAttendee({ payment_id: "pi_3", price_paid: "700" }) },
-      OWNER_SESSION,
+    const blocked = withOwnerRole(() =>
+      adminBlockedRefundAttendeePage({
+        attendee: testAttendee({ payment_id: "pi_3", price_paid: "700" }),
+      }),
     );
     expectIncludesAll(blocked, [
       "Refund Customer: John Doe",
@@ -198,12 +200,11 @@ describe("attendee refund confirmation pages", () => {
   });
 
   it("the payment-review page carries its identity and confirm word", () => {
-    const html = adminPaymentReviewPage(
-      {
+    const html = withOwnerRole(() =>
+      adminPaymentReviewPage({
         attendee: testAttendee({ payment_id: "pi_4", price_paid: "800" }),
         reviewIdentity: "case-88",
-      },
-      OWNER_SESSION,
+      }),
     );
     expectIncludesAll(html, [
       'action="/admin/attendees/1/payment-review"',
@@ -217,13 +218,12 @@ describe("attendee refund confirmation pages", () => {
   });
 
   it("the resend-notification page is safe, paid-aware, and explains itself", () => {
-    const html = adminResendNotificationPage(
-      {
+    const html = withOwnerRole(() =>
+      adminResendNotificationPage({
         attendee: testAttendee({ payment_id: "pi_6", price_paid: "1" }),
         // No webhook exists, so the page carries the email choice hidden.
         hasWebhook: false,
-      },
-      OWNER_SESSION,
+      }),
     );
     expectIncludesAll(html, [
       '<input name="resendSides" type="hidden" value="email">',
@@ -239,9 +239,11 @@ describe("attendee refund confirmation pages", () => {
   });
 
   it("the resend-notification page offers the three send choices when a webhook exists", () => {
-    const html = adminResendNotificationPage(
-      { attendee: testAttendee(), hasWebhook: true },
-      OWNER_SESSION,
+    const html = withOwnerRole(() =>
+      adminResendNotificationPage({
+        attendee: testAttendee(),
+        hasWebhook: true,
+      }),
     );
 
     expectIncludesAll(html, [
@@ -256,14 +258,12 @@ describe("attendee refund confirmation pages", () => {
 
   it("the refund-all page warns per the count and the blocker's reason", () => {
     const listing = testListingWithCount({ id: 5, name: "Camp" });
-    const blocked = adminRefundAllAttendeesPage(
-      listing,
-      {
+    const blocked = withOwnerRole(() =>
+      adminRefundAllAttendeesPage(listing, {
         count: 3,
         kind: "unavailable",
         reason: "Two attendees still have payments in flight.",
-      },
-      OWNER_SESSION,
+      }),
     );
     expectIncludesAll(blocked, [
       "Refund All: Camp",
@@ -271,10 +271,8 @@ describe("attendee refund confirmation pages", () => {
       "Two attendees still have payments in flight.",
     ]);
 
-    const ready = adminRefundAllAttendeesPage(
-      listing,
-      { count: 2, kind: "available" },
-      OWNER_SESSION,
+    const ready = withOwnerRole(() =>
+      adminRefundAllAttendeesPage(listing, { count: 2, kind: "available" }),
     );
     expectIncludesAll(ready, [
       "all 2 customer(s)",
@@ -293,32 +291,26 @@ describe("attendee refund confirmation pages", () => {
       email_pending: 1,
       webhooks_pending: 1,
     });
-    const flaggedPages = [
-      adminRefundAttendeePage({ attendee: flagged }, OWNER_SESSION),
-      adminPaymentReviewPage(
-        { attendee: flagged, reviewIdentity: "case-9" },
-        OWNER_SESSION,
-      ),
-      adminResendNotificationPage(
-        { attendee: flagged, hasWebhook: true },
-        OWNER_SESSION,
-      ),
-    ];
+    const flaggedPages = withOwnerRole(() => [
+      adminRefundAttendeePage({ attendee: flagged }),
+      adminPaymentReviewPage({ attendee: flagged, reviewIdentity: "case-9" }),
+      adminResendNotificationPage({ attendee: flagged, hasWebhook: true }),
+    ]);
     for (const html of flaggedPages) {
       expectIncludesAll(html, ["Email not sent", "Webhooks not sent"]);
     }
 
-    const settledPages = [
-      adminRefundAttendeePage({ attendee: testAttendee() }, OWNER_SESSION),
-      adminPaymentReviewPage(
-        { attendee: testAttendee(), reviewIdentity: "case-9" },
-        OWNER_SESSION,
-      ),
-      adminResendNotificationPage(
-        { attendee: testAttendee(), hasWebhook: true },
-        OWNER_SESSION,
-      ),
-    ];
+    const settledPages = withOwnerRole(() => [
+      adminRefundAttendeePage({ attendee: testAttendee() }),
+      adminPaymentReviewPage({
+        attendee: testAttendee(),
+        reviewIdentity: "case-9",
+      }),
+      adminResendNotificationPage({
+        attendee: testAttendee(),
+        hasWebhook: true,
+      }),
+    ]);
     for (const html of settledPages) {
       assert(!html.includes("Email not sent"));
       assert(!html.includes("Webhooks not sent"));

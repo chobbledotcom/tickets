@@ -69,14 +69,13 @@ const dedupeEmails = (emails: string[]): string[] =>
  */
 export const resolveRecipientEmails: TargetReader<string[]> = async (
   target,
-  privateKey,
   now = nowMs(),
 ) => {
   const blobs = await loadTargetPiiBlobs(target, now);
   const emails = await mapConcurrent(
     CRYPTO_CONCURRENCY,
     async (blob: OwnerKeyEncrypted) => {
-      const pii = await decryptPiiBlob(blob, privateKey, { cache: false });
+      const pii = await decryptPiiBlob(blob, { cache: false });
       return pii.email;
     },
   )(blobs);

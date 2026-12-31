@@ -27,7 +27,6 @@ import {
   dateLabelColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
-import type { AdminSession } from "#types";
 import { FieldTable } from "./api-field-table.tsx";
 import { apiKeyForm } from "./form.ts";
 import type { ApiKeyDisplay } from "./record.ts";
@@ -61,20 +60,16 @@ const apiKeyTable = defineTable(apiKeyColumns);
  */
 export const adminApiKeysPage = (
   keys: ApiKeyDisplay[],
-  adminSession: AdminSession,
-  opts: {
-    success?: string | undefined;
-    newKey?: string | undefined;
-  },
+  newKey?: string,
 ): string =>
   renderAdminPageSpec({
     body: (
       <>
-        {opts.newKey && (
+        {newKey && (
           <div class="warning">
             <strong>{t("api_keys.copy_notice")}</strong>
             <pre>
-              <code>{opts.newKey}</code>
+              <code>{newKey}</code>
             </pre>
             <p>
               <Raw html={t("api_keys.usage_hint")} />
@@ -103,10 +98,8 @@ export const adminApiKeysPage = (
         </AdminSaveForm>
       </>
     ),
-    ...(opts.success ? { flash: { success: opts.success } } : {}),
     guide: true,
     route: "apiKeys",
-    session: adminSession,
     title: t("api_keys.title"),
   });
 
@@ -196,7 +189,6 @@ const endpointDocsSections = sectionsRenderer(
  * Admin API documentation page
  */
 export const adminApiDocsPage = (
-  session: AdminSession,
   publicEndpoints: EndpointDoc[],
   adminEndpoints: EndpointDoc[],
 ): string =>
@@ -231,6 +223,5 @@ export const adminApiDocsPage = (
       </>
     ),
     route: "apiKeys",
-    session,
     title: t("api_keys.docs_title"),
   });

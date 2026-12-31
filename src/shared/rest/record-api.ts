@@ -26,7 +26,6 @@ import { withoutKeys } from "#shared/fp/records.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { type AsyncResult, okResult, type Result } from "#shared/result.ts";
-import type { AdminSession } from "#types";
 import type {
   CrudApiHandlers,
   CrudChildHandlers,
@@ -93,11 +92,10 @@ export type RecordApiConfig<
     RecordSideEffectCall<Entry, Shape>
   >;
   hydrate?: RecordHydration<NoInfer<FullRowOf<Shape>>, Extra>;
-  listExtras?: (session: AdminSession) => Record<string, unknown>;
+  listExtras?: () => Record<string, unknown>;
   stripKeys?: readonly (keyof SnakeCased<FullRowOf<Shape>>)[];
   projectResponse?: (
     row: SnakeCased<FullRowOf<Shape>> & Record<string, unknown>,
-    session: AdminSession,
   ) => Record<string, unknown>;
 } & (
     | { updateFromBody?: never }
@@ -209,7 +207,6 @@ export const recordApi = <
 
   const responseRow = (
     row: FullRowOf<Shape>,
-    session: AdminSession,
     extraById?: HydratedRows,
   ): Record<string, unknown> => {
     const extra = extraById?.get(row.id);
@@ -217,9 +214,7 @@ export const recordApi = <
       ...recordWireRow(row, stripKeys),
       ...(extra === undefined ? {} : extra),
     };
-    return config.projectResponse
-      ? config.projectResponse(full, session)
-      : full;
+    return config.projectResponse ? config.projectResponse(full) : full;
   };
   const paramName = adminApiIdParam(singular);
   const { handleHydratedGet, handleList, respondWithRow } =
@@ -290,10 +285,9 @@ export const recordApi = <
   const respondToWrite = (
     verdict: WriteVerdict<FullRowOf<Shape>>,
     status: number,
-    session: AuthSession,
   ): Promise<Response> =>
     verdict.kind === "written"
-      ? respondWithRow(verdict.row, status, session)
+      ? respondWithRow(verdict.row, status)
       : Promise.resolve(apiFailureResponse(singular, verdict));
 
   /** Validate one write input, run the write, and answer its verdict. */
@@ -304,17 +298,16 @@ export const recordApi = <
       body: Body,
     ) => Promise<WriteVerdict<FullRowOf<Shape>>>,
     status: number,
-    session: AuthSession,
   ): Promise<Response> =>
     answerParsed(raw, async ({ body, input }) =>
-      respondToWrite(await write(input, body), status, session),
+      respondToWrite(await write(input, body), status),
     );
 
   const handleCreate: RouteHandlerFn = (request) =>
     withAuth(request, readPolicy, (session, rawBody) =>
       runValidatedWrite(
         parseWrite("createBodySchema", rawBody, (parsed) =>
-          config.toCreateInput(parsed, null, session),
+          config.toCreateInput(parsed, null),
         ),
         (input, body) =>
           record.create(
@@ -323,7 +316,6 @@ export const recordApi = <
             { session },
           ),
         201,
-        session,
       ),
     );
 
@@ -356,8 +348,8 @@ export const recordApi = <
 
   const handleGet: RouteHandlerFn =
     handleHydratedGet ??
-    entityRoute("get", async (row, session) =>
-      jsonResponse({ [responseKey]: responseRow(row, session) }),
+    entityRoute("get", async (row) =>
+      jsonResponse({ [responseKey]: responseRow(row) }),
     );
 
   const handleUpdate = (
@@ -366,7 +358,7 @@ export const recordApi = <
     entityRoute("update", (existing, session, rawBody, id) =>
       runValidatedWrite(
         parseWrite("updateBodySchema", rawBody, (parsed) =>
-          toUpdateInput(parsed, existing, session),
+          toUpdateInput(parsed, existing),
         ),
         (input, body) =>
           record.update(
@@ -380,7 +372,6 @@ export const recordApi = <
             { session },
           ),
         200,
-        session,
       ),
     );
 
@@ -401,7 +392,7 @@ export const recordApi = <
 
   const respondWithParent: ParentRowResponder = async (
     id,
-    session,
+    _session,
     status = 200,
   ) =>
     respondWithRow(
@@ -410,7 +401,6 @@ export const recordApi = <
         `${singular} ${id} was not found after its write`,
       ),
       status,
-      session,
     );
 
   const declaredRoutes = (): Record<string, RouteHandlerFn> =>
@@ -457,7 +447,6 @@ export const recordApi = <
             return respondToWrite(
               await config.updateFromBody(id, parsed.value),
               200,
-              session,
             );
           })
       : config.toUpdateInput === undefined

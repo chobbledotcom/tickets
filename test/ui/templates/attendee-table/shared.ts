@@ -6,8 +6,6 @@ import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 import type { Attendee } from "#types";
 
-export const ALLOWED_DOMAIN = "example.com";
-
 /** A table row whose line is its whole booking, unless `booking` says more. */
 export const makeRow = (
   overrides: Partial<Omit<AttendeeTableRow, "attendee">> & {
@@ -32,7 +30,6 @@ export const namedListingRow = (
 export const makeOpts = (
   overrides: Partial<AttendeeTableOptions> = {},
 ): AttendeeTableOptions => ({
-  allowedDomain: ALLOWED_DOMAIN,
   rows: [makeRow()],
   showDate: false,
   showListing: false,

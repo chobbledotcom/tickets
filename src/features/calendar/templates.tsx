@@ -25,7 +25,7 @@ import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { FilterBar } from "#templates/components/filter-bar.tsx";
 import { DatePicker, type DatePickerDate } from "#templates/date-picker.tsx";
-import type { AdminSession, Attendee, LogisticsAgent } from "#types";
+import type { Attendee, LogisticsAgent } from "#types";
 import {
   AvailabilityChecker,
   type AvailabilityRow,
@@ -70,8 +70,6 @@ export type CalendarAttendeeRow = Attendee & {
 export const adminCalendarPage = (
   attendees: CalendarAttendeeRow[],
   pairBookings: PairBookings,
-  allowedDomain: string,
-  session: AdminSession,
   dateFilter: string | null,
   availableDates: DatePickerDate[],
   today: string,
@@ -156,7 +154,6 @@ export const adminCalendarPage = (
             />
           )}
           {AttendeeTable({
-            allowedDomain,
             emptyMessage,
             phonePrefix,
             questionData,
@@ -175,7 +172,6 @@ export const adminCalendarPage = (
     ),
     guide: true,
     route: "calendar",
-    session,
     title: t("admin.calendar.title"),
   });
 };

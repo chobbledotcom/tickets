@@ -125,6 +125,36 @@ describe("admin surface context", () => {
     });
   });
 
+  it("carries, preserves, and overrides settingsNagItems across scopes", () => {
+    const first = [{ href: "/admin/settings", label: "First" }];
+    const second = [{ href: "/admin/settings/email", label: "Second" }];
+
+    expect(testAdminSurface("owner")).not.toHaveProperty("settingsNagItems");
+    expect(
+      testAdminSurface("owner", { settingsNagItems: first }).settingsNagItems,
+    ).toEqual(first);
+
+    ensureAdminSurface(
+      "owner",
+      () => {
+        const outer = currentAdminSurface();
+        expect(outer.settingsNagItems).toBe(first);
+        expect(ensureAdminSurface("owner", () => currentAdminSurface())).toBe(
+          outer,
+        );
+        const overridden = ensureAdminSurface(
+          "owner",
+          () => currentAdminSurface(),
+          second,
+        );
+        expect(overridden).not.toBe(outer);
+        expect(overridden.settingsNagItems).toBe(second);
+        expect(currentAdminSurface()).toBe(outer);
+      },
+      first,
+    );
+  });
+
   it("checks route access for GET and POST under the active surface", () => {
     const ownerNormal = testAdminSurface("owner");
     const managerNormal = testAdminSurface("manager");

@@ -32,6 +32,7 @@ import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import type { ContactChannel } from "#shared/contact/channel.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { normalizePhone } from "#shared/phone.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 import { OptionalStringSchema } from "#shared/validation/string.ts";
@@ -183,12 +184,11 @@ const EMPTY_STATS: ContactStats = {
 
 const parseStats = async (
   blob: OwnerKeyEncrypted | "",
-  privateKey: CryptoKey,
   options?: HybridDecryptOptions,
 ): Promise<ContactStats> => {
   if (!blob) return EMPTY_STATS;
   const { c, n, s, sc, t } = statsJson.read(
-    await decryptWithOwnerKey(blob, privateKey, options),
+    await decryptWithOwnerKey(blob, await requireRequestPrivateKey(), options),
     "contact_preferences.stats_blob",
   );
   return {
@@ -268,15 +268,13 @@ export const contactPreferencesPart = (hashes: readonly string[]) =>
 /** Decode an already-loaded contact row into its counts and decrypted note. */
 export const decodeContactRow = async (
   row: ContactRow | null,
-  privateKey: CryptoKey,
 ): Promise<ContactRecord> => ({
-  ...(await parseStats(row?.statsBlob ?? "", privateKey)),
+  ...(await parseStats(row?.statsBlob ?? "")),
   ...countFieldsFromRow(row),
 });
 
 export const getContactRecord = async (
   hash: string,
-  privateKey: CryptoKey,
 ): Promise<ContactRecord> => {
   const row = await queryOne<ContactRow>(
     preferenceOf(hash).pick(
@@ -286,19 +284,15 @@ export const getContactRecord = async (
       "statsBlob",
     ),
   );
-  return decodeContactRow(row, privateKey);
+  return decodeContactRow(row);
 };
-export const getContactCounts = async (
-  hashes: string[],
-  privateKey: CryptoKey,
-): Promise<number[]> => {
+export const getContactCounts = async (hashes: string[]): Promise<number[]> => {
   if (hashes.length === 0) return [];
   const byHash = await loadStatsBlobs(hashes);
   return mapConcurrent(
     CRYPTO_CONCURRENCY,
     async (h: string) =>
-      (await parseStats(byHash.get(h) ?? "", privateKey, { cache: false }))
-        .contactCount,
+      (await parseStats(byHash.get(h) ?? "", { cache: false })).contactCount,
   )(hashes);
 };
 
@@ -337,7 +331,6 @@ const saveStats = async (
 
 const updateStatsForHashes = async (
   hashes: string[],
-  privateKey: CryptoKey,
   change: (current: ContactStats) => ContactStats,
 ): Promise<void> => {
   if (hashes.length === 0) return;
@@ -352,7 +345,7 @@ const updateStatsForHashes = async (
       saveStats(
         hash,
         change(
-          await parseStats(byHash.get(hash) ?? "", privateKey, {
+          await parseStats(byHash.get(hash) ?? "", {
             cache: false,
           }),
         ),
@@ -366,10 +359,9 @@ const updateStatsForHashes = async (
 export const recordContacts = (
   hashes: string[],
   subject: string,
-  privateKey: CryptoKey,
 ): Promise<void> => {
   const contactedAt = nowIso();
-  return updateStatsForHashes(hashes, privateKey, (current) => ({
+  return updateStatsForHashes(hashes, (current) => ({
     ...current,
     contactCount: current.contactCount + 1,
     lastContact: contactedAt,

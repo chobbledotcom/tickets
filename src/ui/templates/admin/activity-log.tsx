@@ -19,7 +19,6 @@ import { Panel } from "#templates/components/dashboard.tsx";
 import { SurfaceLink } from "#templates/components/surface-link.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { AdminSession } from "#types";
 
 /** Label of the Square signature error, used to spot it in log messages */
 const SQUARE_SIGNATURE_LABEL = errorCodeLabel[ErrorCode.SQUARE_SIGNATURE];
@@ -207,7 +206,6 @@ export const RecordActivityPanel = ({
 export const adminGlobalActivityLogPage = (
   entries: ActivityLogEntry[],
   truncated = false,
-  session: AdminSession,
   refs: ActivityLogRefs,
 ): string =>
   renderAdminPageSpec({
@@ -219,6 +217,5 @@ export const adminGlobalActivityLogPage = (
     ),
     guide: "activity-log",
     route: "log",
-    session,
     title: t("admin.log.heading"),
   });

@@ -1,5 +1,6 @@
 // effects: pure
 import { t } from "#i18n";
+import { getEffectiveDomain } from "#shared/config.ts";
 import { buildEmbedSnippets } from "#shared/embed/index.ts";
 import { CopyableInputRow } from "#templates/admin/copyable-row.tsx";
 import { LabelledRow } from "#templates/components/labelled-row.tsx";
@@ -30,9 +31,8 @@ export type PublicUrlRowsProps = AvailablePublicUrl | UnavailablePublicUrl;
 export const availablePublicUrl = (
   id: number,
   slug: string,
-  allowedDomain: string,
 ): AvailablePublicUrl => {
-  const href = `https://${allowedDomain}/ticket/${slug}`;
+  const href = `https://${getEffectiveDomain()}/ticket/${slug}`;
   const { iframe, script } = buildEmbedSnippets(href);
   return {
     href,

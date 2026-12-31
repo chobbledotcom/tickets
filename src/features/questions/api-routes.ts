@@ -10,7 +10,6 @@ import { recordTextChild } from "#shared/rest/child-surface.ts";
 import { withApiEntity } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { answerWrites } from "./answers.ts";
 import { QUESTION_FIELDS } from "./fields.ts";
 import { questionRecord } from "./record.ts";
@@ -32,10 +31,7 @@ const handleQuestionBookings: RouteHandlerFn = (request, params) =>
     "Question",
     async (question) =>
       jsonResponse({
-        bookings: await getQuestionBookings(
-          question.id,
-          await requireRequestPrivateKey(),
-        ),
+        bookings: await getQuestionBookings(question.id),
       }),
     recordJsonPolicy(questionRecord.list),
   );

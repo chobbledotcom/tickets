@@ -25,8 +25,8 @@ import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { getAllCacheStats } from "#shared/cache/registry.ts";
 import { setContactVisits } from "#test-utils/contact-preferences.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const rowFor = (
   hash: string,
@@ -149,11 +149,12 @@ describeWithEnv("contact-preferences: unsubscribe state", { db: true }, () => {
 
   it("unsubscribing a contacted row preserves its stats", async () => {
     const hash = await hashEmail("both@example.com");
-    const pk = await getTestPrivateKey();
-    await recordContacts([hash], "Hello", pk);
-    await unsubscribeHash(hash);
-    expect(await isHashUnsubscribed(hash)).toBe(true);
-    expect((await getContactRecord(hash, pk)).contactCount).toBe(1);
+    await withTestSession(async () => {
+      await recordContacts([hash], "Hello");
+      await unsubscribeHash(hash);
+      expect(await isHashUnsubscribed(hash)).toBe(true);
+      expect((await getContactRecord(hash)).contactCount).toBe(1);
+    });
   });
 });
 
@@ -214,9 +215,10 @@ describeWithEnv("contact-preferences: erasure", { db: true }, () => {
 
 describeWithEnv("contact-preferences: contact history", { db: true }, () => {
   it("an unseen address has zeroed stats", async () => {
-    const pk = await getTestPrivateKey();
     expect(
-      await getContactRecord(await hashEmail("unseen@example.com"), pk),
+      await withTestSession(async () =>
+        getContactRecord(await hashEmail("unseen@example.com")),
+      ),
     ).toEqual({
       adminBookingCount: 0,
       adminNotes: "",
@@ -230,14 +232,14 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
   });
 
   it("a visited address has zero contacts", async () => {
-    const pk = await getTestPrivateKey();
     const hash = await hashEmail("booked@example.com");
     await setContactVisits(hash, 1);
-    expect((await getContactRecord(hash, pk)).contactCount).toBe(0);
+    expect(
+      (await withTestSession(() => getContactRecord(hash))).contactCount,
+    ).toBe(0);
   });
 
   it("legacy stats blobs default newly-added fields", async () => {
-    const pk = await getTestPrivateKey();
     const hash = await hashEmail("legacy@example.com");
     const encrypted = await encryptWithOwnerKey(
       JSON.stringify({}),
@@ -247,7 +249,7 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
       sql`INSERT INTO contact_preferences (contact_hash, stats_blob) VALUES (${hash}, ${encrypted})`,
     );
 
-    expect(await getContactRecord(hash, pk)).toEqual({
+    expect(await withTestSession(() => getContactRecord(hash))).toEqual({
       adminBookingCount: 0,
       adminNotes: "",
       contactCount: 0,
@@ -260,7 +262,6 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
   });
 
   it("rejects wrong field types in an encrypted stats blob", async () => {
-    const pk = await getTestPrivateKey();
     const hash = await hashEmail("invalid-stats@example.com");
     const encrypted = await encryptWithOwnerKey(
       JSON.stringify({ c: "2" }),
@@ -270,57 +271,56 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
       sql`INSERT INTO contact_preferences (contact_hash, stats_blob) VALUES (${hash}, ${encrypted})`,
     );
 
-    await expect(getContactRecord(hash, pk)).rejects.toThrow(
+    await expect(withTestSession(() => getContactRecord(hash))).rejects.toThrow(
       "Invalid stored JSON in contact_preferences.stats_blob",
     );
   });
 
   it("recordContacts bumps count and stores subject + time", async () => {
-    const pk = await getTestPrivateKey();
     const hash = await hashEmail("contacted@example.com");
-    await recordContacts([hash], "First campaign", pk);
-    await recordContacts([hash], "Second campaign", pk);
-
-    const stats = await getContactRecord(hash, pk);
+    const stats = await withTestSession(async () => {
+      await recordContacts([hash], "First campaign");
+      await recordContacts([hash], "Second campaign");
+      return getContactRecord(hash);
+    });
     expect(stats.contactCount).toBe(2);
     expect(stats.lastSubject).toBe("Second campaign");
     expect(stats.lastContact).not.toBe("");
   });
 
   it("recordContacts sets last_activity without touching visits", async () => {
-    const pk = await getTestPrivateKey();
     const hash = await hashEmail("outreach@example.com");
     await setContactVisits(hash, 2);
     const before = Date.now();
-    await recordContacts([hash], "Newsletter", pk);
+    await withTestSession(() => recordContacts([hash], "Newsletter"));
     const row = await rowFor(hash);
     expect(row?.visits).toBe(2);
     expect(row?.last_activity).toBeGreaterThanOrEqual(before);
   });
 
   it("getContactCounts returns counts in order, zero for missing", async () => {
-    const pk = await getTestPrivateKey();
     const seen = await hashEmail("seen@example.com");
     const missing = await hashEmail("missing@example.com");
-    await recordContacts([seen], "Hi", pk);
+    await withTestSession(() => recordContacts([seen], "Hi"));
 
     const beforeDecryptCache =
       getAllCacheStats().find((stat) => stat.name === "decrypt")?.entries ?? 0;
-    expect(await getContactCounts([seen, missing], pk)).toEqual([1, 0]);
+    expect(
+      await withTestSession(() => getContactCounts([seen, missing])),
+    ).toEqual([1, 0]);
     const afterDecryptCache =
       getAllCacheStats().find((stat) => stat.name === "decrypt")?.entries ?? 0;
     expect(afterDecryptCache).toBe(beforeDecryptCache);
   });
 
   it("getContactCounts chunks lookups across more than 500 hashes", async () => {
-    const pk = await getTestPrivateKey();
     const first = await hashEmail("chunk-first@example.com");
     const last = await hashEmail("chunk-last@example.com");
-    await recordContacts([first, last], "Batch", pk);
+    await withTestSession(() => recordContacts([first, last], "Batch"));
 
     const filler = Array.from({ length: 500 }, (_, i) => `missing-hash-${i}`);
     const hashes = [first, ...filler, last];
-    const counts = await getContactCounts(hashes, pk);
+    const counts = await withTestSession(() => getContactCounts(hashes));
 
     expect(counts).toHaveLength(502);
     expect(counts[0]).toBe(1);
@@ -329,13 +329,11 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
   });
 
   it("getContactCounts and recordContacts are no-ops for an empty list", async () => {
-    const pk = await getTestPrivateKey();
-    expect(await getContactCounts([], pk)).toEqual([]);
-    await recordContacts([], "Nothing", pk);
+    expect(await getContactCounts([])).toEqual([]);
+    await recordContacts([], "Nothing");
   });
 
   it("saveContactRecord overwrites the counts and the encrypted note", async () => {
-    const pk = await getTestPrivateKey();
     const hash = await hashEmail("notes@example.com");
     await saveContactRecord(hash, {
       adminBookingCount: 3,
@@ -348,7 +346,7 @@ describeWithEnv("contact-preferences: contact history", { db: true }, () => {
       visits: 9,
     });
 
-    const record = await getContactRecord(hash, pk);
+    const record = await withTestSession(() => getContactRecord(hash));
     expect(record.adminNotes).toBe("**VIP** customer");
     expect(record.lastSubject).toBe("Welcome");
     expect(record.publicBookingCount).toBe(7);

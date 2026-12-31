@@ -30,7 +30,6 @@ import { ATTENDEE_FEATURE_KEYS } from "#shared/records/attendee-answer-keys.ts";
 import { withoutHiddenKeys } from "#shared/records/write-access.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { featureOffResponse } from "#shared/rest/resource-feature.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { Attendee } from "#types";
 import { type ApiExternalLink, holderOfExternalLink } from "./api-external.ts";
 import {
@@ -81,9 +80,7 @@ const existingAttendeeResponse = async (
   existing: Attendee,
 ): Promise<Response> =>
   jsonResponse({
-    attendee: toApiAttendee(
-      await decryptAttendeeFields(existing, await requireRequestPrivateKey()),
-    ),
+    attendee: toApiAttendee(await decryptAttendeeFields(existing)),
   });
 
 /** The answer for a retried create, or null when the create is new. A caller

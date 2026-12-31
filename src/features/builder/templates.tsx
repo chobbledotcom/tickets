@@ -15,7 +15,6 @@ import { NewTabUrl } from "#templates/components/new-tab-link.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { AdminSession } from "#types";
 import { builderForm } from "./fields.ts";
 
 export type BuiltSiteDisplay = {
@@ -83,16 +82,12 @@ const renderBody = (sites: BuiltSiteDisplay[]): JSX.Element => (
 );
 
 /** Admin builder page. */
-export const adminBuilderPage = (
-  session: AdminSession,
-  sites: BuiltSiteDisplay[],
-): string =>
+export const adminBuilderPage = (sites: BuiltSiteDisplay[]): string =>
   renderAdminPageSpec<BuiltSiteDisplay[]>({
     body: renderBody(sites),
     // The builder is a Settings page that the sub-nav does not link. It marks
     // the Settings landing.
     guide: "built-sites",
     route: "settings",
-    session,
     title: t("builder.site_builder_title"),
   });

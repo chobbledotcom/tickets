@@ -97,13 +97,11 @@ const createdMessage = (number: number, delivered: boolean): string =>
     { number },
   );
 
-const handleInvoicesGet = authPageAt("invoices")(async (session) => {
-  const privateKey = await requireRequestPrivateKey();
+const handleInvoicesGet = authPageAt("invoices")(async () => {
   const { contacts, invoices } = await getInvoices();
   return adminInvoicesPage({
-    attendeeNames: await attendeeNames(contacts, privateKey),
+    attendeeNames: await attendeeNames(contacts),
     invoices,
-    session,
   });
 });
 
@@ -112,7 +110,7 @@ const InvoiceNewQuerySchema = v.object({
 });
 
 const handleInvoiceNewGet: TypedRouteHandler<"GET /admin/invoices/new"> =
-  authPageAt("invoiceNew")(async (session, request) => {
+  authPageAt("invoiceNew")(async (_session, request) => {
     const { attendee: attendeeId } = readSearchParams(
       request,
       InvoiceNewQuerySchema,
@@ -120,7 +118,6 @@ const handleInvoiceNewGet: TypedRouteHandler<"GET /admin/invoices/new"> =
     return adminInvoiceNewPage({
       attendeeId,
       nextNumber: await nextInvoiceNumber(),
-      session,
     });
   });
 
@@ -164,10 +161,7 @@ const loadInvoiceDraft = async (
   if (customer.numberTaken) {
     return errorRedirect(newInvoicePath, t("invoices.error.number_taken"));
   }
-  const { email, name } = await openStoredContact(
-    customer.piiBlob,
-    await requireRequestPrivateKey(),
-  );
+  const { email, name } = await openStoredContact(customer.piiBlob);
   return {
     amountDue,
     attendee: { email, name },
@@ -225,7 +219,7 @@ const withInvoiceForm = async (
 const handleInvoicePreviewPost: TypedRouteHandler<
   "POST /admin/invoices/preview"
 > = (request) =>
-  withAuth(request, formPolicyAt("invoicePreview"), async (session, form) =>
+  withAuth(request, formPolicyAt("invoicePreview"), async (_session, form) =>
     withInvoiceForm(
       form,
       settings.invoiceBodyTemplate === ""
@@ -246,7 +240,6 @@ const handleInvoicePreviewPost: TypedRouteHandler<
             previewHtml: renderInvoiceBody(
               await renderInvoiceText(data, template),
             ),
-            session,
             template,
           }),
         );
@@ -301,10 +294,10 @@ const invoicePageFor = createIdEntityHandler(getAdminInvoiceOrNull)(
 );
 
 const handleInvoiceGet: TypedRouteHandler<"GET /admin/invoices/:id"> =
-  invoicePageFor(async ({ body, piiBlob, shareToken, ...invoice }, session) => {
+  invoicePageFor(async ({ body, piiBlob, shareToken, ...invoice }) => {
     const privateKey = await requireRequestPrivateKey();
     const [attendee, token] = await Promise.all([
-      openStoredContact(piiBlob, privateKey),
+      openStoredContact(piiBlob),
       decryptWithOwnerKey(shareToken, privateKey),
     ]);
     return htmlResponse(
@@ -313,7 +306,6 @@ const handleInvoiceGet: TypedRouteHandler<"GET /admin/invoices/:id"> =
         attendeeName: attendee.name,
         bodyHtml: await openInvoiceBody(body, token),
         invoice,
-        session,
         shareUrl: invoiceShareUrl(token),
       }),
     );

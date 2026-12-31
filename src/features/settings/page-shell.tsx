@@ -33,7 +33,7 @@ import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { TabStrip } from "#templates/components/tab-strip.tsx";
 import { renderListPartTable } from "#templates/components/table.tsx";
-import type { AdminSession, Theme } from "#types";
+import type { Theme } from "#types";
 
 /** A tab strip shared by tabbed settings pages. */
 export const SettingsTabStrip = <Tab extends string>({
@@ -98,17 +98,16 @@ export const SettingsPageIntro = ({
 );
 
 /** Open a settings page. Pass the title and the route that the nav marks. Then
- * pass the session and the saved theme of the site, then the page body. The
- * settings guide footer always follows the body. */
+ * pass the saved theme of the site, then the page body. The settings guide
+ * footer always follows the body. */
 export const settingsPage =
   (title: string, route: AdminDestinationId) =>
-  (session: AdminSession, theme: Theme) =>
+  (theme: Theme) =>
   (body: PageBody): string =>
     renderAdminPageSpec({
       body,
       guide: true,
       route,
-      session,
       theme,
       title,
     });

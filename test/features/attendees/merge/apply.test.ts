@@ -5,11 +5,11 @@ import { queryAll } from "#db/client.ts";
 import { attendeeTextAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
 import { expectMergeAnswer } from "#test-utils/attendees/merge.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedListingLevelQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { readTestPart, recordQueries } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import {
   createAttendee,
   createFreeTextQuestion,
@@ -32,8 +32,8 @@ const expectMergedTextAnswer = async (
   expected: string,
 ) => {
   await runMerge({ source, target });
-  const textAnswers = await readTestPart(
-    attendeeTextAnswersPart(target.id, await getTestPrivateKey()),
+  const textAnswers = await withTestSession(() =>
+    readTestPart(attendeeTextAnswersPart(target.id)),
   );
   expect(textAnswers.get(questionId)).toBe(expected);
 };

@@ -5,19 +5,19 @@ import { adminSchemaAtlasPage } from "#features/system-map/templates.tsx";
 import { ensureMessageGroups, t } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
-import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
+import {
+  setupAdminPageTest,
+  withOwnerRole,
+} from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const NO_UNANSWERED = { rows: [], total: 0 };
 const CLEAN_SCAN = { anomalies: [], incomplete: [] };
 
-const html = (): string =>
-  adminSchemaAtlasPage(
-    { adminLevel: "owner" },
-    "light",
-    CLEAN_SCAN,
-    NO_UNANSWERED,
-  );
+const atlasPage = (...args: Parameters<typeof adminSchemaAtlasPage>): string =>
+  withOwnerRole(() => adminSchemaAtlasPage(...args));
+
+const html = (): string => atlasPage("light", CLEAN_SCAN, NO_UNANSWERED);
 
 describe("the system map page", () => {
   beforeAll(async () => {
@@ -111,8 +111,7 @@ describe("the system map page", () => {
   });
 
   it("does not report an incomplete warehouse scan as clean", () => {
-    const page = adminSchemaAtlasPage(
-      { adminLevel: "owner" },
+    const page = atlasPage(
       "light",
       { ...CLEAN_SCAN, incomplete: ["kits"] },
       NO_UNANSWERED,
@@ -124,8 +123,7 @@ describe("the system map page", () => {
   });
 
   it("the live check names an unknown SumUp state", () => {
-    const page = adminSchemaAtlasPage(
-      { adminLevel: "owner" },
+    const page = atlasPage(
       "light",
       {
         ...CLEAN_SCAN,
@@ -146,8 +144,7 @@ describe("the system map page", () => {
   });
 
   it("the live check names a SumUp checkout id mismatch", () => {
-    const page = adminSchemaAtlasPage(
-      { adminLevel: "owner" },
+    const page = atlasPage(
       "light",
       {
         ...CLEAN_SCAN,
@@ -168,8 +165,7 @@ describe("the system map page", () => {
   });
 
   it("the live check names a SumUp check time mismatch", () => {
-    const page = adminSchemaAtlasPage(
-      { adminLevel: "owner" },
+    const page = atlasPage(
       "light",
       {
         ...CLEAN_SCAN,
@@ -199,21 +195,16 @@ describe("the system map page", () => {
   });
 
   it("the unanswered section counts and lists the oldest rows", () => {
-    const page = adminSchemaAtlasPage(
-      { adminLevel: "owner" },
-      "light",
-      CLEAN_SCAN,
-      {
-        rows: [
-          {
-            createdAt: "2026-08-01T00:00:00.000Z",
-            referenceIndex: "idx_owed_row",
-            state: "owed",
-          },
-        ],
-        total: 3,
-      },
-    );
+    const page = atlasPage("light", CLEAN_SCAN, {
+      rows: [
+        {
+          createdAt: "2026-08-01T00:00:00.000Z",
+          referenceIndex: "idx_owed_row",
+          state: "owed",
+        },
+      ],
+      total: 3,
+    });
     expectIncludesAll(page, [
       "3 checkouts need an answer.",
       "Showing the oldest 1.",
@@ -227,21 +218,16 @@ describe("the system map page", () => {
     // A writer's clock slightly ahead of the renderer's makes a fresh row
     // read as future, where an age label would be a lie — the raw stored
     // time is shown instead.
-    const page = adminSchemaAtlasPage(
-      { adminLevel: "owner" },
-      "light",
-      CLEAN_SCAN,
-      {
-        rows: [
-          {
-            createdAt: "2999-01-01T00:00:00.000Z",
-            referenceIndex: "idx_skewed_row",
-            state: "owed",
-          },
-        ],
-        total: 1,
-      },
-    );
+    const page = atlasPage("light", CLEAN_SCAN, {
+      rows: [
+        {
+          createdAt: "2999-01-01T00:00:00.000Z",
+          referenceIndex: "idx_skewed_row",
+          state: "owed",
+        },
+      ],
+      total: 1,
+    });
     // The exact joined row: label, separator, stored time, then the code —
     // deterministic here because the fallback shows the raw stored time.
     assertStringIncludes(
@@ -252,21 +238,16 @@ describe("the system map page", () => {
   });
 
   it("the unanswered section says nothing about truncation when whole", () => {
-    const page = adminSchemaAtlasPage(
-      { adminLevel: "owner" },
-      "light",
-      CLEAN_SCAN,
-      {
-        rows: [
-          {
-            createdAt: "2026-08-01T00:00:00.000Z",
-            referenceIndex: "idx_waiting_row",
-            state: "waiting",
-          },
-        ],
-        total: 1,
-      },
-    );
+    const page = atlasPage("light", CLEAN_SCAN, {
+      rows: [
+        {
+          createdAt: "2026-08-01T00:00:00.000Z",
+          referenceIndex: "idx_waiting_row",
+          state: "waiting",
+        },
+      ],
+      total: 1,
+    });
     assertStringIncludes(page, "1 checkout needs an answer.");
     assert(!page.includes("Showing the oldest"));
     expectIncludesAll(page, [

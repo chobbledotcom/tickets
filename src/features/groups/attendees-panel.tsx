@@ -42,7 +42,6 @@ export const GroupAttendeesPanel = ({
   group,
   listings,
   attendees,
-  allowedDomain,
   pairBookings,
   phonePrefix,
   questionData,
@@ -50,7 +49,6 @@ export const GroupAttendeesPanel = ({
   group: Group;
   listings: ListingWithCount[];
   attendees: GroupCustomer[];
-  allowedDomain: string;
   pairBookings: PairBookings;
   phonePrefix?: string;
   questionData?: AttendeeQuestionData;
@@ -59,7 +57,6 @@ export const GroupAttendeesPanel = ({
     <h2 id="attendees">{t("terms.attendees")}</h2>
     <AttendeeTableBlock
       options={attendeeTableOptions({
-        allowedDomain,
         phonePrefix,
         questionData,
         returnUrl: `/admin/groups/${group.id}/attendees`,

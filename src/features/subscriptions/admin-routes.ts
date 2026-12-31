@@ -15,7 +15,6 @@ import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { cancelOwnerSubscription, type OwnerCancel } from "./cancellation.ts";
 import {
   getSubscribedRowOrNull,
@@ -35,7 +34,7 @@ import {
  * ticket was removed. */
 const subscriberRows = async (showPayments: boolean): Promise<Subscribers> => {
   const { rows, names, tickets, payments } = await readPage({
-    names: attendeeNamesPart(subscriberIds, requireRequestPrivateKey),
+    names: attendeeNamesPart(subscriberIds),
     payments: showPayments
       ? paymentSummariesPart(subscriberIds)
       : knownPart(null),
@@ -67,9 +66,8 @@ const subscriberRows = async (showPayments: boolean): Promise<Subscribers> => {
   };
 };
 
-const handleSubscriptionsGet = authPageAt("subscriptions")(async (session) =>
+const handleSubscriptionsGet = authPageAt("subscriptions")(async () =>
   adminSubscriptionsPage({
-    session,
     subscribers: await subscriberRows(currentSurfaceAllows("ledgerAccount")),
   }),
 );

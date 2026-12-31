@@ -14,10 +14,10 @@ import type { FormParams } from "#shared/forms/data.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response/steps.ts";
 import {
   type AdminLevel,
-  type AdminSession,
   CONTENT_ADMIN_LEVELS,
   DELIVERY_ADMIN_LEVELS,
   isStaffRole,
+  type LabeledLink,
 } from "#types";
 import {
   type BodyMode,
@@ -33,7 +33,9 @@ import {
 } from "./session.ts";
 
 /** Session with wrapped data key for private key derivation, and user role. */
-export type AuthSession = AdminSession & {
+export type AuthSession = {
+  readonly adminLevel: AdminLevel;
+  readonly settingsNagItems?: readonly LabeledLink[];
   token: string;
   wrappedDataKey: WrappedKey | null;
   userId: number;
@@ -126,12 +128,16 @@ const isResponse = (v: unknown): v is Response => v instanceof Response;
 /** A response callback that receives the signed-in session. */
 export type AuthSessionHandler = ResponseHandler<[session: AuthSession]>;
 
+/** Run `fn` inside an admin surface scope matching `session`. */
+const enterAdminSurface = <T>(session: AuthSession, fn: () => T): T =>
+  ensureAdminSurface(session.adminLevel, fn, session.settingsNagItems);
+
 /** Run an authenticated session handler inside the matching surface scope. */
 const runWithSession = (
   session: AuthSession,
   handler: AuthSessionHandler,
 ): Response | Promise<Response> =>
-  ensureAdminSurface(session.adminLevel, () => handler(session));
+  enterAdminSurface(session, () => handler(session));
 
 /**
  * Low-level session gate with custom no-session fallback.
@@ -293,7 +299,7 @@ export async function withAuth<T extends BodyMode>(
     policy.csrfMaxAge,
   );
   if (isResponse(body)) return body;
-  return ensureAdminSurface(auth.session.adminLevel, () =>
+  return enterAdminSurface(auth.session, () =>
     handler(auth.session, body as ParsedBody<T>, auth.authKind),
   );
 }

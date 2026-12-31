@@ -8,9 +8,12 @@ import { setupAdminTest } from "#test-utils/admin-fixture.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import {
+  adminFormPost,
+  adminGet,
+  withTestSession,
+} from "#test-utils/session.ts";
 
 describeWithEnv("admin > attendee notes routes", { db: true }, () => {
   it("GET renders the add-note form for an existing attendee", async () => {
@@ -34,9 +37,8 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
     // Redirects to the return target with a SUCCESS flash naming the action.
     expectRedirectWithFlash(returnUrl, t("notes.added"), true)(response);
 
-    const notes = await getNotesFor(
-      attendeeNotes(attendee.id),
-      await getTestPrivateKey(),
+    const notes = await withTestSession(() =>
+      getNotesFor(attendeeNotes(attendee.id)),
     );
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({

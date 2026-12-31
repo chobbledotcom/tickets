@@ -82,5 +82,3 @@ export const makeDebugState = (
   theme: "light",
   ...overrides,
 });
-
-export const debugOwnerSession = { adminLevel: "owner" as const };

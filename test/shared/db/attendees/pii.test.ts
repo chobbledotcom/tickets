@@ -28,7 +28,6 @@ import {
   parsePiiBlob,
 } from "#db/attendees/pii.ts";
 import { settings } from "#db/settings.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookTestAttendee,
@@ -40,6 +39,7 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import type { Attendee } from "#types";
 
 describe("servicing §0 — buildPiiBlob with name only produces an all-empty-but-name blob", () => {
@@ -153,10 +153,10 @@ const encryptedRow = async (
 ): Promise<Attendee> =>
   testAttendee({ pii_blob: await encryptSample(), ...overrides });
 
-const roundTrip = async (pii: typeof samplePii, paidListing: boolean) =>
-  decryptPiiBlob(await encryptSample(pii), await getTestPrivateKey(), {
-    paidListing,
-  });
+const roundTrip = async (pii: typeof samplePii, paidListing: boolean) => {
+  const encrypted = await encryptSample(pii);
+  return withTestSession(() => decryptPiiBlob(encrypted, { paidListing }));
+};
 
 describeWithEnv("PII crypto", { db: true }, () => {
   it("decryptPiiBlob round-trips fields and exposes payment id only when paid", async () => {
@@ -172,9 +172,9 @@ describeWithEnv("PII crypto", { db: true }, () => {
     expect(unpaid.name).toBe("Aggie Attendee");
     expect(unpaid.payment_id).toBe("");
 
-    const defaultUnpaid = await decryptPiiBlob(
-      await encryptSample(pinned),
-      await getTestPrivateKey(),
+    const encrypted = await encryptSample(pinned);
+    const defaultUnpaid = await withTestSession(() =>
+      decryptPiiBlob(encrypted),
     );
     expect(defaultUnpaid.name).toBe("Aggie Attendee");
     expect(defaultUnpaid.lat).toBe("1.5");
@@ -190,10 +190,8 @@ describeWithEnv("PII crypto", { db: true }, () => {
 
   it("encryptAttendeeFields encrypts blank coordinates that decrypt back to empty", async () => {
     const result = await encryptAttendeeFields(encInput);
-    const pii = await decryptPiiBlob(
-      result.encryptedPiiBlob,
-      await getTestPrivateKey(),
-      { paidListing: true },
+    const pii = await withTestSession(() =>
+      decryptPiiBlob(result.encryptedPiiBlob, { paidListing: true }),
     );
     expect(pii.lat).toBe("");
     expect(pii.lng).toBe("");
@@ -207,10 +205,7 @@ describeWithEnv("PII crypto", { db: true }, () => {
 
   it("decryptAttendeeFields defaults to paid, surfacing payment id and refunded", async () => {
     const row = await encryptedRow({ checked_in: 0, refunded: true });
-    const decrypted = await decryptAttendeeFields(
-      row,
-      await getTestPrivateKey(),
-    );
+    const decrypted = await withTestSession(() => decryptAttendeeFields(row));
     expect(decrypted.name).toBe("Aggie Attendee");
     expect(decrypted.payment_id).toBe("pay_pii");
     expect(decrypted.refunded).toBe(true);
@@ -218,19 +213,14 @@ describeWithEnv("PII crypto", { db: true }, () => {
 
   it("decryptAttendeeFields normalizes a selected numeric price", async () => {
     const row = { ...(await encryptedRow()), price_paid: 2500 };
-    const decrypted = await decryptAttendeeFields(
-      row,
-      await getTestPrivateKey(),
-    );
+    const decrypted = await withTestSession(() => decryptAttendeeFields(row));
     expect(decrypted.price_paid).toBe("2500");
   });
 
   it("decryptAttendeeFields hides payment id and forces refunded false when unpaid", async () => {
     const row = await encryptedRow({ refunded: true });
-    const decrypted = await decryptAttendeeFields(
-      row,
-      await getTestPrivateKey(),
-      false,
+    const decrypted = await withTestSession(() =>
+      decryptAttendeeFields(row, false),
     );
     expect(decrypted.payment_id).toBe("");
     expect(decrypted.refunded).toBe(false);
@@ -238,17 +228,17 @@ describeWithEnv("PII crypto", { db: true }, () => {
 
   it("decryptAttendees decrypts each row, defaulting to paid", async () => {
     const rows = [await encryptedRow({ refunded: true })];
-    const [decrypted] = await decryptAttendees(rows, await getTestPrivateKey());
+    const [decrypted] = await withTestSession(() => decryptAttendees(rows));
     expect(decrypted!.name).toBe("Aggie Attendee");
     expect(decrypted!.payment_id).toBe("pay_pii");
     expect(decrypted!.refunded).toBe(true);
   });
 
   it("decryptAttendeeOrNull passes null through and decrypts a row", async () => {
-    const key = await getTestPrivateKey();
-    expect(await decryptAttendeeOrNull(null, key)).toBeNull();
+    expect(await withTestSession(() => decryptAttendeeOrNull(null))).toBeNull();
 
-    const decrypted = await decryptAttendeeOrNull(await encryptedRow(), key);
+    const row = await encryptedRow();
+    const decrypted = await withTestSession(() => decryptAttendeeOrNull(row));
     expect(decrypted?.name).toBe("Aggie Attendee");
   });
 
@@ -270,9 +260,10 @@ describeWithEnv("PII crypto", { db: true }, () => {
     expect(await count([listing.id])).toBe(1);
     expect(await count([listing.id, daily.id])).toBe(2);
 
-    const key = await getTestPrivateKey();
     const audience = (startAt: string, endAt: string) =>
-      readTestPart(listingAudiencePart(daily.id, key, { endAt, startAt }));
+      withTestSession(() =>
+        readTestPart(listingAudiencePart(daily.id, { endAt, startAt })),
+      );
     const midnight = "2026-03-03T00:00:00.000Z";
     expect(await audience("2026-03-02T00:00:00.000Z", midnight)).toEqual({
       attendeeCount: 1,
@@ -285,26 +276,30 @@ describeWithEnv("PII crypto", { db: true }, () => {
   });
 
   it("listingRecipientEmailPart ignores blank addresses", async () => {
-    const key = await getTestPrivateKey();
     const listing = await createTestListing({ maxAttendees: 10, name: "Scan" });
-    expect(await readTestPart(listingRecipientEmailPart(listing.id, key))).toBe(
-      false,
-    );
+    expect(
+      await withTestSession(() =>
+        readTestPart(listingRecipientEmailPart(listing.id)),
+      ),
+    ).toBe(false);
 
     await createTestAttendeeDirect(listing.id, "Blank One", "");
     await createTestAttendeeDirect(listing.id, "Blank Two", "   ");
-    expect(await readTestPart(listingRecipientEmailPart(listing.id, key))).toBe(
-      false,
-    );
+    expect(
+      await withTestSession(() =>
+        readTestPart(listingRecipientEmailPart(listing.id)),
+      ),
+    ).toBe(false);
 
     await createTestAttendeeDirect(listing.id, "Found", "found@example.com");
-    expect(await readTestPart(listingRecipientEmailPart(listing.id, key))).toBe(
-      true,
-    );
+    expect(
+      await withTestSession(() =>
+        readTestPart(listingRecipientEmailPart(listing.id)),
+      ),
+    ).toBe(true);
   });
 
   it("counts bookings without an address but needs an address to email that day", async () => {
-    const key = await getTestPrivateKey();
     const daily = await createDailyTestListing({ name: "DayScan" });
     const day = {
       endAt: "2026-03-03T00:00:00.000Z",
@@ -315,7 +310,8 @@ describeWithEnv("PII crypto", { db: true }, () => {
       "Blank",
       "",
     );
-    const reach = () => readTestPart(listingAudiencePart(daily.id, key, day));
+    const reach = () =>
+      withTestSession(() => readTestPart(listingAudiencePart(daily.id, day)));
     expect(await reach()).toEqual({ attendeeCount: 1, hasEmail: false });
 
     await bookTestAttendee(

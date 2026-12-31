@@ -9,7 +9,7 @@ import {
   defineRecordPages,
 } from "#templates/admin/resource-pages.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { AdminSession, Category, Group } from "#types";
+import type { Category, Group } from "#types";
 import { groupCreateFields } from "./form-templates.tsx";
 import { groupRecord } from "./record.ts";
 
@@ -31,11 +31,8 @@ export const groupPages = defineRecordPages(groupRecord, {
 });
 
 /** Render the group create page with optional category checkboxes. */
-export const adminGroupNewPage = (
-  session: AdminSession,
-  categories?: readonly Category[],
-): string =>
+export const adminGroupNewPage = (categories?: readonly Category[]): string =>
   defineRecordPages(groupRecord, {
     fieldLayout: "sections",
     renderFields: () => groupCreateFields(categories),
-  }).newPage(session);
+  }).newPage();

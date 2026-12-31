@@ -12,10 +12,10 @@ import {
   decodeContactRecordsFromRows,
   presentContactHashes,
 } from "#features/contact-history/db.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const SAVED_RECORD = {
   adminBookingCount: 2,
@@ -34,10 +34,8 @@ const readContactRecords = async (
   const hashes = await contactHashesForAttendee(attendee);
   const present = presentContactHashes(hashes);
   const rowsByHash = await readTestPart(contactPreferencesPart(present));
-  return decodeContactRecordsFromRows(
-    hashes,
-    rowsByHash,
-    await getTestPrivateKey(),
+  return withTestSession(() =>
+    decodeContactRecordsFromRows(hashes, rowsByHash),
   );
 };
 

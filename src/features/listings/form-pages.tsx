@@ -24,7 +24,7 @@ import {
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import type { ChildProps } from "#templates/components/child-props.ts";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
-import type { AdminSession, Category, Group, ListingWithCount } from "#types";
+import type { Category, Group, ListingWithCount } from "#types";
 import {
   advancedSectionHasValues,
   listingFormState,
@@ -50,14 +50,12 @@ const createListingFormPage = ({
   beforeForm,
   children,
   defaults,
-  session,
   template,
   title,
 }: {
   beforeForm?: Child;
   children: Child;
   defaults: typeof settings.listingDefaults;
-  session: AdminSession;
   template: ReturnType<typeof inferTemplate>;
   title: string;
 }): string =>
@@ -76,13 +74,11 @@ const createListingFormPage = ({
       </>
     ),
     route: "listingNew",
-    session,
     title,
   });
 
 const createListingPageFromForm = (
   form: ReturnType<typeof listingFormState>,
-  session: AdminSession,
   template: ReturnType<typeof inferTemplate>,
   title: string,
   children: Child,
@@ -92,7 +88,6 @@ const createListingPageFromForm = (
     ...(beforeForm ? { beforeForm } : {}),
     children,
     defaults: form.defaults,
-    session,
     template,
     title,
   });
@@ -165,7 +160,7 @@ const templateCard = (tmpl: ListingTemplate): PickerCard => {
   );
 };
 
-export const adminListingPickerPage = (session: AdminSession): string => {
+export const adminListingPickerPage = (): string => {
   const cards: PickerCard[] = [
     ...byPickerPlace([...LISTING_TEMPLATES]).map(templateCard),
     pickerCard(
@@ -197,7 +192,6 @@ export const adminListingPickerPage = (session: AdminSession): string => {
       </>
     ),
     route: "listingNew",
-    session,
     title: t("listings_table.add_listing"),
   });
 };
@@ -230,7 +224,6 @@ const NewListingHeading = ({
 
 export const adminListingNewPage = (
   groups: Group[],
-  session: AdminSession,
   opts?: {
     categories?: readonly Category[];
     customiseOpen?: boolean;
@@ -257,7 +250,6 @@ export const adminListingNewPage = (
   const template = listingTemplateOrNull(templateId);
   const seeds = template?.seed ?? {};
   const form = listingFormState(
-    session,
     groups,
     selectedGroupIds,
     template,
@@ -279,7 +271,6 @@ export const adminListingNewPage = (
   const images = newPageImages(templateId, submittedImages);
   return createListingPageFromForm(
     form,
-    session,
     template,
     t("listings_table.add_listing"),
     <>
@@ -312,7 +303,6 @@ export const adminListingNewPage = (
 export const adminDuplicateListingPage = (
   listing: ListingWithCount,
   groups: Group[],
-  session: AdminSession,
   selectedGroupIds: number[] = [],
   selectedCategoryIds: readonly number[] = [],
   categories: readonly Category[] = [],
@@ -321,7 +311,6 @@ export const adminDuplicateListingPage = (
   const builderEnabled = isBuilderEnabled();
   const template = inferTemplate(listing);
   const form = listingFormState(
-    session,
     groups,
     selectedGroupIds,
     template,
@@ -331,7 +320,6 @@ export const adminDuplicateListingPage = (
   );
   return createListingPageFromForm(
     form,
-    session,
     template,
     t("listings_table.duplicate_listing_title", {
       name: listing.name,

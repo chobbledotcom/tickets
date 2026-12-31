@@ -65,10 +65,8 @@ export const loadTargetPiiBlobs = (
 ): TargetPiiBlobs => specOf(target).loadPiiBlobs(target, now);
 
 /** Fast count and label for the compose page, or null when empty is refused. */
-export const composeSummaryPart = (
-  target: BulkEmailTarget,
-  privateKey: CryptoKey,
-) => specOf(target).composeSummaryPart(target, privateKey, nowMs());
+export const composeSummaryPart = (target: BulkEmailTarget) =>
+  specOf(target).composeSummaryPart(target, nowMs());
 
 /** Human label (+ optional description) for a target, given its recipients. */
 export const describeTarget = (

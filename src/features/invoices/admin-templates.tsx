@@ -1,13 +1,9 @@
 // effects: pure
 /** Admin invoice pages: the list, the create form, and one invoice. */
 
-import type { AuthSession } from "#features/auth/index.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import {
-  currentSurfaceAllows,
-  ensureAdminSurface,
-} from "#shared/admin-surface/context.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
 import { datetimeDayLabel } from "#shared/dates/labels.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -66,7 +62,6 @@ const whoRows = (
 const invoiceFormPage = (
   action: string,
   fields: Child,
-  session: AuthSession,
   title: string,
 ): string =>
   renderAdminPageSpec({
@@ -75,7 +70,6 @@ const invoiceFormPage = (
       fields,
     },
     route: "invoiceNew",
-    session,
     title,
   });
 
@@ -83,45 +77,38 @@ const invoiceFormPage = (
 export const adminInvoicesPage = ({
   attendeeNames,
   invoices,
-  session,
 }: {
   attendeeNames: ReadonlyMap<number, string>;
   invoices: InvoiceSummary[];
-  session: AuthSession;
 }): string =>
-  ensureAdminSurface(session.adminLevel, () =>
-    renderAdminPageSpec({
-      actions: currentSurfaceAllows("invoiceNew") && (
-        <ActionButton href={adminPath("invoiceNew", {})}>
-          {t("invoices.action.create")}
-        </ActionButton>
-      ),
-      list: {
-        columns: invoiceListTable.columns,
-        empty: t("invoices.empty"),
-        items: invoices.map((invoice) => ({
-          // A legacy invoice can outlive its customer.
-          attendeeName: attendeeNames.get(invoice.attendeeId) ?? "",
-          created: invoice.created,
-          id: invoice.id,
-          status: invoice.status,
-        })),
-      },
-      route: "invoices",
-      session,
-      title: t("invoices.title"),
-    }),
-  );
+  renderAdminPageSpec({
+    actions: currentSurfaceAllows("invoiceNew") && (
+      <ActionButton href={adminPath("invoiceNew", {})}>
+        {t("invoices.action.create")}
+      </ActionButton>
+    ),
+    list: {
+      columns: invoiceListTable.columns,
+      empty: t("invoices.empty"),
+      items: invoices.map((invoice) => ({
+        // A legacy invoice can outlive its customer.
+        attendeeName: attendeeNames.get(invoice.attendeeId) ?? "",
+        created: invoice.created,
+        id: invoice.id,
+        status: invoice.status,
+      })),
+    },
+    route: "invoices",
+    title: t("invoices.title"),
+  });
 
 /** The create form, with the next free invoice number prefilled. */
 export const adminInvoiceNewPage = ({
   attendeeId,
   nextNumber,
-  session,
 }: {
   attendeeId: number | null;
   nextNumber: number;
-  session: AuthSession;
 }): string =>
   invoiceFormPage(
     adminPath("invoicePreview", {}),
@@ -135,7 +122,6 @@ export const adminInvoiceNewPage = ({
       />
       <SubmitButton icon="save">{t("invoices.action.preview")}</SubmitButton>
     </>,
-    session,
     t("invoices.new_title"),
   );
 
@@ -148,7 +134,6 @@ export const adminInvoicePreviewPage = ({
   delivered,
   number,
   previewHtml,
-  session,
   template,
 }: {
   attendeeEmail: string;
@@ -157,7 +142,6 @@ export const adminInvoicePreviewPage = ({
   delivered: boolean;
   number: number;
   previewHtml: string;
-  session: AuthSession;
   template: string;
 }): string =>
   invoiceFormPage(
@@ -195,7 +179,6 @@ export const adminInvoicePreviewPage = ({
         <SubmitButton icon="save">{t("invoices.action.create")}</SubmitButton>
       </p>
     </>,
-    session,
     t("invoices.preview.title", { number }),
   );
 
@@ -205,14 +188,12 @@ export const adminInvoicePage = ({
   attendeeName,
   bodyHtml,
   invoice,
-  session,
   shareUrl,
 }: {
   attendeeEmail: string;
   attendeeName: string;
   bodyHtml: string;
   invoice: Pick<InvoiceRow, "created" | "id" | "status">;
-  session: AuthSession;
   shareUrl: string;
 }): string =>
   renderAdminPageSpec({
@@ -258,6 +239,5 @@ export const adminInvoicePage = ({
       </>
     ),
     route: "invoices",
-    session,
     title: t("invoices.detail.title", { number: invoice.id }),
   });

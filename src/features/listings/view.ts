@@ -75,8 +75,5 @@ export const rosterSelection = (
 };
 
 /** Booked dates are plaintext. Only open the selected people's details. */
-export const openRosterDay = (
-  raw: Attendee[],
-  date: DateString | null,
-  key: CryptoKey,
-) => decryptAttendees(filterByDate(raw, date), key);
+export const openRosterDay = (raw: Attendee[], date: DateString | null) =>
+  decryptAttendees(filterByDate(raw, date));

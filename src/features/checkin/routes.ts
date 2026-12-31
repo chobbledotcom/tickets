@@ -46,9 +46,7 @@ import {
   withResolvedEntries,
 } from "#features/tickets/token-utils.ts";
 import { filter, lazyRef, map, requiredMapValue } from "#fp";
-import { getEffectiveDomain } from "#shared/config.ts";
 import { addDays } from "#shared/dates/index.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { todayDateInTz } from "#shared/timezone/index.ts";
 import {
   type Attendee,
@@ -72,12 +70,6 @@ const admitMessage = (admitted: number, total: number): string =>
   admitted === 0
     ? `Already checked in ${ticketsWord(total)}`
     : `Checked in ${ticketsWord(admitted)}`;
-
-/** Decrypt entries' attendees using the current request's private key */
-const decryptEntries = async (entries: TokenEntry[]): Promise<TokenEntry[]> => {
-  const privateKey = await requireRequestPrivateKey();
-  return decryptTokenEntries(entries, privateKey);
-};
 
 const agentRunSheetDates = (): string[] => {
   const today = todayDateInTz(settingsRead.timezone);
@@ -145,7 +137,7 @@ const renderAdminCheckin = async (
     linkAdminPages: boolean;
   },
 ): Promise<Response> => {
-  const decrypted = await decryptEntries(entries);
+  const decrypted = await decryptTokenEntries(entries);
   const shown = page.doorOnly ? doorSafeEntries(decrypted) : decrypted;
   const message = getSearchParam(request, "message");
   return htmlResponse(
@@ -154,7 +146,6 @@ const renderAdminCheckin = async (
       rosterBookings(shown.map((entry) => entry.attendee)),
       checkinPath(tokens),
       message,
-      getEffectiveDomain(),
       settingsRead.phonePrefix,
       page,
     ),

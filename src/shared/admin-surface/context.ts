@@ -13,7 +13,7 @@ import { isBuilderEnabled, isDomainsEnabled } from "#shared/config.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
 import { createScopedValue, type ScopedValue } from "#shared/request/scoped.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
-import type { AdminLevel } from "#types";
+import type { AdminLevel, LabeledLink } from "#types";
 import type { AdminSurfaceContext } from "./definitions.ts";
 import type { AdminDestinationId } from "./ids.ts";
 import { adminDestinationAllowed } from "./index.ts";
@@ -24,12 +24,16 @@ const adminSurfaceScope = createScopedValue<AdminSurfaceContext | null>(
 
 /** Evaluate all feature flags once to build the pure context for schema
  * folds and UI templates. */
-const adminSurfaceFor = (adminLevel: AdminLevel): AdminSurfaceContext => ({
+const adminSurfaceFor = (
+  adminLevel: AdminLevel,
+  settingsNagItems?: readonly LabeledLink[],
+): AdminSurfaceContext => ({
   adminLevel,
   builder: isBuilderEnabled(),
   domains: isDomainsEnabled(),
   enabledFeatures: settingsRead.features,
   mode: siteMode(),
+  ...(settingsNagItems !== undefined ? { settingsNagItems } : {}),
   storage: isStorageEnabled(),
   support: isSupportEnabled(),
 });
@@ -57,11 +61,15 @@ export const currentAdminSurface = (): AdminSurfaceContext => {
 export const ensureAdminSurface = <T>(
   adminLevel: AdminLevel,
   fn: () => T,
+  settingsNagItems?: readonly LabeledLink[],
 ): T => {
   const active = adminSurfaceScope.read();
-  return active !== null && active.adminLevel === adminLevel
+  return active !== null &&
+    active.adminLevel === adminLevel &&
+    (settingsNagItems === undefined ||
+      active.settingsNagItems === settingsNagItems)
     ? fn()
-    : withAdminSurface(adminSurfaceFor(adminLevel), fn);
+    : withAdminSurface(adminSurfaceFor(adminLevel, settingsNagItems), fn);
 };
 
 /** Whether the active admin surface can access `id` with `method`. */

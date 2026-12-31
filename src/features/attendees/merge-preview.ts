@@ -18,7 +18,6 @@ import { pickContactInfo } from "#shared/contact/info.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { Attendee, ContactInfo } from "#types";
 import { conflictBookingEntries } from "./merge-diff-rules.ts";
 import {
@@ -46,8 +45,7 @@ export const mergeSourcePart = (
   projectPart(mergeCustomerPart(token), async (row) => {
     if (!row) return null;
     const { pii_blob, ...customer } = row;
-    const key = await requireRequestPrivateKey();
-    const pii = await decryptPiiBlob(pii_blob, key);
+    const pii = await decryptPiiBlob(pii_blob);
     return { ...customer, ...pii, ticket_token: pii.ticket_token };
   });
 

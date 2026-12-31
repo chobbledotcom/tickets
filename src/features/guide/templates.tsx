@@ -12,7 +12,6 @@ import {
   renderAdminPageSpec,
   resolvePageBody,
 } from "#templates/admin/admin-page-spec.tsx";
-import type { AdminSession } from "#types";
 import { accountsSections } from "./accounts.tsx";
 import {
   type GuideHostConfig,
@@ -56,7 +55,6 @@ type GuideShellProps = {
   heading: string;
   proseExtra?: Child;
   sections: PageBody;
-  session: AdminSession;
   title: string;
 };
 
@@ -65,7 +63,6 @@ const guideShell = ({
   heading,
   proseExtra,
   sections,
-  session,
   title,
 }: GuideShellProps): string =>
   renderAdminPageSpec({
@@ -81,20 +78,15 @@ const guideShell = ({
     bodyClass: "guide",
     contentClassName: "guide-page",
     route,
-    session,
     title,
   });
 
-export const adminGuidePage = (
-  adminSession: AdminSession,
-  hostConfig?: GuideHostConfig,
-): string =>
+export const adminGuidePage = (hostConfig?: GuideHostConfig): string =>
   guideShell({
     heading: t("guide.title"),
     proseExtra: <p class="search-hint">{t("guide.search_hint")}</p>,
     route: "guide",
     sections: () => renderGuideSections(guideSections(hostConfig)),
-    session: adminSession,
     title: t("guide.title"),
   });
 
@@ -105,11 +97,10 @@ export const adminGuidePage = (
  * shows the "Formatting help" hint, this renders just the editor-safe Text
  * Formatting section so that link never dead-ends.
  */
-export const adminFormattingHelpPage = (adminSession: AdminSession): string =>
+export const adminFormattingHelpPage = (): string =>
   guideShell({
     heading: t("guide.sections.text_formatting"),
     route: "formatting",
     sections: renderGuideSections([textFormattingSection]),
-    session: adminSession,
     title: t("guide.sections.text_formatting"),
   });

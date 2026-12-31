@@ -34,7 +34,7 @@ import {
   getListingAggregateFields,
   getModifierAggregateFields,
 } from "#templates/fields/aggregate.ts";
-import type { AdminSession, ListingWithCount, Modifier } from "#types";
+import type { ListingWithCount, Modifier } from "#types";
 
 /** The record each owner's totals belong to. */
 type AggregateRecords = {
@@ -215,7 +215,6 @@ export const aggregateRecalculatePage =
   (
     record: AggregateRecords[Owner],
     snapshot: AggregateSnapshot<Owner>,
-    session: AdminSession,
     error?: string,
     success?: string,
   ): string => {
@@ -228,7 +227,6 @@ export const aggregateRecalculatePage =
       recalculatedLabel: t("aggregates.recalculate_from_attendees"),
       route: spec.route,
       rows: ownerRows(owner, snapshot),
-      session,
       submitLabel: t("aggregates.recalculate_save"),
       success,
       title: t("aggregates.recalculate_title", { name: spec.name(record) }),

@@ -18,13 +18,13 @@ import {
 } from "#shared/config.ts";
 import { BULK_UNSUBSCRIBE_PLACEHOLDER } from "#shared/email/bulk.ts";
 import { FormParams } from "#shared/forms/data.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 describe("mailto links", () => {
   it("buildMailtoLink addresses a lone recipient directly without BCC", () => {
@@ -147,15 +147,17 @@ describeWithEnv("resolveRecipientEmails", { db: true }, () => {
     });
     await createTestAttendeeDirect(inactive.id, "Carol", "carol@example.com");
     await deactivateTestListing(inactive.id);
-    return { active, inactive, past, pk: await getTestPrivateKey() };
+    return { active, inactive, past };
   };
 
   it("all-attendees audience returns every de-duplicated address without pinning decrypt cache", async () => {
-    const { pk } = await setup();
+    await setup();
     const before =
       getAllCacheStats().find((stat) => stat.name === "decrypt")?.entries ?? 0;
     expect(
-      await resolveRecipientEmails({ audience: "all", kind: "audience" }, pk),
+      await withTestSession(() =>
+        resolveRecipientEmails({ audience: "all", kind: "audience" }),
+      ),
     ).toEqual([
       "alice@example.com",
       "bob@example.com",
@@ -168,42 +170,41 @@ describeWithEnv("resolveRecipientEmails", { db: true }, () => {
   });
 
   it("normalises stored addresses before it returns recipients", async () => {
-    const { active, pk } = await setup();
+    const { active } = await setup();
     await createTestAttendeeDirect(active.id, "Duplicate", " Bob@Example.com ");
     await createTestAttendeeDirect(active.id, "Blank", "   ");
 
     expect(
-      await resolveRecipientEmails(
-        { kind: "listing", listingId: active.id },
-        pk,
+      await withTestSession(() =>
+        resolveRecipientEmails({ kind: "listing", listingId: active.id }),
       ),
     ).toEqual(["alice@example.com", "bob@example.com"]);
   });
 
   it("active audience excludes deactivated listings", async () => {
-    const { pk } = await setup();
+    await setup();
     expect(
-      await resolveRecipientEmails(
-        { audience: "active", kind: "audience" },
-        pk,
+      await withTestSession(() =>
+        resolveRecipientEmails({ audience: "active", kind: "audience" }),
       ),
     ).toEqual(["alice@example.com", "bob@example.com", "dave@example.com"]);
   });
 
   it("upcoming audience excludes past and inactive listings", async () => {
-    const { pk } = await setup();
+    await setup();
     expect(
-      await resolveRecipientEmails(
-        { audience: "upcoming", kind: "audience" },
-        pk,
+      await withTestSession(() =>
+        resolveRecipientEmails({ audience: "upcoming", kind: "audience" }),
       ),
     ).toEqual(["alice@example.com", "bob@example.com"]);
   });
 
   it("listing target returns only that listing's attendees", async () => {
-    const { past, pk } = await setup();
+    const { past } = await setup();
     expect(
-      await resolveRecipientEmails({ kind: "listing", listingId: past.id }, pk),
+      await withTestSession(() =>
+        resolveRecipientEmails({ kind: "listing", listingId: past.id }),
+      ),
     ).toEqual(["alice@example.com", "dave@example.com"]);
   });
 
@@ -214,18 +215,17 @@ describeWithEnv("resolveRecipientEmails", { db: true }, () => {
       "Eve",
       "eve@example.com",
     );
-    const pk = await getTestPrivateKey();
     expect(
-      await resolveRecipientEmails({ kind: "attendee", token }, pk),
+      await withTestSession(() =>
+        resolveRecipientEmails({ kind: "attendee", token }),
+      ),
     ).toEqual(["eve@example.com"]);
   });
 
   it("unknown attendee token resolves to no recipients", async () => {
-    const pk = await getTestPrivateKey();
     expect(
-      await resolveRecipientEmails(
-        { kind: "attendee", token: "does-not-exist" },
-        pk,
+      await withTestSession(() =>
+        resolveRecipientEmails({ kind: "attendee", token: "does-not-exist" }),
       ),
     ).toEqual([]);
   });

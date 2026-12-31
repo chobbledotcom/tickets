@@ -28,7 +28,6 @@ import {
   PageRegions,
 } from "#templates/components/page-structure.tsx";
 import { TabStrip } from "#templates/components/tab-strip.tsx";
-import type { AdminSession } from "#types";
 
 /** One row of a read-only summary table. `href` renders the value as a link
  * (`external` adds target=_blank). Without `href`, plain content renders.
@@ -163,7 +162,6 @@ export interface EntityPageView {
   /** The route that the nav marks for the page. */
   route: AdminDestinationId;
   sections: LoadedSection[];
-  session: AdminSession;
   tabs: TabLink[];
   title: string;
   /** Optional controls flanking the `<h1>` as sibling links, one navigation
@@ -208,7 +206,6 @@ export const entityPageView = (view: EntityPageView): string => {
     contentClassName: "entity-page",
     guide: view.guide,
     route: view.route,
-    session: view.session,
     title: view.title,
   });
 };

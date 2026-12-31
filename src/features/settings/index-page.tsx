@@ -5,7 +5,7 @@ import {
 } from "#shared/admin/pages.ts";
 import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { LinkItems } from "#templates/components/tab-strip.tsx";
-import type { AdminSession, LabeledLink, Theme } from "#types";
+import type { LabeledLink, Theme } from "#types";
 import { SettingsPageIntro, settingsPage } from "./page-shell.tsx";
 
 const SettingsIndexBody = ({
@@ -37,11 +37,8 @@ const SettingsIndexBody = ({
 );
 
 /** The Settings landing page: links with concise summaries, plus footer tools. */
-export const adminSettingsIndexPage = (
-  session: AdminSession,
-  theme: Theme,
-): string =>
-  settingsPage(t("settings.title"), "settings")(session, theme)(() => {
+export const adminSettingsIndexPage = (theme: Theme): string =>
+  settingsPage(t("settings.title"), "settings")(theme)(() => {
     const { entries, footer } = visibleSettingsIndex(currentAdminSurface(), t);
     return <SettingsIndexBody entries={entries} footer={footer} />;
   });

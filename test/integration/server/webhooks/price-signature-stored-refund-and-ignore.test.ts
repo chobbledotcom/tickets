@@ -20,13 +20,13 @@ import {
   webhookRequest,
 } from "#test/integration/webhook-price-signature/helpers.ts";
 import { assertJson } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { singleItem, webhookMeta } from "#test-utils/factories.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { stubRetrieveCheckoutSession } from "#test-utils/webhooks/stripe.ts";
 
@@ -76,9 +76,8 @@ describeWithEnv(
       expect(legs.some((leg) => leg.kind === "sale")).toBe(false);
 
       // The system note names the reason (PII-free) and links to the ledger.
-      const notes = await getNotesFor(
-        attendeeNotes(attendee!.id),
-        await getTestPrivateKey(),
+      const notes = await withTestSession(() =>
+        getNotesFor(attendeeNotes(attendee!.id)),
       );
       expect(notes).toHaveLength(1);
       assertStringIncludes(notes[0]!.note, "price changed");

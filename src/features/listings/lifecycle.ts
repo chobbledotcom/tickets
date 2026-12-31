@@ -31,7 +31,7 @@ import {
 import { listingRecord } from "#shared/records/listings.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import type { AdminSession, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 import {
   adminDeactivateListingPage,
   adminListingDeletePage,
@@ -43,11 +43,7 @@ const listingToggleRoutes = (opts: {
   active: boolean;
   action: string;
   guardPart?: (id: number) => PagePart<string | null>;
-  renderPage: (
-    listing: ListingWithCount,
-    session: AdminSession,
-    error?: string,
-  ) => string;
+  renderPage: (listing: ListingWithCount, error?: string) => string;
 }) => {
   const { guardPart } = opts;
   const handlers = createConfirmedHandlers<ListingWithCount>({
@@ -82,7 +78,7 @@ const listingToggleRoutes = (opts: {
         : undefined;
     },
     path: `/admin/listing/:id/${opts.action}`,
-    render: opts.renderPage,
+    render: (row, _session, error) => opts.renderPage(row, error),
     successMessage: `Listing ${opts.action}d`,
     successRedirect: (_, id) => `/admin/listing/${id}`,
   });

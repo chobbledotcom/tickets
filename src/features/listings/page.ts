@@ -21,7 +21,6 @@ import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
 import type { AuthSession } from "#features/auth/index.ts";
 import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
   CONTENT_ADMIN_LEVELS,
@@ -117,12 +116,10 @@ const actionsTab: TabDef<LoadedListing> = {
   slug: "actions",
   visibleWhen: (session) => isContentRole(session.adminLevel),
   ...panelPart<LoadedListing, boolean>(
-    async (id) => {
-      const canEmail = currentSurfaceAllows("emails");
-      if (!canEmail) return knownPart(false);
-      const pk = await requireRequestPrivateKey();
-      return listingRecipientEmailPart(id, pk);
-    },
+    (id) =>
+      currentSurfaceAllows("emails")
+        ? listingRecipientEmailPart(id)
+        : knownPart(false),
     (hasEmailableAttendees, entity, ctx) => [
       actionSection(LISTING_ACTIONS, "entity.tab.actions", {
         ctx,

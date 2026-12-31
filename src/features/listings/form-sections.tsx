@@ -4,6 +4,7 @@ import { ListingGroupSelect } from "#features/groups/select.tsx";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
@@ -14,7 +15,7 @@ import {
   FormSections,
   StackDetails,
 } from "#templates/components/aggregate-sections.tsx";
-import type { AdminSession, Category, Group, ListingWithCount } from "#types";
+import type { Category, Group, ListingWithCount } from "#types";
 import { ListingCategorySelect } from "./category-select.tsx";
 import {
   getListingEditForm,
@@ -251,7 +252,6 @@ type ListingFormPageProps = Omit<
 /** The form state for one listing template. A form without a named template
  *  uses the Custom vocabulary. */
 export const listingFormState = (
-  session: AdminSession,
   groups: Group[],
   selectedGroupIds: number[],
   template: { id: string } | null,
@@ -266,7 +266,7 @@ export const listingFormState = (
   const isTemplated = template !== null;
   const defaults = settingsRead.listingDefaults;
   const view = {
-    ...listingFormView(session.adminLevel, template?.id),
+    ...listingFormView(currentAdminSurface().adminLevel, template?.id),
     ...(fields.nameAutofocus ? { nameAutofocus: true } : {}),
   };
   const showUseDefaults = showUseDefaultsToggle(view.closed, defaults);

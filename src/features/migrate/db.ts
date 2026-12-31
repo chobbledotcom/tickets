@@ -125,9 +125,8 @@ const tagFor = (
 const rebuiltReferenceStorage = async (
   row: LegacyPaymentReferenceRow,
   providers: StatedPaymentProviders,
-  privateKey: CryptoKey,
 ): Promise<{ payment: PaymentReference; stored: StoredPaymentReference }> => {
-  const payment = await loadRowPaymentReference(row, privateKey);
+  const payment = await loadRowPaymentReference(row);
   return {
     payment,
     stored: await storePaymentReference(tagFor(row, payment, providers)),
@@ -141,7 +140,6 @@ const rebuiltReferenceStorage = async (
  * subrequest allowance. */
 const attendeePiiPaymentIds = (
   rows: readonly LegacyPaymentReferenceRow[],
-  privateKey: CryptoKey,
 ): Promise<ReadonlyMap<number, string>> =>
   loadByUniqueIds(
     rows.map((row) => row.attendee_id),
@@ -158,7 +156,7 @@ const attendeePiiPaymentIds = (
               row.piiBlob === ""
                 ? ""
                 : (
-                    await decryptPiiBlob(row.piiBlob, privateKey, {
+                    await decryptPiiBlob(row.piiBlob, {
                       paidListing: true,
                     })
                   ).payment_id,
@@ -172,11 +170,11 @@ const attendeePiiPaymentIds = (
 /** The rows the next run rewrites, read for the owner to state a
  * provider against. The page is the one the run takes, so a provider is never
  * chosen for a row the run will not touch. */
-export const legacyPaymentReferencePagePart = (privateKey: CryptoKey) =>
+export const legacyPaymentReferencePagePart = () =>
   projectPart(primaryPageRows(LEGACY_PAGE_STATEMENT), (rows) =>
     Promise.all(
       rows.map(async (row) => {
-        const payment = await loadRowPaymentReference(row, privateKey);
+        const payment = await loadRowPaymentReference(row);
         return {
           alreadyTagged: payment.kind === "tagged",
           paymentSessionId: row.payment_session_id,
@@ -187,10 +185,9 @@ export const legacyPaymentReferencePagePart = (privateKey: CryptoKey) =>
     ),
   );
 
-export const legacyPaymentReferencePage = (
-  privateKey: CryptoKey,
-): Promise<LegacyPaymentReferencePreview[]> =>
-  readPart(legacyPaymentReferencePagePart(privateKey));
+export const legacyPaymentReferencePage = (): Promise<
+  LegacyPaymentReferencePreview[]
+> => readPart(legacyPaymentReferencePagePart());
 
 /** Give one row the modern reference write: the encrypted tag beside its
  * index. The guard prevents a replayed or concurrent rebuild from overwriting
@@ -251,17 +248,12 @@ const unqualifiedAttendeesCountPart = (attendeeIds: readonly number[]) =>
  * provider fails the run loudly and leaves every row unchanged. */
 export const rebuildLegacyPaymentReferences = async (
   providers: StatedPaymentProviders,
-  privateKey: CryptoKey,
 ): Promise<RebuiltLegacyReferences> => {
   const rows = await loadLegacyPaymentReferencePage();
-  const piiPaymentIds = await attendeePiiPaymentIds(rows, privateKey);
+  const piiPaymentIds = await attendeePiiPaymentIds(rows);
   const prepared = await mapSequential(
     async (row: LegacyPaymentReferenceRow) => {
-      const { payment, stored } = await rebuiltReferenceStorage(
-        row,
-        providers,
-        privateKey,
-      );
+      const { payment, stored } = await rebuiltReferenceStorage(row, providers);
       const piiPaymentId = requiredMapValue(piiPaymentIds, row.attendee_id);
       return {
         provenanceWrite:

@@ -6,7 +6,6 @@ import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { requireAttendee } from "#test-utils/db-helpers/attendee-creation.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -14,6 +13,7 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("db > attendees > create result", { db: true }, () => {
   it("returns and stores every default attendee value", async () => {
@@ -63,7 +63,7 @@ describeWithEnv("db > attendees > create result", { db: true }, () => {
       ),
     ).toEqual({ public_booking_count: 1 });
     expect(
-      await getAttendeeOrNull(attendee.id, await getTestPrivateKey()),
+      await withTestSession(() => getAttendeeOrNull(attendee.id)),
     ).toMatchObject({ payment_id: "", price_paid: "0" });
   });
 

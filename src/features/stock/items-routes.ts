@@ -254,12 +254,9 @@ const stockItemListContent = async (
   };
 };
 
-const renderStockItemsList = async (
-  request: Request,
-  session: Parameters<typeof stockItemListPage>[2],
-) => {
+const renderStockItemsList = async (request: Request) => {
   const { rows, status, view } = await stockItemListContent(request);
-  return htmlResponse(stockItemListPage(rows, view, session), status);
+  return htmlResponse(stockItemListPage(rows, view), status);
 };
 
 const pages = recordPages(stockItemRecord, {
@@ -304,9 +301,7 @@ const stockItemRoutes = defineAdminRoutes({
     stockItemListingDetach: { post: itemListingForms.detach },
     stockItems: {
       get: ({ responsePage }) =>
-        responsePage((session, request) =>
-          renderStockItemsList(request, session),
-        ),
+        responsePage((_session, request) => renderStockItemsList(request)),
     },
   }),
 });

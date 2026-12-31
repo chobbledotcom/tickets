@@ -16,7 +16,6 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { hasSelectedOption } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -26,7 +25,11 @@ import {
 import { listingWithAttendee } from "#test-utils/db-helpers/listing-attendee.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale, postWriteoffAdjustment } from "#test-utils/ledger.ts";
-import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import {
+  adminFormPost,
+  adminGet,
+  withTestSession,
+} from "#test-utils/session.ts";
 
 describeWithEnv(
   "server (unified attendee form) — status, balance & tabs",
@@ -265,9 +268,8 @@ describeWithEnv(
           ]),
         });
         expect(response.status).toBe(302);
-        const record = await getContactRecord(
-          await hashEmail("newbuyer@example.com"),
-          await getTestPrivateKey(),
+        const record = await withTestSession(async () =>
+          getContactRecord(await hashEmail("newbuyer@example.com")),
         );
         // Counted as an admin booking, never an online one.
         expect(record.adminBookingCount).toBe(1);
@@ -279,7 +281,6 @@ describeWithEnv(
           maxAttendees: 100,
           maxQuantity: 5,
         });
-        const pk = await getTestPrivateKey();
         const hash = await hashEmail("repeat@example.com");
         // The contact already carries an operator note from a prior interaction.
         await saveContactRecord(hash, seededRecord("Existing VIP note"));
@@ -293,7 +294,7 @@ describeWithEnv(
         });
         expect(response.status).toBe(302);
 
-        const record = await getContactRecord(hash, pk);
+        const record = await withTestSession(() => getContactRecord(hash));
         // The blank form does NOT clobber the stored note (the old create bug)...
         expect(record.adminNotes).toBe("Existing VIP note");
         // ...while the booking is still counted.
@@ -307,7 +308,6 @@ describeWithEnv(
           "alice@example.com",
           { maxQuantity: 5 },
         );
-        const pk = await getTestPrivateKey();
         const aliceHash = await hashEmail("alice@example.com");
         const bobHash = await hashEmail("bob@example.com");
         // Alice's contact carries a private note; the attendee starts as Alice.
@@ -325,11 +325,13 @@ describeWithEnv(
         expect(response.status).toBe(302);
 
         // Bob's contact must NOT inherit Alice's note (the old leak bug)...
-        expect((await getContactRecord(bobHash, pk)).adminNotes).toBe("");
+        expect(
+          (await withTestSession(() => getContactRecord(bobHash))).adminNotes,
+        ).toBe("");
         // ...and Alice's own note is left intact.
-        expect((await getContactRecord(aliceHash, pk)).adminNotes).toBe(
-          "Alice private note",
-        );
+        expect(
+          (await withTestSession(() => getContactRecord(aliceHash))).adminNotes,
+        ).toBe("Alice private note");
       });
     });
 

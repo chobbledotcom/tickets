@@ -45,7 +45,6 @@ import {
 } from "#templates/components/translated-table-column.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
-import type { AdminSession } from "#types";
 import { StockItemKitPanel } from "./accessories.tsx";
 import { StockFilterBar, type StockFilterBarView } from "./filter-bar.tsx";
 import { StockHoldsPanel } from "./holds.tsx";
@@ -322,7 +321,6 @@ export const StockItemOverviewPanel = (
 export const stockItemListPage = (
   rows: StockItemListRow[],
   view: StockItemListView,
-  session: AdminSession,
 ): string => {
   const words = stockListWords(view.bar, rows.length > 0);
   return renderAdminPageSpec({
@@ -349,7 +347,6 @@ export const stockItemListPage = (
       items: rows,
     },
     route: stockItemRecord.list,
-    session,
     title: t(`terms.${catalogStemOf(stockItemRecord)}`),
   });
 };

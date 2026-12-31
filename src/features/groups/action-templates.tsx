@@ -34,15 +34,14 @@ import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { AdminSession, Group, ListingWithCount } from "#types";
+import type { Group, ListingWithCount } from "#types";
 import { getDuplicateGroupForm } from "./form-fields.ts";
 
-/** A group action page: rendered from the group, its listings, the signed-in
- * admin, and an optional error from a failed submit. */
+/** A group action page: rendered from the group, its listings, and an
+ * optional error from a failed submit. */
 type GroupActionPage = (
   group: Group,
   listings: ListingWithCount[],
-  session: AdminSession,
   error?: string,
 ) => string;
 
@@ -126,7 +125,6 @@ const duplicatePreviewTable = defineTable(previewColumns);
 export const adminDuplicateGroupPage: GroupActionPage = (
   group,
   listings,
-  session,
   error,
 ) => {
   const tz = settingsRead.timezone;
@@ -208,7 +206,6 @@ export const adminDuplicateGroupPage: GroupActionPage = (
     ),
     flash: { error },
     route: "groups",
-    session,
     title: t("group_actions.title_duplicate", { name: group.name }),
   });
 };
@@ -227,11 +224,10 @@ type GroupActionConfirmConfig = {
 };
 
 // Calls ConfirmPage directly: the page is built from a group AND its listings,
-// not the single (entity, session, error?) shape entityDeletePage builds.
+// not the single (entity, error?) shape entityDeletePage builds.
 const groupConfirmPage = (
   group: Group,
   listings: ListingWithCount[],
-  session: AdminSession,
   error: string | undefined,
   config: GroupActionConfirmConfig,
 ): string => {
@@ -245,7 +241,6 @@ const groupConfirmPage = (
     label: t("group_actions.confirm_form_label"),
     name: group.name,
     route: config.route,
-    session,
     title: t(config.titleKey, { name: group.name }),
   });
 };
@@ -264,7 +259,7 @@ type ActivateConfig = Omit<
 
 const activateConfirmPage =
   (getConfig: () => ActivateConfig): GroupActionPage =>
-  (group, listings, session, error) => {
+  (group, listings, error) => {
     const {
       impactKey,
       impactLead,
@@ -273,7 +268,7 @@ const activateConfirmPage =
       confirmPromptKey,
       ...confirmConfig
     } = getConfig();
-    return groupConfirmPage(group, listings, session, error, {
+    return groupConfirmPage(group, listings, error, {
       ...confirmConfig,
       action: adminPath(confirmConfig.route, { id: group.id }),
       children: (count, g) => (

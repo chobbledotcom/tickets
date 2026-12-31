@@ -19,7 +19,7 @@ const handleAdminSessionsGet: TypedRouteHandler<"GET /admin/sessions"> =
   authPageAt("/admin/sessions")(async (session) => {
     const sessions = await getAllSessions();
     const tokenHash = await hashSessionToken(session.token);
-    return adminSessionsPage(sessions, tokenHash, session);
+    return adminSessionsPage(sessions, tokenHash);
   });
 
 /**

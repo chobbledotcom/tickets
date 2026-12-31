@@ -10,6 +10,7 @@ import { listingFormView } from "#features/listings/fields.ts";
 import { createListingFromForm } from "#features/listings/form.ts";
 import { ensureMessageGroups } from "#i18n";
 import type { CreateListingBody } from "#shared/records/listing-body.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   type TestFormValues,
@@ -70,7 +71,7 @@ describeWithEnv("listing whole-number parity", { db: true }, () => {
       expect(formResult.ok).toBe(false);
       if (!formResult.ok) expect(formResult.error).toBe(formError);
 
-      const apiResult = await bodyToCreateInput(apiBody);
+      const apiResult = await withOwnerRole(() => bodyToCreateInput(apiBody));
       expect(apiResult.ok).toBe(false);
       if (!apiResult.ok) expect(apiResult.error).toBe(apiError);
     }

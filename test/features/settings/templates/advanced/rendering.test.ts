@@ -4,6 +4,7 @@ import type { AdvancedSettingsPageState } from "#features/settings/advanced-stat
 import { adminSettingsPage } from "#features/settings/pages.tsx";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { defaultSettingsState } from "#test/features/settings/templates/state.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { advancedDefaultState } from "./state.ts";
@@ -15,10 +16,12 @@ describe("admin settings page rendering contracts", () => {
   });
 
   const render = (updates: Partial<AdvancedSettingsPageState> = {}): string =>
-    adminSettingsPage({ adminLevel: "owner" }, "advanced", {
-      advanced: { ...advancedDefaultState, ...updates },
-      settings: defaultSettingsState(),
-    });
+    withOwnerRole(() =>
+      adminSettingsPage("advanced", {
+        advanced: { ...advancedDefaultState, ...updates },
+        settings: defaultSettingsState(),
+      }),
+    );
 
   it("marks the settings and advanced routes as active", () => {
     expectIncludesAll(render(), [

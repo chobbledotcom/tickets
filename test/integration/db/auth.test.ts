@@ -3,7 +3,11 @@ import { describe, it } from "@std/testing/bdd";
 import { decryptWithKey } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { importPrivateKey } from "#crypto/hybrid.ts";
-import { deriveKEKFromPassword, unwrapKey } from "#crypto/keys.ts";
+import {
+  deriveKEKFromPassword,
+  unwrapKey,
+  wrapKeyWithToken,
+} from "#crypto/keys.ts";
 import type { KeyEncrypted, PasswordHash } from "#crypto/sealed.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { getDb } from "#db/client.ts";
@@ -15,6 +19,7 @@ import { sql } from "#db/sql.ts";
 import { getUserByUsername, verifyUserPassword } from "#db/users.ts";
 import { insertInto } from "#db/write.ts";
 import { MAX_LOGIN_ATTEMPTS } from "#shared/limits.ts";
+import { setCachedSession } from "#shared/session/context.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import {
@@ -31,6 +36,7 @@ import {
   TEST_ADMIN_USERNAME,
 } from "#test-utils/internal.ts";
 import { createLiveSessions } from "#test-utils/live-sessions.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 import type { User } from "#types";
 
 describeWithEnv("db > auth", { db: true }, () => {
@@ -160,7 +166,7 @@ describeWithEnv("db > auth", { db: true }, () => {
         wrappedPrivateKey as KeyEncrypted,
         dataKey,
       );
-      const privateKey = await importPrivateKey(privateKeyJwk);
+      await importPrivateKey(privateKeyJwk);
 
       // The attendee booked BEFORE the change and the one booked AFTER it both
       // decrypt under the re-wrapped key.
@@ -178,10 +184,15 @@ describeWithEnv("db > auth", { db: true }, () => {
           paymentId: "pi_after_change",
         },
       ]) {
-        const decrypted = await getAttendeeOrNull(
-          expected.attendee.id,
-          privateKey,
-        );
+        const decrypted = await withRequestContext(async () => {
+          setCachedSession({
+            adminLevel: "owner",
+            token: "rewrap-check",
+            userId: 1,
+            wrappedDataKey: await wrapKeyWithToken(dataKey, "rewrap-check"),
+          });
+          return getAttendeeOrNull(expected.attendee.id);
+        });
         expect(decrypted).not.toBeNull();
         expect(decrypted?.name).toBe(expected.name);
         expect(decrypted?.email).toBe(expected.email);

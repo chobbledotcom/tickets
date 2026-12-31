@@ -45,7 +45,7 @@ import {
 } from "#templates/components/item-link-checkboxes.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { AdminSession, Image } from "#types";
+import type { Image } from "#types";
 import { imageRecord } from "./record.ts";
 
 export type ItemImagePanelProps = {
@@ -183,13 +183,12 @@ export const getImagePages = (): Pick<AdminResourcePages<Image>, "listPage"> =>
     },
   });
 
-export const adminImageNewPage = (session: AdminSession): string =>
+export const adminImageNewPage = (): string =>
   renderAdminPageSpec({
     body: isStorageEnabled()
       ? imageUploadForm("/admin/images", "save", t("images.new.submit"))
       : storageDisabledNotice(),
     route: "images",
-    session,
     title: t("images.new.heading"),
   });
 
@@ -246,20 +245,10 @@ export const imageEditBody = ({
   </>
 );
 
-/** What the full edit page shows: the form body, the viewer, and any message
- *  from a rejected save. */
-export type ImageEditPageProps = ImageEditContent & {
-  session: AdminSession;
-};
-
-export const adminImageEditPage = ({
-  session,
-  ...content
-}: ImageEditPageProps): string =>
+export const adminImageEditPage = (content: ImageEditContent): string =>
   renderAdminPageSpec({
     body: imageEditBody(content),
     route: "images",
-    session,
     title: t("images.edit.heading", { name: content.image.name }),
   });
 

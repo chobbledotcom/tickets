@@ -53,7 +53,6 @@ import type { ParamsRoute } from "#shared/response/steps.ts";
 import type { TextChildMutations } from "#shared/rest/crud-api-types.ts";
 import type { LoadAfterWriteCommand } from "#shared/rest/record-contract.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
-import type { AdminSession } from "#types";
 
 /** Any child row with an id and editable text. */
 type TextChildRow = IdRow & { text: string };
@@ -185,15 +184,8 @@ export const orderedTextChildRoutes = <
   parent: { readonly loadAfterWrite: LoadAfterWriteCommand<Parent> };
   refuseAdd?: (parent: ParentFacts) => string | null;
   loadForAdd: (id: number) => Promise<ParentFacts | null>;
-  renderDelete: (
-    context: { parent: Parent; row: Child },
-    session: AdminSession,
-  ) => string;
-  renderEdit: (
-    parent: Parent,
-    child: Child,
-    session: AdminSession,
-  ) => string | Promise<string>;
+  renderDelete: (context: { parent: Parent; row: Child }) => string;
+  renderEdit: (parent: Parent, child: Child) => string | Promise<string>;
   writes: Pick<
     OrderedTextChildWrites<ParentFacts, Child>,
     "add" | "remove" | "rename"
@@ -257,13 +249,13 @@ export const orderedTextChildRoutes = <
   });
 
   const handleDeleteGet = entity(pageGuardAt(deletePattern))(
-    ({ child, parent }, session) =>
-      htmlResponse(config.renderDelete({ parent, row: child }, session)),
+    ({ child, parent }) =>
+      htmlResponse(config.renderDelete({ parent, row: child })),
   );
 
   const handleEditGet = entity(pageGuardAt(editPattern))(
-    async ({ child, parent }, session) =>
-      htmlResponse(await config.renderEdit(parent, child, session)),
+    async ({ child, parent }) =>
+      htmlResponse(await config.renderEdit(parent, child)),
   );
 
   const handleDeletePost = createVerifiedFormRoute<Params, Context>({

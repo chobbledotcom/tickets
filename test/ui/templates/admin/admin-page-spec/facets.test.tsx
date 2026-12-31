@@ -8,29 +8,33 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
+import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
 import {
   type AdminPageListPart,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
-import type { AdminSession } from "#types";
+import type { AdminLevel } from "#types";
 
 const BODY = <p>Opener body</p>;
+
+const renderOwnerSpec = <TItem = unknown, TContext = undefined>(
+  spec: Parameters<typeof renderAdminPageSpec<TItem, TContext>>[0],
+): string => withOwnerRole(() => renderAdminPageSpec(spec));
 
 describe("the spec's flash bag", () => {
   beforeAll(setupAdminPageTest);
 
   it("shows the error it was given", () => {
-    const html = renderAdminPageSpec({
+    const html = renderOwnerSpec({
       body: BODY,
       flash: { error: "Name is taken" },
       route: "settings",
-      session: OWNER_SESSION,
       title: "Holiday",
     });
 
@@ -38,17 +42,15 @@ describe("the spec's flash bag", () => {
   });
 
   it("shows the success notice only when there is one", () => {
-    const withNotice = renderAdminPageSpec({
+    const withNotice = renderOwnerSpec({
       body: BODY,
       flash: { success: "Holiday saved" },
       route: "settings",
-      session: OWNER_SESSION,
       title: "Holidays",
     });
-    const without = renderAdminPageSpec({
+    const without = renderOwnerSpec({
       body: BODY,
       route: "settings",
-      session: OWNER_SESSION,
       title: "Holidays",
     });
 
@@ -58,11 +60,10 @@ describe("the spec's flash bag", () => {
 
   it("shows either notice, or neither", () => {
     const spec = (flash: { error?: string; success?: string }): string =>
-      renderAdminPageSpec({
+      renderOwnerSpec({
         body: BODY,
         flash,
         route: "settings",
-        session: OWNER_SESSION,
         title: "Update",
       });
 
@@ -76,10 +77,9 @@ describe("the spec's shell", () => {
   beforeAll(setupAdminPageTest);
 
   it("lights the nav link it names and places the body inside", () => {
-    const html = renderAdminPageSpec({
+    const html = renderOwnerSpec({
       body: BODY,
       route: "users",
-      session: OWNER_SESSION,
       title: "Holidays",
     });
 
@@ -90,11 +90,10 @@ describe("the spec's shell", () => {
   });
 
   it("renders the action row it is handed", () => {
-    const html = renderAdminPageSpec({
+    const html = renderOwnerSpec({
       actions: <a href="/admin/holidays/new">Add</a>,
       body: BODY,
       route: "settings",
-      session: OWNER_SESSION,
       title: "Holidays",
     });
 
@@ -105,10 +104,9 @@ describe("the spec's shell", () => {
   });
 
   it("previews the theme it is given", () => {
-    const html = renderAdminPageSpec({
+    const html = renderOwnerSpec({
       body: BODY,
       route: "settings",
-      session: OWNER_SESSION,
       theme: "dark",
       title: "Advanced",
     });
@@ -117,12 +115,11 @@ describe("the spec's shell", () => {
   });
 
   it("forwards custom shell and body classes", () => {
-    const html = renderAdminPageSpec({
+    const html = renderOwnerSpec({
       body: BODY,
       bodyClass: "custom-body",
       contentClassName: "custom-shell",
       route: "settings",
-      session: OWNER_SESSION,
       title: "Advanced",
     });
 
@@ -142,14 +139,13 @@ describe("the spec's form facet", () => {
     info?: string;
     success?: string;
   }): string =>
-    renderAdminPageSpec({
+    renderOwnerSpec({
       form: {
         action: "/admin/recalculate",
         fields: BODY,
         ...(flash !== undefined ? { flash } : {}),
       },
       route: "settings",
-      session: OWNER_SESSION,
       title: "Recalculate",
     });
 
@@ -205,7 +201,7 @@ describe("the spec's list facet", () => {
     items: string[],
     reorder?: AdminPageListPart<string>["reorder"],
   ): string =>
-    renderAdminPageSpec({
+    renderOwnerSpec({
       guide: "packages",
       list: {
         columns: [{ cell: (name) => <p>{name}</p>, header: () => "Name" }],
@@ -215,7 +211,6 @@ describe("the spec's list facet", () => {
         ...(reorder !== undefined ? { reorder } : {}),
       },
       route: "groups",
-      session: OWNER_SESSION,
       title: "Groups",
     });
 
@@ -282,20 +277,21 @@ describe("the spec's list facet", () => {
 describe("the spec's guide link", () => {
   beforeAll(setupAdminPageTest);
 
-  const guidePage = (session: AdminSession, staff?: boolean): string =>
-    renderAdminPageSpec({
-      body: BODY,
-      guide: "data-privacy",
-      route: "calendar",
-      session,
-      title: "Calendar",
-      ...(staff === true ? { staff: {} } : {}),
-    });
+  const guidePage = (adminLevel: AdminLevel, staff?: boolean): string =>
+    ensureAdminSurface(adminLevel, () =>
+      renderAdminPageSpec({
+        body: BODY,
+        guide: "data-privacy",
+        route: "calendar",
+        title: "Calendar",
+        ...(staff === true ? { staff: {} } : {}),
+      }),
+    );
 
   const FOOTER = `<p class="guide-footer"><a class="guide-link" href="/admin/guide#data-privacy">`;
 
   it("links the section under the body, labelled with the section heading", () => {
-    const html = guidePage(OWNER_SESSION);
+    const html = guidePage("owner");
     const label = t("guide.footer_link", {
       section: t("guide.sections.data_and_privacy"),
     });
@@ -308,30 +304,29 @@ describe("the spec's guide link", () => {
   });
 
   it("shows the link to every role the guide route lets in", () => {
-    assertStringIncludes(guidePage({ adminLevel: "manager" }), FOOTER);
+    assertStringIncludes(guidePage("manager"), FOOTER);
   });
 
   it("hides the link from a role that the guide route refuses", () => {
-    const html = guidePage({ adminLevel: "editor" });
+    const html = guidePage("editor");
 
     assertStringIncludes(html, "<p>Opener body</p>");
     assert(!html.includes("guide-footer"));
   });
 
   it("puts the link under the body of a staff page too", () => {
-    const html = guidePage(OWNER_SESSION, true);
+    const html = guidePage("owner", true);
 
     expect(html.indexOf("<p>Opener body</p>")).toBeLessThan(
       html.indexOf(FOOTER),
     );
-    assert(!guidePage({ adminLevel: "agent" }, true).includes("guide-footer"));
+    assert(!guidePage("agent", true).includes("guide-footer"));
   });
 
   it("renders no link when the page names no section", () => {
-    const html = renderAdminPageSpec({
+    const html = renderOwnerSpec({
       body: BODY,
       route: "calendar",
-      session: OWNER_SESSION,
       title: "Calendar",
     });
 
@@ -345,21 +340,22 @@ describe("pages built on the spec", () => {
   /** The data-bound shape: the page binds its body to the loaded data and
    *  carries the notices its route passes back (backup, builder, update). */
   const dataPage = (
-    session: AdminSession,
+    adminLevel: AdminLevel,
     rows: string[],
     error?: string,
     success?: string,
   ): string =>
-    renderAdminPageSpec({
-      body: <p>{rows.join(", ")}</p>,
-      flash: { error, success },
-      route: "backup",
-      session,
-      title: t("backup.page_title"),
-    });
+    ensureAdminSurface(adminLevel, () =>
+      renderAdminPageSpec({
+        body: <p>{rows.join(", ")}</p>,
+        flash: { error, success },
+        route: "backup",
+        title: t("backup.page_title"),
+      }),
+    );
 
   it("titles itself from the message catalog and renders its data", () => {
-    const html = dataPage(OWNER_SESSION, ["first", "second"]);
+    const html = dataPage("owner", ["first", "second"]);
 
     expectIncludesAll(html, [
       `<title>${t("backup.page_title")}</title>`,
@@ -370,9 +366,9 @@ describe("pages built on the spec", () => {
   });
 
   it("carries the notices its route passes back", () => {
-    assertStringIncludes(dataPage(OWNER_SESSION, [], "It broke"), "It broke");
+    assertStringIncludes(dataPage("owner", [], "It broke"), "It broke");
     assertStringIncludes(
-      dataPage(OWNER_SESSION, [], undefined, "It worked"),
+      dataPage("owner", [], undefined, "It worked"),
       "It worked",
     );
   });
@@ -380,28 +376,26 @@ describe("pages built on the spec", () => {
   /** The opts-bag shape: the page takes its notices in one object
    *  (users, site). */
   const optsPage = (
-    session: AdminSession,
+    adminLevel: AdminLevel,
     opts: { error?: string; success?: string },
   ): string =>
-    renderAdminPageSpec({
-      body: BODY,
-      flash: { error: opts.error, success: opts.success },
-      route: "users",
-      session,
-      title: "Users",
-    });
+    ensureAdminSurface(adminLevel, () =>
+      renderAdminPageSpec({
+        body: BODY,
+        flash: { error: opts.error, success: opts.success },
+        route: "users",
+        title: "Users",
+      }),
+    );
 
   it("reads the error and the success out of the bag", () => {
+    assertStringIncludes(optsPage("owner", { error: "It broke" }), "It broke");
     assertStringIncludes(
-      optsPage(OWNER_SESSION, { error: "It broke" }),
-      "It broke",
-    );
-    assertStringIncludes(
-      optsPage(OWNER_SESSION, { success: "It worked" }),
+      optsPage("owner", { success: "It worked" }),
       "It worked",
     );
     assertStringIncludes(
-      optsPage(OWNER_SESSION, {}),
+      optsPage("owner", {}),
       '<a class="active" href="/admin/users">',
     );
   });
@@ -410,23 +404,24 @@ describe("pages built on the spec", () => {
    *  (groups, logistics). */
   const collectionPage = (
     items: string[],
-    session: AdminSession,
+    adminLevel: AdminLevel,
     successMessage?: string,
   ): string =>
-    renderAdminPageSpec({
-      body: (
-        <p>
-          {items.length} for {session.adminLevel}
-        </p>
-      ),
-      flash: { success: successMessage },
-      route: "groups",
-      session,
-      title: t("terms.groups"),
-    });
+    ensureAdminSurface(adminLevel, () =>
+      renderAdminPageSpec({
+        body: (
+          <p>
+            {items.length} for {adminLevel}
+          </p>
+        ),
+        flash: { success: successMessage },
+        route: "groups",
+        title: t("terms.groups"),
+      }),
+    );
 
   it("hands the body both the items and the viewer", () => {
-    const html = collectionPage(["one", "two"], OWNER_SESSION);
+    const html = collectionPage(["one", "two"], "owner");
 
     expectIncludesAll(html, [
       "<p>2 for owner</p>",
@@ -437,7 +432,7 @@ describe("pages built on the spec", () => {
 
   it("shows the notice a write left behind", () => {
     assertStringIncludes(
-      collectionPage([], OWNER_SESSION, "Group deleted"),
+      collectionPage([], "owner", "Group deleted"),
       "Group deleted",
     );
   });
@@ -445,20 +440,21 @@ describe("pages built on the spec", () => {
   /** The single-form shape: the page binds its body to the viewer and its
    *  notices come back from the route (settings, catalog import). */
   const formPage = (
-    session: AdminSession,
+    adminLevel: AdminLevel,
     error?: string,
     success?: string,
   ): string =>
-    renderAdminPageSpec({
-      body: <p>{session.adminLevel}</p>,
-      flash: { error, success },
-      route: "settings",
-      session,
-      title: t("settings.title"),
-    });
+    ensureAdminSurface(adminLevel, () =>
+      renderAdminPageSpec({
+        body: <p>{adminLevel}</p>,
+        flash: { error, success },
+        route: "settings",
+        title: t("settings.title"),
+      }),
+    );
 
   it("hands the body the viewer and titles itself from the catalog", () => {
-    const html = formPage(OWNER_SESSION);
+    const html = formPage("owner");
 
     expectIncludesAll(html, [
       "<p>owner</p>",
@@ -467,9 +463,9 @@ describe("pages built on the spec", () => {
   });
 
   it("shows the notices its route passes back", () => {
-    assertStringIncludes(formPage(OWNER_SESSION, "It broke"), "It broke");
+    assertStringIncludes(formPage("owner", "It broke"), "It broke");
     assertStringIncludes(
-      formPage(OWNER_SESSION, undefined, "It worked"),
+      formPage("owner", undefined, "It worked"),
       "It worked",
     );
   });

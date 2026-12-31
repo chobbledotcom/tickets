@@ -24,11 +24,10 @@ import { holidayDeletePage, holidayPages } from "./templates.tsx";
 const pages = recordPages(holidayRecord, {
   form: getHolidayForm(),
   preprocessForm: (form) => applyDemoOverrides(form, HOLIDAY_DEMO_FIELDS),
-  renderCreateError: async (session, form, error) =>
+  renderCreateError: async (form, error) =>
     htmlResponse(
       holidayPages.listPage(
         await holidayRecord.getAll(),
-        session,
         undefined,
         error,
         form,
@@ -37,7 +36,7 @@ const pages = recordPages(holidayRecord, {
     ),
   renderDelete: holidayDeletePage,
   renderEditError: holidayPage.renderEditError,
-  renderList: (holidays, session) => holidayPages.listPage(holidays, session),
+  renderList: (holidays) => holidayPages.listPage(holidays),
   toInput: formInput(HOLIDAY_FIELDS),
 });
 /* jscpd:ignore-end */

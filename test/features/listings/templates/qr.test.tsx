@@ -6,8 +6,8 @@ import {
   ListingQrPanel,
 } from "#features/listings/qr-templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import type { ListingWithCount } from "#types";
@@ -51,13 +51,14 @@ describe("the listing booking-QR page", () => {
     );
 
   it("hands the QR panel to the admin page under the Home nav", () => {
-    const html = adminListingQrPage({
-      bookableDates: [],
-      canDirectCheckout: false,
-      listing: listing(),
-      session: OWNER_SESSION,
-      values,
-    });
+    const html = withOwnerRole(() =>
+      adminListingQrPage({
+        bookableDates: [],
+        canDirectCheckout: false,
+        listing: listing(),
+        values,
+      }),
+    );
 
     expectIncludesAll(html, [
       'class="active" href="/admin/"',

@@ -12,7 +12,7 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { AdminSession, Session } from "#types";
+import type { Session } from "#types";
 
 const sessionColumns: readonly TableColumn<Session, string>[] = [
   translatedTableColumn(
@@ -35,7 +35,6 @@ const sessionsTable = defineTable(sessionColumns);
 export const adminSessionsPage = (
   sessions: Session[],
   currentToken: string,
-  adminSession: AdminSession,
 ): string => {
   const otherSessionCount = sessions.filter(
     (s) => s.token !== currentToken,
@@ -69,7 +68,6 @@ export const adminSessionsPage = (
     ),
     guide: true,
     route: "sessions",
-    session: adminSession,
     title: t("sessions.title"),
   });
 };

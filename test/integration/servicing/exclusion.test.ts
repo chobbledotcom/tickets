@@ -31,7 +31,6 @@ import {
 } from "#db/attendees/queries.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestAttendeeDirect,
@@ -40,6 +39,7 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 import { createServicingHold, renderAdminPage } from "#test-utils/servicing.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const REAL_NAME = "Real Person";
 const REAL_EMAIL = "real@example.com";
@@ -58,8 +58,9 @@ const createMixedAudience = async () => {
 
 const decryptNames = async (rows: BrowsingAttendee[]): Promise<string[]> => {
   const { decryptAttendees } = await import("#db/attendees/pii.ts");
-  const pk = await getTestPrivateKey();
-  return (await decryptAttendees(rows, pk)).map((a) => a.name);
+  return (await withTestSession(() => decryptAttendees(rows))).map(
+    (a) => a.name,
+  );
 };
 
 describeWithEnv(
@@ -89,8 +90,8 @@ describeWithEnv(
       const newestRows = await readTestPart(newestAttendeesPart(10));
       const ids = newestRows.map((a) => a.id);
       assertArrayIncludes(ids, [newest.id]);
-      const { kinds } = await readTestPart(
-        attendeeLinksPart(ids, getTestPrivateKey),
+      const { kinds } = await withTestSession(() =>
+        readTestPart(attendeeLinksPart(ids)),
       );
       expect([...kinds.values()]).not.toContain(SERVICING_KIND);
     });

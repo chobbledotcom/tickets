@@ -26,7 +26,6 @@ describe("GroupAttendeesPanel", () => {
     ];
     const html = String(
       GroupAttendeesPanel({
-        allowedDomain: "localhost",
         attendees,
         group,
         listings,
@@ -51,7 +50,6 @@ describe("GroupAttendeesPanel", () => {
     const guest = testAttendee({ id: 3, listing_id: 1, name: "Guest" });
     const html = String(
       GroupAttendeesPanel({
-        allowedDomain: "localhost",
         attendees: [guest],
         group,
         listings,

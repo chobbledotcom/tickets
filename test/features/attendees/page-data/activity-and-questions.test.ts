@@ -14,7 +14,6 @@ import { tableRows } from "#test/blackbox/record-pages.ts";
 import { assignQuestion } from "#test/shared/db/questions/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -65,10 +64,8 @@ describeWithEnv("attendee page activity and questions", { db: true }, () => {
     );
     await saveAttendeeAnswers(new Map([[attendee.id, [answer.id]]]));
 
-    const selected = await withTestSession(async () =>
-      readTestPart(
-        questionsForAttendeePart(attendee.id, await getTestPrivateKey()),
-      ),
+    const selected = await withTestSession(() =>
+      readTestPart(questionsForAttendeePart(attendee.id)),
     );
 
     expect(selected.questions.map((item) => item.text)).toEqual([
@@ -98,10 +95,8 @@ describeWithEnv("attendee page activity and questions", { db: true }, () => {
     }
     await deleteQuestion(question.id);
 
-    const selected = await withTestSession(async () =>
-      readTestPart(
-        questionsForAttendeePart(attendee.id, await getTestPrivateKey()),
-      ),
+    const selected = await withTestSession(() =>
+      readTestPart(questionsForAttendeePart(attendee.id)),
     );
 
     expect(selected.questions).toEqual([]);

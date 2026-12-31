@@ -2,15 +2,14 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { newestAttendeesPart } from "#db/attendees/queries.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createMultiBookingAttendee,
   createTestAttendee,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const newestRows = (limit: number) => readTestPart(newestAttendeesPart(limit));
 
@@ -38,9 +37,8 @@ describeWithEnv("db > attendees > newest bookings", { db: true }, () => {
       "third@example.com",
     );
 
-    const privateKey = await getTestPrivateKey();
     const raw = await newestRows(10);
-    const attendees = await decryptAttendees(raw, privateKey);
+    const attendees = await withTestSession(() => decryptAttendees(raw));
     expect(attendees.length).toBe(3);
     // Newest first
     expect(attendees[0]?.name).toBe("Third");

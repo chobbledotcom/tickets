@@ -12,7 +12,7 @@ import {
   withBuilder,
   withoutBuilder,
 } from "#test/features/listings/templates/helpers.ts";
-import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -30,10 +30,10 @@ const builderListing = () =>
 const expectNoImageInDuplicateAndNew = (
   listing: Parameters<typeof adminDuplicateListingPage>[0],
 ): void => {
-  for (const html of [
-    adminDuplicateListingPage(listing, [], OWNER_SESSION),
-    adminListingNewPage([], OWNER_SESSION),
-  ]) {
+  for (const html of withOwnerRole(() => [
+    adminDuplicateListingPage(listing, []),
+    adminListingNewPage([]),
+  ])) {
     expectExcludesAll(html, ['name="imageIds"']);
   }
 };
@@ -86,7 +86,7 @@ describeWithEnv(
     describe("assign_built_site field", () => {
       it("shows assign built site field when CAN_BUILD_SITES is true", () => {
         withBuilder(() => {
-          const html = adminListingNewPage([], OWNER_SESSION);
+          const html = withOwnerRole(() => adminListingNewPage([]));
           expectIncludesAll(html, [
             'name="assignBuiltSite"',
             "Assign a site on purchase",
@@ -96,7 +96,7 @@ describeWithEnv(
 
       it("hides assign built site field when CAN_BUILD_SITES is not set", () => {
         withoutBuilder(() => {
-          const html = adminListingNewPage([], OWNER_SESSION);
+          const html = withOwnerRole(() => adminListingNewPage([]));
           assert(!html.includes('name="assignBuiltSite"'));
         });
       });
@@ -113,7 +113,9 @@ describeWithEnv(
       it("shows on duplicate page when CAN_BUILD_SITES is true", () => {
         withBuilder(() => {
           const listing = testListingWithCount({ assignBuiltSite: true });
-          const html = adminDuplicateListingPage(listing, [], OWNER_SESSION);
+          const html = withOwnerRole(() =>
+            adminDuplicateListingPage(listing, []),
+          );
           assertStringIncludes(html, 'name="assignBuiltSite"');
         });
       });
@@ -122,7 +124,7 @@ describeWithEnv(
     describe("months_per_unit and initial_site_months fields", () => {
       it("shows months_per_unit and initial_site_months when CAN_BUILD_SITES is true", () => {
         withBuilder(() => {
-          const html = adminListingNewPage([], OWNER_SESSION);
+          const html = withOwnerRole(() => adminListingNewPage([]));
           expectIncludesAll(html, [
             'name="monthsPerUnit"',
             "Months per unit",
@@ -134,7 +136,7 @@ describeWithEnv(
 
       it("hides months_per_unit and initial_site_months when CAN_BUILD_SITES is not set", () => {
         withoutBuilder(() => {
-          const html = adminListingNewPage([], OWNER_SESSION);
+          const html = withOwnerRole(() => adminListingNewPage([]));
           expectExcludesAll(html, [
             'name="monthsPerUnit"',
             "Months per unit",
@@ -166,10 +168,8 @@ describeWithEnv(
 
       it("shows on duplicate page when CAN_BUILD_SITES is true", () => {
         withBuilder(() => {
-          const html = adminDuplicateListingPage(
-            builderListing(),
-            [],
-            OWNER_SESSION,
+          const html = withOwnerRole(() =>
+            adminDuplicateListingPage(builderListing(), []),
           );
           expectIncludesAll(html, [
             'name="monthsPerUnit"',
@@ -180,10 +180,8 @@ describeWithEnv(
 
       it("hides on duplicate page when CAN_BUILD_SITES is not set", () => {
         withoutBuilder(() => {
-          const html = adminDuplicateListingPage(
-            builderListing(),
-            [],
-            OWNER_SESSION,
+          const html = withOwnerRole(() =>
+            adminDuplicateListingPage(builderListing(), []),
           );
           expectExcludesAll(html, [
             'name="monthsPerUnit"',

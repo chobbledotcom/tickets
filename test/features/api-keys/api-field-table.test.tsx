@@ -6,8 +6,8 @@ import {
   PUBLIC_API_ENDPOINTS,
 } from "#test/shared/admin-api-example/helpers.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import {
   expectIncludesAll,
@@ -77,10 +77,8 @@ describe("FieldTable", () => {
   });
 
   it("the documentation page finds words for every documented field", () => {
-    const html = adminApiDocsPage(
-      OWNER_SESSION,
-      PUBLIC_API_ENDPOINTS,
-      ADMIN_API_ENDPOINTS,
+    const html = withOwnerRole(() =>
+      adminApiDocsPage(PUBLIC_API_ENDPOINTS, ADMIN_API_ENDPOINTS),
     );
 
     expectIncludesAll(html, [

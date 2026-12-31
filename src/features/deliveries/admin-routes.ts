@@ -37,7 +37,6 @@ import { byId, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { addDays } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { todayDateInTz } from "#shared/timezone/index.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { selectableDates } from "#templates/date-picker.tsx";
@@ -124,10 +123,7 @@ const editTemplateHref = (session: AuthSession): string | null =>
     ? "/admin/logistics/run-sheet"
     : null;
 
-const loadLegLookups = async (
-  legs: AgentRunLeg[],
-  privateKey: CryptoKey,
-): Promise<LegLookups> => {
+const loadLegLookups = async (legs: AgentRunLeg[]): Promise<LegLookups> => {
   const attendeeIds = unique(legs.map((leg) => leg.attendeeId));
   const parts = {
     agentNameById: namesByIdsPart(
@@ -144,7 +140,7 @@ const loadLegLookups = async (
   const { rawAttendees, listingNameById, agentNameById } =
     await runWithPrimaryReads(() => readPage(parts));
   const people = uniqueBy((attendee: Attendee) => attendee.id)(rawAttendees);
-  const attendeeById = byId(await decryptAttendees(people, privateKey, false));
+  const attendeeById = byId(await decryptAttendees(people, false));
   return { agentNameById, attendeeById, listingNameById };
 };
 
@@ -175,13 +171,11 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
         editTemplateHref: editTemplateHref(session),
         noAgents,
       },
-      session,
       null,
     );
   }
 
-  const privateKey = await requireRequestPrivateKey();
-  const lookups = legs.length ? await loadLegLookups(legs, privateKey) : null;
+  const lookups = legs.length ? await loadLegLookups(legs) : null;
   const groups: DeliveryDayGroup[] = runDates.map((date) => ({
     bookings: lookups ? bookingsForDate(legs, date, lookups) : [],
     date,
@@ -201,7 +195,6 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
       editTemplateHref: editTemplateHref(session),
       noAgents: false,
     },
-    session,
     dateNav,
   );
 });

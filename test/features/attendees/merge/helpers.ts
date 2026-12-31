@@ -17,12 +17,12 @@ import type {
 } from "#features/attendees/merge-types.ts";
 import { requiredMapValue } from "#fp";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { readStoredLineAnswers } from "#test-utils/db-helpers/line-answers.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { testLineAnswer } from "#test-utils/factories-questions.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import type { ContactInfo } from "#types";
 
 /** Create a test attendee on a single listing. */
@@ -116,20 +116,21 @@ export const buildMergeDiff = async (args: {
  *  parts it actually varies. The target's PII write belongs to the feature
  *  layer, so these service tests pass a no-op; the server merge tests cover
  *  the real write. */
-export const applyMerge = async (args: {
+export const applyMerge = (args: {
   diff: AttendeeMergeDiff;
   source: TestAttendee;
   target: TestAttendee;
   decision: AttendeeMergeDecisionInput;
 }) =>
-  applyAttendeeMerge({
-    decision: args.decision,
-    diff: args.diff,
-    privateKey: await getTestPrivateKey(),
-    sourceId: args.source.id,
-    targetId: args.target.id,
-    updateTargetPii: () => Promise.resolve(),
-  });
+  withTestSession(() =>
+    applyAttendeeMerge({
+      decision: args.decision,
+      diff: args.diff,
+      sourceId: args.source.id,
+      targetId: args.target.id,
+      updateTargetPii: () => Promise.resolve(),
+    }),
+  );
 
 /** The parts of a decision each test varies; `version` is filled from the diff. */
 type DecisionParts = Omit<AttendeeMergeDecisionInput, "version">;

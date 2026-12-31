@@ -16,7 +16,6 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { RawParagraph } from "#templates/components/prose-heading.tsx";
 import { ProsePanel } from "#templates/components/prose-panel.tsx";
-import type { AdminSession } from "#types";
 
 /** Message form delivering to the platform host (no Botpoison). Just a message
  * box: support always comes from the site's own business email, so there is no
@@ -43,7 +42,6 @@ const SupportForm = ({
 );
 
 export const adminSupportPage = (opts: {
-  session: AdminSession;
   supportText: string | null;
   formActive: boolean;
   nagLabel: string | null;
@@ -63,6 +61,5 @@ export const adminSupportPage = (opts: {
     ),
     guide: true,
     route: "support",
-    session: opts.session,
     title: t("support.page_title"),
   });

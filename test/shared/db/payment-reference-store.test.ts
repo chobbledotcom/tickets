@@ -14,9 +14,9 @@ import {
   storePaymentReference,
   type unclaimedPaymentReference,
 } from "#db/payment-reference-store.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { taggedPaymentReference } from "#test-utils/processed-payments.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("db > payment reference store", { db: true }, () => {
   it("stores a tagged reference encrypted with its provider-aware index", async () => {
@@ -31,10 +31,8 @@ describeWithEnv("db > payment reference store", { db: true }, () => {
     ).rejects.toThrow();
     expect(stored.index).toBe(await paymentReferenceIndex(payment));
     expect(
-      await loadPaymentReference(
-        stored.encrypted,
-        await getTestPrivateKey(),
-        "stored test payment reference",
+      await withTestSession(() =>
+        loadPaymentReference(stored.encrypted, "stored test payment reference"),
       ),
     ).toEqual(payment);
   });
@@ -85,13 +83,12 @@ describeWithEnv("db > payment reference store", { db: true }, () => {
     const payment = taggedPaymentReference("pi_reindex", "square");
     const stored = await storePaymentReference(payment);
 
-    const loaded = await loadIndexedPaymentReference(
-      {
+    const loaded = await withTestSession(() =>
+      loadIndexedPaymentReference({
         payment_reference: stored.encrypted,
         payment_reference_index: "",
         payment_session_id: "reindex",
-      },
-      await getTestPrivateKey(),
+      }),
     );
 
     expect(loaded).toEqual({ index: stored.index, payment });
@@ -103,13 +100,12 @@ describeWithEnv("db > payment reference store", { db: true }, () => {
     );
 
     await expect(
-      loadIndexedPaymentReference(
-        {
+      withTestSession(() =>
+        loadIndexedPaymentReference({
           payment_reference: stored.encrypted,
           payment_reference_index: "not-the-derived-index",
           payment_session_id: "mismatch",
-        },
-        await getTestPrivateKey(),
+        }),
       ),
     ).rejects.toThrow(
       "Payment reference index does not match stored reference",
@@ -118,13 +114,12 @@ describeWithEnv("db > payment reference store", { db: true }, () => {
 
   it("an unreadable reference names the column it came from", async () => {
     await expect(
-      loadIndexedPaymentReference(
-        {
+      withTestSession(() =>
+        loadIndexedPaymentReference({
           payment_reference: "not-encrypted-at-all",
           payment_reference_index: "",
           payment_session_id: "garbage",
-        },
-        await getTestPrivateKey(),
+        }),
       ),
     ).rejects.toThrow("processed_payments.payment_reference");
   });

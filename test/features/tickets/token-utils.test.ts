@@ -25,7 +25,6 @@ import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { flushPendingWork } from "#shared/pending-work.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { buildCheckinUrl } from "#shared/tickets/url.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookAttendee,
@@ -44,6 +43,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const setBookingDates = (attendeeId: number, startAt: string, endAt: string) =>
   getDb().execute(
@@ -157,10 +157,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]!.attendee.email_owed).toBe(0);
 
-    const read = await getAttendeeOrNull(
-      attendee.id,
-      await getTestPrivateKey(),
-    );
+    const read = await withTestSession(() => getAttendeeOrNull(attendee.id));
     expect(requireValue(read, "the booked attendee").email_owed).toBe(0);
   });
 

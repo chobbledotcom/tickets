@@ -4,8 +4,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { bodyToUpdateInput } from "#features/listings/api-body.ts";
+import { withAdminSurface } from "#shared/admin-surface/context.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { refusalText } from "#shared/param-faults.ts";
+import { testAdminSurface } from "#test-utils/admin-page-test.ts";
 import { editorSession, requestAs } from "#test-utils/api/admin-json.ts";
 import { expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -27,24 +29,32 @@ const answerFor = async (
   adminLevel: AdminLevel,
   extra: Record<string, unknown>,
 ) => {
-  const result = await bodyToUpdateInput(
-    { max_attendees: 10, name: "Hall", ...extra },
-    STORED,
-    { adminLevel },
+  const result = await withAdminSurface(testAdminSurface(adminLevel), () =>
+    bodyToUpdateInput({ max_attendees: 10, name: "Hall", ...extra }, STORED),
   );
   return result.ok ? "read" : result.error;
 };
 
 describeWithEnv("Admin API listing body closed fields", { db: true }, () => {
   it("an owner session sets the listing state through the body", async () => {
-    const result = await bodyToUpdateInput(
-      { active: false, max_attendees: 10, name: "Hall" },
-      STORED,
-      { adminLevel: "owner" },
+    const result = await withAdminSurface(testAdminSurface("owner"), () =>
+      bodyToUpdateInput(
+        { active: false, max_attendees: 10, name: "Hall" },
+        STORED,
+      ),
     );
 
     if (!result.ok) throw new Error(refusalText(result.error));
     expect(result.value.active).toBe(false);
+  });
+
+  it("throws when called outside an active admin surface", async () => {
+    await expect(
+      bodyToUpdateInput(
+        { active: false, max_attendees: 10, name: "Hall" },
+        STORED,
+      ),
+    ).rejects.toThrow("Admin surface context is not active");
   });
 
   it("an editor body that names a locked field is refused, even at its stored value", async () => {

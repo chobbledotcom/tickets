@@ -44,7 +44,6 @@ import { checkedValues } from "#shared/forms/validation.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response/steps.ts";
 import { okResult, type Result } from "#shared/result.ts";
-import type { AdminSession } from "#types";
 import type {
   AdminRecord,
   DeleteVerdict,
@@ -91,7 +90,6 @@ type FormInputConfig<CreateValues, EditValues, Input, Extra = undefined> = {
 /** One record's delete-page render. */
 type RenderDelete<Shape extends RecordShape> = (
   row: FullRowOf<Shape>,
-  session: AdminSession,
   error?: string,
   /** True when the record blocks the delete of this row. */
   blocked?: boolean,
@@ -116,10 +114,9 @@ export type RecordPagesConfig<
   RecordListConfig<Shape> &
   PagePathConfig & {
     renderDelete?: RenderDelete<Shape>;
-    renderNew?: (session: AdminSession) => string | Promise<string>;
+    renderNew?: () => string | Promise<string>;
     /** Render a rejected create on a page that keeps the submitted values. */
     renderCreateError?: (
-      session: AdminSession,
       form: FormParams,
       message: string,
     ) => Response | Promise<Response>;
@@ -339,10 +336,9 @@ const deleteHandlersFor = <Shape extends RecordShape>(
     ...(config.deletePreValidate
       ? { preValidate: config.deletePreValidate }
       : {}),
-    render: (row, session, error) =>
+    render: (row, _session, error) =>
       config.renderDelete?.(
         row,
-        session,
         error,
         record.deleteBlock !== undefined && record.deleteBlock(row) !== null,
       ) ?? "",
@@ -380,7 +376,7 @@ export const recordPages = <
   const newGet =
     auth.new === null || renderNew === undefined
       ? null
-      : authPage(auth.new)((session) => renderNew(session));
+      : authPage(auth.new)(() => renderNew());
 
   /** Parse one submitted form, then run the handler or answer its error. */
   const runParsedForm = async (
@@ -398,7 +394,7 @@ export const recordPages = <
       const rejectCreate = (message: string): Response | Promise<Response> =>
         config.renderCreateError === undefined
           ? errorRedirect(createErrorPath, message)
-          : config.renderCreateError(session, form, message);
+          : config.renderCreateError(form, message);
       return runParsedForm(form, false, rejectCreate, async (input) => {
         const verdict = await record.create(input, undefined, { session });
         const refusal = refusalOf(verdict);

@@ -18,7 +18,6 @@ import { compact } from "#fp";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/forms/data.ts";
 import { fail, ok } from "#shared/response/index.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { ListingWithCount } from "#types";
 import {
   loadRefundAllBatch,
@@ -49,7 +48,7 @@ const handleAdminRefundAllGet = (
   request: Request,
   { id }: ListingRouteParams,
 ): Promise<Response> =>
-  pageGuardRun("/admin/listing/:id/refund-all", request, async (session) => {
+  pageGuardRun("/admin/listing/:id/refund-all", request, async () => {
     const loaded = await readWhenPresent(listingWithCountPart(id), {
       summary: refundAllSummaryPart(id),
     });
@@ -59,15 +58,11 @@ const handleAdminRefundAllGet = (
     const { total } = summary;
     return total === 0
       ? htmlResponse(
-          adminRefundAllAttendeesPage(
-            listing,
-            {
-              count: 0,
-              kind: "unavailable",
-              reason: t("error.no_attendees_to_refund"),
-            },
-            session,
-          ),
+          adminRefundAllAttendeesPage(listing, {
+            count: 0,
+            kind: "unavailable",
+            reason: t("error.no_attendees_to_refund"),
+          }),
           400,
         )
       : htmlResponse(
@@ -80,7 +75,6 @@ const handleAdminRefundAllGet = (
                   kind: "unavailable",
                   reason: blocker,
                 },
-            session,
           ),
         );
   });
@@ -251,13 +245,12 @@ const processRefundAll = async (
   const batch = await loadRefundAllBatch(listing.id);
   const blocker = refundAllBlockerMessage(batch.blockedBy);
   if (blocker !== null) return fail(refundAllUrl, blocker);
-  const privateKey = await requireRequestPrivateKey();
   const loaded = await getRefundCandidates(
     await Promise.all(
       batch.attendees.map(async (attendee) => ({
         id: attendee.id,
         payment_id: (
-          await decryptPiiBlob(attendee.pii_blob, privateKey, {
+          await decryptPiiBlob(attendee.pii_blob, {
             paidListing: true,
           })
         ).payment_id,
@@ -266,7 +259,6 @@ const processRefundAll = async (
         refunded: attendee.refunded,
       })),
     ),
-    privateKey,
   );
   if (loaded.kind !== "complete") {
     return fail(refundAllUrl, refundReferenceProblemMessage(loaded));

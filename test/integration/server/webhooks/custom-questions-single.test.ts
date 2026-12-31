@@ -5,12 +5,12 @@ import { attendeeTextAnswersPart } from "#db/questions/attendee-answers/reads.ts
 import { sql } from "#db/sql.ts";
 import { assembleCheckoutMetadata } from "#payment/helpers.ts";
 import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import {
   checkoutSessionEvent,
@@ -128,11 +128,9 @@ describeWithEnv(
         }),
       );
 
-      const textAnswers = await readTestPart(
-        attendeeTextAnswersPart(
-          await soleAttendeeId(listing.id),
-          await getTestPrivateKey(),
-        ),
+      const attendeeId = await soleAttendeeId(listing.id);
+      const textAnswers = await withTestSession(() =>
+        readTestPart(attendeeTextAnswersPart(attendeeId)),
       );
       expect(textAnswers.get(question.id)).toBe("Step-free entrance");
     });

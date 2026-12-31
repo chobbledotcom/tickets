@@ -203,9 +203,7 @@ const handleLoginGet = (request: Request): Promise<Response> =>
       : loginResponse(request),
   );
 
-const handleLogoutGet = authPageAt("logout")((session) =>
-  adminLogoutPage(session),
-);
+const handleLogoutGet = authPageAt("logout")(() => adminLogoutPage());
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/login": handleLoginGet,

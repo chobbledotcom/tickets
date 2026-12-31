@@ -27,7 +27,6 @@ import { assessTax } from "#shared/tax/assessment.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { seedOrderActivity } from "#test-utils/contact-tokens.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -37,6 +36,7 @@ import {
   getProcessedPayment,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const OCCURRED_AT = "2026-07-15T00:00:00.000Z";
 
@@ -284,26 +284,29 @@ describeWithEnv("db > attendee create rollback", { db: true }, () => {
     const session = await getProcessedPayment(sessionId);
     expect(session!.attendeeId).toBe(created.id);
     expect(await decryptSessionTokens(session!.ticketTokens)).toBe(ticketToken);
-    const privateKey = await getTestPrivateKey();
     await expectProcessedPaymentReference(
       created.id,
       sessionId,
       taggedPaymentReference(`pi_${sessionId}`),
-      privateKey,
     );
     const rawBeforeReplay = await getAttendeesRaw(listing.id);
-    const [decrypted] = await decryptAttendees(rawBeforeReplay, privateKey);
+    const contactHash = await hashEmail("atomic@example.com");
+    const [decrypted, beforeReplay] = await withTestSession(
+      async () =>
+        [
+          (await decryptAttendees(rawBeforeReplay))[0],
+          await getContactRecord(contactHash),
+        ] as const,
+    );
     expect({
       id: decrypted!.id,
       paymentId: decrypted!.payment_id,
       ticketToken: decrypted!.ticket_token,
     }).toEqual({ id: created.id, paymentId, ticketToken });
-    const contactHash = await hashEmail("atomic@example.com");
-    const beforeReplay = await getContactRecord(contactHash, privateKey);
     expect(beforeReplay.visits).toBe(1);
     expect(beforeReplay.publicBookingCount).toBe(1);
     await seedOrderActivity("atomic@example.com", "", "public", ticketToken);
-    const record = await getContactRecord(contactHash, privateKey);
+    const record = await withTestSession(() => getContactRecord(contactHash));
     expect(record.visits).toBe(1);
     expect(record.publicBookingCount).toBe(1);
     expect(await getAttendeesRaw(listing.id)).toEqual(rawBeforeReplay);

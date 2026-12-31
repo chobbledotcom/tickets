@@ -16,6 +16,7 @@ import type { SystemNote } from "#db/notes/types.ts";
 import { siteAllowsAction } from "#features/app/action-availability.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { formatDatetimeShort } from "#shared/dates/index.ts";
 import { formatRecordDate } from "#shared/dates/labels.ts";
@@ -31,12 +32,11 @@ import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
 import { PageHeading, Prose } from "#templates/components/prose-heading.tsx";
-import { type AdminSession, isOwnerRole } from "#types";
+import { isOwnerRole } from "#types";
 
-/** Fields shared by the note page templates: the operator's session, where to
- *  send them back to, and any error to show. */
+/** Fields shared by the note page templates: where to send the operator back
+ *  to, and any error to show. */
 type NotePageProps = {
-  session: AdminSession;
   returnUrl: string;
   error?: string | undefined;
 };
@@ -271,7 +271,6 @@ export const AttendeeNotesSummary = ({
  * record kind, whose section the note pages mark. */
 export const adminNoteNewPage = ({
   recordName,
-  session,
   returnUrl,
   error,
   noteAction,
@@ -310,7 +309,6 @@ export const adminNoteNewPage = ({
     ),
     flash: { error },
     route,
-    session,
     title: t("notes.add_title"),
   });
 
@@ -323,7 +321,6 @@ export const adminNoteNewPage = ({
  */
 export const adminNoteDeletePage = ({
   note,
-  session,
   returnUrl,
   error,
   noteAction,
@@ -350,12 +347,11 @@ export const adminNoteDeletePage = ({
     prefix: (
       <NoteCard
         alert={note.type === "system"}
-        isOwner={isOwnerRole(session.adminLevel)}
+        isOwner={isOwnerRole(currentAdminSurface().adminLevel)}
         note={note}
       />
     ),
     returnUrl,
     route,
-    session,
     title: t("notes.delete_title"),
   });

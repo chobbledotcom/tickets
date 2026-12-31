@@ -10,7 +10,6 @@ import {
 } from "#shared/settings/pages.ts";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { SettingsFormsBlock } from "#templates/components/settings-forms-block.tsx";
-import type { AdminSession } from "#types";
 import type { AdvancedSettingsPageState } from "./advanced-state.ts";
 import { ChangePasswordForm } from "./change-password.tsx";
 import { CustomDomainForm } from "./custom-domain.tsx";
@@ -164,16 +163,12 @@ const PAGE_BODIES: Record<
 
 /** Render one flat settings page inside the settings shell. */
 export const adminSettingsPage = (
-  session: AdminSession,
   page: SettingsPageKey,
   state: SettingsViewState,
   emailTab: SettingsEmailTab = "business",
 ): string => {
   const label = t(SETTINGS_PAGES[page].labelKey);
-  return settingsPage(label, settingsDestinationId(page))(
-    session,
-    state.settings.theme,
-  )(
+  return settingsPage(label, settingsDestinationId(page))(state.settings.theme)(
     <>
       <ProseHeading heading={label} />
       {PAGE_BODIES[page](state, emailTab)}

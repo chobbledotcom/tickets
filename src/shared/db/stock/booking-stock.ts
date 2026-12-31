@@ -12,7 +12,6 @@ import { settingsRead } from "#db/settings/read.ts";
 import { groupToMap, mapNotNullish, requiredMapValue, unique } from "#fp";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import {
   availabilityPage,
   type BookingAvailability,
@@ -127,9 +126,8 @@ const externalBlockerIds = (
     ),
   ).slice(0, MAX_BLOCKER_NAMES);
 
-const loadBlockerNames = async (
-  contacts: Parameters<typeof attendeeNames>[0],
-) => attendeeNames(contacts, await requireRequestPrivateKey());
+const loadBlockerNames = (contacts: Parameters<typeof attendeeNames>[0]) =>
+  attendeeNames(contacts);
 
 const readNamesOnly = async (externalIds: readonly number[]) => {
   if (!externalIds.length) return new Map<number, string>();

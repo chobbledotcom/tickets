@@ -6,6 +6,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { errorResult, okResult } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -16,7 +17,6 @@ import {
   type WriteCalls,
   widgetRoutes,
 } from "#test-utils/record-api.ts";
-import type { AdminSession } from "#types";
 
 const newCalls = (): WriteCalls => ({ create: [], remove: [], update: [] });
 
@@ -40,8 +40,8 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     const levels: string[] = [];
     const routes = widgetRoutes({
       hydrate: tagged("hydrated", seen),
-      listExtras: (session) => {
-        levels.push(session.adminLevel);
+      listExtras: () => {
+        levels.push(currentAdminSurface().adminLevel);
         return { total: 2 };
       },
     });
@@ -81,8 +81,8 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     const projected: [Record<string, unknown>, string][] = [];
     const routes = widgetRoutes({
       hydrate: tagged("read", seen),
-      projectResponse: (row, session: AdminSession) => {
-        projected.push([row, session.adminLevel]);
+      projectResponse: (row) => {
+        projected.push([row, currentAdminSurface().adminLevel]);
         return { ...row, projected: true };
       },
       stripKeys: ["name"],
@@ -142,8 +142,8 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     const routes = widgetRoutes(
       {
         hydrate: tagged("hydrated", []),
-        toCreateInput: (body, existing, session) => {
-          sessions.push(`${existing}:${session?.adminLevel}`);
+        toCreateInput: (body, existing) => {
+          sessions.push(`${existing}:${currentAdminSurface().adminLevel}`);
           return okResult({ name: body.name });
         },
       },
@@ -199,8 +199,8 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     const existing: [Row, string | undefined][] = [];
     const routes = widgetRoutes(
       {
-        toUpdateInput: (body, row, session) => {
-          existing.push([row, session?.adminLevel]);
+        toUpdateInput: (body, row) => {
+          existing.push([row, currentAdminSurface().adminLevel]);
           return okResult({ name: String(body.name) });
         },
       },

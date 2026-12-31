@@ -30,7 +30,7 @@ import {
   reorderableListPage,
 } from "#templates/components/reorder-list.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
-import type { AdminSession, NamedRecord } from "#types";
+import type { NamedRecord } from "#types";
 import { answerTextForm } from "./forms.ts";
 
 /** A question's text on one line: the name its pages show. */
@@ -45,10 +45,7 @@ type QuestionListRow = QuestionLabel & {
   listingNames: string[] | null;
 };
 
-export const adminQuestionsPage = (
-  questions: QuestionListRow[],
-  session: AdminSession,
-): string =>
+export const adminQuestionsPage = (questions: QuestionListRow[]): string =>
   reorderableListPage<QuestionListRow>({
     columns: [
       ...parentCountColumns<QuestionListRow>({
@@ -74,7 +71,6 @@ export const adminQuestionsPage = (
     items: questions,
     reorder: ORDERED_LISTS.question.column(),
     route: "questions",
-    session,
     title: t("questions.title"),
   });
 
@@ -94,12 +90,11 @@ const renderAnswerEditPage = childEditPage({
 export const adminAnswerEditPage = (
   question: QuestionWithAnswers,
   answer: Answer,
-  session: AdminSession,
   aggregateRecalculation: AnswerAggregateRecalculation,
   modifiers: NamedRecord[],
   modifierId: number | null,
 ): string =>
-  renderAnswerEditPage(question, answer, session, {
+  renderAnswerEditPage(question, answer, {
     extraFields: (
       <>
         <label>

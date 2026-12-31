@@ -22,9 +22,9 @@ import { formatCurrency } from "#shared/currency/index.ts";
 import { account } from "#shared/ledger/account.ts";
 import { statementFor } from "#shared/ledger/project.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
   testAdminSurface,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -257,7 +257,9 @@ describe("adminAccountStatementPage", () => {
         source: acct,
       }),
     ]);
-    const html = adminAccountStatementPage(acct, lines, refs, OWNER_SESSION);
+    const html = withOwnerRole(() =>
+      adminAccountStatementPage(acct, lines, refs),
+    );
     expectIncludesAll(html, [
       "Ada Lovelace",
       `Amount still owed: ${formatCurrency(5000)}`,
@@ -274,7 +276,9 @@ describe("adminAccountStatementPage", () => {
   });
 
   it("shows a zero balance for an account with no history", () => {
-    const html = adminAccountStatementPage(acct, [], names(), OWNER_SESSION);
+    const html = withOwnerRole(() =>
+      adminAccountStatementPage(acct, [], names()),
+    );
     expectIncludesAll(html, [
       `Amount still owed: ${formatCurrency(0)}`,
       "No money changes yet.",
@@ -287,18 +291,19 @@ describe("adminAccountStatementPage", () => {
       READ_ONLY_FROM: "2020-01-01T00:00:00.000Z",
     });
     const refs = names({ attendees: attendeeLinkRefs([[7, "Ada Lovelace"]]) });
-    const html = adminAccountStatementPage(
-      acct,
-      statementFor(acct)([
-        transfer({
-          destination: account("attendee", 7),
-          id: 77,
-          kind: MANUAL_ATTENDEE_PAYMENT,
-          source: account("external", "world"),
-        }),
-      ]),
-      refs,
-      OWNER_SESSION,
+    const html = withOwnerRole(() =>
+      adminAccountStatementPage(
+        acct,
+        statementFor(acct)([
+          transfer({
+            destination: account("attendee", 7),
+            id: 77,
+            kind: MANUAL_ATTENDEE_PAYMENT,
+            source: account("external", "world"),
+          }),
+        ]),
+        refs,
+      ),
     );
     assert(!html.includes("/admin/ledger/attendee/7/add"));
     assert(!html.includes("/admin/ledger/entries/77/edit"));

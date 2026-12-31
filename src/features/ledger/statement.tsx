@@ -9,7 +9,6 @@ import type { StatementLine } from "#shared/ledger/project.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
-import type { AdminSession } from "#types";
 import {
   type AccountCell,
   humanDescription,
@@ -178,9 +177,8 @@ export const adminAccountStatementPage = (
   account: AccountRef,
   lines: StatementLine[],
   names: LedgerNames,
-  session: AdminSession,
 ): string =>
-  ledgerPage(session, t("admin.ledger.statement_heading"), () => (
+  ledgerPage(t("admin.ledger.statement_heading"), () => (
     <AccountStatementSection
       ledger={{ account, lines, names }}
       returnUrl={`/admin/ledger/${account.type}/${account.id}`}

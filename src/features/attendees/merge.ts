@@ -24,7 +24,6 @@ import { t } from "#i18n";
 import { contactInfoFrom } from "#shared/contact/info.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import type { ParamsRoute } from "#shared/response/steps.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { Attendee } from "#types";
 import { validateAttendeeMergeDecision } from "./merge-diff-rules.ts";
 import { applyAttendeeMerge } from "./merge-engine.ts";
@@ -43,9 +42,8 @@ import type {
 const loadMergeTarget = async (
   attendeeId: number,
 ): Promise<Attendee | null> => {
-  const pk = await requireRequestPrivateKey();
   const raw = await getAttendeeRaw(attendeeId);
-  return decryptAttendeeOrNull(raw, pk);
+  return decryptAttendeeOrNull(raw);
 };
 
 type MergeSummary = Awaited<ReturnType<typeof applyAttendeeMerge>>["summary"];
@@ -92,7 +90,6 @@ const updateTargetPiiFromDecision = async (
       before: { email: target.email, phone: target.phone },
       firstRealBooking: false,
       hasBooking: true,
-      privateKey: await requireRequestPrivateKey(),
       source: "admin",
       ticketToken: target.ticket_token,
     },
@@ -202,7 +199,6 @@ const applyMergeDecisions = async (
   const result = await applyAttendeeMerge({
     decision,
     diff,
-    privateKey: await requireRequestPrivateKey(),
     sourceId: source.id,
     targetId: attendeeId,
     // The merged PII writes with the merge, so its failure rolls the delete back.

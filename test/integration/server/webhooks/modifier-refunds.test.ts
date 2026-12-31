@@ -125,11 +125,11 @@ describeWithEnv(
       const { getContactRecord, getVisits, hashEmail } = await import(
         "#db/contact-preferences.ts"
       );
-      const { getTestPrivateKey } = await import("#test-utils/crypto.ts");
+      const { withTestSession } = await import("#test-utils/session.ts");
       const buyerHash = await hashEmail("mod@example.com");
       expect(await getVisits(buyerHash)).toBe(0);
       expect(
-        (await getContactRecord(buyerHash, await getTestPrivateKey()))
+        (await withTestSession(() => getContactRecord(buyerHash)))
           .publicBookingCount,
       ).toBe(0);
     });

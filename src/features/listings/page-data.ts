@@ -48,11 +48,9 @@ import {
   listingPublicPageState,
 } from "#features/public/page-listings.ts";
 import { byId, requiredMapValue } from "#fp";
-import { getEffectiveDomain } from "#shared/config.ts";
 import { parseIsoDateParam } from "#shared/dates/index.ts";
 import { listingLedgerHref } from "#shared/ledger/links.ts";
 import { resolveListingDate } from "#shared/listings/defaults.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import {
   type Category,
   type Group,
@@ -156,7 +154,7 @@ const overviewDetailsPart = (id: number) =>
       attendeeAnswerMap: listingChoiceAnswersPart(id),
       groupContext: listingGroupPart(id, null),
       moneyTotals: listingMoneyTotalsPart(emptyRange, [id]),
-      notes: listingNotesPart(id, requireRequestPrivateKey),
+      notes: listingNotesPart(id),
       questions: listingQuestionsPart(id),
       statsFor: listingOverviewStatsPart(id),
       totals: listingAggregatePart(id),
@@ -176,7 +174,6 @@ export const listingOverviewPanel = panelPart<
     ...rest,
     ...notes,
     aggregateRecalculation: compareListingAggregates(listing, totals),
-    allowedDomain: getEffectiveDomain(),
     isOwner,
     listing,
     publicPage,
@@ -213,16 +210,15 @@ export const listingRosterPanel = panelPart<
     { listing },
     { query, session },
   ) => {
-    const privateKey = await requireRequestPrivateKey();
     const { controls, state } = rosterSelection(listing, query);
     const setup = { ...controls, dates: dateOptionsFor(listing, raw) };
-    const filteredByDate = await openRosterDay(raw, state.date, privateKey);
+    const filteredByDate = await openRosterDay(raw, state.date);
     const listingsById = byId(allListings);
     const childNames = requiredMapValue(children, listing.id).map(
       (childId) => requiredMapValue(listingsById, childId).name,
     );
     // The warning and notes summaries include Failed Payments and ignore check-in.
-    const details = await loadAttendeeListDetails(filteredByDate, privateKey, {
+    const details = await loadAttendeeListDetails(filteredByDate, {
       kind: "roster",
       listingId: listing.id,
       listings: allListings,
@@ -231,7 +227,6 @@ export const listingRosterPanel = panelPart<
     });
     return ListingRosterPanel({
       ...details,
-      allowedDomain: getEffectiveDomain(),
       attendees: filteredByDate,
       childNames,
       groupContext,

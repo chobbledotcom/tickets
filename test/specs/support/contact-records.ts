@@ -18,7 +18,7 @@ import { mapNotNullish } from "#fp";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { whyValueCannotBeSent } from "#test/specs/support/form-controls/rules.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { controlsIn } from "#test-utils/test-browser/forms.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import { openAdminPage } from "./browser.ts";
@@ -48,8 +48,8 @@ interface StoredCounts {
 const recordPath = (code: string): string => `/admin/history/${code}`;
 
 /** Everything the site has stored about them right now. */
-export const recordFor = async (email: string): Promise<ContactRecord> =>
-  getContactRecord(await hashEmail(email), await getTestPrivateKey());
+export const recordFor = (email: string): Promise<ContactRecord> =>
+  withTestSession(async () => getContactRecord(await hashEmail(email)));
 
 /** Someone the site has already seen, with a history behind them. */
 export const contactWithHistory = async (

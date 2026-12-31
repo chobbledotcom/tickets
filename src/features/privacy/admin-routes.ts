@@ -56,7 +56,6 @@ import {
   type ProviderRefundResult,
   requestProviderRefund,
 } from "#shared/provider-refunds/index.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import { getPrivacyEraseForm, PRIVACY_ERASE_FORM_ID } from "./erase-form.ts";
 import {
@@ -84,7 +83,7 @@ const paymentWorkCursor = (request: Request) => {
 };
 
 const privacyGetRoute = authResponsePageRoute(PRIVACY_PATH)(
-  async (session, request) => {
+  async (_session, request) => {
     const refundCursor = new URL(request.url).searchParams.get("refund_after");
     const refundAfter =
       refundCursor === null
@@ -99,7 +98,7 @@ const privacyGetRoute = authResponsePageRoute(PRIVACY_PATH)(
       purgeableOrphanCount: purgeableOrphanCountPart(nowIso()),
     });
     return htmlResponse(
-      adminPrivacyPage(session, {
+      adminPrivacyPage({
         ...queues,
         autoPurgeOrphans: settings.autoPurgeOrphans,
         orphanRetention: settings.orphanPurgeRetention,
@@ -114,14 +113,11 @@ type RefundCaseRoute = (
 ) => Promise<Response>;
 
 const handleRefundCaseGet: RefundCaseRoute = (request, { id }) =>
-  pageGuardAt(REFUND_CASE_PATTERN)(request, async (session) => {
-    const refundCase = await loadProviderRefundCase(
-      id,
-      await requireRequestPrivateKey(),
-    );
+  pageGuardAt(REFUND_CASE_PATTERN)(request, async () => {
+    const refundCase = await loadProviderRefundCase(id);
     return refundCase === null
       ? notFoundResponse()
-      : htmlResponse(adminProviderRefundCasePage(session, refundCase));
+      : htmlResponse(adminProviderRefundCasePage(refundCase));
   });
 
 type ExistingProviderRefundResult = Exclude<
@@ -164,10 +160,7 @@ const checkProviderAgain = async (
   id: number,
   revision: number,
 ): Promise<Response> => {
-  const refundCase = await loadProviderRefundCase(
-    id,
-    await requireRequestPrivateKey(),
-  );
+  const refundCase = await loadProviderRefundCase(id);
   if (refundCase === null) return notFoundResponse();
   if (!mayCheckProvider(refundCase)) {
     return refundCaseChanged(id);
@@ -233,7 +226,6 @@ const handleRefundCasePost: RefundCaseRoute = createAuthedFormRoute({
       activityMessage: t(REFUND_OWNER_CHOICES[choice].log, { id }),
       choice,
       id,
-      privateKey: await requireRequestPrivateKey(),
       revision,
     });
     if (result === "missing") return notFoundResponse();

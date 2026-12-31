@@ -1,6 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { ListingDeactivatedBanner } from "#features/listings/overview.tsx";
+import {
+  resetEffectiveDomain,
+  setEffectiveDomainForTest,
+} from "#shared/config.ts";
 import {
   registerListingTemplateHooks,
   renderListingDetail,
@@ -10,12 +14,12 @@ import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
 
 describe("adminListingPage roster and attendees", () => {
   registerListingTemplateHooks();
+  afterEach(() => resetEffectiveDomain());
 
   const listing = testListingWithCount({ attendeeCount: 2 });
 
   it("shows thank you URL in copyable input", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -28,8 +32,8 @@ describe("adminListingPage roster and attendees", () => {
   });
 
   it("shows public URL with allowed domain", () => {
+    setEffectiveDomainForTest("example.com");
     const html = renderListingDetail({
-      allowedDomain: "example.com",
       attendees: [],
       listing,
     });
@@ -41,8 +45,8 @@ describe("adminListingPage roster and attendees", () => {
   });
 
   it("shows collapsed embed codes with allowed domain and iframe param", () => {
+    setEffectiveDomainForTest("example.com");
     const html = renderListingDetail({
-      allowedDomain: "example.com",
       attendees: [],
       listing,
     });
@@ -62,8 +66,8 @@ describe("adminListingPage roster and attendees", () => {
   });
 
   it("iframe embed is a plain iframe without resizer scripts", () => {
+    setEffectiveDomainForTest("example.com");
     const html = renderListingDetail({
-      allowedDomain: "example.com",
       attendees: [],
       listing,
     });
@@ -72,7 +76,6 @@ describe("adminListingPage roster and attendees", () => {
 
   it("renders empty attendees state", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -82,7 +85,6 @@ describe("adminListingPage roster and attendees", () => {
   it("renders attendees table", () => {
     const attendees = [testAttendee()];
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees,
       listing,
     });
@@ -92,7 +94,6 @@ describe("adminListingPage roster and attendees", () => {
   it("escapes attendee data", () => {
     const attendees = [testAttendee({ name: "<script>evil()</script>" })];
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees,
       listing,
     });
@@ -101,7 +102,6 @@ describe("adminListingPage roster and attendees", () => {
 
   it("includes back link", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -111,7 +111,6 @@ describe("adminListingPage roster and attendees", () => {
   it("shows phone column when attendee has phone", () => {
     const attendees = [testAttendee({ phone: "+1 555 123 4567" })];
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees,
       listing,
     });
@@ -121,7 +120,6 @@ describe("adminListingPage roster and attendees", () => {
   it("hides phone column when no attendees have phone", () => {
     const attendees = [testAttendee({ phone: "" })];
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees,
       listing,
     });
@@ -131,7 +129,6 @@ describe("adminListingPage roster and attendees", () => {
   it("hides email column when no attendees have email", () => {
     const attendees = [testAttendee({ email: "" })];
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees,
       listing,
     });
@@ -145,7 +142,6 @@ describe("adminListingPage roster and attendees", () => {
       maxAttendees: 100,
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: nearFullListing,
     });
@@ -154,7 +150,6 @@ describe("adminListingPage roster and attendees", () => {
 
   it("does not show danger-text class when not near capacity", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -176,7 +171,6 @@ describe("adminListingPage roster and attendees", () => {
 
   it("shows ticket column header", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -184,9 +178,9 @@ describe("adminListingPage roster and attendees", () => {
   });
 
   it("shows ticket token as link to public ticket URL", () => {
+    setEffectiveDomainForTest("mysite.com");
     const attendees = [testAttendee({ ticket_token: "abc123" })];
     const html = renderListingDetail({
-      allowedDomain: "mysite.com",
       attendees,
       listing,
     });
@@ -200,7 +194,6 @@ describe("adminListingPage roster and attendees", () => {
     });
     const attendees = [testAttendee({ date: null })];
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees,
       listing: dailyListing,
     });
@@ -213,7 +206,6 @@ describe("adminListingPage roster and attendees", () => {
       maximumDaysAfter: 0,
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: dailyListing,
     });
@@ -226,7 +218,6 @@ describe("adminListingPage roster and attendees", () => {
       maximumDaysAfter: 30,
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: dailyListing,
     });
@@ -242,7 +233,6 @@ describe("adminListingPage roster and attendees", () => {
     });
     const attendees = [testAttendee(), testAttendee({ id: 2, name: "Jane" })];
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees,
       dateFilter: "2026-03-15",
       listing: dailyListing,
@@ -257,7 +247,6 @@ describe("adminListingPage roster and attendees", () => {
       maxAttendees: 100,
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: dailyListing,
     });
@@ -274,7 +263,6 @@ describe("adminListingPage optional fields", () => {
       thankYouUrl: "",
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -287,7 +275,6 @@ describe("adminListingPage optional fields", () => {
       webhookUrl: "https://hooks.example.com/notify",
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -301,7 +288,6 @@ describe("adminListingPage optional fields", () => {
   it("hides embed rows for a child listing", () => {
     const listing = testListingWithCount({ attendeeCount: 0 });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
       publicPage: "child",
@@ -320,7 +306,6 @@ describe("adminListingPage listing date and location", () => {
       date: "2026-06-15T14:00:00.000Z",
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -333,7 +318,6 @@ describe("adminListingPage listing date and location", () => {
   it("does not show Listing Date row when date is empty", () => {
     const listing = testListingWithCount({ attendeeCount: 0, date: "" });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -346,7 +330,6 @@ describe("adminListingPage listing date and location", () => {
       location: "Village Hall",
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -356,7 +339,6 @@ describe("adminListingPage listing date and location", () => {
   it("does not show Location row when location is empty", () => {
     const listing = testListingWithCount({ attendeeCount: 0, location: "" });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -370,7 +352,6 @@ describe("adminListingPage listing date and location", () => {
       location: "Town Centre",
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });

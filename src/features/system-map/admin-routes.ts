@@ -11,19 +11,14 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { authPageAt } from "#features/http/route-gates.ts";
 import { adminSchemaAtlasPage } from "./templates.tsx";
 
-const handleSchemaAtlasGet = authPageAt("/admin/schema")(async (session) => {
+const handleSchemaAtlasGet = authPageAt("/admin/schema")(async () => {
   const { anomalies, unanswered } = await runWithPrimaryReads(() =>
     readPage({
       anomalies: schemaAnomaliesPart(),
       unanswered: unansweredSumupMoneyPart(),
     }),
   );
-  return adminSchemaAtlasPage(
-    session,
-    settingsRead.theme,
-    anomalies,
-    unanswered,
-  );
+  return adminSchemaAtlasPage(settingsRead.theme, anomalies, unanswered);
 });
 
 export const adminHandlers = defineAdminRoutes({

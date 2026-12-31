@@ -9,8 +9,8 @@ import {
   reorderableListPage,
 } from "#templates/components/reorder-list.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -55,15 +55,16 @@ const childSection = (items: Item[]): string =>
   );
 
 const listPage = (items: Item[]): string =>
-  reorderableListPage({
-    columns: COLUMNS,
-    emptyText: "Nothing here",
-    items,
-    reorder: REORDER,
-    route: "questions",
-    session: OWNER_SESSION,
-    title: "Things",
-  });
+  withOwnerRole(() =>
+    reorderableListPage({
+      columns: COLUMNS,
+      emptyText: "Nothing here",
+      items,
+      reorder: REORDER,
+      route: "questions",
+      title: "Things",
+    }),
+  );
 
 describe("reorder list components", () => {
   beforeAll(setupAdminPageTest);

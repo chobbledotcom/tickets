@@ -83,10 +83,10 @@ export const accountLedgerPart = (
 
 export const handleAccountStatementGet: TypedRouteHandler<"GET /admin/ledger/:type/:ref"> =
   pageTypeRefHtml("/admin/ledger/:type/:ref")(
-    async (_request, session, { type, ref }) => {
+    async (_request, _session, { type, ref }) => {
       const account = accountFromRoute(type, ref);
       if (!account) return null;
       const { lines, names } = await readPart(accountLedgerPart(account));
-      return adminAccountStatementPage(account, lines, names, session);
+      return adminAccountStatementPage(account, lines, names);
     },
   );

@@ -39,13 +39,7 @@ import type { FormParams } from "#shared/forms/data.ts";
 import { pairKey } from "#shared/keys.ts";
 import { parseListingFields } from "#shared/listings/fields.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response/steps.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
-import type {
-  AdminSession,
-  Attendee,
-  ListingFields,
-  ListingWithCount,
-} from "#types";
+import type { Attendee, ListingFields, ListingWithCount } from "#types";
 import { type AttendeeFormLine, isNoQuantityLine } from "./form-model.ts";
 
 /**
@@ -92,10 +86,9 @@ export const emailPendingForAdminLines = (
 /** Decrypt each raw row and resolve its listing, as notification entries. */
 export const attendeeListingEntries = async (
   rows: Attendee[],
-  pk: CryptoKey,
 ): Promise<AttendeeWithListing[]> => {
   const [attendees, listings] = await Promise.all([
-    Promise.all(rows.map((row) => decryptAttendeeFields(row, pk))),
+    Promise.all(rows.map((row) => decryptAttendeeFields(row))),
     requireListingsWithCountsByIds(unique(rows.map((row) => row.listing_id))),
   ]);
   const listingsById = byId(listings);
@@ -124,10 +117,7 @@ export const attendeeForListingPart = (
       if (firstRow === undefined) return null;
       // The row exists, so its decrypt always answers — the null-tolerant helper
       // is for the batch reads that can hold no row.
-      const attendee = await decryptAttendeeFields(
-        firstRow,
-        await requireRequestPrivateKey(),
-      );
+      const attendee = await decryptAttendeeFields(firstRow);
       return { attendee, listing: raw.listing };
     },
   );
@@ -170,10 +160,7 @@ type ActionPart<Data> = (id: number) => PagePart<Data | null>;
 export const customerPart: ActionPart<AttendeeActionData> = (id) =>
   projectPart(rawAttendeePart(id), async (row) => {
     if (!row) return null;
-    const attendee = await decryptAttendeeFields(
-      row,
-      await requireRequestPrivateKey(),
-    );
+    const attendee = await decryptAttendeeFields(row);
     return { attendee };
   });
 
@@ -216,7 +203,6 @@ export const attendeeActionUrlWithReturn = (
 
 type AttendeeActionRenderer<Data> = (
   data: Data,
-  session: AdminSession,
   returnUrl?: string,
   error?: string,
 ) => string | Promise<string>;
@@ -272,12 +258,12 @@ const confirmationPage =
         : { data: loaded.primary, extra: loaded.extra };
     };
     return createEntityHandler(load)(pageGuardAt(pattern))(
-      async ({ data, extra }, session, request) => {
+      async ({ data, extra }, _session, request) => {
         const returnUrl = getSearchParam(request, "return_url");
         const page = await prepare(data, extra);
         const error = page.reason ?? undefined;
         return htmlResponse(
-          await page.render(data, session, returnUrl, error),
+          await page.render(data, returnUrl, error),
           page.reason === null ? 200 : 400,
         );
       },
