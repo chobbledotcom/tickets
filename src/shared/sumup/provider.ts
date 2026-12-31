@@ -30,7 +30,7 @@ import {
   type AuthorizedRefundRequest,
   requireProviderRefundAuthorization,
 } from "#payment/refund-provider-authorization.ts";
-import { ErrorCode } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger/index.ts";
 import {
   buildSumupSession,
   resolveSumupCheckoutById,

@@ -19,7 +19,7 @@ import {
   type AdminDestinationId,
   adminPath,
 } from "#shared/admin-surface/index.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";

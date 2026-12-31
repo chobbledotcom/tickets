@@ -4,7 +4,7 @@ import {
   type AttendeeFailureFormatter,
   attendeeFailureFormatter,
 } from "#shared/attendees/failures.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { validatePrice } from "#shared/validation/money.ts";
 
 /** Parse and validate a custom unit price from a form field.

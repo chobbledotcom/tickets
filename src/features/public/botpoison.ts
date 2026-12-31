@@ -12,7 +12,7 @@ import * as v from "valibot";
 import { defineApiClient } from "#shared/api-client.ts";
 import { getBotpoisonSecretKey } from "#shared/config.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 
 /** Botpoison verification endpoint */
 const BOTPOISON_VERIFY_URL = "https://api.botpoison.com/verify";

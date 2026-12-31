@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { getAllCacheStats } from "#shared/cache/registry.ts";
-import { stashForm, takeForm } from "#shared/form-stash.ts";
+import { stashForm, takeForm } from "#shared/forms/stash.ts";
 import {
   FORM_STASH_MAX_BYTES,
   FORM_STASH_MAX_ENTRIES,

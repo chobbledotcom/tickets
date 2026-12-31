@@ -9,7 +9,7 @@ import {
 } from "#payment/helpers.ts";
 import type { SessionMetadata } from "#payment/index.ts";
 import { validatedPaymentSession } from "#payment/validated-session.ts";
-import { ErrorCode } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger/index.ts";
 import {
   debugMessages,
   useDebugLogSpy,

@@ -39,7 +39,7 @@ import {
   type TicketCtx,
 } from "#features/public/types.ts";
 import { byId } from "#fp";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { getTicketFieldsSetting } from "#shared/listings/fields.ts";
 import { verifyQrBookToken } from "#shared/qr/token.ts";
 import { requireValue } from "#shared/required-value.ts";

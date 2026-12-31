@@ -28,9 +28,9 @@ import {
 } from "#features/http/response.ts";
 import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
-import { bestEffort } from "#shared/logger.ts";
+import { bestEffort } from "#shared/logger/index.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { tryResultAsync } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session/private-key.ts";

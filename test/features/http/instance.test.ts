@@ -13,7 +13,7 @@ import type { Stub } from "@std/testing/mock";
 import { insertBuiltSite } from "#features/built-sites/db.ts";
 import type { UpdateTier } from "#features/built-sites/types.ts";
 import { handleRequest } from "#routes";
-import { ErrorCode } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger/index.ts";
 import { initSentry } from "#shared/sentry/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

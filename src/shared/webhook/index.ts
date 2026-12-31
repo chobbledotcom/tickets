@@ -15,7 +15,7 @@ import { getBuiltSiteByRenewalTokenIndex } from "#features/built-sites/db.ts";
 import { sumOf } from "#fp";
 import { bookedSpanDays } from "#shared/dates/index.ts";
 import type { EmailEntry } from "#shared/email/index.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { nowIso } from "#shared/now.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
 import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";

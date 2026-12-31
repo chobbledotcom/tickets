@@ -60,9 +60,9 @@ import {
 } from "#features/logistics/agents-db.ts";
 import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface/index.ts";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { nowMs } from "#shared/now.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";

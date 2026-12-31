@@ -53,7 +53,7 @@ import { settingsApiResource } from "#features/settings/api-schema.ts";
 import { sitePagesApiResource } from "#features/site-pages/api-schema.ts";
 import { STATUS_FIELDS } from "#features/statuses/fields.ts";
 import { stockApiResources } from "#features/stock/api-schema.ts";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import type { AdminFeatureKey } from "#shared/admin/features.ts";
 import {
   CreateListingBodySchema,
   UpdateListingBodySchema,

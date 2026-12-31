@@ -16,7 +16,7 @@ import {
   paymentProviderMode,
 } from "#payment/provider-status.ts";
 import { getPaymentWebhookUrl } from "#payment/webhook-url.ts";
-import { enabledFeaturesWithUsage } from "#shared/admin-features.ts";
+import { enabledFeaturesWithUsage } from "#shared/admin/features.ts";
 import { getCdnHostname } from "#shared/bunny/cdn.ts";
 import {
   getBunnyDnsSubdomainSuffix,

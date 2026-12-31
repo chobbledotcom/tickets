@@ -25,8 +25,8 @@ import {
 } from "#features/admin/entity-write-tab.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { entityReturnPath } from "#shared/admin-pages.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { entityReturnPath } from "#shared/admin/pages.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { getListingAggregateFields } from "#templates/fields/aggregate.ts";
 import type { AdminSession, Listing, ListingWithCount } from "#types";
 import { listingPage } from "./page.ts";

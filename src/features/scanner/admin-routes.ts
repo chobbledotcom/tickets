@@ -12,7 +12,7 @@ import {
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import { pageGuardAt, pageGuardRun } from "#features/http/route-gates.ts";
 import { sortedByString } from "#fp-strings";
-import type { RequestRoute } from "#shared/response-steps.ts";
+import type { RequestRoute } from "#shared/response/steps.ts";
 import { processScan } from "./answer.ts";
 import { scanCacheRoutes } from "./cache.ts";
 import { PRUNE_SCAN_OPERATIONS_RETENTION_DAYS } from "./db.ts";

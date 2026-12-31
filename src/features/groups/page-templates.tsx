@@ -1,7 +1,7 @@
 /** The groups list and create pages. The section sub-nav holds the Add
  *  link, so the list has no Add button. */
 
-import { entityReturnPath } from "#shared/admin-pages.ts";
+import { entityReturnPath } from "#shared/admin/pages.ts";
 import { adminPattern } from "#shared/admin-surface/index.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import {

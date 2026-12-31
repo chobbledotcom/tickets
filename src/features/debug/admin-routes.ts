@@ -45,7 +45,7 @@ import {
   type PaymentProviderMode,
   paymentProviderMode,
 } from "#payment/provider-status.ts";
-import { fail, ok } from "#shared/response.ts";
+import { fail, ok } from "#shared/response/index.ts";
 import { getRuntimeInfo } from "#shared/runtime.ts";
 import { sendSentryTest } from "#shared/sentry/index.ts";
 import { getStorageBackend } from "#shared/storage/config.ts";

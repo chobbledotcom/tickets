@@ -19,8 +19,8 @@ import {
   type AdminFeatureDefinition,
   enabledFeaturesWithUsage,
   featureBySlug,
-} from "#shared/admin-features.ts";
-import type { FormParams } from "#shared/form-data.ts";
+} from "#shared/admin/features.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { adminFeaturePage, featureInUseHelp } from "./features.tsx";
 
 const withAdminFeature = (

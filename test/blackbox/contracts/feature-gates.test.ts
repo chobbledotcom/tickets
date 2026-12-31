@@ -11,7 +11,7 @@ import * as v from "valibot";
 import {
   ADMIN_FEATURES,
   type AdminFeatureKey,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { expectApiError, expectJson } from "#test/blackbox/api.ts";
 import { startFakeStripe } from "#test/blackbox/bookings/fake-stripe.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";

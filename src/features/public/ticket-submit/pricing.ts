@@ -16,7 +16,7 @@ import type { AnswerInfo } from "#features/public/ticket-form.ts";
 import type { TicketCtx } from "#features/public/types.ts";
 import type { CheckoutIntent, CheckoutItem } from "#payment/index.ts";
 import { priceCheckout } from "#shared/checkout/pricing.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { ContactInfo } from "#types";
 import { computeListingAnswerMap, validateTicketFields } from "./parse.ts";
 export const emptyContact = {

@@ -13,9 +13,9 @@ import {
   targetQuery,
 } from "#shared/bulk-email-targets/registry.ts";
 import type { BulkEmailTarget } from "#shared/bulk-email-targets/types.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
-import type { RequestRoute } from "#shared/response-steps.ts";
+import type { RequestRoute } from "#shared/response/steps.ts";
 import { validateDraftInput } from "./domain.ts";
 
 export const COMPOSE_PATH = adminPattern("emails");

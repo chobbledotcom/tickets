@@ -1,5 +1,5 @@
 import type { SettingsPageState } from "#features/settings/state.ts";
-import { parseEnabledFeatures } from "#shared/admin-features.ts";
+import { parseEnabledFeatures } from "#shared/admin/features.ts";
 
 const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");
 

@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { parseListingDefaultsForm } from "#features/settings/listing-defaults.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 
 const parse = (query: string, hasLogistics = true) =>
   parseListingDefaultsForm(new FormParams(query), hasLogistics);

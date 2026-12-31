@@ -9,7 +9,7 @@ import {
   syncTriggers,
 } from "#db/migrations/schema-sync.ts";
 import { sql, sqlName, sqlNames } from "#db/sql.ts";
-import { parseEnabledFeatures } from "#shared/admin-features.ts";
+import { parseEnabledFeatures } from "#shared/admin/features.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { buildMigrationContext } from "#test-utils/migrations.ts";

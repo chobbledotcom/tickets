@@ -20,7 +20,7 @@ import {
   resetEffectiveDomain,
   setEffectiveDomainForTest,
 } from "#shared/config.ts";
-import { ErrorCode } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger/index.ts";
 import {
   createActivatedSuperuser,
   generateSuperuserPassword,

@@ -9,7 +9,7 @@ import {
   parseEnabledFeatures,
   serializeEnabledFeatures,
   setFeatureEnabled,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";

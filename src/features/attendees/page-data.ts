@@ -37,7 +37,7 @@ import { refundWorkRemains } from "#features/refunds/candidates.ts";
 import { attendeeStatusesPart } from "#features/statuses/db.ts";
 import { byId, fieldById, filter, requiredMapValue } from "#fp";
 import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact/info.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { taxSavePlanPart } from "#shared/tax/save.ts";

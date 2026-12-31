@@ -9,7 +9,7 @@ import {
 } from "#features/servicing/page.tsx";
 import { formatCurrency } from "#shared/currency/index.ts";
 import { formatDateLabel } from "#shared/dates/labels.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

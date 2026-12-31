@@ -16,7 +16,7 @@ import {
 } from "#features/admin/entity-write-tab.ts";
 import type { AuthSession } from "#features/auth/index.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupTestEncryptionKey, withEnv } from "#test-utils/env.ts";

@@ -13,7 +13,7 @@ import { handleRequest } from "#routes";
 import {
   ADMIN_FEATURES_BY_KEY,
   type AdminFeatureKey,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { oneServedPath } from "#shared/admin-surface/index.ts";
 import type { App, Target } from "#test/blackbox/driver.ts";
 import { loggedInWithFeatures, openApiKey } from "#test/blackbox/seed.ts";

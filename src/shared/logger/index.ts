@@ -8,15 +8,15 @@
  */
 
 import { errorMessage } from "#shared/error-message.ts";
-import {
-  makeSuppressibleLogFlag,
-  shouldSuppressDebugLogs,
-} from "#shared/log-settings.ts";
 import { addPendingWork, hasPendingWorkScope } from "#shared/pending-work.ts";
 import { redactPath } from "#shared/redact-path.ts";
 import { getRequestId } from "#shared/request/context.ts";
 import { createScope, type ScopeRunner } from "#shared/request/scoped.ts";
 import { tryResultAsync } from "#shared/result.ts";
+import {
+  makeSuppressibleLogFlag,
+  shouldSuppressDebugLogs,
+} from "./settings.ts";
 
 /** Error fan-out held until a critical command has completely unwound. */
 const deferredErrorReports = createScope<ErrorContext[]>();

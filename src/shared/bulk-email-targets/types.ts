@@ -11,7 +11,7 @@
 import * as v from "valibot";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import type { PagePart } from "#db/fill-together.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";
 import { guardFor } from "#shared/validation/guard.ts";

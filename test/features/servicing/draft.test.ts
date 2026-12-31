@@ -37,7 +37,7 @@ import {
   serviceDateProblem,
 } from "#features/servicing/hold-preview-state.ts";
 import { servicingStateRevision } from "#features/servicing/rules.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 describe("servicing draft restoration and account schema", () => {

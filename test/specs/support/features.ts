@@ -9,7 +9,7 @@ import { t } from "#i18n";
 import {
   ADMIN_FEATURES,
   type AdminFeatureDefinition,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import {

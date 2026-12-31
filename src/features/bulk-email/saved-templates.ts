@@ -10,7 +10,7 @@ import { t } from "#i18n";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import type { BulkEmailTarget } from "#shared/bulk-email-targets/types.ts";
 import { MAX_EMAIL_TEMPLATES } from "#shared/limits.ts";
-import { ok } from "#shared/response.ts";
+import { ok } from "#shared/response/index.ts";
 import type { Missing, Written } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";

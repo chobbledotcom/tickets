@@ -6,7 +6,7 @@ import type { IdRouteHandler } from "#features/http/entity.ts";
 import { notFoundResponse, redirect } from "#features/http/response.ts";
 import { formGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import type { AdminFeatureKey } from "#shared/admin/features.ts";
 import { countLabel } from "#shared/format-units.ts";
 import { listingWithCountHandler } from "./listing-entity.ts";
 

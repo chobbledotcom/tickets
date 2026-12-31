@@ -5,8 +5,8 @@
 import type { AuthSession } from "#features/auth/index.ts";
 import { createIdEntityHandler, type IdParam } from "#features/http/entity.ts";
 import { formGuardAt } from "#features/http/route-gates.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { findBuiltSiteByIdPrimary } from "./db.ts";
 import type { BuiltSite } from "./types.ts";
 

@@ -7,7 +7,7 @@ import {
   SERVICING_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
 import { DEMO_SERVICING_NAMES } from "#shared/demo/samples.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { nowIso } from "#shared/now.ts";
 import type { RecordServiceCostInput } from "./cost-rules.ts";
 import { recordServiceCost, type ServicingEvent } from "./db.ts";

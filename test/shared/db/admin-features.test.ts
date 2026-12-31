@@ -9,7 +9,7 @@ import { execute, queryOne } from "#db/client.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { LIVE_STATUSES } from "#payment/subscription-machine-spec.ts";
-import { parseEnabledFeatures } from "#shared/admin-features.ts";
+import { parseEnabledFeatures } from "#shared/admin/features.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";

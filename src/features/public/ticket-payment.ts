@@ -40,7 +40,7 @@ import {
   type PaymentProvider,
 } from "#payment/index.ts";
 import { dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
-import { logDebug } from "#shared/logger.ts";
+import { logDebug } from "#shared/logger/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Group, ListingWithCount } from "#types";
 import {

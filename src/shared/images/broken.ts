@@ -15,7 +15,7 @@ import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { fromBase64 } from "#crypto/utils.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import {
   isNonEmptyString,
   type NonEmptyString,

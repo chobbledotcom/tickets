@@ -13,7 +13,7 @@ import {
   fetchText,
 } from "#shared/fetch.ts";
 import { createHostConfigOverride } from "#shared/host-config.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import {
   emailHost,
   parseEmail,

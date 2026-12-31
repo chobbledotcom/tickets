@@ -8,7 +8,7 @@
  * @module
  */
 
-export * from "#shared/api-example.ts";
+export * from "#shared/admin-api-example/public-listing.ts";
 export {
   logAndNotifyRegistration,
   sendRegistrationWebhooks,

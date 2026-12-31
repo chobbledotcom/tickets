@@ -22,7 +22,7 @@ import {
   PUBLIC_API_MESSAGE_GROUPS,
 } from "#locales/groups.ts";
 import { PUBLIC_PAGES } from "#shared/public/pages.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { readOnlyPage } from "#templates/public/errors.tsx";
 import type { PrefixGate } from "./prefix-fold.ts";
 

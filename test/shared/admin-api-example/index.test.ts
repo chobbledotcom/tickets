@@ -12,7 +12,7 @@ import {
   ADMIN_API_EXAMPLE_ADMIN_LISTING,
   BOOKING_TOTAL_FIELDS,
 } from "#shared/admin-api-example/index.ts";
-import { API_EXAMPLE_LISTING } from "#shared/api-example.ts";
+import { API_EXAMPLE_LISTING } from "#shared/admin-api-example/public-listing.ts";
 import { AdminListingSchema } from "#test-utils/api-schemas.ts";
 import { ADMIN_API_ENDPOINTS, documented } from "./helpers.ts";
 

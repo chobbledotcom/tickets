@@ -11,7 +11,7 @@ import { htmlResponse, redirect } from "#features/http/response.ts";
 import { pageGuardRun } from "#features/http/route-gates.ts";
 import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { parseParams, singleParam } from "#shared/validation/params.ts";
 import { attendeeCheckinQuantityPage } from "./checkin-quantity.tsx";

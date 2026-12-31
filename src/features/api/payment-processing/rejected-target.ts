@@ -25,7 +25,7 @@ import type {
   MalformedRejection,
   SessionRejection,
 } from "#payment/validated-session.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { attendeeBaseFields } from "./create.ts";
 import { extractIntent } from "./metadata.ts";

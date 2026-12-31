@@ -17,7 +17,7 @@ import {
   type SigningCredentials,
 } from "#shared/apple-wallet/index.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 
 /** MIME type for Apple Wallet passes */
 const PKPASS_CONTENT_TYPE = "application/vnd.apple.pkpass";

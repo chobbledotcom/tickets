@@ -35,7 +35,7 @@ import {
   paidPaymentReferenceOf,
   type SessionRejection,
 } from "#payment/validated-session.ts";
-import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
+import { ErrorCode, logDebug, logError } from "#shared/logger/index.ts";
 import { nowMs } from "#shared/now.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
 import { addPendingWork } from "#shared/pending-work.ts";

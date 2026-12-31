@@ -38,9 +38,9 @@ import { pageGuardAt } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { unique } from "#fp";
 import { t } from "#i18n";
-import { adminLandingPath, entityReturnPath } from "#shared/admin-pages.ts";
+import { adminLandingPath, entityReturnPath } from "#shared/admin/pages.ts";
 import { toMinorUnits } from "#shared/currency/index.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { type ChosenImage, imageChoicesOf } from "#shared/images/picker.ts";
 import {
   dimensionsOf,

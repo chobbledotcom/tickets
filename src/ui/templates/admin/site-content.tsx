@@ -5,7 +5,7 @@
  */
 
 import { t } from "#i18n";
-import type { SubmittedValueProps } from "#shared/form-data.ts";
+import type { SubmittedValueProps } from "#shared/forms/data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";

@@ -10,7 +10,7 @@ import {
 } from "#payment/refund-provider-authorization.ts";
 import { handleRequest } from "#routes";
 import { setEffectiveDomainForTest } from "#shared/config.ts";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";

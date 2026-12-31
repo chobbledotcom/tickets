@@ -1,7 +1,7 @@
 // effects: pure
 import { isMaskSentinel } from "#db/settings/mask.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "./data.ts";
 import { effectiveMaxLength, type Field } from "./field.ts";
 import { readSubmittedText } from "./submitted-value.ts";
 import { maxLengthError } from "./text-cap.ts";

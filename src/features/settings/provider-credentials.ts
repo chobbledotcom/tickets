@@ -9,7 +9,7 @@ import { t } from "#i18n";
 import { paymentProviderHasCredentials } from "#payment/provider-status.ts";
 import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   processSecretField,
   type SecretFieldResult,

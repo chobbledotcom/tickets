@@ -41,7 +41,7 @@ import {
   parseEnabledFeatures,
   serializeEnabledFeatures,
   setFeatureEnabled,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import {
   parseListingDefaults,
   serializeListingDefaults,

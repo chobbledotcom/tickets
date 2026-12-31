@@ -6,7 +6,7 @@ import { applySchemaChanges, syncIndexes } from "#db/migrations/schema-sync.ts";
 import { initDb, LATEST_UPDATE } from "#db/migrations.ts";
 import { CONFIG_KEYS } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { parseEnabledFeatures } from "#shared/admin-features.ts";
+import { parseEnabledFeatures } from "#shared/admin/features.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   buildMigrationContext,

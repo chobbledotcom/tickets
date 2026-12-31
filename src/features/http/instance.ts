@@ -20,7 +20,7 @@ import {
   siteAcceptsDeployTier,
 } from "#features/built-sites/types.ts";
 import { getMainInstanceKey, isInstanceApiEnabled } from "#shared/config.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { jsonResponse } from "./response.ts";
 import { defineRoutes } from "./router.ts";
 

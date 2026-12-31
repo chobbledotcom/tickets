@@ -15,7 +15,7 @@ import { readApiKeyAuth, touchApiKeyLastUsed } from "#features/api-keys/db.ts";
 import { parseCookies } from "#features/http/url.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { nowMs } from "#shared/now.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import {

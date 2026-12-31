@@ -13,8 +13,8 @@ import {
 } from "#features/admin/confirmation.ts";
 import type { AuthSession } from "#features/auth/index.ts";
 import { resetI18nForTest, t } from "#i18n";
-import type { AuthedHandlerArgs } from "#shared/app-forms.ts";
-import { FormParams } from "#shared/form-data.ts";
+import type { AuthedHandlerArgs } from "#shared/forms/app.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

@@ -22,13 +22,13 @@ import {
 } from "#features/http/route-gates.ts";
 import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { itemLinkKindRefusal } from "#shared/images/library.ts";
 import { imageOptionsOf } from "#shared/images/picker.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { readItemLinkChoices } from "#shared/item-links/options.ts";
 import { ItemLinkTypeSchema } from "#shared/item-links/target.ts";
-import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
+import { featureGate, type ResponseHandler } from "#shared/response/steps.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { Image } from "#types";

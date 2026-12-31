@@ -7,7 +7,7 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { parseEnabledFeatures } from "#shared/admin-features.ts";
+import { parseEnabledFeatures } from "#shared/admin/features.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { okResult, type Result, refuse } from "#shared/result.ts";

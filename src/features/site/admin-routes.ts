@@ -13,7 +13,6 @@ import { errorRedirect, redirect } from "#features/http/response.ts";
 import { authPageAt, formPolicyAt } from "#features/http/route-gates.ts";
 import { settingsHandler, settingsToggle } from "#features/settings/helpers.ts";
 import { t } from "#i18n";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isBotpoisonEnabled } from "#shared/config.ts";
 import {
   applyDemoOverrides,
@@ -21,6 +20,7 @@ import {
   SITE_CONTACT_DEMO_FIELDS,
   SITE_HOME_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import { maxTextareaValidator } from "#shared/forms/textarea-limit.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -29,7 +29,7 @@ import {
   type PublicListingsMode,
   publicListingsPageServes,
 } from "#shared/public/listings-mode.ts";
-import type { RequestRoute } from "#shared/response-steps.ts";
+import type { RequestRoute } from "#shared/response/steps.ts";
 import {
   SITE_LISTINGS_CHOICES,
   SITE_PAGE_FORMS,

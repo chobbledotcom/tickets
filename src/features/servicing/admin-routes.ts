@@ -26,7 +26,7 @@ import type { TypedRouteHandler } from "#features/http/router.ts";
 import { fieldById } from "#fp";
 import { t } from "#i18n";
 import { setFlashContext } from "#shared/flash/context.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { maxLengthError } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {

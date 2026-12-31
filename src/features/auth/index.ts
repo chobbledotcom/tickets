@@ -10,8 +10,8 @@ import {
   ownerOnlyAudience,
 } from "#shared/admin-surface/definitions.ts";
 import { adminPageAudience } from "#shared/admin-surface/index.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import type { RequestRoute, ResponseHandler } from "#shared/response/steps.ts";
 import {
   type AdminLevel,
   type AdminSession,

@@ -11,7 +11,7 @@ import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
-import type { SubmittedValueProps } from "#shared/form-data.ts";
+import type { SubmittedValueProps } from "#shared/forms/data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { errorFlash } from "#templates/admin/admin-page.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";

@@ -9,7 +9,7 @@
  */
 
 import { map } from "#fp";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import type { AdminFeatureKey } from "#shared/admin/features.ts";
 import {
   SETTINGS_PAGES,
   type SettingsPageKey,

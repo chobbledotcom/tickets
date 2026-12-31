@@ -18,9 +18,9 @@ import {
 import { authResponsePageRoute } from "#features/http/route-gates.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { formHandlerAt } from "#shared/app-forms.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { formHandlerAt } from "#shared/forms/app.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { isPaymentProvider } from "#types";
 import {

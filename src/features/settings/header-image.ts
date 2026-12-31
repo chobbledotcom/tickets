@@ -10,8 +10,8 @@ import { errorRedirect } from "#features/http/response.ts";
 import { multipartPolicyAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { FULL_IMAGE_TARGET } from "#shared/images/targets.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
-import { fail } from "#shared/response.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
+import { fail } from "#shared/response/index.ts";
 import {
   settingsEndpointPath,
   settingsFormId,

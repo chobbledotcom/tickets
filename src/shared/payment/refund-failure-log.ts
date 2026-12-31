@@ -1,4 +1,4 @@
-import { type ErrorCodeType, logError } from "#shared/logger.ts";
+import { type ErrorCodeType, logError } from "#shared/logger/index.ts";
 import { providerFailureOf } from "./provider-failures.ts";
 import type { RefundAttemptResult } from "./refund-attempt.ts";
 

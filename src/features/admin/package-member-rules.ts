@@ -6,7 +6,7 @@
 
 import type { PackageMemberInput } from "#features/groups/fields.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { isValidMemberQuantity } from "#shared/groups/package-member-values.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";

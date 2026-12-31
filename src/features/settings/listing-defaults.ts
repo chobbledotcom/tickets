@@ -15,7 +15,7 @@ import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { maxLengthError } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {

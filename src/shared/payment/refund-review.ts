@@ -8,7 +8,7 @@
  * person. A debug line reaches nobody.
  */
 
-import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
+import { ErrorCode, logDebug, logError } from "#shared/logger/index.ts";
 import type { PaymentProviderType } from "#types";
 import { admissionReason, type WithheldRefund } from "./admit-refund.ts";
 

@@ -24,7 +24,7 @@ import {
   adminDestinationAtOrNull,
 } from "#shared/admin-surface/index.ts";
 import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { bindFirst } from "#shared/fp/bind.ts";
 import {
   type ItemLinkType,

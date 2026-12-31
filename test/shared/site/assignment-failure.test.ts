@@ -4,7 +4,7 @@ import { type Stub, stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { hostEmail } from "#shared/email/index.ts";
-import { ErrorCode } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger/index.ts";
 import {
   reportOutOfStockBuyers,
   reportSiteAssignmentFailure,

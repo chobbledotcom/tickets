@@ -30,13 +30,13 @@ import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
 import { keepParentDailyDatesChildrenCanServe } from "#features/public/booking-dates.ts";
 import { standalonePageServes } from "#features/public/page-listings.ts";
 import { identity } from "#fp";
+import { getEffectiveDomain } from "#shared/config.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
 import {
   createAuthedFormRoute,
   type FormValidator,
-} from "#shared/app-forms.ts";
-import { getEffectiveDomain } from "#shared/config.ts";
-import { getBookableStartDates } from "#shared/dates/index.ts";
-import { FormParams } from "#shared/form-data.ts";
+} from "#shared/forms/app.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { bindFirst } from "#shared/fp/bind.ts";
 import {
   generateQrSvg,

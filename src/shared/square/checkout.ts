@@ -7,6 +7,7 @@ import { checkoutMetadata } from "#payment/checkout-session.ts";
 import { createWithClient, PaymentUserError } from "#payment/helpers.ts";
 import type { CheckoutIntent } from "#payment/index.ts";
 import { providerLineCopy } from "#payment/provider-line-copy.ts";
+import { buildProviderLineItems } from "#payment/provider-line-items.ts";
 import {
   ProviderTransportError,
   type RejectedBuyerField,
@@ -15,9 +16,8 @@ import {
 import { priceCheckout } from "#shared/checkout/pricing.ts";
 import { xCount } from "#shared/count-text.ts";
 import { CHECKOUT_WINDOW_MS } from "#shared/limits.ts";
-import { ErrorCode, logDebug } from "#shared/logger.ts";
+import { ErrorCode, logDebug } from "#shared/logger/index.ts";
 import { normalizePhone } from "#shared/phone.ts";
-import { buildProviderLineItems } from "#shared/provider-line-items.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   epochMsToIso,

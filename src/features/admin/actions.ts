@@ -22,7 +22,7 @@ import {
 } from "#features/http/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface/index.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { IsoMonthSchema } from "#shared/validation/date.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";

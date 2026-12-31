@@ -22,7 +22,7 @@ import {
   logError,
   logErrorLocal,
   withDeferredErrorReports,
-} from "#shared/logger.ts";
+} from "#shared/logger/index.ts";
 import { flushPendingWork } from "#shared/pending-work.ts";
 import { stripeClientRuntime } from "#shared/stripe/runtime.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";

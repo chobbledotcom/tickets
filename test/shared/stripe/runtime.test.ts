@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { stripeApi } from "#shared/stripe/index.ts";
 import {
   sanitizeStripeError,

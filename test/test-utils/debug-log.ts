@@ -1,7 +1,7 @@
 import { afterEach, beforeEach } from "@std/testing/bdd";
 import type { Spy } from "@std/testing/mock";
 import { map } from "#fp";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { useConsoleSpy } from "#test-utils/error-spy.ts";
 
 /** Return the first value from each captured debug call. */

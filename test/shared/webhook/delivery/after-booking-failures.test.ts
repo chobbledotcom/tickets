@@ -13,7 +13,7 @@ import {
   updateBuiltSiteRenewalState,
 } from "#features/built-sites/db.ts";
 import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
-import { ErrorCode } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger/index.ts";
 import { logAndNotifyRegistration } from "#shared/webhook/delivery.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

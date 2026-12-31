@@ -1,6 +1,6 @@
 import { requiredMapValue } from "#fp";
 import { reportRefundNotRecorded } from "#shared/invariant-errors.ts";
-import { withDeferredErrorReports } from "#shared/logger.ts";
+import { withDeferredErrorReports } from "#shared/logger/index.ts";
 import {
   type RefundAuthorityReceipt,
   recordProviderRefunds,

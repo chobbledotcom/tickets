@@ -25,16 +25,16 @@ import {
 } from "#features/http/response.ts";
 import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface/index.ts";
-import type { FormParams } from "#shared/form-data.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   processSecretField,
   type SecretFieldResult,
 } from "#shared/forms/secret.ts";
 import type { ValidationResult } from "#shared/forms/validation.ts";
 import { mapValidationError } from "#shared/optional-validate.ts";
-import { ok } from "#shared/response.ts";
-import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
+import { ok } from "#shared/response/index.ts";
+import type { RequestRoute, ResponseHandler } from "#shared/response/steps.ts";
 import {
   type SettingsEndpointName,
   settingsEndpointReturnPath,

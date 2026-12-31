@@ -6,7 +6,7 @@
 
 import { t } from "#i18n";
 import type { EvidenceCaptureId } from "#scripts/specs/evidence/declarations.ts";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import type { AdminFeatureKey } from "#shared/admin/features.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   enablePublicSite,

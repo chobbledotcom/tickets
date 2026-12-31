@@ -16,8 +16,8 @@ import {
 } from "#features/http/response.ts";
 import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { t } from "#i18n";
-import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import { createFormRoute, publicFormPage } from "#shared/forms/app.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { getJoinForm } from "#templates/fields/admin.ts";
 import type { User } from "#types";
 import { joinCompletePage, joinErrorPage, joinPage } from "./templates.tsx";

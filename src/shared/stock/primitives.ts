@@ -2,7 +2,7 @@
 /** The fixed words and limits of warehouse stock. */
 
 import * as v from "valibot";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { integerAtLeast, parseSignedInt } from "#shared/validation/number.ts";
 

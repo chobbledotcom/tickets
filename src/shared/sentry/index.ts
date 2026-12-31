@@ -14,7 +14,7 @@ import { BUILD_COMMIT } from "#shared/build/info.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
 import { stateCell } from "#shared/fp/cells.ts";
-import { type ErrorContext, formatErrorMessage } from "#shared/logger.ts";
+import { type ErrorContext, formatErrorMessage } from "#shared/logger/index.ts";
 import { getRequestId, getRequestTrace } from "#shared/request/context.ts";
 import { getTracedRoute, getTracedUrl } from "#shared/request/trace.ts";
 

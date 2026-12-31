@@ -38,11 +38,11 @@ import {
   adminDestination,
   afterSavePath,
 } from "#shared/admin-surface/index.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { AdminSession } from "#types";
 import type {

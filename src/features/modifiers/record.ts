@@ -13,7 +13,7 @@ import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { refuseTheWriteOn } from "#db/transaction-error.ts";
 import { t } from "#i18n";
-import { parseEnabledFeatures } from "#shared/admin-features.ts";
+import { parseEnabledFeatures } from "#shared/admin/features.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";

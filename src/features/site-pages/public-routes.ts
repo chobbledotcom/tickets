@@ -22,7 +22,7 @@ import { definePageRead } from "#features/public/verified-page-read.ts";
 import type { Review } from "#features/reviews/types.ts";
 import { PUBLIC_PAGES } from "#shared/public/pages.ts";
 import { requirePublicSite } from "#shared/public/site.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
 import type { Image } from "#types";
 import { getSitePageBySlugIndex } from "./db.ts";

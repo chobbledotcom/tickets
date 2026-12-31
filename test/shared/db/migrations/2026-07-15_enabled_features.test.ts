@@ -9,7 +9,7 @@ import { sql } from "#db/sql.ts";
 import {
   parseEnabledFeatures,
   serializeEnabledFeatures,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { buildMigrationContext } from "#test-utils/migrations.ts";
 import {

@@ -12,14 +12,14 @@ import { notFoundResponse, redirect } from "#features/http/response.ts";
 import { formPolicyAt } from "#features/http/route-gates.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { authedHandlerWithStep } from "#shared/app-forms.ts";
+import { authedHandlerWithStep } from "#shared/forms/app.ts";
 import {
   type ChangeOrder,
   type MoveOutcome,
   type MovePlace,
   moveKey,
 } from "#shared/reorder.ts";
-import type { ParamsRoute } from "#shared/response-steps.ts";
+import type { ParamsRoute } from "#shared/response/steps.ts";
 import type { IdRow, OrderedListSpec, ParentOf, RowParams } from "./index.ts";
 
 /** The order of a list whose rows go by their id. A list under a parent

@@ -6,7 +6,7 @@ import {
   parseAttendeeForm,
   toLedgerOrder,
 } from "#features/attendees/form-model.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import {
   line,
   makeForm,

@@ -15,7 +15,7 @@ import {
 import { paymentMovePart } from "#db/payment-admit-move.ts";
 import { mapNotNullish } from "#fp";
 import { pickContactInfo } from "#shared/contact/info.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { requireRequestPrivateKey } from "#shared/session/private-key.ts";

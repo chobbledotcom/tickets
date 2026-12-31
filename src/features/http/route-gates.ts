@@ -26,15 +26,15 @@ import {
   pageGuardFor,
   type SessionGuard,
 } from "#features/auth/index.ts";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import type { AdminFeatureKey } from "#shared/admin/features.ts";
 import type { AdminDestinationDef } from "#shared/admin-surface/definitions.ts";
 import type {
   AdminDestinationId,
   AdminPatternFor,
 } from "#shared/admin-surface/ids.ts";
 import { adminDestinationAt } from "#shared/admin-surface/index.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import type { RequestRoute, ResponseHandler } from "#shared/response/steps.ts";
 import { gateRoutesByFeature } from "#shared/rest/resource-feature.ts";
 import { notFoundResponse } from "./response.ts";
 import type { TypedRouteHandler } from "./router.ts";

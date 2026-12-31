@@ -28,7 +28,7 @@ import {
 import { step } from "#e2e/log.ts";
 import { bookComplexOrder, verifyComplexOrder } from "#e2e/order-flow.ts";
 import { observeStripeSubscription } from "#e2e/providers/stripe.ts";
-import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
+import { ErrorCode, errorCodeLabel } from "#shared/logger/index.ts";
 
 /** Monthly recurring charge (minor units) used by live subscription scenarios. */
 const SUBSCRIPTION_RECURRING_MINOR = 250;

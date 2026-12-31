@@ -12,7 +12,7 @@ import { itemImagesPart } from "#features/images/item-routes.ts";
 import { ItemImagesPanel } from "#features/images/templates.tsx";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface/index.ts";
-import type { SubmittedValueProps } from "#shared/form-data.ts";
+import type { SubmittedValueProps } from "#shared/forms/data.ts";
 import type { ItemLinkType } from "#shared/item-links/target.ts";
 import {
   type AdminRecord,

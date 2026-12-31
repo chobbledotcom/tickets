@@ -25,7 +25,7 @@ import {
   contactInfoFrom,
   pickContactInfo,
 } from "#shared/contact/info.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { billedUnitPrice } from "#shared/manual-add-bill.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order/select.ts";
 import { requireValue } from "#shared/required-value.ts";

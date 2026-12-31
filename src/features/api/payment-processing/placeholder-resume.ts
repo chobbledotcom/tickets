@@ -37,7 +37,7 @@ import {
   sessionAnswerOf,
 } from "#payment/row-state.ts";
 import { paidPaymentReferenceOf } from "#payment/validated-session.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { recordPlaceholderRefund } from "#shared/refund-ledger/placeholder.ts";
 import { businessTime } from "./metadata.ts";
 import {

@@ -11,7 +11,7 @@
  */
 
 import { firstMatch } from "#fp";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { nowMs } from "#shared/now.ts";
 import { attendeeSpec } from "./attendee.ts";
 import { audienceSpec } from "./audience.ts";

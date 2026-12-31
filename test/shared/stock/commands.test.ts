@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { STOCK_LOCATION_FAILURE_STATUS } from "#shared/stock/commands.ts";
 import { STOCK_LOCATION_MACHINE } from "#shared/stock/machines.ts";
 import { formRevisionOrNull, RevisionSchema } from "#shared/stock/revision.ts";

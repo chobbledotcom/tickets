@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { SupportMessagePanel } from "#features/built-sites/support-message-template.tsx";
 import type { BuiltSite } from "#features/built-sites/types.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import type { SupportMessageResult } from "#shared/site/support-message.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

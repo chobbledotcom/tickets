@@ -5,14 +5,14 @@ import {
   redirect,
 } from "#features/http/response.ts";
 import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import {
   type ValidationResult,
   validateForm,
 } from "#shared/forms/validation.ts";
 import { RECALCULATE_FIELD_NAME } from "#shared/recalculate-fields.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { errorResult } from "#shared/result.ts";
 import type { AdminSession } from "#types";
 

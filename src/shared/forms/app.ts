@@ -10,9 +10,9 @@ import {
 } from "#features/http/response.ts";
 import { formPolicyAt } from "#features/http/route-gates.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import type { ValidationResult } from "#shared/forms/validation.ts";
-import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
+import type { ParamsRoute, ResponseHandler } from "#shared/response/steps.ts";
+import type { FormParams } from "./data.ts";
+import type { ValidationResult } from "./validation.ts";
 
 export type FormValidator<TValues> = {
   validate: (form: FormParams) => ValidationResult<TValues>;

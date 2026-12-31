@@ -15,7 +15,7 @@ import {
   sendRegistrationEmails,
 } from "#shared/email/registration.ts";
 import { fetchText, ResponseBodyTooLargeError } from "#shared/fetch.ts";
-import { bestEffort, ErrorCode, logError } from "#shared/logger.ts";
+import { bestEffort, ErrorCode, logError } from "#shared/logger/index.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import {
   loadRegistrationPackageFacts,

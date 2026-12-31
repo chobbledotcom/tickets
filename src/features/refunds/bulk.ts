@@ -16,8 +16,8 @@ import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import { pageGuardRun } from "#features/http/route-gates.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
-import { fail, ok } from "#shared/response.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import { fail, ok } from "#shared/response/index.ts";
 import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { ListingWithCount } from "#types";
 import {

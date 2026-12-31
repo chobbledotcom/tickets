@@ -5,14 +5,14 @@ import type { NavNode } from "#features/site-pages/types.ts";
 import {
   parseEnabledFeatures,
   setFeatureEnabled,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import {
   adminLandingPath,
   adminNavigation,
   entityReturnPath,
   readOnlyGetRoutePatterns,
   readOnlyWriteRoutePatterns,
-} from "#shared/admin-pages.ts";
+} from "#shared/admin/pages.ts";
 import type {
   AdminDestinationDef,
   AdminSurfaceContext,

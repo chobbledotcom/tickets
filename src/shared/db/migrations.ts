@@ -22,7 +22,7 @@ import {
 import type { StatementClient } from "#db/statement-client.ts";
 import { lazyRef } from "#fp";
 import { resetAllCaches } from "#shared/cache/registry.ts";
-import { logDebug } from "#shared/logger.ts";
+import { logDebug } from "#shared/logger/index.ts";
 import { nowIso } from "#shared/now.ts";
 import { addPendingWork, hasPendingWorkScope } from "#shared/pending-work.ts";
 import { withErrorHandler } from "#shared/result.ts";

@@ -12,7 +12,7 @@ import {
 import type { BuiltSite } from "#features/built-sites/types.ts";
 import { compact, range } from "#fp";
 import { addMonthsIso } from "#shared/dates/index.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
 import { generateRenewalToken } from "#shared/renewal/token.ts";

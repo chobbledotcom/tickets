@@ -20,10 +20,10 @@ import {
 import { guardedDestinationRoutes } from "#features/http/route-gates.ts";
 import { compact, mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
-import { entityReturnPath } from "#shared/admin-pages.ts";
+import { entityReturnPath } from "#shared/admin/pages.ts";
 import { adminPattern } from "#shared/admin-surface/index.ts";
 import { xCount } from "#shared/count-text.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { commaParts } from "#shared/split.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { AdminSession, Group, ListingWithCount } from "#types";

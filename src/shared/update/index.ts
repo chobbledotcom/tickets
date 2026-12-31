@@ -14,7 +14,7 @@ import {
 } from "#features/builder/dry-run.ts";
 import { compact, lazyRef } from "#fp";
 import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build/info.ts";
-import { logDebug } from "#shared/logger.ts";
+import { logDebug } from "#shared/logger/index.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
 import { parseJson } from "#shared/validation/parse.ts";
 

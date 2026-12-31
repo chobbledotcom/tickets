@@ -7,7 +7,7 @@ import {
   adminReactivateGroupPage,
 } from "#features/groups/action-templates.tsx";
 import { resetI18nForTest } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import {
   OWNER_SESSION,

@@ -10,7 +10,7 @@ import {
 } from "#payment/refund-attempt.ts";
 import { loggedRefundFailure } from "#payment/refund-failure-log.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
-import { ErrorCode } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger/index.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 import type { SquareClient } from "./client.ts";
 import { readSquareById, squareRefundFailure } from "./outcomes.ts";

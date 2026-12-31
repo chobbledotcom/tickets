@@ -11,7 +11,7 @@ import {
 } from "#shared/attendees/links.ts";
 import { formatDatetimeShort } from "#shared/dates/index.ts";
 import { formatRecordDate } from "#shared/dates/labels.ts";
-import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
+import { ErrorCode, errorCodeLabel } from "#shared/logger/index.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";

@@ -30,15 +30,15 @@ import { getSearchParam } from "#features/http/url.ts";
 import { byId, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import type { PaymentRecoveryAction } from "#payment/admit-move.ts";
-import { createAuthedHandler } from "#shared/app-forms.ts";
 import {
   PENDING_NOTIFICATION,
   type PendingNotificationFlag,
 } from "#shared/attendees/notification-flags.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { createAuthedHandler } from "#shared/forms/app.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { pairKey } from "#shared/keys.ts";
 import { parseListingFields } from "#shared/listings/fields.ts";
-import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
+import type { ParamsRoute, ResponseHandler } from "#shared/response/steps.ts";
 import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type {
   AdminSession,

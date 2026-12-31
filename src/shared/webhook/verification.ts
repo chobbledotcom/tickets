@@ -1,7 +1,11 @@
 import { parseWebhookPayload } from "#payment/helpers.ts";
 import type { WebhookEvent, WebhookVerifyResult } from "#payment/index.ts";
 import { bindFirst } from "#shared/fp/bind.ts";
-import { ErrorCode, type ErrorCodeType, logError } from "#shared/logger.ts";
+import {
+  ErrorCode,
+  type ErrorCodeType,
+  logError,
+} from "#shared/logger/index.ts";
 import {
   checkSignedWebhook,
   type RefusalFacts,

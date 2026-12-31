@@ -14,7 +14,7 @@ import {
 import type { PathMethodRoute } from "#features/http/types.ts";
 import { missingPageRedirectOrNull } from "#features/redirects/missing-page.ts";
 import { t, withMessageGroups } from "#i18n";
-import { withLazyLogger } from "#shared/lazy-logger.ts";
+import { withLazyLogger } from "#shared/logger/lazy.ts";
 import {
   invalidReadOnlyCutoffOrNull,
   siteMode,

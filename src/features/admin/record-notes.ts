@@ -38,7 +38,7 @@ import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestinationAt } from "#shared/admin-surface/index.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import {
   getSessionPrivateKey,

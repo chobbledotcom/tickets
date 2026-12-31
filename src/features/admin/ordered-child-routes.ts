@@ -37,8 +37,8 @@ import { t } from "#i18n";
 import {
   createAuthedFormRoute,
   type FormValidator,
-} from "#shared/app-forms.ts";
-import type { FormParams } from "#shared/form-data.ts";
+} from "#shared/forms/app.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type {
   IdRow,
   OrderedListSpec,
@@ -49,7 +49,7 @@ import {
   type OrderedListStore,
   orderedListRoutes,
 } from "#shared/ordered-lists/routes.ts";
-import type { ParamsRoute } from "#shared/response-steps.ts";
+import type { ParamsRoute } from "#shared/response/steps.ts";
 import type { TextChildMutations } from "#shared/rest/crud-api-types.ts";
 import type { LoadAfterWriteCommand } from "#shared/rest/record-contract.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";

@@ -17,7 +17,7 @@ import {
 } from "#db/square-link-ends.ts";
 import type { SquareLinkEndEventId } from "#payment/square-link-end-machine-spec.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import { ErrorCode, logDebug, tryOrLogError } from "#shared/logger.ts";
+import { ErrorCode, logDebug, tryOrLogError } from "#shared/logger/index.ts";
 import { dueBatchRunner } from "#shared/maintenance/definition.ts";
 import { squareApi } from "./api.ts";
 import { SQUARE_LINK_EXPIRY_BATCH } from "./limits.ts";

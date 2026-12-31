@@ -14,8 +14,8 @@ import {
   type SigningCredentials,
   trimAuthToken,
 } from "#shared/apple-wallet/index.ts";
-import { logDebug } from "#shared/logger.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import { logDebug } from "#shared/logger/index.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { buildPkpassForToken } from "./index.ts";
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;

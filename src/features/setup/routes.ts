@@ -14,9 +14,14 @@ import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { DEFAULT_COUNTRY, isValidCountry } from "#shared/countries.ts";
 import { signCsrfToken, verifySignedCsrfToken } from "#shared/csrf.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
-import { ErrorCode, logDbError, logDebug, logError } from "#shared/logger.ts";
+import {
+  ErrorCode,
+  logDbError,
+  logDebug,
+  logError,
+} from "#shared/logger/index.ts";
 import { getSetupForm } from "#templates/fields/admin.ts";
 import { setupCompletePage, setupPage } from "./templates.tsx";
 

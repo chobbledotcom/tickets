@@ -4,7 +4,7 @@
 
 import { withEntity } from "#features/http/entity.ts";
 import { notFoundResponse } from "#features/http/response.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 
 /** Wraps a loader so a route can pass its params first, then its handler. */

@@ -10,7 +10,7 @@ import type { ListingBooking } from "#db/attendee-types.ts";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import { countsPerDate } from "#shared/capacity/rules.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order/select.ts";

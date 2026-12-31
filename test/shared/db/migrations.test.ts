@@ -18,7 +18,7 @@ import {
 } from "#db/migrations.ts";
 import { sql } from "#db/sql.ts";
 import { sqlOf } from "#db/sql-text.ts";
-import { parseEnabledFeatures } from "#shared/admin-features.ts";
+import { parseEnabledFeatures } from "#shared/admin/features.ts";
 import { insertBrokenImage } from "#test-utils/admin-images.ts";
 import { markMigrationsForRerun } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

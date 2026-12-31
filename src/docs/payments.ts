@@ -29,4 +29,4 @@
 export * from "#booking/index.ts";
 export * from "#payment/helpers.ts";
 export * from "#payment/index.ts";
-export * from "#shared/provider-line-items.ts";
+export * from "#payment/provider-line-items.ts";

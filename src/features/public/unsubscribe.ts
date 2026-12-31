@@ -19,9 +19,9 @@ import {
   redirect,
 } from "#features/http/response.ts";
 import { t } from "#i18n";
-import { createFormRoute } from "#shared/app-forms.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
+import { createFormRoute } from "#shared/forms/app.ts";
 import {
   contactHashOrNull,
   unsubscribeForm,

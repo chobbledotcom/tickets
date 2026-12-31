@@ -25,7 +25,7 @@ import {
   type SessionRejection,
   validatedPaymentSession,
 } from "#payment/validated-session.ts";
-import { type LogCategory, logDebug } from "#shared/logger.ts";
+import { type LogCategory, logDebug } from "#shared/logger/index.ts";
 import { extractSessionMetadata } from "#shared/session/metadata.ts";
 import { sumupApi } from "./index.ts";
 import type { SumupCheckout, SumupCheckoutStatus } from "./observation.ts";
