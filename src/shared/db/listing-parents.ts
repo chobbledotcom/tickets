@@ -8,6 +8,10 @@
  */
 
 import { datelessGroupRemainingForListingsPart } from "#db/attendees/capacity/groups.ts";
+import {
+  directChildListingIds,
+  relatedListingIds,
+} from "#db/attendees/capacity/listing-groups.ts";
 import { queryIdColumn, resultRows, type TxScope } from "#db/client.ts";
 import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -16,6 +20,7 @@ import { guardEdgeWriteTx } from "#db/listing-edge-write.ts";
 import { requireCurrentRelationshipRules } from "#db/listing-relationship-validation.ts";
 import {
   listingReadsNeedPrimary,
+  listingsByIdsQueryPart,
   requireListingsWithCountsByIds,
 } from "#db/listings/records.ts";
 import {
@@ -35,7 +40,6 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
-import { countsPerDate } from "#shared/capacity/rules.ts";
 import { idSet } from "#shared/fp/records.ts";
 import {
   type EdgeListing,
@@ -145,31 +149,45 @@ export const primeListingLinks = (
   return listingGroups.primeForKeys(ids, memberships);
 };
 
-/** Read edges, group memberships, and caller parts for a listing array. */
-export const readListingLinksFor = <
+/** Read edges, direct child listings, group memberships, and caller parts. */
+export const readListingLinksFor = async <
   Parts extends Record<string, PagePart<unknown>>,
 >(
   listings: readonly ListingWithCount[],
   build: (ids: number[]) => Parts,
 ) => {
   const ids = listings.map((listing) => listing.id);
-  return readPage({ ...listingLinkParts(ids), ...build(ids) });
+  const childIds = directChildListingIds(ids);
+  const edgesPart = listingEdges.bothPart(ids);
+  const membershipsPart = listingGroups.idsByKeyPart(
+    relatedListingIds(ids, [childIds]),
+  );
+  const result = await readPage({
+    childListings: listingsByIdsQueryPart(childIds),
+    edges: edgesPart,
+    memberships: membershipsPart,
+    ...build(ids),
+  });
+  const edges = await edgesPart.rows();
+  const memberships = await membershipsPart.rows();
+  const resolvedChildIds = unique(
+    ids.flatMap((id) => requiredMapValue(edges, id).pointsAt),
+  );
+  listingGroups.primeForKeys(
+    unique([...ids, ...resolvedChildIds]),
+    memberships,
+  );
+  return result;
 };
 
 /** The child blockers and date-less capped-group remaining for direct booking,
  * with their links. The primed membership answers the rendered page without a
  * later read. */
-export const readDirectBookingLinks = (
-  listings: readonly ListingWithCount[],
-) => {
-  const dateLessIds = mapNotNullish((listing: ListingWithCount) =>
-    countsPerDate(listing.listingType) ? null : listing.id,
-  )(listings);
-  return readListingLinksFor(listings, (ids) => ({
+export const readDirectBookingLinks = (listings: readonly ListingWithCount[]) =>
+  readListingLinksFor(listings, (ids) => ({
     blocked: nonStandaloneChildIdsPart(ids),
-    groupRemaining: datelessGroupRemainingForListingsPart(dateLessIds),
+    groupRemaining: datelessGroupRemainingForListingsPart(ids),
   }));
-};
 
 /** Of the given listing ids, the set that are children not sold on their own
  * (`listings.bookable_alone = 0`). A child flagged `bookable_alone` keeps its

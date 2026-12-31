@@ -167,6 +167,10 @@ const listingsCache = tableCache(
   tables.listings,
   createKeyedCache<ListingWithCount>({
     allPart: rawAllListingsPart,
+    byKeysPart: (slugIndexes) =>
+      listingsQueryPart({
+        where: { slugIndexes: slugIndexes as BlindIndex[] },
+      }),
     fetchByIds: (ids) => getListingsWithCounts({ ids: [...ids] }),
     // The cache keys each listing by its slug index.
     fetchByKeys: (slugIndexes) =>
@@ -278,6 +282,12 @@ export const listingsByIdsQueryPart = (
   ids: ValuesStatement<number>,
 ): PagePart<ListingWithCount[]> =>
   listingsCache.byQueryPart(() => listingsQueryPart({ where: { ids } }));
+
+/** Listings matching slug blind indexes, primed into the cache on miss. */
+export const listingsBySlugIndexesPart = (
+  slugIndexes: readonly string[],
+): PagePart<(ListingWithCount | null)[]> =>
+  listingsCache.byKeysPart(slugIndexes);
 
 /** Read every listing with effective defaults and aggregate projections. */
 /* jscpd:ignore-start -- one-line entity cache facade */

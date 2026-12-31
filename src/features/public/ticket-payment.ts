@@ -51,6 +51,7 @@ import {
   singleDailyParent,
 } from "./booking-dates.ts";
 import {
+  allChildListings,
   listingIdsWithChildren,
   loadChildrenByParentId,
   loadPackageCapacity,
@@ -58,9 +59,14 @@ import {
 } from "./child-listings.ts";
 import { judgeSubmittedCart } from "./judge-cart.ts";
 import { bookingPageFields } from "./render-context.ts";
+import type {
+  GroupAvailability,
+  TicketRenderExtras,
+} from "./reservations/types.ts";
 import { listingsWithQuantity } from "./ticket-form.ts";
 import type {
   ChildrenByParentId,
+  GalleryTarget,
   ListingQty,
   TicketCtx,
   TicketSharedContext,
@@ -269,7 +275,7 @@ export const prepareBookingGroup = async (
 export const ticketGalleryTarget = (
   activeListings: readonly TicketListing[],
   group?: Group,
-): TicketSharedContext["galleryTarget"] => {
+): GalleryTarget => {
   if (group) return { id: group.id, type: "group" };
   if (activeListings.length === 1) {
     const sole = requireValue(
@@ -315,10 +321,13 @@ const bookingSelection = (
  * holidays only when the page has children. */
 const loadBookingPage = async (
   activeListings: TicketListing[],
-  galleryTarget: TicketCtx["galleryTarget"],
+  galleryTarget: GalleryTarget,
   listingIds: number[],
   allListingIds: number[],
   childrenByParentId: ChildrenByParentId,
+  groupDescription: string | undefined,
+  packages: readonly PagePackage[],
+  terms: string,
   showPage: boolean,
 ) => {
   const hasChildren = childrenByParentId.size > 0;
@@ -326,16 +335,23 @@ const loadBookingPage = async (
     hasChildren ||
     activeListings.some(({ listing }) => listing.listingType === "daily");
   if (showPage) {
-    const rendered = await bookingPageFields(
-      galleryTarget,
-      listingIds,
+    const rendered = await bookingPageFields({
       allListingIds,
-      needsHolidays,
-    );
+      children: allChildListings(childrenByParentId),
+      childrenByParentId,
+      galleryTarget,
+      groupDescription,
+      includeHolidays: needsHolidays,
+      listings: activeListings,
+      packages,
+      pageListingIds: listingIds,
+      terms,
+    });
     return {
       cartDateItems: await dailyDateItems(activeListings, rendered.holidays),
       fields: rendered.fields,
       holidays: rendered.holidays,
+      listings: rendered.listings,
     };
   }
   const { fields, holidays } = await readPage({
@@ -346,6 +362,7 @@ const loadBookingPage = async (
     cartDateItems: await dailyDateItems(activeListings, holidays),
     fields,
     holidays,
+    listings: activeListings,
   };
 };
 
@@ -353,7 +370,12 @@ export const getTicketContext = async (
   activeListings: TicketListing[],
   selection?: BookingGroup | CartSelection,
   showPage = false,
-): Promise<TicketSharedContext> => {
+  groupRemaining?: ReadonlyMap<number, number>,
+): Promise<
+  TicketSharedContext &
+    GroupAvailability &
+    TicketRenderExtras & { listings: TicketListing[] }
+> => {
   const listingIds = activeListings.map((e) => e.listing.id);
   const { group, packages, pageHidden } = bookingSelection(
     activeListings,
@@ -361,18 +383,33 @@ export const getTicketContext = async (
     selection,
   );
   const capacity = selection?.capacity;
+  const knownGroupRemaining =
+    selection && "groupRemaining" in selection
+      ? selection.groupRemaining
+      : groupRemaining;
   const childrenByParentId =
     capacity?.childrenByParentId ??
-    (await loadChildrenByParentId(activeListings));
+    (await loadChildrenByParentId(activeListings, knownGroupRemaining));
   const globalTerms = settingsRead.terms;
   const galleryTarget = ticketGalleryTarget(activeListings, group);
   const allListingIds = listingIdsWithChildren(listingIds, childrenByParentId);
-  const { cartDateItems, fields, holidays } = await loadBookingPage(
+  const terms = group
+    ? group.termsAndConditions || globalTerms || ""
+    : combinedPackageTerms(packages, globalTerms || "");
+  const {
+    cartDateItems,
+    fields,
+    holidays,
+    listings: loadedListings,
+  } = await loadBookingPage(
     activeListings,
     galleryTarget,
     listingIds,
     allListingIds,
     childrenByParentId,
+    group?.description,
+    packages,
+    terms,
     showPage,
   );
   // The dates the page can offer start from what EVERY daily listing supports.
@@ -396,9 +433,6 @@ export const getTicketContext = async (
     childrenByParentId,
     holidays,
   );
-  const terms = group
-    ? group.termsAndConditions || globalTerms || ""
-    : combinedPackageTerms(packages, globalTerms || "");
   return {
     galleryImages: [],
     ...fields,
@@ -406,7 +440,7 @@ export const getTicketContext = async (
     childDatesById,
     childrenByParentId,
     dates,
-    galleryTarget,
+    listings: loadedListings,
     packageGroupRemainingByGroupId:
       capacity?.groupRemainingByGroupId ?? new Map<number, number>(),
     packageMemberGroupIds:

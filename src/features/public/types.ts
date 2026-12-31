@@ -24,6 +24,11 @@ import type { ListingWithCount } from "#types";
  * slugs). */
 export type ChildrenByParentId = Map<number, TicketListing[]>;
 
+/** The header entity whose image gallery the public page renders: the group
+ * on a group page, or the sole listing on a single-listing page. Null for a
+ * multi-listing combo. */
+export type GalleryTarget = { type: "group" | "listing"; id: number } | null;
+
 /** Ticket shared context shape */
 export type TicketSharedContext = TicketDisplayFields &
   TicketAvailabilityData & {
@@ -32,10 +37,6 @@ export type TicketSharedContext = TicketDisplayFields &
     questions: QuestionWithAnswers[];
     questionListingMap: QuestionListingMap;
     childrenByParentId: ChildrenByParentId;
-    /** The header entity whose image gallery the public page renders: the group
-     * on a group page, or the sole listing on a single-listing page. Null for a
-     * multi-listing combo. Only the displayed page needs the images. */
-    galleryTarget: { type: "group" | "listing"; id: number } | null;
     /** Whether the page root is hidden. A group is the root, not its members. */
     pageHidden: boolean;
     /** The package bundles sold on this page, in page order — each carrying its

@@ -26,6 +26,8 @@ import { requestCache } from "#shared/request/cache.ts";
 /** Reads over a keyed entity cache. */
 export type KeyedCache<T> = CacheReadPolicy & {
   allPart: () => PagePart<T[]>;
+  /** Rows by secondary key for a shared batch, priming the cache on miss. */
+  byKeysPart: (keys: readonly string[]) => PagePart<(T | null)[]>;
   /** Rows from a custom query part, served from the full cache when warm. */
   byQueryPart: (build: () => PagePart<T[]>) => PagePart<T[]>;
   getAll: () => Promise<T[]>;
@@ -54,6 +56,8 @@ export type KeyedCacheConfig<T> = {
    * whole-set load with fewer queries and no extra single-row SQL.
    */
   fetchByIds?: (ids: number[]) => Promise<T[]>;
+  /** Optional page-part loader by secondary keys for batching large tables. */
+  byKeysPart?: (keys: string[]) => PagePart<T[]>;
   /**
    * Load rows by secondary key in one query (only those that exist). Provide it
    * for large tables. Omit it for small tables, where `getByKeys` scans the
@@ -136,14 +140,31 @@ const keyedRows = <T>(
         : rawAllPart(generation.current());
     });
 
-  const byQueryPart = (build: () => PagePart<T[]>): PagePart<T[]> =>
-    cachedOr(() => {
-      const gen = generation.current();
-      return refillPart(build(), gen, (loaded) => {
-        for (const row of loaded) remember(gen, row);
-        return loaded;
-      });
+  const loadRows = (part: PagePart<T[]>): PagePart<T[]> => {
+    const gen = generation.current();
+    return refillPart(part, gen, (loaded) => {
+      for (const row of loaded) remember(gen, row);
+      return loaded;
     });
+  };
+
+  const byQueryPart = (build: () => PagePart<T[]>): PagePart<T[]> =>
+    cachedOr(() => loadRows(build()));
+
+  const byKeysPart = (keys: readonly string[]): PagePart<(T | null)[]> => {
+    const { hits, missing } = partitionCached(unique([...keys]), (key) =>
+      byKey.get(key),
+    );
+    if (missing.length === 0 || freshFull() !== null) {
+      return knownPart(keys.map((key) => hits.get(key) ?? null));
+    }
+    const fetchKeys = config.byKeysPart;
+    const source = fetchKeys ? loadRows(fetchKeys(missing)) : allPart();
+    return projectPart(source, (loaded) => {
+      const fetched = new Map(loaded.map((row) => [keyOf(row), row] as const));
+      return keys.map((key) => hits.get(key) ?? fetched.get(key) ?? null);
+    });
+  };
 
   const onePart = (id: number): PagePart<T | null> => {
     const hit = byId.get(id);
@@ -200,6 +221,7 @@ const keyedRows = <T>(
 
   return {
     allPart,
+    byKeysPart,
     byQueryPart,
     getAll,
     getByIds,
@@ -232,6 +254,7 @@ export const createKeyedCache = <T>(
   const getByKeys = (keys: string[]) => rows.current().getByKeys(keys);
   return {
     allPart: () => rows.current().allPart(),
+    byKeysPart: (keys) => rows.current().byKeysPart(keys),
     byQueryPart: (build) => rows.current().byQueryPart(build),
     getAll: () => rows.current().getAll(),
     getById: lookupOne(getByIds),

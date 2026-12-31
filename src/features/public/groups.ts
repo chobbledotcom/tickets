@@ -5,9 +5,13 @@ import {
   datelessGroupRemainingForGroupMembersPart,
   datelessGroupRemainingForListingsPart,
 } from "#db/attendees/capacity/groups.ts";
+import { directChildListingIds } from "#db/attendees/capacity/listing-groups.ts";
 import { readPage } from "#db/fill-together.ts";
 import type { PackagePrices } from "#db/groups/statements.ts";
-import { groupListingIdsForGroupsQuery } from "#db/groups/table.ts";
+import {
+  groupListingIdsForGroupsQuery,
+  listingGroups,
+} from "#db/groups/table.ts";
 import {
   getGroupBySlugIndex,
   groups,
@@ -15,9 +19,10 @@ import {
   packageMemberPricingPart,
 } from "#db/groups.ts";
 import { listingEdges, readListingLinksFor } from "#db/listing-parents.ts";
+import { listingsByIdsQueryPart } from "#db/listings/records.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
 import { notFoundResponse } from "#features/http/response.ts";
-import { compact, requiredMapValue, uniqueBy } from "#fp";
+import { compact, requiredMapValue, unique, uniqueBy } from "#fp";
 import { sortListings } from "#shared/sort-listings.ts";
 import type { Group, ListingWithCount } from "#types";
 import { buyerSeesMember, packageFits } from "./group-members.ts";
@@ -36,13 +41,18 @@ const bookingGroups = async (selected: readonly Group[]) => {
   const packageIds = selected.flatMap((group) =>
     group.isPackage ? [group.id] : [],
   );
-  const { holidays, links, members, pricing, remaining } = await readPage({
-    holidays: activeHolidaysPart(),
-    links: listingEdges.bothPart(groupListingIdsForGroupsQuery(ids)),
-    members: listingsByGroupPart(ids, true),
-    pricing: packageMemberPricingPart(packageIds),
-    remaining: datelessGroupRemainingForGroupMembersPart(ids),
-  });
+  const memberIdsQuery = groupListingIdsForGroupsQuery(ids);
+  const childIdsQuery = directChildListingIds(memberIdsQuery);
+  const { childMemberships, holidays, links, members, pricing, remaining } =
+    await readPage({
+      childListings: listingsByIdsQueryPart(childIdsQuery),
+      childMemberships: listingGroups.idsByKeyPart(childIdsQuery),
+      holidays: activeHolidaysPart(),
+      links: listingEdges.bothPart(memberIdsQuery),
+      members: listingsByGroupPart(ids, true),
+      pricing: packageMemberPricingPart(packageIds),
+      remaining: datelessGroupRemainingForGroupMembersPart(ids),
+    });
   const listingsFor = (group: Group) => {
     const active = requiredMapValue(members, group.id);
     const visible = group.isPackage
@@ -50,10 +60,14 @@ const bookingGroups = async (selected: readonly Group[]) => {
       : active.filter((member) => buyerSeesMember(group, member));
     return sortListings(visible, holidays);
   };
-  listingEdges.primeBothForKeys(
-    selected.flatMap((group) => listingsFor(group).map((l) => l.id)),
-    links,
+  const memberIds = selected.flatMap((group) =>
+    listingsFor(group).map((listing) => listing.id),
   );
+  listingEdges.primeBothForKeys(memberIds, links);
+  const childIds = unique(
+    memberIds.flatMap((id) => links.get(id)?.pointsAt ?? []),
+  );
+  listingGroups.primeForKeys(childIds, childMemberships);
   return { listingsFor, pricing, remaining };
 };
 
