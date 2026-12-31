@@ -5,10 +5,10 @@ import { readPage } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { TextAnswer } from "#db/question-types.ts";
 import {
-  attendeeLineAnswersPart,
-  attendeeTextAnswersPart,
+  attendeeLineAnswersByIdsPart,
   type LineAnswer,
   textAnswersOf,
+  textAnswersPart,
 } from "#db/questions/attendee-answers/reads.ts";
 import type { AttendeeLineAnswerWrite } from "#db/questions/attendee-answers/save.ts";
 import { bookingRowSlotKey } from "#db/questions/line-answers.ts";
@@ -16,6 +16,7 @@ import { equal, notEqual } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
+import { requiredMapValue } from "#fp";
 
 /** The line answers of the booking rows that the merge keeps. A copied source
  * row replaces a target row on the same slot, so its answer replaces the
@@ -45,18 +46,22 @@ export const mergedFreeTexts = async (
   const ownerKey = () => Promise.resolve(privateKey);
   // The merge replaces the target's answers with this set. A replica can lag
   // behind a recent save, so these reads use the primary.
-  const { sourceLines, sourceTexts, targetLines, targetTexts } =
-    await runWithPrimaryReads(() =>
-      readPage({
-        sourceLines: attendeeLineAnswersPart(sourceId, ownerKey),
-        sourceTexts: attendeeTextAnswersPart(sourceId, privateKey),
-        targetLines: attendeeLineAnswersPart(targetId, ownerKey),
-        targetTexts: attendeeTextAnswersPart(targetId, privateKey),
-      }),
-    );
+  const { lineAnswers, textAnswers } = await runWithPrimaryReads(() =>
+    readPage({
+      lineAnswers: attendeeLineAnswersByIdsPart([targetId, sourceId], ownerKey),
+      textAnswers: textAnswersPart([targetId, sourceId], privateKey),
+    }),
+  );
+  const mergedTexts = new Map(
+    [sourceId, targetId].flatMap((id) => [...(textAnswers.get(id) ?? [])]),
+  );
   return {
-    lineAnswers: keptLineAnswers(targetLines, sourceLines, copiedRows),
-    textAnswers: textAnswersOf(new Map([...sourceTexts, ...targetTexts])),
+    lineAnswers: keptLineAnswers(
+      requiredMapValue(lineAnswers, targetId),
+      requiredMapValue(lineAnswers, sourceId),
+      copiedRows,
+    ),
+    textAnswers: textAnswersOf(mergedTexts),
   };
 };
 

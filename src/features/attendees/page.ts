@@ -230,8 +230,8 @@ const overviewPanel = postPanelPart(
       ...details,
       attendee,
       bookings: bookingsFromExisting(existing, bookedListings),
-      isOwner: isOwnerRole(ctx.session.adminLevel),
       paymentRefresh: paymentRefreshControl(attendee.id, paymentReferences),
+      surface: ctx.surface,
       ...attendeeSummaryRows({
         allowedDomain: getEffectiveDomain(),
         attendee,

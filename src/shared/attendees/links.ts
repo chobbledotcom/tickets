@@ -13,7 +13,7 @@ export type AttendeeLinkRefs = {
   names: Map<number, string>;
 };
 
-const attendeeDestination = (
+export const attendeeDestination = (
   kind: AttendeeLinkTarget["kind"],
 ): "servicingEdit" | "attendee" =>
   isServicing(kind) ? "servicingEdit" : "attendee";

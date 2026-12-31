@@ -3,7 +3,6 @@ import {
   type SettingsIndexItem,
   visibleSettingsIndex,
 } from "#shared/admin-pages.ts";
-import { navCtx } from "#templates/admin/nav.tsx";
 import { LinkItems } from "#templates/components/tab-strip.tsx";
 import type { AdminSession, LabeledLink, Theme } from "#types";
 import { SettingsPageIntro, settingsPage } from "./page-shell.tsx";
@@ -40,12 +39,8 @@ const SettingsIndexBody = ({
 export const adminSettingsIndexPage = (
   session: AdminSession,
   theme: Theme,
-): string => {
-  const { entries, footer } = visibleSettingsIndex(
-    navCtx(session.adminLevel),
-    t,
-  );
-  return settingsPage(t("settings.title"), "settings")(session, theme)(
-    <SettingsIndexBody entries={entries} footer={footer} />,
-  );
-};
+): string =>
+  settingsPage(t("settings.title"), "settings")(session, theme)((surface) => {
+    const { entries, footer } = visibleSettingsIndex(surface, t);
+    return <SettingsIndexBody entries={entries} footer={footer} />;
+  });

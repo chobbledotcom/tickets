@@ -30,6 +30,7 @@ import {
   setupStripe,
   withSetting,
 } from "#test-utils/settings.ts";
+import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 describeWithEnv("catalog-transfer", { db: true }, () => {
   describe("listing round-trip", () => {
@@ -465,5 +466,20 @@ describeWithEnv("catalog-transfer", { db: true }, () => {
   it("exporting a missing listing or group returns null", async () => {
     expect(await exportListing(9999)).toBeNull();
     expect(await exportGroup(9999)).toBeNull();
+  });
+
+  it("exports a listing and a group in one database round trip each", async () => {
+    const group = await createTestGroup({ isPackage: true, name: "Fast Pkg" });
+    const parent = await createTestListing({ name: "Fast Parent" });
+    const listing = await createTestListing({
+      groupId: group.id,
+      name: "Fast Member",
+    });
+    await listingParents.setIds(listing.id, [parent.id]);
+
+    expect(await countDatabaseCalls(1, () => exportListing(listing.id))).toBe(
+      1,
+    );
+    expect(await countDatabaseCalls(1, () => exportGroup(group.id))).toBe(1);
   });
 });

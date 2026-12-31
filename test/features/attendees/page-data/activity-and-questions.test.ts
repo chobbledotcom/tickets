@@ -2,22 +2,23 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { logActivity } from "#db/activity-log.ts";
-import { loadExistingLines } from "#db/attendees/atomic-update.ts";
 import { execute } from "#db/client.ts";
 import { bookedAnswersTail } from "#db/questions/attendee-answers/at-booking.ts";
 import { prepareAttendeeAnswerSave } from "#db/questions/attendee-answers/save.ts";
 import { deleteQuestion } from "#db/questions/delete.ts";
 import {
   emptySelectedQuestionAnswers,
-  loadQuestionsForExisting,
+  questionsForAttendeePart,
 } from "#features/attendees/questions.ts";
 import { tableRows } from "#test/blackbox/record-pages.ts";
 import { assignQuestion } from "#test/shared/db/questions/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
+import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { adminGet, withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("attendee page activity and questions", { db: true }, () => {
@@ -65,9 +66,8 @@ describeWithEnv("attendee page activity and questions", { db: true }, () => {
     await saveAttendeeAnswers(new Map([[attendee.id, [answer.id]]]));
 
     const selected = await withTestSession(async () =>
-      loadQuestionsForExisting(
-        attendee.id,
-        await loadExistingLines(attendee.id),
+      readTestPart(
+        questionsForAttendeePart(attendee.id, await getTestPrivateKey()),
       ),
     );
 
@@ -99,9 +99,8 @@ describeWithEnv("attendee page activity and questions", { db: true }, () => {
     await deleteQuestion(question.id);
 
     const selected = await withTestSession(async () =>
-      loadQuestionsForExisting(
-        attendee.id,
-        await loadExistingLines(attendee.id),
+      readTestPart(
+        questionsForAttendeePart(attendee.id, await getTestPrivateKey()),
       ),
     );
 

@@ -6,7 +6,7 @@
  */
 
 import { activityStatement } from "#db/activity-log.ts";
-import { readPage, readPageWithStatement } from "#db/fill-together.ts";
+import { readPageWithStatement, readWhenPresent } from "#db/fill-together.ts";
 import { listingWithAttendeesRawPart } from "#db/listings/attendees.ts";
 import { paymentReferenceIdsPart } from "#db/payment-references.ts";
 import { questionDataPart } from "#db/questions/attendee-answers/reads.ts";
@@ -26,12 +26,14 @@ export const handleAdminListingExport: TypedRouteHandler<
   "GET /admin/listing/:id/export"
 > = (request, { id }) =>
   pageGuardAt("/admin/listing/:id/export")(request, async () => {
-    const { roster, questions } = await readPage({
+    const loaded = await readWhenPresent(listingWithAttendeesRawPart(id), {
       questions: listingQuestionsPart(id),
-      roster: listingWithAttendeesRawPart(id),
     });
-    if (!roster) return notFoundResponse();
-    const { listing, attendeesRaw } = roster;
+    if (!loaded) return notFoundResponse();
+    const {
+      primary: { attendeesRaw, listing },
+      questions,
+    } = loaded;
     const { state } = rosterSelection(
       listing,
       new URL(request.url).searchParams,

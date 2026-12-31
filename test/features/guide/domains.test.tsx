@@ -1,53 +1,16 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  type GuideHostConfig,
-  renderGuideSections,
-} from "#features/guide/components.tsx";
+import { renderGuideSections } from "#features/guide/components.tsx";
 import { domainsSections } from "#features/guide/domains.tsx";
-import {
-  type AdminFeatureKey,
-  parseEnabledFeatures,
-  setFeatureEnabled,
-} from "#shared/admin-features.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { availableSettingsHtml } from "#test-utils/guide.ts";
-import type { AdminLevel } from "#types";
-
-const hostConfig = (
-  overrides: Partial<GuideHostConfig> = {},
-): GuideHostConfig => ({
-  builderEnabled: true,
-  hostAppleWalletPassTypeId: null,
-  hostEmailFromAddress: null,
-  hostEmailProvider: null,
-  hostGoogleWalletIssuerId: null,
-  ...overrides,
-});
-
-const surfaceCtx = (
-  adminLevel: AdminLevel,
-  enabled: readonly AdminFeatureKey[] = [],
-): AdminSurfaceContext => ({
-  adminLevel,
-  builder: false,
-  domains: false,
-  enabledFeatures: enabled.reduce(
-    (features, key) => setFeatureEnabled(features, key, true),
-    parseEnabledFeatures(""),
-  ),
-  mode: "normal",
-  storage: false,
-  support: false,
-});
+import { availableSettingsHtml, guideSurface } from "#test-utils/guide.ts";
 
 describe("guide domains sections", () => {
   it("pins every section, its title key, and its entries in order", () => {
-    const described = domainsSections(hostConfig()).map(
+    const described = domainsSections(guideSurface("owner", [], true)).map(
       ({ entries, id, titleKey }) => ({
         entries: entries.map((entry) =>
           typeof entry === "string"
@@ -112,16 +75,16 @@ describe("guide domains sections", () => {
   });
 
   it("drops the built-sites section when the builder is off", () => {
-    const ids = domainsSections(hostConfig({ builderEnabled: false })).map(
+    const ids = domainsSections(guideSurface("owner", [], false)).map(
       ({ id }) => id,
     );
     expect(ids).toEqual(["host-subdomain", "custom-domain", "settings"]);
   });
 
   it("links allowed settings pages and names disabled ones as plain text", () => {
-    const owner = surfaceCtx("owner", ["warehouse"]);
+    const owner = guideSurface("owner", ["warehouse"]);
     const html = availableSettingsHtml(
-      String(renderGuideSections(domainsSections(hostConfig(), owner))),
+      String(renderGuideSections(domainsSections(owner))),
     );
     expectIncludesAll(html, [
       '<a href="/admin/settings/account">Account</a>',
@@ -134,9 +97,9 @@ describe("guide domains sections", () => {
   });
 
   it("keeps owner-only settings pages as plain text for managers", () => {
-    const manager = surfaceCtx("manager", ["warehouse"]);
+    const manager = guideSurface("manager", ["warehouse"]);
     const html = availableSettingsHtml(
-      String(renderGuideSections(domainsSections(hostConfig(), manager))),
+      String(renderGuideSections(domainsSections(manager))),
     );
     expectIncludesAll(html, [
       "The Settings page (owners only) lists each settings page",
@@ -185,7 +148,9 @@ it("the custom-domain answer notes when its section is absent", () => {
 });
 
 it("the out-of-stock answer gates its promises on an email provider", () => {
-  const html = String(renderGuideSections(domainsSections(hostConfig())));
+  const html = String(
+    renderGuideSections(domainsSections(guideSurface("owner", [], true))),
+  );
   assertStringIncludes(html, "When email is set up");
   // The Built Sites page is owner-only, so the answer must not link it.
   assert(!html.includes('href="/admin/built-sites"'));

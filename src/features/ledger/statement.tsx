@@ -4,9 +4,9 @@ import { sameAccount } from "#shared/ledger/account.ts";
 import { ledgerEntryAddHref } from "#shared/ledger/links.ts";
 import type { StatementLine } from "#shared/ledger/project.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
+import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 import type { AdminSession } from "#types";
 import {
   type AccountCell,
@@ -23,6 +23,8 @@ import {
   canAddLedgerEntry,
   LedgerColumnsTable,
   type LedgerNames,
+  ledgerEditReturnUrl,
+  ledgerPage,
   timeColumn,
 } from "./templates.tsx";
 
@@ -54,11 +56,14 @@ export type AccountLedgerData = {
 const AccountStatementTable = ({
   ledger: { account, lines, names },
   returnUrl,
+  surface,
 }: {
   ledger: AccountLedgerData;
-  returnUrl?: string;
+  returnUrl: string;
+  surface: SurfaceViewer;
 }): JSX.Element => {
-  const accountCell = accountCellFor(names);
+  const accountCell = accountCellFor(names, surface);
+  const editReturnUrl = ledgerEditReturnUrl(surface, returnUrl);
   return LedgerColumnsTable({
     columns: [
       timeColumn((line: StatementLine) => line.transfer.occurredAt),
@@ -74,7 +79,7 @@ const AccountStatementTable = ({
         amountCell(
           line.transfer,
           formatSignedCurrency(shownFigure(line.signed, account)),
-          returnUrl,
+          editReturnUrl,
         ),
       ),
       amountColumn<StatementLine>("admin.ledger.col.balance", (line) =>
@@ -106,13 +111,15 @@ const AccountStatementActions = ({
   names,
   fullLedgerHref,
   returnUrl,
+  surface,
 }: {
   account: AccountRef;
   names: LedgerNames;
   fullLedgerHref?: string | undefined;
   returnUrl: string;
+  surface: SurfaceViewer;
 }): JSX.Element | null => {
-  const showAdd = canAddLedgerEntry(account, names);
+  const showAdd = canAddLedgerEntry(account, names, surface);
   if (!showAdd && !fullLedgerHref) return null;
   return (
     <p class="table-action-btns">
@@ -135,12 +142,14 @@ const AccountStatementActions = ({
 type StatementLinks = {
   returnUrl: string;
   fullLedgerHref?: string | undefined;
+  surface: SurfaceViewer;
 };
 
 export const AccountStatementSection = ({
   ledger,
   returnUrl,
   fullLedgerHref,
+  surface,
 }: {
   ledger: AccountLedgerData;
 } & StatementLinks): JSX.Element => (
@@ -151,8 +160,13 @@ export const AccountStatementSection = ({
       fullLedgerHref={fullLedgerHref}
       names={ledger.names}
       returnUrl={returnUrl}
+      surface={surface}
     />
-    <AccountStatementTable ledger={ledger} returnUrl={returnUrl} />
+    <AccountStatementTable
+      ledger={ledger}
+      returnUrl={returnUrl}
+      surface={surface}
+    />
   </PageBlock>
 );
 
@@ -175,14 +189,10 @@ export const adminAccountStatementPage = (
   names: LedgerNames,
   session: AdminSession,
 ): string =>
-  renderAdminPageSpec({
-    body: (
-      <AccountStatementSection
-        ledger={{ account, lines, names }}
-        returnUrl={`/admin/ledger/${account.type}/${account.id}`}
-      />
-    ),
-    route: "ledger",
-    session,
-    title: t("admin.ledger.statement_heading"),
-  });
+  ledgerPage(session, t("admin.ledger.statement_heading"), (surface) => (
+    <AccountStatementSection
+      ledger={{ account, lines, names }}
+      returnUrl={`/admin/ledger/${account.type}/${account.id}`}
+      surface={surface}
+    />
+  ));

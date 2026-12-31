@@ -21,6 +21,7 @@ import { LabelledAmount } from "#templates/components/labelled-amount.tsx";
 import { PageRegions } from "#templates/components/page-structure.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
+import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 
 export type AttendeeLedgerView = {
   status: AttendeeStatus | null;
@@ -43,6 +44,7 @@ export type AttendeeLedgerView = {
   invoiceHref: string | null;
   /** The attendee's Activity tab — where the full plain-English log lives. */
   activityHref: string;
+  surface: SurfaceViewer;
 };
 
 /** The shared prop shape for the sections that read the whole view model. */
@@ -198,6 +200,7 @@ export const AttendeeLedgerPanel = (view: AttendeeLedgerView): JSX.Element => (
       fullLedgerHref={view.fullLedgerHref}
       ledger={view.ledger}
       returnUrl={view.returnUrl}
+      surface={view.surface}
     />
 
     <CollectBalance view={view} />

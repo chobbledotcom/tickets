@@ -5,13 +5,13 @@ import type { BlindIndex } from "#crypto/sealed.ts";
 import { executeBatch, queryOnePrimary, type TxScope } from "#db/client.ts";
 import { normalizeUtcDatetime } from "#db/codecs/fields.ts";
 import { json } from "#db/codecs/kinds.ts";
-import { projectPageRows } from "#db/fill-together.ts";
-import { getListingImage, imageColumns, openItemImages } from "#db/images.ts";
+import { knownPart, projectPageRows, readPage } from "#db/fill-together.ts";
+import { imageColumns, listingImagePart, openItemImages } from "#db/images.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
 import {
   dayCountPriceStatements,
-  getListingDayPrices,
+  listingDayPricesPart,
 } from "#db/listing-prices.ts";
 import { LISTING_AGGREGATE_WRITE_COLUMNS } from "#db/migrations/schema/listing-aggregates.ts";
 import {
@@ -184,10 +184,16 @@ const withDayPrices = async (
   provided: DayPrices | undefined,
   projectedImage?: ItemImageColumns,
 ): Promise<Listing> => {
-  const [dayPrices, imageFilenames] = await Promise.all([
-    provided ?? getListingDayPrices(row.id),
-    projectedImage ?? getListingImage(row.id),
-  ]);
+  const { dayPrices, imageFilenames } = await readPage({
+    dayPrices:
+      provided === undefined
+        ? listingDayPricesPart(row.id)
+        : knownPart(provided),
+    imageFilenames:
+      projectedImage === undefined
+        ? listingImagePart(row.id)
+        : knownPart(projectedImage),
+  });
   return { ...row, ...imageFilenames, dayPrices };
 };
 

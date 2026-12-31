@@ -11,7 +11,7 @@ import { type TxScope, withTransaction } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
-import { getListingDayPrices } from "#db/listing-prices.ts";
+import { listingDayPricesPart } from "#db/listing-prices.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { records, rowValuesOf } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
@@ -46,9 +46,13 @@ import {
   linkedParentChild,
   parentAndChild,
 } from "#test-utils/listing-parents/helpers.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { apiRequest } from "#test-utils/session.ts";
 import { enableFeature } from "#test-utils/settings.ts";
 import type { ListingWithCount } from "#types";
+
+const getListingDayPrices = (listingId: number) =>
+  readTestPart(listingDayPricesPart(listingId));
 
 const baseInput = (
   overrides: Parameters<typeof testListingInput>[0] = {},

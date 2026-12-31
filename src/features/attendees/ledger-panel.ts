@@ -68,6 +68,7 @@ export const attendeeLedgerPart = (
         returnUrl: ctx.returnUrl,
         status,
         summary,
+        surface: ctx.surface,
       };
     },
   );

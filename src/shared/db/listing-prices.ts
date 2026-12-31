@@ -10,8 +10,8 @@
  */
 
 import * as v from "valibot";
-import { execute, type TxScope } from "#db/client.ts";
-import { projectPageRows, readPart } from "#db/fill-together.ts";
+import type { TxScope } from "#db/client.ts";
+import { type PagePart, projectPageRows, readPart } from "#db/fill-together.ts";
 import { requireTouchingRelationshipsTx } from "#db/listing-relationship-validation.ts";
 import {
   dayPricesFromRows,
@@ -306,18 +306,13 @@ const DayCountPriceRowSchema = v.object({
 /** One listing's per-day-count prices from its `day_count` rows as a
  * {@link DayPrices} map. Used when a partial update cannot supply day prices,
  * matching how loaders project the rows in bulk. Empty when none exist. */
-export const getListingDayPrices = async (
-  listingId: number,
-): Promise<DayPrices> => {
-  const result = await execute(
+export const listingDayPricesPart = (listingId: number): PagePart<DayPrices> =>
+  projectPageRows(
     from(tables.listing_prices)
       .where({ listingId, priceType: PRICE_TYPE_DAY_COUNT })
       .pick("priceId", "unitPrice"),
+    (rows) => dayPricesFromRows(v.parse(v.array(DayCountPriceRowSchema), rows)),
   );
-  return dayPricesFromRows(
-    v.parse(v.array(DayCountPriceRowSchema), result.rows),
-  );
-};
 
 /** Replace day prices, finish any relationship change that depends on them, then
  * check every edge against the saved listing's final state. */

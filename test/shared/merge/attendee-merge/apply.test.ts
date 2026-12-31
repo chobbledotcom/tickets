@@ -9,7 +9,7 @@ import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedListingLevelQuestion } from "#test-utils/db-helpers/question-seeds.ts";
-import { readTestPart } from "#test-utils/record-queries.ts";
+import { readTestPart, recordQueries } from "#test-utils/record-queries.ts";
 import {
   createAttendee,
   createFreeTextQuestion,
@@ -187,6 +187,23 @@ describeWithEnv("attendee merge service", { db: true }, () => {
         expect(await mergedLineTexts(source, target)).toEqual(kept);
       });
     }
+
+    it("reads both attendees' free-text answers in two statements inside one batch", async () => {
+      const { target, source } = await createMergePair();
+      const seen: string[] = [];
+      const restore = recordQueries(seen);
+      try {
+        await mergedLineTexts(source, target);
+      } finally {
+        restore();
+      }
+      const answerBatches = seen.filter(
+        (entry) =>
+          entry.startsWith("batch[") &&
+          (entry.match(/FROM attendee_answers/g) ?? []).length === 2,
+      );
+      expect(answerBatches).toHaveLength(1);
+    });
 
     it("clears answers when decision is clear", async () => {
       const { listing, target, source } = await createMergePair();
