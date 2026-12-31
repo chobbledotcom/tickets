@@ -4,7 +4,7 @@ import { encoded } from "#db/codecs/decode.ts";
 import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
 import { notNullGuardFailureAt } from "#db/query.ts";
-import { among, type Operand } from "#db/select/expression.ts";
+import { type IdFilter, idAmong, type Operand } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
@@ -22,10 +22,10 @@ export type StoredTaxAssessment = {
 };
 
 /** A pre-VAT booking has no assessment until its first explicit save. */
-export const taxAssessmentsPart = (attendeeIds: readonly number[]) =>
+export const taxAssessmentsPart = (attendeeIds: IdFilter) =>
   projectPageRows(
     from(tables.booking_tax_assessments)
-      .where((assessment) => among(assessment.attendeeId, attendeeIds))
+      .where((assessment) => idAmong(assessment.attendeeId, attendeeIds))
       .sortedBy("bookingGroup", "revision")
       .pick(
         "assessment",

@@ -8,6 +8,7 @@ import {
 import { mustReadFromPrimary } from "#db/primary-reads.ts";
 import { runWithPublicPageReads } from "#db/public-page-reads.ts";
 import { sql } from "#db/sql.ts";
+import { makeCounter } from "#shared/counter.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** A minimal cached row: a numeric id and a secondary string key. */
@@ -426,6 +427,25 @@ describe("db > keyed-cache", () => {
     expect(await readTestPart(cache.onePart(99))).toBeNull();
     cache.invalidate("write");
     expect(cache.onePart(1).reads[0]?.needsPrimary?.()).toBe(true);
+  });
+
+  it("byQueryPart caches rows when cold and skips its query once getAll is warm", async () => {
+    const { cache, calls } = build([row(1), row(2)]);
+    const queries = makeCounter();
+    const load = () => {
+      queries.next();
+      return { reads: [], rows: () => Promise.resolve([row(1)]) };
+    };
+    expect(await readTestPart(cache.byQueryPart(load))).toEqual([row(1)]);
+    expect(queries.current()).toBe(1);
+    expect((await cache.getById(1))?.id).toBe(1);
+    expect(calls.byIds).toEqual([]);
+    await cache.getAll();
+    expect(await readTestPart(cache.byQueryPart(load))).toEqual([
+      row(1),
+      row(2),
+    ]);
+    expect(queries.current()).toBe(1);
   });
 
   it("defaults the clock to wall time when none is injected", async () => {

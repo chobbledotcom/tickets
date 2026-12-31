@@ -26,6 +26,8 @@ import { requestCache } from "#shared/request/cache.ts";
 /** Reads over a keyed entity cache. */
 export type KeyedCache<T> = CacheReadPolicy & {
   allPart: () => PagePart<T[]>;
+  /** Rows from a custom query part, served from the full cache when warm. */
+  byQueryPart: (build: () => PagePart<T[]>) => PagePart<T[]>;
   getAll: () => Promise<T[]>;
   getById: (id: number) => Promise<T | null>;
   getByIds: (ids: number[]) => Promise<(T | null)[]>;
@@ -121,14 +123,27 @@ const keyedRows = <T>(
     return full && now() - full.loadedAt < ttlMs ? full.ordered : null;
   };
 
-  const allPart = (): PagePart<T[]> => {
+  const cachedOr = (build: () => PagePart<T[]>): PagePart<T[]> => {
     const cached = freshFull();
-    if (cached) return knownPart(cached);
-    const pending = pageRows?.peek();
-    return pending !== undefined
-      ? { reads: [], rows: () => pending }
-      : rawAllPart(generation.current());
+    return cached ? knownPart(cached) : build();
   };
+
+  const allPart = (): PagePart<T[]> =>
+    cachedOr(() => {
+      const pending = pageRows?.peek();
+      return pending !== undefined
+        ? { reads: [], rows: () => pending }
+        : rawAllPart(generation.current());
+    });
+
+  const byQueryPart = (build: () => PagePart<T[]>): PagePart<T[]> =>
+    cachedOr(() => {
+      const gen = generation.current();
+      return refillPart(build(), gen, (loaded) => {
+        for (const row of loaded) remember(gen, row);
+        return loaded;
+      });
+    });
 
   const onePart = (id: number): PagePart<T | null> => {
     const hit = byId.get(id);
@@ -185,6 +200,7 @@ const keyedRows = <T>(
 
   return {
     allPart,
+    byQueryPart,
     getAll,
     getByIds,
     getByKeys,
@@ -216,6 +232,7 @@ export const createKeyedCache = <T>(
   const getByKeys = (keys: string[]) => rows.current().getByKeys(keys);
   return {
     allPart: () => rows.current().allPart(),
+    byQueryPart: (build) => rows.current().byQueryPart(build),
     getAll: () => rows.current().getAll(),
     getById: lookupOne(getByIds),
     getByIds,

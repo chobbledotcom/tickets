@@ -23,6 +23,8 @@ import {
   type Condition,
   equal,
   given,
+  type IdFilter,
+  idAmong,
   idsOrQuery,
   literal,
   type ValuesStatement,
@@ -76,7 +78,7 @@ export const listingColumns = (): SqlStatement =>
 export type ListingWhere = {
   /** Listings by id. A single listing is a one-element array — there is no
    * separate `= ?` path, so one and many read the same way. */
-  ids?: number[];
+  ids?: IdFilter;
   /** Listings by the blind index of their slug. A single slug is a
    * one-element array. */
   slugIndexes?: BlindIndex[];
@@ -107,7 +109,7 @@ export const LISTING_ORDER_SQL: Record<ListingOrder, SqlStatement> = {
 const MEMBERSHIP_ROW = tableNode(tables.group_listings, "groupListing");
 
 const whereConditions = (where: ListingWhere): Condition[] => [
-  given(where.ids, (ids) => among(LISTING_ROW.id, ids)),
+  given(where.ids, (ids) => idAmong(LISTING_ROW.id, ids)),
   given(where.slugIndexes, (indexes) => among(LISTING_ROW.slugIndex, indexes)),
   ...idsOrQuery(MEMBERSHIP_ROW.groupId, where.inGroups, where.inGroupIdsQuery),
   where.activeOnly ? equal(LISTING_ROW.active, literal(1)) : true,

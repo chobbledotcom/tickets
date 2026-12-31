@@ -5,7 +5,12 @@ import type { BlindIndex } from "#crypto/sealed.ts";
 import { executeBatch, queryOnePrimary, type TxScope } from "#db/client.ts";
 import { normalizeUtcDatetime } from "#db/codecs/fields.ts";
 import { json } from "#db/codecs/kinds.ts";
-import { knownPart, projectPageRows, readPage } from "#db/fill-together.ts";
+import {
+  knownPart,
+  type PagePart,
+  projectPageRows,
+  readPage,
+} from "#db/fill-together.ts";
 import { imageColumns, listingImagePart, openItemImages } from "#db/images.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
@@ -22,7 +27,11 @@ import {
   records,
   rowValuesOf,
 } from "#db/record-table.ts";
-import { inQuery, valued } from "#db/select/expression.ts";
+import {
+  inQuery,
+  type ValuesStatement,
+  valued,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -144,13 +153,14 @@ const getListingsWithCounts = (
 ): Promise<ListingWithCount[]> =>
   openedListingRows(decryptListingWithCount)({ order: "created_desc", where });
 
-const rawAllListingsPart = () =>
+const listingsQueryPart = (query: GetListingsQuery) =>
   projectPageRows(
-    typedSql<RowsStatement<ListingRecordRow>>(
-      listingReader.statement({ order: "created_desc", where: {} }),
-    ),
+    typedSql<RowsStatement<ListingRecordRow>>(listingReader.statement(query)),
     (rows) => mapParallel(decryptListingWithCount)(rows),
   );
+
+const rawAllListingsPart = () =>
+  listingsQueryPart({ order: "created_desc", where: {} });
 
 const LISTINGS_CACHE_TTL_MS = 30_000;
 const listingsCache = tableCache(
@@ -262,6 +272,12 @@ export const allListingsPart = () => listingsCache.allPart();
 
 /** One listing with inherited defaults, served from cache when warm. */
 export const listingWithCountPart = (id: number) => listingsCache.onePart(id);
+
+/** Listings matching a same-batch subquery, served from the full cache when warm. */
+export const listingsByIdsQueryPart = (
+  ids: ValuesStatement<number>,
+): PagePart<ListingWithCount[]> =>
+  listingsCache.byQueryPart(() => listingsQueryPart({ where: { ids } }));
 
 /** Read every listing with effective defaults and aggregate projections. */
 /* jscpd:ignore-start -- one-line entity cache facade */

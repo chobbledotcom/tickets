@@ -8,13 +8,23 @@ import type {
 } from "#db/attendee-types.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import {
+  attendeesByTokensPart,
   type ConfirmationPage,
-  getAttendeesByTokens,
   getWalletTicketOrNull,
   type TicketConfirmation,
   ticketConfirmation,
+  tokenTicketQueries,
 } from "#db/attendees/tokens.ts";
-import { getListingsWithCountsByIds } from "#db/listings/records.ts";
+import {
+  combinePageParts,
+  knownPart,
+  type PagePart,
+  readPart,
+} from "#db/fill-together.ts";
+import {
+  getListingsWithCountsByIds,
+  listingsByIdsQueryPart,
+} from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
   notFoundResponse,
@@ -220,12 +230,12 @@ export const decryptTokenEntries = async (
   }));
 };
 
-/** Resolve tokens to their real entries and report the tokens that found none. */
-export const resolveTokenEntries = async (
+const tokenEntriesFrom = (
   tokens: string[],
-): Promise<{ entries: TokenEntry[]; failedTokens: string[] }> => {
-  const attendees = await getAttendeesByTokens(tokens);
-  const entries = await resolveEntries(compact(attendees));
+  attendees: readonly (AttendeeWithBookings | null)[],
+  listings: ReadonlyMap<number, ListingWithCount>,
+): { entries: TokenEntry[]; failedTokens: string[] } => {
+  const entries = compact(attendees).flatMap(entriesForAttendee(listings));
   const resolvedAttendeeIds = new Set(
     entries.map((entry) => entry.attendee.id),
   );
@@ -235,6 +245,40 @@ export const resolveTokenEntries = async (
   });
   return { entries, failedTokens };
 };
+
+/** Load tokens and their listings in one batch so callers can join extra reads. */
+export const tokenEntriesPart = (
+  tokens: string[],
+): PagePart<{ entries: TokenEntry[]; failedTokens: string[] }> => {
+  if (tokens.length === 0) {
+    return knownPart({ entries: [], failedTokens: [] });
+  }
+  const { listingIds } = tokenTicketQueries(tokens);
+  return combinePageParts(
+    {
+      attendees: attendeesByTokensPart(tokens),
+      listings: listingsByIdsQueryPart(listingIds),
+    },
+    ({ attendees, listings }) =>
+      tokenEntriesFrom(tokens, attendees, byId(listings)),
+  );
+};
+
+/** Answer 404 when no token resolved, or run `render` with the found entries. */
+export const withResolvedEntries = async (
+  { entries, failedTokens }: { entries: TokenEntry[]; failedTokens: string[] },
+  render: (entries: TokenEntry[]) => Promise<Response>,
+): Promise<TokenLookupOutcome> => ({
+  failedTokens,
+  response:
+    entries.length === 0 ? await notFoundResponse() : await render(entries),
+});
+
+/** Resolve tokens to their real entries and report the tokens that found none. */
+export const resolveTokenEntries = (
+  tokens: string[],
+): Promise<{ entries: TokenEntry[]; failedTokens: string[] }> =>
+  readPart(tokenEntriesPart(tokens));
 
 /** Run a token lookup under the per-IP distinct-token limit. Returns 429 when
  * the IP is locked out or the request tests more than the per-request
