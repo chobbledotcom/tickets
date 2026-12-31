@@ -45,7 +45,7 @@ import { findSqlTagViolationsIn } from "#test/scripts/code-quality/sql-tag.ts";
 const ALLOWED_FILES_STATE = [
   // Process-local registry of cache-invalidation callbacks, wired at module
   // load (like the providers array beside it); not persistent app state.
-  "shared/cache-registry.ts",
+  "shared/cache/registry.ts",
   // Session cache with 10s TTL - legitimate performance optimization
   "shared/db/sessions.ts",
   // Settings test overrides Map for injecting test values into the snapshot

@@ -14,7 +14,7 @@ import { projectRoot } from "#scripts/project-root.ts";
  * pure logic, JSX, a class, and a file of top-level declarations. */
 const SAMPLES = [
   "src/fp.ts",
-  "src/shared/dates.ts",
+  "src/shared/dates/index.ts",
   "src/shared/largest-remainder.ts",
   "test/test-utils/test-browser.ts",
 ];

@@ -65,7 +65,7 @@ const AMBIENT_REFUND_PROVIDER_MARKERS = [
   /\bexistingPaymentProviderState\b/,
   /\borderedCredentialedPaymentProviderTypes\b/,
   /\bloadPaymentProvider\b/,
-  /#shared\/(?:square|stripe|sumup)-provider\.ts/,
+  /#shared\/(?:square|stripe|sumup)\/provider\.ts/,
 ] as const;
 
 export const couldChooseAmbientRefundProvider = (code: string): boolean =>
@@ -132,7 +132,7 @@ export const TEST_AUTHORITY_BUILDING_PATHS = [
 
 export const LOWER_SEND_SOURCE_PATHS = {
   armReadyRefund: [
-    "shared/provider-refunds.ts",
+    "shared/provider-refunds/index.ts",
     "shared/provider-refunds/send.ts",
   ],
   authorizeDurableRefundSend: [
@@ -140,7 +140,7 @@ export const LOWER_SEND_SOURCE_PATHS = {
     "shared/provider-refunds/send.ts",
   ],
   continueActiveRefund: [
-    "shared/provider-refunds.ts",
+    "shared/provider-refunds/index.ts",
     "shared/provider-refunds/send.ts",
   ],
   dispatchRefundBatch: [
