@@ -8,7 +8,7 @@ import { getUserById, verifyUserPassword } from "#db/users.ts";
 import { t } from "#i18n";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { ok } from "#shared/response.ts";
+import { ok } from "#shared/response/index.ts";
 import { getChangePasswordForm } from "#templates/fields/admin.ts";
 import { settingsPageRoute } from "./helpers.ts";
 

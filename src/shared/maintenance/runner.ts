@@ -1,7 +1,7 @@
 import { settings } from "#db/settings.ts";
 import { partition, unique } from "#fp";
 import { collectItemsAsync, recordCell } from "#shared/fp/cells.ts";
-import { withDeferredErrorReports } from "#shared/logger.ts";
+import { withDeferredErrorReports } from "#shared/logger/index.ts";
 import { tryResultAsync } from "#shared/result.ts";
 import {
   getSubrequestRemaining,

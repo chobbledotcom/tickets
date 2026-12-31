@@ -15,7 +15,7 @@ import {
 import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";

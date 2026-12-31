@@ -9,19 +9,28 @@ src/
   features/
     admin/
     api/
+    app/
+    auth/
+    http/
     public/
     tickets/
     wallet/
     ...                    # routes, db, forms/fields, and templates per feature
 
   shared/                  # reusable/server-side modules
-    db/
-    rest/
-    jsx/
+    accounting/
+    admin/
+    booking/
     crypto/
-    columns/
-    merge/
-    wallets/
+    db/
+    email/
+    forms/
+    jsx/
+    logger/
+    payment/
+    response/
+    rest/
+    settings/
     ...
 
   ui/                      # presentation layer
@@ -39,6 +48,7 @@ src/
 ## `test/` layout
 
 - `test/features/<feature>/` mirrors `src/features/<feature>/`.
+- `test/shared/<domain>/` mirrors `src/shared/<domain>/`.
 - `test/blackbox/` tests the app over its public HTTP surface.
 - `test/test-utils/` holds shared test helpers, factories, and mocks.
 
@@ -73,7 +83,7 @@ stays separate from the lazy public handlers.
 - `#templates/*` resolves to `src/ui/templates/*`.
 - `#static/*` resolves to `src/ui/static/*`.
 - `#jsx/*` resolves to `src/shared/jsx/*`.
-- Files in the same cohesive `src/` subfolder import siblings with `./`. `deno task check:imports` enforces this rule.
+- Files in the same cohesive `src/` or `test/` subfolder import siblings with `./`. `deno task check:imports` enforces this rule.
 
 ## Build/tooling conventions
 

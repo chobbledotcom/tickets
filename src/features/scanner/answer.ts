@@ -23,7 +23,7 @@ import {
   type TokenEntry,
 } from "#features/tickets/token-utils.ts";
 import { requiredMapValue, sumOf, unique } from "#fp";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   getRequestPrivateKey,

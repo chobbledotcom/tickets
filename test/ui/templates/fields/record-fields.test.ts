@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups, t } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation/amount-hint.ts";
 import type { FormField, ShownField } from "#shared/rest/field-specs.ts";
 import {

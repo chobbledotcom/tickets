@@ -5,7 +5,7 @@ import { settings } from "#db/settings.ts";
 import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import { addMonthsIso } from "#shared/dates/index.ts";
 import { hostEmail } from "#shared/email/index.ts";
-import { ErrorCode } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger/index.ts";
 import { nowIso } from "#shared/now.ts";
 import { assignAndNotifyBuiltSites } from "#shared/site/assignment.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

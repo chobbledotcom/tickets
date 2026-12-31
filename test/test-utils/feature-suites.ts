@@ -5,7 +5,7 @@
  * the test.
  */
 
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import type { AdminFeatureKey } from "#shared/admin/features.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { featureSetting, useSetting } from "#test-utils/settings.ts";
 

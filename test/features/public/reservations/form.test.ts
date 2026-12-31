@@ -6,7 +6,7 @@ import {
   TicketPageHeader,
 } from "#features/public/reservations/form.tsx";
 import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import {
   clearSavedFormData,
   setSavedFormData,

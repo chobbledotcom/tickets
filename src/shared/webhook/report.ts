@@ -3,7 +3,7 @@
 
 import { logActivities } from "#db/activity-log.ts";
 import { t, withMessageGroups } from "#i18n";
-import { ErrorCode, logErrorLocal } from "#shared/logger.ts";
+import { ErrorCode, logErrorLocal } from "#shared/logger/index.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { captureServerError } from "#shared/sentry/index.ts";

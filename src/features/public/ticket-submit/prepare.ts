@@ -40,7 +40,7 @@ import { t } from "#i18n";
 import type { CheckoutItem } from "#payment/index.ts";
 import type { PricedOrder } from "#shared/checkout/pricing.ts";
 import { allocatedChildIds } from "#shared/child-parents.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   concealLineNames,
   ctxStandInNames,

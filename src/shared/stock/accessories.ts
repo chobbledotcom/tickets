@@ -6,7 +6,7 @@
 import * as v from "valibot";
 import { groupToMap, sortedNumbers } from "#fp";
 import { camelCaseKeys } from "#shared/column-names.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { reachableFrom } from "#shared/graph.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";

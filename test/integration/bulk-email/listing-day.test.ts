@@ -14,7 +14,7 @@ import {
   targetFromQuery,
   targetQuery,
 } from "#shared/bulk-email-targets/registry.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";

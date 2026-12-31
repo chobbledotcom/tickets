@@ -2,7 +2,7 @@
  *  the database reset runs. The storage backend operations they call live in
  *  `src/shared/storage.ts`. */
 
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import type { NonEmptyString } from "#shared/validation/string.ts";
 import { deleteFile } from "./index.ts";
 

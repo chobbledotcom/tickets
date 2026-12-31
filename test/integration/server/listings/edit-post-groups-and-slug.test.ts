@@ -5,7 +5,7 @@ import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { renderListingEditError } from "#features/listings/edit-save.ts";
 import { t } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

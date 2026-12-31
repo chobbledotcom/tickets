@@ -28,7 +28,7 @@ import {
   DEMO_LISTING_NAMES,
   DEMO_NAMES,
 } from "#shared/demo/samples.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import {
   createTestDbWithSetup,
   describeWithEnv,

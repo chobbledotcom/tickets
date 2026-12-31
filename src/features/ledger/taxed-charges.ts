@@ -7,7 +7,7 @@ import { activityStatement } from "#db/activity-log.ts";
 import { executeBatch } from "#db/client.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";
 import {

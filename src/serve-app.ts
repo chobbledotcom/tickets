@@ -29,7 +29,7 @@ import {
   formatRequestError,
   logDebug,
   logError,
-} from "#shared/logger.ts";
+} from "#shared/logger/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   scheduledAccessFromEnv,

@@ -14,7 +14,7 @@ import { adminRedirect } from "#features/http/response.ts";
 import { guardedDestinationRoute } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface/index.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   type RefusalWords,
   refusalVerdict,

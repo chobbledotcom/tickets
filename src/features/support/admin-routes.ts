@@ -19,12 +19,12 @@ import {
   formPolicyAt,
 } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { isSupportEnabled } from "#shared/admin-email.ts";
+import { isSupportEnabled } from "#shared/admin/email.ts";
 import { adminPattern } from "#shared/admin-surface/index.ts";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
 import { getSupportForm } from "#shared/forms/contact.ts";
 import { messageFailureText } from "#shared/inbound-message.ts";
-import { bestEffort } from "#shared/logger.ts";
+import { bestEffort } from "#shared/logger/index.ts";
 import {
   getSupportPageText,
   isSupportFormActive,

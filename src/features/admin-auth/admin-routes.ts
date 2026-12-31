@@ -22,7 +22,7 @@ import { redirect } from "#features/http/response.ts";
 import { authPageAt, gatedPostAt } from "#features/http/route-gates.ts";
 import { parseCookies } from "#features/http/url.ts";
 import { t } from "#i18n";
-import { adminLandingPath } from "#shared/admin-pages.ts";
+import { adminLandingPath } from "#shared/admin/pages.ts";
 import {
   buildSessionCookie,
   clearSessionCookie,
@@ -31,7 +31,7 @@ import {
 import { verifySignedCsrfToken } from "#shared/csrf.ts";
 import { nowMs } from "#shared/now.ts";
 import { getRequestClientIp } from "#shared/request/context.ts";
-import { fail, ok } from "#shared/response.ts";
+import { fail, ok } from "#shared/response/index.ts";
 import { getSkipLoginDelay } from "#shared/test-overrides.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { getLoginForm } from "#templates/fields/admin.ts";

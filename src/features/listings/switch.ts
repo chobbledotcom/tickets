@@ -25,7 +25,7 @@ import type { AuthSession } from "#features/auth/index.ts";
 import { holidays } from "#features/holidays/db.ts";
 import { t } from "#i18n";
 import { getBookableStartDates } from "#shared/dates/index.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ListingWithCount } from "#types";

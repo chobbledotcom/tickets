@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { fail, ok } from "#shared/response.ts";
+import { fail, ok } from "#shared/response/index.ts";
 import {
   expectRedirectWithFlash,
   parseFlashCookie,

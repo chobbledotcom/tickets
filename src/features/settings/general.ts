@@ -13,8 +13,8 @@ import {
   providerCurrencyBlock,
 } from "#payment/providers.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
-import { ok } from "#shared/response.ts";
-import type { RequestRoute } from "#shared/response-steps.ts";
+import { ok } from "#shared/response/index.ts";
+import type { RequestRoute } from "#shared/response/steps.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { isPaymentProvider } from "#types";
 import {

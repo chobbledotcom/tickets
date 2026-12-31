@@ -8,7 +8,7 @@ import {
   parseEnabledFeatures,
   serializeEnabledFeatures,
   setFeatureEnabled,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const emptyFeatures = serializeEnabledFeatures(parseEnabledFeatures(""));

@@ -7,12 +7,12 @@
  * its exports to `use`.
  */
 export const withLazyLogger = async (
-  use: (logger: typeof import("#shared/logger.ts")) => void | Promise<void>,
+  use: (logger: typeof import("./index.ts")) => void | Promise<void>,
 ): Promise<void> => {
   try {
     // Await the callback too: an async `use` is assignable to this param. Its
     // rejection escapes the catch below if we do not wait for it.
-    await use(await import("#shared/logger.ts"));
+    await use(await import("./index.ts"));
   } catch {
     // Best-effort logging: a failed dynamic import or a throwing callback must
     // never crash the fire-and-forget caller or leak an unhandled rejection.

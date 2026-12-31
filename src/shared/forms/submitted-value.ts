@@ -1,7 +1,8 @@
 // effects: pure
-import type { FormParams } from "#shared/form-data.ts";
+
 import { markdownSource } from "#shared/markdown/source.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
+import type { FormParams } from "./data.ts";
 import { getDatetimeValue } from "./datetime-value.ts";
 import type { Field } from "./field.ts";
 

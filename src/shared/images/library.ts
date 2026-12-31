@@ -5,7 +5,7 @@
 import type { TxScope } from "#db/client.ts";
 import { getImageUsesForImage, getImageUsesForImageOn } from "#db/images.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { EnabledFeatures } from "#shared/admin-features.ts";
+import type { EnabledFeatures } from "#shared/admin/features.ts";
 import { ownNameOf } from "#shared/fp/records.ts";
 import {
   type ItemLinkFeature,

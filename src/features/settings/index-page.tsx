@@ -2,7 +2,7 @@ import { t } from "#i18n";
 import {
   type SettingsIndexItem,
   visibleSettingsIndex,
-} from "#shared/admin-pages.ts";
+} from "#shared/admin/pages.ts";
 import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { LinkItems } from "#templates/components/tab-strip.tsx";
 import type { AdminSession, LabeledLink, Theme } from "#types";

@@ -14,7 +14,9 @@ import type {
   PublicCategoryDetail,
   PublicCategorySummary,
 } from "#features/categories/public-api.ts";
-import type { EnabledFeatures } from "#shared/admin-features.ts";
+import type { EnabledFeatures } from "#shared/admin/features.ts";
+import { type EndpointDoc, json } from "./endpoint-doc.ts";
+import { byKey, type FieldDocRow, type ValueForm } from "./field-docs.ts";
 import {
   API_AVAILABILITY_EXAMPLE_JSON,
   API_BOOK_PAID_EXAMPLE_JSON,
@@ -22,9 +24,7 @@ import {
   API_EXAMPLE_PUBLIC_LISTING,
   API_LIST_EXAMPLE_JSON,
   API_SINGLE_EXAMPLE_JSON,
-} from "#shared/api-example.ts";
-import { type EndpointDoc, json } from "./endpoint-doc.ts";
-import { byKey, type FieldDocRow, type ValueForm } from "./field-docs.ts";
+} from "./public-listing.ts";
 import { CATEGORY_DOCS } from "./records.ts";
 
 /** The add-on offered under the example package's "Tent Pitch" member. A member

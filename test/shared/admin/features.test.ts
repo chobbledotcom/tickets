@@ -7,7 +7,7 @@ import {
   parseEnabledFeatures,
   serializeEnabledFeatures,
   setFeatureEnabled,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { sqlText } from "#test-utils/sql-text.ts";
 
 const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");

@@ -35,7 +35,7 @@ import {
 } from "#payment/placeholder-refund.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
 import { paidPaymentReferenceOf } from "#payment/validated-session.ts";
-import { ErrorCode, type ErrorCodeType } from "#shared/logger.ts";
+import { ErrorCode, type ErrorCodeType } from "#shared/logger/index.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { requireValue } from "#shared/required-value.ts";

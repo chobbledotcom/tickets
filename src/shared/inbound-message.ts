@@ -11,7 +11,7 @@ import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import type { EmailConfig } from "#shared/email/index.ts";
 import { sendEmailReport } from "#shared/email/ok.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import type { ValidEmail } from "#shared/validation/email.ts";
 
 export type MessageResult = "sent" | "failed" | "unknown";

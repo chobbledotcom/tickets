@@ -13,7 +13,7 @@ import type {
 import type { RecurringIntervalChoice } from "#features/subscriptions/plan.ts";
 import { columnName } from "#shared/column-names.ts";
 import { storedListingFields } from "#shared/listings/fields.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import type {
   ByColumn,
   FieldKind,

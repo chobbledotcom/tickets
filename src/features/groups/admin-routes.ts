@@ -25,7 +25,7 @@ import {
   applyDemoOverrides,
   GROUP_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";

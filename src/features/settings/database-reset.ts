@@ -13,11 +13,11 @@ import {
 } from "#features/http/response.ts";
 import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { t } from "#i18n";
-import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
+import { createFormRoute, publicFormPage } from "#shared/forms/app.ts";
 import { defineForm } from "#shared/forms/definition.ts";
-import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
+import { featureGate, type ResponseHandler } from "#shared/response/steps.ts";
 import {
   deleteAllImageStorageFiles,
   deleteAllListingAttachmentFiles,

@@ -12,7 +12,7 @@ import {
   type PendingNotificationSide,
 } from "#shared/attendees/notification-flags.ts";
 import { bindFirst } from "#shared/fp/bind.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 
 /** The outstanding sides a recovery claimed. */
 type RecoveredSides = readonly ClaimedNotificationSide[] | undefined;

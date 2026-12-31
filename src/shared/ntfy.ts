@@ -7,7 +7,7 @@
 import { defineApiClient } from "#shared/api-client.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
-import { ErrorCode, logErrorLocal } from "#shared/logger.ts";
+import { ErrorCode, logErrorLocal } from "#shared/logger/index.ts";
 
 /**
  * Send an error notification to the configured ntfy URL

@@ -1,5 +1,5 @@
 import { isNullish } from "#fp";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 
 export type TestFormValues = Record<
   string,

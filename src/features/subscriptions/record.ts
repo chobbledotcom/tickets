@@ -16,7 +16,7 @@ import { partition } from "#fp";
 import type { ProviderRead, ProviderReader } from "#payment/provider-read.ts";
 import { observedStatusNode } from "#payment/subscription-machine-spec.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
-import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
+import { ErrorCode, logDebug, logError } from "#shared/logger/index.ts";
 import { stripeApi } from "#shared/stripe/index.ts";
 import type { StripePaidInvoice } from "#shared/stripe/schemas.ts";
 import { type LiveRow, renewalBookingGuard, statusWrite } from "./db.ts";

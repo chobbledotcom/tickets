@@ -1,7 +1,7 @@
 /**
  * Tests that the API example in the documentation matches the real
  * toPublicListing() output. If the shape changes, this test fails and
- * forces an update to src/shared/api-example.ts (and thus the admin guide).
+ * forces an update to src/shared/admin-api-example/public-listing.ts (and thus the admin guide).
  */
 
 import { expect } from "@std/expect";
@@ -16,7 +16,7 @@ import {
   API_EXAMPLE_PUBLIC_LISTING,
   API_LIST_EXAMPLE_JSON,
   API_SINGLE_EXAMPLE_JSON,
-} from "#shared/api-example.ts";
+} from "#shared/admin-api-example/public-listing.ts";
 
 describe("API example", () => {
   it("toPublicListing output matches the documented example", () => {

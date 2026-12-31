@@ -3,9 +3,9 @@
  */
 
 import type { AuthSession, Guard } from "#features/auth/index.ts";
-import { createAuthedHandler } from "#shared/app-forms.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
+import { createAuthedHandler } from "#shared/forms/app.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import type { ParamsRoute, ResponseHandler } from "#shared/response/steps.ts";
 import { formPolicyAt, pageGuardAt } from "./route-gates.ts";
 
 /**

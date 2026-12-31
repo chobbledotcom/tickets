@@ -8,7 +8,7 @@ import {
   ErrorCode,
   type ErrorContext,
   formatErrorMessage,
-} from "#shared/logger.ts";
+} from "#shared/logger/index.ts";
 import { runWithRequestContext } from "#shared/request/context.ts";
 import {
   captureServerError,

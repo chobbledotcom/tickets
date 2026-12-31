@@ -46,13 +46,13 @@ import { deactivationOrphanedAddOnError } from "#features/modifiers/add-on-reach
 import { identity, isNotNullish, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { adminDestination, adminPath } from "#shared/admin-surface/index.ts";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import {
   applyNameReplacement,
   computeDayOffset,
   shiftUtcIsoByDays,
 } from "#shared/bulk-replace.ts";
 import { xCount } from "#shared/count-text.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
 import { matchKey } from "#shared/keys.ts";
 import { buildDuplicateListingInput } from "#shared/listings/actions.ts";
 import { sitePlanMemberError } from "#shared/packages/membership.ts";

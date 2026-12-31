@@ -16,7 +16,7 @@ import { adminPattern } from "#shared/admin-surface/index.ts";
 import { formatDatetimeLabel } from "#shared/dates/index.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_BACKUPS } from "#shared/limits.ts";
-import { ErrorCode, logError, logErrorLocal } from "#shared/logger.ts";
+import { ErrorCode, logError, logErrorLocal } from "#shared/logger/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { getStorageBackend } from "#shared/storage/config.ts";
 import {

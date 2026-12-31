@@ -15,7 +15,7 @@ import {
   type Refusal,
   refusalText,
 } from "#shared/param-faults.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import {
   type AsyncResult,
   errorResult,

@@ -5,7 +5,7 @@
  */
 
 import { LedgerConflictError } from "#accounting/conflicts.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import type { MaintenanceTaskContext } from "#shared/maintenance/definition.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { getCheckedRows, type LiveRow } from "./db.ts";

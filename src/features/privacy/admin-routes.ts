@@ -42,8 +42,8 @@ import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
 import { refundEvidenceActionAllowed } from "#payment/refund-authority-lifecycle.ts";
 import { adminPattern } from "#shared/admin-surface/index.ts";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isContactChannel } from "#shared/contact/channel.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import {

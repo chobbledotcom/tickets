@@ -9,7 +9,7 @@ import {
   ADMIN_FEATURES,
   parseEnabledFeatures,
   setFeatureEnabled,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

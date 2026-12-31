@@ -19,7 +19,7 @@ import {
   type LogCategory,
   logDebug,
   logError,
-} from "#shared/logger.ts";
+} from "#shared/logger/index.ts";
 import { namedError } from "#shared/named-error.ts";
 import { parseJsonResult } from "#shared/read-json.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";

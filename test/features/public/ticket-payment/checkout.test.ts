@@ -12,7 +12,7 @@ import {
   type CheckoutSessionResult,
   paymentsApi,
 } from "#payment/index.ts";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 

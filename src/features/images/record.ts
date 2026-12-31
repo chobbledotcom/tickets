@@ -48,7 +48,7 @@ import {
   type ItemLinkType,
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";

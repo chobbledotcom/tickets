@@ -7,13 +7,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import type { AdminFeatureKey } from "#shared/admin/features.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import type {
   DocsView,
   EndpointDoc,
 } from "#shared/admin-api-example/endpoint-doc.ts";
 import { apiDocs } from "#shared/admin-api-example/index.ts";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import type { WriteAccess } from "#shared/rest/field-specs.ts";
 import {
   ADMIN_API_ENDPOINTS,

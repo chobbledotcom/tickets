@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import { ADMIN_FEATURES } from "#shared/admin/features.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface/index.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { formToken } from "#test/blackbox/settings.ts";

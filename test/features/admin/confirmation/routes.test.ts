@@ -14,7 +14,7 @@ import {
   createVerifiedFormRoute,
 } from "#features/admin/confirmation.ts";
 import { setFlashContext } from "#shared/flash/context.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";

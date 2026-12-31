@@ -152,7 +152,7 @@
       }
     },
     {
-      "includes": ["src/shared/logger.ts", "src/ui/client/order.ts"],
+      "includes": ["src/shared/logger/index.ts", "src/ui/client/order.ts"],
       "linter": {
         "rules": {
           "suspicious": {

@@ -1,7 +1,7 @@
 import type { AuthSession } from "#features/auth/index.ts";
 import { notFoundResponse } from "#features/http/response.ts";
 import { pageGuardRun } from "#features/http/route-gates.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 
 /** Gate a request by its route's declaration and load the data its handler
  * needs. The audience is written once, in the admin surface. */

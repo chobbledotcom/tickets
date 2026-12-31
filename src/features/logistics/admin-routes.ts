@@ -15,7 +15,7 @@ import {
 import { htmlResponse } from "#features/http/response.ts";
 import { authPageAt, featureRoutes } from "#features/http/route-gates.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";

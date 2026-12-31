@@ -5,7 +5,7 @@
 
 import { groupToMap } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import {
   compileRoutePathPattern,
   normalizeRoutePattern,

@@ -25,7 +25,7 @@ import {
   refreshClaimedPayment,
 } from "#features/refunds/refresh.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { reportRefundNotRecorded } from "#shared/invariant-errors.ts";
 import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { Attendee } from "#types";

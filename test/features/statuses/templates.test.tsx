@@ -9,7 +9,7 @@ import {
   statusPages,
 } from "#features/statuses/templates.tsx";
 import { t } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

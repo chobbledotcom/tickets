@@ -14,8 +14,8 @@ import { formGuardAt } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { entityReturnPath } from "#shared/admin-pages.ts";
-import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
+import { entityReturnPath } from "#shared/admin/pages.ts";
+import { ErrorCode, logDebug, logError } from "#shared/logger/index.ts";
 import { tryDeleteFile } from "#shared/storage/cleanup.ts";
 import {
   ATTACHMENT_ERROR_MESSAGES,

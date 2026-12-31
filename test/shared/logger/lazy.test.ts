@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { withLazyLogger } from "#shared/lazy-logger.ts";
+import { withLazyLogger } from "#shared/logger/lazy.ts";
 
 describe("withLazyLogger", () => {
   it("runs the callback with the loaded logger", async () => {

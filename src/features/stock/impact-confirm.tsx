@@ -4,7 +4,7 @@ import { StockBookingSection } from "#features/attendees/detail.tsx";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/index.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type {
   ImpactOrder,

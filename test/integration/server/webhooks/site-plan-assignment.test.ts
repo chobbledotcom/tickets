@@ -7,7 +7,7 @@ import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import { addMonthsIso } from "#shared/dates/index.ts";
 import { hostEmail } from "#shared/email/index.ts";
-import { ErrorCode } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger/index.ts";
 import { nowIso } from "#shared/now.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";

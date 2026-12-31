@@ -2,7 +2,7 @@ import {
   type AdminFeatureKey,
   parseEnabledFeatures,
   setFeatureEnabled,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import type { SiteMode } from "#shared/read-only-mode.ts";

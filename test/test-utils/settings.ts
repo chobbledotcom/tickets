@@ -16,7 +16,7 @@ import {
   parseEnabledFeatures,
   serializeEnabledFeatures,
   setFeatureEnabled,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { describeWithEnv } from "./db.ts";
 import { withDbFault } from "./db-fault.ts";

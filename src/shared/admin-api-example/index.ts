@@ -15,7 +15,6 @@ import {
   AttendeeRowSchema,
   ListingRowSchema,
 } from "#shared/admin-api/resources.ts";
-import { API_EXAMPLE_LISTING } from "#shared/api-example.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { withoutKeys } from "#shared/fp/records.ts";
@@ -46,6 +45,7 @@ import { EXTERNAL_SOURCE_ENDPOINTS } from "./external-sources.ts";
 import { schemaRows } from "./field-docs.ts";
 import { IMAGE_ENDPOINTS } from "./images.ts";
 import { publicApiEndpoints } from "./public.ts";
+import { API_EXAMPLE_LISTING } from "./public-listing.ts";
 import { QUESTION_ENDPOINTS } from "./questions.ts";
 import {
   ATTENDEE_STATUS_DOCS,

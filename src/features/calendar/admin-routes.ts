@@ -71,7 +71,7 @@ import {
 } from "#shared/dates/index.ts";
 import { formatDateLabel } from "#shared/dates/labels.ts";
 import { idSet } from "#shared/fp/records.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { todayInTz } from "#shared/timezone/index.ts";
 import type { DatePickerDate } from "#templates/date-picker.tsx";
 import {

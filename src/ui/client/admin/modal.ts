@@ -13,7 +13,7 @@ import {
   ADMIN_MODAL_TEMPLATE_ID,
   type ModalSettings,
   modalSettingsSchema,
-} from "#shared/admin-modal.ts";
+} from "#shared/admin/modal.ts";
 import { type RecordCell, recordCell } from "#shared/fp/cells.ts";
 import { mapMapValues } from "#shared/fp/records.ts";
 import { requireValue } from "#shared/required-value.ts";

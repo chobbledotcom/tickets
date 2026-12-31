@@ -8,7 +8,7 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminNavigation } from "#shared/admin-pages.ts";
+import { adminNavigation } from "#shared/admin/pages.ts";
 import {
   currentAdminSurface,
   ensureAdminSurface,

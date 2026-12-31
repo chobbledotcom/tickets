@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { type Spy, spy, stub } from "@std/testing/mock";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import {
   createRequestTimer,
   logDebug,
   logRequest,
   setSuppressRequestLogs,
-} from "#shared/logger.ts";
+} from "#shared/logger/index.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { useDebugLogSpy } from "#test-utils/debug-log.ts";
 import { withEnv } from "#test-utils/env.ts";
 

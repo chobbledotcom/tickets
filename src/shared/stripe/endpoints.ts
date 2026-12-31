@@ -7,7 +7,7 @@ import {
   refusedCredential,
 } from "#shared/credential-check.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import type { StripeClient } from "./client.ts";
 import { STRIPE_API_VERSION } from "./request.ts";
 import { sanitizeStripeError, stripeClientRuntime } from "./runtime.ts";

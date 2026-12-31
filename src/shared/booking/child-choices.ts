@@ -7,7 +7,7 @@
  * synthetic form fields.
  */
 
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { mapMapValues } from "#shared/fp/records.ts";
 import { splitPrefixedPair } from "#shared/split.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";

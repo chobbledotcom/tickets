@@ -22,7 +22,7 @@ import { keyedRefund } from "#payment/refund-provider-authorization.ts";
 import { type ChargeMoney, chargeMoneyRead } from "#payment/resources.ts";
 import { parsePriceProof } from "#payment/signature.ts";
 import { validatedPaymentSession } from "#payment/validated-session.ts";
-import { logDebug } from "#shared/logger.ts";
+import { logDebug } from "#shared/logger/index.ts";
 import {
   extractSessionMetadata,
   hasRequiredSessionMetadata,

@@ -7,7 +7,7 @@
  * so they carry no database or clock effect.
  */
 
-import { parseEnabledFeatures } from "#shared/admin-features.ts";
+import { parseEnabledFeatures } from "#shared/admin/features.ts";
 import { type CamelWord, fieldName } from "#shared/column-names.ts";
 import { parseListingDefaults } from "#shared/listings/defaults.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";

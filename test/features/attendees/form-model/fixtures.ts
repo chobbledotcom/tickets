@@ -2,7 +2,7 @@ import type {
   AttendeeFormLine,
   ParsedAttendeeForm,
 } from "#features/attendees/form-model.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { attendeeFormLine } from "#test/features/attendees/form-factories.ts";
 
 export const makeForm = (data: Record<string, string>): FormParams =>

@@ -5,7 +5,7 @@ import {
   getPrivacyOrphansForm,
   getPrivacyRefundCaseForm,
 } from "#features/privacy/forms.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { REFUND_OWNER_CHOICES } from "#shared/provider-refunds/choices.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 

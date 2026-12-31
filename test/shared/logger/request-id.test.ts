@@ -2,14 +2,14 @@ import { expect } from "@std/expect";
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { range } from "#fp";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import {
   ErrorCode,
   logDebug,
   logErrorLocal,
   logRequest,
   setSuppressRequestLogs,
-} from "#shared/logger.ts";
+} from "#shared/logger/index.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { getRequestId } from "#shared/request/context.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withCountedRandomWords } from "#test-utils/random.ts";

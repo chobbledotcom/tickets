@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
+import { ErrorCode, errorCodeLabel } from "#shared/logger/index.ts";
 
 // The wire code is what an operator filters an error report by, in Bugsink and
 // in the activity log, so renaming one quietly breaks their saved searches.

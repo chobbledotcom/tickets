@@ -52,7 +52,7 @@ import {
   type ErrorCodeType,
   logDebug,
   logError,
-} from "#shared/logger.ts";
+} from "#shared/logger/index.ts";
 
 const getPaymentProviderOrLog = async (
   code: ErrorCodeType,

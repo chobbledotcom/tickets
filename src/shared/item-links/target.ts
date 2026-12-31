@@ -17,7 +17,7 @@ import {
   type RecordTargets,
 } from "#db/record-target.ts";
 import type { TableWithId } from "#db/select/tables.ts";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import type { AdminFeatureKey } from "#shared/admin/features.ts";
 import {
   STOCK_TARGET_TABLES,
   StockTargetKindSchema,

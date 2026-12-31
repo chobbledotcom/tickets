@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { defineForm } from "#shared/forms/definition.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testWithSetting } from "#test-utils/settings.ts";

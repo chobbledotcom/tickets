@@ -13,13 +13,13 @@ import { adminRedirect, notFoundResponse } from "#features/http/response.ts";
 import { authPageAt, formPolicyAt } from "#features/http/route-gates.ts";
 import { lazyRef } from "#fp";
 import { t } from "#i18n";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import {
   isBuilderEnabled,
   isBunnyDbEnabled,
   isDenoDeployEnabled,
   isTursoEnabled,
 } from "#shared/config.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
 import { siteBaseUrl } from "#shared/site/address.ts";
 import { builderApi } from "./build.ts";
 import { builderForm } from "./fields.ts";

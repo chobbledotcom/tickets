@@ -8,7 +8,7 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { isSupportEnabled } from "#shared/admin-email.ts";
+import { isSupportEnabled } from "#shared/admin/email.ts";
 import { isBuilderEnabled, isDomainsEnabled } from "#shared/config.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
 import { createScopedValue, type ScopedValue } from "#shared/request/scoped.ts";

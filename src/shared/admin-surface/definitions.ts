@@ -10,7 +10,7 @@
  */
 
 import { associateBy } from "@std/collections/associate-by";
-import type { EnabledFeatures } from "#shared/admin-features.ts";
+import type { EnabledFeatures } from "#shared/admin/features.ts";
 import { bindFirst } from "#shared/fp/bind.ts";
 import type { SiteMode } from "#shared/read-only-mode.ts";
 import {

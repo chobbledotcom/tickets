@@ -3,7 +3,11 @@ import { unique } from "#fp";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getActiveEmailConfig, sendEmail } from "#shared/email/index.ts";
-import { ErrorCode, type ErrorCodeType, logError } from "#shared/logger.ts";
+import {
+  ErrorCode,
+  type ErrorCodeType,
+  logError,
+} from "#shared/logger/index.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
 import { parseEmail } from "#shared/validation/email.ts";
 

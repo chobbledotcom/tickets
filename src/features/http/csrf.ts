@@ -7,14 +7,14 @@ import {
   signCsrfToken,
   verifySignedCsrfToken,
 } from "#shared/csrf.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import {
   clearSavedFormData,
   setSavedFormData,
 } from "#shared/forms/saved-data.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 
-export { FormParams } from "#shared/form-data.ts";
+export { FormParams } from "#shared/forms/data.ts";
 
 /**
  * Parse form data from request

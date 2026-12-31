@@ -11,7 +11,7 @@
  */
 
 import { settings } from "#db/settings.ts";
-import { isSupportEnabled } from "#shared/admin-email.ts";
+import { isSupportEnabled } from "#shared/admin/email.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { formatTimeAgo } from "#shared/dates/index.ts";
 import { getEnv } from "#shared/env.ts";

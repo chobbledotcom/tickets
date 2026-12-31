@@ -35,7 +35,7 @@ import {
   applyDemoOverrides,
   LISTING_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   checkedValues,
   type ValidationResult,

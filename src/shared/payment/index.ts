@@ -9,7 +9,7 @@ import type {
   RecurringListingColumns,
   SubscriptionStart,
 } from "#features/subscriptions/plan.ts";
-import { logDebug } from "#shared/logger.ts";
+import { logDebug } from "#shared/logger/index.ts";
 import {
   type PurchaseContext,
   type PurchaseUnit,

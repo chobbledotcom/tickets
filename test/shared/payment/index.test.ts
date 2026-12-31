@@ -7,7 +7,7 @@ import {
   getPaymentProviderForExistingPayments,
   paymentsApi,
 } from "#payment/index.ts";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testListing } from "#test-utils/factories.ts";
 import { setupStripe } from "#test-utils/settings.ts";

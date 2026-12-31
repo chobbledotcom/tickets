@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { computeHmacSha256, hmacToHex } from "#payment/crypto.ts";
 import type { WebhookEvent } from "#payment/index.ts";
-import { ErrorCode } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger/index.ts";
 import { providerWebhookVerifier } from "#shared/webhook/verification.ts";
 
 const PAYLOAD = '{"data":{"object":{"id":"evt_1"}},"id":"evt_1","type":"paid"}';

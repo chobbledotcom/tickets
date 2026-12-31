@@ -10,7 +10,7 @@
  * own ledger write did not.
  */
 import { t } from "#i18n";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 
 /** The catalog keys whose message means a system promise broke. */
 type InvariantErrorKey = "error.refund_not_recorded";

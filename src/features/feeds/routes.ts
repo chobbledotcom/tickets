@@ -36,7 +36,7 @@ import { nowIso } from "#shared/now.ts";
 import { publicListingsPageServes } from "#shared/public/listings-mode.ts";
 import { PUBLIC_PAGES } from "#shared/public/pages.ts";
 import { requirePublicSite } from "#shared/public/site.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { type ListingWithCount, sortListings } from "#shared/sort-listings.ts";
 import type { Attendee } from "#types";

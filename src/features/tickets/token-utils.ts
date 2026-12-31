@@ -39,7 +39,7 @@ import { listingDetails } from "#shared/listings/details.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { getRequestClientIp } from "#shared/request/context.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { splitParts } from "#shared/split.ts";
 import { buildCheckinUrl } from "#shared/tickets/url.ts";
 import { rateLimitedPage } from "#templates/public/errors.tsx";

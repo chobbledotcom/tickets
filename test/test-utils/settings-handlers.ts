@@ -1,8 +1,8 @@
 import type { AuthSession } from "#features/auth/index.ts";
 import type { ErrorPageFn } from "#features/settings/helpers.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import type { MockOf } from "#test-utils/mock-fn.ts";
 import { mockFn } from "./mock-fn.ts";

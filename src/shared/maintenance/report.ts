@@ -1,5 +1,5 @@
 import { errorMessage } from "#shared/error-message.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 
 export const reportMaintenanceFailure = (
   detail: string,

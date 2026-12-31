@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { ActivityLogEntry } from "#db/activity-log.ts";
 import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
-import { ErrorCode, formatErrorMessage } from "#shared/logger.ts";
+import { ErrorCode, formatErrorMessage } from "#shared/logger/index.ts";
 import {
   type ActivityLogRefs,
   ActivityLogTable,

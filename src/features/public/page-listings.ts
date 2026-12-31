@@ -14,7 +14,7 @@ import {
 import { getListingsBySlugs } from "#db/listings/records.ts";
 import { notFoundResponse } from "#features/http/response.ts";
 import { compact, requiredMapValue } from "#fp";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import type { ListingWithCount } from "#types";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
 

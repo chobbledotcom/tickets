@@ -8,9 +8,9 @@
 import { getGroupById } from "#db/groups.ts";
 import { formPolicyAt } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
-import { createAuthedHandler } from "#shared/app-forms.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import { createAuthedHandler } from "#shared/forms/app.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import type { Group } from "#types";
 
 export const loadGroupContext = ({ id }: { id: number }) => getGroupById(id);

@@ -6,7 +6,7 @@
 
 import * as v from "valibot";
 import { columnName } from "#shared/column-names.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { okResult, type Result, refuse } from "#shared/result.ts";
 import {
   atlasMachineFrom,

@@ -30,7 +30,7 @@ import { countedText, orderLabel } from "#shared/count-text.ts";
 import type { CredentialCheck } from "#shared/credential-check.ts";
 import { toMajorUnits } from "#shared/currency/index.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
+import { ErrorCode, logDebug, logError } from "#shared/logger/index.ts";
 import { monthsPerUnitOf } from "#shared/purchase-unit.ts";
 import {
   type SumupRefundSubmission,

@@ -3,6 +3,10 @@
  * strings, so every check starts by finding an endpoint and reading a body.
  */
 
+import {
+  ADMIN_FEATURES,
+  type EnabledFeatures,
+} from "#shared/admin/features.ts";
 import type {
   DocsView,
   EndpointDoc,
@@ -11,10 +15,6 @@ import {
   apiDocs,
   BOOKING_TOTAL_FIELDS,
 } from "#shared/admin-api-example/index.ts";
-import {
-  ADMIN_FEATURES,
-  type EnabledFeatures,
-} from "#shared/admin-features.ts";
 import type { WriteAccess } from "#shared/rest/field-specs.ts";
 
 /** An owner on a site with every field feature on, outside the demo. */

@@ -7,7 +7,7 @@ import { compact } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminEntryAllowed } from "#shared/admin-pages.ts";
+import { adminEntryAllowed } from "#shared/admin/pages.ts";
 import {
   currentAdminSurfaceOrNull,
   currentSurfaceAllows,

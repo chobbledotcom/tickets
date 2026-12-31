@@ -7,7 +7,7 @@ import {
   ADMIN_FEATURES,
   type AdminFeatureDefinition,
   type EnabledFeatures,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
 import { renderField } from "#shared/forms/rendering.tsx";

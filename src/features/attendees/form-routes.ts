@@ -38,7 +38,7 @@ import {
   ATTENDEE_DEMO_FIELDS,
   loadAfterDemoOverrides,
 } from "#shared/demo/overrides.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { idSet } from "#shared/fp/records.ts";
 import {
   selectedListingQuantities,

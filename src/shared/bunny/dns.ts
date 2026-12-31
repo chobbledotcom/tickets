@@ -6,7 +6,7 @@ import {
   getBunnyDnsSubdomainSuffix,
   getBunnyDnsZoneId,
 } from "#shared/config.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { Failure } from "#shared/result.ts";
 import { pollWithBackoff } from "#shared/retry.ts";

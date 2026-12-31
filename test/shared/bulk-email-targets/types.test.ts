@@ -11,7 +11,7 @@ import {
   fixedControl,
   rawFieldReaders,
 } from "#shared/bulk-email-targets/types.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { caseRecords } from "#test-utils/case-table.ts";
 
 describe("the bulk-email target types module", () => {

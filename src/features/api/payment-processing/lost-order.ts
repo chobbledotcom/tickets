@@ -23,7 +23,7 @@ import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import type { RefundAuthorityStateName } from "#payment/refund-authority-state.ts";
 import { paidPaymentReferenceOf } from "#payment/validated-session.ts";
 import { formatCurrency } from "#shared/currency/index.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { requireSignedListingId } from "./metadata.ts";
 
 /** Why the order cannot be opened, in the words an admin reads. */

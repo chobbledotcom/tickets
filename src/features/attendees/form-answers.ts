@@ -35,7 +35,7 @@ import type { QuestionListingMap } from "#db/questions/queries.ts";
 import { byId } from "#fp";
 import { t } from "#i18n";
 import { heldFreeTexts } from "#shared/email/answers.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { firstDuplicateOrNull } from "#shared/seen-before.ts";
 import { requireRequestPrivateKey } from "#shared/session/private-key.ts";

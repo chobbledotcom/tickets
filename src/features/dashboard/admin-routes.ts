@@ -56,7 +56,7 @@ import { generateListingsCsv } from "#features/listings/csv.ts";
 import { upcomingServicingPart } from "#features/servicing/db.ts";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
-import { adminLandingPath } from "#shared/admin-pages.ts";
+import { adminLandingPath } from "#shared/admin/pages.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { groupScopeOptions } from "#shared/ledger/scope.ts";
 import {

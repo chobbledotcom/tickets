@@ -6,12 +6,12 @@ import {
   infoRedirect,
   redirect,
 } from "#features/http/response.ts";
-import { FormParams } from "#shared/form-data.ts";
-import { takeForm } from "#shared/form-stash.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import {
   clearSavedFormData,
   setSavedFormData,
 } from "#shared/forms/saved-data.ts";
+import { takeForm } from "#shared/forms/stash.ts";
 import { FORM_STASH_MAX_BYTES } from "#shared/limits.ts";
 import {
   expectRedirectWithFlash,

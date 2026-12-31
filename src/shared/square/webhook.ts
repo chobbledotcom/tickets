@@ -1,6 +1,6 @@
 import { concatBytes } from "#crypto/utils.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { ErrorCode } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger/index.ts";
 import {
   type ProviderDelivery,
   type ProviderWebhookScheme,

@@ -17,7 +17,7 @@ import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
 import { filter, groupToMap, map } from "#fp";
 import { t } from "#i18n";
 import { countsPerDate } from "#shared/capacity/rules.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import type { ListingQty, TicketCtx } from "./types.ts";
