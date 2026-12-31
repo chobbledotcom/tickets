@@ -16,7 +16,7 @@ import {
   createFreeTextQuestion,
   runMerge,
   saveLineAnswer,
-} from "#test/shared/merge/attendee-merge/helpers.ts";
+} from "#test/features/attendees/merge/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

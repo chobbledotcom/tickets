@@ -24,7 +24,7 @@ import {
 } from "#scripts/verify-models/fixtures/db.ts";
 import { stateCell } from "#shared/fp/cells.ts";
 import { stripeApi } from "#shared/stripe/index.ts";
-import type { IdentityChange } from "#test/shared/subscriptions/renewals/cases.ts";
+import type { IdentityChange } from "#test/features/subscriptions/renewals/cases.ts";
 import {
   cancellationRefusalCases,
   changeIdentity,
@@ -32,7 +32,7 @@ import {
   storedRow,
   WRITE_FAULT,
   withSaleInsertFault,
-} from "#test/shared/subscriptions/renewals/observations.ts";
+} from "#test/features/subscriptions/renewals/observations.ts";
 
 const statuses = SubscriptionStatusSchema.options;
 const OWNER_START = {

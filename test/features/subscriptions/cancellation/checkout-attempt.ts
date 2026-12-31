@@ -35,8 +35,8 @@ import {
   providerSubscription,
 } from "#scripts/verify-models/fixtures/db.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { readStoredBookings } from "#test/shared/subscriptions/checkout/storage.ts";
-import { REJECTED_REQUEST_REFUSAL } from "#test/shared/subscriptions/renewals/observations.ts";
+import { readStoredBookings } from "#test/features/subscriptions/checkout/storage.ts";
+import { REJECTED_REQUEST_REFUSAL } from "#test/features/subscriptions/renewals/observations.ts";
 import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 
 export type CheckoutCase = {

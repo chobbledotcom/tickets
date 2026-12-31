@@ -31,7 +31,7 @@ import {
   cancellationRefusalCases,
   REJECTED_REQUEST_REFUSAL,
   stubInvoiceRead,
-} from "#test/shared/subscriptions/renewals/observations.ts";
+} from "#test/features/subscriptions/renewals/observations.ts";
 import {
   atCancellation,
   type CheckoutCase,

@@ -4,7 +4,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { once, sortedNumbers, unique } from "#fp";
 import { t } from "#i18n";
-import { liveStatus } from "#test/shared/subscriptions/records/facts.ts";
+import { liveStatus } from "#test/features/subscriptions/records/facts.ts";
 import { roundedRatio } from "#test-utils/exact-money.ts";
 import { admissionFacts } from "./admission.ts";
 import { type CheckoutCase, expectedCharge } from "./provider.ts";

@@ -4,12 +4,9 @@ import { executeBatch, queryAll } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
-import {
-  createMergePair,
-  runMerge,
-} from "#test/shared/merge/attendee-merge/helpers.ts";
 import { insertCheckoutStage } from "#test-utils/checkout-stages.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createMergePair, runMerge } from "./helpers.ts";
 
 describeWithEnv("attendee merge service", { db: true }, () => {
   it("removes checkout stages for both merged attendees", async () => {

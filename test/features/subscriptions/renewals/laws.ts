@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { liveStatus } from "#test/shared/subscriptions/records/facts.ts";
+import { liveStatus } from "#test/features/subscriptions/records/facts.ts";
 import { roundedRatio } from "#test-utils/exact-money.ts";
 import type { RenewalObservation } from "./observations.ts";
 
