@@ -1,9 +1,9 @@
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { reverseOrderFor } from "#test/shared/db/attendees/select-refunded/support.ts";
-import { createDualPackageAttendee } from "#test-utils/attendees/helpers.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
 import type { Attendee } from "#types";
+import { createDualPackageAttendee } from "./helpers.ts";
 
 /** A person who holds a refunded package line (quantity 2) beside a live
  * standalone line (quantity 1) on one listing. Each line rides its own paid

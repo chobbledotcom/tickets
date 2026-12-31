@@ -17,14 +17,14 @@ import { getDueSumupCheckouts } from "#db/sumup-recovery.ts";
 import { MAINTENANCE_TASKS } from "#shared/maintenance/registry.ts";
 import { maintenance } from "#shared/maintenance/runner.ts";
 import { seedSquareLink } from "#test/shared/square/link-end-helpers.ts";
+import { stubFetch } from "#test-utils/fetch-stub.ts";
+import { configureSquare } from "#test-utils/square/fixtures.ts";
+import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 import {
   type ActOnTheStory,
   requiredWorldValue,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { configureSquare } from "#test-utils/square/fixtures.ts";
-import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
+} from "./world.ts";
 
 /** The real scheduled maintenance job: the registry's tasks, through the
  * runner that claims and runs them. */

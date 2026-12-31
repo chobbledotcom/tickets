@@ -156,12 +156,13 @@ const findSplitImports = (imports: ImportLine[]): ImportIssue[] => {
 };
 
 /**
- * Flat top-level buckets inside `src/` whose files are independent modules
- * rather than one cohesive topic folder. Every other directory inside `src/`
- * or `test/features/` uses `./` for direct siblings instead of spelling out
- * its `#` alias.
+ * Flat top-level buckets inside `src/` and `test/` whose files are independent
+ * modules rather than one cohesive topic folder. Every other directory inside
+ * `src/` or `test/` uses `./` for direct siblings instead of spelling out its
+ * `#` alias.
  */
-const FLAT_SRC_BUCKETS = new Set([
+/* jscpd:ignore-start -- static data, not code */
+const FLAT_BUCKETS = new Set([
   "src/features",
   "src/features/admin",
   "src/features/api",
@@ -174,13 +175,25 @@ const FLAT_SRC_BUCKETS = new Set([
   "src/ui/templates",
   "src/ui/templates/admin",
   "src/ui/templates/public",
+  "test/blackbox",
+  "test/integration",
+  "test/integration/server",
+  "test/scripts",
+  "test/shared",
+  "test/shared/db",
+  "test/test-utils",
+  "test/ui/client",
+  "test/ui/templates",
+  "test/ui/templates/admin",
+  "test/ui/templates/public",
 ]);
+/* jscpd:ignore-end */
 
-const SIBLING_DIR_PATTERN = /(?:^|\/)((?:src|test\/features)\/.+)\/[^/]+$/;
+const SIBLING_DIR_PATTERN = /(?:^|\/)((?:src|test)\/.+)\/[^/]+$/;
 
 const siblingFolderOf = (file: string): string | null => {
   const folder = SIBLING_DIR_PATTERN.exec(file)?.[1];
-  return folder && !FLAT_SRC_BUCKETS.has(folder) ? folder : null;
+  return folder && !FLAT_BUCKETS.has(folder) ? folder : null;
 };
 
 const sameFolderSpelling = (

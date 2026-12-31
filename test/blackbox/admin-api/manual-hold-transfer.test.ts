@@ -2,19 +2,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { firstOf } from "#shared/required-value.ts";
-import {
-  bookingRequest,
-  cancelPath,
-  conflict,
-  deskBooking,
-  holdRef,
-  list,
-  path,
-  preview,
-  reviewed,
-  reviewPath,
-  saved,
-} from "#test/blackbox/admin-api/stock-reservations.ts";
 import type { Api } from "#test/blackbox/api.ts";
 import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
 import { activityLogEntries } from "#test/blackbox/record-pages.ts";
@@ -35,6 +22,19 @@ import {
 import { unitBooking } from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withSetting } from "#test-utils/settings.ts";
+import {
+  bookingRequest,
+  cancelPath,
+  conflict,
+  deskBooking,
+  holdRef,
+  list,
+  path,
+  preview,
+  reviewed,
+  reviewPath,
+  saved,
+} from "./stock-reservations.ts";
 
 const live = async (api: Api, item: number) =>
   (await api.get(`${PATH}/${item}/holds`)).body;

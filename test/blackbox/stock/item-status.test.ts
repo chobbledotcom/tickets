@@ -11,7 +11,14 @@ import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { StockItemTransition } from "#shared/stock/items.ts";
 import { activityLog, followed } from "#test/blackbox/settings.ts";
-import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
+import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withStockItemBackInUse } from "#test-utils/db-fault.ts";
+import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
+import { placeHold, releaseHold } from "./holds.ts";
 import {
   addItem,
   addRetiredItem,
@@ -27,7 +34,7 @@ import {
   readsItem,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
+} from "./items.ts";
 import {
   answersOf,
   inTurn,
@@ -37,14 +44,7 @@ import {
   refusalOf,
   shownAfterEach,
   statusShown,
-} from "#test/blackbox/stock/locations.ts";
-import { activityMessages } from "#test-utils/activity-log.ts";
-import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withStockItemBackInUse } from "#test-utils/db-fault.ts";
-import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
-import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
-import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
+} from "./locations.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** One walk that fires each event: the event, and the status and the

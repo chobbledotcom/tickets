@@ -40,15 +40,6 @@ import {
 } from "#templates/admin/admin-page-spec.tsx";
 import { AttendeeTableBlock } from "#templates/admin/attendee-table-block.tsx";
 import {
-  attributeFilterHref,
-  csvExportHref,
-  emptyAttributeFilterView,
-  groupFilterHref,
-  type ListingAttributeFilterView,
-  type ListingLinkFilters,
-  typeFilterHref,
-} from "#templates/admin/listing-attribute-filters.ts";
-import {
   ListingsTableBlock,
   listingTable,
   renderListingsTableSection,
@@ -60,6 +51,15 @@ import {
 } from "#templates/components/filter-bar.tsx";
 import { openSection } from "#templates/components/open-section.tsx";
 import type { AdminSession, DisplayAttendee, ListingWithCount } from "#types";
+import {
+  attributeFilterHref,
+  csvExportHref,
+  emptyAttributeFilterView,
+  groupFilterHref,
+  type ListingAttributeFilterView,
+  type ListingLinkFilters,
+  typeFilterHref,
+} from "./listing-attribute-filters.ts";
 import {
   emptyGroupFilterView,
   type ListingGroupFilterView,

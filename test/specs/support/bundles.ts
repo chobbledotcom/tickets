@@ -14,13 +14,6 @@ import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { toMinorUnits } from "#shared/currency/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
-  openAdminPage,
-  openAsNewcomer,
-  opensSalesPagesAt,
-  type SavesNamedThingsForm,
-  savesServedForm,
-} from "#test/specs/support/browser.ts";
-import {
   checkboxValueOffered,
   tickedCheckboxes,
 } from "#test/specs/support/form-controls/reading.ts";
@@ -28,16 +21,24 @@ import {
   expectCanReallySend,
   whyValueCannotBeSent,
 } from "#test/specs/support/form-controls/rules.ts";
+import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { enablePublicSite } from "#test-utils/settings.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
+import type { Group, GroupListing } from "#types";
 import {
-  listingIdNamed,
-  listingNamed,
-  rememberListing,
-} from "#test/specs/support/listings.ts";
+  openAdminPage,
+  openAsNewcomer,
+  opensSalesPagesAt,
+  type SavesNamedThingsForm,
+  savesServedForm,
+} from "./browser.ts";
+import { listingIdNamed, listingNamed, rememberListing } from "./listings.ts";
 import {
   attachFileTo,
   codeOnTheLinkTheyWereGiven,
   keepsTicketFor,
-} from "#test/specs/support/tickets.ts";
+} from "./tickets.ts";
 import {
   type ActOnOneThing,
   type AsksAboutOneThing,
@@ -46,12 +47,7 @@ import {
   type ReadAboutOneThing,
   stillThere,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { enablePublicSite } from "#test-utils/settings.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
-import type { Group, GroupListing } from "#types";
+} from "./world.ts";
 
 /** One thing inside a bundle, and what the bundle charges for it. */
 export interface PartOfBundle {

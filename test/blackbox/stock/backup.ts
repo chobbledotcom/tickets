@@ -5,27 +5,6 @@ import { hmacHashSync } from "#crypto/hashing.ts";
 import { sql, sqlName } from "#db/sql.ts";
 import { unzipSync } from "#shared/zip.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
-import { holdBackupCases } from "#test/blackbox/stock/hold-backup.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
-import {
-  addBulkItem,
-  link,
-  listedItems,
-  PATH,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import {
-  addPool,
-  linkPoolListing,
-  POOLS_PATH,
-} from "#test/blackbox/stock/pools.ts";
-import {
-  cancelReservation,
-  reserve,
-  reserveForm,
-  stockBooking,
-  unitBooking,
-} from "#test/blackbox/stock/reservations.ts";
 import { expectEncryptedAtRest } from "#test-utils/assertions.ts";
 import {
   appliedMigrationIds,
@@ -34,6 +13,17 @@ import {
   simulateUpgradeFromRelease,
 } from "#test-utils/migrations.ts";
 import { rawDbClient, runWrite, runWriteBatch } from "#test-utils/raw-db.ts";
+import { holdBackupCases } from "./hold-backup.ts";
+import { placeHold } from "./holds.ts";
+import { addBulkItem, link, listedItems, PATH, stockRoom } from "./items.ts";
+import { addPool, linkPoolListing, POOLS_PATH } from "./pools.ts";
+import {
+  cancelReservation,
+  reserve,
+  reserveForm,
+  stockBooking,
+  unitBooking,
+} from "./reservations.ts";
 
 const PREVIOUS = "Add named stock holds.";
 const POOL_MIGRATION = "2026-12-21_stock_pools";

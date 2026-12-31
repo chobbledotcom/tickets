@@ -7,21 +7,16 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { StockItemSummarySchema } from "#shared/stock/wire.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   addBulkItem,
   addItem,
   itemBody,
   moveItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import {
-  addLocation,
-  listed,
-  moveLocation,
-  savedRow,
-} from "#test/blackbox/stock/locations.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./items.ts";
+import { addLocation, listed, moveLocation, savedRow } from "./locations.ts";
 
 describeWithEnv(
   "blackbox > stock calculators and filters",

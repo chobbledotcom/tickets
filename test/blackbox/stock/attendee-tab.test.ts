@@ -26,7 +26,17 @@ import {
   READ_ONLY_ENV,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
+import { createTestScannerSession } from "#test-utils/role-sessions.ts";
+import {
+  createTestAgentSession,
+  createTestEditorSession,
+  createTestManagerSession,
+} from "#test-utils/session.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
+import { placeHold } from "./holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -39,30 +49,16 @@ import {
   PATH,
   stockRoom,
   stockRoomWithListing,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
-import {
-  addPool,
-  linkPoolListing,
-  POOLS_LIST,
-} from "#test/blackbox/stock/pools.ts";
+} from "./items.ts";
+import { addLocation } from "./locations.ts";
+import { addPool, linkPoolListing, POOLS_LIST } from "./pools.ts";
 import {
   needRows,
   packingRows,
   RESULTS,
   results,
   stockRoot,
-} from "#test/blackbox/stock/reservations.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
-import { createTestScannerSession } from "#test-utils/role-sessions.ts";
-import {
-  createTestAgentSession,
-  createTestEditorSession,
-  createTestManagerSession,
-} from "#test-utils/session.ts";
-import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
+} from "./reservations.ts";
 
 const attendeePath = (id: number) => `/admin/attendees/${id}`;
 

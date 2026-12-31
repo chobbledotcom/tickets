@@ -3,12 +3,9 @@ import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { stockHoldApi } from "#features/stock/api-schema.ts";
 import { expectJson } from "#test/blackbox/api.ts";
-import {
-  HOLD_API,
-  holdBody,
-  placeHold,
-  releaseHold,
-} from "#test/blackbox/stock/holds.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withSetting } from "#test-utils/settings.ts";
+import { HOLD_API, holdBody, placeHold, releaseHold } from "./holds.ts";
 import {
   addBulkItem,
   changeItem,
@@ -18,9 +15,7 @@ import {
   PATH,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withSetting } from "#test-utils/settings.ts";
+} from "./items.ts";
 
 const saturday = "2026-10-24";
 const sunday = "2026-10-25";

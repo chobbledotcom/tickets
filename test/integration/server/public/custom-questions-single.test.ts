@@ -4,7 +4,6 @@ import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { addDays } from "#shared/dates/index.ts";
 import { todayInTz } from "#shared/timezone/index.ts";
-import { createDailyListing } from "#test/integration/server/public/daily-listing.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
 import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
@@ -14,6 +13,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { getAllModifiers, setupAnswerTier } from "#test-utils/modifiers.ts";
+import { createDailyListing } from "./daily-listing.ts";
 
 describeWithEnv(
   "server public > custom questions (single ticket)",

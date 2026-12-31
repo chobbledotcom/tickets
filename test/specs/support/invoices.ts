@@ -3,27 +3,27 @@
 
 import { requireValue } from "#shared/required-value.ts";
 import {
-  keepsWhatTheOrganiserSaw,
-  openAdminPage,
-  requireGroup,
-  scenarioBrowser,
-  submitRenderedAdminForm,
-} from "#test/specs/support/browser.ts";
-import { messagesSent, type SentMessage } from "#test/specs/support/contact.ts";
-import { copyFrom } from "#test/specs/support/copy.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
-import {
-  requiredWorldValue,
-  type StoryJourney,
-  type TicketsWorld,
-  theBooking,
-} from "#test/specs/support/world.ts";
-import {
   findAllLinks,
   pageRegion,
   pageText,
 } from "#test-utils/test-browser/parsing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
+import {
+  keepsWhatTheOrganiserSaw,
+  openAdminPage,
+  requireGroup,
+  scenarioBrowser,
+  submitRenderedAdminForm,
+} from "./browser.ts";
+import { messagesSent, type SentMessage } from "./contact.ts";
+import { copyFrom } from "./copy.ts";
+import { fillInAndSend } from "./form-controls.ts";
+import {
+  requiredWorldValue,
+  type StoryJourney,
+  type TicketsWorld,
+  theBooking,
+} from "./world.ts";
 
 /** What the site says about invoices. */
 export const invoiceCopy = copyFrom("invoices");

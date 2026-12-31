@@ -11,13 +11,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { expectApiDeleteOk, expectJson } from "#test/blackbox/api.ts";
 import {
-  ADMIN_ATTRIBUTES,
-  ATTRIBUTES,
-  AttributeEnvelope,
-  AttributeListEnvelope,
-  selectionOf,
-} from "#test/blackbox/attributes/support.ts";
-import {
   expectChildNotFound,
   expectRefusedApiWrites,
 } from "#test/blackbox/record-pages.ts";
@@ -29,6 +22,13 @@ import {
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  ADMIN_ATTRIBUTES,
+  ATTRIBUTES,
+  AttributeEnvelope,
+  AttributeListEnvelope,
+  selectionOf,
+} from "./support.ts";
 
 describeWithEnv("blackbox > attributes api", { db: true }, () => {
   it("supports attribute and option JSON CRUD, snake-cased wire shapes, validation, and cookie+CSRF auth", async () => {

@@ -6,10 +6,10 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { addItem, itemBody, stockRoom } from "./items.ts";
+import { addLocation } from "./locations.ts";
 
 const LABELS_HTML = "/admin/stock/labels";
 const LABELS_API = "/api/admin/warehouse/labels";

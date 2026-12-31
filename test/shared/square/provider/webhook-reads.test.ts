@@ -7,10 +7,6 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { squareApi } from "#shared/square/api.ts";
 import { squarePaymentProvider } from "#shared/square/provider.ts";
-import {
-  foundPayment,
-  withOrderAndPayment,
-} from "#test/shared/square/provider/helpers.ts";
 import { asSession } from "#test-utils/payment-session.ts";
 import {
   SQUARE_ORDER_META,
@@ -18,6 +14,7 @@ import {
   squareMoney,
 } from "#test-utils/square/fixtures.ts";
 import { squareOrderRead } from "#test-utils/square/outcomes.ts";
+import { foundPayment, withOrderAndPayment } from "./helpers.ts";
 
 describe("square-provider webhook and reads", () => {
   const debug = setupSquareProviderSuite();

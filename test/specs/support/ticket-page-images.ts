@@ -6,25 +6,19 @@
  */
 
 import { expect } from "@std/expect";
-import { openAsNewcomer } from "#test/specs/support/browser.ts";
-import { imageNamed } from "#test/specs/support/images.ts";
-import {
-  listingNamed,
-  putsPlainThingOnSale,
-} from "#test/specs/support/listings.ts";
-import {
-  memberRow,
-  packageSection,
-} from "#test/specs/support/package-section.ts";
-import {
-  requiredWorldValue,
-  type StoryJourney,
-  type TicketsWorld,
-} from "#test/specs/support/world.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { Group, Image } from "#types";
+import { openAsNewcomer } from "./browser.ts";
+import { imageNamed } from "./images.ts";
+import { listingNamed, putsPlainThingOnSale } from "./listings.ts";
+import { memberRow, packageSection } from "./package-section.ts";
+import {
+  requiredWorldValue,
+  type StoryJourney,
+  type TicketsWorld,
+} from "./world.ts";
 
 /** Beyond any id the fresh scenario database can hand out, so a reference to
  * it can only be one the library cannot answer. */

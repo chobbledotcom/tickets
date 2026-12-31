@@ -12,27 +12,7 @@ import { t } from "#i18n";
 import type { ChargeMoney } from "#payment/resources.ts";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
-import {
-  browserSeenBy,
-  ORGANISER,
-  openAdminPage,
-} from "#test/specs/support/browser.ts";
-import { sellSomethingAt } from "#test/specs/support/listings.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
-import {
-  countsProviderRefundCalls,
-  refundByTyping,
-  runStripeSuccess,
-} from "#test/specs/support/money-drivers.ts";
 import { openListedRefundCase } from "#test/specs/support/refund-safety/journeys.ts";
-import {
-  type ActOnSomeMoney,
-  type ActOnTheStory,
-  requiredWorldValue,
-  type SetUpWithList,
-  type TicketsWorld,
-  theListing,
-} from "#test/specs/support/world.ts";
 import { singleItem } from "#test-utils/factories.ts";
 import { chargeMoney, refundObservation } from "#test-utils/payment-state.ts";
 import {
@@ -47,6 +27,22 @@ import {
 } from "#test-utils/refund-routes.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
+import { browserSeenBy, ORGANISER, openAdminPage } from "./browser.ts";
+import { sellSomethingAt } from "./listings.ts";
+import {
+  countsProviderRefundCalls,
+  refundByTyping,
+  runStripeSuccess,
+} from "./money-drivers.ts";
+import { minorUnits } from "./money-reads.ts";
+import {
+  type ActOnSomeMoney,
+  type ActOnTheStory,
+  requiredWorldValue,
+  type SetUpWithList,
+  type TicketsWorld,
+  theListing,
+} from "./world.ts";
 
 const FIRST_PAYMENT = "pi_bulk_1";
 

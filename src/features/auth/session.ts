@@ -24,7 +24,7 @@ import {
   writeRequestField,
 } from "#shared/request/context.ts";
 import { getCachedSession, setCachedSession } from "#shared/session/context.ts";
-import { getSettingsNagItemsForOwner } from "#shared/settings-nags.ts";
+import { getSettingsNagItemsForOwner } from "#shared/settings/owner-nags.ts";
 import type { AuthSession } from "./index.ts";
 
 /** Report a session or API key whose user no longer exists. */

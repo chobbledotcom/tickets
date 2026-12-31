@@ -16,11 +16,6 @@ import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import {
-  seedDraft,
-  seedListingWithAttendees,
-  useResend,
-} from "#test/integration/server/bulk-email/helpers.ts";
-import {
   expectHtmlResponse,
   expectIncludesAll,
   expectRedirect,
@@ -35,6 +30,7 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { useFetchStub } from "#test-utils/fetch-stub.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { seedDraft, seedListingWithAttendees, useResend } from "./helpers.ts";
 
 describeWithEnv("server bulk email > notes and history", { db: true }, () => {
   describe("draft helpers", () => {

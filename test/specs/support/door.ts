@@ -17,23 +17,19 @@ import {
   SearchAnswerSchema,
 } from "#shared/roster-option.ts";
 import { jsonWrite } from "#src/ui/client/dom.ts";
-import { personBookedOnListing } from "#test/specs/support/booked-person.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { postAttendeeRefund } from "#test-utils/ledger.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { personBookedOnListing } from "./booked-person.ts";
 import {
   definedFields,
   expectAccepted,
   openAdminPage,
   requireGroup,
-} from "#test/specs/support/browser.ts";
-import {
-  listingIdNamed,
-  listingNamed,
-  rememberListing,
-} from "#test/specs/support/listings.ts";
-import {
-  ticketTheirBookingHandsOver,
-  visitorBooks,
-} from "#test/specs/support/public-booking.ts";
-import { dayFromToday, openStayListing } from "#test/specs/support/stays.ts";
+} from "./browser.ts";
+import { listingIdNamed, listingNamed, rememberListing } from "./listings.ts";
+import { ticketTheirBookingHandsOver, visitorBooks } from "./public-booking.ts";
+import { dayFromToday, openStayListing } from "./stays.ts";
 import {
   type ActOnOneThing,
   type ActsOnPersonsBooking,
@@ -41,10 +37,7 @@ import {
   type ReadsWhatWasKept,
   type TicketsWorld,
   whatWasKeptFor,
-} from "#test/specs/support/world.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { postAttendeeRefund } from "#test-utils/ledger.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./world.ts";
 
 /** What the site says about one person at the door. */
 export interface DoorAnswer {

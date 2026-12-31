@@ -8,16 +8,16 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { getAllImages } from "#db/images.ts";
-import { openAdminPage } from "#test/specs/support/browser.ts";
+import { makeImage } from "#test-utils/admin-images.ts";
+import { TEST_STORAGE_ZONE } from "#test-utils/internal.ts";
+import type { Image } from "#types";
+import { openAdminPage } from "./browser.ts";
 import {
   type ActOnOneThing,
   requiredWorldValue,
   scenarioEnv,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { makeImage } from "#test-utils/admin-images.ts";
-import { TEST_STORAGE_ZONE } from "#test-utils/internal.ts";
-import type { Image } from "#types";
+} from "./world.ts";
 
 /** The route the editor's image dropdown loads the owner's choices from. */
 export const IMAGE_OPTIONS = "/admin/images/options";

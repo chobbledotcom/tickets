@@ -20,30 +20,6 @@ import {
   READ_ONLY_ENV,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
-import {
-  addBulkItem,
-  addItem,
-  attach,
-  bookTwoDates,
-  itemBody,
-  link,
-  listedItems,
-  moveItem,
-  PATH,
-  savedItem,
-  stockRoom,
-  stockRoomWithListing,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
-import { linkPoolListing, tentInPool } from "#test/blackbox/stock/pools.ts";
-import {
-  checkLink,
-  packingRows,
-  RESULTS,
-  results,
-  skus,
-} from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
@@ -60,6 +36,30 @@ import {
   pageText,
 } from "#test-utils/test-browser/parsing.ts";
 import { selectForm } from "#test-utils/test-browser/pressing.ts";
+import { placeHold } from "./holds.ts";
+import {
+  addBulkItem,
+  addItem,
+  attach,
+  bookTwoDates,
+  itemBody,
+  link,
+  listedItems,
+  moveItem,
+  PATH,
+  savedItem,
+  stockRoom,
+  stockRoomWithListing,
+} from "./items.ts";
+import { addLocation } from "./locations.ts";
+import { linkPoolListing, tentInPool } from "./pools.ts";
+import {
+  checkLink,
+  packingRows,
+  RESULTS,
+  results,
+  skus,
+} from "./reservations.ts";
 
 const invalid = async (app: App, path: string) => {
   const page = await app.get(path);

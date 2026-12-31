@@ -3,7 +3,6 @@ import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { addDays } from "#shared/dates/index.ts";
 import { todayInTz } from "#shared/timezone/index.ts";
-import { createDailyListing } from "#test/integration/server/public/daily-listing.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectRedirect } from "#test-utils/assertions.ts";
@@ -12,6 +11,7 @@ import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
+import { createDailyListing } from "./daily-listing.ts";
 
 describeWithEnv(
   "server public > daily listings (single ticket)",

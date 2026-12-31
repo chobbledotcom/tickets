@@ -13,10 +13,10 @@ import {
 } from "#shared/currency/index.ts";
 import { allBalances } from "#shared/ledger/project.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
-import { articleOutOf } from "#test/specs/support/browser.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { adminGet } from "#test-utils/session.ts";
+import { articleOutOf } from "./browser.ts";
 
 /** Something a story checks about one record's money, by that record's id and a
  * figure in the smallest unit of currency. Most checks here are one of these,
@@ -30,6 +30,10 @@ type ReadOnePage = (path: string) => Promise<Response>;
 export type ReadOnePageHtml = (path: string) => Promise<string>;
 
 // -- Ledger-truth helpers ------------------------------------------------- //
+
+/** Pounds as the minor units the ledger stores, so a story can say "45.00". */
+export const minorUnits = (pounds: string): number =>
+  Math.round(Number(pounds) * 100);
 
 /** Normalise a signed-zero to a plain zero so `toBe(0)` (strict, `-0 !== 0`)
  *  never trips on the `-0` that negating an empty balance can produce. */

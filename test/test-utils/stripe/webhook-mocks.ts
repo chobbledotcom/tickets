@@ -1,6 +1,6 @@
 import { stripeApi } from "#shared/stripe/index.ts";
 import { installUrlHandler, withFetchMock } from "#test-utils/mocks.ts";
-import { stripeErrorResponse } from "#test-utils/stripe/payloads.ts";
+import { stripeErrorResponse } from "./payloads.ts";
 
 export type WebhookApiCalls = {
   createAttempts: number;

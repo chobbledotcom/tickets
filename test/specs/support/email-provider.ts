@@ -6,15 +6,15 @@
  * what is under test.
  */
 
+import { stubFetch } from "#test-utils/fetch-stub.ts";
+import { seedEmailSettings } from "#test-utils/settings.ts";
 import {
   openAdminPage,
   organiserReads,
   organiserSendsTheFormAt,
-} from "#test/specs/support/browser.ts";
-import { copyFrom } from "#test/specs/support/copy.ts";
-import type { ActOnTheStory, TicketsWorld } from "#test/specs/support/world.ts";
-import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { seedEmailSettings } from "#test-utils/settings.ts";
+} from "./browser.ts";
+import { copyFrom } from "./copy.ts";
+import type { ActOnTheStory, TicketsWorld } from "./world.ts";
 
 const MESSAGES_PATH = "/admin/settings/emails";
 

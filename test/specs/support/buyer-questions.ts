@@ -7,11 +7,18 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { parse } from "@std/csv/parse";
 import { requireValue } from "#shared/required-value.ts";
+import { rowsOnList } from "#test/specs/support/form-controls/reading.ts";
+import {
+  controlsIn,
+  isDisabled,
+  usableInputsOfKind,
+} from "#test-utils/test-browser/forms.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
 import {
   bookingIdOnListing,
   editAttendeeForm,
   normalisedBookingPage,
-} from "#test/specs/support/attendee-pages.ts";
+} from "./attendee-pages.ts";
 import {
   addTextItems,
   adminBrowser,
@@ -21,16 +28,11 @@ import {
   opensAdminPageAt,
   takesDownFromOwnPage,
   withAdminPage,
-} from "#test/specs/support/browser.ts";
-import { lineIndexOnPage } from "#test/specs/support/e2e-actions.ts";
-import { rowsOnList } from "#test/specs/support/form-controls/reading.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
-import {
-  listingIdNamed,
-  listingNamed,
-  tickOnListingTab,
-} from "#test/specs/support/listings.ts";
-import { upArrowOn } from "#test/specs/support/reordering.ts";
+} from "./browser.ts";
+import { lineIndexOnPage } from "./e2e-actions.ts";
+import { fillInAndSend } from "./form-controls.ts";
+import { listingIdNamed, listingNamed, tickOnListingTab } from "./listings.ts";
+import { upArrowOn } from "./reordering.ts";
 import {
   type ActOnOneThing,
   type ReadAboutOneThing,
@@ -38,13 +40,7 @@ import {
   type SetUpWithList,
   type TicketsWorld,
   whatTheyWereTold,
-} from "#test/specs/support/world.ts";
-import {
-  controlsIn,
-  isDisabled,
-  usableInputsOfKind,
-} from "#test-utils/test-browser/forms.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./world.ts";
 
 /** What the owner was last told, or a loud failure when nothing was said. */
 export const ownerLastTold = (world: TicketsWorld): string =>

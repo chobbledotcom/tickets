@@ -14,7 +14,7 @@ import {
   stockCapacityLocation,
   stockKitLink,
   stockMeasureItem,
-} from "#test/shared/stock/stock-measure-fixtures.ts";
+} from "./stock-measure-fixtures.ts";
 
 const SITES = 10;
 const BINS_PER_SITE = 9;

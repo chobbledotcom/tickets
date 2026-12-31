@@ -10,9 +10,12 @@ import {
   notFoundResponse,
   redirect,
 } from "#features/http/response.ts";
+import {
+  BOTPOISON_FIELD,
+  verifyBotpoisonSolution,
+} from "#features/public/botpoison.ts";
 import { t } from "#i18n";
 import { createFormRoute } from "#shared/app-forms.ts";
-import { BOTPOISON_FIELD, verifyBotpoisonSolution } from "#shared/botpoison.ts";
 import { getBotpoisonPublicKey, isBotpoisonEnabled } from "#shared/config.ts";
 import { sendContactMessage } from "#shared/contact/form.ts";
 import { isContactFormActive } from "#shared/contact/form-state.ts";

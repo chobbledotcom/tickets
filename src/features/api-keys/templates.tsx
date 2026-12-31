@@ -12,7 +12,6 @@ import { Flash } from "#shared/forms/flash.tsx";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { FieldTable } from "#templates/admin/api-field-table.tsx";
 import {
   recordName,
   resourceDeletePage,
@@ -30,6 +29,7 @@ import {
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
+import { FieldTable } from "./api-field-table.tsx";
 import { apiKeyForm } from "./form.ts";
 import type { ApiKeyDisplay } from "./record.ts";
 

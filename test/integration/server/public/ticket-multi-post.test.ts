@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { bookingError } from "#booking/form.ts";
 import { handleRequest } from "#routes";
-import { expectBothReservedAtTwoAndOne } from "#test/integration/server/public/_shared-multi.ts";
 import {
   expectFlash,
   followRedirectWithFlash,
@@ -16,6 +15,7 @@ import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
+import { expectBothReservedAtTwoAndOne } from "./_shared-multi.ts";
 
 describeWithEnv(
   "server public > ticket multi-slug POST",

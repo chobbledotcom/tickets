@@ -12,7 +12,6 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { formatCurrency } from "#shared/currency/index.ts";
 import { formatDatetimeShort } from "#shared/dates/index.ts";
-import { atBookingHints } from "#templates/admin/answer-rows.ts";
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
@@ -28,6 +27,7 @@ import { ProseSection } from "#templates/components/prose-section.tsx";
 import { questionControl } from "#templates/components/question-controls.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
 import type { AdminSession, Attendee, ListingWithCount } from "#types";
+import { atBookingHints } from "./answer-rows.ts";
 
 /** Render the alert "Refunded" badge when refunded, or the caller's fallback. */
 export const refundedOr = (refunded: boolean, fallback: Child): Child =>

@@ -69,8 +69,8 @@ import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
 import { todayInTz } from "#shared/timezone/index.ts";
 import { adminGlobalActivityLogPage } from "#templates/admin/activity-log.tsx";
-import type { ListingAttributeFilterView } from "#templates/admin/listing-attribute-filters.ts";
 import type { AdminSession, ListingWithCount } from "#types";
+import type { ListingAttributeFilterView } from "./listing-attribute-filters.ts";
 import { adminDashboardPage, adminListingsPage } from "./templates.tsx";
 
 export const loginResponse = async (

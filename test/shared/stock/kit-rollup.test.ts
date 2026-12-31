@@ -2,10 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { byId } from "#fp";
 import { kitReadinessFor, kitRollupFor } from "#shared/stock/kit-rollup.ts";
-import {
-  stockKitLink,
-  stockMeasureItem,
-} from "#test/shared/stock/stock-measure-fixtures.ts";
+import { stockKitLink, stockMeasureItem } from "./stock-measure-fixtures.ts";
 
 describe("stock kit rollup", () => {
   it("rolls up diamond DAG kits: sums the demand along every path, and counts reserved accessories under both settings", () => {

@@ -24,10 +24,10 @@ import {
   mergeDuplicates,
   plainBookingField,
 } from "#test/specs/support/merging.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
 import {
   adminPageHtml,
   incomeOf,
+  minorUnits,
   norm,
   owedBy,
   sumOfAllBalances,

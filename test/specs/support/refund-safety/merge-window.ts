@@ -10,18 +10,14 @@ import {
   fillInAndSend,
   fillSelectedAndSend,
 } from "#test/specs/support/form-controls.ts";
-import { buyFreePlaceThroughPublicPage } from "#test/specs/support/refund-safety/journeys.ts";
-import {
-  refundSafety,
-  type SafetyBooking,
-  safetyBooking,
-} from "#test/specs/support/refund-safety/state.ts";
 import type { StoryJourney, TicketsWorld } from "#test/specs/support/world.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
 import type { SelectedForm } from "#test-utils/test-browser/pressing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { Attendee } from "#types";
+import { buyFreePlaceThroughPublicPage } from "./journeys.ts";
+import { refundSafety, type SafetyBooking, safetyBooking } from "./state.ts";
 import { openAttendeeActions, type RefundWindows } from "./windows.ts";
 
 const MERGE_BUTTON = "Merge and delete source customer";

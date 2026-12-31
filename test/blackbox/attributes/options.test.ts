@@ -6,11 +6,6 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import {
-  ADMIN_ATTRIBUTES,
-  ATTRIBUTES,
-  selectionOf,
-} from "#test/blackbox/attributes/support.ts";
 import { expectOrder } from "#test/blackbox/record-pages.ts";
 import { addListing, openShop } from "#test/blackbox/seed.ts";
 import {
@@ -22,6 +17,7 @@ import {
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { ADMIN_ATTRIBUTES, ATTRIBUTES, selectionOf } from "./support.ts";
 
 describeWithEnv("blackbox > admin attribute options", { db: true }, () => {
   it("manages HTML option CRUD, delete, and listing usage tables", async () => {

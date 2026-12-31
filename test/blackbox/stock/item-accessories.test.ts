@@ -12,6 +12,8 @@ import {
   type StockAccessoryFailure,
 } from "#shared/stock/accessories.ts";
 import { tableRows } from "#test/blackbox/record-pages.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   addBulkItem,
   addItem,
@@ -24,9 +26,7 @@ import {
   moveItem,
   PATH,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { activityMessages } from "#test-utils/activity-log.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./items.ts";
 
 type AccessoryRefusalKey = Exclude<StockAccessoryFailure, "notFound">;
 

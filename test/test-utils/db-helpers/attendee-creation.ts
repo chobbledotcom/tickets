@@ -18,10 +18,10 @@ import type {
   PricedLine,
   PricedOrder,
 } from "#shared/checkout/pricing.ts";
-import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { pricedOrder } from "#test-utils/factories-pricing.ts";
 import { taggedPaymentReference } from "#test-utils/processed-payments.ts";
 import type { Attendee } from "#types";
+import { getAttendeesRaw } from "./attendees.ts";
 
 type SuccessfulCreate = Extract<
   Awaited<ReturnType<typeof createBookingAtomic>>,

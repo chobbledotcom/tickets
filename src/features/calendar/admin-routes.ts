@@ -73,7 +73,6 @@ import { formatDateLabel } from "#shared/dates/labels.ts";
 import { idSet } from "#shared/fp/records.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { todayInTz } from "#shared/timezone/index.ts";
-import type { AvailabilityRow } from "#templates/admin/availability-checker.tsx";
 import type { DatePickerDate } from "#templates/date-picker.tsx";
 import {
   type Attendee,
@@ -81,6 +80,7 @@ import {
   type ListingWithCount,
   type LogisticsAgent,
 } from "#types";
+import type { AvailabilityRow } from "./availability-checker.tsx";
 import {
   type CalendarLogisticsCsv,
   generateCalendarCsv,

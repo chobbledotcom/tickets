@@ -7,15 +7,12 @@
  * really typed are what those stories go on to work with.
  */
 
-import { rememberListing } from "#test/specs/support/listings.ts";
-import {
-  bookingMadeDuring,
-  visitorBooks,
-} from "#test/specs/support/public-booking.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 import type { Listing } from "#types";
+import { rememberListing } from "./listings.ts";
+import { bookingMadeDuring, visitorBooks } from "./public-booking.ts";
+import type { TicketsWorld } from "./world.ts";
 
 /** Who books, and what they leave behind. A phone number is only asked for
  * when the story needs one, because a listing that does not ask offers no box

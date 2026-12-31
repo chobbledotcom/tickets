@@ -1,10 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import type { AvailabilityRow } from "#features/calendar/availability-checker.tsx";
 import { adminCalendarPage } from "#features/calendar/templates.tsx";
 import { adminDashboardPage } from "#features/dashboard/templates.tsx";
 import { formatCurrency } from "#shared/currency/index.ts";
-import type { AvailabilityRow } from "#templates/admin/availability-checker.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

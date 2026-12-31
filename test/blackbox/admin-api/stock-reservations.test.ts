@@ -2,19 +2,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { reservationApi } from "#shared/stock/reservation-wire.ts";
-import {
-  bookingRequest,
-  cancelPath,
-  conflict,
-  deskBooking,
-  list,
-  path,
-  preview,
-  refused,
-  reviewed,
-  reviewPath,
-  saved,
-} from "#test/blackbox/admin-api/stock-reservations.ts";
 import { expectApiError, expectJson } from "#test/blackbox/api.ts";
 import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
@@ -28,6 +15,19 @@ import {
 import { raced } from "#test/blackbox/stock/locations.ts";
 import { reserveForm, unitBooking } from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  bookingRequest,
+  cancelPath,
+  conflict,
+  deskBooking,
+  list,
+  path,
+  preview,
+  refused,
+  reviewed,
+  reviewPath,
+  saved,
+} from "./stock-reservations.ts";
 
 const choice = async () => {
   const room = await unitBooking();

@@ -20,13 +20,9 @@ import {
   minorUnits,
   type Transfer,
 } from "#shared/ledger/types.ts";
-import {
-  asTransfer,
-  facts,
-  paidBookingNettingToZero,
-} from "#test/shared/accounting/mappers/fixtures.ts";
 import { rejectionMessage } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { asTransfer, facts, paidBookingNettingToZero } from "./fixtures.ts";
 
 describeWithEnv("accounting > mapRefund", { encryptionKey: true }, () => {
   const REFUND_AT = "2026-06-22T00:00:00.000Z";

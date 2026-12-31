@@ -15,13 +15,13 @@ import {
   followed,
   redirectOf,
 } from "#test/blackbox/settings.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   ADMIN_SITE_PAGES,
   addSitePageApi,
   createSitePageForm,
-} from "#test/blackbox/site/pages-support.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./pages-support.ts";
 
 describeWithEnv("blackbox > admin site pages", { db: true }, () => {
   it("runs HTML create, edit, hidden toggle, validation, and delete promotion", async () => {

@@ -9,17 +9,17 @@ import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
-import { personBookedOnListing } from "#test/specs/support/booked-person.ts";
-import { requireGroup } from "#test/specs/support/browser.ts";
 import { rowsOnList } from "#test/specs/support/form-controls/reading.ts";
-import { listingNamed } from "#test/specs/support/listings.ts";
+import { setPendingNotificationFlags } from "#test-utils/db-helpers/attendees.ts";
+import { personBookedOnListing } from "./booked-person.ts";
+import { requireGroup } from "./browser.ts";
+import { listingNamed } from "./listings.ts";
 import {
   type ActOnOneThing,
   type ActOnTheStory,
   requiredWorldValue,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { setPendingNotificationFlags } from "#test-utils/db-helpers/attendees.ts";
+} from "./world.ts";
 
 /** One person's booking on a listing, with the sends it still owes: 1 says
  * the send never got accepted, 0 says it went out or nothing was owed. The

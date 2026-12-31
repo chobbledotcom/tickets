@@ -1,15 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
-import {
-  addBulkItem,
-  addItem,
-  itemBody,
-  listedItems,
-  PATH,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   appliedMigrationIds,
@@ -20,6 +11,15 @@ import {
   tableExists,
 } from "#test-utils/migrations.ts";
 import { rawDbClient, runWrite, runWriteBatch } from "#test-utils/raw-db.ts";
+import { placeHold } from "./holds.ts";
+import {
+  addBulkItem,
+  addItem,
+  itemBody,
+  listedItems,
+  PATH,
+  stockRoom,
+} from "./items.ts";
 
 const PREVIOUS = "Allow service events without linked listings.";
 const ID = "2026-12-20_named_stock_holds";

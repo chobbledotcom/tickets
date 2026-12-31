@@ -5,13 +5,17 @@ import { sql } from "#db/sql.ts";
 import { stockHoldApi } from "#features/stock/api-schema.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import { activityLog, followed } from "#test/blackbox/settings.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+import { rawDbClient } from "#test-utils/raw-db.ts";
+import { withSetting } from "#test-utils/settings.ts";
 import {
   disableBeforeWrite,
   HOLD_API,
   holdBody,
   placeHold,
   releaseHold,
-} from "#test/blackbox/stock/holds.ts";
+} from "./holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -24,11 +28,7 @@ import {
   PATH,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
-import { rawDbClient } from "#test-utils/raw-db.ts";
-import { withSetting } from "#test-utils/settings.ts";
+} from "./items.ts";
 
 const feature = "/admin/features/warehouse";
 const setup = async () => {

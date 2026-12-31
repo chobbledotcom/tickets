@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { createServiceChargeScenario } from "#test/integration/server/webhooks/service-charge-scenario.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createStripeTestListing,
@@ -14,6 +13,7 @@ import {
   checkoutSessionEvent,
   expectKeptAsQuantityZeroAndRefunded,
 } from "#test-utils/webhooks.ts";
+import { createServiceChargeScenario } from "./service-charge-scenario.ts";
 
 describeWithEnv(
   "server webhooks > modifier price-mismatch refunds",

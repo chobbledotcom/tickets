@@ -21,14 +21,10 @@ import type { Answer, Api } from "#test/blackbox/api.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { recordPanel, recordRows } from "#test/blackbox/record-pages.ts";
 import { addListing, createdId } from "#test/blackbox/seed.ts";
-import {
-  addLocation,
-  listedRows,
-  openWarehouse,
-} from "#test/blackbox/stock/locations.ts";
 import { withStockMovementFault } from "#test-utils/db-fault.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { cellText } from "#test-utils/test-browser/parsing.ts";
+import { addLocation, listedRows, openWarehouse } from "./locations.ts";
 
 export const PATH = "/api/admin/stock-items";
 export const LIST = "/admin/stock/items";

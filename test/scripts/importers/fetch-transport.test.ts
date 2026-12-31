@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { fetchTransport } from "#cli/fetch-transport.ts";
-import { answer } from "#test/scripts/importers/transport-support.ts";
 import { requestLines, stubFetch } from "#test-utils/fetch-stub.ts";
+import { answer } from "./transport-support.ts";
 
 it("posts authenticated JSON to the admin API and returns the result", async () => {
   const body = {

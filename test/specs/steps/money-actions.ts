@@ -15,7 +15,6 @@ import {
   buyOnePlace,
   correctIncomeTo,
   expectRefundMessage,
-  minorUnits,
   sellPlacesAt,
   timesProviderWasAsked,
 } from "#test/specs/support/money.ts";
@@ -26,6 +25,7 @@ import {
   incomeOf,
   kindsOf,
   legsOfKind,
+  minorUnits,
   owedBy,
   sumOfAllBalances,
   worldBalance,

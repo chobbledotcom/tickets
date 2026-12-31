@@ -8,17 +8,12 @@ import { type App, inProcess } from "#test/blackbox/driver.ts";
 import { tableRows } from "#test/blackbox/record-pages.ts";
 import { createdId } from "#test/blackbox/seed.ts";
 import { formToken, loggedIn } from "#test/blackbox/settings.ts";
-import {
-  checkOut,
-  handoverForm,
-  returnUnit,
-} from "#test/blackbox/stock/handover.ts";
-import {
-  HOLD_API,
-  holdBody,
-  placeHold,
-  releaseHold,
-} from "#test/blackbox/stock/holds.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestScannerSession } from "#test-utils/role-sessions.ts";
+import { testWithSetting } from "#test-utils/settings.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
+import { checkOut, handoverForm, returnUnit } from "./handover.ts";
+import { HOLD_API, holdBody, placeHold, releaseHold } from "./holds.ts";
 import {
   addItem,
   errorOf,
@@ -29,8 +24,8 @@ import {
   moveItem,
   PATH,
   savedItem,
-} from "#test/blackbox/stock/items.ts";
-import { statusShown } from "#test/blackbox/stock/locations.ts";
+} from "./items.ts";
+import { statusShown } from "./locations.ts";
 import {
   needRows,
   packingRows,
@@ -39,11 +34,7 @@ import {
   reserveForm,
   stockBooking,
   unitBooking,
-} from "#test/blackbox/stock/reservations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestScannerSession } from "#test-utils/role-sessions.ts";
-import { testWithSetting } from "#test-utils/settings.ts";
-import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
+} from "./reservations.ts";
 
 const friday = "2026-12-18";
 const thursday = "2026-12-17T12:00:00Z";

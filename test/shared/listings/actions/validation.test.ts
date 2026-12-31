@@ -6,13 +6,10 @@ import { listingChildren } from "#db/listing-parents.ts";
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency/index.ts";
 import { validateListingInput } from "#shared/listings/actions.ts";
-import {
-  inputFor,
-  storedInputFor,
-} from "#test/shared/listings/actions/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { inputFor, storedInputFor } from "./helpers.ts";
 
 describeWithEnv("validateListingInput boundaries", { db: true }, () => {
   it("accepts a maximum price at least one currency unit above the ticket price", async () => {

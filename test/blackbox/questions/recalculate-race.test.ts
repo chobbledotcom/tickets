@@ -2,17 +2,17 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { firstOf } from "#shared/required-value.ts";
 import { expectApiDeleteOk } from "#test/blackbox/api.ts";
-import {
-  ADMIN_QUESTIONS,
-  API_QUESTIONS,
-  addAnswerApi,
-  createQuestionApi,
-} from "#test/blackbox/questions/support.ts";
 import { openShop } from "#test/blackbox/seed.ts";
 import { activityLog, formToken } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
 import { wrapDbClient } from "#test-utils/record-queries.ts";
+import {
+  ADMIN_QUESTIONS,
+  API_QUESTIONS,
+  addAnswerApi,
+  createQuestionApi,
+} from "./support.ts";
 
 const removeBeforeStatement = async <T>(
   sql: string,

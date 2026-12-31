@@ -2,7 +2,7 @@ import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { refundAuthorityAtlas } from "#shared/schema-atlas/refund-authority.ts";
-import { indexMachine } from "#test/shared/schema-atlas/helpers.ts";
+import { indexMachine } from "./helpers.ts";
 
 const { byId, edgeIds, machine } = indexMachine(refundAuthorityAtlas);
 

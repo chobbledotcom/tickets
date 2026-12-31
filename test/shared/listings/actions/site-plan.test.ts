@@ -7,13 +7,10 @@ import { listingGroups } from "#db/groups/table.ts";
 import { setListingGroups } from "#db/groups.ts";
 import { t } from "#i18n";
 import { validateListingInput } from "#shared/listings/actions.ts";
-import {
-  inputFor,
-  storedInputFor,
-} from "#test/shared/listings/actions/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { inputFor, storedInputFor } from "./helpers.ts";
 
 describeWithEnv(
   "validateListingInput > built-site plans",

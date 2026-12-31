@@ -10,15 +10,19 @@ import { stub } from "@std/testing/mock";
 import { formatCurrency } from "#shared/currency/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { stripePaymentProvider } from "#shared/stripe/provider.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { completePaidCheckout } from "#test-utils/order-journey.ts";
+import { setupStripe } from "#test-utils/settings.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
 import {
   keepsWhatTheOrganiserSaw,
   requireGroup,
   withAdminPage,
-} from "#test/specs/support/browser.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
-import { listingNamed } from "#test/specs/support/listings.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
-import { openBookingPage } from "#test/specs/support/public-booking.ts";
+} from "./browser.ts";
+import { fillInAndSend } from "./form-controls.ts";
+import { listingNamed } from "./listings.ts";
+import { minorUnits } from "./money-reads.ts";
+import { openBookingPage } from "./public-booking.ts";
 import {
   type AsksAboutOneThing,
   keepsAnswerAs,
@@ -26,11 +30,7 @@ import {
   type StoryJourney,
   type TicketsWorld,
   whatTheyWereTold,
-} from "#test/specs/support/world.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { completePaidCheckout } from "#test-utils/order-journey.ts";
-import { setupStripe } from "#test-utils/settings.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./world.ts";
 
 /** The organiser makes a percentage-off promo code through the real form,
  * named after the code so the summary shows the words the story uses. */

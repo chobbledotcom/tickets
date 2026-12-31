@@ -10,7 +10,7 @@ import {
   options,
   scrape,
   token,
-} from "#test/scripts/importers/reviews/support.ts";
+} from "./support.ts";
 
 describe("scraped review normalization", () => {
   it("ignores Google place metadata but reports malformed review rows", async () => {

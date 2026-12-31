@@ -12,8 +12,8 @@ import {
   STALE_BASE_SOURCE_LIMIT,
 } from "#scripts/precommit/mutation-step.ts";
 import type { CapturedOutput } from "#scripts/process.ts";
-import { fakeGit } from "#test/scripts/precommit/fake-git.ts";
 import { capturedFail, capturedOk } from "#test-utils/captured-output.ts";
+import { fakeGit } from "./fake-git.ts";
 
 const fail = (stderr = ""): CapturedOutput => capturedFail(1, stderr);
 

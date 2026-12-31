@@ -18,23 +18,6 @@ import {
   recordForms,
 } from "#test/blackbox/record-pages.ts";
 import { followed, READ_ONLY_ENV } from "#test/blackbox/settings.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
-import {
-  addBulkItem,
-  addItem,
-  addRetiredItem,
-  itemBody,
-  LIST,
-  moveItem,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import {
-  listedRows,
-  openWarehouse,
-  raced,
-  refusalOf,
-} from "#test/blackbox/stock/locations.ts";
-import { addPool, POOLS_LIST, POOLS_PATH } from "#test/blackbox/stock/pools.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
@@ -45,6 +28,18 @@ import {
   recordQueries,
 } from "#test-utils/record-queries.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
+import { placeHold } from "./holds.ts";
+import {
+  addBulkItem,
+  addItem,
+  addRetiredItem,
+  itemBody,
+  LIST,
+  moveItem,
+  stockRoom,
+} from "./items.ts";
+import { listedRows, openWarehouse, raced, refusalOf } from "./locations.ts";
+import { addPool, POOLS_LIST, POOLS_PATH } from "./pools.ts";
 
 const { add, remove, save } = recordForms(POOLS_LIST);
 const listedPools = listedRows(POOLS_PATH, "stock-pools", StockPoolRowSchema);

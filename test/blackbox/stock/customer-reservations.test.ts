@@ -20,20 +20,6 @@ import {
   READ_ONLY_ENV,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
-import {
-  addBulkItem,
-  bookTwoDates,
-  LIST,
-  link,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import {
-  cancelReservation,
-  reserve,
-  reserveForm,
-  stockBooking,
-  unitBooking,
-} from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
@@ -44,6 +30,14 @@ import {
   createTestManagerSession,
 } from "#test-utils/session.ts";
 import { pageText } from "#test-utils/test-browser/parsing.ts";
+import { addBulkItem, bookTwoDates, LIST, link, stockRoom } from "./items.ts";
+import {
+  cancelReservation,
+  reserve,
+  reserveForm,
+  stockBooking,
+  unitBooking,
+} from "./reservations.ts";
 
 const heading = "Stock reservations";
 const tabs = (id: number) => {

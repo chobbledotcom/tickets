@@ -2,7 +2,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { addBooking, addListing, createdId } from "#test/blackbox/seed.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
+import { placeHold } from "./holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -11,13 +14,10 @@ import {
   LIST,
   PATH,
   stockRoomWithListing,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
-import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
-import { reserve } from "#test/blackbox/stock/reservations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
-import { recordQueries } from "#test-utils/record-queries.ts";
+} from "./items.ts";
+import { addLocation } from "./locations.ts";
+import { addPool, linkPoolListing } from "./pools.ts";
+import { reserve } from "./reservations.ts";
 
 const expectUnopened = (
   opened: readonly (string | undefined)[],

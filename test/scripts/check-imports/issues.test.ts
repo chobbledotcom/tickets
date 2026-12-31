@@ -129,6 +129,13 @@ describe("findImportIssues", () => {
           "#test/features/api/payment-processing/items/helpers.ts",
           "./helpers.ts",
         ],
+        [
+          "test/blackbox/bookings/a.test.ts",
+          "#test/blackbox/bookings/b.ts",
+          "./b.ts",
+        ],
+        ["test/shared/stock/a.test.ts", "#test/shared/stock/b.ts", "./b.ts"],
+        ["test/specs/support/a.ts", "#test/specs/support/b.ts", "./b.ts"],
       ] as const) {
         expect(
           folderMessages(file, `import { a } from "${specifier}";\n`),
@@ -177,10 +184,13 @@ describe("findImportIssues", () => {
           "test/features/tickets/routes.test.ts",
           'import { a } from "#test-utils/db.ts";\n',
         ],
+        ["test/shared/a.test.ts", 'import { a } from "#test/shared/b.ts";\n'],
+        ["test/test-utils/a.ts", 'import { a } from "#test-utils/b.ts";\n'],
         [
-          "test/blackbox/bookings/a.test.ts",
-          'import { a } from "#test/blackbox/bookings/b.ts";\n',
+          "test/blackbox/a.test.ts",
+          'import { a } from "#test/blackbox/b.ts";\n',
         ],
+        ["test/a.test.ts", 'import { a } from "#test/b.ts";\n'],
       ] as const) {
         expect(folderMessages(file, source)).toEqual([]);
       }

@@ -7,7 +7,7 @@ import {
   organiserSellsAsBundle,
   thingsGroupedTogether,
 } from "#test/specs/support/bundles.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
+import { minorUnits } from "#test/specs/support/money-reads.ts";
 import {
   A_MADE_UP_CODE,
   customerBooksTheirDay,

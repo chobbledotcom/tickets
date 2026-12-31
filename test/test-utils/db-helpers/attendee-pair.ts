@@ -1,8 +1,8 @@
 /** One attendee on each of two listings — the fixture behind every test that
  *  asserts a write reaches only the side it names. */
 
-import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import type { Attendee, Listing } from "#types";
+import { createTestAttendeeDirect } from "./attendees.ts";
 
 /** The owner details to book on one side. */
 export type BookedPerson = { email: string; name: string };
