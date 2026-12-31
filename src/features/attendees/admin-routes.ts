@@ -33,7 +33,8 @@ import type { TypedRouteHandler } from "#features/http/router.ts";
 import { handleAttendeeLogisticsPost } from "#features/logistics/attendee-routes.ts";
 import { partition } from "#fp";
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { isIncompletePayment } from "#payment/incomplete.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import {
   ATTENDEE_DEMO_FIELDS,
@@ -43,10 +44,9 @@ import { heldFreeTexts } from "#shared/email/answers.ts";
 import type { EmailEntry } from "#shared/email/index.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { validateForm } from "#shared/forms/validation.ts";
-import { isIncompletePayment } from "#shared/incomplete-payment.ts";
 import { bestEffort } from "#shared/logger.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   logAndNotifyRegistration,

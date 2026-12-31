@@ -6,7 +6,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { squareApi } from "#shared/square/api.ts";
-import { squarePaymentProvider } from "#shared/square-provider.ts";
+import { squarePaymentProvider } from "#shared/square/provider.ts";
 import {
   foundPayment,
   withOrderAndPayment,

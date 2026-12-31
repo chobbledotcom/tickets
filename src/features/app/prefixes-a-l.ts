@@ -12,7 +12,7 @@ import {
   PUBLIC_LISTINGS_MESSAGE_GROUPS,
   publicMessageGroups,
 } from "#locales/groups.ts";
-import { PUBLIC_PAGES } from "#shared/public-pages.ts";
+import { PUBLIC_PAGES } from "#shared/public/pages.ts";
 import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
 import type { PrefixSpec } from "./prefix-fold.ts";
 import {

@@ -14,7 +14,7 @@ import {
   updateRequestSlot,
   withRequestSlot,
   writeRequestField,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 import { withCountedRandomWords } from "#test-utils/random.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 

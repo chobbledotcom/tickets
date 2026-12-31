@@ -10,7 +10,7 @@ import {
   stateCell,
   unfold,
   unfoldWithState,
-} from "#shared/fp-cells.ts";
+} from "#shared/fp/cells.ts";
 
 describe("fp-cells", () => {
   it("reads, writes, and updates a stateCell", () => {

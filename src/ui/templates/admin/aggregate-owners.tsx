@@ -13,7 +13,7 @@ import type { AnswerAggregateField } from "#db/questions/aggregates.ts";
 import type { ModifierAggregateField } from "#features/modifiers/db.ts";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
+import { adminPath, adminRecordPath } from "#shared/admin-surface/index.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { recordName } from "#templates/admin/delete-page.tsx";

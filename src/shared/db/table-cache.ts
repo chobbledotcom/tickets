@@ -22,8 +22,8 @@ import {
   type DependsOnEntry,
   registerCache,
   registerDependencies,
-} from "#shared/cache-registry.ts";
-import { requestCache } from "#shared/request-cache.ts";
+} from "#shared/cache/registry.ts";
+import { requestCache } from "#shared/request/cache.ts";
 
 const SLUGGED_CACHE_TTL_MS = 30_000;
 

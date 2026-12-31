@@ -28,7 +28,7 @@ import {
   type RefundAuthorityState,
   readRefundAuthorityState,
 } from "#payment/refund-authority-state.ts";
-import { readProviderRefundCursor } from "#shared/provider-refund-cursor.ts";
+import { readProviderRefundCursor } from "#shared/provider-refunds/cursor.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

@@ -11,7 +11,7 @@ import {
   replaceMatching,
   withoutKey,
   withoutKeys,
-} from "#shared/fp-records.ts";
+} from "#shared/fp/records.ts";
 
 describe("record helpers", () => {
   it("refusalOf builds a function that throws its message", () => {

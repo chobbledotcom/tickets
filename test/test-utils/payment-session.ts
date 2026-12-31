@@ -1,12 +1,12 @@
-import {
-  isSessionRejection,
-  type SessionRejection,
-} from "#payment/validated-session.ts";
 import type {
   SessionMetadata,
   ValidatedPaymentSession,
   WebhookSessionResult,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import {
+  isSessionRejection,
+  type SessionRejection,
+} from "#payment/validated-session.ts";
 import { signedMeta, webhookMeta } from "#test-utils/factories.ts";
 
 /**
@@ -67,7 +67,7 @@ export const stubSessionRetrieval = async (
   answer: ValidatedPaymentSession | SessionRejection | null,
 ): Promise<Disposable> => {
   const { stub } = await import("@std/testing/mock");
-  const { stripePaymentProvider } = await import("#shared/stripe-provider.ts");
+  const { stripePaymentProvider } = await import("#shared/stripe/provider.ts");
   return stub(stripePaymentProvider, "retrieveSession", () =>
     Promise.resolve(answer),
   );

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { isoToTag } from "#shared/build-tag.ts";
+import { isoToTag } from "#shared/build/tag.ts";
 
 describe("isoToTag", () => {
   it("produces the vYYYY-MM-DD-HHMMSS format the release workflow expects", () => {

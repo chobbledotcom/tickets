@@ -1,6 +1,6 @@
 // effects: pure
 import { listingNodeKey } from "#booking/tree.ts";
-import type { GroupIdsByListingId } from "#shared/group-capacity.ts";
+import type { GroupIdsByListingId } from "#shared/capacity/group.ts";
 
 /**
  * The **order selection model** — the pure core behind ordering surfaces. The

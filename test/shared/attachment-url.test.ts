@@ -4,7 +4,7 @@ import { FakeTime } from "@std/testing/time";
 import {
   signAttachmentUrl,
   verifyAttachmentUrl,
-} from "#shared/attachment-url.ts";
+} from "#shared/attachments/url.ts";
 import { matchGroup } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 

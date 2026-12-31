@@ -1,5 +1,5 @@
 // effects: pure
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 
 /** One job at a time, in the order the jobs were asked for. */
 export type SerialQueue = <T>(run: () => Promise<T>) => Promise<T>;

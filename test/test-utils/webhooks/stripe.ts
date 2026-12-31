@@ -1,9 +1,9 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { type Stub, stub } from "@std/testing/mock";
-import type { SessionMetadata } from "#shared/payments.ts";
+import type { SessionMetadata } from "#payment/index.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import type { StripeCheckoutSession } from "#shared/stripe/schemas.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import { signedMeta } from "#test-utils/factories.ts";
 import { stubWebhookVerify } from "#test-utils/settings.ts";
 import { answerCompletedStripeRefund } from "#test-utils/stripe/fixtures.ts";

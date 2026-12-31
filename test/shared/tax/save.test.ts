@@ -28,8 +28,8 @@ import { attendeeTaxSaveWork } from "#features/attendees/tax.ts";
 import {
   apiCreateLedgerPoster,
   postBookingLegsTx,
-} from "#shared/checkout-complete.ts";
-import { listPriceOrder } from "#shared/checkout-pricing.ts";
+} from "#shared/checkout/complete.ts";
+import { listPriceOrder } from "#shared/checkout/pricing.ts";
 import { buildTaxSavePlan, type TaxSavePlan } from "#shared/tax/save.ts";
 import { readTaxAssessments } from "#shared/tax/store.ts";
 import { NO_TAX, type TaxPolicy } from "#shared/tax/types.ts";

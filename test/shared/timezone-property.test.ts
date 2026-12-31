@@ -7,13 +7,13 @@
 // properties never read the wall clock or the ambient timezone.
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import {
   dayStartEpochMs,
   epochMsToTzDate,
   formatDatetimeShortInTz,
   utcToLocalInput,
-} from "#shared/timezone.ts";
+} from "#shared/timezone/index.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import * as fc from "#test-utils/fast-check.ts";
 

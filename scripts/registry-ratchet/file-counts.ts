@@ -11,7 +11,7 @@ import {
   registryCheck,
 } from "#scripts/check-runner.ts";
 import { collectFromFiles } from "#scripts/walk-files.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import type { RegistryName } from "./registries.ts";
 import { countsRatchet, type Ratchet } from "./run.ts";
 

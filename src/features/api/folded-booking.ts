@@ -25,9 +25,9 @@ import {
 } from "#features/public/ticket-payment.ts";
 import type { TicketCtx } from "#features/public/types.ts";
 import { requiredMapValue, sumOf } from "#fp";
-import { priceCheckout } from "#shared/checkout-pricing.ts";
+import type { CheckoutItem } from "#payment/index.ts";
+import { priceCheckout } from "#shared/checkout/pricing.ts";
 import { mergeListingFields } from "#shared/listings/fields.ts";
-import type { CheckoutItem } from "#shared/payments.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { type ContactInfo, isPaidListing, type ListingWithCount } from "#types";

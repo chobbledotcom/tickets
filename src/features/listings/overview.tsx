@@ -6,7 +6,10 @@ import {
 } from "#features/attendees/notes.tsx";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
+import {
+  formatCurrency,
+  formatSignedCurrency,
+} from "#shared/currency/index.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import {
   AggregateMismatchRow,

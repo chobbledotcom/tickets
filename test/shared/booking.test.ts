@@ -7,7 +7,7 @@ import {
   processBooking,
 } from "#booking/index.ts";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
-import { listPriceOrder } from "#shared/checkout-pricing.ts";
+import { listPriceOrder } from "#shared/checkout/pricing.ts";
 import type { WebhookAttendee } from "#shared/webhook/index.ts";
 import { flushAsync, stubWebhookFetch } from "#test/shared/webhook/helpers.ts";
 import { withCheckoutStub } from "#test-utils/api/helpers.ts";

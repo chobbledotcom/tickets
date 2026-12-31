@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { afterEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import type { RouteHandlerFn } from "#features/http/router.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { featureSetting } from "#test-utils/settings.ts";

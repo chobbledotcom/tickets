@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { t } from "#i18n";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { formatDateRangeLabel } from "#shared/dates/labels.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   addDailyRig,

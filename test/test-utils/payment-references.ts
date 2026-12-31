@@ -10,11 +10,11 @@ import {
 } from "#db/payment-references.ts";
 import { createOrLoadRefundAuthority } from "#db/provider-refund-authority.ts";
 import { completeRefundAuthority } from "#db/provider-refund-authority-change.ts";
+import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import { readyRefund } from "#payment/refund-authority.ts";
 import { refundReplayUntil } from "#payment/refund-replay-window.ts";
 import { refundRequestIdentityIndex } from "#payment/refund-request-identity.ts";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
-import { recordProviderRefunds } from "#shared/provider-refunds.ts";
+import { recordProviderRefunds } from "#shared/provider-refunds/index.ts";
 import { getTestPrivateKey } from "./crypto.ts";
 
 const RETURNED_AT = 1_700_000_000_000;

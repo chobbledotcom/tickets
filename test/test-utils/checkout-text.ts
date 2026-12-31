@@ -1,5 +1,5 @@
 import type { CheckoutTextAnswers } from "#booking/intent.ts";
-import type { SessionMetadata } from "#shared/payments.ts";
+import type { SessionMetadata } from "#payment/index.ts";
 import {
   type AnswerLevel,
   addQuestion,

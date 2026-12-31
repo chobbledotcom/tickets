@@ -8,7 +8,10 @@ import type {
   AdminDestinationId,
   RecordAreaId,
 } from "#shared/admin-surface/ids.ts";
-import { adminDestination, recordAreaIds } from "#shared/admin-surface.ts";
+import {
+  adminDestination,
+  recordAreaIds,
+} from "#shared/admin-surface/index.ts";
 import type { AdminLevel } from "#types";
 
 /** The route facts a record serves its audience from. */

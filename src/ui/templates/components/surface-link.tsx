@@ -11,7 +11,10 @@ import type {
   AdminDestinationId,
   AdminPathParams,
 } from "#shared/admin-surface/ids.ts";
-import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
+import {
+  adminDestinationAllowed,
+  adminPath,
+} from "#shared/admin-surface/index.ts";
 
 /** Viewer fields needed to decide whether an admin destination is allowed. */
 export type SurfaceViewer = Pick<AdminSurfaceContext, "adminLevel" | "mode">;

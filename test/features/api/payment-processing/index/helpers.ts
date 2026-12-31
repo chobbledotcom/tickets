@@ -10,7 +10,7 @@ import type {
   PaymentResult,
   ValidatedSession,
 } from "#features/api/webhook-types.ts";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
+import type { ValidatedPaymentSession } from "#payment/index.ts";
 import {
   createTestAttendee,
   getAttendeesRaw,

@@ -1,7 +1,7 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { denoDeployApi } from "#shared/deno-deploy-api.ts";
+import { denoDeployApi } from "#shared/deno-deploy/api.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";

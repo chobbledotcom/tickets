@@ -9,7 +9,7 @@ import {
   type ErrorContext,
   formatErrorMessage,
 } from "#shared/logger.ts";
-import { runWithRequestContext } from "#shared/request-context.ts";
+import { runWithRequestContext } from "#shared/request/context.ts";
 import {
   captureServerError,
   initSentry,

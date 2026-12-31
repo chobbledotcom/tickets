@@ -3,7 +3,7 @@ import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -247,7 +247,7 @@ export const createDailyTestListing = (overrides: TestListingOverrides = {}) =>
 export const bookableStartDates = async (
   listingId: number,
 ): Promise<string[]> => {
-  const { getBookableStartDates } = await import("#shared/dates.ts");
+  const { getBookableStartDates } = await import("#shared/dates/index.ts");
   const { getActiveHolidays } = await import("#features/holidays/db.ts");
   return getBookableStartDates(
     (await getListingWithCount(listingId))!,

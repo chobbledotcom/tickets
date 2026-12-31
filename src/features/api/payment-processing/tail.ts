@@ -24,14 +24,14 @@ import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
+import type { ModifierSpec } from "#payment/index.ts";
 import {
   PENDING_NOTIFICATION,
   type PendingNotificationFlag,
 } from "#shared/attendees/notification-flags.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { type FreeTextAnswers, heldFreeTexts } from "#shared/email/answers.ts";
 import { parseListingFields } from "#shared/listings/fields.ts";
-import type { ModifierSpec } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { registeredActivityMessage } from "#shared/webhook/delivery.ts";
 import type { ListingWithCount } from "#types";

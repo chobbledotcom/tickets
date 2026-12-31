@@ -6,7 +6,7 @@ import {
   CONTACT_INFO_KEYS,
   contactInfoFrom,
   pickContactInfo,
-} from "#shared/contact-info.ts";
+} from "#shared/contact/info.ts";
 
 const ADA = {
   address: "1 High Street",

@@ -34,25 +34,25 @@ import {
   recordSubscriptionDelivery,
   type SubscriptionDelivery,
 } from "#features/subscriptions/webhook.ts";
-import { bindFirst, dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
+import {
+  type ExistingPaymentProvider,
+  getPaymentProviderForExistingPayments,
+  type ValidatedPaymentSession,
+  type WebhookEvent,
+} from "#payment/index.ts";
+import {
+  isCheckoutCompletedEvent,
+  providerWebhook,
+  WEBHOOK_SIGNATURE_HEADERS,
+} from "#payment/providers.ts";
+import { getPaymentWebhookUrl } from "#payment/webhook-url.ts";
+import { bindFirst, dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
 import {
   ErrorCode,
   type ErrorCodeType,
   logDebug,
   logError,
 } from "#shared/logger.ts";
-import {
-  isCheckoutCompletedEvent,
-  providerWebhook,
-  WEBHOOK_SIGNATURE_HEADERS,
-} from "#shared/payment-providers.ts";
-import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
-import {
-  type ExistingPaymentProvider,
-  getPaymentProviderForExistingPayments,
-  type ValidatedPaymentSession,
-  type WebhookEvent,
-} from "#shared/payments.ts";
 
 const getPaymentProviderOrLog = async (
   code: ErrorCodeType,

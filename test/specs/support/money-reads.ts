@@ -7,7 +7,10 @@ import {
   WORLD,
 } from "#accounting/accounts.ts";
 import { allTransfers, transfersByAccount } from "#accounting/queries.ts";
-import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
+import {
+  formatCurrency,
+  formatSignedCurrency,
+} from "#shared/currency/index.ts";
 import { allBalances } from "#shared/ledger/project.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { articleOutOf } from "#test/specs/support/browser.ts";

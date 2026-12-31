@@ -33,10 +33,10 @@ import { t } from "#i18n";
 import { placeholderRefund } from "#payment/placeholder-refund.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
 import { paymentReferenceOf } from "#payment/validated-session.ts";
-import { type PricedOrder, priceCheckout } from "#shared/checkout-pricing.ts";
+import { type PricedOrder, priceCheckout } from "#shared/checkout/pricing.ts";
 import { logDebug } from "#shared/logger.ts";
 import { firstOf } from "#shared/required-value.ts";
-import type { BookingLedgerDisposition } from "#shared/session-ledger.ts";
+import type { BookingLedgerDisposition } from "#shared/session/ledger.ts";
 import { completePaidBooking } from "./completion.ts";
 import {
   alreadyProcessedResult,

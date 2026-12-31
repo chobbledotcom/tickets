@@ -8,9 +8,9 @@ import {
   providerDetail,
   transportError,
 } from "#payment/transport-error.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import type { StripeRefund } from "#shared/stripe/schemas.ts";
-import { stripeApi } from "#shared/stripe.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { gbp } from "#test-utils/payment-state.ts";

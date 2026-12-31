@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { setFlashContext } from "#shared/flash-context.ts";
+import { setFlashContext } from "#shared/flash/context.ts";
 
 describe("flash context", () => {
   it("setFlashContext refuses to run outside a request scope", () => {

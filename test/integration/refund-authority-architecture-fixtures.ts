@@ -77,7 +77,7 @@ export const AMBIENT_REFUND_PROVIDER_FORMS = [
   "existingPaymentProviderState().provider",
   "orderedCredentialedPaymentProviderTypes().map(loadPaymentProvider)",
   "await loadPaymentProvider(reference.provider)",
-  'import { stripePaymentProvider } from "#shared/stripe-provider.ts"',
+  'import { stripePaymentProvider } from "#shared/stripe/provider.ts"',
 ] as const;
 
 export const TEST_AUTHORITY_BUILDING_PATHS = [

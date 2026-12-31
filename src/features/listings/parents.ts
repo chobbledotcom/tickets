@@ -56,7 +56,7 @@ import {
   type PackageChildEdgeBlock,
   packageChildEdgeError,
   packageChildEdgeErrorOrNull,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import { parseIdList, pickListError } from "#shared/validation/params.ts";

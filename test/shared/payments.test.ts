@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import {
   checkoutItem,
   getActivePaymentProvider,
   getPaymentProviderForExistingPayments,
   paymentsApi,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testListing } from "#test-utils/factories.ts";
 import { setupStripe } from "#test-utils/settings.ts";

@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { stripeApi } from "#shared/stripe.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import { describeStripe } from "#test-utils/stripe/harness.ts";
 import { stripeCheckoutSession } from "#test-utils/stripe/payloads.ts";
 

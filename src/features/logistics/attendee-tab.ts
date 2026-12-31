@@ -29,9 +29,9 @@ import {
 import { customerReservationsPart } from "#features/attendees/reservation-data.ts";
 import { requiredMapValue } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
-import { idSet } from "#shared/fp-records.ts";
+import { idSet } from "#shared/fp/records.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import {
   type AttendeeLogisticsTabData,
   attendeeLogisticsPart,

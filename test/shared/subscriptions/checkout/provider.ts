@@ -9,13 +9,13 @@ import {
 } from "#features/subscriptions/plan.ts";
 import { providerSubscription } from "#scripts/verify-models/fixtures/db.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import { stripeClientRuntime } from "#shared/stripe/runtime.ts";
 import type {
   StripeCheckoutSession,
   StripeInvoicePayments,
 } from "#shared/stripe/schemas.ts";
-import { stripeApi } from "#shared/stripe.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { roundedRatio } from "#test-utils/exact-money.ts";
 import { intentOf, item } from "./admission.ts";

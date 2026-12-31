@@ -9,7 +9,7 @@ import type { UnansweredSumupMoney } from "#db/sumup-recovery.ts";
 import { settingsPage } from "#features/settings/page-shell.tsx";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { formatTimeAgo } from "#shared/dates.ts";
+import { formatTimeAgo } from "#shared/dates/index.ts";
 import { nowMs } from "#shared/now.ts";
 import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
 import type {

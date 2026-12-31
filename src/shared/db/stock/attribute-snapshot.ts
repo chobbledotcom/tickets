@@ -17,7 +17,7 @@ import { parseJsonOrNull } from "#shared/read-json.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { liveHoldRows } from "./hold-reads.ts";
 

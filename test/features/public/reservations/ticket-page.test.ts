@@ -6,7 +6,7 @@ import type { AttributeWithOptions } from "#features/attributes/db.ts";
 import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
-import { detectIframeMode } from "#shared/request-context.ts";
+import { detectIframeMode } from "#shared/request/context.ts";
 import {
   bigAndSmallListings,
   evenSplitPackages,

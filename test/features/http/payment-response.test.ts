@@ -1,0 +1,64 @@
+import { assert, assertStringIncludes } from "@std/assert";
+import { expect } from "@std/expect";
+import { afterEach, describe, it } from "@std/testing/bdd";
+import {
+  checkoutResponse,
+  paymentErrorResponse,
+} from "#features/http/payment-response.ts";
+import { detectIframeMode } from "#shared/request/context.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
+
+describe("paymentErrorResponse", () => {
+  it("renders the message on a 400 by default", async () => {
+    const response = await paymentErrorResponse("Something went wrong");
+
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    assertStringIncludes(page, "Something went wrong");
+    assert(!page.includes("Staff diagnostics"));
+  });
+
+  it("honours the given status", async () => {
+    const response = await paymentErrorResponse("Busy", 503);
+    expect(response.status).toBe(503);
+  });
+
+  it("renders the diagnostics panel when handed one", async () => {
+    const response = await paymentErrorResponse("Payment failed", 400, {
+      reasons: ["The card step was never finished."],
+      rows: [{ label: "Session id", value: "cs_panel" }],
+    });
+
+    const page = await response.text();
+    expectIncludesAll(page, [
+      "Staff diagnostics",
+      "Session id",
+      "cs_panel",
+      "The card step was never finished.",
+    ]);
+  });
+});
+
+describe("checkoutResponse", () => {
+  afterEach(() => {
+    detectIframeMode(new URL("https://example.com/"));
+  });
+
+  it("redirects straight to the checkout outside an iframe", () => {
+    const response = checkoutResponse("https://checkout.example.com/pay");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "https://checkout.example.com/pay",
+    );
+  });
+
+  it("renders the popup page inside an iframe", async () => {
+    await withRequestContext(() => {
+      detectIframeMode(new URL("https://example.com/?iframe=true"));
+      const response = checkoutResponse("https://checkout.example.com/pay");
+      expect(response.status).toBe(200);
+    });
+  });
+});

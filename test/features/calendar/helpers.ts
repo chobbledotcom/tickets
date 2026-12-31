@@ -1,6 +1,6 @@
 /** Shared page and booking helpers for the admin calendar page tests. */
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { adminGet } from "#test-utils/session.ts";

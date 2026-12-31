@@ -262,8 +262,8 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
     });
 
     it("adds attendee to daily listing with date", async () => {
-      const { addDays } = await import("#shared/dates.ts");
-      const { todayInTz } = await import("#shared/timezone.ts");
+      const { addDays } = await import("#shared/dates/index.ts");
+      const { todayInTz } = await import("#shared/timezone/index.ts");
       const { testDate } = await import("#test-utils/dates.ts");
       const futureDate = addDays(testDate(todayInTz("UTC")), 7);
 

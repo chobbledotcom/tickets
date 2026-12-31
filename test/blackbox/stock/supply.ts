@@ -4,7 +4,7 @@ import { FakeTime } from "@std/testing/time";
 import * as v from "valibot";
 import { stockHoldApi, stockItemApi } from "#features/stock/api-schema.ts";
 import { sumOf } from "#fp";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { freeStockQuantity, holdState } from "#shared/stock/holds.ts";
 import { StockItemStatusSchema } from "#shared/stock/machines.ts";

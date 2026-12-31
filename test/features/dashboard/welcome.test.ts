@@ -9,7 +9,7 @@ import {
   type WelcomeStep,
 } from "#features/dashboard/welcome-banner.tsx";
 import { handleRequest } from "#routes";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";

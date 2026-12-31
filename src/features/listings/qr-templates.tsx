@@ -9,11 +9,11 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatCurrency, toMajorUnits } from "#shared/currency/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { QR_TOKEN_MAX_AGE_S } from "#shared/qr-token.ts";
+import { QR_TOKEN_MAX_AGE_S } from "#shared/qr/token.ts";
 import { adminListingLink } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";

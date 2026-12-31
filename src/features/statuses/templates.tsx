@@ -12,10 +12,10 @@ import {
 } from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";

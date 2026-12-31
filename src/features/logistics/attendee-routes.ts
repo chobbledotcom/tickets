@@ -23,7 +23,7 @@ import {
   loadAfterDemoOverrides,
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { idSet } from "#shared/fp-records.ts";
+import { idSet } from "#shared/fp/records.ts";
 import { parseCoordinatePair } from "#shared/validation/coordinates.ts";
 import { validateAddress } from "#templates/fields/validators.ts";
 import {

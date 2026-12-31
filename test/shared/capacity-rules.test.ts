@@ -15,7 +15,7 @@ import {
   countsPerDate,
   hasDateLessCap,
   listingTypesWithRule,
-} from "#shared/capacity-rules.ts";
+} from "#shared/capacity/rules.ts";
 
 /** The checks that apply to every listing, whatever its facets. */
 const UNIVERSAL = [

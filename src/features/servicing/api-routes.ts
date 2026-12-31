@@ -9,7 +9,7 @@ import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import {
   answerParsed,
   apiBodyRoute,
@@ -20,7 +20,7 @@ import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
 import type { Result } from "#shared/result.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { serviceWriteFailure } from "./admin-api-failure.ts";
 import { getServicingCosts, type ServicingCostRecord } from "./cost-legs.ts";
 import {

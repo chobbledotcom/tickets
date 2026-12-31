@@ -22,7 +22,7 @@ import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import { settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { getAllCacheStats } from "#shared/cache-registry.ts";
+import { getAllCacheStats } from "#shared/cache/registry.ts";
 import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

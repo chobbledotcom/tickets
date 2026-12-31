@@ -11,11 +11,11 @@ import {
 } from "#features/built-sites/db.ts";
 import type { BuiltSite } from "#features/built-sites/types.ts";
 import { compact, range } from "#fp";
-import { addMonthsIso } from "#shared/dates.ts";
+import { addMonthsIso } from "#shared/dates/index.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
-import { generateRenewalToken } from "#shared/renewal-token.ts";
+import { generateRenewalToken } from "#shared/renewal/token.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Outcome } from "#shared/result.ts";
 import { serialQueue } from "#shared/serial-queue.ts";

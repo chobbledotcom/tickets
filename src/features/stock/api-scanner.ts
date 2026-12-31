@@ -13,7 +13,7 @@ import { withAuth } from "#features/auth/index.ts";
 import { jsonResponse } from "#features/http/response.ts";
 import type { RouteHandlerFn } from "#features/http/router.ts";
 import { t } from "#i18n";
-import { adminApiIdParam } from "#shared/admin-api-resources.ts";
+import { adminApiIdParam } from "#shared/admin-api/resources.ts";
 import {
   oneOfRule,
   readApiParams,

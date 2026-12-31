@@ -10,7 +10,7 @@ import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { withTokenLookupRateLimit } from "#features/tickets/token-utils.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getEmailConfig, hostEmail } from "#shared/email/index.ts";
-import { generateQrSvg } from "#shared/qr.ts";
+import { generateQrSvg } from "#shared/qr/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { splitParts } from "#shared/split.ts";
 import { successPage } from "#templates/payment.tsx";

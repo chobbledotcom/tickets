@@ -10,8 +10,8 @@ import type {
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
 import { atBookingHints } from "#templates/admin/answer-rows.ts";
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";

@@ -1,6 +1,6 @@
 // effects: pure
 import { isServicing } from "#db/attendees/kind.ts";
-import { adminRecordPath } from "#shared/admin-surface.ts";
+import { adminRecordPath } from "#shared/admin-surface/index.ts";
 
 export type AttendeeLinkTarget = {
   id: number;

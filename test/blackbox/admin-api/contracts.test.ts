@@ -11,14 +11,14 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
   type AdminApiResourceName,
   type AdminApiServes,
   adminApiServes,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
+import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { declaredRoutes } from "#test/blackbox/admin-api/routes.ts";
 import {
   type Api,

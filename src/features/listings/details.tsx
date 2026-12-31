@@ -2,8 +2,8 @@ import { formatCountdown } from "#features/http/format.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import { formatDatetimeLabel } from "#shared/dates.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { formatDatetimeLabel } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   CopyableInputRow,

@@ -1,9 +1,9 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { createDailyListing } from "#test/integration/server/listings/_shared-setup.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";

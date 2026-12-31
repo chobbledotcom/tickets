@@ -2,7 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   getSlugField,

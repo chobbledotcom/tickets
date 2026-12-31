@@ -8,7 +8,7 @@
  * reader lock is always released, even when the caller stops early or throws.
  */
 import { concatBytes } from "#crypto/utils.ts";
-import { collectItemsAsync, stateCell } from "#shared/fp-cells.ts";
+import { collectItemsAsync, stateCell } from "#shared/fp/cells.ts";
 
 export async function* streamChunks(
   stream: ReadableStream<Uint8Array>,

@@ -10,7 +10,7 @@ import {
   planInGroupError,
   planRuleError,
   sitePlanMemberError,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 
 /** Build the edge set the member rules read (empty by default). */
 const edges = (

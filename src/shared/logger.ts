@@ -14,8 +14,8 @@ import {
 } from "#shared/log-settings.ts";
 import { addPendingWork, hasPendingWorkScope } from "#shared/pending-work.ts";
 import { redactPath } from "#shared/redact-path.ts";
-import { getRequestId } from "#shared/request-context.ts";
-import { createScope, type ScopeRunner } from "#shared/request-scoped.ts";
+import { getRequestId } from "#shared/request/context.ts";
+import { createScope, type ScopeRunner } from "#shared/request/scoped.ts";
 import { tryResultAsync } from "#shared/result.ts";
 
 /** Error fan-out held until a critical command has completely unwound. */

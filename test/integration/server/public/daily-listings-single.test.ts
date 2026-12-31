@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { createDailyListing } from "#test/integration/server/public/daily-listing.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";

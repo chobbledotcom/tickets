@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
-import { sumupApi } from "#shared/sumup.ts";
+import { sumupApi } from "#shared/sumup/index.ts";
 import {
   makeSumupClient,
   setupSumupSuite,

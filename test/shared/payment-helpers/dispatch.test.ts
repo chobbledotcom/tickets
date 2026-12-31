@@ -1,15 +1,15 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
-import { validatedPaymentSession } from "#payment/validated-session.ts";
-import { ErrorCode } from "#shared/logger.ts";
 import {
   cachedClientFactory,
   createWithClient,
   PaymentUserError,
   parseWebhookPayload,
-} from "#shared/payment-helpers.ts";
-import type { SessionMetadata } from "#shared/payments.ts";
+} from "#payment/helpers.ts";
+import type { SessionMetadata } from "#payment/index.ts";
+import { validatedPaymentSession } from "#payment/validated-session.ts";
+import { ErrorCode } from "#shared/logger.ts";
 import {
   debugMessages,
   useDebugLogSpy,

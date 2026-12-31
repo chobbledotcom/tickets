@@ -7,7 +7,7 @@ import {
   parseEmbedHosts,
   validateEmbedHosts,
   validateHostPattern,
-} from "#shared/embed-hosts.ts";
+} from "#shared/embed/hosts.ts";
 
 describe("embed-hosts", () => {
   describe("validateHostPattern", () => {

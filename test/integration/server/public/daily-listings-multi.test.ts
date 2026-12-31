@@ -1,8 +1,8 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import {
   ALL_WEEKDAYS,
   createDailyListing,

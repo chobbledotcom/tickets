@@ -15,7 +15,10 @@ import { htmlResponse, redirect } from "#features/http/response.ts";
 import type { DestinationGates } from "#features/http/route-gates.ts";
 import { parseRequest } from "#features/http/url.ts";
 import { t } from "#i18n";
-import { type AdminDestinationId, adminPath } from "#shared/admin-surface.ts";
+import {
+  type AdminDestinationId,
+  adminPath,
+} from "#shared/admin-surface/index.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";

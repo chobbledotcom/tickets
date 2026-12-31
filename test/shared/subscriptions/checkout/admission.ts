@@ -4,7 +4,7 @@ import {
   subscriptionCheckoutError,
   subscriptionOrderError,
 } from "#features/subscriptions/checkout-rules.ts";
-import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
+import type { CheckoutIntent, CheckoutItem } from "#payment/index.ts";
 import { PaymentProviderSchema } from "#types";
 
 export const item: CheckoutItem = {

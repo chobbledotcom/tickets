@@ -146,7 +146,7 @@ describeWithEnv("maintenance registry", { db: true }, () => {
     const { makeSumupCheckoutDue, stageSignedSumupCheckout } = await import(
       "#test-utils/sumup.ts"
     );
-    const { sumupApi } = await import("#shared/sumup.ts");
+    const { sumupApi } = await import("#shared/sumup/index.ts");
     const { SUMUP_RECOVERY_BATCH } = await import("#shared/limits.ts");
     for (let index = 0; index < SUMUP_RECOVERY_BATCH; index++) {
       const id = `co_task_${index}`;

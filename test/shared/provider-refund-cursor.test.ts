@@ -4,7 +4,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   readProviderRefundCursor,
   writeProviderRefundCursor,
-} from "#shared/provider-refund-cursor.ts";
+} from "#shared/provider-refunds/cursor.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 
 describe("provider refund queue cursor", () => {

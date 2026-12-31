@@ -22,7 +22,7 @@ import { jsonResponse } from "#features/http/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import { mapById } from "#fp";
 import { snakeCaseKeys } from "#shared/column-names.ts";
-import { withoutKey } from "#shared/fp-records.ts";
+import { withoutKey } from "#shared/fp/records.ts";
 import { toggleListingActive } from "#shared/listings/actions.ts";
 import type {
   CreateListingBody,
@@ -44,7 +44,7 @@ import type {
 import { apiEntityGate, withApiEntity } from "#shared/rest/crud-parsers.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { AdminListing, ListingWithCount } from "#types";
 import { bodyToCreateInput, bodyToUpdateInput } from "./api-body.ts";
 import {

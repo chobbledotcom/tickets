@@ -2,13 +2,13 @@
 /// <reference lib="dom" />
 import * as v from "valibot";
 import { collectPages } from "#fp";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import {
   StoredListSchema,
   type TicketCacheEntry,
   TicketCachePageSchema,
-} from "#shared/ticket-cache.ts";
+} from "#shared/tickets/cache.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { parseOrNull, parseOrThrow } from "#shared/validation/parse.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";

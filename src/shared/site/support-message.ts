@@ -12,8 +12,8 @@ import type {
   HostingProvider,
 } from "#features/built-sites/types.ts";
 import { bunnyGetJson, bunnySend } from "#shared/bunny/api.ts";
-import { denoDeployApi } from "#shared/deno-deploy-api.ts";
-import type { DenoEnvVar } from "#shared/deno-deploy-schema.ts";
+import { denoDeployApi } from "#shared/deno-deploy/api.ts";
+import type { DenoEnvVar } from "#shared/deno-deploy/schema.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { tryStep } from "#shared/try-step.ts";
 import { siteHostingAccess } from "./hosting.ts";

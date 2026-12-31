@@ -5,7 +5,7 @@ import {
   createBooleanScope,
   createScope,
   createScopedValue,
-} from "#shared/request-scoped.ts";
+} from "#shared/request/scoped.ts";
 
 describe("shared > request scoped > createBooleanScope", () => {
   it("reads false outside any scope", () => {

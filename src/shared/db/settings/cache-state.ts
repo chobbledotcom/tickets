@@ -7,7 +7,7 @@
 
 import { publicPageRef } from "#db/public-page-reads.ts";
 import { recordSettingRead } from "#db/settings-audit.ts";
-import { registerCache } from "#shared/cache-registry.ts";
+import { registerCache } from "#shared/cache/registry.ts";
 
 export type CacheState = {
   values: Map<string, string>;

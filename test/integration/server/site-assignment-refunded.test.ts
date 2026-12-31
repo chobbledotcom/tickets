@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
-import { addMonthsIso } from "#shared/dates.ts";
+import { addMonthsIso } from "#shared/dates/index.ts";
 import { nowIso } from "#shared/now.ts";
 import { assignAndNotifyBuiltSites } from "#shared/site/assignment.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { type FilterBarOption, renderFilterBar } from "#shared/filter-bar.ts";
+import { type FilterBarOption, renderFilterBar } from "#shared/filter/bar.ts";
 
 const option = (
   label: string,

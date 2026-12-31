@@ -16,7 +16,7 @@ import {
   FOOTER_DEMO_FIELDS,
   TERMS_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
-import { parseEmbedHosts, validateEmbedHosts } from "#shared/embed-hosts.ts";
+import { parseEmbedHosts, validateEmbedHosts } from "#shared/embed/hosts.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import {
   SETTINGS_FORMS,

@@ -6,7 +6,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   extractSessionMetadata,
   sessionFieldsWhere,
-} from "#shared/session-metadata.ts";
+} from "#shared/session/metadata.ts";
 import { wireMetadata } from "#test-utils/payment-session.ts";
 
 /* jscpd:ignore-start -- static data, not code */

@@ -40,7 +40,7 @@ import {
   sqlRows,
   typedSql,
 } from "#db/sql.ts";
-import { idSet } from "#shared/fp-records.ts";
+import { idSet } from "#shared/fp/records.ts";
 import {
   type OwnerKeyReader,
   openOwnerAnswerRowsWith,

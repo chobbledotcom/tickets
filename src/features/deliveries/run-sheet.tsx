@@ -13,8 +13,8 @@
 
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { renderEditableTemplate } from "#shared/editable-template.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";

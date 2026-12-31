@@ -33,7 +33,7 @@ export const provisionTestBuiltSite = async (
   siteId: number,
   opts: { readOnlyFrom?: string } = {},
 ): Promise<{ token: string; tokenIndex: string }> => {
-  const { generateRenewalToken } = await import("#shared/renewal-token.ts");
+  const { generateRenewalToken } = await import("#shared/renewal/token.ts");
   const { index, token } = await generateRenewalToken();
   const readOnlyFrom = opts.readOnlyFrom ?? "2099-01-01T00:00:00.000Z";
   await updateBuiltSiteRenewalState(siteId, {

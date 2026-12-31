@@ -1,6 +1,6 @@
 // effects: pure
 import { businessCostAccount, costAccount } from "#accounting/accounts.ts";
-import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
+import { adminPath, adminRecordPath } from "#shared/admin-surface/index.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import type { AccountRef } from "./types.ts";
 

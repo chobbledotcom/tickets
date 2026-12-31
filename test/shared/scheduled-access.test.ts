@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   checkScheduledAccess,
   scheduledResponse,
-} from "#shared/scheduled-access.ts";
+} from "#shared/scheduled/access.ts";
 import {
   scheduledAuthorization,
   TEST_SCHEDULED_KEY,

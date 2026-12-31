@@ -14,7 +14,7 @@ import {
   wouldBeStartDates,
 } from "#features/listings/switch.ts";
 import { t } from "#i18n";
-import { getBookableStartDates } from "#shared/dates.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
 import {
   inputFor,
   storedInputFor,

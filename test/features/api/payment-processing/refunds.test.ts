@@ -74,7 +74,7 @@ const withRefundRedirect = async (
 ): Promise<void> => {
   await setupStripe();
   const listing = await deactivatedListing();
-  const { stripePaymentProvider } = await import("#shared/stripe-provider.ts");
+  const { stripePaymentProvider } = await import("#shared/stripe/provider.ts");
   using _refund = stub(
     stripePaymentProvider,
     "refundCharge",

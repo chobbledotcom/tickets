@@ -8,11 +8,11 @@ import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { CANCELLABLE_STATUSES } from "#payment/subscription-machine-spec.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import type {
   StripePaidInvoice,
   StripeSubscription,
 } from "#shared/stripe/schemas.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

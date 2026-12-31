@@ -20,7 +20,7 @@ import {
   type StockHoldFailure,
 } from "#shared/stock/holds.ts";
 import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import {
   activeHoldsQuery,

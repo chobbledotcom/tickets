@@ -22,9 +22,9 @@ export const EFFECT_ROOTS: Readonly<Record<EffectName, readonly string[]>> = {
     "#shared/fetch.ts",
     "#shared/sentry-sdk.ts",
     "#shared/storage/index.ts",
-    "#shared/stripe.ts",
+    "#shared/stripe/index.ts",
     "#shared/turso-api.ts",
-    "#shared/update.ts",
+    "#shared/update/index.ts",
     "#shared/uptime-kuma/socket.ts",
   ],
 };

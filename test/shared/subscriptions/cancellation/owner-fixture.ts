@@ -22,8 +22,8 @@ import {
   seedBookingParents,
   withModelDb,
 } from "#scripts/verify-models/fixtures/db.ts";
-import { stateCell } from "#shared/fp-cells.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stateCell } from "#shared/fp/cells.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import type { IdentityChange } from "#test/shared/subscriptions/renewals/cases.ts";
 import {
   cancellationRefusalCases,

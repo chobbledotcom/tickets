@@ -3,9 +3,9 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { ChargeMoney, RefundObservation } from "#payment/resources.ts";
+import { sumupApi } from "#shared/sumup/index.ts";
 import { readSumupCharge } from "#shared/sumup/money.ts";
 import type { SumupTransactionMoney } from "#shared/sumup/transaction.ts";
-import { sumupApi } from "#shared/sumup.ts";
 import { gbp } from "#test-utils/payment-state.ts";
 
 type RefundEvent = SumupTransactionMoney["refundEvents"][number];

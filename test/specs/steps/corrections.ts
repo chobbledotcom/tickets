@@ -8,7 +8,7 @@ import {
   WRITEOFF,
 } from "#accounting/accounts.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import {
   addBalanceEntry,
   cashBefore,

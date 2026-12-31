@@ -10,10 +10,10 @@ import {
   adminDestinationAllowed,
   adminPath,
   adminRecordPath,
-} from "#shared/admin-surface.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
-import type { FlashFields } from "#shared/flash-fields.ts";
+} from "#shared/admin-surface/index.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
+import type { FlashFields } from "#shared/flash/fields.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";

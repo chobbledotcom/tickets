@@ -23,7 +23,7 @@ import { handleLocalGuideVideo } from "#features/guide/local-videos.ts";
 import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { handleRobotsTxt } from "#features/public/robots-txt.ts";
 import { handleSitemapXml } from "#features/public/sitemap.ts";
-import { PUBLIC_PAGES } from "#shared/public-pages.ts";
+import { PUBLIC_PAGES } from "#shared/public/pages.ts";
 
 /** Static routes definition */
 /* jscpd:ignore-start -- declarative static route table */

@@ -7,7 +7,7 @@ import type {
 import type { StockItemOverview } from "#db/stock/item-overview.ts";
 import type { StockItem, StockMovement } from "#db/stock/items.ts";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ChoiceField, Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";

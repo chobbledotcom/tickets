@@ -1,8 +1,8 @@
+import type { CheckoutIntent } from "#payment/index.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
 import type { FetchResult } from "#shared/fetch.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
 import { createSquarePaymentLink, type PaymentLinkResult } from "./checkout.ts";
 import {
   getSquareClient,

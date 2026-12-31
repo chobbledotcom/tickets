@@ -1,6 +1,7 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { DAY_NAMES } from "#shared/dates/day-names.ts";
 import {
   calendarGridDates,
   formatDateLabel,
@@ -9,8 +10,7 @@ import {
   formatMonthYearShortLabel,
   monthsAround,
   shiftMonth,
-} from "#shared/date-labels.ts";
-import { DAY_NAMES } from "#shared/day-names.ts";
+} from "#shared/dates/labels.ts";
 import { useSetting } from "#test-utils/settings.ts";
 
 describe("dates", () => {

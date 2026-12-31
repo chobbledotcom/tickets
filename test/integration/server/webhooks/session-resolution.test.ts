@@ -40,7 +40,7 @@ describeWithEnv("server webhooks > session resolution", { db: true }, () => {
     await setupStripe();
 
     const { stripePaymentProvider } = await import(
-      "#shared/stripe-provider.ts"
+      "#shared/stripe/provider.ts"
     );
     const mockResolve = stub(
       stripePaymentProvider,
@@ -64,7 +64,7 @@ describeWithEnv("server webhooks > session resolution", { db: true }, () => {
     await setupStripe();
 
     const { stripePaymentProvider } = await import(
-      "#shared/stripe-provider.ts"
+      "#shared/stripe/provider.ts"
     );
     const mockResolve = stub(
       stripePaymentProvider,

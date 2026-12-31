@@ -65,7 +65,7 @@ describeWithEnv(
       const qr = await handleRequest(mockRequest(`/ticket/${listing.slug}/qr`));
       expect(qr.status).toBe(200);
       const { buildQrBookPayload, signQrBookToken } = await import(
-        "#shared/qr-token.ts"
+        "#shared/qr/token.ts"
       );
       const token = await signQrBookToken(
         listing.slug,

@@ -5,7 +5,7 @@ import {
   formatOrdinalDate,
   formatShortDate,
   formatShortDateRange,
-} from "#shared/short-dates.ts";
+} from "#shared/dates/short.ts";
 import {
   BookingDateRange,
   DateRange,

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
-import { addMonthsIso } from "#shared/dates.ts";
+import { addMonthsIso } from "#shared/dates/index.ts";
 import { nowIso } from "#shared/now.ts";
 import { validateSiteAssignmentConfig } from "#shared/site/assignment.ts";
 import { syncReadOnlyFrom } from "#shared/site/renewal.ts";

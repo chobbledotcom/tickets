@@ -14,7 +14,7 @@ import {
 } from "#db/migrations.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { runWithSubrequestBudget } from "#shared/subrequest-budget.ts";
-import { setBuildCommitForTest } from "#shared/update.ts";
+import { setBuildCommitForTest } from "#shared/update/index.ts";
 import {
   markCurrentSchemaMigrationPending,
   markMigrationsForRerun,

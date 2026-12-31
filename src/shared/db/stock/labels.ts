@@ -12,7 +12,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { byId, compact, fieldById, requiredMapValue, unique } from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { generateQrSvg } from "#shared/qr.ts";
+import { generateQrSvg } from "#shared/qr/index.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { kitDescendantIds } from "#shared/stock/accessories.ts";
 import { inTreeOrder, locationSubtreeIds } from "#shared/stock/hierarchy.ts";

@@ -7,7 +7,7 @@
 
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { authPageAt, featureRoutes } from "#features/http/route-gates.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import { externalSourceDirectory } from "./db.ts";
 import { adminExternalSourcesPage } from "./templates.tsx";
 

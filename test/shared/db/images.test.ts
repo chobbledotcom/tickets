@@ -27,7 +27,7 @@ import { itemLinkTargets } from "#shared/item-links/target.ts";
 import {
   currentRequestStore,
   getPageImageUrls,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { insertBrokenImage } from "#test-utils/admin-images.ts";
 import { expectEncryptedAtRest } from "#test-utils/assertions.ts";

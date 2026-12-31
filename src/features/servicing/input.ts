@@ -1,6 +1,6 @@
 import { getAllListings } from "#db/listings/records.ts";
 import { fieldById } from "#fp";
-import { normalizeDatetime } from "#shared/dates.ts";
+import { normalizeDatetime } from "#shared/dates/index.ts";
 import {
   applyDemoOverrides,
   demoOverrideValue,

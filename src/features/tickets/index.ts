@@ -15,12 +15,12 @@ import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import type { PathMethodRoute } from "#features/http/types.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { signAttachmentUrl } from "#shared/attachment-url.ts";
-import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
-import { generateQrSvg } from "#shared/qr.ts";
+import { signAttachmentUrl } from "#shared/attachments/url.ts";
+import { PUBLIC_IMMUTABLE } from "#shared/cache/headers.ts";
+import { generateQrSvg } from "#shared/qr/index.ts";
 import { addedTaxByOrder } from "#shared/tax/added.ts";
 import { taxAssessmentsPart } from "#shared/tax/store.ts";
-import { buildCheckinUrl } from "#shared/ticket-url.ts";
+import { buildCheckinUrl } from "#shared/tickets/url.ts";
 import {
   type ModifierLine,
   splitModifiersAcrossCards,

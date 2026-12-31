@@ -6,11 +6,11 @@ import {
   UPDATE_WAIT_TIMEOUT_MS,
   UpdatePageCheckError,
   waitForUpdatePage,
-} from "#shared/update-guard.ts";
+} from "#shared/update/guard.ts";
 import {
   notActivatedPageMeta,
   SiteNotActivatedError,
-} from "#shared/update-page-markers.ts";
+} from "#shared/update/page-markers.ts";
 import { fakeClock, page } from "#test-utils/_shared-site-update.ts";
 import { MOCK_RELEASE } from "#test-utils/fetch-stub.ts";
 

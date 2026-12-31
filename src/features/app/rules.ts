@@ -9,8 +9,8 @@ import {
   isCssResponse,
 } from "#features/public/custom-css.ts";
 import { lazyRef } from "#fp";
-import { registerCacheReset } from "#shared/cache-registry.ts";
-import { PUBLIC_PAGES } from "#shared/public-pages.ts";
+import { registerCacheReset } from "#shared/cache/registry.ts";
+import { PUBLIC_PAGES } from "#shared/public/pages.ts";
 import { isPathUnder } from "#shared/url-safety.ts";
 
 const CUSTOM_CSS_PATH = "/custom.css";

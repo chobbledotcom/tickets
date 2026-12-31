@@ -6,7 +6,7 @@
 
 import type { HostingProvider } from "#features/built-sites/types.ts";
 import { bunnyHostingProvider } from "#shared/bunny/cdn.ts";
-import { denoHostingProvider } from "#shared/deno-deploy-api.ts";
+import { denoHostingProvider } from "#shared/deno-deploy/api.ts";
 import { getEnv } from "#shared/env.ts";
 import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import type { HostingProviderApi } from "#shared/provider-types.ts";

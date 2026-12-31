@@ -13,11 +13,11 @@ import {
   adminApiGet,
   adminApiList,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
+} from "#shared/admin-api/client.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { recordingTransport } from "#test-utils/cli-table.ts";
 
 const ATTRIBUTE = {

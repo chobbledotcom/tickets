@@ -21,8 +21,8 @@ import { getActiveHolidays } from "#features/holidays/db.ts";
 import { isRegistrationClosed } from "#features/http/format.ts";
 import { getBaseUrl } from "#features/http/url.ts";
 import { parentRequiresChild } from "#features/public/page-listings.ts";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { getAvailableDates } from "#shared/dates.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import { getAvailableDates } from "#shared/dates/index.ts";
 import { isPaidListing, type ListingWithCount } from "#types";
 
 /** Check a booking's quantity against the listing and resolve its date.

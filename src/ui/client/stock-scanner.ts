@@ -8,7 +8,7 @@
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
-import { recordCell, stateCell } from "#shared/fp-cells.ts";
+import { recordCell, stateCell } from "#shared/fp/cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   STOCK_SCAN_MODES,

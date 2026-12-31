@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { occurrencesIn } from "#fp-strings";
-import { idSet, refusalOf, withoutKey } from "#shared/fp-records.ts";
+import { idSet, refusalOf, withoutKey } from "#shared/fp/records.ts";
 
 describe("withoutKey", () => {
   it("copies the record with the one key left out", () => {

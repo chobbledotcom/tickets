@@ -3,7 +3,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { hasRequiredSessionMetadata } from "#shared/session-metadata.ts";
+import { hasRequiredSessionMetadata } from "#shared/session/metadata.ts";
 
 describe("hasRequiredSessionMetadata", () => {
   it("returns false for null/undefined", () => {

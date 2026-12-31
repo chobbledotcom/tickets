@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 
 const serviceCosts = ADMIN_API_RESOURCES["service-costs"];
 

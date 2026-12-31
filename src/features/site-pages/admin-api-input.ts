@@ -15,7 +15,7 @@ import {
   paramFault,
   type Refusal,
 } from "#shared/param-faults.ts";
-import type { PublicListingsMode } from "#shared/public-listings-mode.ts";
+import type { PublicListingsMode } from "#shared/public/listings-mode.ts";
 import {
   CONTENT_BODY_FIELD,
   SITE_PAGE_FIELDS,

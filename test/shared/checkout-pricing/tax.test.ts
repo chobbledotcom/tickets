@@ -1,15 +1,15 @@
 import { expect } from "@std/expect";
 import { describe } from "@std/testing/bdd";
+import type { CheckoutIntent } from "#payment/index.ts";
 import {
   bookingFactsFromOrder,
   owedOrderForLedger,
-} from "#shared/checkout-ledger.ts";
+} from "#shared/checkout/ledger.ts";
 import {
   type PricedOrder,
   priceCheckout,
   ticketPaymentBreakdown,
-} from "#shared/checkout-pricing.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
+} from "#shared/checkout/pricing.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { testWithSetting } from "#test-utils/settings.ts";

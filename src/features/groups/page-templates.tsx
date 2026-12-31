@@ -2,7 +2,7 @@
  *  link, so the list has no Add button. */
 
 import { entityReturnPath } from "#shared/admin-pages.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import {
   catalogParagraph,

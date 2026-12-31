@@ -5,7 +5,7 @@
 
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { durationWords } from "#shared/format-units.ts";
 import { CHECKOUT_WINDOW_MINUTES } from "#shared/limits.ts";
 import { MAX_DURATION_DAYS } from "#types";

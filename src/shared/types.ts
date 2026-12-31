@@ -12,7 +12,7 @@ import type {
 } from "#crypto/sealed.ts";
 import type { DecodedRowOf } from "#db/select/tables.ts";
 import { mapNotNullish } from "#fp";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import type { SettingChoice } from "#shared/settings/values.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 import { clampInteger, integerAtLeast } from "#shared/validation/number.ts";

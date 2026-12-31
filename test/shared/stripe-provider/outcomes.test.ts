@@ -7,9 +7,9 @@ import {
   providerDetail,
   transportError,
 } from "#payment/transport-error.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import type { StripeExpandedPaymentIntent } from "#shared/stripe/schemas.ts";
-import { stripeApi } from "#shared/stripe.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import {
   stripeApiError,

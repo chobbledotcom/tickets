@@ -17,7 +17,7 @@ import {
   AccountStatementSection,
   adminAccountStatementPage,
 } from "#features/ledger/statement.tsx";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { account } from "#shared/ledger/account.ts";
 import { statementFor } from "#shared/ledger/project.ts";
 import {

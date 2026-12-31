@@ -13,7 +13,7 @@ import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { refusingTheWriteOn } from "#db/transaction.ts";
 import { compact } from "#fp";
-import type { AdminApiResource } from "#shared/admin-api-resources.ts";
+import type { AdminApiResource } from "#shared/admin-api/resources.ts";
 import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
 import { okResult } from "#shared/result.ts";
 import { fieldsTooLongErrorOrNull } from "./field-caps.ts";

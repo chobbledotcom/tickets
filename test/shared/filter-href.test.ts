@@ -4,7 +4,7 @@ import {
   filterHref,
   filterParams,
   type ParamWriter,
-} from "#shared/filter-href.ts";
+} from "#shared/filter/href.ts";
 
 type View = { agent: string; date: string | null; page: number };
 

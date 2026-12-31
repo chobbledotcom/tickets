@@ -3,7 +3,7 @@
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { formatDateLongLabel } from "#shared/date-labels.ts";
+import { formatDateLongLabel } from "#shared/dates/labels.ts";
 import { renderPageMarkdown } from "#shared/markdown/index.ts";
 import { CARD_GRID_CLASS, cardInner } from "#templates/components/card.tsx";
 import { seoContentPage } from "#templates/public/content-page.tsx";

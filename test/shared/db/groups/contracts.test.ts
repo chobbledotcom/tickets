@@ -17,7 +17,7 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
-import { getAllCacheStats } from "#shared/cache-registry.ts";
+import { getAllCacheStats } from "#shared/cache/registry.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {

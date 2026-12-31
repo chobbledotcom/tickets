@@ -27,10 +27,10 @@ import {
 import { entityFormById } from "#features/http/entity.ts";
 import { notFoundResponse, redirect } from "#features/http/response.ts";
 import { t } from "#i18n";
-import { getFlash } from "#shared/flash-context.ts";
+import { getFlash } from "#shared/flash/context.ts";
 import { flatField } from "#shared/flat-text.ts";
-import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
+import { orderedListRoutes } from "#shared/ordered-lists/routes.ts";
 import { listWith } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {

@@ -15,10 +15,10 @@ import {
   notFoundResponse,
   publicPageResponse,
 } from "#features/http/response.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { listingDateToCalendarDate } from "#shared/dates.ts";
+import { listingDateToCalendarDate } from "#shared/dates/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
-import { getQualifyingTierListings } from "#shared/renewal-tier.ts";
+import { getQualifyingTierListings } from "#shared/renewal/tier.ts";
 import { renewalErrorPage } from "./renewal-templates.tsx";
 import { renderTicketFlow } from "./ticket-submit.ts";
 import { applyNoindex } from "./types.ts";

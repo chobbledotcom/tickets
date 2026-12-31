@@ -2,7 +2,10 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { ADMIN_SURFACE, adminDestination } from "#shared/admin-surface.ts";
+import {
+  ADMIN_SURFACE,
+  adminDestination,
+} from "#shared/admin-surface/index.ts";
 import { AdminNav } from "#templates/admin/nav.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

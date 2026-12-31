@@ -7,7 +7,7 @@ import {
   adminApiGet,
   adminApiList,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
+} from "#shared/admin-api/client.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import {
   bodySchemaFor,

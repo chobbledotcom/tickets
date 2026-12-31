@@ -19,7 +19,7 @@ import {
   PARENT_CHILD_GROUP_UNITS,
   sharedGroupCapacity,
   sharedGroupRemaining,
-} from "#shared/group-capacity.ts";
+} from "#shared/capacity/group.ts";
 import { byGroup } from "#test-utils/by-group-map.ts";
 
 describe("PARENT_CHILD_GROUP_UNITS", () => {

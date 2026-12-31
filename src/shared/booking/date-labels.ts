@@ -1,6 +1,6 @@
 // effects: pure
 
-import { DAY_NAMES } from "#shared/day-names.ts";
+import { DAY_NAMES } from "#shared/dates/day-names.ts";
 import { storedBookingDays, utcDay } from "./days.ts";
 
 export const MONTH_NAMES = [

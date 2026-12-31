@@ -10,8 +10,8 @@ import { stub } from "@std/testing/mock";
 import {
   type DenoEnvVarUpdate,
   denoDeployApi,
-} from "#shared/deno-deploy-api.ts";
-import type { DenoEnvVar } from "#shared/deno-deploy-schema.ts";
+} from "#shared/deno-deploy/api.ts";
+import type { DenoEnvVar } from "#shared/deno-deploy/schema.ts";
 import {
   loadSiteSupportMessage,
   SUPPORT_MESSAGE_KEY,

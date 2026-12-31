@@ -3,8 +3,8 @@
  * The state shapes that the settings forms read.
  */
 
+import type { PaymentProviderMode } from "#payment/provider-status.ts";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
-import type { PaymentProviderMode } from "#shared/payment-provider-status.ts";
 import type { SettingChoice } from "#shared/settings/values.ts";
 import type { SuperuserState } from "#shared/superuser.ts";
 import type { PaymentProviderType, Theme } from "#types";

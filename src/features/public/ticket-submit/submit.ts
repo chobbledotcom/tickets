@@ -13,7 +13,7 @@ import { ticketPageUrl } from "#features/public/ticket-page-url.ts";
 import { checkAvailability } from "#features/public/ticket-payment.ts";
 import type { TicketCtx } from "#features/public/types.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import {
   ATTENDEE_DEMO_FIELDS,
   applyDemoOverrides,

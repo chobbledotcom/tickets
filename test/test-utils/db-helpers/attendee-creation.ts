@@ -12,12 +12,12 @@ import {
 import { requireOne } from "#db/client.ts";
 import { reserveSession } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
-import { bookingBatchPlan } from "#shared/checkout-complete.ts";
+import { bookingBatchPlan } from "#shared/checkout/complete.ts";
 import type {
   ModifierApplication,
   PricedLine,
   PricedOrder,
-} from "#shared/checkout-pricing.ts";
+} from "#shared/checkout/pricing.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { pricedOrder } from "#test-utils/factories-pricing.ts";
 import { taggedPaymentReference } from "#test-utils/processed-payments.ts";

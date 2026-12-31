@@ -38,18 +38,18 @@ import {
   createAuthedFormRoute,
   type FormValidator,
 } from "#shared/app-forms.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import { getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type {
   IdRow,
   OrderedListSpec,
   RowParams,
-} from "#shared/ordered-list.ts";
+} from "#shared/ordered-lists/index.ts";
 import {
   type OrderedListRoutes,
   type OrderedListStore,
   orderedListRoutes,
-} from "#shared/ordered-list-routes.ts";
+} from "#shared/ordered-lists/routes.ts";
 import type { ParamsRoute } from "#shared/response-steps.ts";
 import type { TextChildMutations } from "#shared/rest/crud-api-types.ts";
 import type { LoadAfterWriteCommand } from "#shared/rest/record-contract.ts";

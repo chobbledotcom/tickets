@@ -1,7 +1,7 @@
 // effects: pure
 import type { LossOrderView, LossPagePreview } from "#db/stock/loss.ts";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type { LossAffectedRange } from "#shared/stock/loss-impact.ts";
 import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";

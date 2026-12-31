@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { refundIdempotencyKey } from "#shared/payment-idempotency.ts";
+import { refundIdempotencyKey } from "#payment/idempotency.ts";
 
 describe("refundIdempotencyKey", () => {
   it("returns the same SHA-256 base64url key across repeated calls", async () => {

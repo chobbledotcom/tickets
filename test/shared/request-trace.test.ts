@@ -3,8 +3,8 @@ import { describe, it } from "@std/testing/bdd";
 import {
   getRequestTrace,
   runWithRequestContext,
-} from "#shared/request-context.ts";
-import { getTracedRoute, getTracedUrl } from "#shared/request-trace.ts";
+} from "#shared/request/context.ts";
+import { getTracedRoute, getTracedUrl } from "#shared/request/trace.ts";
 
 const trace = <T>(url: string, method: string, read: () => T): Promise<T> =>
   runWithRequestContext(

@@ -3,7 +3,10 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import { mergePageImageUrls } from "#db/image-urls.ts";
 import type { ModifierLine } from "#features/tickets/modifier-shares.ts";
 import { ticketViewPage } from "#features/tickets/templates.tsx";
-import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
+import {
+  formatCurrency,
+  formatSignedCurrency,
+} from "#shared/currency/index.ts";
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";

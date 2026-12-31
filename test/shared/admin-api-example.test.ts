@@ -11,7 +11,7 @@ import { toAdminListing } from "#features/listings/api-routes.ts";
 import {
   ADMIN_API_EXAMPLE_ADMIN_LISTING,
   BOOKING_TOTAL_FIELDS,
-} from "#shared/admin-api-example.ts";
+} from "#shared/admin-api-example/index.ts";
 import { API_EXAMPLE_LISTING } from "#shared/api-example.ts";
 import { AdminListingSchema } from "#test-utils/api-schemas.ts";
 import {

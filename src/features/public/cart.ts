@@ -14,7 +14,7 @@ import { groups } from "#db/groups.ts";
 import { getListingsBySlugs } from "#db/listings/records.ts";
 import { notFoundResponse } from "#features/http/response.ts";
 import { compact, unique, uniqueBy } from "#fp";
-import { idSet } from "#shared/fp-records.ts";
+import { idSet } from "#shared/fp/records.ts";
 import type { ListingWithCount } from "#types";
 import { loadPackageCapacity } from "./child-listings.ts";
 import {

@@ -11,7 +11,7 @@ import { getGroupPackagePrices } from "#db/groups.ts";
 import { records } from "#db/record-table.ts";
 import { map } from "#fp";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
-import { toMinorUnits } from "#shared/currency.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   openAdminPage,

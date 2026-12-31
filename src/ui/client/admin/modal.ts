@@ -14,8 +14,8 @@ import {
   type ModalSettings,
   modalSettingsSchema,
 } from "#shared/admin-modal.ts";
-import { type RecordCell, recordCell } from "#shared/fp-cells.ts";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { type RecordCell, recordCell } from "#shared/fp/cells.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   cloneContent,

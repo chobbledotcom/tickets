@@ -37,8 +37,8 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
-import { registerTableInvalidation } from "#shared/cache-registry.ts";
-import { requestCache } from "#shared/request-cache.ts";
+import { registerTableInvalidation } from "#shared/cache/registry.ts";
+import { requestCache } from "#shared/request/cache.ts";
 import type { SitePageItem, SitePageItemType } from "#types";
 import { pageParentMapFromEdges, wouldCreateCycle } from "./core.ts";
 import { existingSitePageIdsStatement } from "./db.ts";

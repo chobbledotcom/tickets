@@ -9,7 +9,7 @@ import type { ChargeMoney } from "#payment/resources.ts";
 import {
   loadRefundProvider,
   type RefundEngineProvider,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import type { PaymentProviderType } from "#types";
 import type { RefundCandidate } from "./candidates.ts";
 import type { HeldRefundClaim } from "./claim.ts";

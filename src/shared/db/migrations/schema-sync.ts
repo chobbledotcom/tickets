@@ -7,7 +7,7 @@ import {
 } from "#db/client.ts";
 import { stringColumnSet } from "#db/query.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { logDebug } from "#shared/logger.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {

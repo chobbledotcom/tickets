@@ -19,8 +19,8 @@ import {
   PENDING_NOTIFICATION,
   type PendingNotificationFlag,
 } from "#shared/attendees/notification-flags.ts";
-import { contactInfoFrom, pickContactInfo } from "#shared/contact-info.ts";
-import { addDays } from "#shared/dates.ts";
+import { contactInfoFrom, pickContactInfo } from "#shared/contact/info.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { type Attendee, type ContactInfo, clampDurationDays } from "#types";
 import { hasDuplicateBookingSlot } from "./booking-slot.ts";

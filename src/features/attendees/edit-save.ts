@@ -20,8 +20,8 @@ import {
 } from "#db/questions/attendee-answers/save.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import type { AttendeeUpdateFailureReason } from "#shared/attendees/failures.ts";
-import { pickContactInfo } from "#shared/contact-info.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { pickContactInfo } from "#shared/contact/info.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { TaxSavePlan } from "#shared/tax/save.ts";
 import { onTaxConflict } from "#shared/tax/store.ts";
 import type { Attendee, ContactInfo } from "#types";

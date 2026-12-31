@@ -1,12 +1,12 @@
 import { stub } from "@std/testing/mock";
 import { requiredMapValue } from "#fp";
+import { paymentsApi } from "#payment/index.ts";
 import type {
   RefundAttemptResult,
   RefundRequest,
 } from "#payment/refund-attempt.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
 import { handleRequest } from "#routes";
-import { paymentsApi } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";

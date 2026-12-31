@@ -5,7 +5,7 @@ import type { RefundCounts } from "#features/refunds/provider.ts";
 import type {
   ProviderRefundResult,
   RefundAuthorityReceipt,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { grantingRowClaim } from "#test-utils/refund-routes.ts";

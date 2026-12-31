@@ -14,13 +14,13 @@ import { t } from "#i18n";
 import { createFormRoute } from "#shared/app-forms.ts";
 import { BOTPOISON_FIELD, verifyBotpoisonSolution } from "#shared/botpoison.ts";
 import { getBotpoisonPublicKey, isBotpoisonEnabled } from "#shared/config.ts";
-import { sendContactMessage } from "#shared/contact-form.ts";
-import { isContactFormActive } from "#shared/contact-form-state.ts";
+import { sendContactMessage } from "#shared/contact/form.ts";
+import { isContactFormActive } from "#shared/contact/form-state.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { getContactForm } from "#shared/forms/contact.ts";
 import { messageFailureText } from "#shared/inbound-message.ts";
-import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
-import { requirePublicSite } from "#shared/public-site.ts";
+import { publicListingsPageServes } from "#shared/public/listings-mode.ts";
+import { requirePublicSite } from "#shared/public/site.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { homepagePage } from "#templates/public/homepage.tsx";
 import {

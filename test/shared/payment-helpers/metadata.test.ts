@@ -4,12 +4,12 @@ import {
   buildMetadata,
   toBookingItems,
   toModifierRefs,
-} from "#shared/payment-helpers.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
+} from "#payment/helpers.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import {
   extractSessionMetadata,
   hasRequiredSessionMetadata,
-} from "#shared/session-metadata.ts";
+} from "#shared/session/metadata.ts";
 import { wireMetadata } from "#test-utils/payment-session.ts";
 
 describe("payment-helpers", () => {

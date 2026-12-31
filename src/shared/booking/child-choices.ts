@@ -8,7 +8,7 @@
  */
 
 import type { FormParams } from "#shared/form-data.ts";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { splitPrefixedPair } from "#shared/split.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 

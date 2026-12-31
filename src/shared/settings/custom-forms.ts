@@ -5,10 +5,7 @@
  */
 
 import { t } from "#i18n";
-import {
-  PAYMENT_PROVIDER_IDS,
-  PAYMENT_PROVIDERS,
-} from "#shared/payment-providers.ts";
+import { PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import { definition } from "./definition.ts";
 import {
   emailTemplateSettingsFields,

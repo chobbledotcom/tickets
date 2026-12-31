@@ -5,7 +5,7 @@ import {
   redirect,
 } from "#features/http/response.ts";
 import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import { getFlash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import {

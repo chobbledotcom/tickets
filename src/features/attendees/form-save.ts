@@ -10,7 +10,7 @@ import {
   setLogisticsAssignments,
 } from "#features/logistics/db.ts";
 import { t } from "#i18n";
-import { NO_RECEIPTS } from "#shared/checkout-complete.ts";
+import { NO_RECEIPTS } from "#shared/checkout/complete.ts";
 import type { TaxSavePlan } from "#shared/tax/save.ts";
 import type { Attendee, ListingWithCount } from "#types";
 import { saveAttendeeCreate } from "./create-save.ts";

@@ -35,7 +35,7 @@ import {
 import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import { isRegistrationClosed } from "#features/http/format.ts";
 import { identity, mapById, mapNotNullish, requiredMapValue } from "#fp";
-import { countsPerDate } from "#shared/capacity-rules.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
 import { childIdsMatching } from "#shared/child-parents.ts";
 import { clampDurationDays, type ListingWithCount } from "#types";
 import type { PackageCapacity } from "./child-listings.ts";

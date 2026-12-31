@@ -16,7 +16,7 @@ import {
 import type { AttendeeStatus } from "#features/statuses/db.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { LabelledAmount } from "#templates/components/labelled-amount.tsx";
 import { PageRegions } from "#templates/components/page-structure.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";

@@ -35,8 +35,8 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { idSet } from "#shared/fp-records.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import { idSet } from "#shared/fp/records.ts";
 import {
   type EdgeListing,
   edgeFieldError,
@@ -44,7 +44,7 @@ import {
 import {
   type PackageChildEdgeBlock,
   packageChildEdgeError,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 import type { ListingWithCount } from "#types";
 
 /** Both directions of the edge table. Parents and children are both listings,

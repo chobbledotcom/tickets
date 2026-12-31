@@ -6,8 +6,8 @@ import {
   paymentProviderHasCredentials,
   paymentProviderMode,
   paymentProviderUsesSandbox,
-} from "#shared/payment-provider-status.ts";
-import { PAYMENT_PROVIDER_IDS } from "#shared/payment-providers.ts";
+} from "#payment/provider-status.ts";
+import { PAYMENT_PROVIDER_IDS } from "#payment/providers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("payment provider status", { db: true }, () => {

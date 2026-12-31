@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookUnits } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";

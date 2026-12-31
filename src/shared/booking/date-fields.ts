@@ -11,7 +11,7 @@
  * count, it returns the two fields. No database, no settings.
  */
 
-import { capacityDateFor } from "#shared/capacity-rules.ts";
+import { capacityDateFor } from "#shared/capacity/rules.ts";
 import { clampDurationDays, type ListingWithCount } from "#types";
 import { parentResolvedDuration } from "./model.ts";
 

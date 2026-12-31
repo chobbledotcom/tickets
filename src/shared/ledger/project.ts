@@ -7,7 +7,7 @@
  */
 
 import { addToTotal, filter } from "#fp";
-import { mapWithState } from "#shared/fp-cells.ts";
+import { mapWithState } from "#shared/fp/cells.ts";
 import { instantToEpochMs } from "#shared/validation/timestamp.ts";
 import { accountKey, sameAccount } from "./account.ts";
 import type { AccountRef, Transfer } from "./types.ts";

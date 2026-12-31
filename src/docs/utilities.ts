@@ -19,8 +19,8 @@
  */
 
 export * from "#fp";
-export * from "#shared/cache-registry.ts";
-export * from "#shared/currency.ts";
+export * from "#shared/cache/registry.ts";
+export * from "#shared/currency/index.ts";
 export * from "#shared/logger.ts";
 export * from "#shared/markdown/index.ts";
 export * from "#shared/now.ts";
@@ -28,4 +28,4 @@ export * from "#shared/pending-work.ts";
 export * from "#shared/phone.ts";
 export * from "#shared/slug.ts";
 export * from "#shared/time-constants.ts";
-export * from "#shared/timezone.ts";
+export * from "#shared/timezone/index.ts";

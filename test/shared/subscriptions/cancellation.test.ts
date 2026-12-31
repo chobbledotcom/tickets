@@ -11,8 +11,8 @@ import {
   endFailedCheckoutSubscription,
 } from "#features/subscriptions/cancellation.ts";
 import { subscribedRowsPart } from "#features/subscriptions/db.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import type { StripePaidInvoice } from "#shared/stripe/schemas.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { MONTHLY, subscribe } from "#test-utils/db-helpers/subscriptions.ts";
 import { withMocks } from "#test-utils/mocks.ts";

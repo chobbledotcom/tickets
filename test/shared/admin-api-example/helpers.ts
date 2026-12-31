@@ -7,7 +7,10 @@ import type {
   DocsView,
   EndpointDoc,
 } from "#shared/admin-api-example/endpoint-doc.ts";
-import { apiDocs, BOOKING_TOTAL_FIELDS } from "#shared/admin-api-example.ts";
+import {
+  apiDocs,
+  BOOKING_TOTAL_FIELDS,
+} from "#shared/admin-api-example/index.ts";
 import {
   ADMIN_FEATURES,
   type EnabledFeatures,

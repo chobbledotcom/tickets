@@ -3,7 +3,7 @@ import { dateToRange } from "#db/capacity.ts";
 import { greaterThan, lessThan, valued } from "#db/select/expression.ts";
 import type { Node, Query, Valued } from "#db/select/shape.ts";
 import { filter, map, pipe, sumOf } from "#fp";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";

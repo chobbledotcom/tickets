@@ -4,7 +4,7 @@
  */
 
 import { t } from "#i18n";
-import type { FlashFields } from "#shared/flash-fields.ts";
+import type { FlashFields } from "#shared/flash/fields.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";

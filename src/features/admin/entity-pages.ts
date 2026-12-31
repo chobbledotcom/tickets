@@ -22,7 +22,7 @@ import {
   adminDestination,
   adminDestinationAllowed,
   adminRecordPath,
-} from "#shared/admin-surface.ts";
+} from "#shared/admin-surface/index.ts";
 import {
   type DangerTagged,
   splitActions,

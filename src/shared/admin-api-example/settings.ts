@@ -2,7 +2,7 @@
  * Doc entries for owner-only site settings endpoints.
  */
 
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { customRouteDoc, type EndpointDoc } from "./endpoint-doc.ts";
 
 const SETTINGS_RESOURCE = ADMIN_API_RESOURCES.settings;

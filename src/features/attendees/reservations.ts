@@ -21,7 +21,7 @@ import {
   StockView,
 } from "#shared/stock/booking-availability.ts";
 import type { LossWarning } from "#shared/stock/loss-impact.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import { lossReview } from "./loss.tsx";
 import { attendeePage } from "./page.ts";
 import { stockPanel } from "./panels.ts";

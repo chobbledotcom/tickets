@@ -7,7 +7,7 @@ import { ORPHAN_RETENTION_OPTIONS } from "#shared/orphan-retention.ts";
 import {
   REFUND_CHECK,
   REFUND_OWNER_CHOICES,
-} from "#shared/provider-refund-choices.ts";
+} from "#shared/provider-refunds/choices.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 
 export const PURGE_ACTION = "purge";

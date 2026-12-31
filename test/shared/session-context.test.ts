@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { AuthSession } from "#features/auth/index.ts";
-import { getCachedSession, setCachedSession } from "#shared/session-context.ts";
+import { getCachedSession, setCachedSession } from "#shared/session/context.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 const makeSession = (token = "tok"): AuthSession => ({

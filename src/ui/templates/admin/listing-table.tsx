@@ -14,8 +14,8 @@
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { formatCurrency } from "#shared/currency.ts";
-import { datetimeDayLabel } from "#shared/date-labels.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { datetimeDayLabel } from "#shared/dates/labels.ts";
 import { markdownToPlainText } from "#shared/markdown/plain-text.ts";
 import type {
   KeyedTableColumn,

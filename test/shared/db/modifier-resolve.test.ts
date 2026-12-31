@@ -10,7 +10,7 @@ import {
   reachablePageIds,
   resolveModifiers,
 } from "#features/modifiers/resolve-db.ts";
-import { toMinorUnits } from "#shared/currency.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
 import { matchKey } from "#shared/keys.ts";
 import { checkoutItem } from "#test-utils/checkout-items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

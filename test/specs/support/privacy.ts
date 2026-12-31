@@ -13,7 +13,7 @@ import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { contactHash, getVisits } from "#db/contact-preferences.ts";
 import { t } from "#i18n";
-import type { ContactChannel } from "#shared/contact-channel.ts";
+import type { ContactChannel } from "#shared/contact/channel.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { somebodyBooksThroughTheSite } from "#test/specs/support/booking-setup.ts";
 import {

@@ -12,7 +12,7 @@
  * hidden.
  */
 
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Listing } from "#types";
 

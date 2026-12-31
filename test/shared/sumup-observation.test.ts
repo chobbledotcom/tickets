@@ -4,7 +4,7 @@ import type { ProviderInvalidReason } from "#payment/provider-read.ts";
 import {
   classifySumupCheckout,
   type SumupReadFacts,
-} from "#shared/sumup-observation.ts";
+} from "#shared/sumup/observation.ts";
 
 /**
  * Wire shapes follow the sandbox evidence recorded in

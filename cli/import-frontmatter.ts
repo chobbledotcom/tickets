@@ -17,7 +17,7 @@
  *  deno task cli:import-frontmatter [--plan] [--update] --dir <catalog>
  */
 
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
+import type { AdminApiTransport } from "#shared/admin-api/client.ts";
 import { loadConfig } from "./config.ts";
 import { curlTransport } from "./curl.ts";
 import { CliError, toErrorResult } from "./errors.ts";

@@ -14,7 +14,7 @@ import {
 } from "#db/listing-parents.ts";
 import { loadDailyDateAvailability } from "#features/public/listing-date-availability.ts";
 import { handleRequest } from "#routes";
-import { getBookableStartDates } from "#shared/dates.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";

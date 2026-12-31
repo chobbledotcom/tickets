@@ -9,8 +9,8 @@ import {
   type AdminDestinationDef,
   ownerOnlyAudience,
 } from "#shared/admin-surface/definitions.ts";
-import { adminPageAudience } from "#shared/admin-surface.ts";
-import type { Flash } from "#shared/flash-context.ts";
+import { adminPageAudience } from "#shared/admin-surface/index.ts";
+import type { Flash } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import {

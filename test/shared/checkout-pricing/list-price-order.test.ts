@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { sumOf } from "#fp";
-import { lineListPrice, listPriceOrder } from "#shared/checkout-pricing.ts";
+import { lineListPrice, listPriceOrder } from "#shared/checkout/pricing.ts";
 
 /** One order line: its listing's list price and the quantity booked. */
 const line = (id: number, unitPrice: number, quantity: number) => ({

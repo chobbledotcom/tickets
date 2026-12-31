@@ -16,7 +16,7 @@ import {
 import {
   packageChildEdgeError,
   sitePlanMemberError,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { closedFieldsFor } from "#shared/records/write-access.ts";
 import { requiredMapValueWithMessage } from "#shared/required-map-value.ts";

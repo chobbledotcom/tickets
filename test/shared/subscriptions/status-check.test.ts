@@ -9,7 +9,7 @@ import { sql } from "#db/sql.ts";
 import { SUBSCRIPTION_CHECK_BATCH } from "#features/subscriptions/limits.ts";
 import { runSubscriptionCheck } from "#features/subscriptions/status-check.ts";
 import type { MaintenanceTaskContext } from "#shared/maintenance/definition.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import {
   createMergePair,
   runMerge,

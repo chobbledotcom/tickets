@@ -8,10 +8,10 @@ import { providerDetail, transportError } from "#payment/transport-error.ts";
 import {
   extractSessionMetadata,
   hasRequiredSessionMetadata,
-} from "#shared/session-metadata.ts";
+} from "#shared/session/metadata.ts";
 import type { StripeCheckoutSessionCreateParams } from "#shared/stripe/client.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { stripeClientRuntime } from "#shared/stripe/runtime.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import {
   expectClosedCheckoutFailure,
   expectSameThrown,

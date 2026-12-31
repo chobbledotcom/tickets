@@ -12,7 +12,7 @@ import {
   shouldPrefetchSettings,
   trackingRedirectLocation,
 } from "#features/app/rules.ts";
-import { resetAllCaches } from "#shared/cache-registry.ts";
+import { resetAllCaches } from "#shared/cache/registry.ts";
 
 const request = (method: string, contentType?: string): Request =>
   new Request("https://example.com/path", {

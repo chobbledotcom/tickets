@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 
 describe("resource features", () => {
   it("each resource carries its feature, or none", () => {

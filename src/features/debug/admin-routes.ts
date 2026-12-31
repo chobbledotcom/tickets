@@ -17,7 +17,7 @@ import {
   isValidCertificate,
 } from "#shared/apple-wallet/certificate.ts";
 import { isValidAppleSigningPair } from "#shared/apple-wallet/cms.ts";
-import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build-info.ts";
+import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build/info.ts";
 import { getCdnHostname } from "#shared/bunny/cdn.ts";
 import {
   getBunnyDnsSubdomainSuffix,
@@ -44,7 +44,7 @@ import "#shared/square/limits.ts";
 import {
   type PaymentProviderMode,
   paymentProviderMode,
-} from "#shared/payment-provider-status.ts";
+} from "#payment/provider-status.ts";
 import { fail, ok } from "#shared/response.ts";
 import { getRuntimeInfo } from "#shared/runtime.ts";
 import { sendSentryTest } from "#shared/sentry/index.ts";

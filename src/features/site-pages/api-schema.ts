@@ -6,7 +6,7 @@
  */
 
 import * as v from "valibot";
-import { resourceTableRow } from "#shared/admin-api-table-row.ts";
+import { resourceTableRow } from "#shared/admin-api/table-row.ts";
 import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
 import {
   apiBodyPair,

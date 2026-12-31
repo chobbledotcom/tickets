@@ -7,7 +7,7 @@
  * the page, so the camera keeps running. */
 
 import { requiredMapValue } from "#fp";
-import { recordCell } from "#shared/fp-cells.ts";
+import { recordCell } from "#shared/fp/cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { SEARCH_MIN_LENGTH } from "#shared/roster-option.ts";
 import type { Wording } from "#shared/scanner-words.ts";

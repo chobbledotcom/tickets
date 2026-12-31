@@ -26,7 +26,7 @@ import {
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { fieldById } from "#fp";
 import { t } from "#i18n";
-import { setFlashContext } from "#shared/flash-context.ts";
+import { setFlashContext } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { maxLengthError } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
@@ -34,7 +34,7 @@ import {
   selectedListingQuantities,
   selectedStartDate,
 } from "#shared/order/select.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { parsePositiveMinorUnits } from "#shared/validation/money.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { type ServicingCostRecord, servicingCostsPart } from "./cost-legs.ts";

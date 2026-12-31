@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { extractIntent } from "#features/api/payment-processing/metadata.ts";
-import { extractSessionMetadata } from "#shared/session-metadata.ts";
+import { extractSessionMetadata } from "#shared/session/metadata.ts";
 import type { CreatePaymentLinkInput } from "#shared/square/client.ts";
-import { squarePaymentProvider } from "#shared/square-provider.ts";
+import { squarePaymentProvider } from "#shared/square/provider.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { wireMetadata } from "#test-utils/payment-session.ts";
 import { withSetting } from "#test-utils/settings.ts";

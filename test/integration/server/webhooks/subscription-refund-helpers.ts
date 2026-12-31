@@ -9,11 +9,11 @@ import type { ProviderRead } from "#payment/provider-read.ts";
 import { taggedPaymentReference } from "#payment/provider-reference.ts";
 import { handleRequest } from "#routes";
 import { requireValue } from "#shared/required-value.ts";
+import { type StripeApi, stripeApi } from "#shared/stripe/index.ts";
 import type {
   StripeCheckoutSession,
   StripeSubscription,
 } from "#shared/stripe/schemas.ts";
-import { type StripeApi, stripeApi } from "#shared/stripe.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";

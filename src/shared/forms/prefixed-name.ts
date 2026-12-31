@@ -1,7 +1,7 @@
 // effects: pure
 
 import { fieldName } from "#shared/column-names.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 
 /** The camelCase box name of one word under a prefix: `pii` and
  *  `special_instructions` give `piiSpecialInstructions`. */

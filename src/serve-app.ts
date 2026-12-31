@@ -21,7 +21,7 @@ import {
   ORIGIN_CACHE_HEADER,
   PRIVATE_IMMUTABLE,
   PUBLIC_IMMUTABLE,
-} from "#shared/cache-headers.ts";
+} from "#shared/cache/headers.ts";
 import { seedEffectiveDomainHost } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
 import {
@@ -34,7 +34,7 @@ import { requireValue } from "#shared/required-value.ts";
 import {
   scheduledAccessFromEnv,
   scheduledResponse,
-} from "#shared/scheduled-access.ts";
+} from "#shared/scheduled/access.ts";
 import { initSentry } from "#shared/sentry/index.ts";
 
 const runtimeLoadFinishedAt = performance.now();

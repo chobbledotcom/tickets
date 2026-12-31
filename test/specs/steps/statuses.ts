@@ -1,7 +1,7 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
-import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount.ts";
+import { RESERVATION_AMOUNT_HINT } from "#shared/reservation/amount.ts";
 import { ORGANISER } from "#test/specs/support/browser.ts";
 import {
   listMarksStateAs,

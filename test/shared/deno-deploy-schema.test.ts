@@ -6,7 +6,7 @@ import {
   DenoAppIdentitySchema,
   DenoRevisionSchema,
   DenoRevisionStatusSchema,
-} from "#shared/deno-deploy-schema.ts";
+} from "#shared/deno-deploy/schema.ts";
 
 it("accepts every documented revision status", () => {
   expect(

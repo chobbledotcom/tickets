@@ -13,7 +13,7 @@ import { withTokenRateLimit } from "#features/tickets/token-utils.ts";
 import {
   type SigningCredentials,
   trimAuthToken,
-} from "#shared/apple-wallet.ts";
+} from "#shared/apple-wallet/index.ts";
 import { logDebug } from "#shared/logger.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { buildPkpassForToken } from "./index.ts";

@@ -18,8 +18,8 @@ import type {
   StripeCheckoutLineItemParams,
   StripeCheckoutSessionCreateParams,
 } from "#shared/stripe/client.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import type { StripeSubscription } from "#shared/stripe/schemas.ts";
-import { stripeApi } from "#shared/stripe.ts";
 import {
   CUSTOMER,
   openAsNewcomer,

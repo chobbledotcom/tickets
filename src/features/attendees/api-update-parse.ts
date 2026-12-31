@@ -12,7 +12,7 @@ import {
 } from "#db/attendees/atomic-update.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { desiredLinesFromExisting } from "#features/servicing/rules.ts";
-import type { CreateReceipts } from "#shared/checkout-complete.ts";
+import type { CreateReceipts } from "#shared/checkout/complete.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { Attendee, ContactInfo } from "#types";

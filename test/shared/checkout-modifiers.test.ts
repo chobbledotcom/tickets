@@ -5,7 +5,7 @@ import {
   applyModifiers,
   lineListPrice,
   type PricedLine,
-} from "#shared/checkout-pricing.ts";
+} from "#shared/checkout/pricing.ts";
 import { checkoutItem } from "#test-utils/checkout-items.ts";
 import { modifier } from "./checkout-pricing/fixtures.ts";
 

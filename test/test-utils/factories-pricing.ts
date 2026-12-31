@@ -3,7 +3,7 @@ import {
   lineTotalsByListingId,
   type PricedLine,
   type PricedOrder,
-} from "#shared/checkout-pricing.ts";
+} from "#shared/checkout/pricing.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 

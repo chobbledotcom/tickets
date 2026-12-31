@@ -36,8 +36,8 @@ import { htmlResponse } from "#features/http/response.ts";
 import { pageGuardRun } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
-import { formatSignedCurrency } from "#shared/currency.ts";
-import { addDays } from "#shared/dates.ts";
+import { formatSignedCurrency } from "#shared/currency/index.ts";
+import { addDays } from "#shared/dates/index.ts";
 import {
   groupScopeOptions,
   type LedgerScope,
@@ -46,7 +46,7 @@ import {
   transferScopeForLedgerScope,
 } from "#shared/ledger/scope.ts";
 import { sortByName } from "#shared/name-order.ts";
-import { dayStartEpochMs, todayDateInTz } from "#shared/timezone.ts";
+import { dayStartEpochMs, todayDateInTz } from "#shared/timezone/index.ts";
 import { IsoMonthSchema } from "#shared/validation/date.ts";
 import {
   IsoDateSchema,

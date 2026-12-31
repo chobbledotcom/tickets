@@ -25,9 +25,9 @@ import {
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_POOL,
 } from "#scripts/preview/stock-fixtures.ts";
-import { adminApiList } from "#shared/admin-api-client.ts";
+import { adminApiList } from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
 import { expectJson } from "#test/blackbox/api.ts";

@@ -19,10 +19,10 @@ import {
 } from "#features/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
 import type { AuthSession } from "#features/auth/index.ts";
-import { adminDestinationAllowed } from "#shared/admin-surface.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface/index.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
   CONTENT_ADMIN_LEVELS,

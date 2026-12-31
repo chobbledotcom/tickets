@@ -5,7 +5,7 @@
 
 import { t } from "#i18n";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,

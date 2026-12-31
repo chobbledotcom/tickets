@@ -3,7 +3,7 @@
 import type {
   ADMIN_API_RESOURCES,
   AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import type { ShadowedCustomRoutes } from "#shared/rest/crud-api-types.ts";
 import type { recordApi } from "#shared/rest/record-api.ts";
 import type { okResult } from "#shared/result.ts";

@@ -14,7 +14,7 @@
  */
 
 import { EditorView } from "prosemirror-view";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import {
   createButton,
   createElement,

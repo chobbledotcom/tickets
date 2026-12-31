@@ -10,12 +10,12 @@
  */
 
 export * from "#shared/bunny/cdn.ts";
-export * from "#shared/embed.ts";
-export * from "#shared/embed-hosts.ts";
+export * from "#shared/embed/hosts.ts";
+export * from "#shared/embed/index.ts";
 export * from "#shared/images/proxy-url.ts";
 export {
   appendIframeParam,
   detectIframeMode,
   getIframeMode,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 export * from "#shared/storage/index.ts";

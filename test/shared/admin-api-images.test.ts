@@ -6,7 +6,7 @@ import {
   ImageRowSchema,
   UpdateImageBodySchema,
 } from "#features/images/api-schema.ts";
-import { wireReviewItemTargets } from "#shared/admin-api-item-links.ts";
+import { wireReviewItemTargets } from "#shared/admin-api/item-links.ts";
 
 /** The sentences that a refused input gives, in order. */
 const refusals = (schema: v.GenericSchema, input: unknown): string[] => {

@@ -37,14 +37,14 @@ import type { RouteHandlerFn } from "#features/http/router.ts";
 import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { adminDestinationAt } from "#shared/admin-surface/index.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import {
   getSessionPrivateKey,
   requireRequestPrivateKey,
-} from "#shared/session-private-key.ts";
+} from "#shared/session/private-key.ts";
 import { isOwnerRole, isStaffRole } from "#types";
 import { resolveAuth } from "./confirmation.ts";
 

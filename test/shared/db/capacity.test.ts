@@ -8,7 +8,7 @@ import {
 } from "#db/capacity.ts";
 import { valued } from "#db/select/expression.ts";
 import { sqlName } from "#db/sql.ts";
-import { capacityRuleTypeSql } from "#shared/capacity-rules.ts";
+import { capacityRuleTypeSql } from "#shared/capacity/rules.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { flatSql, occurrences } from "#test-utils/sql-text.ts";
 

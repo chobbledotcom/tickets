@@ -6,7 +6,7 @@
  * the listing-type filter so the calendar drives the same kind of control.
  */
 
-import type { FilterBarOption } from "#shared/filter-bar.ts";
+import type { FilterBarOption } from "#shared/filter/bar.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { LogisticsAgent } from "#types";
 

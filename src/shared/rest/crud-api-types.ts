@@ -11,7 +11,7 @@ import type {
   AdminApiChild,
   AdminApiCustomRoute,
   AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import type { AsyncResult, Result } from "#shared/result.ts";
 import type { AdminSession } from "#types";

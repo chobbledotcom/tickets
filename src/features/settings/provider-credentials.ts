@@ -6,14 +6,14 @@
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
+import { paymentProviderHasCredentials } from "#payment/provider-status.ts";
+import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
   processSecretField,
   type SecretFieldResult,
 } from "#shared/forms/secret.ts";
-import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { settingsFormId } from "#shared/settings/endpoints.ts";
 import type { PaymentProviderType } from "#types";
 import {

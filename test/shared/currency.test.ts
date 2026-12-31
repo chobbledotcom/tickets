@@ -8,7 +8,7 @@ import {
   getDecimalPlaces,
   toMajorUnits,
   toMinorUnits,
-} from "#shared/currency.ts";
+} from "#shared/currency/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestDbWithSetup, resetDb } from "#test-utils/db.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";

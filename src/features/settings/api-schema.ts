@@ -4,7 +4,7 @@
  */
 
 import * as v from "valibot";
-import { readWriteCustomRoutes } from "#shared/admin-api-table-row.ts";
+import { readWriteCustomRoutes } from "#shared/admin-api/table-row.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { choiceValues } from "#shared/settings/values.ts";
 

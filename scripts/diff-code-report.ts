@@ -5,7 +5,7 @@
  */
 
 import { mapSubprocessIo } from "#scripts/fp.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import { formatReport, gitDiffArgs, tallyDiff } from "./diff-code-lines-lib.ts";
 import {
   type ChangedText,

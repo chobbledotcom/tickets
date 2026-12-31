@@ -5,7 +5,7 @@ import { spy, stub } from "@std/testing/mock";
 import * as v from "valibot";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import { handleRequest } from "#routes";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import {
   webhookEvent,
   withWebhookVerify,
@@ -41,7 +41,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
   it("skip session returns pending status", async () => {
     await setupStripe();
     const { stripePaymentProvider } = await import(
-      "#shared/stripe-provider.ts"
+      "#shared/stripe/provider.ts"
     );
     using _rs = stub(stripePaymentProvider, "resolveWebhookSession", () =>
       Promise.resolve("skip" as const),
@@ -66,7 +66,7 @@ describeWithEnv("server (payment webhook edge cases)", { db: true }, () => {
   it("retry session answers the fixed retryable refusal", async () => {
     await setupStripe();
     const { stripePaymentProvider } = await import(
-      "#shared/stripe-provider.ts"
+      "#shared/stripe/provider.ts"
     );
     using _rs = stub(stripePaymentProvider, "resolveWebhookSession", () =>
       Promise.resolve("retry" as const),

@@ -12,7 +12,7 @@ import {
   type QrBookPayload,
   signQrBookToken,
   verifyQrBookToken,
-} from "#shared/qr-token.ts";
+} from "#shared/qr/token.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import * as fc from "#test-utils/fast-check.ts";
 

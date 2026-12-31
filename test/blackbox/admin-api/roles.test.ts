@@ -12,12 +12,12 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { mapSequential } from "#fp";
-import type { AdminApiResourceName } from "#shared/admin-api-resources.ts";
+import type { AdminApiResourceName } from "#shared/admin-api/resources.ts";
 import {
   type AdminDestinationId,
   adminDestination,
   oneServedPath,
-} from "#shared/admin-surface.ts";
+} from "#shared/admin-surface/index.ts";
 import {
   bodyFor,
   type DeclaredRoute,

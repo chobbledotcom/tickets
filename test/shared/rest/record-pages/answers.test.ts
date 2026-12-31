@@ -6,8 +6,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { RouteTable } from "#features/admin/route-tables.ts";
-import { setFlashContext } from "#shared/flash-context.ts";
-import { runWithRequestContext } from "#shared/request-context.ts";
+import { setFlashContext } from "#shared/flash/context.ts";
+import { runWithRequestContext } from "#shared/request/context.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   callRoute,

@@ -11,7 +11,7 @@ import {
   providerCurrencyBlock,
   providerWebhook,
   WEBHOOK_SIGNATURE_HEADERS,
-} from "#shared/payment-providers.ts";
+} from "#payment/providers.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 import type { PaymentProviderType } from "#types";
 

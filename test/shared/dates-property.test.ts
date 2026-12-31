@@ -9,7 +9,7 @@ import {
   addMonthsIso,
   dateRange,
   parseIsoDateParam,
-} from "#shared/dates.ts";
+} from "#shared/dates/index.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import * as fc from "#test-utils/fast-check.ts";
 

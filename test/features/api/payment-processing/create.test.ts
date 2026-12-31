@@ -15,12 +15,12 @@ import {
 } from "#features/api/payment-processing/create.ts";
 import { specForFailure } from "#features/api/payment-processing/store-refund.ts";
 import { promoActivityLines } from "#features/api/payment-processing/tail.ts";
-import type { ModifierApplication } from "#shared/checkout-pricing.ts";
 import type {
   CheckoutIntent,
   ModifierSpec,
   ValidatedPaymentSession,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import type { ModifierApplication } from "#shared/checkout/pricing.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";

@@ -177,7 +177,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
     it("a rejected refund needs an owner before another send", async () => {
       const { stub } = await import("@std/testing/mock");
       const { stripePaymentProvider } = await import(
-        "#shared/stripe-provider.ts"
+        "#shared/stripe/provider.ts"
       );
       await setupStripe();
       const listing = await createTestListing({

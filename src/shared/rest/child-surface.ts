@@ -17,7 +17,7 @@ import {
   type AdminApiChild,
   type AdminApiResource,
   adminApiIdParam,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { type Refusal, refusalText } from "#shared/param-faults.ts";

@@ -6,7 +6,7 @@ import {
   subscriptionOrderError,
 } from "#features/subscriptions/checkout-rules.ts";
 import { t } from "#i18n";
-import type { CheckoutIntent } from "#shared/payments.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 
 const monthly = checkoutItem({

@@ -11,7 +11,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { TicketCacheEntry } from "#shared/ticket-cache.ts";
+import type { TicketCacheEntry } from "#shared/tickets/cache.ts";
 import {
   cameraFakes,
   savedEntry,

@@ -7,9 +7,9 @@ import { apiError, apiResponse } from "#features/api/cors.ts";
 import type { JsonBodyReader } from "#features/api/json-body.ts";
 import { readJsonBody } from "#features/http/read-json-body.ts";
 import { orResponse, withHeaders } from "#features/http/response.ts";
-import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
+import { dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
 import { BOOKING_LOCKOUT_MS } from "#shared/limits.ts";
-import { getRequestClientIp } from "#shared/request-context.ts";
+import { getRequestClientIp } from "#shared/request/context.ts";
 import { validatePrice } from "#shared/validation/money.ts";
 import { tryValidateTicketContact } from "#templates/fields/ticket.ts";
 import {

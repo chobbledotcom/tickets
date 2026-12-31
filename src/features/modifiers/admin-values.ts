@@ -5,7 +5,7 @@
  */
 
 import { t } from "#i18n";
-import { toMajorUnits } from "#shared/currency.ts";
+import { toMajorUnits } from "#shared/currency/index.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import type { Modifier } from "#types";

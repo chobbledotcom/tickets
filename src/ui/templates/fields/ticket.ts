@@ -14,7 +14,7 @@ import {
   CONTACT_INFO_FIELDS,
   type ContactInfoKey,
   contactInfoFrom,
-} from "#shared/contact-info.ts";
+} from "#shared/contact/info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";

@@ -17,7 +17,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { builtSites, requireBuiltSiteByIdPrimary } from "./db.ts";
 import type { BuiltSite } from "./types.ts";

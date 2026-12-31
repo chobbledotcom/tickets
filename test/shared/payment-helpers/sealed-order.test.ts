@@ -6,7 +6,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
-import { parsePriceProof, verifyPrice } from "#shared/payment-signature.ts";
+import { parsePriceProof, verifyPrice } from "#payment/signature.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { CARD_PROVIDERS, withProof } from "#test-utils/sealed-checkout.ts";

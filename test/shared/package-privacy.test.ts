@@ -8,7 +8,7 @@ import {
   hasNamedBookingPath,
   packageStandIns,
   standInNameFor,
-} from "#shared/package-privacy.ts";
+} from "#shared/packages/privacy.ts";
 
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { treePackage } from "#test-utils/package-cap-fixtures.ts";

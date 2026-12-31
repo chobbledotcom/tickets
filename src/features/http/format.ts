@@ -6,7 +6,7 @@ import { nowMs } from "#shared/now.ts";
 import {
   publicPageNow,
   reachedPublicPageCutoff,
-} from "#shared/public-page-deadline.ts";
+} from "#shared/public/page-deadline.ts";
 
 /** Registration stays open through the stored millisecond. */
 export const isRegistrationClosed = (listing: {

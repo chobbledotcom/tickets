@@ -1,14 +1,14 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { DAY_NAMES, VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import {
   addDays,
   addMonthsIso,
   getAvailableDates,
   getNextBookableDate,
   isBookingRangeValid,
-} from "#shared/dates.ts";
-import { DAY_NAMES, VALID_DAY_NAMES } from "#shared/day-names.ts";
+} from "#shared/dates/index.ts";
 import { today } from "#test-utils/booking-model-fixtures.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { testHoliday } from "#test-utils/db-helpers/holidays.ts";

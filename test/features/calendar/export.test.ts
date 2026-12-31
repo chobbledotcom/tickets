@@ -4,8 +4,8 @@ import { describe, it } from "@std/testing/bdd";
 import { getDb, queryOne } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectCsvDownloadHeaders,

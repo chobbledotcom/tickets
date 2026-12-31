@@ -28,7 +28,7 @@ import { requireValue } from "#shared/required-value.ts";
 import {
   getRequestPrivateKey,
   requireRequestPrivateKey,
-} from "#shared/session-private-key.ts";
+} from "#shared/session/private-key.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 import { scanOperationGuard } from "./db.ts";
 import {

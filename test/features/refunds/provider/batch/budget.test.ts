@@ -11,7 +11,7 @@ import type { RefundCandidate } from "#features/refunds/candidates.ts";
 import type { RowClaim } from "#features/refunds/claim.ts";
 import { processRefundBatch } from "#features/refunds/provider.ts";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
-import { requestProviderRefund } from "#shared/provider-refunds.ts";
+import { requestProviderRefund } from "#shared/provider-refunds/index.ts";
 import {
   BUNNY_SUBREQUEST_LIMIT,
   countSubrequest,

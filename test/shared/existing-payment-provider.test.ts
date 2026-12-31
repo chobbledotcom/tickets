@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
-import { getPaymentProviderForExistingPayments } from "#shared/payments.ts";
+import { getPaymentProviderForExistingPayments } from "#payment/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { logLogged, useDebugLogSpy } from "#test-utils/debug-log.ts";
 

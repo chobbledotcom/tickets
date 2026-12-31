@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { groups } from "#db/groups.ts";
 import { handleRequest } from "#routes";
-import { sitePlanMemberError } from "#shared/package-membership.ts";
+import { sitePlanMemberError } from "#shared/packages/membership.ts";
 import {
   expectErrorFlash,
   expectFlash,

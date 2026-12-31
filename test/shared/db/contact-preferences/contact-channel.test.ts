@@ -1,5 +1,5 @@
 import { describe } from "@std/testing/bdd";
-import { isContactChannel } from "#shared/contact-channel.ts";
+import { isContactChannel } from "#shared/contact/channel.ts";
 import { checkBothArms } from "#test-utils/picklist-guard.ts";
 
 describe("ContactChannel picklist", () => {

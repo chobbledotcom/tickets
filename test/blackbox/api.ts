@@ -7,7 +7,7 @@
 
 import { expect } from "@std/expect";
 import * as v from "valibot";
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
+import type { AdminApiTransport } from "#shared/admin-api/client.ts";
 import type { Target } from "#test/blackbox/driver.ts";
 
 /** What the API answered: the status, and the JSON body (null when empty). */

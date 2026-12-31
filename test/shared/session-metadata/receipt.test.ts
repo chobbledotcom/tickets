@@ -8,7 +8,7 @@ import {
   isReceiptRecord,
   receiptRecord,
   sessionFieldsWhere,
-} from "#shared/session-metadata.ts";
+} from "#shared/session/metadata.ts";
 
 /** Every order field, each holding a value that names it. */
 const EVERY_FIELD = Object.fromEntries(

@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { PaymentUserError } from "#payment/helpers.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
-import { PaymentUserError } from "#shared/payment-helpers.ts";
 import { squareApi } from "#shared/square/api.ts";
+import { squarePaymentProvider } from "#shared/square/provider.ts";
 import type { SquarePayment } from "#shared/square/wire.ts";
-import { squarePaymentProvider } from "#shared/square-provider.ts";
 import { testListing } from "#test-utils/factories.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import {

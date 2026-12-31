@@ -42,12 +42,12 @@ import { liveListingRefusal } from "#features/subscriptions/db.ts";
 import { recurringPlanError } from "#features/subscriptions/listing-rules.ts";
 import { firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import {
   packageMemberError,
   planInGroupError,
   planRuleError,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 import {
   LISTING_FIELDS,
   type ListingInput,

@@ -24,7 +24,7 @@ import { proxyMembers } from "#shared/proxy-members.ts";
 import {
   setBuildCommitForTest,
   setBuildTimestampForTest,
-} from "#shared/update.ts";
+} from "#shared/update/index.ts";
 import { bunnyServeHandler } from "#src/serve-app.ts";
 import { serveAndDrain } from "./serve-request.ts";
 import {

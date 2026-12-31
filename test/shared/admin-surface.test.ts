@@ -12,7 +12,7 @@ import {
   adminRecordPath,
   afterSavePath,
   oneServedPath,
-} from "#shared/admin-surface.ts";
+} from "#shared/admin-surface/index.ts";
 
 describe("the pattern a route declares", () => {
   it("is the one the surface holds, for every route", () => {

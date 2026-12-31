@@ -7,8 +7,8 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { handleRequest } from "#routes";
-import type { CheckoutIntent } from "#shared/payments.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import {
   definedFields,

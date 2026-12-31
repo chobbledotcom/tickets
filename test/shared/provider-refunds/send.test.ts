@@ -5,14 +5,14 @@ import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts
 import { admitObservedRefund } from "#payment/admit-refund.ts";
 import type { RefundAuthorityState } from "#payment/refund-authority-state.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
-import { armReadyRefund } from "#shared/provider-refunds/send.ts";
-import { REFUND_OBSERVATION_DELAY_MS } from "#shared/provider-refunds/state.ts";
 import {
   type ProviderRefundDependencies,
   type ProviderRefundResult,
   recordProviderRefunds,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
+import { armReadyRefund } from "#shared/provider-refunds/send.ts";
+import { REFUND_OBSERVATION_DELAY_MS } from "#shared/provider-refunds/state.ts";
 import {
   runWithSubrequestBudget,
   withSubrequestAllowance,

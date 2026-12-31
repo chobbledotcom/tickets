@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { setFlashContext, setFlashFormId } from "#shared/flash-context.ts";
+import { setFlashContext, setFlashFormId } from "#shared/flash/context.ts";
 import {
   entityPageView,
   renderSection,

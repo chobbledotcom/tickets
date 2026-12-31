@@ -7,7 +7,7 @@
 
 import * as v from "valibot";
 import { compact } from "#fp";
-import type { RecordCell } from "#shared/fp-cells.ts";
+import type { RecordCell } from "#shared/fp/cells.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import type { StockScanMode } from "#shared/stock/scanner.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";

@@ -4,7 +4,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
 import { ticketViewPage } from "#features/tickets/templates.tsx";
-import { detectIframeMode } from "#shared/request-context.ts";
+import { detectIframeMode } from "#shared/request/context.ts";
 import { renderListingImage } from "#templates/public/shared.tsx";
 import {
   registerPublicTemplateHooks,

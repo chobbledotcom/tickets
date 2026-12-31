@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { getAttachmentMediaType } from "#shared/attachment-media-type.ts";
+import { getAttachmentMediaType } from "#shared/attachments/media-type.ts";
 
 describe("attachment media types", () => {
   it("labels common downloadable file types", () => {

@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminCalendarPage } from "#features/calendar/templates.tsx";
 import { adminDashboardPage } from "#features/dashboard/templates.tsx";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import type { AvailabilityRow } from "#templates/admin/availability-checker.tsx";
 import {
   OWNER_SESSION,

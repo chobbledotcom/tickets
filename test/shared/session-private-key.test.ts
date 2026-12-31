@@ -11,7 +11,7 @@ import {
   getSessionPrivateKey,
   requireRequestPrivateKey,
   SessionKeyError,
-} from "#shared/session-private-key.ts";
+} from "#shared/session/private-key.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withTestSession } from "#test-utils/session.ts";
 

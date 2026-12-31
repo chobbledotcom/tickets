@@ -7,7 +7,7 @@ import type {
   AttendeeMergeDiff,
   AttendeeMergeDiffBookingItem,
 } from "#features/attendees/merge-types.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { bookingRow } from "#test-utils/factories.ts";
 

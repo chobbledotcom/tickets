@@ -11,7 +11,7 @@
  */
 
 import * as v from "valibot";
-import { toMinorUnits } from "#shared/currency.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
 
 /** How a modifier's value is interpreted against the base amount. */
 export const CalcKindSchema = v.picklist(["fixed", "percent", "multiply"]);

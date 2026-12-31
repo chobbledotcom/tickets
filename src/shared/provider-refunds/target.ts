@@ -13,7 +13,7 @@ import type {
   ProviderRefundResult,
   ProviderRefundTarget,
   RefundEngineProvider,
-} from "#shared/provider-refunds.ts";
+} from "./index.ts";
 import {
   initialRefundState,
   moveRefundToOwner,

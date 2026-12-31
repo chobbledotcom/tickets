@@ -1,6 +1,6 @@
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
-import { DAY_NAMES, VALID_DAY_NAMES } from "#shared/day-names.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { DAY_NAMES, VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import type { ListingWithCount } from "#types";
 

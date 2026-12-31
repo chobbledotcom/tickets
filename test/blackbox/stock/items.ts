@@ -8,9 +8,9 @@ import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import * as v from "valibot";
 import { t } from "#i18n";
-import { adminApiChildCreate } from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { adminApiChildCreate } from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   STOCK_ITEM_FAILURE_STATUS,

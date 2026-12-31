@@ -7,7 +7,7 @@ import {
   renderInvoiceBody,
   renderInvoiceText,
 } from "#features/invoices/body.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const FACTS = {

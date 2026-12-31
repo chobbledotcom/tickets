@@ -13,7 +13,7 @@ import {
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
-import { capacityRuleTypeSql } from "#shared/capacity-rules.ts";
+import { capacityRuleTypeSql } from "#shared/capacity/rules.ts";
 import {
   cappedGroupDailyParts,
   cappedGroups,

@@ -1,5 +1,5 @@
 // effects: pure
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 
 type Memoizer = <In, Out>(answer: (input: In) => Out) => (input: In) => Out;
 

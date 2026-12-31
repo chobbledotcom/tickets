@@ -1,10 +1,10 @@
 import { assertThrows } from "@std/assert";
 import { stub } from "@std/testing/mock";
 import * as v from "valibot";
+import type { WebhookEvent } from "#payment/index.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
-import type { WebhookEvent } from "#shared/payments.ts";
+import { squarePaymentProvider } from "#shared/square/provider.ts";
 import type { SquareOrder, SquarePayment } from "#shared/square/wire.ts";
-import { squarePaymentProvider } from "#shared/square-provider.ts";
 
 /** Deliver one completed Square payment webhook to the provider adapter. */
 export const completedSquareWebhook = (

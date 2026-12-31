@@ -8,7 +8,7 @@
 import { createRouter, type RouteHandlerFn } from "#features/http/router.ts";
 import type { PathMethodRoute } from "#features/http/types.ts";
 import { once } from "#fp";
-import type { AdminApiResourceName } from "#shared/admin-api-resources.ts";
+import type { AdminApiResourceName } from "#shared/admin-api/resources.ts";
 
 type ApiHandlerMap = Record<string, RouteHandlerFn>;
 type ApiLoader = () => Promise<ApiHandlerMap>;

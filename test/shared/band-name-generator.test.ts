@@ -35,7 +35,7 @@ import {
   TOUR_ADJECTIVES,
   VENUE_TYPES,
   WEIRD_VENUES,
-} from "#shared/band-name-generator.ts";
+} from "#shared/band-name-generator/index.ts";
 
 describe("createRand", () => {
   it("produces the expected Mulberry32 sequence for a fixed seed", () => {

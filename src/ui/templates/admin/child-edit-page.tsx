@@ -10,7 +10,7 @@
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import type { IdRow } from "#shared/ordered-list.ts";
+import type { IdRow } from "#shared/ordered-lists/index.ts";
 import type { ReorderColumnOptions } from "#shared/tables/column.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";

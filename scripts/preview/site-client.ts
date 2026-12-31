@@ -10,7 +10,7 @@ import {
   createHttpSession,
   type Send,
 } from "#scripts/http-session.ts";
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
+import type { AdminApiTransport } from "#shared/admin-api/client.ts";
 import { decodeHtmlEntities } from "#shared/html-entities.ts";
 
 /** What one request gave back. `location` is null when the answer names no

@@ -5,8 +5,8 @@
  */
 
 import { runWithPendingWork } from "#shared/pending-work.ts";
-import { runWithRequestContext } from "#shared/request-context.ts";
-import type { PromiseTask } from "#shared/request-scoped.ts";
+import { runWithRequestContext } from "#shared/request/context.ts";
+import type { PromiseTask } from "#shared/request/scoped.ts";
 
 const TEST_REQUEST = new Request("https://example.com/test");
 const IFRAME_REQUEST = new Request("https://example.com/test?iframe=true");

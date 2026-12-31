@@ -1,6 +1,6 @@
 // effects: pure
 import { groupToMap } from "#fp";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 
 /** Group rows into a map of maps. The outer key picks the group of a row, and
  * the row gives its inner key and value. A repeated inner key keeps the last

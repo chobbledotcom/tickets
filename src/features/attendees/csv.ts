@@ -17,11 +17,11 @@ import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { type Column, CSV } from "#shared/csv/index.ts";
-import { toMajorUnits } from "#shared/currency.ts";
-import { addDays } from "#shared/dates.ts";
+import { toMajorUnits } from "#shared/currency/index.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
-import { formatDatetimeShortInTz } from "#shared/timezone.ts";
-import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
+import { DEFAULT_TIMEZONE } from "#shared/timezone/default.ts";
+import { formatDatetimeShortInTz } from "#shared/timezone/index.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import type { Attendee } from "#types";
 

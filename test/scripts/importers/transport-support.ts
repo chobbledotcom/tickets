@@ -1,7 +1,7 @@
 /** Shared fakes for the importer tests. */
 
 import { assertEquals, assertExists } from "@std/assert";
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
+import type { AdminApiTransport } from "#shared/admin-api/client.ts";
 
 export type ApiCall = {
   readonly body: unknown;

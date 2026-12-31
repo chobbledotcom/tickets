@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { requestBatchCache } from "#shared/request-cache.ts";
+import { requestBatchCache } from "#shared/request/cache.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 /** A batch lookup that answers `id -> id * 10` and records what it was asked

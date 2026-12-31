@@ -9,13 +9,13 @@ import { guideHref } from "#features/guide/footer.tsx";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { renderField, renderFields } from "#shared/forms/rendering.tsx";
-import type { PaymentProviderMode } from "#shared/payment-provider-status.ts";
+import type { PaymentProviderMode } from "#payment/provider-status.ts";
 import {
   PAYMENT_PROVIDER_IDS,
   PAYMENT_PROVIDERS,
   providerCurrencyBlock,
-} from "#shared/payment-providers.ts";
+} from "#payment/providers.ts";
+import { renderField, renderFields } from "#shared/forms/rendering.tsx";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";

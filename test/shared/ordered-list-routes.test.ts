@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
+import { orderedListRoutes } from "#shared/ordered-lists/routes.ts";
 import { CATEGORIES, topLevel } from "#test/blackbox/categories/support.ts";
 import { openShop } from "#test/blackbox/seed.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";

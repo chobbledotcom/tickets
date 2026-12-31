@@ -36,9 +36,9 @@ import {
 } from "#features/auth/index.ts";
 import { errorRedirect, notFoundResponse } from "#features/http/response.ts";
 import { t } from "#i18n";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
-import { getFlash } from "#shared/flash-context.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { adminDestinationAt } from "#shared/admin-surface/index.ts";
+import { getFlash } from "#shared/flash/context.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import { getAnswerAggregateFields } from "#templates/fields/aggregate.ts";

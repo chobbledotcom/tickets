@@ -1,12 +1,12 @@
 import { filter, joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { isIncompletePayment } from "#payment/incomplete.ts";
 import type { AttendeeFilter } from "#shared/attendees/list-controls.ts";
 import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
-import { isIncompletePayment } from "#shared/incomplete-payment.ts";
 import { attendeeTableOptions } from "#templates/admin/attendee-table-block.tsx";
 import { sumQuantity } from "#templates/admin/detail-rows.tsx";
 import { FilteredAttendeeTable } from "#templates/attendee-table/controls.tsx";

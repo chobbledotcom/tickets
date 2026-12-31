@@ -8,7 +8,7 @@ import { handleRequest } from "#routes";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { setCachedSession } from "#shared/session-context.ts";
+import { setCachedSession } from "#shared/session/context.ts";
 import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
 import { sessionCookieOf } from "#test-utils/assertions/redirect.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";

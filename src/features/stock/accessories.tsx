@@ -3,7 +3,7 @@
 import type { StockItemKitMember } from "#db/stock/accessories.ts";
 import type { StockItemOverview } from "#db/stock/item-overview.ts";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { renderStackedTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
-import { generateRenewalToken } from "#shared/renewal-token.ts";
+import { generateRenewalToken } from "#shared/renewal/token.ts";
 
 describe("generateRenewalToken", () => {
   it("returns a fresh token and its HMAC blind index", async () => {

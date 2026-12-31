@@ -14,14 +14,14 @@ import { bookingEmbedExtension } from "#booking/embed.ts";
 import { once } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { mapWithState } from "#shared/fp-cells.ts";
+import { mapWithState } from "#shared/fp/cells.ts";
 import { shortFormImageId } from "#shared/images/short-form.ts";
 import { mediaEmbedExtension } from "#shared/media-embed.ts";
 import {
   addEmbedFrameOrigin,
   getIframeMode,
   getPageImageUrls,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 
 /** URL schemes permitted in links and images. */
 const SAFE_URL_SCHEMES = ["http:", "https:", "mailto:", "tel:"] as const;

@@ -8,8 +8,8 @@
 import type { ChildAllocation, ListingBooking } from "#db/attendee-types.ts";
 import { expandChildAllocations } from "#db/attendees/child-allocations.ts";
 import { requiredMapValue } from "#fp";
+import type { CheckoutItem } from "#payment/index.ts";
 import type { EmailEntry } from "#shared/email/index.ts";
-import type { CheckoutItem } from "#shared/payments.ts";
 import type { Attendee, ListingWithCount } from "#types";
 import { type BookingDateSource, bookingDateFields } from "./date-fields.ts";
 import {

@@ -6,8 +6,8 @@ import {
   verifiedPriceTotalOrNull,
   verifyPrice,
   withPriceProof,
-} from "#shared/payment-signature.ts";
-import { sessionFieldsWhere } from "#shared/session-metadata.ts";
+} from "#payment/signature.ts";
+import { sessionFieldsWhere } from "#shared/session/metadata.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const TOTAL = 4500;

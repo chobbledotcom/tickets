@@ -12,7 +12,7 @@ import {
   updatePageBuildTag,
   updatePageMeta,
   updatePageState,
-} from "#shared/update-page-markers.ts";
+} from "#shared/update/page-markers.ts";
 
 const page = (state: "supported" | "active", buildTag?: string): string =>
   `<html><head>${updatePageMeta(state)}${buildTag === undefined ? "" : updateBuildTagMeta(buildTag)}</head></html>`;

@@ -8,7 +8,7 @@ import { cancelPageResponse } from "#features/api/payment-processing/cancel.ts";
 import type {
   SessionMetadata,
   ValidatedPaymentSession,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,

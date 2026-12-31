@@ -2,11 +2,11 @@
 import * as v from "valibot";
 import type { BookingPeriod } from "#booking/timing.ts";
 import { byId, requiredMapValue } from "#fp";
-import { dailyBookingSpan } from "#shared/dates.ts";
-import { mapDefinedBy } from "#shared/fp-records.ts";
+import { dailyBookingSpan } from "#shared/dates/index.ts";
+import { mapDefinedBy } from "#shared/fp/records.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { itemAt, requireValue } from "#shared/required-value.ts";
-import { utcToLocalInput } from "#shared/timezone.ts";
+import { utcToLocalInput } from "#shared/timezone/index.ts";
 import {
   type DateString,
   parseDateStringOrThrow,

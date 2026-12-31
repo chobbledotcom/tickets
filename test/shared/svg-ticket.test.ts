@@ -8,7 +8,7 @@ import {
   generateSvgTicket,
   type SvgTicketData,
   ticketBodyBlock,
-} from "#shared/svg-ticket.ts";
+} from "#shared/tickets/svg.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 

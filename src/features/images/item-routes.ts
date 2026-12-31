@@ -19,23 +19,23 @@ import { notFoundResponse, redirect } from "#features/http/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import { byId, requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";
 import {
   adminDestinationAt,
   adminDestinationAtOrNull,
-} from "#shared/admin-surface.ts";
+} from "#shared/admin-surface/index.ts";
+import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import {
   type ItemLinkType,
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
-import type { IdRow } from "#shared/ordered-list.ts";
+import type { IdRow } from "#shared/ordered-lists/index.ts";
+import { IMAGE_ORDERS } from "#shared/ordered-lists/lists.ts";
 import {
   type OrderedListRoutes,
   orderedListRoutes,
-} from "#shared/ordered-list-routes.ts";
-import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+} from "#shared/ordered-lists/routes.ts";
 import type { ChangeOrder } from "#shared/reorder.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";

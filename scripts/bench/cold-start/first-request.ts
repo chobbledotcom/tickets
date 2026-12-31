@@ -87,7 +87,7 @@ const prepareDatabase = async (): Promise<void> => {
     recordScriptVersion,
     setBuildCommitForTest,
     setBuildTimestampForTest,
-  } = await import("#shared/update.ts");
+  } = await import("#shared/update/index.ts");
 
   // Weaker prep-only crypto; the child never logs in, so unmeasured.
   setFastPbkdf2ForTest(true);

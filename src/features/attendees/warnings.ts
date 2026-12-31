@@ -30,8 +30,8 @@ import {
   requiredMapValue,
   unique,
 } from "#fp";
-import { mapMapValues } from "#shared/fp-records.ts";
-import { isIncompletePayment } from "#shared/incomplete-payment.ts";
+import { isIncompletePayment } from "#payment/incomplete.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import type { Attendee, Listing } from "#types";
 import type { KeyedLineAnswerRow } from "./line-answers.ts";
 

@@ -30,8 +30,8 @@ import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { ownNameOf } from "#shared/fp-records.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
+import { ownNameOf } from "#shared/fp/records.ts";
 import {
   byNameThenUpload,
   IMAGE_ACCESS_KEYS,

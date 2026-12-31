@@ -3,8 +3,8 @@ import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { setEffectiveDomainForTest } from "#shared/config.ts";
-import { sendContactMessage } from "#shared/contact-form.ts";
-import { isContactFormActive } from "#shared/contact-form-state.ts";
+import { sendContactMessage } from "#shared/contact/form.ts";
+import { isContactFormActive } from "#shared/contact/form-state.ts";
 import { hostEmail } from "#shared/email/index.ts";
 import {
   emailTestSandbox,

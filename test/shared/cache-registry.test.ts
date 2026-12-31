@@ -9,7 +9,7 @@ import {
   registerTableInvalidation,
   resetAllCaches,
   type Unregister,
-} from "#shared/cache-registry.ts";
+} from "#shared/cache/registry.ts";
 
 describe("cache-registry", () => {
   // The registry is shared module state (app caches register at load time), so

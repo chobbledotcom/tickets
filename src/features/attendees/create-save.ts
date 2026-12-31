@@ -27,9 +27,9 @@ import {
   apiCreateLedgerPoster,
   type CreateReceipts,
   remainingBalanceOf,
-} from "#shared/checkout-complete.ts";
-import type { PricedOrder } from "#shared/checkout-pricing.ts";
-import { pickContactInfo } from "#shared/contact-info.ts";
+} from "#shared/checkout/complete.ts";
+import type { PricedOrder } from "#shared/checkout/pricing.ts";
+import { pickContactInfo } from "#shared/contact/info.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { queueManualAddWebhooks } from "#shared/webhook/delivery.ts";
 import type { Attendee, ContactInfo, ListingWithCount } from "#types";

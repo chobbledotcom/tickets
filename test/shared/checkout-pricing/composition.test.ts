@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
 import { describe } from "@std/testing/bdd";
 import { range, sum } from "#fp";
+import type { CheckoutIntent, ModifierSpec } from "#payment/index.ts";
 import {
   type ExtraLine,
   priceCheckout,
   ticketPaymentBreakdown,
-} from "#shared/checkout-pricing.ts";
-import type { CheckoutIntent, ModifierSpec } from "#shared/payments.ts";
+} from "#shared/checkout/pricing.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { exactShares } from "#test-utils/exact-money.ts";

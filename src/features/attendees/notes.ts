@@ -12,7 +12,7 @@ import {
   bindNoteRoutes,
   recordNoteFeature,
 } from "#features/admin/record-notes.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 
 /** The attendee's note routes and its page banner wiring. Attendee pages are
  * staff-visible, and the note routes declare the same staff floor. */

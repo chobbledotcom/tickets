@@ -14,15 +14,15 @@ import {
   getCurrentSettingsVersion,
 } from "#db/settings/cache.ts";
 import { mapById } from "#fp";
-import { registerTableInvalidation } from "#shared/cache-registry.ts";
-import { partitionCached } from "#shared/fp-records.ts";
+import { registerTableInvalidation } from "#shared/cache/registry.ts";
+import { partitionCached } from "#shared/fp/records.ts";
 import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
 import {
   currentRequestStore,
   getPageImageUrls,
   storeSlot,
   updateRequestSlot,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 
 /** The id→uid-URL table the markdown render resolves the editor's `img#N`
  * references against. Each entry maps one referenced image's id to its

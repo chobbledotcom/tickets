@@ -128,7 +128,7 @@ const prepareServicingAnswers = (
 
 const requestKey = async (): Promise<CryptoKey> => {
   const { requireRequestPrivateKey } = await import(
-    "#shared/session-private-key.ts"
+    "#shared/session/private-key.ts"
   );
   return requireRequestPrivateKey();
 };

@@ -10,7 +10,7 @@ import {
 import { listingGroups } from "#db/groups/table.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
 import { mapById, requiredMapValue, unique } from "#fp";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import type { ListingWithCount } from "#types";
 import {
   buildTicketListingsWithGroupCapacity,

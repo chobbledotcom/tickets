@@ -10,8 +10,8 @@ import type { SiteCategory } from "#scripts/importers/etsy/site.ts";
 import {
   type AdminApiTransport,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 
 /** One category the import needs. `parentKey` is the full path of its parent,
  *  or null at the top level. */

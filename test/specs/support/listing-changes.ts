@@ -4,7 +4,7 @@
  */
 
 import { assertArrayIncludes } from "@std/assert";
-import { DAY_NAMES } from "#shared/day-names.ts";
+import { DAY_NAMES } from "#shared/dates/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { tickedCheckboxes } from "#test/specs/support/form-controls/reading.ts";
 import { setBoxOnListing } from "#test/specs/support/listings.ts";

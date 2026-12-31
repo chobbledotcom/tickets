@@ -29,7 +29,7 @@ import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
 import { chunk, mapFields } from "#fp";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
-import type { ContactChannel } from "#shared/contact-channel.ts";
+import type { ContactChannel } from "#shared/contact/channel.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { normalizePhone } from "#shared/phone.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";

@@ -31,9 +31,9 @@ import {
 import { errorRedirect } from "#features/http/response.ts";
 import { formGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
+import { idRows, orderedListRoutes } from "#shared/ordered-lists/routes.ts";
 import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
 import { listWith } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";

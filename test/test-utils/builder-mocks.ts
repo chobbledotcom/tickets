@@ -4,7 +4,7 @@ import { type Stub, stub } from "@std/testing/mock";
 import { builderApi } from "#features/builder/build.ts";
 import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import { bunnyDbProvider } from "#shared/bunny/db.ts";
-import { denoDeployApi } from "#shared/deno-deploy-api.ts";
+import { denoDeployApi } from "#shared/deno-deploy/api.ts";
 import { okResult } from "#shared/result.ts";
 import {
   type SupportMessageResult,

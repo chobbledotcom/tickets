@@ -15,7 +15,7 @@ import {
   type RefundAuthorityReceipt,
   type RefundEngineProvider,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import type { RefundLedgerResult } from "#shared/refund-ledger/result.ts";
 import {
   provider,

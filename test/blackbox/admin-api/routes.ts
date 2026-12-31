@@ -12,7 +12,7 @@ import {
   adminApiCustomRouteTakesId,
   adminApiIdParam,
   adminApiServes,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 
 export type JsonMethod = "DELETE" | "GET" | "POST" | "PUT";
 

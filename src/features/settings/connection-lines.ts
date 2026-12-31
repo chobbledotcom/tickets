@@ -15,7 +15,7 @@ import type {
   StripeConnectionTestResult,
   WebhookEndpointStatus,
 } from "#shared/stripe/endpoints.ts";
-import type { SumupConnectionTestResult } from "#shared/sumup.ts";
+import type { SumupConnectionTestResult } from "#shared/sumup/index.ts";
 
 /** Run the check on each request, then translate its result. */
 export const connectionTest =

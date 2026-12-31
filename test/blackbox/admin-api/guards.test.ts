@@ -14,7 +14,7 @@ import {
   ADMIN_FEATURES_BY_KEY,
   type AdminFeatureKey,
 } from "#shared/admin-features.ts";
-import { oneServedPath } from "#shared/admin-surface.ts";
+import { oneServedPath } from "#shared/admin-surface/index.ts";
 import {
   bodyFor,
   type DeclaredRoute,

@@ -7,12 +7,12 @@
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { clearSessionCookie } from "#shared/cookies.ts";
-import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
+import { existingPaymentProviderState } from "#payment/existing-provider.ts";
 import {
   PAYMENT_PROVIDERS,
   providerCurrencyBlock,
-} from "#shared/payment-providers.ts";
+} from "#payment/providers.ts";
+import { clearSessionCookie } from "#shared/cookies.ts";
 import { ok } from "#shared/response.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";

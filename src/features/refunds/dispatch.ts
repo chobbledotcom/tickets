@@ -1,5 +1,5 @@
 import { mapSequential, uniqueBy } from "#fp";
-import { requestProviderRefund } from "#shared/provider-refunds.ts";
+import { requestProviderRefund } from "#shared/provider-refunds/index.ts";
 import {
   getSubrequestRemaining,
   withSubrequestReserve,

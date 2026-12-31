@@ -36,7 +36,7 @@ import {
   orderedSelectionKeys,
   selectedStartDate,
 } from "#shared/order/select.ts";
-import { PUBLIC_PAGES } from "#shared/public-pages.ts";
+import { PUBLIC_PAGES } from "#shared/public/pages.ts";
 import { orderGalleryPage } from "#templates/public/order-gallery.tsx";
 import { orderGalleryPart } from "./catalog.ts";
 import {

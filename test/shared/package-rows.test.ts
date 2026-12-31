@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { groupPackageRows } from "#shared/package-rows.ts";
+import { groupPackageRows } from "#shared/packages/rows.ts";
 
 type Row = { groupId: number; name: string };
 

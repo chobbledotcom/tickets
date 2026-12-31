@@ -5,7 +5,7 @@ import { stub } from "@std/testing/mock";
 import { collectHostSecrets } from "#features/builder/build.ts";
 import type { BuiltSite } from "#features/built-sites/types.ts";
 import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
-import { denoDeployApi } from "#shared/deno-deploy-api.ts";
+import { denoDeployApi } from "#shared/deno-deploy/api.ts";
 import { okResult } from "#shared/result.ts";
 import {
   addMissingSiteSecrets,

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { flashConsumed } from "#shared/flash-context.ts";
+import { flashConsumed } from "#shared/flash/context.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { withRequestContext } from "#test-utils/request-context.ts";
 

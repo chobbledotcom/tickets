@@ -20,10 +20,10 @@ import type { AdminStaticDestinationId } from "#shared/admin-surface/ids.ts";
 import {
   adminDestinationAllowed,
   adminPattern,
-} from "#shared/admin-surface.ts";
+} from "#shared/admin-surface/index.ts";
 import { groupAttendeeRows } from "#shared/attendees/table-rows.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import {
   filterListingsByType,
   groupFilterOptions,
@@ -31,7 +31,7 @@ import {
   listingCategory,
   typeFilterOptions,
 } from "#shared/listings/filter.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import type { ListingColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
 import {

@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { bookingsForOrder, checkoutBookingLines } from "#booking/lines.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
-import type { CheckoutItem } from "#shared/payments.ts";
+import type { CheckoutItem } from "#payment/index.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 const item = (

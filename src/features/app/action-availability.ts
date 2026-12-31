@@ -3,7 +3,7 @@ import {
   type AdminDestinationId,
   adminDestination,
   adminRouteOpen,
-} from "#shared/admin-surface.ts";
+} from "#shared/admin-surface/index.ts";
 import { normalizePath } from "#shared/path.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
 import { readOnlyBlock } from "./read-only.ts";

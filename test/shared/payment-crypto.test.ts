@@ -5,7 +5,7 @@ import {
   hmacToBase64,
   hmacToHex,
   secureCompare,
-} from "#shared/payment-crypto.ts";
+} from "#payment/crypto.ts";
 
 const encode = (s: string) => new TextEncoder().encode(s);
 

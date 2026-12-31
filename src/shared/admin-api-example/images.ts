@@ -11,7 +11,7 @@ import type {
   ImageRowSchema,
   UpdateImageBodySchema,
 } from "#features/images/api-schema.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { crudDocs, type EndpointDoc } from "./endpoint-doc.ts";
 
 /** A real 1×1 PNG as base64 text: the smallest honest example of the file a

@@ -4,7 +4,7 @@ import { spy } from "@std/testing/mock";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { makeCounter } from "#shared/counter.ts";
-import { collectItemsAsync } from "#shared/fp-cells.ts";
+import { collectItemsAsync } from "#shared/fp/cells.ts";
 import { StockPoolRowSchema } from "#shared/stock/pools.ts";
 import { type Answer, expectApiError } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";

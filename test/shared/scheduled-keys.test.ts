@@ -6,7 +6,7 @@ import {
   SCHEDULED_KEY_BYTES,
   SCHEDULED_TASK_KEY_ENV,
   validateScheduledTaskKey,
-} from "#shared/scheduled-keys.ts";
+} from "#shared/scheduled/keys.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { TEST_SCHEDULED_KEY } from "#test-utils/scheduled.ts";
 

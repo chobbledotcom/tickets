@@ -15,23 +15,20 @@ import {
   type SealedSumupCheckout,
 } from "#db/sumup-checkouts.ts";
 import { sessionStanding } from "#features/api/payment-processing/session-standing.ts";
+import { toCanonicalIso } from "#payment/helpers.ts";
+import type {
+  PaymentStatus,
+  ValidatedPaymentSession,
+  WebhookSessionResult,
+} from "#payment/index.ts";
 import {
   type SessionRejection,
   validatedPaymentSession,
 } from "#payment/validated-session.ts";
 import { type LogCategory, logDebug } from "#shared/logger.ts";
-import { toCanonicalIso } from "#shared/payment-helpers.ts";
-import type {
-  PaymentStatus,
-  ValidatedPaymentSession,
-  WebhookSessionResult,
-} from "#shared/payments.ts";
-import { extractSessionMetadata } from "#shared/session-metadata.ts";
-import { sumupApi } from "#shared/sumup.ts";
-import type {
-  SumupCheckout,
-  SumupCheckoutStatus,
-} from "#shared/sumup-observation.ts";
+import { extractSessionMetadata } from "#shared/session/metadata.ts";
+import { sumupApi } from "./index.ts";
+import type { SumupCheckout, SumupCheckoutStatus } from "./observation.ts";
 import type { SumupCheckoutReading } from "./recovery.ts";
 
 /** Map SumUp's checkout lifecycle to the provider-agnostic payment status.

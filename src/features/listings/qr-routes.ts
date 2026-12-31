@@ -35,11 +35,14 @@ import {
   type FormValidator,
 } from "#shared/app-forms.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { getBookableStartDates } from "#shared/dates.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
 import { FormParams } from "#shared/form-data.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
-import { generateQrSvg, listingSupportsDirectCheckout } from "#shared/qr.ts";
-import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
+import {
+  generateQrSvg,
+  listingSupportsDirectCheckout,
+} from "#shared/qr/index.ts";
+import { buildQrBookPayload, signQrBookToken } from "#shared/qr/token.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   parseOptionalMinorUnits,

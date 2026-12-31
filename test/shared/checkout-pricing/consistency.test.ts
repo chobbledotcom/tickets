@@ -12,14 +12,14 @@ import {
   answerModifierQuantities,
   resolveModifiers,
 } from "#features/modifiers/resolve-db.ts";
-import { priceCheckout } from "#shared/checkout-pricing.ts";
-import { matchKey } from "#shared/keys.ts";
-import { toModifierRefs } from "#shared/payment-helpers.ts";
+import { toModifierRefs } from "#payment/helpers.ts";
 import type {
   CheckoutIntent,
   CheckoutItem,
   ModifierSpec,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import { priceCheckout } from "#shared/checkout/pricing.ts";
+import { matchKey } from "#shared/keys.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";

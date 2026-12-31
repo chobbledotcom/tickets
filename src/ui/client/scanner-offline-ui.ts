@@ -8,12 +8,12 @@
 // settles it live in scanner-offline-sync.ts.
 
 import { fromBase64Url } from "#crypto/utils.ts";
-import { type StateCell, stateCell } from "#shared/fp-cells.ts";
+import { type StateCell, stateCell } from "#shared/fp/cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { matchingPeople } from "#shared/roster-option.ts";
 import type { Wording } from "#shared/scanner-words.ts";
 import { hmacHex } from "#shared/sha256.ts";
-import type { TicketCacheEntry } from "#shared/ticket-cache.ts";
+import type { TicketCacheEntry } from "#shared/tickets/cache.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ManualOffline, Person } from "./admin/manual-search.ts";

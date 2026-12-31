@@ -24,7 +24,7 @@ import {
 import { formGuardAt } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
-import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
+import { formatCurrency, toMajorUnits } from "#shared/currency/index.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
   ledgerEntryAddHref,
@@ -41,7 +41,7 @@ import {
   taxedChargePart,
   taxedOrdersPart,
 } from "#shared/tax/charges.ts";
-import { utcToLocalInput } from "#shared/timezone.ts";
+import { utcToLocalInput } from "#shared/timezone/index.ts";
 import { localDestinationOr } from "#shared/url-safety.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 import {

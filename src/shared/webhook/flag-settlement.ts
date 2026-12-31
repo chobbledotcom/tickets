@@ -11,7 +11,7 @@ import {
   PENDING_NOTIFICATION_SIDES,
   type PendingNotificationSide,
 } from "#shared/attendees/notification-flags.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 
 /** The outstanding sides a recovery claimed. */

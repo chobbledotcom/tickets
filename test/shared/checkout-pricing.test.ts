@@ -3,7 +3,7 @@ import { describe } from "@std/testing/bdd";
 import {
   priceCheckout,
   ticketPaymentBreakdown,
-} from "#shared/checkout-pricing.ts";
+} from "#shared/checkout/pricing.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
 import { modifier } from "./checkout-pricing/fixtures.ts";

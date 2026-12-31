@@ -18,8 +18,11 @@ import { keepDatesSomeChildCanServe } from "#features/public/booking-dates.ts";
 import { loadPackageCatalog } from "#features/public/catalog.ts";
 import { publicGroupListItem } from "#features/public/group-members.ts";
 import { requiredMapValue } from "#fp";
-import { capacityDateFor } from "#shared/capacity-rules.ts";
-import { getAvailableDates, getBookableStartDates } from "#shared/dates.ts";
+import { capacityDateFor } from "#shared/capacity/rules.ts";
+import {
+  getAvailableDates,
+  getBookableStartDates,
+} from "#shared/dates/index.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import {
   paramOr,

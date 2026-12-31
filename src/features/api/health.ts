@@ -10,7 +10,7 @@
 
 import { constantTimeEqual } from "#crypto/utils.ts";
 import { encodeBody } from "#features/http/response.ts";
-import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build-info.ts";
+import { BUILD_COMMIT, BUILD_TIMESTAMP } from "#shared/build/info.ts";
 import { getDebugKey } from "#shared/config.ts";
 import { nowIso } from "#shared/now.ts";
 

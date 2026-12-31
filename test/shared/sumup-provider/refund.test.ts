@@ -9,8 +9,8 @@ import {
 } from "#payment/refund-provider-authorization.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
 import type { SumupRefundSubmission } from "#shared/sumup/failures.ts";
-import { sumupApi } from "#shared/sumup.ts";
-import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
+import { sumupApi } from "#shared/sumup/index.ts";
+import { sumupPaymentProvider } from "#shared/sumup/provider.ts";
 import {
   chargeMoney,
   chargeMoneyWith,

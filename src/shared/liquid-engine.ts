@@ -2,7 +2,7 @@
 // @ts-types="./liquid-surface.d.ts"
 import { Liquid } from "liquidjs";
 import { once } from "#fp";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 
 /** Create a Liquid engine with the application's shared filters. Pass
  * `outputEscape: "escape"` where the output is HTML, so every `{{ }}`

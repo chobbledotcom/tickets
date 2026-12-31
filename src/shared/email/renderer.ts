@@ -13,13 +13,13 @@ import {
 } from "#db/groups/package-display.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { map, mapNotNullish, requiredMapValue, sumOf } from "#fp";
-import { widestDatedEntry } from "#shared/dates.ts";
+import { widestDatedEntry } from "#shared/dates/index.ts";
 import { htmlLiquidEngine, plainLiquidEngine } from "#shared/liquid-engine.ts";
 import { nameList } from "#shared/name-list.ts";
 import {
   groupPackageRows,
   type PackageRowGroup,
-} from "#shared/package-rows.ts";
+} from "#shared/packages/rows.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { defaultEmailTemplate } from "#templates/email/defaults.ts";
 import type { EmailContent } from "#templates/email/shared.ts";

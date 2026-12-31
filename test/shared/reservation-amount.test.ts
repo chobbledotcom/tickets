@@ -6,7 +6,7 @@ import {
   parseReservationAmount,
   RESERVATION_AMOUNT_HINT,
   validateReservationAmount,
-} from "#shared/reservation-amount.ts";
+} from "#shared/reservation/amount.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
 
 describe("reservation-amount", () => {

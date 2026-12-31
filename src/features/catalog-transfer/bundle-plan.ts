@@ -17,7 +17,7 @@ import {
   memberBlockKey,
   packageMemberMessage,
   packageMemberQuantityError,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import type { DayPricedListing, DayPrices, ListingWithCount } from "#types";
 import { siteIdsOfRefs } from "./bundle-refs.ts";

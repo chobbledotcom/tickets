@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { WithheldRefund } from "#payment/admit-refund.ts";
-import { reportWithheldRefund } from "#shared/payment-review.ts";
+import { reportWithheldRefund } from "#payment/refund-review.ts";
 import { initSentry } from "#shared/sentry/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";

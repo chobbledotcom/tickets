@@ -25,7 +25,7 @@ import {
   type RecordAreaId,
   type RecordAreaPatterns,
   recordAreaPatterns,
-} from "#shared/admin-surface.ts";
+} from "#shared/admin-surface/index.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import {
   type RouteParamNames,

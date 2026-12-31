@@ -26,7 +26,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { chunk, firstMatch, mapNotNullish } from "#fp";
-import type { ContactChannel } from "#shared/contact-channel.ts";
+import type { ContactChannel } from "#shared/contact/channel.ts";
 import { nowMs } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 

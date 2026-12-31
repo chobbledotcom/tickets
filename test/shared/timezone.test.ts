@@ -2,6 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
+import { DEFAULT_TIMEZONE } from "#shared/timezone/default.ts";
 import {
   dayStartEpochMs,
   epochMsToTzDate,
@@ -11,8 +12,7 @@ import {
   localToUtc,
   todayInTz,
   utcToLocalInput,
-} from "#shared/timezone.ts";
-import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
+} from "#shared/timezone/index.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 

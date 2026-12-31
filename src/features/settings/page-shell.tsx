@@ -13,7 +13,7 @@ import type {
   AdminDestinationId,
   AdminStaticDestinationId,
 } from "#shared/admin-surface/ids.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import {
   EMAILS_ADMIN_PATH,
   EMAILS_CONFIRMATION_PATH,

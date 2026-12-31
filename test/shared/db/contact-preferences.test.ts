@@ -23,7 +23,7 @@ import {
 } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { getAllCacheStats } from "#shared/cache-registry.ts";
+import { getAllCacheStats } from "#shared/cache/registry.ts";
 import { setContactVisits } from "#test-utils/contact-preferences.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

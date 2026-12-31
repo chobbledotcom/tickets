@@ -6,7 +6,7 @@ import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { bodyToCreateInput } from "#features/listings/api-body.ts";
 import { t } from "#i18n";
-import { sitePlanMemberError } from "#shared/package-membership.ts";
+import { sitePlanMemberError } from "#shared/packages/membership.ts";
 import { paramFault } from "#shared/param-faults.ts";
 import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

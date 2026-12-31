@@ -2,7 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { denoDeployApi, denoHostingProvider } from "#shared/deno-deploy-api.ts";
+import { denoDeployApi, denoHostingProvider } from "#shared/deno-deploy/api.ts";
 import { okResult } from "#shared/result.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

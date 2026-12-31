@@ -11,7 +11,7 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import type { SafeHtml } from "#jsx/jsx-runtime.ts";
-import { getDecimalPlaces } from "#shared/currency.ts";
+import { getDecimalPlaces } from "#shared/currency/index.ts";
 
 /** How many decimal places the active currency uses (0 for JPY, 2 for most). */
 const currencyPlaces = (): number => getDecimalPlaces(settingsRead.currency);

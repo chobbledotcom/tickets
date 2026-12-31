@@ -19,7 +19,7 @@ import {
   type AddressMatch,
   AddressMatchSchema,
 } from "#shared/address-lookup/types.ts";
-import { type StateCell, stateCell } from "#shared/fp-cells.ts";
+import { type StateCell, stateCell } from "#shared/fp/cells.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 import {
   createElement,

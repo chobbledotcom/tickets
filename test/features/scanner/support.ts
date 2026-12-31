@@ -8,7 +8,7 @@ import {
   type RosterOption,
   SearchAnswerSchema,
 } from "#shared/roster-option.ts";
-import { TicketCachePageSchema } from "#shared/ticket-cache.ts";
+import { TicketCachePageSchema } from "#shared/tickets/cache.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {

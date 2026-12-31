@@ -11,7 +11,7 @@ import { t } from "#i18n";
 import type {
   AdminApiCustomRoute,
   AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import {
   ADMIN_FEATURES_BY_KEY,
   type AdminFeatureKey,

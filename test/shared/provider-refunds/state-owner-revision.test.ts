@@ -8,7 +8,7 @@ import {
   type OwnerRecoveryRefundTarget,
   type RefundAuthorityReceipt,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { completedRefund, foundCharge } from "#test-utils/payment-state.ts";
 import {

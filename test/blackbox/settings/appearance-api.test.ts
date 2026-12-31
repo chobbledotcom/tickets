@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { createSessionApi } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";

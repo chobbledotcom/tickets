@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { buildEmbedSnippets } from "#shared/embed.ts";
+import { buildEmbedSnippets } from "#shared/embed/index.ts";
 
 describe("embed", () => {
   describe("buildEmbedSnippets", () => {

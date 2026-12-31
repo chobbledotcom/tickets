@@ -7,7 +7,7 @@ import {
   publicPageClock,
   publicPageNow,
   reachedPublicPageCutoff,
-} from "#shared/public-page-deadline.ts";
+} from "#shared/public/page-deadline.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 describe("public-page-deadline", () => {

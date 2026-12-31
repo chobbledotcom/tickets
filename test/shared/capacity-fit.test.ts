@@ -12,7 +12,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   childCapacityPartsFor,
   combinedChildCapacityForParent,
-} from "#shared/capacity-fit.ts";
+} from "#shared/capacity/fit.ts";
 import { byGroup } from "#test-utils/by-group-map.ts";
 
 /** One child's part in the brute-force check, mirroring the caller-side part:

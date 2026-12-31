@@ -5,7 +5,7 @@ import {
   recordProviderRefunds,
   requestProviderRefund,
   requestProviderRefunds,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import {
   runWithSubrequestBudget,
   withSubrequestAllowance,

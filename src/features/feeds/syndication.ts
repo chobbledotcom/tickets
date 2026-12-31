@@ -16,9 +16,9 @@ import {
   visibleGroupMembers,
 } from "#shared/catalog-order.ts";
 import { isStandaloneBookable } from "#shared/listings/visibility.ts";
-import { PUBLIC_PAGES } from "#shared/public-pages.ts";
+import { PUBLIC_PAGES } from "#shared/public/pages.ts";
 import { replacing } from "#shared/replacements.ts";
-import { formatDatetimeInTz } from "#shared/timezone.ts";
+import { formatDatetimeInTz } from "#shared/timezone/index.ts";
 import { escapeXml } from "#shared/xml.ts";
 import type {
   Group,

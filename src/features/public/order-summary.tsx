@@ -5,8 +5,8 @@ import {
   lineListPrice,
   type PricedLine,
   type PricedOrder,
-} from "#shared/checkout-pricing.ts";
-import { formatCurrency } from "#shared/currency.ts";
+} from "#shared/checkout/pricing.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { monthsPerUnitOf } from "#shared/purchase-unit.ts";
 import { firstOf } from "#shared/required-value.ts";
 

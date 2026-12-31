@@ -22,16 +22,16 @@ import {
 } from "#features/http/response.ts";
 import type { PathMethodRoute } from "#features/http/types.ts";
 import { byId, compact, unique } from "#fp";
-import type { WalletPassData } from "#shared/apple-wallet.ts";
+import type { WalletPassData } from "#shared/apple-wallet/index.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
 import { listingDetails } from "#shared/listings/details.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
-import { getRequestClientIp } from "#shared/request-context.ts";
+import { getRequestClientIp } from "#shared/request/context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { splitParts } from "#shared/split.ts";
-import { buildCheckinUrl } from "#shared/ticket-url.ts";
+import { buildCheckinUrl } from "#shared/tickets/url.ts";
 import { rateLimitedPage } from "#templates/public/errors.tsx";
 import {
   type Attendee,

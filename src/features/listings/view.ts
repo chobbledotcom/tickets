@@ -11,8 +11,8 @@ import {
   type DateOption,
   readAttendeeListState,
 } from "#shared/attendees/list-controls.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { coveredDays } from "#shared/dates.ts";
+import { coveredDays } from "#shared/dates/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import type { Attendee, ListingWithCount } from "#types";
 

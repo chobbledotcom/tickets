@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { paymentWebhookUrl } from "#shared/payment-webhook-address.ts";
+import { paymentWebhookUrl } from "#payment/webhook-address.ts";
 
 describe("paymentWebhookUrl", () => {
   it("puts the payment callback path under https on the domain", () => {

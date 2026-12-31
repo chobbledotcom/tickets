@@ -24,7 +24,7 @@ import {
   redirect,
 } from "#features/http/response.ts";
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";
 import {

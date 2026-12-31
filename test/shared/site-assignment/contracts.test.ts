@@ -5,7 +5,7 @@ import { ErrorCode } from "#shared/logger.ts";
 import {
   isQualifyingTierListing,
   pickTierListing,
-} from "#shared/renewal-tier.ts";
+} from "#shared/renewal/tier.ts";
 import {
   assignAndNotifyBuiltSites,
   validateSiteAssignmentConfig,

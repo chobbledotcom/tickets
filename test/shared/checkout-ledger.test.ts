@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { bookingFactsFromOrder } from "#shared/checkout-ledger.ts";
+import { bookingFactsFromOrder } from "#shared/checkout/ledger.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { pricedLine, pricedOrder } from "#test-utils/factories-pricing.ts";
 

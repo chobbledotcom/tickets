@@ -6,7 +6,7 @@ import {
   generateQrSvg,
   listingSupportsDirectCheckout,
   qrPng,
-} from "#shared/qr.ts";
+} from "#shared/qr/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createQuestionWithAnswer } from "#test-utils/db-helpers/questions.ts";

@@ -7,7 +7,7 @@ import {
 } from "#shared/config.ts";
 import { reportMaintenanceFailure } from "#shared/maintenance/report.ts";
 import { maintenance } from "#shared/maintenance/runner.ts";
-import { scheduledResponse } from "#shared/scheduled-access.ts";
+import { scheduledResponse } from "#shared/scheduled/access.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 export const handleScheduledRequest = requestScopedHandler(async (request) => {

@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
-import { DAY_NAMES } from "#shared/day-names.ts";
+import { DAY_NAMES } from "#shared/dates/day-names.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { weekdayOf } from "#test-utils/booking-model-fixtures.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

@@ -14,7 +14,7 @@ import {
   recordScriptVersion,
   setBuildCommitForTest,
   setBuildTimestampForTest,
-} from "#shared/update.ts";
+} from "#shared/update/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   MOCK_RELEASE,

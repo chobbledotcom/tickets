@@ -7,7 +7,7 @@ import {
   signCsrfToken,
   verifySignedCsrfToken,
 } from "#shared/csrf.ts";
-import { type Flash, getFlash, setFlashFormId } from "#shared/flash-context.ts";
+import { type Flash, getFlash, setFlashFormId } from "#shared/flash/context.ts";
 import { FormParams } from "#shared/form-data.ts";
 import {
   clearSavedFormData,

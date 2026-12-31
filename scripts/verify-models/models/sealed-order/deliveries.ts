@@ -18,6 +18,7 @@ import { missingOrderCallback } from "#features/api/payment-processing/missing-o
 import { requestSessionRefund } from "#features/api/payment-processing/refunds.ts";
 import { sessionStanding } from "#features/api/payment-processing/session-standing.ts";
 import { mapSequential, once, sameOn } from "#fp";
+import type { ValidatedPaymentSession } from "#payment/index.ts";
 import type { TlaFact } from "#scripts/verify-models/compiler/data.ts";
 import {
   CHECKOUT_SESSION,
@@ -26,9 +27,8 @@ import {
 } from "#scripts/verify-models/fixtures/checkout.ts";
 import { MODEL_TIME } from "#scripts/verify-models/fixtures/db.ts";
 import { STALE_RESERVATION_MS } from "#shared/limits.ts";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { BookingLedgerDisposition } from "#shared/session-ledger.ts";
+import type { BookingLedgerDisposition } from "#shared/session/ledger.ts";
 import {
   isReceiptBundle,
   observedRowState,

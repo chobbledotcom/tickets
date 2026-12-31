@@ -8,7 +8,7 @@ import { t } from "#i18n";
 import {
   adminDestinationAllowed,
   adminPattern,
-} from "#shared/admin-surface.ts";
+} from "#shared/admin-surface/index.ts";
 import { GuideLink } from "#templates/components/actions.tsx";
 import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 import { type GuideSectionId, sectionHeading } from "./anchors.ts";

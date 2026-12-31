@@ -4,7 +4,7 @@ import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { attendeeStatuses } from "#features/statuses/db.ts";
 import { statusRecord, statusRule } from "#features/statuses/record.ts";
-import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount.ts";
+import { RESERVATION_AMOUNT_HINT } from "#shared/reservation/amount.ts";
 import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
 import { statusInput } from "#test-utils/db-helpers/attendee-statuses.ts";
 import {

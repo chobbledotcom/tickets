@@ -7,7 +7,7 @@ import {
   renderCtx,
 } from "#features/public/render-context.ts";
 import type { TicketCtx } from "#features/public/types.ts";
-import { currentRequestStore } from "#shared/request-context.ts";
+import { currentRequestStore } from "#shared/request/context.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

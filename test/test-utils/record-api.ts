@@ -9,7 +9,7 @@ import type { RouteHandlerFn } from "#features/http/router.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type {
   DeleteVerdict,

@@ -42,22 +42,22 @@ import {
 import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
 import { refundEvidenceActionAllowed } from "#payment/refund-authority-lifecycle.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
-import { isContactChannel } from "#shared/contact-channel.ts";
+import { isContactChannel } from "#shared/contact/channel.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import {
   REFUND_CHECK,
   REFUND_OWNER_CHOICES,
-} from "#shared/provider-refund-choices.ts";
-import { readProviderRefundCursor } from "#shared/provider-refund-cursor.ts";
+} from "#shared/provider-refunds/choices.ts";
+import { readProviderRefundCursor } from "#shared/provider-refunds/cursor.ts";
 import {
   type OwnerRecoveryRefundTarget,
   type ProviderRefundResult,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+} from "#shared/provider-refunds/index.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import { getPrivacyEraseForm, PRIVACY_ERASE_FORM_ID } from "./erase-form.ts";
 import {

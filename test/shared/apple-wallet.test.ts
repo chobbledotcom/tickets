@@ -10,7 +10,7 @@ import {
   type SigningCredentials,
   sha1Hex,
   trimAuthToken,
-} from "#shared/apple-wallet.ts";
+} from "#shared/apple-wallet/index.ts";
 import { WALLET_ICONS } from "#shared/wallets/icons.ts";
 import { unzipSync } from "#shared/zip.ts";
 import { generateTestCerts } from "#test-utils/crypto.ts";

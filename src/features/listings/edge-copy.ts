@@ -12,7 +12,7 @@ import { childSelectionError } from "#shared/listings/parents-rules.ts";
 import {
   packageChildEdgeConflict,
   packageChildEdgeErrorOrNull,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 
 /** Each replacement removes one parent from its old children and adds one
  * to its new children. The stored counts stay on the transaction snapshot. */

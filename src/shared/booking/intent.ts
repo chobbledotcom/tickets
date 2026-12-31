@@ -12,7 +12,7 @@ import * as v from "valibot";
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import type { LineTicket, TextAnswer } from "#db/question-types.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { parseReservationAmount } from "#shared/reservation-amount.ts";
+import { parseReservationAmount } from "#shared/reservation/amount.ts";
 import { TaxPolicySchema } from "#shared/tax/types.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import {

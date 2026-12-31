@@ -1,4 +1,4 @@
-import type { ModifierSpec } from "#shared/payments.ts";
+import type { ModifierSpec } from "#payment/index.ts";
 
 /** Build a test checkout modifier spec with sensible defaults. */
 export const modifier = (

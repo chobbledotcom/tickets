@@ -13,8 +13,8 @@ import {
   normalizeDatetime,
   parseIsoDateParam,
   widestDatedEntry,
-} from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
+} from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { today } from "#test-utils/booking-model-fixtures.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { testWithSetting, useSetting } from "#test-utils/settings.ts";

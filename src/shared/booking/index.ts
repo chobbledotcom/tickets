@@ -12,17 +12,17 @@ import {
   type CheckoutOutcome,
   startActiveCheckout,
 } from "#payment/checkout-outcome.ts";
-import { owedOrderForLedger } from "#shared/checkout-ledger.ts";
-import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
-import { isPaymentsEnabled } from "#shared/config.ts";
-import { pickContactInfo } from "#shared/contact-info.ts";
-import { createFreeReservation } from "#shared/free-reservation.ts";
 import {
   type CheckoutIntent,
   type CheckoutItem,
   checkoutItem,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import { owedOrderForLedger } from "#shared/checkout/ledger.ts";
+import { listPriceOrder, type PricedOrder } from "#shared/checkout/pricing.ts";
+import { isPaymentsEnabled } from "#shared/config.ts";
+import { pickContactInfo } from "#shared/contact/info.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { createFreeReservation } from "#shared/reservation/free.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 import type { WebhookAttendee } from "#shared/webhook/index.ts";
 import type { ContactInfo, ListingWithCount } from "#types";

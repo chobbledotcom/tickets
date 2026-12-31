@@ -22,9 +22,9 @@ import { sumOf } from "#fp";
 import {
   type AdminDestinationId,
   adminRecordPath,
-} from "#shared/admin-surface.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { idSet } from "#shared/fp-records.ts";
+} from "#shared/admin-surface/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
+import { idSet } from "#shared/fp/records.ts";
 import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { RosterOption } from "#shared/roster-option.ts";

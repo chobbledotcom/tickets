@@ -10,7 +10,7 @@ import { listingChildren } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
 import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
 import { modifierGroups, modifierListings } from "#features/modifiers/db.ts";
-import { priceCheckout } from "#shared/checkout-pricing.ts";
+import { priceCheckout } from "#shared/checkout/pricing.ts";
 import { bookingIntent } from "#test/features/api/payment-processing/index/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";

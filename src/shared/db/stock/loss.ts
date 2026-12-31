@@ -23,7 +23,7 @@ import { byId, requiredMapValue, uniqueBy } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { nameActivity } from "#shared/rest/record.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { statusChangeOf } from "#shared/stock/items.ts";
 import {
   analyzeLossImpact,
@@ -41,7 +41,7 @@ import {
   type TrackingMode,
   UNIT_TRACKING_MODE,
 } from "#shared/stock/primitives.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { liveHoldRows } from "./hold-reads.ts";
 import { warehouseReads } from "./holds.ts";

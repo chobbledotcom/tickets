@@ -2,7 +2,7 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { WalletPassData } from "#features/tickets/token-utils.ts";
-import { startOfHour } from "#shared/dates.ts";
+import { startOfHour } from "#shared/dates/index.ts";
 import {
   buildGoogleWalletUrl,
   buildJwtPayload,

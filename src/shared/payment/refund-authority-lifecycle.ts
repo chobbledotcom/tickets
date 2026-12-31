@@ -9,7 +9,7 @@ import {
   sqlLiteral,
   sqlName,
 } from "#db/sql.ts";
-import { constant } from "#shared/fp-bind.ts";
+import { constant } from "#shared/fp/bind.ts";
 import type { RowMove } from "./admit-move.ts";
 import type {
   NeedsProviderCheckRefundState,

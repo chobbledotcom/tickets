@@ -14,7 +14,7 @@ import {
   filterHref,
   filterParams,
   type ParamWriter,
-} from "#shared/filter-href.ts";
+} from "#shared/filter/href.ts";
 import {
   chosenOptionId,
   isListingFilter,

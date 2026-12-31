@@ -18,7 +18,7 @@ import { notFoundResponse } from "#features/http/response.ts";
 import { pageGuardAt } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { attendeeListOrder } from "#shared/attendees/list-controls.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { completePaymentAttendees, filterAttendees } from "./attendees.tsx";
 import { openRosterDay, rosterSelection } from "./view.ts";
 

@@ -4,12 +4,12 @@ import { expect } from "@std/expect";
 import { spy, stub } from "@std/testing/mock";
 import * as v from "valibot";
 import { settings } from "#db/settings.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { handleRequest } from "#routes";
-import { priceCheckout } from "#shared/checkout-pricing.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
+import { priceCheckout } from "#shared/checkout/pricing.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
-import { sumupApi } from "#shared/sumup.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
+import { sumupApi } from "#shared/sumup/index.ts";
 import {
   adminBrowser,
   CUSTOMER,

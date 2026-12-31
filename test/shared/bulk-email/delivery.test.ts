@@ -11,7 +11,7 @@ import {
   targetFromForm,
   targetFromQuery,
 } from "#shared/bulk-email-targets/registry.ts";
-import { getAllCacheStats } from "#shared/cache-registry.ts";
+import { getAllCacheStats } from "#shared/cache/registry.ts";
 import {
   resetEffectiveDomain,
   setEffectiveDomainForTest,

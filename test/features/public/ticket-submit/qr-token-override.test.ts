@@ -9,7 +9,7 @@ import { describe, it } from "@std/testing/bdd";
 import { verifiedQrOverrideOrNull } from "#features/public/ticket-submit/parse.ts";
 import type { TicketCtx } from "#features/public/types.ts";
 import { FormParams } from "#shared/form-data.ts";
-import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
+import { buildQrBookPayload, signQrBookToken } from "#shared/qr/token.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { ticketContext } from "#test-utils/ticket-ctx.ts";

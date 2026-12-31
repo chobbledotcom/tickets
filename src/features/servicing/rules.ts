@@ -21,7 +21,7 @@ import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { requiredMapValue } from "#fp";
 import { attendeeFailureFormatter } from "#shared/attendees/failures.ts";
-import { BLANK_CONTACT_INFO } from "#shared/contact-info.ts";
+import { BLANK_CONTACT_INFO } from "#shared/contact/info.ts";
 import { namedError } from "#shared/named-error.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { DAY_MS } from "#shared/time-constants.ts";

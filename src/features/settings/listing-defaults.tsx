@@ -8,7 +8,7 @@
  */
 
 import { t } from "#i18n";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   type ListingDefaultField,

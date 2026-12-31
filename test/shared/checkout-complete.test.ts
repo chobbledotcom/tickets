@@ -11,8 +11,8 @@ import { withTransaction } from "#db/client.ts";
 import {
   apiCreateLedgerPoster,
   postBookingLegsTx,
-} from "#shared/checkout-complete.ts";
-import { listPriceOrder } from "#shared/checkout-pricing.ts";
+} from "#shared/checkout/complete.ts";
+import { listPriceOrder } from "#shared/checkout/pricing.ts";
 import { account } from "#shared/ledger/account.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

@@ -23,7 +23,7 @@ import {
   panelPart,
 } from "#features/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
-import { adminDestinationAllowed } from "#shared/admin-surface.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface/index.ts";
 import { siteMode } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";

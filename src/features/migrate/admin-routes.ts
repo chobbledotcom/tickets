@@ -21,7 +21,7 @@ import { t } from "#i18n";
 import { formHandlerAt } from "#shared/app-forms.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { isPaymentProvider } from "#types";
 import {
   type LegacyPaymentReferencePreview,

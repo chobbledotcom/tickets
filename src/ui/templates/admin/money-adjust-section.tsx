@@ -1,7 +1,10 @@
 // effects: pure
 import { t } from "#i18n";
-import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
-import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
+import {
+  adminDestinationAllowed,
+  adminPath,
+} from "#shared/admin-surface/index.ts";
+import { formatCurrency, toMajorUnits } from "#shared/currency/index.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { LabelledAmount } from "#templates/components/labelled-amount.tsx";

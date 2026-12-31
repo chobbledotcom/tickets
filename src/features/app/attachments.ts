@@ -12,8 +12,8 @@ import { readWhenPresent } from "#db/fill-together.ts";
 import { listingWithCountPart } from "#db/listings/records.ts";
 import { notFoundResponse } from "#features/http/response.ts";
 import { defineRoutes, type TypedRouteHandler } from "#features/http/router.ts";
-import { getAttachmentMediaType } from "#shared/attachment-media-type.ts";
-import { verifyAttachmentUrl } from "#shared/attachment-url.ts";
+import { getAttachmentMediaType } from "#shared/attachments/media-type.ts";
+import { verifyAttachmentUrl } from "#shared/attachments/url.ts";
 import {
   downloadImage,
   getBasename,

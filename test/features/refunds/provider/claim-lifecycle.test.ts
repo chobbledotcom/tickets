@@ -10,7 +10,7 @@ import type { ChargeMoney } from "#payment/resources.ts";
 import {
   recordProviderRefunds,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

@@ -18,7 +18,7 @@ import {
   QR_TOKEN_MAX_AGE_S,
   signQrBookToken,
   verifyQrBookToken,
-} from "#shared/qr-token.ts";
+} from "#shared/qr/token.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 
 describe("qr-token", () => {

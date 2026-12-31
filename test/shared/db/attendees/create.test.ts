@@ -15,7 +15,7 @@ import {
 import { queryOne, withTransaction } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { modifierUsedQuantities } from "#features/modifiers/usage-db.ts";
-import { postBookingLegsTx } from "#shared/checkout-complete.ts";
+import { postBookingLegsTx } from "#shared/checkout/complete.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

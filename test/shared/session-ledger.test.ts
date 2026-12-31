@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import {
   type BookingLedgerDisposition,
   classifyBookingLedger,
-} from "#shared/session-ledger.ts";
+} from "#shared/session/ledger.ts";
 
 const cases: [boolean, number | null, BookingLedgerDisposition][] = [
   [false, null, { status: "unrecorded" }],

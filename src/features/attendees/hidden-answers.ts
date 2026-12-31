@@ -14,7 +14,7 @@ import { adminRedirect, errorRedirect } from "#features/http/response.ts";
 import { isNotNullish } from "#fp";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import {
   adminHiddenAnswersPage,
   adminNoHiddenAnswersPage,

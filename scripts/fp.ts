@@ -8,7 +8,7 @@
 
 import { iterateUntil } from "#fp";
 import { mapConcurrent } from "#shared/concurrency.ts";
-import { collectItemsAsync } from "#shared/fp-cells.ts";
+import { collectItemsAsync } from "#shared/fp/cells.ts";
 
 export {
   collectItems,
@@ -19,7 +19,7 @@ export {
   type StateCell,
   stateCell,
   unfold,
-} from "#shared/fp-cells.ts";
+} from "#shared/fp/cells.ts";
 
 /** Advance `state` while `step` returns a next value, then return the final state. */
 export const follow = <State>(

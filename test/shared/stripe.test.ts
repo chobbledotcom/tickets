@@ -2,15 +2,15 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
 import {
   CHECKOUT_EXPIRY_MARGIN_S,
   checkoutExpiry,
   detectStripeKeyMode,
   isoFromUnixSeconds,
   stripeApi,
-} from "#shared/stripe.ts";
+} from "#shared/stripe/index.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { stripeClient } from "#test-utils/stripe/fixtures.ts";

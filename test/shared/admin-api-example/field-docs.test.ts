@@ -20,7 +20,7 @@ import {
   specFieldDocs,
 } from "#shared/admin-api-example/field-docs.ts";
 import { columnName } from "#shared/column-names.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { MAX_DURATION_DAYS } from "#types";
 import { ADMIN_API_ENDPOINTS, documented } from "./helpers.ts";

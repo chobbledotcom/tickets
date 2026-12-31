@@ -17,11 +17,11 @@ import {
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { publicPageCache, publicPageValue } from "#db/public-page-reads.ts";
 import { lazyRef, ttlCache, unique } from "#fp";
-import type { CacheReadPolicy } from "#shared/cache-registry.ts";
+import type { CacheReadPolicy } from "#shared/cache/registry.ts";
 import { makeCounter } from "#shared/counter.ts";
-import { partitionCached } from "#shared/fp-records.ts";
+import { partitionCached } from "#shared/fp/records.ts";
 import { nowMs } from "#shared/now.ts";
-import { requestCache } from "#shared/request-cache.ts";
+import { requestCache } from "#shared/request/cache.ts";
 
 /** Reads over a keyed entity cache. */
 export type KeyedCache<T> = CacheReadPolicy & {

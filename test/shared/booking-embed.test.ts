@@ -6,7 +6,7 @@ import {
   renderBookingEmbedIframe,
 } from "#booking/embed.ts";
 import { renderMarkdown, renderPageMarkdown } from "#shared/markdown/index.ts";
-import { withRequestStore } from "#shared/request-context.ts";
+import { withRequestStore } from "#shared/request/context.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 describe("booking embed shortcode", () => {

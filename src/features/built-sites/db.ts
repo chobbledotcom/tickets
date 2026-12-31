@@ -15,7 +15,7 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { tableCache } from "#db/table-cache.ts";
 import { compareByName } from "#shared/name-order.ts";
 import { nowIso } from "#shared/now.ts";
-import { requestCache } from "#shared/request-cache.ts";
+import { requestCache } from "#shared/request/cache.ts";
 import {
   blobToSiteFields,
   buildSiteDataBlobFromInput,

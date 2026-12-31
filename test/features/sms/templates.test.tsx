@@ -14,7 +14,7 @@ import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { SMS_MESSAGE_MAX_LENGTH } from "#features/sms/message-limit.ts";
 import { smsPage } from "#features/sms/templates.tsx";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,

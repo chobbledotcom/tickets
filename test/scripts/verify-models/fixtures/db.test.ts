@@ -14,7 +14,7 @@ import {
   seedBooking,
   withModelDb,
 } from "#scripts/verify-models/fixtures/db.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { withEnv } from "#test-utils/env.ts";
 
 describe("subscription model fixtures", () => {

@@ -19,8 +19,8 @@ import {
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
-import { adminPath } from "#shared/admin-surface.ts";
-import { getFlash, getFlashFormId } from "#shared/flash-context.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import { getFlash, getFlashFormId } from "#shared/flash/context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { flashNotice } from "#shared/forms/flash.tsx";

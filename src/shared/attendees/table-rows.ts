@@ -10,7 +10,7 @@
 import type { PairBooking, PairBookings } from "#booking/ticket-moves.ts";
 import type { BookingLine } from "#db/attendee-types.ts";
 import { compact, requiredMapValue, sumOf } from "#fp";
-import { mapGroupedRows } from "#shared/fp-records.ts";
+import { mapGroupedRows } from "#shared/fp/records.ts";
 import { pairKey } from "#shared/keys.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { DisplayAttendee, NamedRecord } from "#types";

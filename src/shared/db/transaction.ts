@@ -1,7 +1,7 @@
 import { resultRows, type TxScope } from "#db/client.ts";
 import type { TableWithId } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
-import { idSet } from "#shared/fp-records.ts";
+import { idSet } from "#shared/fp/records.ts";
 
 export {
   refuseTheWriteOn,

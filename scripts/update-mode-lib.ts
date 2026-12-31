@@ -44,7 +44,7 @@ import {
   waitForBeginPropagation,
   waitForUpdatePage,
   waitOptionsFrom,
-} from "#shared/update-guard.ts";
+} from "#shared/update/guard.ts";
 
 export const USAGE =
   "Usage: deno run scripts/update-mode.ts begin <script-id> <site-url>\n" +

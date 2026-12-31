@@ -4,7 +4,7 @@ import {
   resetEffectiveDomain,
   setEffectiveDomainForTest,
 } from "#shared/config.ts";
-import { buildCheckinUrl, buildTicketUrl } from "#shared/ticket-url.ts";
+import { buildCheckinUrl, buildTicketUrl } from "#shared/tickets/url.ts";
 
 const DOMAIN = "tickets.example.com";
 const entry = (ticket_token: string) => ({ attendee: { ticket_token } });

@@ -30,7 +30,7 @@ import {
 } from "#shared/cookies.ts";
 import { verifySignedCsrfToken } from "#shared/csrf.ts";
 import { nowMs } from "#shared/now.ts";
-import { getRequestClientIp } from "#shared/request-context.ts";
+import { getRequestClientIp } from "#shared/request/context.ts";
 import { fail, ok } from "#shared/response.ts";
 import { getSkipLoginDelay } from "#shared/test-overrides.ts";
 import { DAY_MS } from "#shared/time-constants.ts";

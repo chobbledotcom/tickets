@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { resolveProviderRefundCase } from "#db/provider-refund-case-resolution.ts";
 import { loadProviderRefundCase } from "#db/provider-refund-cases.ts";
-import { requestProviderRefund } from "#shared/provider-refunds.ts";
+import { requestProviderRefund } from "#shared/provider-refunds/index.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

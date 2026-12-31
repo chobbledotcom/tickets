@@ -23,8 +23,8 @@ import {
   sortGroups,
   sortWithCatalogKeys,
 } from "#shared/catalog-order.ts";
-import { parseIsoDateParam } from "#shared/dates.ts";
-import { CATALOG_DATE_FIELD } from "#shared/public-pages.ts";
+import { parseIsoDateParam } from "#shared/dates/index.ts";
+import { CATALOG_DATE_FIELD } from "#shared/public/pages.ts";
 import type { CatalogCardItem } from "#templates/public/homepage.tsx";
 import {
   childCardState,

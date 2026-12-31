@@ -1,8 +1,8 @@
 // effects: pure
 import { parseAcceptLanguage } from "#i18n";
 import { runWithPendingWork } from "#shared/pending-work.ts";
-import { runWithRequestContext } from "#shared/request-context.ts";
-import type { PromiseTask } from "#shared/request-scoped.ts";
+import { runWithRequestContext } from "#shared/request/context.ts";
+import type { PromiseTask } from "#shared/request/scoped.ts";
 import { runWithSubrequestBudget } from "#shared/subrequest-budget.ts";
 
 /**

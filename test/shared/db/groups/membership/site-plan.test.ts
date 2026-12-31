@@ -10,7 +10,7 @@ import { setListingGroups, setListingGroupsTx } from "#db/groups.ts";
 import { records } from "#db/record-table.ts";
 import { writeRowInTransaction } from "#db/row-write.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
-import { sitePlanMemberError } from "#shared/package-membership.ts";
+import { sitePlanMemberError } from "#shared/packages/membership.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestGroup,

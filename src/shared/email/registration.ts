@@ -1,7 +1,7 @@
 import { toBase64 } from "#crypto/utils.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { compact } from "#fp";
-import { qrPng } from "#shared/qr.ts";
+import { qrPng } from "#shared/qr/index.ts";
 import {
   loadRegistrationPackageFacts,
   RegistrationDeliveryError,
@@ -14,8 +14,8 @@ import {
   generateSvgTicket,
   type SvgTicketData,
   ticketBodyBlock,
-} from "#shared/svg-ticket.ts";
-import { buildCheckinUrl, buildTicketUrl } from "#shared/ticket-url.ts";
+} from "#shared/tickets/svg.ts";
+import { buildCheckinUrl, buildTicketUrl } from "#shared/tickets/url.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 import { type FreeTextAnswers, loadOrderAnswerLines } from "./answers.ts";
 import { appendEmailHtml } from "./footer.ts";

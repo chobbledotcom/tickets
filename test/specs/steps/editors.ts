@@ -2,7 +2,7 @@ import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
-import { formatCurrency, toMinorUnits } from "#shared/currency.ts";
+import { formatCurrency, toMinorUnits } from "#shared/currency/index.ts";
 import {
   editorAddsListing,
   editorCraftsForwardingTo,

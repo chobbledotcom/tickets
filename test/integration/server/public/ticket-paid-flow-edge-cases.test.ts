@@ -53,7 +53,7 @@ describeWithEnv(
 
         // Mock createCheckoutSession to return no URL
         const { stripePaymentProvider } = await import(
-          "#shared/stripe-provider.ts"
+          "#shared/stripe/provider.ts"
         );
         using _mockCreate = stub(
           stripePaymentProvider,
@@ -78,7 +78,7 @@ describeWithEnv(
         );
 
         const { stripePaymentProvider } = await import(
-          "#shared/stripe-provider.ts"
+          "#shared/stripe/provider.ts"
         );
         using _mockCreate = stub(
           stripePaymentProvider,
