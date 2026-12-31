@@ -47,6 +47,7 @@ export const relatedListingIds = (
   also?: (listing: Node<"listings">) => Condition,
 ) =>
   from(tables.listings)
+    .as("relatedListing")
     .where((listing) => [
       or(
         idAmong(listing.id, listingIds),

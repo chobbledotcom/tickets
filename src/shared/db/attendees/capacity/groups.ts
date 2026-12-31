@@ -254,17 +254,20 @@ export const getGroupRemainingByListingId: RemainingLookup<
     date !== null,
   );
 
+/** Listing ids covering `listingIds` and their direct parent/child neighbours. */
+export const relatedListings = (listingIds: IdFilter) =>
+  relatedListingIds(listingIds, [
+    directChildListingIds(listingIds),
+    listingLinkIds(
+      (link) => link.childListingId,
+      (link) => link.parentListingId,
+      listingIds,
+    ),
+  ]);
+
+/** Group ids reached from `listingIds` and their direct parent/child neighbours. */
 const relatedGroupIds = (listingIds: IdFilter) =>
-  groupIdsForListingQuery(
-    relatedListingIds(listingIds, [
-      directChildListingIds(listingIds),
-      listingLinkIds(
-        (link) => link.childListingId,
-        (link) => link.parentListingId,
-        listingIds,
-      ),
-    ]),
-  );
+  groupIdsForListingQuery(relatedListings(listingIds));
 
 /** Capped group rows for the listings and their direct parent/child neighbours.
  * Callers use this before links load so capacity joins the link batch. */

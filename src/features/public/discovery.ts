@@ -17,8 +17,9 @@ import {
   stockFromCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
 import {
-  type CapacitySnapshot,
   capacitySnapshotPart,
+  type LinkedDateCapacityRows,
+  snapshotFromDateRows,
 } from "#db/attendees/capacity/snapshot.ts";
 import {
   knownPart,
@@ -88,33 +89,26 @@ const parentBookable = (
 };
 
 type DiscoveryCapacityRequest = {
-  all: ListingWithCount[];
   blocked: ReadonlySet<number> | undefined;
-  date: string | null;
   holidayPart: PagePart<Holiday[]>;
   ids: readonly number[];
   involved: readonly number[];
   stockRowsPart: PagePart<StockCapacityRows>;
-  widestSpanDays: number;
 };
 
-const readDiscoveryCapacity = async ({
-  all,
+const readDiscoveryCapacity = ({
   blocked,
-  date,
   holidayPart,
   ids,
   involved,
   stockRowsPart,
-  widestSpanDays,
 }: DiscoveryCapacityRequest): Promise<{
-  dateSnapshot: CapacitySnapshot | undefined;
   holidays: Holiday[];
   membership: ReadonlyMap<number, number[]>;
   nonStandaloneChildIds: ReadonlySet<number>;
   stockRows: StockCapacityRows;
-}> => {
-  const first = await readPage({
+}> =>
+  readPage({
     holidays: holidayPart,
     membership: listingGroups.idsByKeyPart(involved),
     nonStandaloneChildIds: blocked
@@ -122,16 +116,6 @@ const readDiscoveryCapacity = async ({
       : nonStandaloneChildIdsPart(ids),
     stockRows: stockRowsPart,
   });
-  const dateSnapshot =
-    date === null
-      ? undefined
-      : await readPart(
-          capacitySnapshotPart(all, date, widestSpanDays, {
-            groupIdsByListingId: first.membership,
-          }),
-        );
-  return { ...first, dateSnapshot };
-};
 
 /** Cards and detail need stock for the displayed listings too. A link
  * check only needs stock for the parents and children it found. */
@@ -140,7 +124,10 @@ export const loadDiscovery = async (
   stockFor: "linked" | "displayed" | "order" = "linked",
   blocked?: ReadonlySet<number>,
   date: string | null = null,
-  preloaded?: { stockRows: StockCapacityRows },
+  preloaded?: {
+    dateRows?: LinkedDateCapacityRows | null;
+    stockRows: StockCapacityRows;
+  },
 ) => {
   const ids = listings.map((l) => l.id);
   const { childrenByParent, parentIdsByChild, parentsByChild } =
@@ -181,25 +168,38 @@ export const loadDiscovery = async (
       .map((listing) => clampDurationDays(listing.durationDays)),
   );
   const stockResult = await readDiscoveryCapacity({
-    all,
     blocked,
-    date,
     holidayPart: needsHolidays
       ? activeHolidaysPart()
       : knownPart<Holiday[]>([]),
     ids,
     involved,
     stockRowsPart,
-    widestSpanDays,
   });
-  const { dateSnapshot, holidays, membership, nonStandaloneChildIds } =
-    stockResult;
+  const { holidays, membership, nonStandaloneChildIds } = stockResult;
   const stock = stockFromCapacityRows(
     stockResult.stockRows,
     stockListings,
     membership,
     stockOptions,
   );
+  const dateSnapshot =
+    date === null
+      ? undefined
+      : preloaded?.dateRows
+        ? snapshotFromDateRows(
+            preloaded.dateRows,
+            all,
+            date,
+            widestSpanDays,
+            membership,
+            stock.remaining,
+          )
+        : await readPart(
+            capacitySnapshotPart(all, date, widestSpanDays, {
+              groupIdsByListingId: membership,
+            }),
+          );
   const parentGroupRemaining = stock.ownRemaining;
   const caps = childCapacityInfo(stock, membership);
   // A child is an add-on only when a bookable parent can offer it under
