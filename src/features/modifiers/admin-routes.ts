@@ -140,7 +140,7 @@ const scopeLinksFor = ({
 
 const loadModifierEditPanel = async (
   modifier: Modifier,
-  ctx: Pick<PageCtx, "session" | "surface">,
+  ctx: Pick<PageCtx, "session">,
   error?: string,
   values?: Record<string, string | number | null>,
 ): Promise<JSX.Element> => {
@@ -164,7 +164,6 @@ const loadModifierEditPanel = async (
     answerLinks,
     links,
     modifier,
-    surface: ctx.surface,
     ...(error ? { error } : {}),
     ...(ledger ? { ledger } : {}),
     ...(values ? { values } : {}),

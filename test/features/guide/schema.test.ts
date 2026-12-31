@@ -9,7 +9,8 @@ import {
 import { guideSections } from "#features/guide/templates.tsx";
 import { unique } from "#fp";
 import { GUIDE_MESSAGE_GROUPS } from "#locales/manifest.ts";
-import { guideSurface } from "#test-utils/guide.ts";
+import { withAdminSurface } from "#shared/admin-surface/context.ts";
+import { testAdminSurface } from "#test-utils/admin-page-test.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 const en = await allEnglishMessages([...GUIDE_MESSAGE_GROUPS, "reviews"]);
@@ -32,14 +33,13 @@ const en = await allEnglishMessages([...GUIDE_MESSAGE_GROUPS, "reviews"]);
  * covered too.
  */
 const allSections = (): GuideSection[] =>
-  guideSections(
-    {
+  withAdminSurface(testAdminSurface("owner", { builder: true }), () =>
+    guideSections({
       hostAppleWalletPassTypeId: null,
       hostEmailFromAddress: null,
       hostEmailProvider: null,
       hostGoogleWalletIssuerId: null,
-    },
-    guideSurface("owner", [], true),
+    }),
   );
 
 const faqIdOf = (entry: GuideEntry): string | undefined =>

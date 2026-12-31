@@ -6,7 +6,8 @@ import {
   renderGuideSections,
 } from "#features/guide/components.tsx";
 import { guideSections } from "#features/guide/templates.tsx";
-import { guideSurface } from "#test-utils/guide.ts";
+import { withAdminSurface } from "#shared/admin-surface/context.ts";
+import { testAdminSurface } from "#test-utils/admin-page-test.ts";
 import { walkSourceFiles } from "#test-utils/walk-src.ts";
 
 /**
@@ -30,14 +31,13 @@ const ANCHOR = /\/admin\/guide#([a-z0-9_-]+)/g;
 /** Every section id the guide renders (Built Sites included via `builder`),
  * matching the fixture `guide-schema.test.ts` uses. */
 const sections = (): GuideSection[] =>
-  guideSections(
-    {
+  withAdminSurface(testAdminSurface("owner", { builder: true }), () =>
+    guideSections({
       hostAppleWalletPassTypeId: null,
       hostEmailFromAddress: null,
       hostEmailProvider: null,
       hostGoogleWalletIssuerId: null,
-    },
-    guideSurface("owner", [], true),
+    }),
   );
 
 const sectionIds = (): Set<string> =>

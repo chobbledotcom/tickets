@@ -223,7 +223,7 @@ const editPanel = twoStagePanelPart({
 
 const overviewPanel = postPanelPart(
   attendeeOverviewPart,
-  (details, entity: CustomerMoneyRecord, ctx) => {
+  (details, entity: CustomerMoneyRecord) => {
     const { attendee, existing, bookedListings, invoices, paymentReferences } =
       entity;
     return AttendeeOverviewRecordSheet({
@@ -231,7 +231,6 @@ const overviewPanel = postPanelPart(
       attendee,
       bookings: bookingsFromExisting(existing, bookedListings),
       paymentRefresh: paymentRefreshControl(attendee.id, paymentReferences),
-      surface: ctx.surface,
       ...attendeeSummaryRows({
         allowedDomain: getEffectiveDomain(),
         attendee,

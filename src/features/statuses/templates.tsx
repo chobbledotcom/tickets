@@ -12,6 +12,7 @@ import {
 } from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
@@ -158,8 +159,8 @@ export const statusPages = {
     values?: FormParams,
   ): string =>
     renderAdminPageSpec({
-      body: (surface) => {
-        const writable = surface.mode === "normal";
+      body: () => {
+        const writable = currentAdminSurface().mode === "normal";
         return (
           <div
             class={
@@ -176,11 +177,7 @@ export const statusPages = {
             </section>
             {writable ? (
               <section>
-                <InlineCreateForm
-                  action="statuses"
-                  resource="statuses"
-                  surface={surface}
-                >
+                <InlineCreateForm action="statuses" resource="statuses">
                   {statusFields(undefined, values)}
                 </InlineCreateForm>
               </section>

@@ -35,7 +35,6 @@ import {
 } from "#shared/entity-pages/core.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { LoadedSection } from "#templates/admin/entity-pages.tsx";
-import { navCtx } from "#templates/admin/nav.tsx";
 
 export type TabGates<E> = {
   visible?: (entity: E, session: AuthSession) => boolean;
@@ -167,7 +166,6 @@ const makeCtx = <E, Id extends EntityId>(
   query: req.opts.query ?? new URLSearchParams(),
   returnUrl: tabPath(base, slug),
   session: req.session,
-  surface: navCtx(req.session.adminLevel),
   tabHref: (target) => tabPath(base, target),
 });
 

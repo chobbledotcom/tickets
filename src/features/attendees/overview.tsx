@@ -6,7 +6,10 @@ import { CustomerReservations } from "#features/stock/customer-reservations.tsx"
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { adminDestinationAllowed } from "#shared/admin-surface/index.ts";
+import {
+  currentAdminSurface,
+  currentSurfaceAllows,
+} from "#shared/admin-surface/context.ts";
 import { formatCurrency } from "#shared/currency/index.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
@@ -17,7 +20,6 @@ import {
   type StatItem,
   StatStrip,
 } from "#templates/components/dashboard.tsx";
-import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 import { type Attendee, isOwnerRole } from "#types";
 import { AttendeeCheckins } from "./checkins.tsx";
 import {
@@ -56,7 +58,6 @@ export interface AttendeeOverviewProps {
   readonly paymentRefresh: PaymentRefreshControl;
   readonly previousBookings: PreviousBooking[];
   readonly reservations: readonly CustomerReservation[];
-  readonly surface: SurfaceViewer;
 }
 
 const summaryItems = (rows: readonly SummaryRow[]) =>
@@ -173,15 +174,9 @@ export const AttendeeOverviewRecordSheet = ({
   customerRows,
   orderRows,
   reservations,
-  surface,
 }: AttendeeOverviewProps): JSX.Element => {
-  const isOwner = isOwnerRole(surface.adminLevel);
-  const canCheckin = adminDestinationAllowed(
-    "listingAttendeeCheckin",
-    surface.adminLevel,
-    surface.mode,
-    "POST",
-  );
+  const isOwner = isOwnerRole(currentAdminSurface().adminLevel);
+  const canCheckin = currentSurfaceAllows("listingAttendeeCheckin", "POST");
   return (
     <RecordSheet
       className="attendee-record"

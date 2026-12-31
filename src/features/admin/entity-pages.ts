@@ -13,14 +13,14 @@ import { type AuthSession, recordPageGuardFor } from "#features/auth/index.ts";
 import { applyFlash } from "#features/http/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import { getBaseUrl } from "#features/http/url.ts";
-import type {
-  AdminRouteIntent,
-  AdminSurfaceContext,
-} from "#shared/admin-surface/definitions.ts";
+import {
+  currentSurfaceAllows,
+  ensureAdminSurface,
+} from "#shared/admin-surface/context.ts";
+import type { AdminRouteIntent } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import {
   adminDestination,
-  adminDestinationAllowed,
   adminRecordPath,
 } from "#shared/admin-surface/index.ts";
 import {
@@ -28,7 +28,7 @@ import {
   splitActions,
   tabPath,
 } from "#shared/entity-pages/core.ts";
-import { isReadOnly, siteMode } from "#shared/read-only-mode.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { AdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   entityPageView,
@@ -80,8 +80,6 @@ export interface PageCtx {
   /** The canonical URL of the active tab — what sub-actions return to. */
   returnUrl: string;
   session: AuthSession;
-  /** Per-render surface context shared across the page's tabs and panels. */
-  surface: AdminSurfaceContext;
   /** Mint a sibling tab's URL (for example, an Overview preview linking to the full
    * Activity tab). The only sanctioned way to build a tab URL. */
   tabHref: (slug: string) => string;
@@ -226,11 +224,8 @@ const resolveActions = <E>(
   actions
     .filter(
       (action) =>
-        adminDestinationAllowed(
-          action.destination,
-          ctx.session.adminLevel,
-          siteMode(),
-        ) && action.visible?.(entity, ctx.session) !== false,
+        currentSurfaceAllows(action.destination) &&
+        action.visible?.(entity, ctx.session) !== false,
     )
     .map((action) => ({
       descriptionKey: action.descriptionKey,
@@ -344,40 +339,41 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
   const guard = recordPageGuardFor(route, def.audience);
   const path = (id: Id, slug = ""): string => tabPath(basePath(id), slug);
 
-  const renderPage = async (
+  const renderPage = (
     session: AuthSession,
     id: Id,
     requestedTab: string,
     opts: RenderPageOpts<E, Id> = {},
-  ): Promise<Response> => {
-    const loaded = await loadEntityPage(
-      def,
-      { id, opts, requestedTab, session },
-      {
-        basePath,
-        loadSection,
-        panelSections,
-        resolveSlot,
-        visibleBeforeEntity,
-        visibleTab,
-      },
-    );
-    if (loaded === null) return notFoundResponse();
-    return htmlResponse(
-      entityPageView({
-        banner: loaded.banner,
-        guide: def.guide,
-        proseExtra: loaded.proseExtra,
-        route: def.navRoute ?? def.destination,
-        sections: loaded.sections,
-        session,
-        tabs: loaded.links,
-        title: def.titleOf(loaded.entity),
-        titleNav: loaded.titleNav,
-      }),
-      opts.status ?? 200,
-    );
-  };
+  ): Promise<Response> =>
+    ensureAdminSurface(session.adminLevel, async () => {
+      const loaded = await loadEntityPage(
+        def,
+        { id, opts, requestedTab, session },
+        {
+          basePath,
+          loadSection,
+          panelSections,
+          resolveSlot,
+          visibleBeforeEntity,
+          visibleTab,
+        },
+      );
+      if (loaded === null) return notFoundResponse();
+      return htmlResponse(
+        entityPageView({
+          banner: loaded.banner,
+          guide: def.guide,
+          proseExtra: loaded.proseExtra,
+          route: def.navRoute ?? def.destination,
+          sections: loaded.sections,
+          session,
+          tabs: loaded.links,
+          title: def.titleOf(loaded.entity),
+          titleNav: loaded.titleNav,
+        }),
+        opts.status ?? 200,
+      );
+    });
 
   const renderTab = (
     request: Request,

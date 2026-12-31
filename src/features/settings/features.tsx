@@ -8,6 +8,7 @@ import {
   type AdminFeatureDefinition,
   type EnabledFeatures,
 } from "#shared/admin-features.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { renderField } from "#shared/forms/rendering.tsx";
@@ -105,51 +106,47 @@ export const adminFeaturePage = ({
   theme: Theme;
   warehouse?: WarehouseBlockingOrders | null;
 }): string =>
-  settingsPage(t(feature.labelKey), "settingsFeatures")(session, theme)(
-    (surface) => (
-      <>
+  settingsPage(t(feature.labelKey), "settingsFeatures")(session, theme)(() => (
+    <>
+      <div class="prose">
+        <h1>{t(feature.labelKey)}</h1>
+        <p>{t(feature.descriptionKey)}</p>
+      </div>
+      <Flash error={error} success={success} />
+      {inUse || currentAdminSurface().mode !== "normal" ? (
         <div class="prose">
-          <h1>{t(feature.labelKey)}</h1>
-          <p>{t(feature.descriptionKey)}</p>
-        </div>
-        <Flash error={error} success={success} />
-        {inUse || surface.mode !== "normal" ? (
-          <div class="prose">
-            <p>
-              <strong>{t("features.status_label")}</strong>{" "}
-              {t(
-                enabled
-                  ? "features.status.enabled"
-                  : "features.status.disabled",
-              )}
-            </p>
-            {inUse && (
-              <>
-                <p>{t("features.in_use")}</p>
-                <p>{featureInUseHelp(feature)}</p>
-                {warehouse && <WarehouseUsage {...warehouse} />}
-              </>
+          <p>
+            <strong>{t("features.status_label")}</strong>{" "}
+            {t(
+              enabled ? "features.status.enabled" : "features.status.disabled",
             )}
-          </div>
-        ) : (
-          <AdminSaveForm
-            action={`/admin/features/${feature.slug}`}
-            legend={t(feature.labelKey)}
-            submitLabel={t("features.save")}
-          >
-            <Raw
-              html={renderField(
-                {
-                  label: t("features.enable_label"),
-                  labelClass: "checkbox",
-                  name: "enabled",
-                  type: "checkbox",
-                },
-                enabled ? "true" : undefined,
-              )}
-            />
-          </AdminSaveForm>
-        )}
-      </>
-    ),
-  );
+          </p>
+          {inUse && (
+            <>
+              <p>{t("features.in_use")}</p>
+              <p>{featureInUseHelp(feature)}</p>
+              {warehouse && <WarehouseUsage {...warehouse} />}
+            </>
+          )}
+        </div>
+      ) : (
+        <AdminSaveForm
+          action={`/admin/features/${feature.slug}`}
+          legend={t(feature.labelKey)}
+          submitLabel={t("features.save")}
+        >
+          <Raw
+            html={renderField(
+              {
+                label: t("features.enable_label"),
+                labelClass: "checkbox",
+                name: "enabled",
+                type: "checkbox",
+              },
+              enabled ? "true" : undefined,
+            )}
+          />
+        </AdminSaveForm>
+      )}
+    </>
+  ));

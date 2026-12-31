@@ -21,9 +21,12 @@ import { compact, reduce } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import {
-  adminDestinationAllowed,
-  adminPattern,
-} from "#shared/admin-surface/index.ts";
+  currentAdminSurface,
+  currentSurfaceAllows,
+  withAdminSurface,
+} from "#shared/admin-surface/context.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import { type CacheStat, getAllCacheStats } from "#shared/cache/registry.ts";
 import {
   currentRequestStore,
@@ -31,7 +34,6 @@ import {
   withRequestStore,
 } from "#shared/request/context.ts";
 import { getUptimeSeconds } from "#shared/uptime.ts";
-import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 
 /** Data passed to the debug-details renderer */
 export type DebugFooterData = {
@@ -44,7 +46,7 @@ export type DebugFooterData = {
 /** Set while an admin page renders so its footer is emitted by the Layout. Holds
  * the viewer's role to gate utility links (for example, the activity log is
  * staff-only, and the footer hides the guide from delivery agents). */
-export type AdminFooterState = { surface: SurfaceViewer | null };
+export type AdminFooterState = { surface: AdminSurfaceContext | null };
 
 const ADMIN_FOOTER_SLOT = storeSlot(
   "adminFooter",
@@ -52,9 +54,10 @@ const ADMIN_FOOTER_SLOT = storeSlot(
 );
 
 /** Flag the current render as an admin page so its footer (with logout) shows,
- * recording the viewer's surface for the footer's role- and mode-aware links.
+ * and record the active surface for its role- and mode-aware links.
  * No-op outside a request: an ambient marker can never leak into the next one. */
-export const markAdminFooter = (surface: SurfaceViewer): void => {
+export const markAdminFooter = (): void => {
+  const surface = currentAdminSurface();
   withRequestStore((store) => ADMIN_FOOTER_SLOT.write(store, { surface }));
 };
 
@@ -130,12 +133,12 @@ export const debugDetailsHtml = (data: DebugFooterData): string => {
 /** The footer's right-hand utility links, gated by role so none is a dead link.
  * The activity log and guide are staff-only (the guide links to owner and staff
  * pages). Logout is for everyone. */
-const footerLinks = (surface: SurfaceViewer): string =>
+const footerLinks = (): string =>
   compact([
-    adminDestinationAllowed("log", surface.adminLevel, surface.mode)
+    currentSurfaceAllows("log")
       ? `<a href="${adminPattern("log")}">${t("nav.log")}</a>`
       : null,
-    adminDestinationAllowed("guide", surface.adminLevel, surface.mode)
+    currentSurfaceAllows("guide")
       ? `<a href="${adminPattern("guide")}">${t("nav.guide")}</a>`
       : null,
     `<a href="${adminPattern("logout")}">${t("nav.logout")}</a>`,
@@ -143,16 +146,13 @@ const footerLinks = (surface: SurfaceViewer): string =>
 
 /** Build the admin footer: Chobble link (plus the debug menu when present) on
  * the left, role-gated utility links on the right. */
-export const adminFooterHtml = (
-  debug: DebugFooterData | null,
-  surface: SurfaceViewer,
-): string =>
+export const adminFooterHtml = (debug: DebugFooterData | null): string =>
   `<footer class="admin-footer">` +
   `<div class="admin-footer-top">` +
   `<span class="admin-footer-brand"><a href="https://github.com/chobbledotcom/tickets">${t(
     "admin.footer.chobble_tickets",
   )}</a></span>` +
-  `<div class="admin-footer-links">${footerLinks(surface)}</div>` +
+  `<div class="admin-footer-links">${footerLinks()}</div>` +
   "</div>" +
   (debug
     ? `<div class="admin-footer-info">${debugDetailsHtml(debug)}</div>`
@@ -178,5 +178,5 @@ export const renderAdminFooter = (): string => {
         uptimeSeconds: getUptimeSeconds(),
       }
     : null;
-  return adminFooterHtml(debug, surface);
+  return withAdminSurface(surface, () => adminFooterHtml(debug));
 };

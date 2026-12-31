@@ -14,11 +14,7 @@ import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { ConfirmForm } from "#templates/components/admin-save-forms.tsx";
 import type { AdminSession } from "#types";
-import {
-  renderAdminPageSpec,
-  resolveSurfaceBody,
-  type SurfaceBody,
-} from "./admin-page-spec.tsx";
+import { renderAdminPageSpec } from "./admin-page-spec.tsx";
 
 /** A translate-key + the args to pass to t(). */
 export type TCall = { key: string; args?: Record<string, unknown> };
@@ -31,7 +27,7 @@ export type ConfirmPageProps = {
   error?: string | undefined;
   /** Optional content rendered between AdminPage's header and the Flash/error
    *  notice, such as the note an attendee note delete page shows. */
-  prefix?: SurfaceBody;
+  prefix?: Child;
   /** The ConfirmForm action URL. */
   action: string;
   /** The ConfirmForm submit-button text. */
@@ -136,9 +132,9 @@ export const ConfirmPage = ({
   ...form
 }: ConfirmPageProps): string =>
   renderAdminPageSpec({
-    body: (surface) => (
+    body: (
       <>
-        {resolveSurfaceBody(prefix, surface)}
+        {prefix}
         <Flash error={error} />
         {!disabled && form.heading !== undefined && <h1>{form.heading}</h1>}
         {disabled ? form.children : <ConfirmFormSection {...form} />}

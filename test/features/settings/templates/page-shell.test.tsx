@@ -1,5 +1,6 @@
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { settingsPage } from "#features/settings/page-shell.tsx";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,
@@ -34,11 +35,14 @@ describe("settingsPage", () => {
     ]);
   });
 
-  it("passes the resolved admin surface to a function body", () => {
+  it("runs a deferred body inside the active admin surface scope", () => {
     const html = settingsPage("Site settings", "settings")(
       OWNER_SESSION,
       "light",
-    )((surface) => <p>{`${surface.adminLevel}:${surface.mode}`}</p>);
+    )(() => {
+      const surface = currentAdminSurface();
+      return <p>{`${surface.adminLevel}:${surface.mode}`}</p>;
+    });
     expectIncludesAll(html, ["<p>owner:normal</p>"]);
   });
 });

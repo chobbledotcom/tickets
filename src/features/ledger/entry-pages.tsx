@@ -11,8 +11,8 @@ import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import type { TaxedOrder } from "#shared/tax/charges.ts";
 import { taxRatePercent } from "#shared/tax/types.ts";
 import {
-  resolveSurfaceBody,
-  type SurfaceBody,
+  type PageBody,
+  resolvePageBody,
 } from "#templates/admin/admin-page-spec.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
@@ -63,15 +63,15 @@ const ledgerEntryPage = (
   headingKey: string,
   session: AdminSession,
   error: string | undefined,
-  child: SurfaceBody,
+  child: PageBody,
 ): string =>
   ledgerPage(
     session,
     t(headingKey),
-    (surface) => (
+    () => (
       <>
         <h1>{t(headingKey)}</h1>
-        {resolveSurfaceBody(child, surface)}
+        {resolvePageBody(child)}
       </>
     ),
     { error },
@@ -199,10 +199,10 @@ export const adminLedgerEntryEditPage = ({
   taxRevision: number | null;
   transfer: Transfer;
 }): string =>
-  ledgerEntryPage("admin.ledger.edit.heading", session, error, (surface) => (
+  ledgerEntryPage("admin.ledger.edit.heading", session, error, () => (
     <>
       <div class="prose">
-        <p>{humanDescription(transfer, accountCellFor(names, surface))}</p>
+        <p>{humanDescription(transfer, accountCellFor(names))}</p>
         {taxRevision === null ? null : (
           <p>{t("admin.ledger.taxed_charge.hint")}</p>
         )}

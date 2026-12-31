@@ -89,13 +89,9 @@ export const holidayPages = {
     values?: FormParams,
   ): string =>
     renderAdminPageSpec({
-      body: (surface) => (
+      body: () => (
         <>
-          <InlineCreateForm
-            action="holidays"
-            resource="holidays"
-            surface={surface}
-          >
+          <InlineCreateForm action="holidays" resource="holidays">
             <Raw html={getHolidayForm().render(values?.toRenderValues())} />
           </InlineCreateForm>
           {settingsListTable(holidays, holidayColumns(), {

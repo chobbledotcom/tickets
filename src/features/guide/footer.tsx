@@ -5,12 +5,9 @@
  */
 
 import { t } from "#i18n";
-import {
-  adminDestinationAllowed,
-  adminPattern,
-} from "#shared/admin-surface/index.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import { GuideLink } from "#templates/components/actions.tsx";
-import type { SurfaceViewer } from "#templates/components/surface-link.tsx";
 import { type GuideSectionId, sectionHeading } from "./anchors.ts";
 
 /** The address of one guide section. */
@@ -19,11 +16,8 @@ export const guideHref = (id: GuideSectionId): string =>
 
 /** The guide link at the very bottom of a page body. The guide route decides
  *  who can open it, so a viewer that the route refuses gets no link. */
-export const guideFooter = (
-  id: GuideSectionId,
-  surface: SurfaceViewer,
-): JSX.Element | null => {
-  if (!adminDestinationAllowed("guide", surface.adminLevel, surface.mode)) {
+export const guideFooter = (id: GuideSectionId): JSX.Element | null => {
+  if (!currentSurfaceAllows("guide")) {
     return null;
   }
   const section = t(`guide.sections.${sectionHeading(id).titleKey}`);

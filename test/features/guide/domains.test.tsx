@@ -3,26 +3,29 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { renderGuideSections } from "#features/guide/components.tsx";
 import { domainsSections } from "#features/guide/domains.tsx";
+import { withAdminSurface } from "#shared/admin-surface/context.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
+import { testAdminSurface } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { availableSettingsHtml, guideSurface } from "#test-utils/guide.ts";
+import { availableSettingsHtml } from "#test-utils/guide.ts";
 
 describe("guide domains sections", () => {
   it("pins every section, its title key, and its entries in order", () => {
-    const described = domainsSections(guideSurface("owner", [], true)).map(
-      ({ entries, id, titleKey }) => ({
-        entries: entries.map((entry) =>
-          typeof entry === "string"
-            ? entry
-            : "id" in entry
-              ? entry.id
-              : entry.custom,
-        ),
-        id,
-        titleKey,
-      }),
-    );
+    const described = withAdminSurface(
+      testAdminSurface("owner", { builder: true }),
+      domainsSections,
+    ).map(({ entries, id, titleKey }) => ({
+      entries: entries.map((entry) =>
+        typeof entry === "string"
+          ? entry
+          : "id" in entry
+            ? entry.id
+            : entry.custom,
+      ),
+      id,
+      titleKey,
+    }));
 
     expect(described).toEqual([
       {
@@ -75,16 +78,19 @@ describe("guide domains sections", () => {
   });
 
   it("drops the built-sites section when the builder is off", () => {
-    const ids = domainsSections(guideSurface("owner", [], false)).map(
-      ({ id }) => id,
-    );
+    const ids = withAdminSurface(
+      testAdminSurface("owner", { builder: false }),
+      domainsSections,
+    ).map(({ id }) => id);
     expect(ids).toEqual(["host-subdomain", "custom-domain", "settings"]);
   });
 
   it("links allowed settings pages and names disabled ones as plain text", () => {
-    const owner = guideSurface("owner", ["warehouse"]);
+    const owner = testAdminSurface("owner", { enabled: ["warehouse"] });
     const html = availableSettingsHtml(
-      String(renderGuideSections(domainsSections(owner))),
+      withAdminSurface(owner, () =>
+        String(renderGuideSections(domainsSections())),
+      ),
     );
     expectIncludesAll(html, [
       '<a href="/admin/settings/account">Account</a>',
@@ -97,9 +103,11 @@ describe("guide domains sections", () => {
   });
 
   it("keeps owner-only settings pages as plain text for managers", () => {
-    const manager = guideSurface("manager", ["warehouse"]);
+    const manager = testAdminSurface("manager", { enabled: ["warehouse"] });
     const html = availableSettingsHtml(
-      String(renderGuideSections(domainsSections(manager))),
+      withAdminSurface(manager, () =>
+        String(renderGuideSections(domainsSections())),
+      ),
     );
     expectIncludesAll(html, [
       "The Settings page (owners only) lists each settings page",
@@ -148,8 +156,9 @@ it("the custom-domain answer notes when its section is absent", () => {
 });
 
 it("the out-of-stock answer gates its promises on an email provider", () => {
-  const html = String(
-    renderGuideSections(domainsSections(guideSurface("owner", [], true))),
+  const html = withAdminSurface(
+    testAdminSurface("owner", { builder: true }),
+    () => String(renderGuideSections(domainsSections())),
   );
   assertStringIncludes(html, "When email is set up");
   // The Built Sites page is owner-only, so the answer must not link it.

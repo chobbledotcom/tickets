@@ -5,6 +5,7 @@
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { applyFlash } from "#features/http/csrf.ts";
 import { htmlResponse } from "#features/http/response.ts";
+import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
 import {
   type AdminDestinationDef,
   ownerOnlyAudience,
@@ -127,6 +128,13 @@ const isResponse = (v: unknown): v is Response => v instanceof Response;
 /** A response callback that receives the signed-in session. */
 export type AuthSessionHandler = ResponseHandler<[session: AuthSession]>;
 
+/** Run an authenticated session handler inside the matching surface scope. */
+const runWithSession = (
+  session: AuthSession,
+  handler: AuthSessionHandler,
+): Response | Promise<Response> =>
+  ensureAdminSurface(session.adminLevel, () => handler(session));
+
 /**
  * Low-level session gate with custom no-session fallback.
  * Only checks cookie-based auth, never Bearer API keys.
@@ -137,7 +145,7 @@ export const withSession = async (
   onNoSession: ResponseHandler,
 ): Promise<Response> => {
   const session = await getAuthenticatedSession(request);
-  return session ? handler(session) : onNoSession();
+  return session ? runWithSession(session, handler) : onNoSession();
 };
 
 /** Build a session guard that admits any of the given roles. */
@@ -145,7 +153,7 @@ const requireRolesOr =
   (roles: readonly AdminLevel[]) =>
   async (request: Request, handler: AuthSessionHandler): Promise<Response> => {
     const result = await requireSessionFor(request, "html", undefined, roles);
-    return isResponse(result) ? result : handler(result);
+    return isResponse(result) ? result : runWithSession(result, handler);
   };
 
 /** Require a content-editing session (staff or editor). */
@@ -236,10 +244,10 @@ export const contentPage = authPage(requireContentOr);
 export const deliveryPage = authPage(requireDeliveryOr);
 
 /** Look up the current session (or null) and hand it to `handler`. */
-export const withOptionalSession = async (
+export const withOptionalSession = (
   request: Request,
   handler: ResponseHandler<[session: AuthSession | null]>,
-): Promise<Response> => handler(await getAuthenticatedSession(request));
+): Promise<Response> => withSession(request, handler, () => handler(null));
 
 /** Resolve either an API-key session or a cookie session for `policy`. */
 const resolveAuth = async <T extends BodyMode>(
@@ -293,7 +301,9 @@ export async function withAuth<T extends BodyMode>(
     policy.csrfMaxAge,
   );
   if (isResponse(body)) return body;
-  return handler(auth.session, body as ParsedBody<T>, auth.authKind);
+  return ensureAdminSurface(auth.session.adminLevel, () =>
+    handler(auth.session, body as ParsedBody<T>, auth.authKind),
+  );
 }
 
 /** A curried POST route: authenticate under `policy`, then run `handle`. */

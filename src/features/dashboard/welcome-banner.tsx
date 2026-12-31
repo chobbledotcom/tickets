@@ -5,7 +5,7 @@
  */
 
 import { t } from "#i18n";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { AdminStaticDestinationId } from "#shared/admin-surface/ids.ts";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ItemList } from "#templates/components/item-list.tsx";
@@ -46,41 +46,34 @@ export const WELCOME_STEPS: readonly WelcomeStep[] = [
 
 const isStepBlocked = (
   step: Extract<WelcomeStep, { href: string }>,
-  surface: AdminSurfaceContext,
-): boolean =>
-  (step.needsSite === true && !surface.enabledFeatures.site) ||
-  (step.needsDomains === true && !surface.domains);
+): boolean => {
+  const surface = currentAdminSurface();
+  return (
+    (step.needsSite === true && !surface.enabledFeatures.site) ||
+    (step.needsDomains === true && !surface.domains)
+  );
+};
 
 /** One step line: the label, as a link when its page is open. */
-const welcomeStepLine =
-  (surface: AdminSurfaceContext) =>
-  (step: WelcomeStep): JSX.Element => {
-    const label = t(step.labelKey);
-    if ("destination" in step) {
-      return (
-        <SurfaceLink route={step.destination} surface={surface}>
-          {label}
-        </SurfaceLink>
-      );
-    }
-    return isStepBlocked(step, surface) ? (
-      <span>{label}</span>
-    ) : (
-      <a href={step.href}>{label}</a>
-    );
-  };
+const welcomeStepLine = (step: WelcomeStep): JSX.Element => {
+  const label = t(step.labelKey);
+  if ("destination" in step) {
+    return <SurfaceLink route={step.destination}>{label}</SurfaceLink>;
+  }
+  return isStepBlocked(step) ? (
+    <span>{label}</span>
+  ) : (
+    <a href={step.href}>{label}</a>
+  );
+};
 
 /** The page shows the welcome steps and dismiss button only to the owner. */
-export const WelcomeBanner = ({
-  surface,
-}: {
-  surface: AdminSurfaceContext;
-}): JSX.Element => (
+export const WelcomeBanner = (): JSX.Element => (
   <section class="welcome-banner">
     <div class="prose">
       <h2>{t("admin.dashboard.welcome.heading")}</h2>
       <p>{t("admin.dashboard.welcome.intro")}</p>
-      <ItemList items={WELCOME_STEPS} render={welcomeStepLine(surface)} />
+      <ItemList items={WELCOME_STEPS} render={welcomeStepLine} />
     </div>
     <AdminPostForm action="/admin/welcome/dismiss" layout="inline">
       <button class="btn" type="submit">

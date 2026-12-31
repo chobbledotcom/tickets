@@ -347,10 +347,10 @@ export const adminNoteDeletePage = ({
     error,
     label: "",
     name: "",
-    prefix: (surface) => (
+    prefix: (
       <NoteCard
         alert={note.type === "system"}
-        isOwner={isOwnerRole(surface.adminLevel)}
+        isOwner={isOwnerRole(session.adminLevel)}
         note={note}
       />
     ),
