@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { BookedAnswer } from "#db/question-types.ts";
-import { AttendeeAnswersTable } from "#features/attendees/detail.tsx";
 import {
   answerNote,
   answerRows,
   atBookingHints,
   noteLines,
-} from "#templates/admin/answer-rows.ts";
+} from "#features/attendees/answer-rows.ts";
+import { AttendeeAnswersTable } from "#features/attendees/detail.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const booked = (overrides: Partial<BookedAnswer> = {}): BookedAnswer => ({

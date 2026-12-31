@@ -9,11 +9,6 @@ import { afterEach } from "@std/testing/bdd";
 import * as v from "valibot";
 import { requireValue } from "#shared/required-value.ts";
 import type { Api } from "#test/blackbox/api.ts";
-import {
-  type FakeCheckout,
-  type FakeStripe,
-  startFakeStripe,
-} from "#test/blackbox/bookings/fake-stripe.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   addBooking,
@@ -21,6 +16,11 @@ import {
   openApi,
   type SeededListing,
 } from "#test/blackbox/seed.ts";
+import {
+  type FakeCheckout,
+  type FakeStripe,
+  startFakeStripe,
+} from "./fake-stripe.ts";
 
 /** Where the shop's listing sends a buyer after the booking. */
 export const THANK_YOU_URL = "https://example.com/thanks";

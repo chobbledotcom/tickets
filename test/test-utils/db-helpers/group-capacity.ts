@@ -3,8 +3,8 @@
 
 import { checkBatchAvailabilityImpl } from "#db/attendees/capacity/checks.ts";
 import { createAttendeeAtomicImpl } from "#db/attendees/create.ts";
-import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { createTestGroup } from "./groups.ts";
+import { createTestListing } from "./listings.ts";
 
 /** A capped group with two listings, each with a listing-level cap of 10. */
 export const createCappedGroupWithListings = async (

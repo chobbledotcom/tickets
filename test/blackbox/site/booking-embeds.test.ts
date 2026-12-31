@@ -8,9 +8,9 @@ import { it } from "@std/testing/bdd";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing, openShop } from "#test/blackbox/seed.ts";
 import { formToken } from "#test/blackbox/settings.ts";
-import { addSitePageApi } from "#test/blackbox/site/pages-support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { measureWarmRequest } from "#test-utils/record-queries.ts";
+import { addSitePageApi } from "./pages-support.ts";
 
 const visit = (path: string) => createApp(inProcess).get(path);
 

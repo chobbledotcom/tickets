@@ -7,18 +7,18 @@ import { handleRequest } from "#routes";
 import * as flashForm from "#shared/forms/flash.tsx";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
-  expectRedirectWithFlash,
-  followRedirectWithFlash,
-  parseFlashCookie,
-  sessionCookieOf,
-} from "#test-utils/assertions/redirect.ts";
-import {
   assertJson,
   expectAdminRedirect,
   expectApiError,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
 import { mockRequest } from "#test-utils/request.ts";
+import {
+  expectRedirectWithFlash,
+  followRedirectWithFlash,
+  parseFlashCookie,
+  sessionCookieOf,
+} from "./redirect.ts";
 
 export const expectActivityLogShows = async (
   name: string,

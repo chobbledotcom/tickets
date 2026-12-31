@@ -7,22 +7,22 @@ import { expect } from "@std/expect";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { signBalanceToken } from "#shared/balance-link.ts";
-import { sellSomethingAt } from "#test/specs/support/listings.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
+import { postListingSale } from "#test-utils/ledger.ts";
+import { sellSomethingAt } from "./listings.ts";
 import {
+  minorUnits,
   pageHtmlVia,
   type ReadOnePageHtml,
-} from "#test/specs/support/money-reads.ts";
+} from "./money-reads.ts";
 import {
   type ActOnSomeMoney,
   type ChangeOneThing,
   type TicketsWorld,
   theBooking,
   theListing,
-} from "#test/specs/support/world.ts";
-import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
-import { postListingSale } from "#test-utils/ledger.ts";
+} from "./world.ts";
 
 /** A page read the way anyone not signed in reads it. */
 const publicPageHtml: ReadOnePageHtml = pageHtmlVia((path) =>

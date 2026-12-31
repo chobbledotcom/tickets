@@ -8,6 +8,9 @@ import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { range } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { addListing, type SeededListing } from "#test/blackbox/seed.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   type CardShop,
   cancelPage,
@@ -15,10 +18,7 @@ import {
   returnPage,
   rosterOf,
   useCardShop,
-} from "#test/blackbox/bookings/card-shop.ts";
-import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { addListing, type SeededListing } from "#test/blackbox/seed.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./card-shop.ts";
 
 const BOOKED = [["Sealed Buyer", 2]];
 

@@ -3,15 +3,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { expectJson } from "#test/blackbox/api.ts";
-import {
-  checkOut,
-  deliverPayment,
-  useCardShop,
-} from "#test/blackbox/bookings/card-shop.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
 import { boxText, followed } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { findAllLinks } from "#test-utils/test-browser/parsing.ts";
+import { checkOut, deliverPayment, useCardShop } from "./card-shop.ts";
 
 const Roster = v.object({
   attendees: v.tuple([

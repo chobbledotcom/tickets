@@ -9,7 +9,6 @@ import {
   requestProviderRefund,
 } from "#shared/provider-refunds/index.ts";
 import { sumupPaymentProvider } from "#shared/sumup/provider.ts";
-import { refundProviderFor } from "#test/specs/steps/refund-safety/common.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
@@ -21,6 +20,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { chargeMoney } from "#test-utils/payment-state.ts";
 import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
+import { refundProviderFor } from "./common.ts";
 
 const REFERENCE = "sumup-owner-recovery-reference";
 const OBSERVATION_DELAY = 5 * 60 * 1000;

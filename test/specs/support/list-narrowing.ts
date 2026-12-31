@@ -7,6 +7,7 @@
 
 import { expect } from "@std/expect";
 import { LISTING_FILTERS } from "#shared/listings/filter.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
 import {
   browserSeenBy,
   CUSTOMER,
@@ -15,14 +16,9 @@ import {
   openAsNewcomer,
   opensAdminPageAt,
   rememberBrowser,
-} from "#test/specs/support/browser.ts";
-import { listingIdNamed } from "#test/specs/support/listings.ts";
-import type {
-  ActOnOneThing,
-  ActOnTheStory,
-  TicketsWorld,
-} from "#test/specs/support/world.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./browser.ts";
+import { listingIdNamed } from "./listings.ts";
+import type { ActOnOneThing, ActOnTheStory, TicketsWorld } from "./world.ts";
 
 /** The organiser's own list of everything they sell. */
 const THE_LIST = "/admin/";

@@ -1,6 +1,6 @@
-import { getSettingsNagItems } from "#shared/settings/nags.ts";
 import { getSuperuserState } from "#shared/superuser.ts";
 import type { LabeledLink } from "#types";
+import { getSettingsNagItems } from "./nags.ts";
 
 export const getSettingsNagItemsForOwner = async (): Promise<LabeledLink[]> => {
   const items = getSettingsNagItems();

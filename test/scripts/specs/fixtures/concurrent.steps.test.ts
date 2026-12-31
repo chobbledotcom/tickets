@@ -1,10 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  CONCURRENT_ROWS,
-  waitForRows,
-} from "#test/scripts/specs/fixtures/concurrent.steps.ts";
 import { tempDir } from "#test-utils/files.ts";
+import { CONCURRENT_ROWS, waitForRows } from "./concurrent.steps.ts";
 
 /** A runs file already holding `count` rows' lines. */
 const runsFile = async (root: string, count: number): Promise<string> => {

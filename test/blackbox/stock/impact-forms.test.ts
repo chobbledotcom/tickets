@@ -11,6 +11,9 @@ import {
 } from "#test/blackbox/record-pages.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
 import { boxText, followTo } from "#test/blackbox/settings.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { pageText } from "#test-utils/test-browser/parsing.ts";
 import {
   addBulkItem,
   addItem,
@@ -22,24 +25,21 @@ import {
   PATH,
   type StockRoom,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
+} from "./items.ts";
 import {
   addPool,
   linkPoolListing,
   POOLS_LIST,
   POOLS_PATH,
   tentInPool,
-} from "#test/blackbox/stock/pools.ts";
+} from "./pools.ts";
 import {
   cancelReservation,
   needRows,
   packingRows,
   reserve,
   stockBooking,
-} from "#test/blackbox/stock/reservations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { pageRoot } from "#test-utils/test-browser/page.ts";
-import { pageText } from "#test-utils/test-browser/parsing.ts";
+} from "./reservations.ts";
 
 const review = (page: Page, rows: string[][], attendees: number[]) => {
   expect(page.status).toBe(409);

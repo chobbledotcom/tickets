@@ -7,7 +7,7 @@ import {
   parseKumaResponse,
   parseMonitorList,
 } from "#shared/uptime-kuma/schemas.ts";
-import { safeMonitorFields } from "#test/shared/uptime-kuma/support.ts";
+import { safeMonitorFields } from "./support.ts";
 
 const sharedGroup = {
   id: 1,

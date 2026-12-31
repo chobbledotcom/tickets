@@ -18,7 +18,7 @@ import {
   StockScannerWordsSchema,
   stockScannerWording,
 } from "#shared/stock/scanner.ts";
-import { stockCapacityLocation } from "#test/shared/stock/stock-measure-fixtures.ts";
+import { stockCapacityLocation } from "./stock-measure-fixtures.ts";
 
 const makeLoc = (
   id: number,

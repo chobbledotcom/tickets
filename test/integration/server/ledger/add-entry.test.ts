@@ -12,12 +12,6 @@ import {
 } from "#accounting/manual-entries.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import { account } from "#shared/ledger/account.ts";
-import {
-  postAttendeePayment,
-  redirectTargetWithoutFlash,
-  seededAttendee,
-  seededSale,
-} from "#test/integration/server/ledger/helpers.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -25,6 +19,12 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { withSetting } from "#test-utils/settings.ts";
+import {
+  postAttendeePayment,
+  redirectTargetWithoutFlash,
+  seededAttendee,
+  seededSale,
+} from "./helpers.ts";
 
 describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
   it("account statements link to the add-entry page with the current statement as return URL", async () => {

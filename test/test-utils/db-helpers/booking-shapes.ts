@@ -1,12 +1,12 @@
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import type { Attendee, ListingWithCount } from "#types";
 import {
   createMultiBookingAttendee,
   createTestAttendeeWithToken,
   setPendingNotificationFlags,
-} from "#test-utils/db-helpers/attendees.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import type { Attendee, ListingWithCount } from "#types";
+} from "./attendees.ts";
+import { createTestListing } from "./listings.ts";
 
 /** Remove every booking row of one attendee, the way a direct edit or a
  * deleted listing can leave an attendee with no booking. */

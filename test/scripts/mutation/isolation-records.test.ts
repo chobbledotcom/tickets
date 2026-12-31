@@ -14,12 +14,12 @@ import {
   runRoot,
   workRoot,
 } from "#scripts/mutation/isolation-state.ts";
+import { pathExists } from "#test-utils/files.ts";
 import {
   runIdNamed,
   withTempDir,
   writeMovedRunRecord,
-} from "#test/scripts/mutation/isolation-helpers.ts";
-import { pathExists } from "#test-utils/files.ts";
+} from "./isolation-helpers.ts";
 
 describe("the record a mutation run keeps on disk", () => {
   it("keeps the last complete record readable while writing a new one", async () => {

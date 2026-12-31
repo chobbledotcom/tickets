@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
-import { verifyBotpoisonSolution } from "#shared/botpoison.ts";
+import { verifyBotpoisonSolution } from "#features/public/botpoison.ts";
 import { type EnvScope, withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 

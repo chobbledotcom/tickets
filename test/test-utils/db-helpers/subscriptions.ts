@@ -6,9 +6,9 @@ import { execute, getDb, queryAll, queryOne } from "#db/client.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { transfersByEventGroup } from "#test-utils/ledger.ts";
+import { createTestAttendee } from "./attendees.ts";
+import { createTestListing } from "./listings.ts";
 
 /** The ids of one booking on a listing of its own. */
 export type TestBooking = { attendeeId: number; listingId: number };

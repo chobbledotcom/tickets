@@ -14,7 +14,8 @@ import {
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
 import { type Answer, type Api, expectJson } from "#test/blackbox/api.ts";
-import { HOLD_API, holdBody, releaseHold } from "#test/blackbox/stock/holds.ts";
+import { observedSteps } from "#test-utils/observed-steps.ts";
+import { HOLD_API, holdBody, releaseHold } from "./holds.ts";
 import {
   addItem,
   errorOf,
@@ -24,8 +25,7 @@ import {
   PATH,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { observedSteps } from "#test-utils/observed-steps.ts";
+} from "./items.ts";
 
 type Command =
   | readonly ["claim", string, number, string]

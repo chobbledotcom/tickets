@@ -6,7 +6,7 @@ import { installLockPath } from "#scripts/stripe-mock/install.ts";
 import type { startStripeMock } from "#scripts/stripe-mock.ts";
 import { withTempDir } from "#test-utils/files.ts";
 import { wait } from "#test-utils/mocks.ts";
-import type { StandInMode } from "#test-utils/stripe-mock/stand-in-mock.ts";
+import type { StandInMode } from "./stand-in-mock.ts";
 
 export type TestStripeMockPaths = { binDir: string; binaryPath: string };
 export type StartOptions = NonNullable<Parameters<typeof startStripeMock>[0]>;

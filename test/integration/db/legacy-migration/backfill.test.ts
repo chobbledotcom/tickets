@@ -5,16 +5,16 @@ import { initDb, invalidateInitDbCache } from "#db/migrations.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
+import { expectAttendeeRow } from "#test-utils/attendee-rows.ts";
+import { listingRowStatement } from "#test-utils/db-helpers/listing-row.ts";
+import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import {
   createLegacyMigrationHarness,
   expectAttendeeCols,
   LEGACY_DB_SCHEMA_HASH,
   LEGACY_DB_UPDATE,
   stubPragmaForeignKeysOff,
-} from "#test/integration/db/legacy-migration/helpers.ts";
-import { expectAttendeeRow } from "#test-utils/attendee-rows.ts";
-import { listingRowStatement } from "#test-utils/db-helpers/listing-row.ts";
-import { setupTestEncryptionKey } from "#test-utils/env.ts";
+} from "./helpers.ts";
 
 describe("db > listing_attendees migration from legacy schema (backfill)", () => {
   const h = createLegacyMigrationHarness();

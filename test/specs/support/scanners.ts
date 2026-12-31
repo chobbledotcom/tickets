@@ -8,26 +8,23 @@
 
 import { fromBase64Url } from "#crypto/utils.ts";
 import { hmacHex } from "#shared/sha256.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
 import {
   type OpensAPage,
   opensPagesAs,
   requireGroup,
   SCANNER,
-} from "#test/specs/support/browser.ts";
+} from "./browser.ts";
 import {
   type DoorAnswer,
   type QueuedDelivery,
   type ShowTicketAtDoor,
   sendDoorJson,
   sendDoorScan,
-} from "#test/specs/support/door.ts";
-import { listingIdNamed } from "#test/specs/support/listings.ts";
-import { invitedRoleJourney } from "#test/specs/support/staff-accounts.ts";
-import type {
-  ReadAboutOneThing,
-  TicketsWorld,
-} from "#test/specs/support/world.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./door.ts";
+import { listingIdNamed } from "./listings.ts";
+import { invitedRoleJourney } from "./staff-accounts.ts";
+import type { ReadAboutOneThing, TicketsWorld } from "./world.ts";
 
 /** The scanner's account journey, shared with every other invited role: the
  * owner invites them, they follow their link and choose a password, they sign

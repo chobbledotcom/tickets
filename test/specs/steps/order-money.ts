@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { revenueAccount } from "#accounting/accounts.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
+import { minorUnits } from "#test/specs/support/money-reads.ts";
 import {
   orderCatalog,
   orderJourney,

@@ -3,15 +3,10 @@ import { it } from "@std/testing/bdd";
 import { nextFixedDailyDuration } from "#booking/span-rules.ts";
 import { adminApiWrite } from "#shared/admin-api/client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
-import {
-  addDailyRig,
-  editLineIndexFor,
-  SAT,
-  SUN,
-} from "#test/blackbox/bookings/edit-lines.ts";
 import { boxText, openBareApiShop } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withBookingRangeWriteFault } from "#test-utils/db-fault.ts";
+import { addDailyRig, editLineIndexFor, SAT, SUN } from "./edit-lines.ts";
 
 const bookedStay = async () => {
   const { api, app } = await openBareApiShop();

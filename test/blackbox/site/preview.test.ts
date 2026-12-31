@@ -33,13 +33,10 @@ import { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
-import {
-  expectPreviewStock,
-  releasePreviewStock,
-} from "#test/blackbox/site/preview-stock.ts";
 import { seedLines } from "#test/scripts/preview/seed-lines.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
+import { expectPreviewStock, releasePreviewStock } from "./preview-stock.ts";
 
 const ORIGIN = "http://localhost";
 

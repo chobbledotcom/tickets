@@ -23,7 +23,7 @@ import {
   sendInvoice,
   updateInvoicePreviewText,
 } from "#test/specs/support/invoices.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
+import { minorUnits } from "#test/specs/support/money-reads.ts";
 import {
   requiredWorldValue,
   type TicketsWorld,

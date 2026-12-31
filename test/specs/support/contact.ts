@@ -6,24 +6,13 @@
 
 import { settings } from "#db/settings.ts";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  browserSeenBy,
-  openAsNewcomer,
-  rememberBrowser,
-} from "#test/specs/support/browser.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
-import {
-  answersHosts,
-  callsTo,
-  outgoingWatch,
-} from "#test/specs/support/outgoing.ts";
-import {
-  requiredWorldValue,
-  type TicketsWorld,
-} from "#test/specs/support/world.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { activateContactForm } from "#test-utils/settings.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { browserSeenBy, openAsNewcomer, rememberBrowser } from "./browser.ts";
+import { fillInAndSend } from "./form-controls.ts";
+import { answersHosts, callsTo, outgoingWatch } from "./outgoing.ts";
+import { requiredWorldValue, type TicketsWorld } from "./world.ts";
 
 /** The person writing in. Everything the site says back is said to them. */
 const VISITOR = "the visitor";

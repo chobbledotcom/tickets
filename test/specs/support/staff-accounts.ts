@@ -10,6 +10,11 @@ import { getAllUsers } from "#db/users.ts";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
 import {
+  type RowOnList,
+  rowsOnList,
+} from "#test/specs/support/form-controls/reading.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
+import {
   browserSeenBy,
   newcomerSends,
   type OpensOneFixedPage,
@@ -17,18 +22,9 @@ import {
   openAdminPage,
   opensAdminPageAt,
   rememberBrowser,
-} from "#test/specs/support/browser.ts";
-import {
-  type RowOnList,
-  rowsOnList,
-} from "#test/specs/support/form-controls/reading.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
-import type {
-  ActOnOnePerson,
-  ActOnTheStory,
-  TicketsWorld,
-} from "#test/specs/support/world.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./browser.ts";
+import { fillInAndSend } from "./form-controls.ts";
+import type { ActOnOnePerson, ActOnTheStory, TicketsWorld } from "./world.ts";
 
 /** Staff roles whose account journeys are shared by the acceptance stories. */
 export type InvitedStaffRole = "editor" | "manager" | "scanner";

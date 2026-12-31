@@ -9,7 +9,7 @@ import {
   checkboxValueOffered,
   requireCheckboxOffered,
   tickedCheckboxes,
-} from "#test/specs/support/form-controls/reading.ts";
+} from "./reading.ts";
 
 describe("the days a page has ticked", () => {
   const day = (value: string, attributes = "checked") =>

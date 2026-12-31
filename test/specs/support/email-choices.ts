@@ -14,18 +14,6 @@ import { hashEmail, isHashUnsubscribed } from "#db/contact-preferences.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  browserSeenBy,
-  openAsNewcomer,
-  rememberBrowser,
-} from "#test/specs/support/browser.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
-import {
-  type ActOnOneThing,
-  type ActOnTheStory,
-  requiredWorldValue,
-  type TicketsWorld,
-} from "#test/specs/support/world.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
 import { findAllLinks } from "#test-utils/test-browser/parsing.ts";
 import {
@@ -33,6 +21,14 @@ import {
   wayToPost,
 } from "#test-utils/test-browser/pressing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { browserSeenBy, openAsNewcomer, rememberBrowser } from "./browser.ts";
+import { fillInAndSend } from "./form-controls.ts";
+import {
+  type ActOnOneThing,
+  type ActOnTheStory,
+  requiredWorldValue,
+  type TicketsWorld,
+} from "./world.ts";
 
 /** Whose browser the choices journey keeps: the person reading the email. */
 export const READER = "the reader";

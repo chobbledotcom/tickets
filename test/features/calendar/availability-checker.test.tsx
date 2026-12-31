@@ -1,11 +1,11 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { formatCurrency } from "#shared/currency/index.ts";
 import {
   AvailabilityChecker,
   type AvailabilityRow,
-} from "#templates/admin/availability-checker.tsx";
+} from "#features/calendar/availability-checker.tsx";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const render = (rows: AvailabilityRow[], date: string | null): string =>

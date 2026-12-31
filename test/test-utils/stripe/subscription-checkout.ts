@@ -11,7 +11,7 @@ import {
   stripeCheckoutSession,
   stripeFirstInvoice,
   stripeSubscription,
-} from "#test-utils/stripe/payloads.ts";
+} from "./payloads.ts";
 
 /** What Stripe says about a finished subscription checkout: the session the
  * buyer paid, and the subscription it started. */

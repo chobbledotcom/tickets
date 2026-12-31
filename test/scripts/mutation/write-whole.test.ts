@@ -3,8 +3,8 @@ import { assertEquals, assertRejects } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { writeWholeOrNotAtAll } from "#scripts/mutation/write-whole.ts";
-import { captureConsole } from "#test/scripts/mutation/isolation-helpers.ts";
 import { pathExists, withTempDir } from "#test-utils/files.ts";
+import { captureConsole } from "./isolation-helpers.ts";
 
 describe("writing a whole file", () => {
   it("replaces the file and leaves no temp file behind", async () => {

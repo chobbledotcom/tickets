@@ -9,9 +9,9 @@ import { postTransfers } from "#accounting/store.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
 import { recordPlaceholderRefund } from "#shared/refund-ledger/placeholder.ts";
 import { isPaymentOnlyAccount } from "#shared/refund-ledger/plan.ts";
-import { BOOKING_AT } from "#test/shared/refund-ledger/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
+import { BOOKING_AT } from "./helpers.ts";
 
 const PLACEHOLDER = {
   amount: 5000,

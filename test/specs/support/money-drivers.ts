@@ -9,7 +9,6 @@ import type { ChargeMoney } from "#payment/resources.ts";
 import { handleRequest } from "#routes";
 import { requireValue } from "#shared/required-value.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { followRedirect } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import { signMeta, singleItem } from "#test-utils/factories.ts";
@@ -20,6 +19,7 @@ import { withRefundMock } from "#test-utils/refund-routes.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import { stubRetrieveCheckoutSession } from "#test-utils/webhooks/stripe.ts";
+import type { TicketsWorld } from "./world.ts";
 
 // -- Public-payment driver (mirrors server-payments-success.test.ts) ------ //
 

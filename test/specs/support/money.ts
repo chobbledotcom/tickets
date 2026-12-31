@@ -7,35 +7,24 @@
 import { expect } from "@std/expect";
 import { WORLD } from "#accounting/accounts.ts";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
-import { scenarioBrowser } from "#test/specs/support/browser.ts";
-import { correctOnPage } from "#test/specs/support/corrections.ts";
-import { emailFor } from "#test/specs/support/emails.ts";
-import { sellSomethingAt } from "#test/specs/support/listings.ts";
-import {
-  completePaidOrder,
-  refundByTyping,
-  runStripeSuccess,
-} from "#test/specs/support/money-drivers.ts";
-import { attendeeLegsOfKind } from "#test/specs/support/money-reads.ts";
-import {
-  soleBookingOn,
-  visitorBooks,
-} from "#test/specs/support/public-booking.ts";
-import {
-  requiredWorldValue,
-  type TicketsWorld,
-  theBooking,
-} from "#test/specs/support/world.ts";
 import {
   refundCompletes,
   refundIsRejected,
 } from "#test-utils/refund-routes.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import type { Listing } from "#types";
-
-/** Pounds as the minor units the ledger stores, so a story can say "45.00". */
-export const minorUnits = (pounds: string): number =>
-  Math.round(Number(pounds) * 100);
+import { scenarioBrowser } from "./browser.ts";
+import { correctOnPage } from "./corrections.ts";
+import { emailFor } from "./emails.ts";
+import { sellSomethingAt } from "./listings.ts";
+import {
+  completePaidOrder,
+  refundByTyping,
+  runStripeSuccess,
+} from "./money-drivers.ts";
+import { attendeeLegsOfKind, minorUnits } from "./money-reads.ts";
+import { soleBookingOn, visitorBooks } from "./public-booking.ts";
+import { requiredWorldValue, type TicketsWorld, theBooking } from "./world.ts";
 
 /** A listing that sells places at the given price, remembered by name. */
 type SellsPlacesAt = (

@@ -12,12 +12,12 @@ import {
   type PublicPurchase,
   sellAndFillPublicBooking,
 } from "#test/specs/support/refund-safety/journeys.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import {
   makeSumupCheckoutDue,
   withSumupCheckoutStatus,
 } from "#test-utils/sumup.ts";
+import type { TicketsWorld } from "./world.ts";
 
 /** What the story holds about the payment the site never heard about. */
 export interface LostSumupPayment {

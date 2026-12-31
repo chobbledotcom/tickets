@@ -16,7 +16,6 @@ import {
   getCheckedInStats,
   sumQuantity,
 } from "#templates/admin/detail-rows.tsx";
-import { HiddenDetailRow } from "#templates/admin/hidden-row.tsx";
 import {
   availablePublicUrl,
   PublicUrlRows,
@@ -34,6 +33,7 @@ import {
 } from "#templates/components/linked-items.tsx";
 import { PageRegions } from "#templates/components/page-structure.tsx";
 import { type Group, hasTicketQuantity, type ListingWithCount } from "#types";
+import { HiddenDetailRow } from "./hidden-row.tsx";
 
 const totalAttendeeCount = sumOf(
   (listing: ListingWithCount) => listing.attendeeCount,

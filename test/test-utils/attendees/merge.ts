@@ -7,12 +7,12 @@ import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { extractInputValue } from "#test-utils/csrf.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import type { Attendee, Listing } from "#types";
+import { saveAttendeeAnswers } from "./helpers.ts";
 
 /** A slot for one of the optional contact fields on a direct attendee booking. */
 type DirectBooking = {

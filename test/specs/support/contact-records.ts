@@ -16,16 +16,13 @@ import {
 } from "#db/contact-preferences.ts";
 import { mapNotNullish } from "#fp";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
-import { openAdminPage } from "#test/specs/support/browser.ts";
 import { whyValueCannotBeSent } from "#test/specs/support/form-controls/rules.ts";
-import type {
-  ReadAboutOneThing,
-  TicketsWorld,
-} from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { controlsIn } from "#test-utils/test-browser/forms.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { openAdminPage } from "./browser.ts";
+import type { ReadAboutOneThing, TicketsWorld } from "./world.ts";
 
 /** What the organiser types into the record's form. A box left out here keeps
  * whatever the page already had in it, the way it would for a person who edits

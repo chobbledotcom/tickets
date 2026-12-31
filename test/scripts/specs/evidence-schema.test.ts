@@ -9,7 +9,7 @@ import {
 } from "#scripts/specs/evidence/schema.ts";
 import { validateSpecSources } from "#scripts/specs/profile.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { registry, source } from "#test/scripts/specs/profile-fixture.ts";
+import { registry, source } from "./profile-fixture.ts";
 
 const catalog = validateSpecSources([source()], registry);
 

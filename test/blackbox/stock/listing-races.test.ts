@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   addBulkItem,
   changeItem,
@@ -7,13 +8,8 @@ import {
   PATH,
   savedItem,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import {
-  addPool,
-  linkPoolListing,
-  POOLS_PATH,
-} from "#test/blackbox/stock/pools.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./items.ts";
+import { addPool, linkPoolListing, POOLS_PATH } from "./pools.ts";
 
 const setup = async () => {
   const { api, bin, listing } = await stockRoom();

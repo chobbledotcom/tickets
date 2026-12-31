@@ -11,8 +11,6 @@ import { createSessionApi } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { uploadImage } from "#test/blackbox/seed.ts";
 import { formToken } from "#test/blackbox/settings.ts";
-import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
-import { moveLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { rawDbClient, runWrite } from "#test-utils/raw-db.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
@@ -22,6 +20,8 @@ import {
   createTestManagerSession,
 } from "#test-utils/session.ts";
 import { enableFeature } from "#test-utils/settings.ts";
+import { addItem, itemBody, stockRoom } from "./items.ts";
+import { moveLocation } from "./locations.ts";
 
 const managerApp = async () =>
   createApp(inProcess, await createTestManagerSession());

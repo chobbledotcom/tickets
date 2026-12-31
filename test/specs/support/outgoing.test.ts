@@ -1,14 +1,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { putsThingsBack } from "#test/specs/support/memory.ts";
+import { putsThingsBack } from "./memory.ts";
 import {
   answersHosts,
   answersTheEmailProviderWith,
   callsTo,
   ensureOutgoingWatch,
-} from "#test/specs/support/outgoing.ts";
-import { worldWith } from "#test/specs/support/world.ts";
+} from "./outgoing.ts";
+import { worldWith } from "./world.ts";
 
 const withFallbackFetch = async (
   run: (world: ReturnType<typeof worldWith>) => Promise<void>,

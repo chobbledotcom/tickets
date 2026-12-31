@@ -10,12 +10,12 @@ import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { resetI18nForTest } from "#i18n";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { createGroup, fetchFeed } from "#test/blackbox/feeds/support.ts";
 import { addListing, openShop, uploadImage } from "#test/blackbox/seed.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withSetting } from "#test-utils/settings.ts";
+import { createGroup, fetchFeed } from "./support.ts";
 
 /** Assert that every label appears in `text` strictly in the given order. */
 const expectInOrder = (text: string, labels: readonly string[]): void => {

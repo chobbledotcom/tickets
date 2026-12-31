@@ -5,18 +5,9 @@
 
 import { expect } from "@std/expect";
 import { requiredMapValue } from "#fp";
-import {
-  savedEntry,
-  whenStatusShows,
-  whenStoreHolds,
-} from "#test/ui/client/scanner/camera-fakes.ts";
-import {
-  el,
-  MODE_KEY,
-  SCAN_PATH,
-  type ScannerHarness,
-} from "#test/ui/client/scanner/fixture.ts";
 import { type FetchResponder, stubFetch } from "#test-utils/fetch-stub.ts";
+import { savedEntry, whenStatusShows, whenStoreHolds } from "./camera-fakes.ts";
+import { el, MODE_KEY, SCAN_PATH, type ScannerHarness } from "./fixture.ts";
 
 export const LIST_KEY = `scanner-tickets-${SCAN_PATH}`;
 /** The first page's address: a request with no cursor. */

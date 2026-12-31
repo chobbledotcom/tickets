@@ -9,19 +9,19 @@
 import { expect } from "@std/expect";
 import { getNoteRows } from "#db/notes/queries.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { emailFor } from "#test/specs/support/emails.ts";
-import { showsPicture } from "#test/specs/support/picture-assertions.ts";
-import {
-  type NoteImage,
-  type ReadAboutOneThing,
-  requiredWorldValue,
-  type TicketsWorld,
-} from "#test/specs/support/world.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { emailFor } from "./emails.ts";
+import { showsPicture } from "./picture-assertions.ts";
+import {
+  type NoteImage,
+  type ReadAboutOneThing,
+  requiredWorldValue,
+  type TicketsWorld,
+} from "./world.ts";
 
 /** The listing every note story books its person onto, so one note shows on
  * the person's page, the attendees list, and the listing's own panels. */

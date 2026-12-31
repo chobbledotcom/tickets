@@ -4,7 +4,7 @@ import {
   attributeFilterHref,
   emptyAttributeFilterView,
   typeFilterHref,
-} from "#templates/admin/listing-attribute-filters.ts";
+} from "#features/dashboard/listing-attribute-filters.ts";
 
 describe("listing attribute filter template helpers", () => {
   it("creates an empty filter view", () => {

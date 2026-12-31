@@ -6,19 +6,16 @@
 
 import { t } from "#i18n";
 import {
-  browserSeenBy,
-  organiserSendsAndIsTold,
-  withAdminPage,
-} from "#test/specs/support/browser.ts";
-import {
-  signInAndRemember,
-  signsInAndCanOpen,
-} from "#test/specs/support/staff-accounts.ts";
-import type { ActOnTheStory, TicketsWorld } from "#test/specs/support/world.ts";
-import {
   TEST_ADMIN_PASSWORD,
   TEST_ADMIN_USERNAME,
 } from "#test-utils/internal.ts";
+import {
+  browserSeenBy,
+  organiserSendsAndIsTold,
+  withAdminPage,
+} from "./browser.ts";
+import { signInAndRemember, signsInAndCanOpen } from "./staff-accounts.ts";
+import type { ActOnTheStory, TicketsWorld } from "./world.ts";
 
 /** The settings page, where the password form lives. */
 const SETTINGS_PAGE = "/admin/settings/account";

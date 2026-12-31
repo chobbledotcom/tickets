@@ -15,8 +15,8 @@ import {
   runSnapshotChild,
 } from "#scripts/mutation/snapshot-child.ts";
 import { projectRoot } from "#scripts/project-root.ts";
-import { LONG_AGO } from "#test/scripts/mutation/isolation-helpers.ts";
 import { pathExists, withTempDir } from "#test-utils/files.ts";
+import { LONG_AGO } from "./isolation-helpers.ts";
 
 const CHILD_VARS = [
   MUTATION_RUN_ID_ENV,

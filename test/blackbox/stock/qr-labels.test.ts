@@ -9,18 +9,12 @@ import { renderSVG } from "uqr";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
-import {
-  addItem,
-  itemBody,
-  LIST,
-  PATH,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
+import { addItem, itemBody, LIST, PATH, stockRoom } from "./items.ts";
+import { addLocation } from "./locations.ts";
 
 const LABELS_HTML = "/admin/stock/labels";
 const LABELS_API = "/api/admin/warehouse/labels";

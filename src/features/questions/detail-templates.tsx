@@ -14,7 +14,6 @@ import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { errorFlash } from "#templates/admin/admin-page.tsx";
-import { answerLevelLabel } from "#templates/admin/answer-level.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import {
@@ -23,6 +22,7 @@ import {
 } from "#templates/components/linked-items.tsx";
 import { orderedChildSection } from "#templates/components/reorder-list.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
+import { answerLevelLabel } from "./answer-level.ts";
 import { answerTextForm, getQuestionTextForm } from "./forms.ts";
 
 /** Which listings a question applies to: the assign-to-listings form (or, in

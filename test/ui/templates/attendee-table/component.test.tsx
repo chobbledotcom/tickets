@@ -2,16 +2,16 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { testAttendee } from "#test-utils/factories.ts";
+import { testRadioQuestion } from "#test-utils/factories-questions.ts";
 import {
   attendeeTableSuite,
   makeOpts,
   makeRow,
   render,
   zaraAliceRows,
-} from "#test/ui/templates/attendee-table/shared.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { testAttendee } from "#test-utils/factories.ts";
-import { testRadioQuestion } from "#test-utils/factories-questions.ts";
+} from "./shared.ts";
 
 attendeeTableSuite(() => {
   describe("component", () => {
