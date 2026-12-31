@@ -23,13 +23,13 @@ import { childCapacityInfo } from "./discovery/combined-capacity.ts";
 import { applyBookingPageParentSoldOut } from "./discovery.ts";
 import { pageMedia } from "./page-media.ts";
 import { bookingNavKey, publicMenu } from "./site-nav.ts";
-import type { ChildrenByParentId, TicketCtx } from "./types.ts";
+import type { ChildrenByParentId, GalleryTarget } from "./types.ts";
 
 export type BookingPageRenderInput = {
   allListingIds: number[];
   children: ListingWithCount[];
   childrenByParentId: ChildrenByParentId;
-  galleryTarget: TicketCtx["galleryTarget"];
+  galleryTarget: GalleryTarget;
   groupDescription?: string | undefined;
   includeHolidays: boolean;
   listings: TicketListing[];

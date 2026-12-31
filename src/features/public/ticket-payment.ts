@@ -66,6 +66,7 @@ import type {
 import { listingsWithQuantity } from "./ticket-form.ts";
 import type {
   ChildrenByParentId,
+  GalleryTarget,
   ListingQty,
   TicketCtx,
   TicketSharedContext,
@@ -274,7 +275,7 @@ export const prepareBookingGroup = async (
 export const ticketGalleryTarget = (
   activeListings: readonly TicketListing[],
   group?: Group,
-): TicketSharedContext["galleryTarget"] => {
+): GalleryTarget => {
   if (group) return { id: group.id, type: "group" };
   if (activeListings.length === 1) {
     const sole = requireValue(
@@ -320,7 +321,7 @@ const bookingSelection = (
  * holidays only when the page has children. */
 const loadBookingPage = async (
   activeListings: TicketListing[],
-  galleryTarget: TicketCtx["galleryTarget"],
+  galleryTarget: GalleryTarget,
   listingIds: number[],
   allListingIds: number[],
   childrenByParentId: ChildrenByParentId,
@@ -439,7 +440,6 @@ export const getTicketContext = async (
     childDatesById,
     childrenByParentId,
     dates,
-    galleryTarget,
     listings: loadedListings,
     packageGroupRemainingByGroupId:
       capacity?.groupRemainingByGroupId ?? new Map<number, number>(),

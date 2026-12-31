@@ -179,7 +179,6 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
       childrenByParentId,
       dates: [],
       galleryImages: [],
-      galleryTarget: null,
       listings,
       packageGroupRemainingByGroupId: new Map(),
       packageMemberGroupIds: new Map(),
