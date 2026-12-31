@@ -88,10 +88,12 @@ export const ticketCapacity = (
  */
 export const loadChildrenByParentId = async (
   listings: TicketListing[],
+  groupRemainingByGroupId?: ReadonlyMap<number, number>,
 ): Promise<ChildrenByParentId> => {
   const children = await childRows(listings.map((e) => e.listing.id));
   const hydrated = await buildTicketListingsWithGroupCapacity(
     distinctListings([...children.values()].flat()),
+    groupRemainingByGroupId,
   );
   const byId = new Map(hydrated.map((info) => [info.listing.id, info]));
   return mapMapValues(children, ticketsFrom(byId));

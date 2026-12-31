@@ -84,7 +84,9 @@ export const parentRequiresChild = async (
  * a child that cannot be booked alone. */
 export const withActiveListings = async (
   slugs: string[],
-  handler: ResponseHandler<[listings: TicketListing[]]>,
+  handler: ResponseHandler<
+    [listings: TicketListing[], groupRemaining: ReadonlyMap<number, number>]
+  >,
 ): Promise<Response> => {
   const listings = await getListingsBySlugs(slugs);
   const active = compact(listings).filter((e) => e.active);
@@ -93,5 +95,6 @@ export const withActiveListings = async (
   if (blocked.size > 0) return notFoundResponse();
   return handler(
     await buildTicketListingsWithGroupCapacity(active, groupRemaining),
+    groupRemaining,
   );
 };

@@ -16,7 +16,6 @@ import { matchKey } from "#shared/keys.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { ListingWithCount } from "#types";
 import { dropChildListings, withActiveListings } from "./page-listings.ts";
-import { renderCtx } from "./render-context.ts";
 import { ticketResponse } from "./ticket-form.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
 import { type BookingGroup, getTicketContext } from "./ticket-payment.ts";
@@ -32,6 +31,7 @@ type BookingRequest = {
   /** Slugs forming the default `/ticket/<slugs>` form action. */
   slugs: string[];
   listings: TicketListing[];
+  groupRemaining?: ReadonlyMap<number, number> | undefined;
   selection?: Parameters<typeof getTicketContext>[1];
   overrides?: Partial<TicketSharedContext> | undefined;
   prefill?: TicketCtx["prefill"] | undefined;
@@ -43,16 +43,23 @@ type BookingRequest = {
 /** Build the rendering context: derive the booking context from the listings
  * and mint a fresh CSRF token. */
 const buildTicketCtx = async (
-  { request, slugs, listings, selection, overrides, prefill }: BookingRequest,
+  {
+    request,
+    slugs,
+    listings,
+    groupRemaining,
+    selection,
+    overrides,
+    prefill,
+  }: BookingRequest,
   showPage: boolean,
 ): Promise<TicketCtx> => {
   const [sharedCtx] = await Promise.all([
-    getTicketContext(listings, selection, showPage),
+    getTicketContext(listings, selection, showPage, groupRemaining),
     signCsrfToken(),
   ]);
   return {
     baseUrl: getBaseUrl(request),
-    listings,
     slugs,
     ...sharedCtx,
     ...overrides,
@@ -67,7 +74,7 @@ export const handleTicket = async (args: BookingRequest): Promise<Response> => {
   const showPage = request.method === "GET";
   const ctx = await buildTicketCtx(args, showPage);
   const response = showPage
-    ? ticketResponse(await renderCtx(ctx))()
+    ? ticketResponse(ctx)()
     : mode === "calculate"
       ? await calculateTicket(request, ctx)
       : await submitTicket(request, ctx);
@@ -120,8 +127,9 @@ export const handleBySlugs: BySlugsHandler<Promise<Response>> = (
   slugs,
   mode,
 ) =>
-  withActiveListings(slugs, (listings) =>
+  withActiveListings(slugs, (listings, groupRemaining) =>
     handleTicket({
+      groupRemaining,
       listings,
       mode,
       prefill: parseQuantityPrefill(request, listings),
@@ -175,6 +183,7 @@ export const renderTicketFlow =
         groupRemaining,
       ));
     return handleTicket({
+      groupRemaining,
       listings: activeListings,
       mode: options.mode,
       overrides: options.overrides,

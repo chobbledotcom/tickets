@@ -156,4 +156,92 @@ describeWithEnv("ticket page reads", { db: true, triggers: true }, () => {
       );
     }
   });
+
+  it("batches cold and warm reads for parent, package, and cart booking pages", async () => {
+    const { api } = await openShop();
+    const sharedCap = await createGroup(api, {
+      max_attendees: 10,
+      name: "Hall cap",
+    });
+    const child = await addListing(api, {
+      group_ids: [sharedCap.id],
+      max_attendees: 8,
+      name: "Side seat",
+    });
+    const parent = await addListing(api, {
+      child_listing_ids: [child.id],
+      group_ids: [sharedCap.id],
+      max_attendees: 8,
+      name: "Main hall",
+    });
+    const pkg = await createGroup(api, {
+      is_package: true,
+      max_attendees: 10,
+      name: "Bundle pass",
+    });
+    await addListing(api, {
+      child_listing_ids: [child.id],
+      group_ids: [pkg.id, sharedCap.id],
+      max_attendees: 8,
+      name: "Bundle host",
+    });
+    const extra = await addListing(api, {
+      max_attendees: 10,
+      name: "Add-on poster",
+    });
+    const measureCold = (label: string, path: string, expected: string[]) =>
+      measureWarmRequest(
+        async () => {
+          await api.put(`/api/admin/listings/${extra.id}`, {
+            name: `Poster ${label}`,
+          });
+          await api.put(`/api/admin/groups/${pkg.id}`, {
+            name: "Bundle pass",
+          });
+        },
+        () => assertPublicHtml(path, ...expected),
+      );
+    const parentCold = await measureCold("one", `/ticket/${parent.slug}`, [
+      parent.slug,
+      "Main hall",
+      "Side seat",
+    ]);
+    const parentWarm = await measureWarmRequest(
+      () => assertPublicHtml(`/ticket/${parent.slug}`, "Main hall"),
+      () =>
+        assertPublicHtml(`/ticket/${parent.slug}`, "Main hall", "Side seat"),
+    );
+    const pkgCold = await measureCold("two", `/ticket/${pkg.slug}`, [
+      "Bundle pass",
+      "Bundle host",
+      "Side seat",
+    ]);
+    const pkgWarm = await measureWarmRequest(
+      () => assertPublicHtml(`/ticket/${pkg.slug}`, "Bundle pass"),
+      () =>
+        assertPublicHtml(`/ticket/${pkg.slug}`, "Bundle pass", "Bundle host"),
+    );
+    const cartCold = await measureCold(
+      "three",
+      `/ticket/${pkg.slug}+${extra.slug}`,
+      ["Bundle pass", "Bundle host", "Side seat", "Poster three"],
+    );
+    const cartWarm = await measureWarmRequest(
+      () =>
+        assertPublicHtml(`/ticket/${pkg.slug}+${extra.slug}`, "Bundle pass"),
+      () =>
+        assertPublicHtml(
+          `/ticket/${pkg.slug}+${extra.slug}`,
+          "Bundle pass",
+          "Side seat",
+          "Poster",
+        ),
+    );
+    expect(parentCold.calls).toBeLessThanOrEqual(4);
+    expect(parentWarm.calls).toBeLessThanOrEqual(3);
+    expect(pkgCold.calls).toBeLessThanOrEqual(4);
+    expect(pkgWarm.calls).toBeLessThanOrEqual(3);
+    expect(cartCold.calls).toBeLessThanOrEqual(5);
+    expect(cartWarm.calls).toBeLessThanOrEqual(4);
+  });
 });

@@ -10,10 +10,11 @@
 import { zip } from "@std/collections/zip";
 import { buildPagePackage } from "#booking/page-packages.ts";
 import { hmacHash } from "#crypto/hashing.ts";
+import { readPage } from "#db/fill-together.ts";
 import { groups } from "#db/groups.ts";
-import { getListingsBySlugs } from "#db/listings/records.ts";
+import { listingsBySlugIndexesPart } from "#db/listings/records.ts";
 import { notFoundResponse } from "#features/http/response.ts";
-import { compact, unique, uniqueBy } from "#fp";
+import { requiredMapValue, unique, uniqueBy } from "#fp";
 import { idSet } from "#shared/fp/records.ts";
 import type { ListingWithCount } from "#types";
 import { loadPackageCapacity } from "./child-listings.ts";
@@ -57,15 +58,23 @@ const cartItemKey = (item: CartItem): string =>
 const resolveCartSlugs = async (
   slugs: string[],
 ): Promise<CartItem[] | null> => {
-  const cachedPackages = await Promise.all(
-    slugs.map(async (slug) => {
-      const group = groups.peekByKey(await hmacHash(slug));
-      return group?.isPackage === true ? slug : null;
-    }),
+  const slugIndices = await Promise.all(slugs.map(hmacHash));
+  const indexBySlug = new Map(zip(slugs, slugIndices));
+  const cachedPackageSlugs = new Set(
+    slugs.filter(
+      (slug) =>
+        groups.peekByKey(requiredMapValue(indexBySlug, slug))?.isPackage ===
+        true,
+    ),
   );
-  const cachedPackageSlugs = new Set(compact(cachedPackages));
   const listingSlugs = slugs.filter((slug) => !cachedPackageSlugs.has(slug));
-  const listings = await getListingsBySlugs(listingSlugs);
+  const listingIndices = listingSlugs.map((slug) =>
+    requiredMapValue(indexBySlug, slug),
+  );
+  const { listings } = await readPage({
+    groups: groups.byKeysPart(slugIndices),
+    listings: listingsBySlugIndexesPart(listingIndices),
+  });
   const listingBySlug = new Map(zip(listingSlugs, listings));
   const missingSlugs = unique(
     [...listingBySlug].flatMap(([slug, listing]) =>
