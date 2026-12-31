@@ -4,10 +4,10 @@
  */
 
 import { maxBy } from "@std/collections/max-by";
+import { dayStartMs, storedBookingDays, utcDay } from "#booking/days.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { Holiday } from "#features/holidays/db.ts";
 import { filter, once } from "#fp";
-import { dayStartMs, storedBookingDays, utcDay } from "#shared/booking-days.ts";
 import { DAY_NAMES } from "#shared/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { DAY_MS } from "#shared/time-constants.ts";

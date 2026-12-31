@@ -8,7 +8,7 @@ import {
   ledgerEntryEditHref,
   listingLedgerHref,
   serviceCostLedgerHref,
-} from "#shared/ledger-links.ts";
+} from "#shared/ledger/links.ts";
 
 describe("ledger links", () => {
   it("the edit form href carries the transfer id and encoded return URL", () => {

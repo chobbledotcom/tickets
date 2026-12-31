@@ -5,16 +5,16 @@ import { withTransaction } from "#db/client.ts";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
-import { listingInputToEdge } from "#shared/listing-edge.ts";
 import {
   keepDailyListingDate,
   performListingDelete,
   refuseUndatedListingSwitch,
   toggleListingActive,
   validateListingInput,
-} from "#shared/listings-actions.ts";
+} from "#shared/listings/actions.ts";
+import { listingInputToEdge } from "#shared/listings/edge.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
-import { downloadRaw, uploadRaw } from "#shared/storage.ts";
+import { downloadRaw, uploadRaw } from "#shared/storage/index.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";

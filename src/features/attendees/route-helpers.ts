@@ -14,20 +14,20 @@ import { requireListingsWithCountsByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { applyFlash } from "#features/csrf.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { applyFlash } from "#features/http/csrf.ts";
 import {
   createEntityHandler,
   entityFormById,
   type IdFormHandler,
-} from "#features/entity.ts";
-import { htmlResponse } from "#features/response.ts";
+} from "#features/http/entity.ts";
+import { htmlResponse } from "#features/http/response.ts";
 import {
   formGuardAt,
   formPolicyAt,
   pageGuardAt,
-} from "#features/route-gates.ts";
-import { getSearchParam } from "#features/url.ts";
+} from "#features/http/route-gates.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { byId, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import type { PaymentRecoveryAction } from "#payment/admit-move.ts";
@@ -38,7 +38,7 @@ import {
 } from "#shared/attendees/notification-flags.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { pairKey } from "#shared/keys.ts";
-import { parseListingFields } from "#shared/listing-fields.ts";
+import { parseListingFields } from "#shared/listings/fields.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type {

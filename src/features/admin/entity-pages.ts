@@ -9,10 +9,10 @@
  * and never depends on the best-effort form stash to reach the next GET.
  */
 
-import { type AuthSession, recordPageGuardFor } from "#features/auth.ts";
-import { applyFlash } from "#features/csrf.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import { getBaseUrl } from "#features/url.ts";
+import { type AuthSession, recordPageGuardFor } from "#features/auth/index.ts";
+import { applyFlash } from "#features/http/csrf.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
+import { getBaseUrl } from "#features/http/url.ts";
 import type {
   AdminRouteIntent,
   AdminSurfaceContext,

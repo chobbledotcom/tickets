@@ -8,9 +8,9 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import {
   createIdEntityHandler,
   type IdRouteHandler,
-} from "#features/entity.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import { pageGuardAt, pageGuardRun } from "#features/route-gates.ts";
+} from "#features/http/entity.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
+import { pageGuardAt, pageGuardRun } from "#features/http/route-gates.ts";
 import { sortedByString } from "#fp-strings";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import { processScan } from "./answer.ts";

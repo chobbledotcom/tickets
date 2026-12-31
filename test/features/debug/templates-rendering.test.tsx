@@ -7,11 +7,8 @@ import {
 } from "#features/debug/templates.tsx";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import {
-  debugOwnerSession,
-  makeDebugState,
-} from "#test/features/debug/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { debugOwnerSession, makeDebugState } from "./helpers.ts";
 
 const rowValues = (html: string, label: string): string[] => {
   const marker = `<tr><th>${label}</th><td>`;

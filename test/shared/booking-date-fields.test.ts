@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { bookingDateFields } from "#shared/booking-date-fields.ts";
+import { bookingDateFields } from "#booking/date-fields.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 describe("bookingDateFields", () => {

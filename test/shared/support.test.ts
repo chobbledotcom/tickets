@@ -12,7 +12,7 @@ import {
 } from "#features/support/messages.ts";
 import { isSupportEnabled } from "#shared/admin-email.ts";
 import { setEffectiveDomainForTest } from "#shared/config.ts";
-import { hostEmail } from "#shared/email.ts";
+import { hostEmail } from "#shared/email/index.ts";
 import {
   emailTestSandbox,
   expectSendNoop,

@@ -9,7 +9,7 @@ import {
   decryptImageFilename,
   decryptImageFilenameOrEmpty,
 } from "#shared/images/broken.ts";
-import { getMimeTypeFromFilename } from "#shared/storage.ts";
+import { getMimeTypeFromFilename } from "#shared/storage/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 

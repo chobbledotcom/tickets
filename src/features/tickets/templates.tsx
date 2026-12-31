@@ -3,16 +3,16 @@
  * Ticket view page template - displays attendee ticket information with QR code
  */
 
+import { bookedRangeLabel } from "#booking/date-labels.ts";
 /* jscpd:ignore-start -- imports */
 import type { PackageDisplay } from "#db/groups/package-display.ts";
 import { requiredMapValue, sumOf } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
 import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
 import { formatDatetimeLabel, widestDatedEntry } from "#shared/dates.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { headingLayoutPage } from "#templates/components/heading-layout.tsx";
 import { renderListingImage } from "#templates/public/shared.tsx";

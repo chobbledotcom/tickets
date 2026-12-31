@@ -3,6 +3,7 @@
 import { intersect } from "@std/collections/intersect";
 import { type BuildTreeInput, buildBookingTree } from "#booking/build-tree.ts";
 import type { ChildChoices } from "#booking/child-choices.ts";
+import { bookingDateFields } from "#booking/date-fields.ts";
 import {
   type FoldBase,
   type FoldChildrenResult,
@@ -26,14 +27,13 @@ import {
   activeHolidaysPart,
   getActiveHolidays,
 } from "#features/holidays/db.ts";
+import { checkoutResponse } from "#features/http/payment-response.ts";
+import { getBaseUrl } from "#features/http/url.ts";
 import { bookingFieldsPart } from "#features/modifiers/resolve-db.ts";
-import { checkoutResponse } from "#features/payment-response.ts";
-import { getBaseUrl } from "#features/url.ts";
 import {
   type CheckoutOutcome,
   startCheckoutWith,
 } from "#payment/checkout-outcome.ts";
-import { bookingDateFields } from "#shared/booking-date-fields.ts";
 import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
 import { logDebug } from "#shared/logger.ts";
 import {

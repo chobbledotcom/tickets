@@ -3,12 +3,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
-import { createTwoListingBooking } from "#test/features/checkin/booking-helpers.ts";
-import {
-  postCheckin,
-  readTicketPage,
-  setupCheckinTest,
-} from "#test/features/checkin/helpers.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectIncludesAll,
@@ -25,6 +19,8 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
+import { createTwoListingBooking } from "./booking-helpers.ts";
+import { postCheckin, readTicketPage, setupCheckinTest } from "./helpers.ts";
 
 describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
   describe("GET /checkin/:tokens (unauthenticated)", () => {

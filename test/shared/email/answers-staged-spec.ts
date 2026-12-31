@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type * as Answers from "#shared/email/answers.ts";
-import type { EmailEntry } from "#shared/email.ts";
+import type { EmailEntry } from "#shared/email/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { makeTestEntry } from "#test-utils/factories.ts";
 import { testAnswer } from "#test-utils/factories-questions.ts";

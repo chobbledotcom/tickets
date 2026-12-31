@@ -4,7 +4,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { edgeFieldError } from "#shared/listing-parents-rules.ts";
+import { edgeFieldError } from "#shared/listings/parents-rules.ts";
 import { edgeListing } from "./helpers.ts";
 
 describe("edgeFieldError > built-site plans", () => {

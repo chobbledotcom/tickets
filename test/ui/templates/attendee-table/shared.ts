@@ -1,5 +1,5 @@
 import { beforeAll, describe } from "@std/testing/bdd";
-import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
+import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import { AttendeeTable } from "#templates/attendee-table/component.tsx";
 import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";

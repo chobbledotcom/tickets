@@ -2,7 +2,7 @@
 import { map } from "#fp";
 import { t } from "#i18n";
 import { Flash } from "#shared/forms/flash.tsx";
-import { inferTemplate } from "#shared/listing-templates.ts";
+import { inferTemplate } from "#shared/listings/templates.ts";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
 import { MoneyAdjustSection } from "#templates/admin/money-adjust-section.tsx";
 import { navCtx } from "#templates/admin/nav.tsx";

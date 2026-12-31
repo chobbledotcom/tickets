@@ -1,9 +1,9 @@
 import { afterEach } from "@std/testing/bdd";
 import { bracket } from "#fp";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import { runWithStorageConfig } from "#shared/storage.ts";
+import { runWithStorageConfig } from "#shared/storage/index.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { urlFromFetchInput } from "#test-utils/fetch-stub.ts";
 import { withTempDir } from "#test-utils/files.ts";

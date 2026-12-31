@@ -6,7 +6,7 @@ import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { denoDeployApi } from "#shared/deno-deploy-api.ts";
 import { nowIso } from "#shared/now.ts";
-import { parseReadOnlyFromMs, syncReadOnlyFrom } from "#shared/site-renewal.ts";
+import { parseReadOnlyFromMs, syncReadOnlyFrom } from "#shared/site/renewal.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv(

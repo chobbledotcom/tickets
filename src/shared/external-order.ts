@@ -12,7 +12,7 @@
 import {
   isPublicListing,
   type ListingVisibility,
-} from "#shared/listing-visibility.ts";
+} from "#shared/listings/visibility.ts";
 import type { ListingType } from "#types";
 
 /** The minimal listing shape the catalog is built from. Contains only the

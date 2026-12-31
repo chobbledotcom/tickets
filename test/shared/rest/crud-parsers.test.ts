@@ -5,7 +5,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { ADMIN_API } from "#features/auth.ts";
+import { ADMIN_API } from "#features/auth/index.ts";
 import { paramFault } from "#shared/param-faults.ts";
 import {
   apiBodyPair,

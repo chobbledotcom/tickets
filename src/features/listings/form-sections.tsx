@@ -8,7 +8,7 @@ import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
 import type { ChosenImage } from "#shared/images/picker.ts";
-import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
+import { showUseDefaultsToggle } from "#shared/listings/defaults.ts";
 import {
   type FormSection,
   FormSections,

@@ -15,7 +15,7 @@ import {
   serializeListingDefaults,
   setListingDefaultFields,
   showUseDefaultsToggle,
-} from "#shared/listing-defaults.ts";
+} from "#shared/listings/defaults.ts";
 import { testListing } from "#test-utils/factories.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 

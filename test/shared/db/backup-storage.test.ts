@@ -12,7 +12,7 @@ import {
   parseBackupTime,
   pruneOldBackups,
 } from "#features/backups/storage.ts";
-import { listFiles, uploadRaw } from "#shared/storage.ts";
+import { listFiles, uploadRaw } from "#shared/storage/index.ts";
 import { setDeleteOverride } from "#shared/test-overrides.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";

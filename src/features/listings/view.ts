@@ -10,7 +10,7 @@ import {
   type AttendeeListSetup,
   type DateOption,
   readAttendeeListState,
-} from "#shared/attendee-list-controls.ts";
+} from "#shared/attendees/list-controls.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { coveredDays } from "#shared/dates.ts";
 import type { DateString } from "#shared/validation/date-string.ts";

@@ -11,6 +11,7 @@
  * - The recovery task turns it into the event that moves its row along.
  */
 
+import type { BookingIntent } from "#booking/intent.ts";
 import {
   classifySessionIntent,
   type SessionIntentResult,
@@ -35,7 +36,6 @@ import {
   isSessionRejection,
   type SessionRejection,
 } from "#payment/validated-session.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import {
   getPaymentProviderForExistingPayments,

@@ -1,7 +1,7 @@
 import { bookingError } from "#booking/form.ts";
 import { belowMinError } from "#booking/min-refusal.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
 
 /**
@@ -21,14 +21,14 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import { listingQuestionsPart } from "#db/questions/queries.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
-import { keepParentDailyDatesChildrenCanServe } from "#features/public/booking-dates.ts";
-import { standalonePageServes } from "#features/public/page-listings.ts";
 import {
   htmlResponse,
   jsonResponse,
   notFoundResponse,
-} from "#features/response.ts";
-import { formPolicyAt, pageGuardRun } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import { formPolicyAt, pageGuardRun } from "#features/http/route-gates.ts";
+import { keepParentDailyDatesChildrenCanServe } from "#features/public/booking-dates.ts";
+import { standalonePageServes } from "#features/public/page-listings.ts";
 import { identity } from "#fp";
 import {
   createAuthedFormRoute,

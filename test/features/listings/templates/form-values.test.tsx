@@ -13,7 +13,7 @@ import {
   renderDayPricesFieldset,
 } from "#features/listings/form-values.tsx";
 import { t } from "#i18n";
-import type { ListingDefaults } from "#shared/listing-defaults.ts";
+import type { ListingDefaults } from "#shared/listings/defaults.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 

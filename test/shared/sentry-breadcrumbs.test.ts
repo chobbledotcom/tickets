@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { linesForRequest } from "#shared/sentry-breadcrumbs.ts";
+import { linesForRequest } from "#shared/sentry/breadcrumbs.ts";
 
 const line = (message: string) => ({ message });
 

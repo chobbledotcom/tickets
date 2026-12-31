@@ -15,7 +15,7 @@ import {
   initSentry,
   releaseFromCommit,
   sendSentryTest,
-} from "#shared/sentry.ts";
+} from "#shared/sentry/index.ts";
 import { type EnvScope, withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { resetSentry } from "#test-utils/sentry.ts";

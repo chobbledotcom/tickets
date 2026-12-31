@@ -3,11 +3,11 @@
 src/features/catalog-transfer/bundle.ts::idAt~0f3p3n9  Inserted id missing → "" audited:1ihddh3 # Each plan adds one INSERT. A successful batch returns one result per statement in order. insertedRowId returns a positive id or throws before idAt. Each slice has its plan's length, and each index comes from that plan's map.
 src/features/catalog-transfer/bundle.ts::writeBundle.slugAt~0o6narl  Bundle slug missing → "" audited:1ihddh3 # freshSlugs returns a dense array of listingCount + groupCount entries or throws. Listing indices cover the first listingCount entries. Group indices start at listingCount and end before the array length. Neither lookup can miss.
 
-src/features/auth.ts::recordPageGuardFor~01c7xvj  ?? → || audited:0szx1ok # audience is undefined or a readonly AdminLevel array; every array is truthy, and both operators send undefined to the route audience
+src/features/auth/index.ts::recordPageGuardFor~01c7xvj  ?? → || audited:0szx1ok # audience is undefined or a readonly AdminLevel array; every array is truthy, and both operators send undefined to the route audience
 
-src/features/response.ts::maybeStashForm.source~05i3xv9  ?? → || audited:0alv5k0 # Explicit forms are URLSearchParams objects or undefined. Captured forms are FormParams objects or null. Every present object is truthy.
-src/features/response.ts::redirect.u~19lyeo7  ?? → || audited:0alv5k0 # localDestinationUrlOrNull returns a URL object or null. Both operators keep every URL and use the default only for null.
-src/features/response.ts::redirect.flash~0r1iimg  ?? → || audited:0alv5k0 # maybeStashForm returns null or a non-empty token from generateSecureToken. Both operators select undefined only for null.
+src/features/http/response.ts::maybeStashForm.source~05i3xv9  ?? → || audited:0alv5k0 # Explicit forms are URLSearchParams objects or undefined. Captured forms are FormParams objects or null. Every present object is truthy.
+src/features/http/response.ts::redirect.u~19lyeo7  ?? → || audited:0alv5k0 # localDestinationUrlOrNull returns a URL object or null. Both operators keep every URL and use the default only for null.
+src/features/http/response.ts::redirect.flash~0r1iimg  ?? → || audited:0alv5k0 # maybeStashForm returns null or a non-empty token from generateSecureToken. Both operators select undefined only for null.
 
 src/features/settings/general.ts::paymentProviderSaver.validate~1wzn0s8  0 → 1 audited:0nng68d # recoveryChoices is never length 1: a single configured provider resolves unambiguously in existingPaymentProviderState, so the list is empty or holds two or more
 src/features/logistics/run-sheet-settings.ts::refusal~1upmjlm   → "mutated" audited:1q5rx7z # The Liquid engine reads an empty template and the plain text "mutated" without an error, so validateEditableTemplate gives null for both, as the early return does
@@ -43,7 +43,7 @@ src/features/public/ticket-form.ts::ticketFormErrorResponse.url~0i79mbu  ?? → 
 src/features/catalog-transfer/schema.ts::ListingDataSchema~0mwju9v  ?? → || audited:0zgbtzi # durationDays is validated to be at least 1, so `?? 1` and `|| 1` pick the same value
 
 # middleware.ts: buildCspHeader provider fallback.
-src/features/middleware.ts::buildCspHeader.provider~130hma6 ??→|| audited:00jsdaf # payment.provider is PaymentProviderType|null; every non-null member is a non-empty provider word, so ?? and || agree
+src/features/http/middleware.ts::buildCspHeader.provider~130hma6 ??→|| audited:00jsdaf # payment.provider is PaymentProviderType|null; every non-null member is a non-empty provider word, so ?? and || agree
 
 # group-page-data fallbacks have operands whose only falsy non-null value
 # coincides with the fallback.
@@ -110,11 +110,11 @@ src/features/listings/edit.ts::resolveErrorTemplateId~1v3vh1c  ?? → || audited
 src/features/listings/switch.ts::wouldBeStartDates.bookableDays~1cjnzpk ??→||  audited:0k6r30c   # input.bookableDays is a string array or undefined, and an array is always truthy, even when empty
 src/features/listings/switch.ts::wouldBeStartDates.durationDays~17u5l16 ??→||  audited:0k6r30c   # input.durationDays is undefined or a whole number the durationDays field validates to 1 or more, so it is never falsy
 src/features/listings/switch.ts::AssignProbe.constructor~1e9p7fd  the assign probe always rolls back → "" audited:0k6r30c # probeAssignDates catches every AssignProbe by instanceof and returns only its fits, so no caller can read the message
-src/features/auth.ts::cookieSessionOrFailure~1y4flpo  ?? → || audited:0szx1ok # getAuthenticatedSession gives back an AuthSession object or null, and objects are always truthy
-src/features/auth-body.ts::parseCsrfBody.err~0lmzdfk   → "mutated" audited:0szx1ok # the fallback is only reached when the header is absent, and every value that is not a signed token fails verification the same way
-src/features/auth-body.ts::parseCsrfBody~091hnp4  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
-src/features/auth-body.ts::parseCsrfBody.err~0z5gl2h →"mutated"  audited:0szx1ok   # the fallback is only reached when the field is absent, and every value that is not a signed token fails verification the same way
-src/features/auth-body.ts::parseCsrfBody~1gwik7o  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
+src/features/auth/index.ts::cookieSessionOrFailure~1y4flpo  ?? → || audited:0szx1ok # getAuthenticatedSession gives back an AuthSession object or null, and objects are always truthy
+src/features/auth/body.ts::parseCsrfBody.err~0lmzdfk   → "mutated" audited:0szx1ok # the fallback is only reached when the header is absent, and every value that is not a signed token fails verification the same way
+src/features/auth/body.ts::parseCsrfBody~091hnp4  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
+src/features/auth/body.ts::parseCsrfBody.err~0z5gl2h →"mutated"  audited:0szx1ok   # the fallback is only reached when the field is absent, and every value that is not a signed token fails verification the same way
+src/features/auth/body.ts::parseCsrfBody~1gwik7o  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
 src/features/users/admin-routes.ts::toDisplayUser.inviteExpired~1fwmcbe  false → true audited:14q6lep # For an active user, userStatus returns Active before it reads the expiry flag.
 src/features/users/admin-routes.ts::userRecord.activityName~0yj4u4w  User → "" audited:14q6lep # Only the standard write handlers read activityName. Users has custom create and delete handlers and no standard edit handler.
 src/features/admin/route-tables.ts::idParamOf.name~0rg3o3r   → "mutated" audited:1wg5gnj # the stand-in name for a path with no "/:" is only ever fed to the guard below, which throws for every name that is not "id" and does not end with "Id", and the message it throws names the pattern rather than the name

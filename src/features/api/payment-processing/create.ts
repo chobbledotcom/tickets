@@ -6,6 +6,8 @@
  * quantity-0 placeholder instead of dropping a paid customer.
  */
 
+import type { BookingIntent, BookingItem } from "#booking/intent.ts";
+import { bookingsForOrder, checkoutBookingLines } from "#booking/lines.ts";
 import { lineGroupId } from "#booking/signed-metadata.ts";
 import type {
   AttendeeInput,
@@ -21,12 +23,7 @@ import type { PaymentResult } from "#features/api/webhook-types.ts";
 import { withSubscriptionPlan } from "#features/subscriptions/booking-plan.ts";
 import { requiredMapValue } from "#fp";
 import { paymentReferenceOf } from "#payment/validated-session.ts";
-import { refusedOrderItem } from "#shared/attendee-failures.ts";
-import type { BookingIntent, BookingItem } from "#shared/booking-intent.ts";
-import {
-  bookingsForOrder,
-  checkoutBookingLines,
-} from "#shared/booking-lines.ts";
+import { refusedOrderItem } from "#shared/attendees/failures.ts";
 import { bookingBatchPlan } from "#shared/checkout-complete.ts";
 import type { PricedOrder } from "#shared/checkout-pricing.ts";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";

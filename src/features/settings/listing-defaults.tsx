@@ -18,7 +18,7 @@ import {
   listingDefaultInputName,
   listingDefaultLabelKey,
   openListingDefaultFields,
-} from "#shared/listing-defaults.ts";
+} from "#shared/listings/defaults.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";

@@ -16,13 +16,16 @@ import {
 } from "#db/attendees/tokens.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { notFoundResponse, publicPageResponse } from "#features/response.ts";
-import type { PathMethodRoute } from "#features/types.ts";
+import {
+  notFoundResponse,
+  publicPageResponse,
+} from "#features/http/response.ts";
+import type { PathMethodRoute } from "#features/http/types.ts";
 import { byId, compact, unique } from "#fp";
 import type { WalletPassData } from "#shared/apple-wallet.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { MAX_TOKEN_404S } from "#shared/limits.ts";
-import { listingDetails } from "#shared/listing-details.ts";
+import { listingDetails } from "#shared/listings/details.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { getRequestClientIp } from "#shared/request-context.ts";
 import { requireValue } from "#shared/required-value.ts";

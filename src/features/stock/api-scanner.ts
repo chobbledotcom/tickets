@@ -9,9 +9,9 @@ import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { inspectWarehouseRecord } from "#db/stock/scanner-inspect.ts";
 import { moveStockItem } from "#db/stock/scanner-ops.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { withAuth } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { adminApiIdParam } from "#shared/admin-api-resources.ts";
 import {

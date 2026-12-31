@@ -15,8 +15,8 @@ import {
   wrapAroundNeighbours,
 } from "#shared/entity-pages/core.ts";
 import { savedFormValueOrNull } from "#shared/forms/saved-data.ts";
-import { loadSiteSecretsStatus } from "#shared/site-secrets.ts";
-import { loadSiteSupportMessage } from "#shared/site-support-message.ts";
+import { loadSiteSecretsStatus } from "#shared/site/secrets.ts";
+import { loadSiteSupportMessage } from "#shared/site/support-message.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { Icon, type IconName } from "#templates/components/actions.tsx";
 import { DatabaseKeySection } from "./database-key-template.tsx";

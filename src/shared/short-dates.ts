@@ -1,10 +1,10 @@
 // effects: pure
 /** Compact calendar dates and ordinal hover tooltips for UI display. */
 
+import { MONTH_NAMES } from "#booking/date-labels.ts";
+import { utcDay } from "#booking/days.ts";
+import type { BookingPeriod } from "#booking/timing.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { MONTH_NAMES } from "#shared/booking-date-labels.ts";
-import { utcDay } from "#shared/booking-days.ts";
-import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { dailyBookingSpan } from "#shared/dates.ts";
 import { DAY_NAMES } from "#shared/day-names.ts";
 import { requireValue } from "#shared/required-value.ts";

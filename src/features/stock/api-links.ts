@@ -22,9 +22,13 @@ import {
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { identifierMismatchMessage } from "#features/admin/confirmation.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn, RouteParams } from "#features/router.ts";
+import {
+  type AuthPolicy,
+  type AuthSession,
+  withAuth,
+} from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { camelCaseKeys, snakeCaseKeys } from "#shared/column-names.ts";
 import { apiBodyRoute, parseApiBody } from "#shared/rest/crud-parsers.ts";

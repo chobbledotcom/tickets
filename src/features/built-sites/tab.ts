@@ -3,7 +3,7 @@
  * write that failed answers its failure line, on that tab. */
 
 import { logActivity } from "#db/activity-log.ts";
-import { errorRedirect, redirect } from "#features/response.ts";
+import { errorRedirect, redirect } from "#features/http/response.ts";
 import { identity } from "#fp";
 import { adminPath } from "#shared/admin-surface.ts";
 import { tabPath } from "#shared/entity-pages/core.ts";

@@ -16,7 +16,7 @@ import {
 } from "#db/groups.ts";
 import { listingEdges, readListingLinksFor } from "#db/listing-parents.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
-import { notFoundResponse } from "#features/response.ts";
+import { notFoundResponse } from "#features/http/response.ts";
 import { compact, requiredMapValue, uniqueBy } from "#fp";
 import { sortListings } from "#shared/sort-listings.ts";
 import type { Group, ListingWithCount } from "#types";

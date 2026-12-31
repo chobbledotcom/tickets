@@ -24,8 +24,8 @@ import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { entityFormById } from "#features/entity.ts";
-import { notFoundResponse, redirect } from "#features/response.ts";
+import { entityFormById } from "#features/http/entity.ts";
+import { notFoundResponse, redirect } from "#features/http/response.ts";
 import { t } from "#i18n";
 import { getFlash } from "#shared/flash-context.ts";
 import { flatField } from "#shared/flat-text.ts";

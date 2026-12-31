@@ -332,7 +332,7 @@ const sendNtfyCopy = async (context: ErrorContext): Promise<void> => {
 
 /** Send the Sentry report for an error, loading the sender on first use. */
 const sentryCopy = async (context: ErrorContext): Promise<void> => {
-  const { captureServerError } = await import("#shared/sentry.ts");
+  const { captureServerError } = await import("#shared/sentry/index.ts");
   await captureServerError(context);
 };
 

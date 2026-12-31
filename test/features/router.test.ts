@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { createRouter } from "#features/router.ts";
+import { createRouter } from "#features/http/router.ts";
 
 describe("route matching", () => {
   it("extracts slug and generic parameters", async () => {

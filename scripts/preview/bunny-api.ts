@@ -22,13 +22,13 @@ import {
   deleteBunny,
   listBunnyPages,
   plainBunnyResult,
-} from "#shared/bunny-api.ts";
-import { bunnyDbClient } from "#shared/bunny-db.ts";
+} from "#shared/bunny/api.ts";
+import { bunnyDbClient } from "#shared/bunny/db.ts";
 import {
   listEdgeScriptSecretsImpl,
   requestCreateEdgeScript,
   setEdgeScriptSecretImpl,
-} from "#shared/bunny-edge-script.ts";
+} from "#shared/bunny/edge-script.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 

@@ -4,7 +4,7 @@ import {
   adminDuplicateListingPage,
   adminListingNewPage,
 } from "#features/listings/form-pages.tsx";
-import { runWithStorageConfig } from "#shared/storage.ts";
+import { runWithStorageConfig } from "#shared/storage/index.ts";
 import {
   detailHtml,
   editPanelHtml,

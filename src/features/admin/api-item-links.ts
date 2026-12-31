@@ -3,9 +3,9 @@
  */
 
 import { readPart } from "#db/fill-together.ts";
-import { withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { withAuth } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { itemLinkOptionsPart } from "#shared/item-links/options.ts";
 import { ADMIN_API_MOUNT } from "./api-mount.ts";
 

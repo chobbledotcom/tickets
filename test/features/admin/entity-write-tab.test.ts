@@ -14,7 +14,7 @@ import {
   submittedValueProps,
   writeFormTab,
 } from "#features/admin/entity-write-tab.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

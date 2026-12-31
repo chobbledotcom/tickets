@@ -9,7 +9,7 @@ import { expect } from "@std/expect";
 import { spy } from "@std/testing/mock";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { bracket, map } from "#fp";
-import type { WebhookListing, WebhookPayload } from "#shared/webhook.ts";
+import type { WebhookListing, WebhookPayload } from "#shared/webhook/index.ts";
 import { makeTestEntry } from "#test-utils/factories.ts";
 import { stubFetchEachTest, type TestFetch } from "#test-utils/fetch-stub.ts";
 import type { EmailEntry } from "#test-utils/internal.ts";

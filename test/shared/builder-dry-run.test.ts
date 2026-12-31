@@ -13,8 +13,8 @@ import {
   dryRunOrFetchText,
   runWithSiteBuildScope,
 } from "#features/builder/dry-run.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import { supportMessageApi } from "#shared/site-support-message.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
+import { supportMessageApi } from "#shared/site/support-message.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";

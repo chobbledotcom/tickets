@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
+import { bookedRangeLabel } from "#booking/date-labels.ts";
 import {
   addDays,
   bookedSpanDays,

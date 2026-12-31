@@ -8,7 +8,7 @@ import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { buildFlashCookie } from "#shared/cookies.ts";
-import { initSentry } from "#shared/sentry.ts";
+import { initSentry } from "#shared/sentry/index.ts";
 import { expectIncludesAll, getHeader } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

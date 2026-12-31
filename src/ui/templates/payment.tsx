@@ -3,7 +3,7 @@
  * Payment page templates - success, cancel, error pages
  */
 
-import type { StaffDiagnostics } from "#features/payment-response.ts";
+import type { StaffDiagnostics } from "#features/http/payment-response.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { appendIframeParam, getIframeMode } from "#shared/request-context.ts";

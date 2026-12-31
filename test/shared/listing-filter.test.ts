@@ -13,7 +13,7 @@ import {
   listingFilterLabel,
   listingTypeFromRequest,
   typeFilterOptions,
-} from "#shared/listing-filter.ts";
+} from "#shared/listings/filter.ts";
 import type { ListingType } from "#types";
 
 // The filter labels resolve through the catalog, so it must be loaded first.

@@ -7,7 +7,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { edgeFieldError } from "#shared/listing-parents-rules.ts";
+import { edgeFieldError } from "#shared/listings/parents-rules.ts";
 import { edgeListing } from "./helpers.ts";
 
 /** The i18n message a broken edge rule reports for the named listing — the

@@ -3,10 +3,6 @@ import { describe, it } from "@std/testing/bdd";
 import { SCHEMA_HASH } from "#db/migrations.ts";
 import { adminDebugPage } from "#features/debug/templates.tsx";
 import { LIMIT_ENTRIES } from "#shared/limits.ts";
-import {
-  debugOwnerSession,
-  makeDebugState,
-} from "#test/features/debug/helpers.ts";
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
@@ -16,6 +12,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
+import { debugOwnerSession, makeDebugState } from "./helpers.ts";
 
 const debugRow = (label: string, value: string): string =>
   `<tr><th>${label}</th><td>${value}</td></tr>`;

@@ -28,9 +28,9 @@ import {
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { resolveWarehouseScan } from "#db/stock/scan.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { type AuthSession, withAuth } from "#features/auth.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { type AuthSession, withAuth } from "#features/auth/index.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { t } from "#i18n";
 import {
   ADMIN_API_RESOURCES,

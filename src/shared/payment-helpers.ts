@@ -3,16 +3,16 @@
  * Eliminates duplication between stripe.ts/square.ts and their provider adapters.
  */
 
+import type {
+  BookingIntent,
+  BookingItem,
+  ModifierRef,
+} from "#booking/intent.ts";
 import { signedEdgeFor } from "#booking/signed-metadata.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { sealCheckoutBundle } from "#db/checkout-bundles.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { lazyRef, map } from "#fp";
-import type {
-  BookingIntent,
-  BookingItem,
-  ModifierRef,
-} from "#shared/booking-intent.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
   type ErrorCodeType,

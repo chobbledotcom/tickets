@@ -1,10 +1,7 @@
 import { assert } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { adminDebugPage } from "#features/debug/templates.tsx";
-import {
-  debugOwnerSession,
-  makeDebugState,
-} from "#test/features/debug/helpers.ts";
+import { debugOwnerSession, makeDebugState } from "./helpers.ts";
 
 describe("admin debug template", () => {
   it("does not render retired request-based pruning state", () => {

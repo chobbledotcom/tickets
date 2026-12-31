@@ -4,7 +4,7 @@ import { spy } from "@std/testing/mock";
 import { ErrorCode } from "#shared/logger.ts";
 import { computeHmacSha256, hmacToHex } from "#shared/payment-crypto.ts";
 import type { WebhookEvent } from "#shared/payments.ts";
-import { providerWebhookVerifier } from "#shared/webhook-verification.ts";
+import { providerWebhookVerifier } from "#shared/webhook/verification.ts";
 
 const PAYLOAD = '{"data":{"object":{"id":"evt_1"}},"id":"evt_1","type":"paid"}';
 const SECRET = "test-secret";

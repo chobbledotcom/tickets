@@ -1,4 +1,4 @@
-import type { CheckoutTextAnswers } from "#shared/booking-intent.ts";
+import type { CheckoutTextAnswers } from "#booking/intent.ts";
 import type { SessionMetadata } from "#shared/payments.ts";
 import {
   type AnswerLevel,

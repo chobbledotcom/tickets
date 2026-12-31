@@ -9,7 +9,7 @@ import { escapeHtml } from "#jsx/escape-html.ts";
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { moneyPattern } from "#templates/components/price-input.tsx";
 import type { ListingWithCount } from "#types";
 import { pricedMonthsForListing } from "./quantities.ts";

@@ -1,7 +1,7 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { renewalUrlFor } from "#shared/site-renewal.ts";
+import { renewalUrlFor } from "#shared/site/renewal.ts";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { ProsePanel } from "#templates/components/prose-panel.tsx";
 import {

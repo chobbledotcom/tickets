@@ -10,7 +10,7 @@ import {
   checkSubdomainAvailable,
   registerBunnySubdomain,
   validateCustomDomain,
-} from "#shared/bunny-cdn.ts";
+} from "#shared/bunny/cdn.ts";
 import { isBunnyCdnEnabled, isBunnyDnsEnabled } from "#shared/config.ts";
 import { DOMAIN_PATTERN } from "#shared/embed-hosts.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";

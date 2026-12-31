@@ -12,7 +12,7 @@ import { formatBytes } from "#shared/format-units.ts";
 import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_ATTACHMENT_SIZE, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { listingCopyContext } from "#shared/listing-templates.ts";
+import { listingCopyContext } from "#shared/listings/templates.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { closedFieldsFor } from "#shared/records/write-access.ts";
 import {

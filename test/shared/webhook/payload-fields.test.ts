@@ -10,7 +10,7 @@ import type { RegistrationPackagePricing } from "#shared/registration-package-fa
 import {
   buildWebhookPayload,
   type RegistrationEntry,
-} from "#shared/webhook.ts";
+} from "#shared/webhook/index.ts";
 import { defaultEntries } from "#test/shared/webhook/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

@@ -9,7 +9,7 @@
 import { requireOnePrimary } from "#db/client.ts";
 import { STORED_VERSION_TEXT } from "#db/settings/version.ts";
 import { sql } from "#db/sql.ts";
-import { encodeBody } from "#features/response.ts";
+import { encodeBody } from "#features/http/response.ts";
 import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 

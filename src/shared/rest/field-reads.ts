@@ -5,7 +5,7 @@ import * as v from "valibot";
 import { columnName } from "#shared/column-names.ts";
 import { normalizeDatetime } from "#shared/dates.ts";
 import { definedValuesBy } from "#shared/defined-values.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
+import { markdownSource } from "#shared/markdown/source.ts";
 import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import {
   type AsyncResult,

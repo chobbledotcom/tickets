@@ -10,8 +10,12 @@ import { logActivity } from "#db/activity-log.ts";
 import { readPage } from "#db/fill-together.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
-import { authResponsePageRoute } from "#features/route-gates.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  redirect,
+} from "#features/http/response.ts";
+import { authResponsePageRoute } from "#features/http/route-gates.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { formHandlerAt } from "#shared/app-forms.ts";

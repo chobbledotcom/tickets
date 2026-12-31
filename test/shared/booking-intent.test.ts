@@ -2,10 +2,7 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import {
-  BookingIntentSchema,
-  type BookingItem,
-} from "#shared/booking-intent.ts";
+import { BookingIntentSchema, type BookingItem } from "#booking/intent.ts";
 
 /** A minimal booking line that satisfies every schema rule; spread and override
  * one field per case to probe a single boundary in isolation. Every line is

@@ -29,16 +29,20 @@ import { freshSlugs } from "#db/slug-registry.ts";
 import { createVerifiedFormRoute } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { listingAttributeOptions } from "#features/attributes/db.ts";
-import { formPolicyFor } from "#features/auth.ts";
+import { formPolicyFor } from "#features/auth/index.ts";
 import {
   categoryGroupLinks,
   categoryListingLinks,
 } from "#features/categories/db.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  redirect,
+} from "#features/http/response.ts";
+import { pageGuardRun } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { remapDuplicatedGroupEdges } from "#features/listings/parents.ts";
 import { deactivationOrphanedAddOnError } from "#features/modifiers/add-on-reachability.ts";
-import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
-import { pageGuardRun } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
 import { identity, isNotNullish, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { adminDestination, adminPath } from "#shared/admin-surface.ts";
@@ -51,7 +55,7 @@ import {
 import { xCount } from "#shared/count-text.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { matchKey } from "#shared/keys.ts";
-import { buildDuplicateListingInput } from "#shared/listings-actions.ts";
+import { buildDuplicateListingInput } from "#shared/listings/actions.ts";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { itemAt } from "#shared/required-value.ts";

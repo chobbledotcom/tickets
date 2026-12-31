@@ -7,7 +7,7 @@ import {
 import {
   type ListingCopyContext,
   listingCopyContext,
-} from "#shared/listing-templates.ts";
+} from "#shared/listings/templates.ts";
 
 const wordsOf = (copy: ListingCopy): string[] => [
   copy.capacity,

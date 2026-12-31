@@ -9,7 +9,7 @@ import {
   type LedgerScope,
   ledgerScopeParam,
   ledgerScopeSelected,
-} from "#shared/ledger-scope.ts";
+} from "#shared/ledger/scope.ts";
 import { TableActionRow } from "#templates/components/table-action-row.tsx";
 import { DatePicker, type DatePickerDate } from "#templates/date-picker.tsx";
 import type { NamedRecord } from "#types";

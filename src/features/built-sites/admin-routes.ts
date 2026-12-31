@@ -5,16 +5,16 @@ import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { notFoundResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { notFoundResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { isBuilderEnabled } from "#shared/config.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
 import { qualifyingTierListingsPart } from "#shared/renewal-tier.ts";
 import { listWithPart } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { rotateRenewalToken } from "#shared/site-renewal.ts";
-import { addMissingSiteSecrets } from "#shared/site-secrets.ts";
+import { rotateRenewalToken } from "#shared/site/renewal.ts";
+import { addMissingSiteSecrets } from "#shared/site/secrets.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { getBuiltSiteForm } from "#templates/fields/admin.ts";
 import { databaseKeyRoutes } from "./database-key.ts";

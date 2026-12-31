@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { logRefundLedgerError } from "#shared/refund-ledger/log.ts";
-import { initSentry } from "#shared/sentry.ts";
+import { initSentry } from "#shared/sentry/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";

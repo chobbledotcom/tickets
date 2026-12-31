@@ -21,7 +21,7 @@ import {
 import { records, rowValuesOf } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlCommas, sqlName } from "#db/sql.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import { holidays } from "#features/holidays/db.ts";
 import { t } from "#i18n";
 import { getBookableStartDates } from "#shared/dates.ts";

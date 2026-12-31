@@ -6,6 +6,7 @@
  * mid-checkout.
  */
 
+import type { BookingIntent } from "#booking/intent.ts";
 import { belowMinError } from "#booking/min-refusal.ts";
 import {
   bookedOutsideParent,
@@ -17,10 +18,9 @@ import type {
   ListingValidation,
   PaymentFailureResult,
 } from "#features/api/webhook-types.ts";
-import { isRegistrationClosed } from "#features/format.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
 import { requiredMapValue, sumByKey } from "#fp";
 import { t } from "#i18n";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import {
   allocatedChildIds,
   allocatedQuantityByChildId,

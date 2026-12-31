@@ -14,19 +14,24 @@ import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { siteAllowsAction } from "#features/app/action-availability.ts";
-import { type AuthPolicy, type AuthSession, withAuth } from "#features/auth.ts";
-import { authFailure } from "#features/auth-failures.ts";
-import { getAuthenticatedSession } from "#features/auth-session.ts";
+import { authFailure } from "#features/auth/failures.ts";
 import {
-  getAgentRunSheetBookings,
-  runSheetBookingKey,
-} from "#features/logistics/run-sheet-db.ts";
+  type AuthPolicy,
+  type AuthSession,
+  withAuth,
+} from "#features/auth/index.ts";
+import { getAuthenticatedSession } from "#features/auth/session.ts";
 import {
   htmlResponse,
   notFoundResponse,
   publicPageResponse,
   redirectResponse,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
+import { getSearchParam } from "#features/http/url.ts";
+import {
+  getAgentRunSheetBookings,
+  runSheetBookingKey,
+} from "#features/logistics/run-sheet-db.ts";
 import {
   createTokenRoute,
   decryptTokenEntries,
@@ -34,7 +39,6 @@ import {
   type TokenEntry,
   type TokenMethodHandler,
 } from "#features/tickets/token-utils.ts";
-import { getSearchParam } from "#features/url.ts";
 import { filter, lazyRef, map, requiredMapValue } from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { addDays } from "#shared/dates.ts";

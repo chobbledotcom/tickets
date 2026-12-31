@@ -11,7 +11,7 @@
  * The caller adds the Bunny API host to the --allow-net value.
  */
 
-import { siteFetchHosts } from "#shared/site-address.ts";
+import { siteFetchHosts } from "#shared/site/address.ts";
 
 const [siteUrl] = Deno.args;
 

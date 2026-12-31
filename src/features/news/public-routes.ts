@@ -8,8 +8,8 @@
  * render must never 404.
  */
 
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { publicIndex } from "#features/public/public-index.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
 import { publicSlugRoute } from "#features/site-pages/public-routes.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";

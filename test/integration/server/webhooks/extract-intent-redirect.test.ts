@@ -94,7 +94,7 @@ describeWithEnv(
       const { provisionTestBuiltSite } = await import(
         "#test-utils/db-helpers/built-sites.ts"
       );
-      const { bunnyCdnApi } = await import("#shared/bunny-cdn.ts");
+      const { bunnyCdnApi } = await import("#shared/bunny/cdn.ts");
       await insertBuiltSite(
         "Token Site",
         "tok.b-cdn.net",
@@ -213,7 +213,7 @@ describeWithEnv(
       const { provisionTestBuiltSite } = await import(
         "#test-utils/db-helpers/built-sites.ts"
       );
-      const { bunnyCdnApi } = await import("#shared/bunny-cdn.ts");
+      const { bunnyCdnApi } = await import("#shared/bunny/cdn.ts");
       const listings = await getAllListings();
       const monthly = listings.find(
         (e) => e.name === "Monthly multi-tier renewal",

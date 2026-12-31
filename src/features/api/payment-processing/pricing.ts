@@ -7,13 +7,13 @@
  * than completed.
  */
 
+import { calculateBookingFee } from "#booking/fee.ts";
+import type { BookingIntent } from "#booking/intent.ts";
 import { sumByKey, sumOf } from "#fp";
 import {
   type PlaceholderRefund,
   placeholderRefund,
 } from "#payment/placeholder-refund.ts";
-import { calculateBookingFee } from "#shared/booking-fee.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { PricedOrder } from "#shared/checkout-pricing.ts";
 import { pickContactInfo } from "#shared/contact-info.ts";
 import {

@@ -96,7 +96,7 @@ describe("what a mutation snapshot leaves behind", () => {
   });
 
   it("carries every browser bundle the asset build declares", () => {
-    // src/features/assets.ts reads these at module load, so a snapshot that
+    // src/features/app/assets.ts reads these at module load, so a snapshot that
     // dropped one would make every importing suite die at import.
     for (const outfile of Object.values(STATIC_ASSET_OUTFILES)) {
       expect(shouldCopySnapshotPath(outfile)).toBe(true);

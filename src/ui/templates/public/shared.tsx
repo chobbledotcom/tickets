@@ -9,8 +9,8 @@ import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { isContactFormActive } from "#shared/contact-form-state.ts";
-import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
-import { renderPageMarkdown } from "#shared/markdown.ts";
+import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
+import { renderPageMarkdown } from "#shared/markdown/index.ts";
 import {
   LabelledAmount,
   type LabelledAmountProps,

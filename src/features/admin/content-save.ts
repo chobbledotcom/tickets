@@ -7,11 +7,11 @@ import { logActivity } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import type { EntityPage } from "#features/admin/entity-pages.ts";
 import { type RouteTable, recordRoutes } from "#features/admin/route-tables.ts";
+import { redirect } from "#features/http/response.ts";
 import {
   type ImagePanelRecord,
   imagePanelRoutes,
 } from "#features/images/item-routes.ts";
-import { redirect } from "#features/response.ts";
 import { adminDestination, type RecordAreaId } from "#shared/admin-surface.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";

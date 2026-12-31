@@ -7,7 +7,7 @@ import { renderFields } from "#shared/forms/rendering.tsx";
 import {
   mergeListingFields,
   storedListingFields,
-} from "#shared/listing-fields.ts";
+} from "#shared/listings/fields.ts";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import {
   extractContact,

@@ -5,7 +5,7 @@ import {
   siteFetchHosts,
   toStableHostname,
   visitSiteUrl,
-} from "#shared/site-address.ts";
+} from "#shared/site/address.ts";
 
 describe("toStableHostname", () => {
   it("maps a bunny.run hostname to b-cdn.net", () => {

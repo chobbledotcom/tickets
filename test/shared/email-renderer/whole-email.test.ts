@@ -13,7 +13,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { renderEmailContent } from "#shared/email-renderer.ts";
+import { renderEmailContent } from "#shared/email/renderer.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
 import { makeTestEntry } from "#test-utils/factories.ts";
 import type { EmailTemplateType } from "#types";

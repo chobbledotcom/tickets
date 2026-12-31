@@ -1,13 +1,13 @@
-import { shouldBufferRequestBody } from "#features/content-type-rules.ts";
-import { getCleanUrl } from "#features/middleware.ts";
+import { shouldBufferRequestBody } from "#features/http/content-type-rules.ts";
+import { getCleanUrl } from "#features/http/middleware.ts";
+import {
+  bufferRequestBody,
+  type RequestTransform,
+} from "#features/http/request-body.ts";
 import {
   emptyCustomCssResponse,
   isCssResponse,
 } from "#features/public/custom-css.ts";
-import {
-  bufferRequestBody,
-  type RequestTransform,
-} from "#features/request-body.ts";
 import { lazyRef } from "#fp";
 import { registerCacheReset } from "#shared/cache-registry.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";

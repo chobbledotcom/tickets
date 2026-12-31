@@ -2,7 +2,7 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { scrapeReviews } from "#scripts/importers/reviews/scrape.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import {
   date,
   facebookRow,

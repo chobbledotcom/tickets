@@ -19,7 +19,7 @@ import { getListingAndGroups } from "#features/listings/page-data.ts";
 import { handleRequest } from "#routes";
 import { audienceSpec } from "#shared/bulk-email-targets/audience.ts";
 import { sendRegistrationEmails } from "#shared/email/registration.ts";
-import { dimensionsOf } from "#shared/listing-templates.ts";
+import { dimensionsOf } from "#shared/listings/templates.ts";
 import { loadSortedListings } from "#shared/sort-listings.ts";
 import { columnOrThrow } from "#shared/tables/definition.ts";
 import { listingTable } from "#templates/admin/listing-table.tsx";

@@ -5,8 +5,8 @@
 
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
+import { getEmailConfig, sendTestEmail } from "#shared/email/index.ts";
 import { acceptsSender, isEmailProvider } from "#shared/email/providers.ts";
-import { getEmailConfig, sendTestEmail } from "#shared/email.ts";
 import { processSecretField } from "#shared/forms/secret.ts";
 import { parseEmail } from "#shared/validation/email.ts";
 import {

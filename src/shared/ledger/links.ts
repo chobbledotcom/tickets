@@ -1,0 +1,47 @@
+// effects: pure
+import { businessCostAccount, costAccount } from "#accounting/accounts.ts";
+import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
+import { withReturnUrl } from "#shared/return-url-field.tsx";
+import type { AccountRef } from "./types.ts";
+
+const accountStatementPath = ({ type, id }: AccountRef): string =>
+  adminPath("ledgerAccount", { ref: id, type });
+
+/** The full-ledger view scoped to one listing's revenue and servicing costs. */
+/* jscpd:ignore-start -- one-line template string coincidence */
+export const listingLedgerHref = (listingId: number): string =>
+  `/admin/ledger?listing=${listingId}`;
+/* jscpd:ignore-end */
+
+/** A deleted listing still has a cost statement, but no listing filter. */
+export const serviceCostLedgerHref = (
+  eventId: number,
+  listingId: number | null,
+  listingExists: boolean,
+): string => {
+  if (listingId === null) {
+    return accountStatementPath(businessCostAccount(eventId));
+  }
+  return listingExists
+    ? listingLedgerHref(listingId)
+    : accountStatementPath(costAccount(listingId));
+};
+
+/** One manual transfer's edit form, returning the operator to where they came
+ * from. */
+export const ledgerEntryEditHref = (
+  transferId: number,
+  returnUrl: string,
+): string =>
+  withReturnUrl(adminRecordPath("ledgerEdit", transferId), returnUrl);
+
+/** The add-entry form for one account, returning the operator to where they
+ * came from. */
+export const ledgerEntryAddHref = (
+  account: AccountRef,
+  returnUrl: string,
+): string =>
+  withReturnUrl(
+    adminPath("ledgerAdd", { ref: account.id, type: account.type }),
+    returnUrl,
+  );

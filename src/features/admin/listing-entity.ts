@@ -9,7 +9,7 @@ import {
   createIdEntityHandler,
   type EntityHandler,
   type IdParam,
-} from "#features/entity.ts";
+} from "#features/http/entity.ts";
 import type { ListingWithCount } from "#types";
 
 /** Load one listing with its counts for an id route, behind the caller's gate. */

@@ -13,7 +13,7 @@ import {
   type ListingTemplate,
   listingTemplateOrNull,
   type TemplateRequirement,
-} from "#shared/listing-templates.ts";
+} from "#shared/listings/templates.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   GuideVideoLink,

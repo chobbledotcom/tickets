@@ -42,10 +42,10 @@ import {
   type BulkEmailPayload,
   type BulkRecipient,
 } from "#shared/email/bulk.ts";
-import { cappedReply } from "#shared/email.ts";
+import { cappedReply } from "#shared/email/index.ts";
 import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
+import { markdownSource } from "#shared/markdown/source.ts";
 import { nowMs } from "#shared/now.ts";
 import { apiFaultText, paramFault } from "#shared/param-faults.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";

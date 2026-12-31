@@ -9,7 +9,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import type {
   AttendeeListSetup,
   AttendeeListState,
-} from "#shared/attendee-list-controls.ts";
+} from "#shared/attendees/list-controls.ts";
 import {
   AttendeeListControls,
   AttendeeListPagination,

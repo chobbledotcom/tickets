@@ -17,8 +17,12 @@ import {
   gatedPost,
   OWNER_FORM,
   withAuth,
-} from "#features/auth.ts";
-import { errorRedirect, jsonResponse, redirect } from "#features/response.ts";
+} from "#features/auth/index.ts";
+import {
+  errorRedirect,
+  jsonResponse,
+  redirect,
+} from "#features/http/response.ts";
 import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";

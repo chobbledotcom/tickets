@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
-import { sendEmailOk, sendEmailReport } from "#shared/email-ok.ts";
+import { sendEmailOk, sendEmailReport } from "#shared/email/ok.ts";
 import { minimalEmailMessage, testEmailConfig } from "#test-utils/email.ts";
 import { useFetchStub } from "#test-utils/fetch-stub.ts";
 

@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import {
   getChangePasswordForm,

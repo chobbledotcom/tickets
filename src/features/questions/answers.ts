@@ -29,8 +29,12 @@ import {
   orderedTextChildRoutes,
   orderedTextChildWrites,
 } from "#features/admin/ordered-child-routes.ts";
-import { formGuard, formPolicyFor, pageGuardFor } from "#features/auth.ts";
-import { errorRedirect, notFoundResponse } from "#features/response.ts";
+import {
+  formGuard,
+  formPolicyFor,
+  pageGuardFor,
+} from "#features/auth/index.ts";
+import { errorRedirect, notFoundResponse } from "#features/http/response.ts";
 import { t } from "#i18n";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";

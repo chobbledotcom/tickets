@@ -24,17 +24,17 @@ import {
   adminNoteNewPage,
   NotesSection,
 } from "#features/attendees/notes.tsx";
-import type { AuthSession } from "#features/auth.ts";
-import { applyFlash } from "#features/csrf.ts";
-import { createEntityHandler } from "#features/entity.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { applyFlash } from "#features/http/csrf.ts";
+import { createEntityHandler } from "#features/http/entity.ts";
 import {
   htmlResponse,
   notFoundResponse,
   orResponse,
   redirect,
-} from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
-import { getSearchParam } from "#features/url.ts";
+} from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";

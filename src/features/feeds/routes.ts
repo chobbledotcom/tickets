@@ -10,21 +10,21 @@ import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { withAuth } from "#features/auth.ts";
-import { isRegistrationClosed } from "#features/format.ts";
+import { withAuth } from "#features/auth/index.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
+import {
+  icsResponse,
+  notFoundResponse,
+  rssResponse,
+} from "#features/http/response.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import {
   filterByMatchingAssignments,
   logisticsAssignmentsForAttendeesPart,
 } from "#features/logistics/db.ts";
 import { getNewsPostSummaries } from "#features/news/db.ts";
 import { loadCatalogFromScope } from "#features/public/group-liveness.ts";
-import {
-  icsResponse,
-  notFoundResponse,
-  rssResponse,
-} from "#features/response.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
 import { identity, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";

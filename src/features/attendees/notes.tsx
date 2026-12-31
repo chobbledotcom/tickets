@@ -22,7 +22,7 @@ import { formatDatetimeShort } from "#shared/dates.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { renderMarkdown, withoutLinksTo } from "#shared/markdown.ts";
+import { renderMarkdown, withoutLinksTo } from "#shared/markdown/index.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";

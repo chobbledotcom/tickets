@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { collectHostSecrets } from "#features/builder/build.ts";
 import type { BuiltSite } from "#features/built-sites/types.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import { denoDeployApi } from "#shared/deno-deploy-api.ts";
 import { okResult } from "#shared/result.ts";
 import {
@@ -12,7 +12,7 @@ import {
   expectedSiteSecrets,
   hostInfraSecretNames,
   loadSiteSecretsStatus,
-} from "#shared/site-secrets.ts";
+} from "#shared/site/secrets.ts";
 import {
   recordingSecretSetter,
   stubEdgeScriptSecrets,

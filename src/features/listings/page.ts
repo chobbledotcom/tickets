@@ -18,7 +18,7 @@ import {
   type TabDef,
 } from "#features/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { siteMode } from "#shared/read-only-mode.ts";

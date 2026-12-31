@@ -5,7 +5,7 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { notFoundResponse } from "#features/response.ts";
+import { notFoundResponse } from "#features/http/response.ts";
 import {
   createTokenRoute,
   lookupSingleTokenPassData,

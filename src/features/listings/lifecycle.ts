@@ -14,17 +14,20 @@ import {
   destinationRoutes,
   type RouteTable,
 } from "#features/admin/route-tables.ts";
-import { idRouteFor } from "#features/entity.ts";
+import { idRouteFor } from "#features/http/entity.ts";
+import { errorRedirect, redirect } from "#features/http/response.ts";
+import { formGuardAt } from "#features/http/route-gates.ts";
+import type {
+  RouteHandlerFn,
+  TypedRouteHandler,
+} from "#features/http/router.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { deactivationOrphanedAddOnErrorPart } from "#features/modifiers/add-on-reachability.ts";
-import { errorRedirect, redirect } from "#features/response.ts";
-import { formGuardAt } from "#features/route-gates.ts";
-import type { RouteHandlerFn, TypedRouteHandler } from "#features/router.ts";
-import { getSearchParam } from "#features/url.ts";
 import { t } from "#i18n";
 import {
   listingDeleteErrorPart,
   toggleListingActive,
-} from "#shared/listings-actions.ts";
+} from "#shared/listings/actions.ts";
 import { listingRecord } from "#shared/records/listings.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";

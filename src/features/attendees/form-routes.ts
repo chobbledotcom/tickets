@@ -7,6 +7,7 @@
  * the next GET.
  */
 
+import { keepIndividualDates, type SharedDates } from "#booking/timing.ts";
 import {
   existingByKeyMap,
   existingLinesPart,
@@ -21,22 +22,18 @@ import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
 import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import { guideVideoFor } from "#features/guide/video.ts";
 import { currentGuideVideos } from "#features/guide/videos.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
+import type { DestinationGates } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { logisticsAgents } from "#features/logistics/agents-db.ts";
 import { parseLogisticsPlan } from "#features/logistics/attendee-logistics.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import type { DestinationGates } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
 import { attendeeStatusesPart } from "#features/statuses/db.ts";
-import { getSearchParam } from "#features/url.ts";
 import { fieldById, identity, mapById } from "#fp";
 import { t } from "#i18n";
-import {
-  keepIndividualDates,
-  type SharedDates,
-} from "#shared/booking-timing.ts";
 import {
   ATTENDEE_DEMO_FIELDS,
   loadAfterDemoOverrides,
@@ -46,7 +43,7 @@ import { idSet } from "#shared/fp-records.ts";
 import {
   selectedListingQuantities,
   selectedStartDate,
-} from "#shared/order-select.ts";
+} from "#shared/order/select.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { confirmedTaxSavePlanOrNull } from "#shared/tax/save.ts";
 import type { Attendee, ListingWithCount } from "#types";

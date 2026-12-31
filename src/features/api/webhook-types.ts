@@ -3,7 +3,7 @@
  * Types for webhook route handlers (payment callbacks and provider webhooks)
  */
 
-import type { BookingIntent } from "#shared/booking-intent.ts";
+import type { BookingIntent } from "#booking/intent.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import type { ListingWithCount } from "#types";
 

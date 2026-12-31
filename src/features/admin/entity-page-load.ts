@@ -26,7 +26,7 @@ import type {
   SlotLoader,
   TabDef,
 } from "#features/admin/entity-pages.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import {
   type FlankingNav,
   resolveTabsOrNull,

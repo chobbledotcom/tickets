@@ -12,8 +12,8 @@ import {
   requireBuiltSiteByIdPrimary,
   updateBuiltSite,
 } from "#features/built-sites/db.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import { bunnyDbProvider } from "#shared/bunny-db.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
+import { bunnyDbProvider } from "#shared/bunny/db.ts";
 import {
   completeDatabaseKeyRotation,
   databaseKeyRotationAccess,

@@ -5,7 +5,7 @@ import { t } from "#i18n";
 import {
   saveSiteSupportMessage,
   supportMessageTooLong,
-} from "#shared/site-support-message.ts";
+} from "#shared/site/support-message.ts";
 import { builtSiteFormPost } from "./form.ts";
 import { answerTab, refuseTab } from "./tab.ts";
 

@@ -1,14 +1,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import {
   type BookingResult,
   listingHasSpots,
   placeApiOrder,
   processBooking,
-} from "#shared/booking.ts";
+} from "#booking/index.ts";
+import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { listPriceOrder } from "#shared/checkout-pricing.ts";
-import type { WebhookAttendee } from "#shared/webhook.ts";
+import type { WebhookAttendee } from "#shared/webhook/index.ts";
 import { flushAsync, stubWebhookFetch } from "#test/shared/webhook/helpers.ts";
 import { withCheckoutStub } from "#test-utils/api/helpers.ts";
 import { STUB_CHECKOUT_URL, stubCheckout } from "#test-utils/checkout.ts";

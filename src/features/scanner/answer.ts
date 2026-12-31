@@ -17,7 +17,7 @@ import type { BrowsingAttendee } from "#db/attendees/queries.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { getRosterAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { jsonResponse } from "#features/response.ts";
+import { jsonResponse } from "#features/http/response.ts";
 import {
   resolveEntries,
   type TokenEntry,

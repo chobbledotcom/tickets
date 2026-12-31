@@ -18,7 +18,7 @@ import {
   DAY_COUNT_FIELD,
   START_DATE_BOX,
   START_DATE_FIELD,
-} from "#shared/order-select.ts";
+} from "#shared/order/select.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";

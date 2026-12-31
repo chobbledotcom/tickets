@@ -26,7 +26,7 @@ import {
 import { records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { listingAttributeOptions } from "#features/attributes/db.ts";
-import { formDataToParams } from "#features/csrf.ts";
+import { formDataToParams } from "#features/http/csrf.ts";
 import { listingSaveOrphanedAddOnTx } from "#features/modifiers/add-on-reachability.ts";
 import { range } from "#fp";
 import { t } from "#i18n";
@@ -40,12 +40,12 @@ import {
   checkedValues,
   type ValidationResult,
 } from "#shared/forms/validation.ts";
-import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
 import {
   generateUniqueListingSlug,
   keepDailyListingDate,
   refuseUndatedListingSwitch,
-} from "#shared/listings-actions.ts";
+} from "#shared/listings/actions.ts";
+import { showUseDefaultsToggle } from "#shared/listings/defaults.ts";
 import {
   LISTING_FIELDS,
   type ListingInput,

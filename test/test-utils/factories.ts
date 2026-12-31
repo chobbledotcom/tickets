@@ -4,12 +4,12 @@ import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.
 import type { BuiltSite } from "#features/built-sites/types.ts";
 import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
-import type { EmailEntry, EmailListing } from "#shared/email.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
+import type { EmailEntry, EmailListing } from "#shared/email/index.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
 import { signPrice } from "#shared/payment-signature.ts";
 import type { SessionMetadata } from "#shared/payments.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
-import type { WebhookAttendee } from "#shared/webhook.ts";
+import type { WebhookAttendee } from "#shared/webhook/index.ts";
 import { testAnswer, testQuestion } from "#test-utils/factories-questions.ts";
 import { generateTestListingName } from "#test-utils/internal.ts";
 import { blankMetadata } from "#test-utils/session-metadata.ts";

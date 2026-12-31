@@ -14,7 +14,7 @@ import {
   type AttendeeTableRow,
   attendeeLineRow,
   withPairBookings,
-} from "#shared/attendee-table-rows.ts";
+} from "#shared/attendees/table-rows.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";

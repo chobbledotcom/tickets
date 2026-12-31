@@ -7,7 +7,7 @@ import type { Field } from "#shared/forms/field.ts";
 import {
   getTicketFieldsSetting,
   mergeListingFields,
-} from "#shared/listing-fields.ts";
+} from "#shared/listings/fields.ts";
 import { getTicketFields } from "#templates/fields/ticket.ts";
 import { isPaidListing } from "#types";
 

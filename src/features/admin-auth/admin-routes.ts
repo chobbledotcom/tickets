@@ -15,12 +15,12 @@ import {
   verifyUserPassword,
 } from "#db/users.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { withOptionalSession } from "#features/auth.ts";
-import { parseFormData } from "#features/csrf.ts";
+import { withOptionalSession } from "#features/auth/index.ts";
 import { loginResponse } from "#features/dashboard/admin-routes.ts";
-import { redirect } from "#features/response.ts";
-import { authPageAt, gatedPostAt } from "#features/route-gates.ts";
-import { parseCookies } from "#features/url.ts";
+import { parseFormData } from "#features/http/csrf.ts";
+import { redirect } from "#features/http/response.ts";
+import { authPageAt, gatedPostAt } from "#features/http/route-gates.ts";
+import { parseCookies } from "#features/http/url.ts";
 import { t } from "#i18n";
 import { adminLandingPath } from "#shared/admin-pages.ts";
 import {

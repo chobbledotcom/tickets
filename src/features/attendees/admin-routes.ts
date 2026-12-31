@@ -1,3 +1,4 @@
+import { createdBookingEntries } from "#booking/lines.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
@@ -22,25 +23,24 @@ import {
   destinationRoutes,
   entityTabRoutes,
 } from "#features/admin/route-tables.ts";
-import { handleAttendeeLogisticsPost } from "#features/logistics/attendee-routes.ts";
-import { redirect } from "#features/response.ts";
+import { redirect } from "#features/http/response.ts";
 import {
   type DestinationGates,
   featureRoutes,
   guardedDestinationRoutes,
-} from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+} from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
+import { handleAttendeeLogisticsPost } from "#features/logistics/attendee-routes.ts";
 import { partition } from "#fp";
 import { t } from "#i18n";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
-import { createdBookingEntries } from "#shared/booking-lines.ts";
 import {
   ATTENDEE_DEMO_FIELDS,
   applyDemoOverrides,
 } from "#shared/demo/overrides.ts";
 import { heldFreeTexts } from "#shared/email/answers.ts";
-import type { EmailEntry } from "#shared/email.ts";
+import type { EmailEntry } from "#shared/email/index.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { validateForm } from "#shared/forms/validation.ts";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";

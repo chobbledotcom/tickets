@@ -7,10 +7,10 @@ import {
 import type {
   CachePolicyMode,
   CachePolicyResult,
-} from "#shared/bunny-cache-policy.ts";
-import { configurePullZoneCache } from "#shared/bunny-pull-zone.ts";
+} from "#shared/bunny/cache-policy.ts";
+import { configurePullZoneCache } from "#shared/bunny/pull-zone.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { siteBaseUrl } from "#shared/site-address.ts";
+import { siteBaseUrl } from "#shared/site/address.ts";
 
 const BUNNY_HOST =
   /^(?:https?:\/\/)?[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.(?:bunny\.run|b-cdn\.net)\/?$/i;

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { buildBookingTree } from "#booking/build-tree.ts";
+import type { BookingItem } from "#booking/intent.ts";
 import { buildTicketListing } from "#booking/model.ts";
 import {
   bookedOutsideParent,
@@ -13,7 +14,6 @@ import {
 } from "#booking/signed-metadata.ts";
 import type { BookingTree } from "#booking/tree.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
-import type { BookingItem } from "#shared/booking-intent.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { treePackage } from "#test-utils/package-cap-fixtures.ts";
 

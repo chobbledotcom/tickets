@@ -10,7 +10,7 @@ import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type {
   AttendeeListSetup,
   AttendeeListState,
-} from "#shared/attendee-list-controls.ts";
+} from "#shared/attendees/list-controls.ts";
 import type { CheckedInStats } from "#templates/admin/detail-rows.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
 import type {

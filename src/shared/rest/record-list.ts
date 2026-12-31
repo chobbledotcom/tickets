@@ -5,7 +5,7 @@ import {
   type AuthSession,
   authPage,
   type SessionGuard,
-} from "#features/auth.ts";
+} from "#features/auth/index.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { AdminSession } from "#types";
 import type {

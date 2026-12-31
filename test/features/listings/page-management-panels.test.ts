@@ -8,7 +8,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import { listingPage } from "#features/listings/page.ts";
 import { listingEditPanel } from "#features/listings/page-management-panels.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

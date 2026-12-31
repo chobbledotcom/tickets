@@ -1,6 +1,7 @@
 /** Provider-neutral checkout, callback, and refund contracts. */
 
 import * as v from "valibot";
+import type { BookingIntent } from "#booking/intent.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { CalcKind, ModifierTrigger } from "#features/modifiers/price.ts";
 import type {
@@ -14,7 +15,6 @@ import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
 import type { SessionRejection } from "#payment/validated-session.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import { logDebug } from "#shared/logger.ts";
 import {

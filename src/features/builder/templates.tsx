@@ -6,7 +6,7 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { getDefaultDbProvider } from "#shared/config.ts";
-import { siteBaseUrl } from "#shared/site-address.ts";
+import { siteBaseUrl } from "#shared/site/address.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";

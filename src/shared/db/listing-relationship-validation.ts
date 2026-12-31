@@ -13,7 +13,7 @@ import {
   type EdgeBookingFacts,
   type EdgeBookingListing,
   type ParentChildEdge,
-} from "#shared/listing-parents-rules.ts";
+} from "#shared/listings/parents-rules.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 type EdgeListingRow = Omit<EdgeBookingListing, "dayPrices">;

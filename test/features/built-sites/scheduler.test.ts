@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { findBuiltSiteById } from "#features/built-sites/db.ts";
-import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
+import { bunnyHostingProvider } from "#shared/bunny/cdn.ts";
 import { isScheduledTaskKey } from "#shared/scheduled-keys.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

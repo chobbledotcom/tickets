@@ -7,7 +7,7 @@ import type { Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { validateForm } from "#shared/forms/validation.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import {
   getBuiltSiteForm,

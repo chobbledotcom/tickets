@@ -6,7 +6,7 @@ import {
   changeReservation,
   reviewReservation,
 } from "#db/stock/reservation-command.ts";
-import { plainResponse, redirect } from "#features/response.ts";
+import { plainResponse, redirect } from "#features/http/response.ts";
 import { singleFields } from "#features/stock/form-input.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";

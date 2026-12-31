@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { authFailure } from "#features/auth-failures.ts";
+import { authFailure } from "#features/auth/failures.ts";
 import { t } from "#i18n";
 
 describe("authFailure", () => {

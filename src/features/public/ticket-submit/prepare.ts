@@ -49,7 +49,7 @@ import {
 } from "#shared/package-privacy.ts";
 import type { CheckoutItem } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { validateSiteAssignmentConfig } from "#shared/site-assignment.ts";
+import { validateSiteAssignmentConfig } from "#shared/site/assignment.ts";
 import {
   computeListingAnswerMap,
   parseCustomPrices,

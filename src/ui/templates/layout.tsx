@@ -13,8 +13,8 @@ import {
 import { demoBanner, isDemoMode } from "#shared/demo/mode.ts";
 import { flashConsumed } from "#shared/flash-context.ts";
 import { requestFlash } from "#shared/forms/flash.tsx";
-import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { promotionLink } from "#shared/promotion.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { renderAdminFooter } from "#templates/admin/footer.tsx";

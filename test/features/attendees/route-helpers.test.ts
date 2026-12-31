@@ -10,11 +10,10 @@ import {
   emailPendingForAdminLines,
   loadAttendeeForListing,
 } from "#features/attendees/route-helpers.ts";
-import { getSearchParam } from "#features/url.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { handleRequest } from "#routes";
 import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
-import { storedListingFields } from "#shared/listing-fields.ts";
-import { attendeeFormLine } from "#test/features/attendees/form-factories.ts";
+import { storedListingFields } from "#shared/listings/fields.ts";
 import { setupRefundTest } from "#test/features/refunds/helpers.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
@@ -23,6 +22,7 @@ import { claimCurrentAttendeeRows } from "#test-utils/payment-claim.ts";
 import { refundUrl } from "#test-utils/refund-routes.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { withTestSession } from "#test-utils/session.ts";
+import { attendeeFormLine } from "./form-factories.ts";
 
 describeWithEnv("admin attendee action loaders", { db: true }, () => {
   it("keeps a return address in attendee action URLs only when one exists", () => {

@@ -15,13 +15,18 @@ import {
 import { enableQueryLog } from "#db/query-log.ts";
 import { settings } from "#db/settings.ts";
 import { assertSettingsReadsDeclared } from "#db/settings-audit.ts";
-import { isValidContentType } from "#features/content-type-rules.ts";
+import {
+  getPrefix,
+  SYSTEM_LAYOUT_SETTINGS,
+  settingsForPath,
+} from "#features/app/settings-bundles.ts";
+import { isValidContentType } from "#features/http/content-type-rules.ts";
 import {
   applyAdminApiCacheHeaders,
   applySecurityHeaders,
   contentTypeRejectionResponse,
-} from "#features/middleware.ts";
-import { requestScopedHandler } from "#features/request-scopes.ts";
+} from "#features/http/middleware.ts";
+import { requestScopedHandler } from "#features/http/request-scopes.ts";
 import {
   databaseBusyResponse,
   migrationInProgressResponse,
@@ -29,13 +34,8 @@ import {
   siteNotActivatedResponse,
   temporaryErrorResponse,
   withCookie,
-} from "#features/response.ts";
-import {
-  getPrefix,
-  SYSTEM_LAYOUT_SETTINGS,
-  settingsForPath,
-} from "#features/settings-bundles.ts";
-import { parseCookies, parseRequest } from "#features/url.ts";
+} from "#features/http/response.ts";
+import { parseCookies, parseRequest } from "#features/http/url.ts";
 import { once } from "#fp";
 import { withMessageGroups } from "#i18n";
 import { SETUP_MESSAGE_GROUPS } from "#locales/groups.ts";
@@ -94,7 +94,7 @@ const loadSetupRoutes = once(async () =>
  * them. Keeping them out of the eager import graph avoids pulling the
  * sitemap's DB graph into every module that imports `#routes`. */
 const loadStaticRoutes = once(
-  async () => (await import("#features/static.ts")).routeStatic,
+  async () => (await import("#features/public/static.ts")).routeStatic,
 );
 
 const handleRequestInternal = defineAppRoute(

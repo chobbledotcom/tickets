@@ -1,7 +1,7 @@
 import { stub } from "@std/testing/mock";
 import { insertBuiltSite } from "#features/built-sites/db.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import { assignAndNotifyBuiltSites } from "#shared/site-assignment.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
+import { assignAndNotifyBuiltSites } from "#shared/site/assignment.ts";
 import { makeTestEntry } from "#test-utils/factories.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 

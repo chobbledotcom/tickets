@@ -66,15 +66,15 @@ import { featureOffMessage } from "#shared/rest/resource-feature.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
 import {
+  deleteImageStorageFilesStrict,
+  tryDeleteFile,
+} from "#shared/storage/cleanup.ts";
+import {
   IMAGE_ERROR_MESSAGES,
   isStorageEnabled,
   uploadImageTargets,
   validateImage,
-} from "#shared/storage.ts";
-import {
-  deleteImageStorageFilesStrict,
-  tryDeleteFile,
-} from "#shared/storage-cleanup.ts";
+} from "#shared/storage/index.ts";
 import {
   type NonEmptyString,
   nonEmptyString,

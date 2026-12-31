@@ -9,11 +9,8 @@ import {
 } from "#features/attendees/form-model.ts";
 import { validateParsedForm } from "#features/attendees/form-validation.ts";
 import type { AttendeeStatus } from "#features/statuses/db.ts";
-import {
-  line,
-  parsedBase,
-} from "#test/features/attendees/form-model/fixtures.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
+import { line, parsedBase } from "./fixtures.ts";
 
 describe("isBookedLine", () => {
   it("true only when quantity ≥ 1 and the listing resolves", () => {

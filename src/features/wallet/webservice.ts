@@ -8,7 +8,7 @@
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { withTokenRateLimit } from "#features/tickets/token-utils.ts";
 import {
   type SigningCredentials,

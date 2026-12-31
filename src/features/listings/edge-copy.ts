@@ -8,7 +8,7 @@ import {
 import { currentEdgeBookingFactsTx } from "#db/listing-relationship-validation.ts";
 import { addToTotal, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
-import { childSelectionError } from "#shared/listing-parents-rules.ts";
+import { childSelectionError } from "#shared/listings/parents-rules.ts";
 import {
   packageChildEdgeConflict,
   packageChildEdgeErrorOrNull,

@@ -15,7 +15,7 @@ import {
   prepareSessionFailure,
   releaseReservation,
 } from "#db/processed-payments.ts";
-import { paymentErrorResponse } from "#features/payment-response.ts";
+import { paymentErrorResponse } from "#features/http/payment-response.ts";
 import { requirePublicStatusId } from "#features/statuses/db.ts";
 import { t } from "#i18n";
 import { placeholderRefund } from "#payment/placeholder-refund.ts";

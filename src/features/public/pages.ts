@@ -9,7 +9,7 @@ import {
   htmlResponse,
   notFoundResponse,
   redirect,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
 import { t } from "#i18n";
 import { createFormRoute } from "#shared/app-forms.ts";
 import { BOTPOISON_FIELD, verifyBotpoisonSolution } from "#shared/botpoison.ts";

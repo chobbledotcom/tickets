@@ -3,15 +3,15 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { ListingEditPanel } from "#features/listings/edit-panel.tsx";
 import { adminListingNewPage } from "#features/listings/form-pages.tsx";
-import {
-  editPanelHtml,
-  registerListingTemplateHooks,
-  withBuilder,
-} from "#test/features/listings/templates/helpers.ts";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { testGroup, testListingWithCount } from "#test-utils/factories.ts";
+import {
+  editPanelHtml,
+  registerListingTemplateHooks,
+  withBuilder,
+} from "./helpers.ts";
 
 /** An edit-panel render with both always-open URLs cleared, so only the field
  *  named in `overrides` can force the Advanced disclosure open. */

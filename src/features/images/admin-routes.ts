@@ -5,23 +5,23 @@
 import { imageTargetsPart } from "#db/images.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { applyFlash } from "#features/csrf.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { applyFlash } from "#features/http/csrf.ts";
 import {
   createIdEntityHandler,
   type IdRouteHandler,
-} from "#features/entity.ts";
+} from "#features/http/entity.ts";
 import {
   adminRedirect,
   htmlResponse,
   jsonResponse,
   notFoundResponse,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
 import {
   type DestinationGates,
   guardedDestinationRoutes,
-} from "#features/route-gates.ts";
-import { getSearchParam } from "#features/url.ts";
+} from "#features/http/route-gates.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { itemLinkKindRefusal } from "#shared/images/library.ts";

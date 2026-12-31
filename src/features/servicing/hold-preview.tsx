@@ -1,6 +1,7 @@
 // effects: pure
+
+import type { SharedDates } from "#booking/timing.ts";
 import { t } from "#i18n";
-import type { SharedDates } from "#shared/booking-timing.ts";
 import { invalidServiceDays } from "./draft.ts";
 import {
   formatHoldPreview,

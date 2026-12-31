@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
+import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";
 import { columnOrThrow } from "#shared/tables/definition.ts";
 import { attendeeTable } from "#templates/attendee-table/columns.tsx";

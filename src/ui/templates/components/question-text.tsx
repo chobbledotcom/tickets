@@ -2,7 +2,7 @@
 
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { isSimpleMarkdown, renderMarkdown } from "#shared/markdown.ts";
+import { isSimpleMarkdown, renderMarkdown } from "#shared/markdown/index.ts";
 
 /**
  * Stable id for a question's rendered prose block. A complex-markdown question

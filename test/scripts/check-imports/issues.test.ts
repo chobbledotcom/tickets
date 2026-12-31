@@ -92,6 +92,8 @@ describe("findImportIssues", () => {
       { name: "#features/", target: "./src/features/" },
       { name: "#payment/", target: "./src/shared/payment/" },
       { name: "#templates/", target: "./src/ui/templates/" },
+      { name: "#test/", target: "./test/" },
+      { name: "#test-utils/", target: "./test/test-utils/" },
     ];
     const folderMessages = (file: string, source: string) =>
       findImportIssues(file, source, FOLDER_ALIASES).map(
@@ -116,6 +118,16 @@ describe("findImportIssues", () => {
           "src/ui/templates/components/a.tsx",
           "#templates/components/b.tsx",
           "./b.tsx",
+        ],
+        [
+          "test/features/tickets/routes.test.ts",
+          "#test/features/tickets/helpers.ts",
+          "./helpers.ts",
+        ],
+        [
+          "test/features/api/payment-processing/items/budget.test.ts",
+          "#test/features/api/payment-processing/items/helpers.ts",
+          "./helpers.ts",
         ],
       ] as const) {
         expect(
@@ -153,6 +165,22 @@ describe("findImportIssues", () => {
           'import { b } from "#db/attendees/capacity/b.ts";\n',
         ],
         ["src/a.ts", 'import { b } from "#shared/b.ts";\n'],
+        [
+          "test/features/tickets/routes.test.ts",
+          'import { a } from "#test/features/invoices/helpers.ts";\n',
+        ],
+        [
+          "test/features/tickets/routes.test.ts",
+          'import { a } from "#test/features/tickets/sub/helpers.ts";\n',
+        ],
+        [
+          "test/features/tickets/routes.test.ts",
+          'import { a } from "#test-utils/db.ts";\n',
+        ],
+        [
+          "test/blackbox/bookings/a.test.ts",
+          'import { a } from "#test/blackbox/bookings/b.ts";\n',
+        ],
       ] as const) {
         expect(folderMessages(file, source)).toEqual([]);
       }

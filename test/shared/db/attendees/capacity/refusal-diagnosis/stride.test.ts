@@ -16,7 +16,7 @@ import { getQueryLog } from "#db/query-log-read.ts";
 import { records } from "#db/record-table.ts";
 import { freshSlugs } from "#db/slug-registry.ts";
 import { sql } from "#db/sql.ts";
-import { buildDuplicateListingInput } from "#shared/listings-actions.ts";
+import { buildDuplicateListingInput } from "#shared/listings/actions.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { createApi } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";

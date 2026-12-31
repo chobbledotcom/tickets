@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import {
   isPublicListing,
   isStandaloneBookable,
-} from "#shared/listing-visibility.ts";
+} from "#shared/listings/visibility.ts";
 
 describe("listing visibility", () => {
   const cases = [

@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
 import { toMajorUnits } from "#shared/currency.ts";
-import { runWithStorageConfig } from "#shared/storage.ts";
+import { runWithStorageConfig } from "#shared/storage/index.ts";
 import { expectImageErrorRedirect } from "#test/integration/server/images/helpers.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

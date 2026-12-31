@@ -13,7 +13,7 @@ import {
 } from "#shared/asset-paths.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { consumeFlash, setFlashContext } from "#shared/flash-context.ts";
-import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
+import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
 import { detectIframeMode } from "#shared/request-context.ts";
 import { AdminNav } from "#templates/admin/nav.tsx";
 import { Layout } from "#templates/layout.tsx";

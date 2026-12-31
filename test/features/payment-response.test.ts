@@ -4,7 +4,7 @@ import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   checkoutResponse,
   paymentErrorResponse,
-} from "#features/payment-response.ts";
+} from "#features/http/payment-response.ts";
 import { detectIframeMode } from "#shared/request-context.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";

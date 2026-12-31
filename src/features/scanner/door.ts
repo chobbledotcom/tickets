@@ -11,13 +11,13 @@ import type { BrowsingAttendee } from "#db/attendees/queries.ts";
 import { readGroupDoor } from "#db/groups/door.ts";
 import { getListingPickerNames } from "#db/listings/catalog.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { type AuthSession, withAuth } from "#features/auth.ts";
-import type { IdRouteHandler } from "#features/entity.ts";
-import { jsonResponse } from "#features/response.ts";
+import { type AuthSession, withAuth } from "#features/auth/index.ts";
+import type { IdRouteHandler } from "#features/http/entity.ts";
+import { jsonResponse } from "#features/http/response.ts";
 import {
   type DestinationGates,
   guardedDestinationRoute,
-} from "#features/route-gates.ts";
+} from "#features/http/route-gates.ts";
 import { sumOf } from "#fp";
 import {
   type AdminDestinationId,

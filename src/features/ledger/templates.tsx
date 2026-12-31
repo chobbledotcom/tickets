@@ -32,11 +32,11 @@ import {
 import {
   type AttendeeLinkRefs,
   attendeeDestination,
-} from "#shared/attendee-links.ts";
+} from "#shared/attendees/links.ts";
 import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
+import { ledgerEntryEditHref } from "#shared/ledger/links.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
-import { ledgerEntryEditHref } from "#shared/ledger-links.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import {

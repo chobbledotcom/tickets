@@ -16,7 +16,7 @@ import {
 import { mapById } from "#fp";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
 import { partitionCached } from "#shared/fp-records.ts";
-import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
+import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
 import {
   currentRequestStore,
   getPageImageUrls,

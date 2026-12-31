@@ -1,8 +1,8 @@
 import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
-import { setupTwoDailyBookings } from "#test/features/calendar/shared.ts";
 import type { ListingWithCount } from "#types";
+import { setupTwoDailyBookings } from "./shared.ts";
 
 /** Two daily listings, one booking each, with the attendee behind each booking
  *  resolved. The agent and export tests start from this pair. */

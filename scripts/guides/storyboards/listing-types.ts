@@ -11,7 +11,10 @@ import type {
   GuideAction,
   GuideStoryboard,
 } from "#scripts/guides/storyboard.ts";
-import { listingTemplate, type TemplateId } from "#shared/listing-templates.ts";
+import {
+  listingTemplate,
+  type TemplateId,
+} from "#shared/listings/templates.ts";
 
 const PUBLIC_SITE_SETUP: GuideAction[] = [
   { kind: "open", path: "/admin/features/site" },

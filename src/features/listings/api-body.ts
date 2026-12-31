@@ -7,7 +7,7 @@ import { getStoredListingWithCount } from "#db/listings/records.ts";
 import {
   generateUniqueListingSlug,
   keepDailyListingDate,
-} from "#shared/listings-actions.ts";
+} from "#shared/listings/actions.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import {
   ListingJoinIdsSchema,

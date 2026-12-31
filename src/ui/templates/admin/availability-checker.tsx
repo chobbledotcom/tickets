@@ -15,7 +15,7 @@
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
 import { sortByName } from "#shared/name-order.ts";
-import { SELECT_PREFIX, START_DATE_FIELD } from "#shared/order-select.ts";
+import { SELECT_PREFIX, START_DATE_FIELD } from "#shared/order/select.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { adminListingLink } from "#templates/admin/admin-page.tsx";

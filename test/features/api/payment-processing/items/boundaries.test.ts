@@ -1,16 +1,15 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import type { BookingIntent } from "#booking/intent.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import * as itemsValidator from "#features/api/payment-processing/items.ts";
 import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
 import type { PaidOrderSnapshot } from "#features/api/payment-processing/snapshot/types.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import { validateListingBooking } from "#test/features/api/paid-item-validation.ts";
 import {
   bookingIntent,
   paymentSession,
 } from "#test/features/api/payment-processing/index/helpers.ts";
-import { validateAllItems } from "#test/features/api/payment-processing/items/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,
@@ -23,7 +22,11 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
-import { nonStandalonePair, packageParentOrder } from "./helpers.ts";
+import {
+  nonStandalonePair,
+  packageParentOrder,
+  validateAllItems,
+} from "./helpers.ts";
 
 const pricesFor = async (
   id: string,

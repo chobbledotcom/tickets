@@ -9,13 +9,13 @@
  */
 
 import * as v from "valibot";
-import { openCheckoutBundle } from "#db/checkout-bundles.ts";
-import { readStagedCheckoutAnswersOrNull } from "#db/checkout-pending-answers.ts";
 import {
   type BookingIntent,
   BookingIntentSchema,
   type CheckoutTextAnswers,
-} from "#shared/booking-intent.ts";
+} from "#booking/intent.ts";
+import { openCheckoutBundle } from "#db/checkout-bundles.ts";
+import { readStagedCheckoutAnswersOrNull } from "#db/checkout-pending-answers.ts";
 import { nowIso } from "#shared/now.ts";
 import type {
   SessionMetadata,

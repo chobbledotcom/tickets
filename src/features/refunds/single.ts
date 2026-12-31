@@ -18,7 +18,7 @@ import {
   adminBlockedRefundAttendeePage,
   adminRefundAttendeePage,
 } from "#features/attendees/templates.tsx";
-import { adminRedirect } from "#features/response.ts";
+import { adminRedirect } from "#features/http/response.ts";
 import { identity } from "#fp";
 import { t } from "#i18n";
 import type { PaymentWork, PaymentWorkStatus } from "#payment/admit-move.ts";

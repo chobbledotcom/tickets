@@ -9,6 +9,7 @@ import type { OrderSpan } from "#booking/order-span.ts";
 import type { PlacedOrder } from "#booking/place-order.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
+import { errorRedirect, redirectResponse } from "#features/http/response.ts";
 import {
   type AnswerInfo,
   listingAnswerMaps,
@@ -21,7 +22,6 @@ import {
   startProviderCheckout,
 } from "#features/public/ticket-payment.ts";
 import type { TicketCtx } from "#features/public/types.ts";
-import { errorRedirect, redirectResponse } from "#features/response.ts";
 import { requirePublicDefaultStatus } from "#features/statuses/db.ts";
 import { owedOrderForLedger } from "#shared/checkout-ledger.ts";
 import {

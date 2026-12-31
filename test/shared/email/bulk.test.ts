@@ -7,7 +7,7 @@ import {
   type BulkSendResult,
   sendBulkEmails,
 } from "#shared/email/bulk.ts";
-import type { EmailConfig } from "#shared/email.ts";
+import type { EmailConfig } from "#shared/email/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { validEmail } from "#test-utils/email.ts";
 import { useFetchStub } from "#test-utils/fetch-stub.ts";

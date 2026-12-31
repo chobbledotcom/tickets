@@ -13,8 +13,8 @@ import {
   errorRedirect,
   publicPageResponse,
   redirect,
-} from "#features/response.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
+} from "#features/http/response.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";

@@ -9,7 +9,7 @@ import {
   buildTemplateData,
   renderEmailContent,
   type TemplateData,
-} from "#shared/email-renderer.ts";
+} from "#shared/email/renderer.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { makeTestEntry } from "#test-utils/factories.ts";
 import { useSetting } from "#test-utils/settings.ts";

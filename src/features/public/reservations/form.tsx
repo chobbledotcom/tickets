@@ -14,7 +14,7 @@ import {
   savedFormValue,
   savedFormValueOrNull,
 } from "#shared/forms/saved-data.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { Badge } from "#templates/components/badge.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { renderListingAttributes } from "#templates/public/listing-attributes.ts";

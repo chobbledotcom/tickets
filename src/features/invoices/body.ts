@@ -5,7 +5,7 @@ import { t } from "#i18n";
 import { datetimeDayLabel } from "#shared/date-labels.ts";
 import type { LineItem } from "#shared/line-item.ts";
 import { plainLiquidEngine } from "#shared/liquid-engine.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { INVOICE_BODY_TEMPLATE } from "./defaults.ts";
 
 /**

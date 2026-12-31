@@ -9,7 +9,7 @@ import {
   listingTemplateOrNull,
   submissionRequiresDate,
   type TemplateId,
-} from "#shared/listing-templates.ts";
+} from "#shared/listings/templates.ts";
 
 // ---------------------------------------------------------------------------
 // Helpers

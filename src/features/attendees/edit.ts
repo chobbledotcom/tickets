@@ -11,15 +11,19 @@ import {
   getRefundPaymentReferencesForAttendee,
   type TaggedRefundPaymentReference,
 } from "#db/payment-references.ts";
-import { withAuth } from "#features/auth.ts";
+import { withAuth } from "#features/auth/index.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  redirect,
+} from "#features/http/response.ts";
+import { formPolicyAt } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { refundReferenceProblemMessage } from "#features/refunds/readiness-problem.ts";
 import {
   type RefreshPaymentResult,
   refreshClaimedPayment,
 } from "#features/refunds/refresh.ts";
-import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
-import { formPolicyAt } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { reportRefundNotRecorded } from "#shared/invariant-errors.ts";

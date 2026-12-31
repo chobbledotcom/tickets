@@ -2,13 +2,13 @@
 /** The display half of the date helpers: the human-readable labels for days,
  *  months, and ranges, plus the calendar grid and month picker lists. */
 
-import { settingsRead } from "#db/settings/read.ts";
 import {
   bookedRangeLabel,
   MONTH_NAMES,
   weekdayDateLabel,
-} from "#shared/booking-date-labels.ts";
-import { utcDay } from "#shared/booking-days.ts";
+} from "#booking/date-labels.ts";
+import { utcDay } from "#booking/days.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import {
   addDays,
   dailyBookingSpan,

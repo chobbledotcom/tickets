@@ -8,8 +8,8 @@
 import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
 import { t } from "#i18n";
-import type { ListingMode } from "#shared/listing-mode.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
+import type { ListingMode } from "#shared/listings/mode.ts";
+import { markdownSource } from "#shared/markdown/source.ts";
 import {
   apiFaultText,
   paramFault,

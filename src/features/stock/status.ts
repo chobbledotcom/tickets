@@ -6,9 +6,12 @@ import {
   type RouteTable,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { createIdEntityHandler, type EntityLoader } from "#features/entity.ts";
-import { adminRedirect } from "#features/response.ts";
-import { guardedDestinationRoute } from "#features/route-gates.ts";
+import {
+  createIdEntityHandler,
+  type EntityLoader,
+} from "#features/http/entity.ts";
+import { adminRedirect } from "#features/http/response.ts";
+import { guardedDestinationRoute } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";

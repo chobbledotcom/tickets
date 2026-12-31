@@ -1,11 +1,11 @@
 import { BUSINESS_COST } from "#accounting/accounts.ts";
+import { bookedRangeLabel } from "#booking/date-labels.ts";
 import { quantityFieldName } from "#booking/tree.ts";
-import type { AuthSession } from "#features/auth.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import { fieldById, map, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { navActiveOf } from "#shared/admin-surface/faces.ts";
-import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";

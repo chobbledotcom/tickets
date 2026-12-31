@@ -9,7 +9,7 @@ import type { PreviewApi } from "#scripts/preview/bunny-api.ts";
 import type { PreviewNames } from "#scripts/preview/names.ts";
 import { inSequence } from "#scripts/preview/steps.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { siteFetchHosts } from "#shared/site-address.ts";
+import { siteFetchHosts } from "#shared/site/address.ts";
 
 /** Delete what a lookup found. An empty answer means that nothing was there,
  * and that is a success. */

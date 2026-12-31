@@ -1,21 +1,6 @@
 import { toBase64 } from "#crypto/utils.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { compact } from "#fp";
-import {
-  deliverRegistrationEmail,
-  type EmailAttachment,
-  type EmailConfig,
-  type EmailEntry,
-  type EmailMessage,
-  getActiveEmailConfig,
-} from "#shared/email.ts";
-import {
-  type BuyerEntryGroup,
-  buildTemplateData,
-  buyerEntryGroups,
-  collapsedPackageSummary,
-  renderEmailContent,
-} from "#shared/email-renderer.ts";
 import { qrPng } from "#shared/qr.ts";
 import {
   loadRegistrationPackageFacts,
@@ -34,6 +19,21 @@ import { buildCheckinUrl, buildTicketUrl } from "#shared/ticket-url.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 import { type FreeTextAnswers, loadOrderAnswerLines } from "./answers.ts";
 import { appendEmailHtml } from "./footer.ts";
+import {
+  deliverRegistrationEmail,
+  type EmailAttachment,
+  type EmailConfig,
+  type EmailEntry,
+  type EmailMessage,
+  getActiveEmailConfig,
+} from "./index.ts";
+import {
+  type BuyerEntryGroup,
+  buildTemplateData,
+  buyerEntryGroups,
+  collapsedPackageSummary,
+  renderEmailContent,
+} from "./renderer.ts";
 
 interface RegistrationEmailDelivery {
   attendeeEmail: ValidEmail | null;

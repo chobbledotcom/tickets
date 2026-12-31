@@ -14,8 +14,8 @@ import type {
   AttendeeFilter,
   AttendeeSort,
   DateOption,
-} from "#shared/attendee-list-controls.ts";
-import { listingLedgerHref } from "#shared/ledger-links.ts";
+} from "#shared/attendees/list-controls.ts";
+import { listingLedgerHref } from "#shared/ledger/links.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import {
   OWNER_SESSION,

@@ -9,16 +9,16 @@ import {
   insertBuiltSite,
   updateBuiltSiteRenewalState,
 } from "#features/built-sites/db.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import { generateRenewalToken } from "#shared/renewal-token.ts";
-import { assignAndNotifyBuiltSites } from "#shared/site-assignment.ts";
+import { assignAndNotifyBuiltSites } from "#shared/site/assignment.ts";
 import {
   parseReadOnlyFromMs,
   provisionSiteRenewal,
   renewalDeadlineBaseMs,
   rotateRenewalToken,
   syncReadOnlyFrom,
-} from "#shared/site-renewal.ts";
+} from "#shared/site/renewal.ts";
 import { recordingRenewalUrlPush } from "#test-utils/builder-mocks.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

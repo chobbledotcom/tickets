@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { formGuard, type Guard, OWNER_FORM } from "#features/auth.ts";
+import { formGuard, type Guard, OWNER_FORM } from "#features/auth/index.ts";
 import {
   createEntityHandler,
   createIdEntityHandler,
   throughParent,
-} from "#features/entity.ts";
+} from "#features/http/entity.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import {

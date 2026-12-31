@@ -19,7 +19,7 @@ import {
   prepareAttendeeAnswerSave,
 } from "#db/questions/attendee-answers/save.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
+import type { AttendeeUpdateFailureReason } from "#shared/attendees/failures.ts";
 import { pickContactInfo } from "#shared/contact-info.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { TaxSavePlan } from "#shared/tax/save.ts";

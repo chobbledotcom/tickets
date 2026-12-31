@@ -14,7 +14,7 @@ import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import {
   renderEmailContent,
   type TemplateData,
-} from "#shared/email-renderer.ts";
+} from "#shared/email/renderer.ts";
 import {
   describeEmailRenderer,
   sampleData,

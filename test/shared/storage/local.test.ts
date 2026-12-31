@@ -8,7 +8,7 @@ import {
   runWithStorageConfig,
   uploadAttachment,
   uploadRaw,
-} from "#shared/storage.ts";
+} from "#shared/storage/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withLocalStorageEnabled } from "#test-utils/mocks.ts";
 import { STORAGE_TEST_ENV } from "./fixtures.ts";

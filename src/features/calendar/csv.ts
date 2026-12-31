@@ -18,7 +18,7 @@ import { identity, isNullish, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { type Column, CSV } from "#shared/csv/index.ts";
-import { listingDetails } from "#shared/listing-details.ts";
+import { listingDetails } from "#shared/listings/details.ts";
 import { appleMapsUrl, googleMapsUrl } from "#shared/maps.ts";
 import { formatDatetimeShortInTz } from "#shared/timezone.ts";
 import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";

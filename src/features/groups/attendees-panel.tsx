@@ -7,7 +7,7 @@ import {
   type AttendeeTableRow,
   attendeeLineRow,
   withPairBookings,
-} from "#shared/attendee-table-rows.ts";
+} from "#shared/attendees/table-rows.ts";
 import {
   AttendeeTableBlock,
   attendeeTableOptions,

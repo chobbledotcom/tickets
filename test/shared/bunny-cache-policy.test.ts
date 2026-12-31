@@ -6,7 +6,7 @@ import {
   applyPullZoneCachePolicy,
   DRY_RUN_PULL_ZONE,
   ZoneCacheSchema,
-} from "#shared/bunny-cache-policy.ts";
+} from "#shared/bunny/cache-policy.ts";
 import { errorResult, okResult } from "#shared/result.ts";
 import {
   expectedEdgeRules,

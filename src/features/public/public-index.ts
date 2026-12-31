@@ -1,6 +1,6 @@
 import { type PagePart, readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import type { Review } from "#features/reviews/types.ts";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
 import type { NewsPostCard } from "#types";

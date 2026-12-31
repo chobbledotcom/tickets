@@ -1,5 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
+import type { BookingIntent } from "#booking/intent.ts";
 import { execute } from "#db/client.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
@@ -9,7 +10,6 @@ import type {
   PaymentResult,
   ValidatedSession,
 } from "#features/api/webhook-types.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import {
   createTestAttendee,

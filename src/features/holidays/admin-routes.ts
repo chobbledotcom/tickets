@@ -7,7 +7,7 @@ import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { htmlResponse } from "#features/response.ts";
+import { htmlResponse } from "#features/http/response.ts";
 import {
   applyDemoOverrides,
   HOLIDAY_DEMO_FIELDS,

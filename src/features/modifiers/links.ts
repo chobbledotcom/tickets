@@ -1,6 +1,6 @@
-import { adminRedirect } from "#features/response.ts";
-import { formPolicyAt } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import { adminRedirect } from "#features/http/response.ts";
+import { formPolicyAt } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { createAuthedHandler } from "#shared/app-forms.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Modifier } from "#types";

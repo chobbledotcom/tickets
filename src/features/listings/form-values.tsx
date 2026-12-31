@@ -13,8 +13,8 @@ import {
   type ListingDefaults,
   listingDefaultFormClasses,
   setListingDefaultFields,
-} from "#shared/listing-defaults.ts";
-import type { ListingTemplate } from "#shared/listing-templates.ts";
+} from "#shared/listings/defaults.ts";
+import type { ListingTemplate } from "#shared/listings/templates.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import { moneyPattern } from "#templates/components/price-input.tsx";
 import { clampDurationDays, type ListingWithCount } from "#types";

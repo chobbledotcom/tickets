@@ -6,7 +6,7 @@ import {
   AttendeeUpdateFailureReasonSchema,
   attendeeFailureFormatter,
   refusedOrderItem,
-} from "#shared/attendee-failures.ts";
+} from "#shared/attendees/failures.ts";
 
 describe("attendee failure schemas", () => {
   const cases = [

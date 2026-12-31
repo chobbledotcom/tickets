@@ -10,7 +10,7 @@ import {
   logAndNotifyRegistration,
   sendRegistrationWebhooks,
 } from "#shared/webhook/delivery.ts";
-import type { WebhookPayload } from "#shared/webhook.ts";
+import type { WebhookPayload } from "#shared/webhook/index.ts";
 import {
   flushAsync,
   listingFromDb,

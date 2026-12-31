@@ -7,7 +7,10 @@
 import { t } from "#i18n";
 import { type Column, CSV } from "#shared/csv/index.ts";
 import { toMajorUnits } from "#shared/currency.ts";
-import { listingCategory, listingFilterLabel } from "#shared/listing-filter.ts";
+import {
+  listingCategory,
+  listingFilterLabel,
+} from "#shared/listings/filter.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { formatDatetimeShortInTz } from "#shared/timezone.ts";
 import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";

@@ -47,7 +47,7 @@ import {
 } from "#features/public/ticket-payment.ts";
 import type { TicketCtx } from "#features/public/types.ts";
 import { byId, requiredMapValue } from "#fp";
-import { mergeListingFields } from "#shared/listing-fields.ts";
+import { mergeListingFields } from "#shared/listings/fields.ts";
 import {
   concealLineNames,
   ctxStandInNames,

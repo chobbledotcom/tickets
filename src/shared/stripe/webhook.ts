@@ -12,7 +12,7 @@ import {
   type ProviderDelivery,
   type ProviderWebhookScheme,
   providerWebhookVerifier,
-} from "#shared/webhook-verification.ts";
+} from "#shared/webhook/verification.ts";
 
 type HeaderPart = { key: string; value: string | null };
 

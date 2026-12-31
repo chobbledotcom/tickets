@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { LISTING_TEMPLATES } from "#shared/listing-templates.ts";
+import { LISTING_TEMPLATES } from "#shared/listings/templates.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { withEnv } from "#test-utils/env.ts";

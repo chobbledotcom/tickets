@@ -27,17 +27,20 @@ import { panelPart } from "#features/admin/entity-pages.ts";
 import { submittedValueProps } from "#features/admin/entity-write-tab.ts";
 import { recordEditPage } from "#features/admin/record-edit-page.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { createIdEntityHandler, type IdFormHandler } from "#features/entity.ts";
+import {
+  createIdEntityHandler,
+  type IdFormHandler,
+} from "#features/http/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
   infoRedirect,
   redirect,
-} from "#features/response.ts";
+} from "#features/http/response.ts";
 import {
   featureRoutes,
   guardedDestinationRoutes,
-} from "#features/route-gates.ts";
+} from "#features/http/route-gates.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";

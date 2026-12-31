@@ -6,13 +6,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { createTwoListingBooking } from "#test/features/checkin/booking-helpers.ts";
-import {
-  checkOneLegAsStaff,
-  postCheckin,
-  readTicketPage,
-  setupCheckinTest,
-} from "#test/features/checkin/helpers.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -20,6 +13,13 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { testCsrfToken } from "#test-utils/session.ts";
+import { createTwoListingBooking } from "./booking-helpers.ts";
+import {
+  checkOneLegAsStaff,
+  postCheckin,
+  readTicketPage,
+  setupCheckinTest,
+} from "./helpers.ts";
 
 describeWithEnv(
   "check-in page (GET /checkin/:tokens) for a door-only scanner",

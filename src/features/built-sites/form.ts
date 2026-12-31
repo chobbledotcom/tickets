@@ -2,9 +2,9 @@
  * by its route id, and answers 404 when the site is gone. Then it runs the form
  * policy that the route declares, CSRF check included. */
 
-import type { AuthSession } from "#features/auth.ts";
-import { createIdEntityHandler, type IdParam } from "#features/entity.ts";
-import { formGuardAt } from "#features/route-gates.ts";
+import type { AuthSession } from "#features/auth/index.ts";
+import { createIdEntityHandler, type IdParam } from "#features/http/entity.ts";
+import { formGuardAt } from "#features/http/route-gates.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { findBuiltSiteByIdPrimary } from "./db.ts";

@@ -24,14 +24,14 @@ import {
   type AuthSession,
   authPage,
   type SessionGuard,
-} from "#features/auth.ts";
-import type { IdRouteHandler } from "#features/entity.ts";
+} from "#features/auth/index.ts";
+import type { IdRouteHandler } from "#features/http/entity.ts";
 import {
   errorRedirect,
   notFoundResponse,
   redirect,
-} from "#features/response.ts";
-import { formGuardAt, pageGuardAt } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import { formGuardAt, pageGuardAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestination, afterSavePath } from "#shared/admin-surface.ts";

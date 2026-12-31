@@ -7,7 +7,7 @@ import {
   generateUniqueListingSlug,
   performListingDelete,
   toggleListingActive,
-} from "#shared/listings-actions.ts";
+} from "#shared/listings/actions.ts";
 import { setDeleteOverride } from "#shared/test-overrides.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

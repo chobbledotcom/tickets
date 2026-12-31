@@ -10,6 +10,7 @@
  * sends run only after that batch commits.
  */
 
+import type { BookingIntent } from "#booking/intent.ts";
 import {
   type BookedActivity,
   bookingActivityStatements,
@@ -27,10 +28,9 @@ import {
   PENDING_NOTIFICATION,
   type PendingNotificationFlag,
 } from "#shared/attendees/notification-flags.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { type FreeTextAnswers, heldFreeTexts } from "#shared/email/answers.ts";
-import { parseListingFields } from "#shared/listing-fields.ts";
+import { parseListingFields } from "#shared/listings/fields.ts";
 import type { ModifierSpec } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { registeredActivityMessage } from "#shared/webhook/delivery.ts";

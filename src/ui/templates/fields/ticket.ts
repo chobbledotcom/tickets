@@ -21,7 +21,7 @@ import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   parseListingFields,
   withRequiredEmail,
-} from "#shared/listing-fields.ts";
+} from "#shared/listings/fields.ts";
 import {
   errorResult,
   okResult,
