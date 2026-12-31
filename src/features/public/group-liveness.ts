@@ -8,6 +8,10 @@ import {
   type StockCapacityRows,
 } from "#db/attendees/capacity/groups.ts";
 import {
+  type LinkedDateCapacityRows,
+  linkedDateCapacityRowsPart,
+} from "#db/attendees/capacity/snapshot.ts";
+import {
   knownPart,
   type PagePart,
   readPage,
@@ -34,7 +38,11 @@ import {
   allListingsPart,
   getListingsWithCountsByIds,
 } from "#db/listings/records.ts";
-import { equal, type IdFilter } from "#db/select/expression.ts";
+import {
+  equal,
+  type IdFilter,
+  type ValuesStatement,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -238,6 +246,7 @@ export const packageShareable = async (
 
 type CatalogRead<T> = {
   blocked: ReadonlySet<number>;
+  dateRows: LinkedDateCapacityRows | null;
   details: T;
   pricesByGroup: PricesByGroup;
   stockRows: StockCapacityRows;
@@ -258,6 +267,7 @@ const finishCatalog = async <T>(
   const demand =
     stockFor === "linked" && selection.packages.length ? "displayed" : stockFor;
   const discovery = await loadDiscovery(selected, demand, data.blocked, date, {
+    dateRows: data.dateRows,
     stockRows: data.stockRows,
   });
   const { classification, membership, stock } = discovery;
@@ -290,7 +300,6 @@ export const loadCatalog = async <T>(
   rows: CatalogRows,
   details: PagePart<T>,
   stockFor: "linked" | "displayed" | "order" = "displayed",
-  date: string | null = null,
 ) => {
   const selection = catalogSelection(rows);
   const data = await readPage({
@@ -301,7 +310,13 @@ export const loadCatalog = async <T>(
     pricesByGroup: packagePrices(selection.packages),
     stockRows: linkedGroupCapacityRowsPart(selection.ids),
   });
-  return finishCatalog(rows, selection, data, stockFor, date);
+  return finishCatalog(
+    rows,
+    selection,
+    { ...data, dateRows: null },
+    stockFor,
+    null,
+  );
 };
 
 export type CategoryCatalogScope = {
@@ -322,11 +337,16 @@ type ScopedCatalogRun<T> = {
 };
 
 const catalogBatchParts = <T>(
-  ids: IdFilter,
+  ids: ValuesStatement<number>,
   packageGroups: IdFilter,
   details: PagePart<T>,
+  date: string | null,
 ) => ({
   blocked: nonStandaloneChildIdsPart(ids),
+  dateRows:
+    date === null
+      ? knownPart<LinkedDateCapacityRows | null>(null)
+      : linkedDateCapacityRowsPart(ids, date),
   details,
   links: listingEdges.bothPart(ids),
   memberships: listingGroups.idsByKeyPart(ids),
@@ -370,6 +390,7 @@ const loadCategoryCatalog = async <T>(
         ids,
         categoryPackageGroupIds(scope.category),
         run.details(ids, visibleCategoryGroupIds(scope.category)),
+        run.date,
       ),
       groups: categoryGroupsPart(scope.category),
       listings: categoryListingsPart(scope.category),
@@ -435,6 +456,7 @@ export async function loadCatalogFromScope<T>(
       activeIds,
       visibleGroupQuery("packages"),
       details(activeIds, visible),
+      date,
     ),
     groups: groups.allPart(),
     listings: allListingsPart(),

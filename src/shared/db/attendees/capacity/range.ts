@@ -1,6 +1,11 @@
 // effects: pure
 import { dateToRange } from "#db/capacity.ts";
-import { greaterThan, lessThan, valued } from "#db/select/expression.ts";
+import {
+  greaterThan,
+  lessThan,
+  type Operand,
+  valued,
+} from "#db/select/expression.ts";
 import type { Node, Query, Valued } from "#db/select/shape.ts";
 import { filter, map, pipe, sumOf } from "#fp";
 import { addDays } from "#shared/dates/index.ts";
@@ -44,19 +49,21 @@ const daySpan = (days: string[]): { startAt: string; endAt: string } => {
 
 type Line = Node<"listing_attendees">;
 
+/** Half-open span bounds expressed as bound strings or SQL expressions. */
+export type SpanBounds = { startAt: Operand<string>; endAt: Operand<string> };
+
 /** The statement that reads the range and the quantity of each line of `read`
- *  whose range overlaps the days, under the id that `owner` picks. A line that
+ *  whose range overlaps `span`, under the id that `owner` picks. A line that
  *  overlaps holds both ends of its range. */
-export const spanLoadsOf = <Root extends Line, First>(
+export const spanLoadsOver = <Root extends Line, First>(
   read: Query<Root, First>,
-  days: string[],
+  span: SpanBounds,
   owner: Valued<Root, number>,
-) => {
-  const { startAt, endAt } = daySpan(days);
-  return read
+) =>
+  read
     .where((line) => [
-      lessThan(line.startAt, endAt),
-      greaterThan(line.endAt, startAt),
+      lessThan(line.startAt, span.endAt),
+      greaterThan(line.endAt, span.startAt),
     ])
     .select((line) => ({
       end_at: valued<string>(line.endAt),
@@ -64,13 +71,25 @@ export const spanLoadsOf = <Root extends Line, First>(
       quantity: line.quantity,
       start_at: valued<string>(line.startAt),
     }));
-};
+
+/** The statement that reads the range and the quantity of each line of `read`
+ *  whose range overlaps the days, under the id that `owner` picks. */
+export const spanLoadsOf = <Root extends Line, First>(
+  read: Query<Root, First>,
+  days: string[],
+  owner: Valued<Root, number>,
+) => spanLoadsOver(read, daySpan(days), owner);
 
 /** A booking row's stored range and quantity. */
 export interface IntervalRow {
   end_at: string;
   quantity: number;
   start_at: string;
+}
+
+/** A booking row tagged with the listing or group id that owns it. */
+export interface OwnedIntervalRow extends IntervalRow {
+  owner_id: number;
 }
 
 const sumQuantity = sumOf((row: IntervalRow) => row.quantity);
