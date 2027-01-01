@@ -16,7 +16,6 @@ import {
   groupRosterParts,
 } from "#db/groups/candidates.ts";
 import { groupListingsPart } from "#db/groups.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { panelPart } from "#features/admin/entity-pages.ts";
 import { categoryGroupLinks } from "#features/categories/db.ts";
 import { itemImagesPart } from "#features/images/item-routes.ts";
@@ -125,7 +124,6 @@ export const groupRosterPanel = panelPart(
       listings: roster.listings,
       // The display hides refunds on free listings. Check-in still excludes them.
       pairBookings: rosterBookings(roster.raw),
-      phonePrefix: settingsRead.phonePrefix,
       ...(questionData !== undefined ? { questionData } : {}),
     });
   },

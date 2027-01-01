@@ -34,7 +34,6 @@ import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { deleteAllStaleReservations } from "#db/processed-payments.ts";
 import { listingChoiceAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestionsPart } from "#db/questions/queries.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { listingNoteFeature } from "#features/admin/catalog-notes.ts";
 import {
   type EntityBannerPart,
@@ -234,7 +233,6 @@ export const listingRosterPanel = panelPart<
       list: { setup, state },
       listing,
       pairBookings: rosterBookings(raw),
-      phonePrefix: settingsRead.phonePrefix,
     });
   },
 );

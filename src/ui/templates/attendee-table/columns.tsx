@@ -1,5 +1,6 @@
 // effects: pure
 import { isServicing } from "#db/attendees/kind.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { attendeeAdminPath } from "#shared/attendees/links.ts";
 import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
@@ -84,9 +85,12 @@ const email: AttendeeRenderer = {
 
 const phone: AttendeeRenderer = {
   ...attendeeColumnText("phone"),
-  cell: (row, options) => {
+  cell: (row) => {
     if (!row.attendee.phone) return "";
-    const normalized = normalizePhone(row.attendee.phone, options.phonePrefix);
+    const normalized = normalizePhone(
+      row.attendee.phone,
+      settingsRead.phonePrefix.replace(/^\+/, ""),
+    );
     return <a href={`tel:${normalized}`}>{row.attendee.phone}</a>;
   },
 };

@@ -49,7 +49,6 @@ export const calendarHtml = (
       overrides.today ?? "2026-03-10",
       overrides.viewMonth ?? null,
       undefined,
-      undefined,
       false,
       overrides.availabilityRows ?? [],
       overrides.agents ?? [],

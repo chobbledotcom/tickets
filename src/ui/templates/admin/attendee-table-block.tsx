@@ -10,12 +10,7 @@ type SharedAttendeeTableOptions = Pick<
   Partial<
     Pick<
       AttendeeTableOptions,
-      | "activeFilter"
-      | "adminLinks"
-      | "phonePrefix"
-      | "presorted"
-      | "questionData"
-      | "returnUrl"
+      "activeFilter" | "adminLinks" | "presorted" | "questionData" | "returnUrl"
     >
   >;
 

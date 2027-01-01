@@ -6,9 +6,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("PhoneLinks", () => {
   it("renders the number with tel: and WhatsApp links when callable", () => {
-    const html = String(
-      PhoneLinks({ phone: "07700 900000", phonePrefix: "44" }),
-    );
+    const html = String(PhoneLinks({ phone: "07700 900000" }));
     expectIncludesAll(html, [
       "07700 900000",
       'href="tel:+447700900000"',
@@ -18,15 +16,13 @@ describe("PhoneLinks", () => {
   });
 
   it("shows the number as plain text when it has no callable digits", () => {
-    const html = String(
-      PhoneLinks({ phone: "ask reception", phonePrefix: "44" }),
-    );
+    const html = String(PhoneLinks({ phone: "ask reception" }));
     assertStringIncludes(html, "ask reception");
     assert(!html.includes("tel:"));
     assert(!html.includes("wa.me"));
   });
 
   it("renders nothing when the phone is blank", () => {
-    expect(PhoneLinks({ phone: "", phonePrefix: "44" })).toBeNull();
+    expect(PhoneLinks({ phone: "" })).toBeNull();
   });
 });

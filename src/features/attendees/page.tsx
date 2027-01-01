@@ -92,12 +92,10 @@ const invoiceSummaryRow = (
  */
 export const attendeeSummaryRows = ({
   attendee,
-  phonePrefix,
   hasRealLine,
   invoices,
 }: {
   attendee: Attendee;
-  phonePrefix: string;
   hasRealLine: boolean;
   /** The attendee's invoices, newest first. */
   invoices: readonly InvoiceSummary[];
@@ -122,9 +120,7 @@ export const attendeeSummaryRows = ({
     attendee.phone
       ? {
           labelKey: "common.phone",
-          value: (
-            <PhoneLinks phone={attendee.phone} phonePrefix={phonePrefix} />
-          ),
+          value: <PhoneLinks phone={attendee.phone} />,
         }
       : null,
     attendee.address

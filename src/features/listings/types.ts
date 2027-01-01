@@ -42,7 +42,6 @@ export type ListingPanelOptions = ListingPanelSharedOptions & {
   listing: ListingWithCount;
   attendees: Attendee[];
   list: RosterListView;
-  phonePrefix?: string | undefined;
   childNames?: string[] | undefined;
   paymentReferenceAttendeeIds?: ReadonlySet<number> | undefined;
   pairBookings: PairBookings;

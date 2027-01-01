@@ -231,7 +231,6 @@ const overviewPanel = postPanelPart(
         attendee,
         hasRealLine: hasBooking(entity),
         invoices,
-        phonePrefix: settingsRead.phonePrefix,
       }),
     });
   },

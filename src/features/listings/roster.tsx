@@ -93,7 +93,6 @@ export const ListingRosterPanel = (opts: ListingPanelOptions): JSX.Element => {
     listing,
     attendees = [],
     list,
-    phonePrefix,
     questionData,
     childNames = [],
     groupContext,
@@ -132,7 +131,6 @@ export const ListingRosterPanel = (opts: ListingPanelOptions): JSX.Element => {
           attendees,
         )}
         list={list}
-        phonePrefix={phonePrefix}
         questionData={questionData}
         returnUrl={v.returnUrl}
         tableRows={v.tableRows}

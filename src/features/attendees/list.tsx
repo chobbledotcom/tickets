@@ -31,7 +31,6 @@ export type AttendeesListPageProps = {
   state: AttendeeListState<AttendeeSort>;
   /** Whether a further page of results exists */
   hasNext: boolean;
-  phonePrefix: string;
   /** Decrypted notes for the listed attendees (empty when none). */
   systemNotes: SystemNote[];
   /** Attendee id → display name, for labelling notes in the summary. */
@@ -60,7 +59,6 @@ export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
           hasNext={props.hasNext}
           options={{
             emptyMessage: t("attendees_list.no_attendees_yet"),
-            phonePrefix: props.phonePrefix,
             presorted: true,
             rows: props.rows,
             showCheckin: false,

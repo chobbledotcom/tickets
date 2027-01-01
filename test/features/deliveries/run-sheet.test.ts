@@ -54,7 +54,6 @@ const renderOne = async (
     renderRunSheetDays([day], {
       bodyTemplate: templates.bodyTemplate ?? "",
       headingTemplate: templates.headingTemplate ?? "",
-      phonePrefix: "44",
       today: TODAY,
     }),
   );
@@ -78,7 +77,6 @@ describe("renderRunSheetDays", () => {
         {
           bodyTemplate: "",
           headingTemplate: "",
-          phonePrefix: "44",
           today: TODAY,
         },
       ),

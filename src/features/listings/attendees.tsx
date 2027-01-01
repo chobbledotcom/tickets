@@ -142,14 +142,12 @@ export const AttendeesSection = ({
   returnUrl,
   tableRows,
   questionData,
-  phonePrefix,
 }: {
   list: RosterListView;
   emailDayHref: string | undefined;
   returnUrl: string;
   tableRows: AttendeeTableRow[];
   questionData: AttendeeQuestionData | undefined;
-  phonePrefix: string | undefined;
 }): JSX.Element => (
   <ProseArticle heading={<h2 id="attendees">{t("terms.attendees")}</h2>}>
     <FilteredAttendeeTable
@@ -160,7 +158,6 @@ export const AttendeesSection = ({
       }
       options={attendeeTableOptions({
         activeFilter: list.state.checkin,
-        phonePrefix,
         // The caller ordered the rows through attendeeListOrder, the same
         // helper the CSV export applies.
         presorted: true,

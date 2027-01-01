@@ -43,21 +43,18 @@ export const GroupAttendeesPanel = ({
   listings,
   attendees,
   pairBookings,
-  phonePrefix,
   questionData,
 }: {
   group: Group;
   listings: ListingWithCount[];
   attendees: GroupCustomer[];
   pairBookings: PairBookings;
-  phonePrefix?: string;
   questionData?: AttendeeQuestionData;
 }): JSX.Element => (
   <article>
     <h2 id="attendees">{t("terms.attendees")}</h2>
     <AttendeeTableBlock
       options={attendeeTableOptions({
-        phonePrefix,
         questionData,
         returnUrl: `/admin/groups/${group.id}/attendees`,
         rows: buildAttendeeRows(attendees, listings, pairBookings),
