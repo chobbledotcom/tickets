@@ -5,6 +5,7 @@ import { formatCurrency } from "#shared/currency/index.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { tomorrowInTz } from "#test-utils/attendee-form/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createDailyTestListing,
@@ -118,18 +119,19 @@ describeWithEnv(
       });
       await attachImage(closed.id, "Gallery Closed Poster");
 
+      const date = tomorrowInTz();
+
       await withSetting({ listing_mode: "image" }, async () => {
         const dated = await assertPublicHtml(
-          "/listings?date=2026-12-31",
+          `/listings?date=${date}`,
           "Gallery Daily",
         );
-        assert(dated.includes(`href="/ticket/${daily.slug}?date=2026-12-31"`));
-
-        const closedHtml = await assertPublicHtml(
-          "/listings?date=2026-06-16",
+        expectIncludesAll(dated, [
+          `href="/ticket/${daily.slug}?date=${date}"`,
+          'class="card-grid"',
+          "Unavailable",
           "Gallery Closed",
-        );
-        expectIncludesAll(closedHtml, ['class="card-grid"', "Unavailable"]);
+        ]);
       });
     });
   },
