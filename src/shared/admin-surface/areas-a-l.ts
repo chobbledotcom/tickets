@@ -240,6 +240,7 @@ export const AREAS_A_L = {
     },
     write: {
       deliveriesMark: openInReadOnly("/admin/deliveries/mark"),
+      deliveriesStock: "/admin/deliveries/stock",
     },
   },
   // The group-wide actions the group page's Actions tab links to. Each writes

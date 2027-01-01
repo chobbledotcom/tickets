@@ -71,7 +71,7 @@ const targetBase = (row: BulkRow) => ({
   revision: row.revision,
 });
 
-const BulkHandoverButtons = ({
+export const BulkHandoverButtons = ({
   canCheckOutAll,
   checkOutRows,
   className,
@@ -162,13 +162,13 @@ type ReturnRow = Pick<
   "locationId" | "locationPath" | "quantity" | "trackingMode"
 >;
 
-const checkOutButton = () => (
+export const checkOutButton = () => (
   <SubmitButton icon="arrow-right">
     {t("stock.item.event.check_out")}
   </SubmitButton>
 );
 
-const returnControls = (
+export const returnControls = (
   returnBins: readonly LocationPathRow[],
   row: ReturnRow,
 ): JSX.Element | null => {

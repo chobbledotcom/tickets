@@ -336,29 +336,44 @@ export const bookingClaims = (
     .where({ id, listingAttendeeId: bookingId })
     .where(forCustomer(attendeeId));
 
-export const planClaims = async <
-  Fields extends Selection,
-  T extends Pick<Cancel, "reservationId" | "revision">,
+type ClaimAction = Cancel["action"] | HandoverCommand["action"];
+type ClaimNode = Node<"stock_allocations", { stockItem: object }>;
+type ClaimTarget = Pick<Cancel, "reservationId" | "revision">;
+
+export const readClaimFields = <Fields extends Selection>(
+  action: ClaimAction,
+  ids: readonly number[],
+  details: (row: ClaimNode) => Fields,
+) => ({
+  select: (row: ClaimNode) => ({
+    ...details(row),
+    id: row.stockItemId,
+    name: row.stockItem.name,
+    reservationId: row.id,
+    ...claimState(row),
+  }),
+  where: (row: ClaimNode) => action !== "check_out" || canCheckOut(row, ids),
+});
+
+const reservationIdOf = (target: ClaimTarget) => target.reservationId;
+export const targetIds = (targets: readonly ClaimTarget[]) =>
+  targets.map(reservationIdOf);
+
+export const buildClaimUpdate = <
+  Row extends {
+    readonly reservationId: number;
+    readonly revision: number;
+    readonly status: Parameters<
+      typeof STOCK_ALLOCATION_MACHINE.moveOrRefusal
+    >[0];
+  },
+  T extends ClaimTarget,
 >(
-  tx: TxScope,
-  attendeeId: number,
-  bookingId: number,
-  action: Cancel["action"] | HandoverCommand["action"],
+  rows: readonly Row[],
+  action: ClaimAction,
   targets: readonly T[],
-  details: (row: Node<"stock_allocations", { stockItem: object }>) => Fields,
 ) => {
-  const ids = targets.map((target) => target.reservationId);
-  const read = bookingClaims(attendeeId, bookingId, ids)
-    .where((row) => action !== "check_out" || canCheckOut(row, ids))
-    .select((row) => ({
-      ...details(row),
-      id: row.stockItemId,
-      name: row.stockItem.name,
-      reservationId: row.id,
-      ...claimState(row),
-    }));
-  const rows = await warehouseRows(tx, read);
-  if (typeof rows === "string") return rows;
+  const ids = targetIds(targets);
   // A duplicate, foreign or missing id leaves the query one row short.
   if (rows.length !== ids.length) return "refused" as const;
   const byClaim = new Map(
@@ -384,6 +399,28 @@ export const planClaims = async <
     updatedAt: nowIso(),
   })).where({ id: ids });
   return { claims, write };
+};
+
+export const planClaims = async <
+  Fields extends Selection,
+  T extends ClaimTarget,
+>(
+  tx: TxScope,
+  attendeeId: number,
+  bookingId: number,
+  action: ClaimAction,
+  targets: readonly T[],
+  details: (row: ClaimNode) => Fields,
+) => {
+  const ids = targetIds(targets);
+  const spec = readClaimFields(action, ids, details);
+  const read = bookingClaims(attendeeId, bookingId, ids)
+    .where(spec.where)
+    .select(spec.select);
+  const rows = await warehouseRows(tx, read);
+  return typeof rows === "string"
+    ? rows
+    : buildClaimUpdate(rows, action, targets);
 };
 
 const cancel = async (tx: TxScope, attendeeId: number, command: Cancel) => {

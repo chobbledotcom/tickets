@@ -77,10 +77,12 @@ export const HandoverSummary = ({
   blockerNames,
   currentAttendeeId,
   handover,
+  showOrders = true,
 }: {
   readonly blockerNames: ReadonlyMap<number, string>;
   readonly currentAttendeeId: number;
   readonly handover: HandoverView;
+  readonly showOrders?: boolean;
 }): JSX.Element | null => {
   const { blockers, reservations, status, unassigned } = handover;
   if (status === null) return null;
@@ -93,7 +95,7 @@ export const HandoverSummary = ({
       {blockers.map((blocker) => (
         <p class="danger-text">
           {blockerText(blocker)}
-          {"attendeeIds" in blocker && (
+          {showOrders && "attendeeIds" in blocker && (
             <BlockerLinks
               attendeeIds={blocker.attendeeIds}
               blockerNames={blockerNames}

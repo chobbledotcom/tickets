@@ -3,13 +3,14 @@
  * holds the row-identity filter that agent check-in uses to show only those
  * rows.
  *
- * Kept apart from `logistics.ts`, which reads and writes assignments — see
+ * Kept apart from `db.ts`, which reads and writes assignments — see
  * "Modularised" in docs/designing-systems.md.
  */
 
 import type { TicketPair } from "#booking/ticket-moves.ts";
 import { attendeeListingRows } from "#db/attendees/booking-rows.ts";
 import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
+import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { queryAll } from "#db/client.ts";
 import {
   knownPart,
@@ -18,6 +19,7 @@ import {
   readPage,
 } from "#db/fill-together.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
+import { type DeliveryLegKind, legDateSql } from "#db/logistics-leg-date.ts";
 import { columnFrom } from "#db/query.ts";
 import {
   among,
@@ -49,25 +51,28 @@ import {
   mapBookingRows,
 } from "./db.ts";
 
-/** Which leg of a delivery a run-sheet entry represents. */
-export type DeliveryLegKind = "start" | "end";
-
 /** One leg of a booking on an agent's run sheet: a drop-off (`start`) or a
  * collection (`end`) for a single logistics agent on a single calendar date. */
 export type AgentRunLeg = {
   kind: DeliveryLegKind;
   attendeeId: number;
   listingId: number;
+  /** Exact `listing_attendees.id` rows backing this leg on this date. */
+  listingAttendeeIds: readonly number[];
   agentId: number;
   /** Calendar date of this leg (YYYY-MM-DD): the drop-off date for a `start`
    * leg, and the last booked day (`end_at - 1 day`) for an `end` leg. */
   date: string;
+  /** True when this leg belongs to a customer order rather than servicing. */
+  isCustomer: boolean;
   /** Logistics time label ("" when unset). */
   time: string;
   done: boolean;
 };
 
 type RunSheetRow = AssignmentRow & {
+  attendee_kind: string | null;
+  id: number;
   start_done: number;
   end_done: number;
   start_date: string | null;
@@ -92,7 +97,9 @@ const buildLeg = (
     attendeeId: row.attendee_id,
     date,
     done: (isStart ? row.start_done : row.end_done) === 1,
+    isCustomer: row.attendee_kind === ATTENDEE_KIND,
     kind,
+    listingAttendeeIds: [row.id],
     listingId: row.listing_id,
     time: isStart ? row.start_time : row.end_time,
   };
@@ -109,8 +116,8 @@ const runSheetLegWhere = (
 ): SqlStatement => {
   const column = columnFrom(SOURCE);
   const days = sqlList(dates);
-  return sql`((${column("start_agent_id")} IN (${agents}) AND DATE(${column("start_at")}) IN (${days}))
-        OR (${column("end_agent_id")} IN (${agents}) AND DATE(${column("end_at")}, '-1 day') IN (${days})))
+  return sql`((${column("start_agent_id")} IN (${agents}) AND ${legDateSql(column("start_at"), "start")} IN (${days}))
+        OR (${column("end_agent_id")} IN (${agents}) AND ${legDateSql(column("end_at"), "end")} IN (${days})))
         AND ${column("quantity")} > 0`;
 };
 
@@ -136,16 +143,23 @@ const collapseDuplicateLegs = (legs: AgentRunLeg[]): AgentRunLeg[] =>
     (_key, first, group) => ({
       ...first,
       done: group.every((leg) => leg.done),
+      listingAttendeeIds: group.flatMap((leg) => leg.listingAttendeeIds),
     }),
   );
 
 /** The last day of a hire precedes its exclusive end date. */
 const runSheetRows = (agents: SqlStatement, dates: readonly string[]) =>
   typedSql<RowsStatement<RunSheetRow>>(
-    sql`SELECT attendee_id, listing_id, start_agent_id, end_agent_id,
-            start_time, end_time, start_done, end_done,
-            DATE(start_at) AS start_date, DATE(end_at, '-1 day') AS end_date
+    sql`SELECT ${sqlName(SOURCE)}.id, ${sqlName(SOURCE)}.attendee_id,
+            ${sqlName(SOURCE)}.listing_id, ${sqlName(SOURCE)}.start_agent_id,
+            ${sqlName(SOURCE)}.end_agent_id, ${sqlName(SOURCE)}.start_time,
+            ${sqlName(SOURCE)}.end_time, ${sqlName(SOURCE)}.start_done,
+            ${sqlName(SOURCE)}.end_done,
+            attendees.kind AS attendee_kind,
+            ${legDateSql(sqlName(`${SOURCE}.start_at`), "start")} AS start_date,
+            ${legDateSql(sqlName(`${SOURCE}.end_at`), "end")} AS end_date
      FROM listing_attendees AS ${sqlName(SOURCE)}
+     LEFT JOIN attendees ON attendees.id = ${sqlName(SOURCE)}.attendee_id
       WHERE ${runSheetLegWhere(agents, dates)}`,
   );
 
@@ -259,7 +273,7 @@ export const getAgentRunSheetBookings = async (
      )
      SELECT DISTINCT ${source("attendee_id")},
                       ${source("listing_id")},
-                      DATE(${source("start_at")}) AS date,
+                      ${legDateSql(source("start_at"), "start")} AS date,
                       ${source("parent_listing_id")},
                       ${source("package_group_id")}
      FROM listing_attendees AS ${sqlName(SOURCE)}
@@ -284,11 +298,11 @@ const agentRunSheetDatesPart = (agents: SqlStatement) => {
   const statement = typedSql<RowsStatement<{ date: string }>>(
     // quantity > 0 mirrors the run-sheet query: a no-quantity sentinel line is
     // never an operational delivery, so it must not offer a date to open.
-    sql`SELECT DATE(start_at) AS date FROM listing_attendees
+    sql`SELECT ${legDateSql(sqlName("start_at"), "start")} AS date FROM listing_attendees
         WHERE start_agent_id IN (${agents})
           AND start_at IS NOT NULL AND quantity > 0
       UNION
-      SELECT DATE(end_at, '-1 day') AS date FROM listing_attendees
+      SELECT ${legDateSql(sqlName("end_at"), "end")} AS date FROM listing_attendees
         WHERE end_agent_id IN (${agents})
           AND end_at IS NOT NULL AND quantity > 0`,
   );
@@ -327,9 +341,7 @@ export const setLegDone = async (
       ...attendeeListingRows(attendeeId, listingId)(row),
       equal(
         valued<string | null>(
-          isStart
-            ? sql`DATE(${row.startAt})`
-            : sql`DATE(${row.endAt}, '-1 day')`,
+          legDateSql(isStart ? row.startAt : row.endAt, kind),
         ),
         date,
       ),

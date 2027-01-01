@@ -173,7 +173,14 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   ),
   deliveries: area(
     () => import("#features/deliveries/admin-routes.ts"),
-    ["attendees", "capacity", "date-picker", "deliveries", "logistics"],
+    [
+      "attendees",
+      "capacity",
+      "date-picker",
+      "deliveries",
+      "logistics",
+      "stock",
+    ],
   ),
   externalSources: area(
     () => import("#features/external-sources/admin-routes.ts"),
