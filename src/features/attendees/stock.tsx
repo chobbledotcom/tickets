@@ -1,5 +1,8 @@
 // effects: pure
-import type { BookingStock } from "#db/stock/booking-stock.ts";
+import type {
+  BookingLogisticsLeg,
+  BookingStock,
+} from "#db/stock/booking-stock.ts";
 import { reservationForm } from "#features/stock/booking-actions.tsx";
 import {
   type AvailabilityResults,
@@ -30,6 +33,7 @@ import { defineTable } from "#shared/tables/definition.ts";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
+import { ShortDate } from "#templates/components/dates.tsx";
 import { ErrorAlert } from "#templates/components/error.tsx";
 import { renderStackedTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
@@ -190,7 +194,38 @@ const catalogue = (
   );
 };
 
+const logisticsLegText = (label: string, leg: BookingLogisticsLeg) => (
+  <span>
+    <strong>{label}:</strong>{" "}
+    {leg.date && (
+      <>
+        <ShortDate date={leg.date} />{" "}
+      </>
+    )}
+    {leg.time && <>{leg.time} · </>}
+    {leg.agentName ?? t("stock.logistics.unassigned")}
+    {leg.done && <> ({t("stock.logistics.done")})</>}
+  </span>
+);
+
+const logisticsStrip = (attendeeId: number, booking: BookingStock) => {
+  if (!booking.logistics) return null;
+  const { collection, dropOff } = booking.logistics;
+  return (
+    <p class="stock-logistics small muted">
+      {logisticsLegText(t("stock.logistics.dropoff"), dropOff)}
+      {" · "}
+      {logisticsLegText(t("stock.logistics.collection"), collection)}
+      {" · "}
+      <a href={adminPath("attendeeLogistics", { attendeeId })}>
+        {t("terms.logistics")}
+      </a>
+    </p>
+  );
+};
+
 const bookingWork = (
+  attendeeId: number,
   path: string,
   booking: BookingStock,
   results: AvailabilityResults | null,
@@ -248,7 +283,12 @@ const bookingWork = (
     ));
   return (
     <StockBookingSection
-      action={!results && chooser(path, booking)}
+      action={
+        <>
+          {logisticsStrip(attendeeId, booking)}
+          {!results && chooser(path, booking)}
+        </>
+      }
       availability={availability ?? undefined}
       booking={booking}
       bookingId={bookingId}
@@ -303,6 +343,7 @@ export const AttendeeStockPanel = ({
           />
           {bookings.map((booking) =>
             bookingWork(
+              attendeeId,
               stockPath,
               booking,
               availability.kind === "results" &&
