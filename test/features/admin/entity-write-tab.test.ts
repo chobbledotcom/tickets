@@ -20,7 +20,6 @@ import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupTestEncryptionKey, withEnv } from "#test-utils/env.ts";
-import { getTestAuthSession } from "#test-utils/session.ts";
 
 type Widget = { id: number; name: string };
 
@@ -125,12 +124,9 @@ describeWithEnv("an edit entity page", { db: true }, () => {
   });
 
   it("re-renders the edit tab at 400 with what was typed", async () => {
-    const session = await getTestAuthSession();
-
     const response = await withOwnerRole(() =>
       editPage.renderEditError(
         7,
-        session,
         new FormParams({ name: "Half typed" }),
         "Name is taken",
       ),
@@ -160,7 +156,6 @@ describeWithEnv("an edit entity page", { db: true }, () => {
   });
 
   it("preserves returnUrl and error on a rejected edit at status 400", async () => {
-    const session = await getTestAuthSession();
     const rooted = defineEditEntityPage<Widget>({
       deleteDestination: "holidayDelete",
       deleteLabelKey: "common.delete",
@@ -177,7 +172,6 @@ describeWithEnv("an edit entity page", { db: true }, () => {
     const response = await withOwnerRole(() =>
       rooted.renderEditError(
         7,
-        session,
         new FormParams({ name: "Submitted" }),
         "Invalid",
       ),

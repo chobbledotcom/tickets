@@ -12,7 +12,7 @@ import { FormParams } from "#shared/forms/data.ts";
 import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { adminGet, getTestAuthSession } from "#test-utils/session.ts";
+import { adminGet } from "#test-utils/session.ts";
 
 const PATH = "/admin/settings/statuses";
 
@@ -67,11 +67,9 @@ describeWithEnv("the attendee status page", { db: true }, () => {
       "#features/statuses/admin-page.ts"
     );
 
-    const session = await getTestAuthSession();
     const response = await withOwnerRole(() =>
       attendeeStatusPage.renderEditError(
         status.id,
-        session,
         new FormParams({
           isReservation: "1",
           name: "Half typed",

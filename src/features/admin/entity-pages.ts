@@ -89,8 +89,8 @@ export type SlotLoader<E> = (
 ) => Promise<JSX.Element | null>;
 
 /** Fields shared by any admin item that shows a label and can be hidden by
- * role: `intent`, `labelKey`, session-only `visibleWhen` (runs before SQL),
- * and data-dependent `visible`. */
+ * role: `intent`, `labelKey`, pre-SQL `visibleWhen`, and data-dependent
+ * `visible`. */
 export interface AdminGatedItem<E> extends TabGates<E> {
   intent?: AdminRouteIntent;
   labelKey: string;

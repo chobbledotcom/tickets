@@ -174,7 +174,6 @@ export const AttendeeOverviewRecordSheet = ({
   orderRows,
   reservations,
 }: AttendeeOverviewProps): JSX.Element => {
-  const isOwner = isOwnerRole(currentAdminSurface().adminLevel);
   const canCheckin = currentSurfaceAllows("listingAttendeeCheckin", "POST");
   return (
     <RecordSheet
@@ -185,11 +184,7 @@ export const AttendeeOverviewRecordSheet = ({
           <CustomerReservations rows={reservations} />
           {AttendeeLineAnswersTable(lineAnswers)}
           {AttendeeAnswersTable(atBooking)}
-          <PaymentDetails
-            attendee={attendee}
-            refresh={paymentRefresh}
-            showBalanceLink={isOwner}
-          />
+          <PaymentDetails attendee={attendee} refresh={paymentRefresh} />
           <ContactHistory attendee={attendee} contactRecords={contactRecords} />
           <AttendeeOrderHistoryTable
             rows={previousBookings}

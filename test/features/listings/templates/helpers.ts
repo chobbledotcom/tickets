@@ -15,7 +15,6 @@ import type {
   AttendeeSort,
   DateOption,
 } from "#shared/attendees/list-controls.ts";
-import { listingLedgerHref } from "#shared/ledger/links.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import {
   setupAdminPageTest,
@@ -74,14 +73,11 @@ const rosterListViewOf = (opts: DetailOptions): RosterListView => ({
  *  table, filters, failed payments, add-attendee). The legacy `adminListingPage`
  *  composer was removed, so these tests assert against the live panels. */
 export const renderListingDetail = (opts: DetailOptions): string =>
-  withAdminRole(opts.isOwner ? "owner" : "manager", () =>
+  withAdminRole(opts.isOwner === false ? "manager" : "owner", () =>
     String(
       ListingOverviewPanel({
         aggregateRecalculation: opts.aggregateRecalculation,
         groupContext: opts.groupContext,
-        ledgerHref: opts.moneyTotals
-          ? listingLedgerHref(opts.listing.id)
-          : undefined,
         listing: opts.listing,
         moneyTotals: opts.moneyTotals,
         // The Overview now takes precomputed stats + note-author names instead of

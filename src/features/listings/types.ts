@@ -25,7 +25,6 @@ type ListingPanelSharedOptions = {
   questionData?: AttendeeQuestionData | undefined;
   groupContext?: GroupContext | undefined;
   moneyTotals?: ListingMoneyTotals | undefined;
-  ledgerHref?: string | undefined;
   systemNotes?: SystemNote[] | undefined;
 };
 

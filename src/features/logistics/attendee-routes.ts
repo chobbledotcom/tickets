@@ -14,7 +14,6 @@ import {
   storedFormLines,
 } from "#features/attendees/page-data.ts";
 import { attendeeFormPost } from "#features/attendees/route-helpers.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { notFoundResponse, redirect } from "#features/http/response.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
@@ -73,7 +72,6 @@ const saveLogisticsSelectors = async (
 /** Inner submit logic: validate → save blob + selectors → PRG. */
 const handleLogisticsSubmit = async (
   attendeeId: number,
-  _session: AuthSession,
   form: FormParams,
 ): Promise<Response> => {
   // On demo instances the address is masked and the pin cleared before
@@ -127,5 +125,5 @@ const handleLogisticsSubmit = async (
 export const handleAttendeeLogisticsPost: TypedRouteHandler<"POST /admin/attendees/:attendeeId/logistics"> =
   attendeeFormPost(
     "/admin/attendees/:attendeeId/logistics",
-    handleLogisticsSubmit,
+    (attendeeId, _session, form) => handleLogisticsSubmit(attendeeId, form),
   );

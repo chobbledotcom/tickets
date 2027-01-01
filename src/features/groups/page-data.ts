@@ -23,10 +23,9 @@ import { itemImagesPart } from "#features/images/item-routes.ts";
 import { ItemImagesPanel } from "#features/images/templates.tsx";
 import { packageShareable } from "#features/public/group-liveness.ts";
 import { buyerSeesMember } from "#features/public/group-members.ts";
-import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { sortListings } from "#shared/sort-listings.ts";
-import { type Group, isOwnerRole, type ListingWithCount } from "#types";
+import type { Group, ListingWithCount } from "#types";
 import { GroupAttendeesPanel } from "./attendees-panel.tsx";
 import { GroupEditPanel, type PackageMemberValues } from "./form-templates.tsx";
 import { GroupOverviewPanel } from "./overview-panel.tsx";
@@ -72,9 +71,6 @@ export const groupOverviewPanel = panelPart(
     );
     return GroupOverviewPanel({
       ...(await overviewFlags(group, overview.listings, pricing)),
-      ...(isOwnerRole(currentAdminSurface().adminLevel)
-        ? { ledgerHref: `/admin/ledger?group=${group.id}` }
-        : {}),
       attendees: overview.attendees,
       group,
       listings: overview.includeChoices

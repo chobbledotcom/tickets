@@ -22,7 +22,6 @@ import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
 import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { guideVideoFor } from "#features/guide/video.ts";
 import { currentGuideVideos } from "#features/guide/videos.ts";
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
@@ -291,15 +290,14 @@ const handleSubmit =
     formGuard: DestinationGates["formGuard"],
   ) =>
   (request: Request): Promise<Response> =>
-    formGuard(request, (session, form) =>
-      handleSubmitInner(mode, attendeeId, session, form),
+    formGuard(request, (_session, form) =>
+      handleSubmitInner(mode, attendeeId, form),
     );
 
 /** Inner submit logic — parse, validate, then run the atomic create or edit. */
 const handleSubmitInner = async (
   mode: "create" | "edit",
   attendeeId: number | null,
-  _session: AuthSession,
   form: FormParams,
 ): Promise<Response> => {
   const edit = await loadAfterDemoOverrides(form, ATTENDEE_DEMO_FIELDS, () =>

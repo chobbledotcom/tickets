@@ -48,14 +48,11 @@ import {
   listingPublicPageState,
 } from "#features/public/page-listings.ts";
 import { byId, requiredMapValue } from "#fp";
-import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { parseIsoDateParam } from "#shared/dates/index.ts";
-import { listingLedgerHref } from "#shared/ledger/links.ts";
 import { resolveListingDate } from "#shared/listings/defaults.ts";
 import {
   type Category,
   type Group,
-  isOwnerRole,
   isPaidListing,
   type ListingWithCount,
 } from "#types";
@@ -168,7 +165,6 @@ export const listingOverviewPanel = panelPart<
 >(overviewDetailsPart, (details, { listing, publicPage }) => {
   const { attendeeAnswerMap, notes, questions, statsFor, totals, ...rest } =
     details;
-  const isOwner = isOwnerRole(currentAdminSurface().adminLevel);
   const paid = isPaidListing(listing);
   return ListingOverviewPanel({
     ...rest,
@@ -183,7 +179,6 @@ export const listingOverviewPanel = panelPart<
       details.moneyTotals.grossSales,
       paid,
     ),
-    ...(isOwner ? { ledgerHref: listingLedgerHref(listing.id) } : {}),
   });
 });
 

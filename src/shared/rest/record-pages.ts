@@ -408,23 +408,21 @@ export const recordPages = <
   const rejectEdit = (
     editPath: string,
     id: number,
-    session: AuthSession,
     form: FormParams,
     message: string,
   ): Response | Promise<Response> =>
     config.renderEditError
-      ? config.renderEditError(id, session, form, message)
+      ? config.renderEditError(id, form, message)
       : errorRedirect(editPath.replace(/:[^/]+/, String(id)), message);
 
   const editVerdict = (
     editPath: string,
     verdict: WriteVerdict<FullRowOf<Shape>>,
     id: number,
-    session: AuthSession,
     form: FormParams,
   ): Response | Promise<Response> => {
     if (verdict.kind === "refused") {
-      return rejectEdit(editPath, id, session, form, verdict.message);
+      return rejectEdit(editPath, id, form, verdict.message);
     }
     if (verdict.kind === "not-found") return notFoundResponse();
     return redirect(
@@ -443,7 +441,7 @@ export const recordPages = <
             runParsedForm(
               form,
               true,
-              (message) => rejectEdit(editPath, id, session, form, message),
+              (message) => rejectEdit(editPath, id, form, message),
               async (input) =>
                 editVerdict(
                   editPath,
@@ -454,7 +452,6 @@ export const recordPages = <
                     { session },
                   ),
                   id,
-                  session,
                   form,
                 ),
             ),

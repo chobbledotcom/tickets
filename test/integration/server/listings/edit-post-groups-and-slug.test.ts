@@ -82,12 +82,6 @@ describeWithEnv(
         const response = await withOwnerRole(() =>
           renderListingEditError(
             listing.id,
-            {
-              adminLevel: "owner",
-              token: "test",
-              userId: 1,
-              wrappedDataKey: null,
-            },
             new FormParams({ groupIds: String(group.id) }),
             "Direct rejection",
           ),

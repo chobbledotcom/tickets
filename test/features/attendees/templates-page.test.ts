@@ -5,7 +5,7 @@ import type { SystemNote } from "#db/notes/types.ts";
 import { attendeeBanner, ContactHistory } from "#features/attendees/page.tsx";
 import { PaymentDetails } from "#features/attendees/templates.tsx";
 import type { AttendeeStatus } from "#features/statuses/db.ts";
-import { withAdminRole } from "#test-utils/admin-page-test.ts";
+import { withAdminRole, withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { testAttendee } from "#test-utils/factories.ts";
@@ -203,24 +203,26 @@ describe("attendee page blocks", () => {
 
   it("omits the payment block when the attendee has no payment", () => {
     expect(
-      PaymentDetails({
-        attendee: testAttendee({ payment_id: "" }),
-        refresh: { kind: "none" },
-        showBalanceLink: true,
-      }),
+      withOwnerRole(() =>
+        PaymentDetails({
+          attendee: testAttendee({ payment_id: "" }),
+          refresh: { kind: "none" },
+        }),
+      ),
     ).toBeNull();
   });
 
   it("shows indexed payment recovery without a legacy payment id", () => {
-    const html = String(
-      PaymentDetails({
-        attendee: testAttendee({ id: 7, payment_id: "" }),
-        refresh: {
-          kind: "available",
-          url: "/admin/attendees/7/refresh-payment",
-        },
-        showBalanceLink: true,
-      }),
+    const html = withOwnerRole(() =>
+      String(
+        PaymentDetails({
+          attendee: testAttendee({ id: 7, payment_id: "" }),
+          refresh: {
+            kind: "available",
+            url: "/admin/attendees/7/refresh-payment",
+          },
+        }),
+      ),
     );
 
     expectIncludesAll(html, [
@@ -231,12 +233,13 @@ describe("attendee page blocks", () => {
   });
 
   it("does not promise refresh for an unindexed legacy payment", () => {
-    const html = String(
-      PaymentDetails({
-        attendee: testAttendee({ id: 8, payment_id: "pi_legacy" }),
-        refresh: { kind: "none" },
-        showBalanceLink: true,
-      }),
+    const html = withOwnerRole(() =>
+      String(
+        PaymentDetails({
+          attendee: testAttendee({ id: 8, payment_id: "pi_legacy" }),
+          refresh: { kind: "none" },
+        }),
+      ),
     );
 
     assertStringIncludes(html, "pi_legacy");
@@ -245,12 +248,13 @@ describe("attendee page blocks", () => {
 
   it("explains an older provider-unknown payment without a dead form", () => {
     const message = "This older payment needs manual recovery.";
-    const html = String(
-      PaymentDetails({
-        attendee: testAttendee({ id: 9, payment_id: "" }),
-        refresh: { kind: "unavailable", message },
-        showBalanceLink: true,
-      }),
+    const html = withOwnerRole(() =>
+      String(
+        PaymentDetails({
+          attendee: testAttendee({ id: 9, payment_id: "" }),
+          refresh: { kind: "unavailable", message },
+        }),
+      ),
     );
 
     expectIncludesAll(html, ["Payment Details", message]);

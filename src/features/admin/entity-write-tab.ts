@@ -20,7 +20,6 @@ import {
   type TabDef,
   type TabGates,
 } from "#features/admin/entity-pages.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { FormParams, SubmittedValueProps } from "#shared/forms/data.ts";
 
@@ -63,7 +62,6 @@ type EditWithPart<Entity> = {
 
 export type EditErrorRenderer<Id = number> = (
   id: Id,
-  session: AuthSession,
   form: FormParams,
   error: string,
 ) => Promise<Response>;
@@ -79,7 +77,7 @@ export const editErrorRenderer =
     editSlug: string,
     edit: RejectedEditPanelLoader<Entity> | EditWithPart<Entity>,
   ): EditErrorRenderer =>
-  (id, _session, form, error) => {
+  (id, form, error) => {
     const rejected = { error, form };
     return getEntityPage().renderPage(id, editSlug, {
       panel:

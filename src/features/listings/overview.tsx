@@ -6,10 +6,12 @@ import {
 } from "#features/attendees/notes.tsx";
 import { compact } from "#fp";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import {
   formatCurrency,
   formatSignedCurrency,
 } from "#shared/currency/index.ts";
+import { listingLedgerHref } from "#shared/ledger/links.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import {
   AggregateMismatchRow,
@@ -30,7 +32,12 @@ import {
 } from "#templates/components/dashboard.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
-import { type Attendee, isPaidListing, type ListingWithCount } from "#types";
+import {
+  type Attendee,
+  isOwnerRole,
+  isPaidListing,
+  type ListingWithCount,
+} from "#types";
 import { attendeeStatsForListing } from "./attendees.tsx";
 import {
   AttendeeCountDisplay,
@@ -201,10 +208,12 @@ export const ListingOverviewPanel = (
     questionData,
     groupContext,
     moneyTotals,
-    ledgerHref,
     publicPage,
     systemNotes = [],
   } = opts;
+  const ledgerHref = isOwnerRole(currentAdminSurface().adminLevel)
+    ? listingLedgerHref(listing.id)
+    : undefined;
   const isDaily = listing.listingType === "daily";
   const dailySuffix = attendeeCountLabelSuffix(isDaily, null);
   const capacity = listingCapacityRowsFor(

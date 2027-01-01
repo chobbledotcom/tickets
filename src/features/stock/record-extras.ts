@@ -21,14 +21,12 @@ import {
 } from "#features/images/item-routes.ts";
 import { ItemImagesPanel } from "#features/images/templates.tsx";
 import { t } from "#i18n";
-import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { parseIdList } from "#shared/validation/params.ts";
-import { isOwnerRole } from "#types";
 import { STOCK_EDITS } from "./edit.ts";
 import { StockLabelPanel } from "./labels-templates.tsx";
 import { stockFormPost } from "./status.ts";
@@ -84,7 +82,6 @@ export const stockRecordExtras = <
         RecordAttributesPanel({
           action: `${meta.basePath}/${row.id}/attributes`,
           attributes: options,
-          canManageAttributes: isOwnerRole(currentAdminSurface().adminLevel),
           recordName: row.name,
           revision: row.revision,
           selectedOptionIds: new Set(selected),

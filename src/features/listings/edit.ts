@@ -339,7 +339,7 @@ export const handleAdminListingEditPost: TypedRouteHandler<
       // re-renders their selection rather than the saved membership.
       const aggregates = parseAggregatesForRole(form);
       if (!aggregates.ok) {
-        return renderListingEditError(id, session, form, aggregates.error);
+        return renderListingEditError(id, form, aggregates.error);
       }
       return saveListingEdit(existing, id, session, form, aggregates, formData);
     }),
@@ -362,7 +362,7 @@ const saveListingEdit = async (
   const view = listingFormView(session.adminLevel, template?.id ?? "custom");
   const step = await planListingTypeSwitch(existing, form, view);
   if (step.kind === "invalid") {
-    return renderListingEditError(id, session, form, step.error);
+    return renderListingEditError(id, form, step.error);
   }
   if (step.kind === "page") {
     return renderListingSwitchAssignPage(
@@ -404,7 +404,7 @@ const saveListingEdit = async (
         verdict.message,
         400,
       )
-    : renderListingEditError(id, session, form, verdict.message);
+    : renderListingEditError(id, form, verdict.message);
 };
 
 /**
