@@ -12,12 +12,7 @@ import { definePageRead } from "./verified-page-read.ts";
 export const publicIndex = <Card extends NewsPostCard | Review>(
   section: "news" | "reviews",
   prepare: () => PagePart<Card[]>,
-  render: (
-    cards: Card[],
-    nav: PublicNavProps,
-    title: string,
-    intro: string,
-  ) => string,
+  render: (cards: Card[], nav: PublicNavProps, intro: string) => string,
 ) => {
   const intro = () =>
     section === "news"
@@ -34,6 +29,6 @@ export const publicIndex = <Card extends NewsPostCard | Review>(
   return async (): Promise<Response> => {
     const { cards, nav } = await readIndex();
     if (cards.length === 0) return notFoundResponse();
-    return htmlResponse(render(cards, nav, settingsRead.websiteTitle, intro()));
+    return htmlResponse(render(cards, nav, intro()));
   };
 };

@@ -214,10 +214,10 @@ export const PublicImageGallery = ({
   );
 
 /** A page title with the website title after it, when the site has one. */
-export const titleWithSiteName = (
-  base: string,
-  websiteTitle: string,
-): string => (websiteTitle ? `${base} - ${websiteTitle}` : base);
+export const titleWithSiteName = (base: string): string => {
+  const websiteTitle = settingsRead.websiteTitle;
+  return websiteTitle ? `${base} - ${websiteTitle}` : base;
+};
 
 /** One `<link rel="alternate">` feed-discovery tag for the shared head. */
 const feedDiscoveryTag = (
@@ -269,7 +269,6 @@ export const feedDiscoveryTags = (hasNews: boolean): string =>
 
 const seoPageHead = (
   page: { name: string; metaTitle: string; metaDescription: string },
-  websiteTitle: string,
   hasNews: boolean,
 ): { title: string; headExtra: string } => {
   const base = page.metaTitle || page.name;
@@ -278,7 +277,7 @@ const seoPageHead = (
     : "";
   return {
     headExtra: feedDiscoveryTags(hasNews) + metaTag,
-    title: titleWithSiteName(base, websiteTitle),
+    title: titleWithSiteName(base),
   };
 };
 
@@ -307,15 +306,10 @@ export const publicPage =
 
 /** Public page titled with the site name and led by optional Markdown intro. */
 export const publicIntroPage =
-  (
-    baseTitle: string,
-    websiteTitle: string,
-    nav: PublicNavProps,
-    introText?: string | null,
-  ) =>
+  (baseTitle: string, nav: PublicNavProps, introText?: string | null) =>
   (body: Child): string =>
     publicPage(
-      titleWithSiteName(baseTitle, websiteTitle),
+      titleWithSiteName(baseTitle),
       nav,
     )(
       <>
@@ -332,11 +326,10 @@ export const publicSeoPage =
   (
     page: { name: string; metaTitle: string; metaDescription: string },
     nav: PublicNavProps,
-    websiteTitle: string,
     { showHeading = true }: { showHeading?: boolean } = {},
   ) =>
   (body: Child): string => {
-    const { title, headExtra } = seoPageHead(page, websiteTitle, nav.hasNews);
+    const { title, headExtra } = seoPageHead(page, nav.hasNews);
     return publicPage(
       title,
       nav,
