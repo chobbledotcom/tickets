@@ -86,33 +86,41 @@ const stockLines = ({ attendee, existing, bookedListings }: Order) => {
   })(existing);
 };
 
-export type BookingStock = BookingPeriod & {
-  readonly bookingId: number;
-  readonly checkDay: DateString | null;
-  readonly handover: LineHandover;
-  readonly listingName: string;
-  readonly logistics: BookingLogisticsSummary | null;
-  readonly overdue: boolean;
-  readonly quantity: number;
-  readonly needs: BookingNeeds;
-  readonly returnBins: readonly LocationPathRow[];
-  readonly reservations: readonly {
-    id: number;
-    stockItemId: number;
-    revision: number;
-    itemRevision: number;
-    locationId: number;
-    poolId: number | null;
-    locationPath: string;
-    trackingMode: DecodedRowOf<"stock_items">["trackingMode"];
-    status: DecodedRowOf<"stock_allocations">["status"];
-    canCheckOut: boolean;
-    name: string;
-    sku: string;
-    quantity: number;
-    extra: number;
-  }[];
+type StockReservationView = {
+  id: number;
+  stockItemId: number;
+  revision: number;
+  itemRevision: number;
+  locationId: number;
+  poolId: number | null;
+  locationPath: string;
+  trackingMode: DecodedRowOf<"stock_items">["trackingMode"];
+  status: DecodedRowOf<"stock_allocations">["status"];
+  rawItemStatus: DecodedRowOf<"stock_items">["status"];
+  canCheckOut: boolean;
+  lastDay: DateString | null;
+  name: string;
+  sku: string;
+  quantity: number;
+  extra: number;
 };
+
+type EvaluatedStockLine = {
+  readonly bookingId: number;
+  readonly handover: LineHandover;
+  readonly needs: BookingNeeds;
+  readonly overdue: boolean;
+  readonly reservations: readonly StockReservationView[];
+  readonly returnBins: readonly LocationPathRow[];
+};
+
+export type BookingStock = BookingPeriod &
+  EvaluatedStockLine & {
+    readonly checkDay: DateString | null;
+    readonly listingName: string;
+    readonly logistics: BookingLogisticsSummary | null;
+    readonly quantity: number;
+  };
 
 const hasUnassigned = (needs: BookingNeeds): boolean =>
   needs.kind === "items" &&
@@ -180,6 +188,136 @@ const readNamesAndChoices = async (
   return { blockerNames: new Map<number, string>(), needed: null };
 };
 
+const stockClaimQueries = (
+  listingIds: number[],
+  bookingIds: number[],
+  today: DateString,
+) => {
+  const out = from(tables.stock_allocations)
+    .where({ listingAttendeeId: bookingIds, status: "checked_out" })
+    .exists();
+  const reservedItemIds = from(tables.stock_allocations)
+    .as("reservedItem")
+    .where({ listingAttendeeId: bookingIds, status: "reserved" })
+    .values((row) => row.stockItemId);
+  return [
+    ...bookingCoverageReads(listingIds, bookingIds),
+    bookingReservations(bookingIds),
+    competingClaimsFor(reservedItemIds),
+    liveHoldRows(today, reservedItemIds).pick(
+      "firstDay",
+      "lastDay",
+      "quantity",
+      "stockItemId",
+    ),
+    from(tables.stock_locations)
+      .where({ kind: "bin", status: "active" })
+      .where(() => !isReadOnly() && out)
+      .pick("id", "path"),
+  ] as const;
+};
+
+type ClaimRowsTuple = readonly [
+  Parameters<typeof bookingCoverageFor>[0],
+  Parameters<typeof bookingCoverageFor>[1],
+  Parameters<typeof bookingCoverageFor>[2],
+  Parameters<typeof bookingCoverageFor>[3],
+  (Omit<StockReservationView, "canCheckOut" | "extra"> & {
+    bookingId: number;
+    itemQuantity: number;
+    itemStatus: DecodedRowOf<"stock_items">["status"];
+  })[],
+  (Omit<HandoverClaim, "status"> & { stockItemId: number; status: string })[],
+  {
+    firstDay: DateString;
+    lastDay: DateString;
+    quantity: number;
+    stockItemId: number;
+  }[],
+  LocationPathRow[],
+];
+
+const evaluateStockLines = <
+  Line extends { bookingId: number; listingId: number; quantity: number },
+>(
+  lines: readonly Line[],
+  today: DateString,
+  [items, direct, parts, pools, claims, competing, holds, bins]: ClaimRowsTuple,
+): (Line & EvaluatedStockLine)[] => {
+  const returnBins = bins.length ? inTreeOrder(bins) : bins;
+  const reservationsByBooking = Map.groupBy(claims, (row) => row.bookingId);
+  const claimsByItem = groupToMap(
+    (row: (typeof competing)[number]) => row.stockItemId,
+    (row): HandoverClaim => ({
+      ...row,
+      status: v.parse(ActiveAllocationStatusSchema, row.status),
+    }),
+  )(competing);
+  const holdsByItem = Map.groupBy(holds, (row) => row.stockItemId);
+  const coverageFor = bookingCoverageFor(items, direct, parts, pools);
+  return lines.map((line) => {
+    const rows = reservationsByBooking.get(line.bookingId) ?? [];
+    const { needs, extras } = coverageFor(line.listingId, line.quantity, rows);
+    const candidates: HandoverReservation[] = rows.flatMap((row) =>
+      row.status === "reserved"
+        ? [
+            {
+              active: requiredMapValue(claimsByItem, row.stockItemId),
+              holds: holdsByItem.get(row.stockItemId) ?? [],
+              id: row.id,
+              item: {
+                quantity: row.itemQuantity,
+                status: row.rawItemStatus,
+                trackingMode: row.trackingMode,
+              },
+              lastDay: row.lastDay,
+              quantity: row.quantity,
+              sku: row.sku,
+              stockItemId: row.stockItemId,
+              today,
+            },
+          ]
+        : [],
+    );
+    const blockers = checkoutBlockers(candidates);
+    const blockedIds = new Set(
+      blockers.length
+        ? candidates.flatMap((row) =>
+            candidates.length === 1 || checkoutBlockers([row]).length > 0
+              ? [row.id]
+              : [],
+          )
+        : [],
+    );
+    const checkedOut = rows.some((row) => row.status === "checked_out");
+    const overdue = rows.some(
+      (row) =>
+        row.status === "checked_out" &&
+        row.lastDay !== null &&
+        row.lastDay < today,
+    );
+    const handover: LineHandover = {
+      blockers,
+      broken: needs.kind === "broken",
+      checkedOut,
+      reservations: candidates,
+      unassigned: hasUnassigned(needs),
+    };
+    return {
+      ...line,
+      handover,
+      needs,
+      overdue,
+      reservations: rows.map((row) => ({
+        ...row,
+        canCheckOut: row.status === "reserved" && !blockedIds.has(row.id),
+        extra: extras.get(row.id) ?? 0,
+      })),
+      returnBins,
+    };
+  });
+};
+
 /** Only the needed page has to wait for the counts from the first batch. */
 export const bookingStockPart = async (
   order: Order,
@@ -205,133 +343,34 @@ export const bookingStockPart = async (
   }
   const listingIds = uniqueListingIds(lines);
   const bookingIds = lines.map((line) => line.bookingId);
-  const out = from(tables.stock_allocations)
-    .where({ listingAttendeeId: bookingIds, status: "checked_out" })
-    .exists();
-  const reservedItemIds = from(tables.stock_allocations)
-    .as("reservedItem")
-    .where({ listingAttendeeId: bookingIds, status: "reserved" })
-    .values((row) => row.stockItemId);
+  const logisticsOn = settingsRead.features.logistics;
   const extra =
     check.kind === "check" && check.selection.mode !== "needed"
       ? await availabilityReads(check, null)
       : ([] as const);
   const stock = primaryBatchPart([
-    ...bookingCoverageReads(listingIds, bookingIds),
-    bookingReservations(bookingIds),
-    competingClaimsFor(reservedItemIds),
-    liveHoldRows(today, reservedItemIds).pick(
-      "firstDay",
-      "lastDay",
-      "quantity",
-      "stockItemId",
-    ),
-    from(tables.stock_locations)
-      .where({ kind: "bin", status: "active" })
-      .where(() => !isReadOnly() && out)
-      .pick("id", "path"),
+    ...stockClaimQueries(listingIds, bookingIds, today),
     ...extra,
   ]);
   return combinePageParts(
     {
-      logistics: bookingLogisticsPart(
-        bookingIds,
-        settingsRead.features.logistics,
-      ),
+      logistics: bookingLogisticsPart(bookingIds, logisticsOn),
       stock,
     },
     async ({
       logistics: logisticsMap,
-      stock: [
-        items,
-        direct,
-        parts,
-        pools,
-        claims,
-        competing,
-        holds,
-        bins,
-        ...choices
-      ],
+      stock: [i, d, p, pl, cl, co, h, b, ...choices],
     }) => {
-      const returnBins = bins.length ? inTreeOrder(bins) : bins;
-      const reservationsByBooking = Map.groupBy(claims, (row) => row.bookingId);
-      const claimsByItem = groupToMap(
-        (row: (typeof competing)[number]) => row.stockItemId,
-        (row): HandoverClaim => ({
-          ...row,
-          status: v.parse(ActiveAllocationStatusSchema, row.status),
-        }),
-      )(competing);
-      const holdsByItem = Map.groupBy(holds, (row) => row.stockItemId);
-      const coverageFor = bookingCoverageFor(items, direct, parts, pools);
-      const bookings = lines.map(({ listingId, window, ...booking }) => {
-        const rows = reservationsByBooking.get(booking.bookingId) ?? [];
-        const { needs, extras } = coverageFor(
-          listingId,
-          booking.quantity,
-          rows,
-        );
-        const candidates: HandoverReservation[] = rows.flatMap((row) =>
-          row.status === "reserved"
-            ? [
-                {
-                  active: requiredMapValue(claimsByItem, row.stockItemId),
-                  holds: holdsByItem.get(row.stockItemId) ?? [],
-                  id: row.id,
-                  item: {
-                    quantity: row.itemQuantity,
-                    status: row.rawItemStatus,
-                    trackingMode: row.trackingMode,
-                  },
-                  lastDay: row.lastDay,
-                  quantity: row.quantity,
-                  sku: row.sku,
-                  stockItemId: row.stockItemId,
-                  today,
-                },
-              ]
-            : [],
-        );
-        const blockers = checkoutBlockers(candidates);
-        const blockedIds = new Set(
-          blockers.length
-            ? candidates.flatMap((row) =>
-                candidates.length === 1 || checkoutBlockers([row]).length > 0
-                  ? [row.id]
-                  : [],
-              )
-            : [],
-        );
-        const checkedOut = rows.some((row) => row.status === "checked_out");
-        const overdue = rows.some(
-          (row) =>
-            row.status === "checked_out" &&
-            row.lastDay !== null &&
-            row.lastDay < today,
-        );
-        const lineHandover: LineHandover = {
-          blockers,
-          broken: needs.kind === "broken",
-          checkedOut,
-          reservations: candidates,
-          unassigned: hasUnassigned(needs),
-        };
-        return {
-          ...booking,
-          checkDay: window?.day ?? null,
-          handover: lineHandover,
-          logistics: logisticsMap.get(booking.bookingId) ?? null,
-          needs,
-          overdue,
-          reservations: rows.map((row) => ({
-            ...row,
-            canCheckOut: row.status === "reserved" && !blockedIds.has(row.id),
-            extra: extras.get(row.id) ?? 0,
-          })),
-          returnBins,
-        };
-      });
+      const claimRows = [i, d, p, pl, cl, co, h, b] as const;
+      const bookings: BookingStock[] = evaluateStockLines(
+        lines,
+        today,
+        claimRows,
+      ).map(({ listingId: _, window, ...booking }) => ({
+        ...booking,
+        checkDay: window?.day ?? null,
+        logistics: logisticsMap.get(booking.bookingId) ?? null,
+      }));
       const handover = handoverFor(bookings.map((booking) => booking.handover));
       const externalIds = externalBlockerIds(handover, order.attendee.id);
       if (check.kind !== "check") {
