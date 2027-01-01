@@ -24,7 +24,7 @@ import { packageShareable } from "#features/public/group-liveness.ts";
 import { buyerSeesMember } from "#features/public/group-members.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { sortListings } from "#shared/sort-listings.ts";
-import { type Group, isOwnerRole, type ListingWithCount } from "#types";
+import type { Group, ListingWithCount } from "#types";
 import { GroupAttendeesPanel } from "./attendees-panel.tsx";
 import { GroupEditPanel, type PackageMemberValues } from "./form-templates.tsx";
 import { GroupOverviewPanel } from "./overview-panel.tsx";
@@ -61,7 +61,7 @@ const overviewPart = (id: number, includeChoices: boolean) =>
 
 export const groupOverviewPanel = panelPart(
   (id: number) => overviewPart(id, !isReadOnly()),
-  async (overview, group: Group, ctx) => {
+  async (overview, group: Group) => {
     const pricing = groupPricingFrom(
       group,
       overview.listings,
@@ -70,9 +70,6 @@ export const groupOverviewPanel = panelPart(
     );
     return GroupOverviewPanel({
       ...(await overviewFlags(group, overview.listings, pricing)),
-      ...(isOwnerRole(ctx.session.adminLevel)
-        ? { ledgerHref: `/admin/ledger?group=${group.id}` }
-        : {}),
       attendees: overview.attendees,
       group,
       listings: overview.includeChoices

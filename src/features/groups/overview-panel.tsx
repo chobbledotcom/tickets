@@ -5,6 +5,7 @@ import type { ListingAggregateRecalculation } from "#db/listings/aggregates.ts";
 import { MoneySummaryBlock } from "#features/listings/ledger-section.tsx";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   AggregateMismatchRow,
@@ -32,7 +33,12 @@ import {
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
 import { PageRegions } from "#templates/components/page-structure.tsx";
-import { type Group, hasTicketQuantity, type ListingWithCount } from "#types";
+import {
+  type Group,
+  hasTicketQuantity,
+  isOwnerRole,
+  type ListingWithCount,
+} from "#types";
 import { HiddenDetailRow } from "./hidden-row.tsx";
 
 const totalAttendeeCount = sumOf(
@@ -112,7 +118,6 @@ export const GroupOverviewPanel = ({
   ungroupedListings,
   attendees,
   hasPaidListing,
-  ledgerHref,
   money,
   shareable,
   questionData,
@@ -122,11 +127,13 @@ export const GroupOverviewPanel = ({
   ungroupedListings: GroupListingCandidate[];
   attendees: CheckInLine[];
   hasPaidListing: boolean;
-  ledgerHref?: string | undefined;
   money: ListingMoneyTotals;
   shareable: boolean;
   questionData?: AttendeeQuestionData;
 }): JSX.Element => {
+  const ledgerHref = isOwnerRole(currentAdminSurface().adminLevel)
+    ? `/admin/ledger?group=${group.id}`
+    : undefined;
   const totalCount = totalAttendeeCount(listings);
   const net = money.netBalance - money.servicingCosts;
   const showMoney = hasPaidListing || money.transferCount > 0;

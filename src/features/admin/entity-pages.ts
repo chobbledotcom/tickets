@@ -9,13 +9,10 @@
  * and never depends on the best-effort form stash to reach the next GET.
  */
 
-import { type AuthSession, recordPageGuardFor } from "#features/auth/index.ts";
+import { recordPageGuardFor } from "#features/auth/index.ts";
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import { getBaseUrl } from "#features/http/url.ts";
-import {
-  currentSurfaceAllows,
-  ensureAdminSurface,
-} from "#shared/admin-surface/context.ts";
+import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
 import type { AdminRouteIntent } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import {
@@ -78,7 +75,6 @@ export interface PageCtx {
   query: URLSearchParams;
   /** The canonical URL of the active tab — what sub-actions return to. */
   returnUrl: string;
-  session: AuthSession;
   /** Mint a sibling tab's URL (for example, an Overview preview linking to the full
    * Activity tab). The only sanctioned way to build a tab URL. */
   tabHref: (slug: string) => string;
@@ -93,8 +89,8 @@ export type SlotLoader<E> = (
 ) => Promise<JSX.Element | null>;
 
 /** Fields shared by any admin item that shows a label and can be hidden by
- * role: `intent`, `labelKey`, session-only `visibleWhen` (runs before SQL),
- * and data-dependent `visible`. */
+ * role: `intent`, `labelKey`, pre-SQL `visibleWhen`, and data-dependent
+ * `visible`. */
 export interface AdminGatedItem<E> extends TabGates<E> {
   intent?: AdminRouteIntent;
   labelKey: string;
@@ -224,7 +220,7 @@ const resolveActions = <E>(
     .filter(
       (action) =>
         currentSurfaceAllows(action.destination) &&
-        action.visible?.(entity, ctx.session) !== false,
+        action.visible?.(entity) !== false,
     )
     .map((action) => ({
       descriptionKey: action.descriptionKey,
@@ -296,7 +292,6 @@ export interface RenderPageOpts<E, Id extends EntityId = number> {
 export interface EntityPage<E, Id extends EntityId = number> {
   path: (id: Id, slug?: string) => string;
   renderPage: (
-    session: AuthSession,
     id: Id,
     requestedTab: string,
     opts?: RenderPageOpts<E, Id>,
@@ -316,18 +311,17 @@ const resolveSlot = <E>(
   loader ? loader(entity, ctx) : Promise.resolve(null);
 
 /** Session-only and read-only checks evaluated before collecting any SQL. */
-export const visibleBeforeEntity = <E>(session: AuthSession) => {
+export const visibleBeforeEntity = <E>() => {
   const readOnly = isReadOnly();
   return (tab: AdminGatedItem<E>): boolean =>
-    !(readOnly && tab.intent === "write-form") &&
-    tab.visibleWhen?.(session) !== false;
+    !(readOnly && tab.intent === "write-form") && tab.visibleWhen?.() !== false;
 };
 
 /** A tab that can join the record read must pass the same gate as its link. */
-export const visibleTab = <E>(entity: E, session: AuthSession) => {
-  const preVisible = visibleBeforeEntity<E>(session);
+export const visibleTab = <E>(entity: E) => {
+  const preVisible = visibleBeforeEntity<E>();
   return (tab: AdminGatedItem<E>): boolean =>
-    preVisible(tab) && tab.visible?.(entity, session) !== false;
+    preVisible(tab) && tab.visible?.(entity) !== false;
 };
 
 export const defineEntityPage = <E, Id extends EntityId = number>(
@@ -338,52 +332,46 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
   const guard = recordPageGuardFor(route, def.audience);
   const path = (id: Id, slug = ""): string => tabPath(basePath(id), slug);
 
-  const renderPage = (
-    session: AuthSession,
+  const renderPage = async (
     id: Id,
     requestedTab: string,
     opts: RenderPageOpts<E, Id> = {},
-  ): Promise<Response> =>
-    ensureAdminSurface(
-      session.adminLevel,
-      async () => {
-        const loaded = await loadEntityPage(
-          def,
-          { id, opts, requestedTab, session },
-          {
-            basePath,
-            loadSection,
-            panelSections,
-            resolveSlot,
-            visibleBeforeEntity,
-            visibleTab,
-          },
-        );
-        if (loaded === null) return notFoundResponse();
-        return htmlResponse(
-          entityPageView({
-            banner: loaded.banner,
-            guide: def.guide,
-            proseExtra: loaded.proseExtra,
-            route: def.navRoute ?? def.destination,
-            sections: loaded.sections,
-            tabs: loaded.links,
-            title: def.titleOf(loaded.entity),
-            titleNav: loaded.titleNav,
-          }),
-          opts.status ?? 200,
-        );
+  ): Promise<Response> => {
+    const loaded = await loadEntityPage(
+      def,
+      { id, opts, requestedTab },
+      {
+        basePath,
+        loadSection,
+        panelSections,
+        resolveSlot,
+        visibleBeforeEntity,
+        visibleTab,
       },
-      session.settingsNagItems,
     );
+    if (loaded === null) return notFoundResponse();
+    return htmlResponse(
+      entityPageView({
+        banner: loaded.banner,
+        guide: def.guide,
+        proseExtra: loaded.proseExtra,
+        route: def.navRoute ?? def.destination,
+        sections: loaded.sections,
+        tabs: loaded.links,
+        title: def.titleOf(loaded.entity),
+        titleNav: loaded.titleNav,
+      }),
+      opts.status ?? 200,
+    );
+  };
 
   const renderTab = (
     request: Request,
     id: Id,
     requestedTab: string,
   ): Promise<Response> =>
-    guard(request, (session) =>
-      renderPage(session, id, requestedTab, {
+    guard(request, () =>
+      renderPage(id, requestedTab, {
         baseUrl: getBaseUrl(request),
         query: new URL(request.url).searchParams,
       }),

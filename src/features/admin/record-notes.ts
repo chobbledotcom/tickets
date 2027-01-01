@@ -17,7 +17,7 @@ import {
 } from "#db/notes/queries.ts";
 import { type NoteEntity, noteTargets } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
-import type { PageCtx, SlotLoader } from "#features/admin/entity-pages.ts";
+import type { SlotLoader } from "#features/admin/entity-pages.ts";
 import {
   addNoteLinkProse,
   adminNoteDeletePage,
@@ -35,20 +35,21 @@ import {
 import type { RouteHandlerFn } from "#features/http/router.ts";
 import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestinationAt } from "#shared/admin-surface/index.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import type { ResponseHandler } from "#shared/response/steps.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import { getRequestPrivateKey } from "#shared/session/private-key.ts";
-import { isOwnerRole, isStaffRole } from "#types";
+import { staffOnly } from "./catalog-tabs.ts";
 import { resolveAuth } from "./confirmation.ts";
 
 export interface RecordNoteRoutesConfig<Record extends { id: number }> {
   /** The kind of record the notes are about. */
   entityKind: NoteEntity;
   /** Load one record by id, or null when it does not exist. */
-  loadRecord: (id: number, session: AuthSession) => Promise<Record | null>;
+  loadRecord: (id: number) => Promise<Record | null>;
   /** The record's display name for the add-note heading. */
   nameOf: (record: Record) => string;
   /** One record's notes base path: `/admin/groups/7/note`. */
@@ -137,18 +138,15 @@ const returnTo =
 export interface RecordNoteFeature<Record extends { id: number }> {
   page: {
     /** Stage 1 id-keyed notes banner part. Returns an empty banner with zero
-     * SQL for sessions that cannot decrypt owner notes. */
-    bannerPart: (
-      id: number,
-      ctx: PageCtx,
-    ) => Promise<PagePart<() => JSX.Element | null>>;
+     * SQL when the active admin surface cannot read owner notes. */
+    bannerPart: (id: number) => Promise<PagePart<() => JSX.Element | null>>;
     noteDeleteUrl: (note: SystemNote) => string;
     /** The staff note link for a page that holds the record. */
     noteLinkFor: <Loaded>(
       recordOf: (loaded: Loaded) => Record,
     ) => SlotLoader<Loaded>;
     /** One record's notes, decrypted, with image references resolved. Empty
-     * for a session that cannot derive the owner key. */
+     * when no owner key is active for the request. */
     notesPartFor: (entity: Record) => PagePart<SystemNote[]>;
   };
   routes: RecordNoteHandlers;
@@ -158,16 +156,11 @@ export interface RecordNoteFeature<Record extends { id: number }> {
 export const staffNotesPart = async (
   entityKind: NoteEntity,
   id: number,
-  session: AuthSession,
-): Promise<PagePart<{ isOwner: boolean; notes: SystemNote[] }>> => {
-  if (!isStaffRole(session.adminLevel) || !(await getRequestPrivateKey())) {
-    return knownPart({ isOwner: false, notes: [] });
+): Promise<PagePart<SystemNote[]>> => {
+  if (!staffOnly() || !(await getRequestPrivateKey())) {
+    return knownPart([]);
   }
-  const isOwner = isOwnerRole(session.adminLevel);
-  return projectPart(recordNotesPart(entityKind, id), (notes) => ({
-    isOwner,
-    notes,
-  }));
+  return recordNotesPart(entityKind, id);
 };
 
 export const recordNoteFeature = <Record extends { id: number }>(
@@ -183,17 +176,13 @@ export const recordNoteFeature = <Record extends { id: number }>(
 
   /** The record, or a 404 Response when it does not exist. Both add pages
    * need the record to exist, and the form needs its name. */
-  const loadRecordOr404 = async (
-    id: number,
-    session: AuthSession,
-  ): Promise<Record | Response> =>
-    (await loadRecord(id, session)) ?? notFoundResponse();
+  const loadRecordOr404 = async (id: number): Promise<Record | Response> =>
+    (await loadRecord(id)) ?? notFoundResponse();
 
   const withLoadedRecord = async (
     id: number,
-    session: AuthSession,
     then: ResponseHandler<[record: Record]>,
-  ): Promise<Response> => orResponse(await loadRecordOr404(id, session), then);
+  ): Promise<Response> => orResponse(await loadRecordOr404(id), then);
 
   /** Render the add-note form for a loaded record (initial GET or a re-render
    * after a rejected save). */
@@ -215,20 +204,20 @@ export const recordNoteFeature = <Record extends { id: number }>(
     );
 
   const addGet: RecordNoteHandlers["addGet"] = (request, id) =>
-    requireSession(request, (session) =>
-      withLoadedRecord(id, session, (record) =>
+    requireSession(request, () =>
+      withLoadedRecord(id, (record) =>
         renderAddNote(record, getSearchParam(request, "return_url")),
       ),
     );
 
   const addPost: RecordNoteHandlers["addPost"] = (request, id) =>
-    withForm(request, async (session, form) => {
+    withForm(request, async (_session, form) => {
       const note = readSubmittedMarkdown(form, "note");
       const returnUrl = form.getString("returnUrl");
       // Re-render in place on a blank note (preserving the return target)
       // rather than redirect — nothing to preserve, no PRG round-trip needed.
       if (!note) {
-        return withLoadedRecord(id, session, (record) =>
+        return withLoadedRecord(id, (record) =>
           renderAddNote(record, returnUrl, t("notes.empty_error"), 400),
         );
       }
@@ -288,16 +277,11 @@ export const recordNoteFeature = <Record extends { id: number }>(
   const notesPartFor = (entity: Record) =>
     recordNotesPart(entityKind, entity.id);
 
-  /** Whether the session can read owner-key-encrypted notes at all: the staff
-   * floor. A content-only editor cannot decrypt them. */
-  const staffSession = (ctx: PageCtx): boolean =>
-    isStaffRole(ctx.session.adminLevel);
-
   /** The "Add a note" link beside the heading, returning to the record page.
    * Staff-only, like the notes it opens. Read-only mode hides it by the shared
    * link renderer. */
-  const proseExtra: SlotLoader<Record> = (entity, ctx) => {
-    if (!staffSession(ctx)) return Promise.resolve(null);
+  const proseExtra: SlotLoader<Record> = (entity) => {
+    if (!staffOnly()) return Promise.resolve(null);
     return addNoteLinkProse(
       withReturnUrl(
         config.noteBasePath(entity.id),
@@ -308,16 +292,16 @@ export const recordNoteFeature = <Record extends { id: number }>(
 
   return {
     page: {
-      bannerPart: async (id, ctx) => {
-        if (!staffSession(ctx)) return knownPart(() => null);
-        const deleteHref = deleteAudience.includes(ctx.session.adminLevel)
+      bannerPart: async (id) => {
+        if (!staffOnly()) return knownPart(() => null);
+        const deleteHref = deleteAudience.includes(
+          currentAdminSurface().adminLevel,
+        )
           ? noteDeleteUrl
           : undefined;
         return projectPart(
-          await staffNotesPart(entityKind, id, ctx.session),
-          ({ isOwner, notes }) =>
-            () =>
-              NotesSection({ deleteHref, isOwner, notes }),
+          await staffNotesPart(entityKind, id),
+          (notes) => () => NotesSection({ deleteHref, notes }),
         );
       },
       noteDeleteUrl,

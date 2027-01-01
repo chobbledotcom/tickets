@@ -11,6 +11,7 @@ import {
 } from "#features/attendees/templates.tsx";
 import {
   setupAdminPageTest,
+  withAdminRole,
   withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -21,31 +22,34 @@ describe("attendee payment details panel", () => {
 
   it("renders nothing when there is no payment and no refresh control", () => {
     expect(
-      PaymentDetails({
-        attendee: testAttendee(),
-        refresh: { kind: "none" },
-        showBalanceLink: false,
-      }),
+      withAdminRole("manager", () =>
+        PaymentDetails({
+          attendee: testAttendee(),
+          refresh: { kind: "none" },
+        }),
+      ),
     ).toBeNull();
     expect(
-      PaymentDetails({
-        attendee: testAttendee(),
-        refresh: { kind: "none" },
-        showBalanceLink: true,
-      }),
+      withOwnerRole(() =>
+        PaymentDetails({
+          attendee: testAttendee(),
+          refresh: { kind: "none" },
+        }),
+      ),
     ).toBeNull();
   });
 
   it("names the payment, the amount paid, and the refund state", () => {
-    const html = String(
-      PaymentDetails({
-        attendee: testAttendee({
-          payment_id: "pi_123",
-          price_paid: "1500",
+    const html = withAdminRole("manager", () =>
+      String(
+        PaymentDetails({
+          attendee: testAttendee({
+            payment_id: "pi_123",
+            price_paid: "1500",
+          }),
+          refresh: { kind: "none" },
         }),
-        refresh: { kind: "none" },
-        showBalanceLink: false,
-      }),
+      ),
     );
     expectIncludesAll(html, [
       '<header class="panel-header"><h3>Payment Details</h3></header>',
@@ -59,33 +63,36 @@ describe("attendee payment details panel", () => {
 
   it("a hex-looking price parses as decimal, so nothing was paid", () => {
     // parseInt(x, 10) reads "0x1A" as 0; a zero radix would read it as 26.
-    const html = String(
-      PaymentDetails({
-        attendee: testAttendee({ payment_id: "pi_hex", price_paid: "0x1A" }),
-        refresh: { kind: "none" },
-        showBalanceLink: false,
-      }),
+    const html = withAdminRole("manager", () =>
+      String(
+        PaymentDetails({
+          attendee: testAttendee({ payment_id: "pi_hex", price_paid: "0x1A" }),
+          refresh: { kind: "none" },
+        }),
+      ),
     );
     assertStringIncludes(html, "Payment ID");
     assert(!html.includes("Amount Paid"));
     // One minor unit still counts as paid.
-    const penny = String(
-      PaymentDetails({
-        attendee: testAttendee({ payment_id: "pi_one", price_paid: "1" }),
-        refresh: { kind: "none" },
-        showBalanceLink: false,
-      }),
+    const penny = withAdminRole("manager", () =>
+      String(
+        PaymentDetails({
+          attendee: testAttendee({ payment_id: "pi_one", price_paid: "1" }),
+          refresh: { kind: "none" },
+        }),
+      ),
     );
     assertStringIncludes(penny, "Amount Paid:");
   });
 
   it("the refunded state shows the refund badge", () => {
-    const html = String(
-      PaymentDetails({
-        attendee: testAttendee({ payment_id: "pi_9", refunded: true }),
-        refresh: { kind: "none" },
-        showBalanceLink: false,
-      }),
+    const html = withAdminRole("manager", () =>
+      String(
+        PaymentDetails({
+          attendee: testAttendee({ payment_id: "pi_9", refunded: true }),
+          refresh: { kind: "none" },
+        }),
+      ),
     );
     assertStringIncludes(html, "Refunded");
     assert(!html.includes("Not refunded"));
@@ -96,52 +103,56 @@ describe("attendee payment details panel", () => {
       payment_id: "pi_5",
       remaining_balance: 400,
     });
-    const linked = String(
-      PaymentDetails({
-        attendee: owed,
-        refresh: { kind: "none" },
-        showBalanceLink: true,
-      }),
+    const linked = withOwnerRole(() =>
+      String(
+        PaymentDetails({
+          attendee: owed,
+          refresh: { kind: "none" },
+        }),
+      ),
     );
     expectIncludesAll(linked, [
       "<dt>Balance outstanding:</dt><dd>£4 — <a href=",
       '<a href="/admin/attendees/1/ledger">View money changes and payment link</a>',
     ]);
 
-    const unlinked = String(
-      PaymentDetails({
-        attendee: owed,
-        refresh: { kind: "none" },
-        showBalanceLink: false,
-      }),
+    const unlinked = withAdminRole("manager", () =>
+      String(
+        PaymentDetails({
+          attendee: owed,
+          refresh: { kind: "none" },
+        }),
+      ),
     );
     assertStringIncludes(unlinked, "Balance outstanding");
     assert(!unlinked.includes("/ledger"));
 
     // One minor unit still counts as outstanding.
-    const penny = String(
-      PaymentDetails({
-        attendee: testAttendee({
-          payment_id: "pi_5",
-          remaining_balance: 1,
+    const penny = withAdminRole("manager", () =>
+      String(
+        PaymentDetails({
+          attendee: testAttendee({
+            payment_id: "pi_5",
+            remaining_balance: 1,
+          }),
+          refresh: { kind: "none" },
         }),
-        refresh: { kind: "none" },
-        showBalanceLink: false,
-      }),
+      ),
     );
     assertStringIncludes(penny, "Balance outstanding");
   });
 
   it("a refresh control offers the refresh form or names the failure", () => {
-    const refreshable = String(
-      PaymentDetails({
-        attendee: testAttendee({ payment_id: "pi_7" }),
-        refresh: {
-          kind: "available",
-          url: "/admin/attendees/1/refresh-payment",
-        },
-        showBalanceLink: false,
-      }),
+    const refreshable = withAdminRole("manager", () =>
+      String(
+        PaymentDetails({
+          attendee: testAttendee({ payment_id: "pi_7" }),
+          refresh: {
+            kind: "available",
+            url: "/admin/attendees/1/refresh-payment",
+          },
+        }),
+      ),
     );
     expectIncludesAll(refreshable, [
       'class="inline"',
@@ -149,12 +160,13 @@ describe("attendee payment details panel", () => {
       "Refresh payment status",
     ]);
 
-    const failed = String(
-      PaymentDetails({
-        attendee: testAttendee(),
-        refresh: { kind: "unavailable", message: "Provider is unreachable." },
-        showBalanceLink: false,
-      }),
+    const failed = withAdminRole("manager", () =>
+      String(
+        PaymentDetails({
+          attendee: testAttendee(),
+          refresh: { kind: "unavailable", message: "Provider is unreachable." },
+        }),
+      ),
     );
     assertStringIncludes(failed, "Provider is unreachable.");
     assert(!failed.includes("refresh-payment"));

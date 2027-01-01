@@ -20,6 +20,7 @@ import { adminPattern } from "#shared/admin-surface/index.ts";
 import { getFlash, setFlashContext } from "#shared/flash/context.ts";
 import { writeAccessFor } from "#shared/records/write-access.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { apiKeyDisplayPart } from "./db.ts";
 import { type ApiKeyDisplay, apiKeyRecord } from "./record.ts";
 import {
@@ -52,7 +53,7 @@ const handleApiKeysPost: TypedRouteHandler<"POST /admin/api-keys"> =
 /** The owner-only API key summary and actions page. */
 const apiKeyPage: EntityPage<ApiKeyDisplay> = defineEntityPage({
   destination: "apiKey",
-  entityPart: (id, ctx) => apiKeyDisplayPart(id, ctx.session.userId),
+  entityPart: (id) => apiKeyDisplayPart(id, requireRequestSession().userId),
   navRoute: "apiKeys",
   tabs: [
     overviewTab([

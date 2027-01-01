@@ -11,7 +11,6 @@ import {
   postPanelPart,
 } from "#features/admin/entity-pages.ts";
 import { activityLogForPage } from "#templates/admin/activity-log.tsx";
-import { isOwnerRole } from "#types";
 import type { CustomerMoneyRecord } from "./ledger-panel.ts";
 import { attendeeBannerPart } from "./overview-data.ts";
 import { attendeeBanner } from "./page.tsx";
@@ -25,7 +24,6 @@ export const customerBannerPart: PostBannerPart<CustomerMoneyRecord> = (
   projectPart(attendeeBannerPart(entity), (banner) =>
     attendeeBanner({
       attendee: entity.attendee,
-      isOwner: isOwnerRole(ctx.session.adminLevel),
       returnUrl: ctx.returnUrl,
       ...banner,
     }),

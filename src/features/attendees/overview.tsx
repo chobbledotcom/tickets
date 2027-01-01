@@ -112,15 +112,15 @@ const checkedInStat = (
 
 /** Wrap a balance-due note in a Ledger link for owners only (never render a
  * forbidden link). */
-const balanceDueDetail = (
-  attendeeId: number,
-  text: string,
-  isOwner: boolean,
-): Child =>
-  isOwner ? <a href={`/admin/attendees/${attendeeId}/ledger`}>{text}</a> : text;
+const balanceDueDetail = (attendeeId: number, text: string): Child =>
+  isOwnerRole(currentAdminSurface().adminLevel) ? (
+    <a href={`/admin/attendees/${attendeeId}/ledger`}>{text}</a>
+  ) : (
+    text
+  );
 
 /** The payment summary: paid amount or Free, with a balance-due or refund note. */
-const paymentStat = (attendee: Attendee, isOwner: boolean): StatItem => {
+const paymentStat = (attendee: Attendee): StatItem => {
   const paid = Number.parseInt(attendee.price_paid, 10);
   const owed = attendee.remaining_balance;
   return {
@@ -130,7 +130,6 @@ const paymentStat = (attendee: Attendee, isOwner: boolean): StatItem => {
         ? balanceDueDetail(
             attendee.id,
             t("attendee_detail.balance_due", { amount: formatCurrency(owed) }),
-            isOwner,
           )
         : undefined,
     ),
@@ -175,7 +174,6 @@ export const AttendeeOverviewRecordSheet = ({
   orderRows,
   reservations,
 }: AttendeeOverviewProps): JSX.Element => {
-  const isOwner = isOwnerRole(currentAdminSurface().adminLevel);
   const canCheckin = currentSurfaceAllows("listingAttendeeCheckin", "POST");
   return (
     <RecordSheet
@@ -186,11 +184,7 @@ export const AttendeeOverviewRecordSheet = ({
           <CustomerReservations rows={reservations} />
           {AttendeeLineAnswersTable(lineAnswers)}
           {AttendeeAnswersTable(atBooking)}
-          <PaymentDetails
-            attendee={attendee}
-            refresh={paymentRefresh}
-            showBalanceLink={isOwner}
-          />
+          <PaymentDetails attendee={attendee} refresh={paymentRefresh} />
           <ContactHistory attendee={attendee} contactRecords={contactRecords} />
           <AttendeeOrderHistoryTable
             rows={previousBookings}
@@ -218,12 +212,12 @@ export const AttendeeOverviewRecordSheet = ({
             rows={orderRows}
             stats={[
               checkedInStat(attendee.id, bookings, canCheckin),
-              paymentStat(attendee, isOwner),
+              paymentStat(attendee),
             ]}
             title={t("attendee_detail.this_order")}
           />
           <SidebarDetails
-            action={<SendEmailAction attendee={attendee} isOwner={isOwner} />}
+            action={<SendEmailAction attendee={attendee} />}
             rows={customerRows}
             title={t("attendee_form.details_heading")}
           />

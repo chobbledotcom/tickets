@@ -25,3 +25,10 @@ export const setCachedSession = (
   session: AuthSession | null,
   kind: AuthKind = "cookie",
 ): void => writeRequestField("session", { kind, value: session });
+
+/** Return the verified session for the current request, or throw outside one. */
+export const requireRequestSession = (): AuthSession => {
+  const session = getCachedSession();
+  if (!session) throw new Error("Request session is not active");
+  return session;
+};
