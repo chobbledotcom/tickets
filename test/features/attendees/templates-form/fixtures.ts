@@ -73,7 +73,6 @@ export const formData = (
   attendee: null,
   attendeeError: null,
   balanceNotice: null,
-  currency: "GBP",
   dateError: null,
   formError: null,
   hasDailyListings: false,

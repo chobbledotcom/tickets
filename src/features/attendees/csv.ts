@@ -57,7 +57,7 @@ export const csvDateRange = (
 
 /** The standard attendee columns, shared by every attendee-based export. */
 /* jscpd:ignore-start -- declarative CSV column table */
-export const standardAttendeeColumns = (domain: string): Column<Attendee>[] => [
+export const standardAttendeeColumns = (): Column<Attendee>[] => [
   { header: t("common.name"), value: (a) => a.name },
   { header: t("common.email"), value: (a) => a.email },
   { header: t("common.phone"), value: (a) => a.phone },
@@ -88,7 +88,7 @@ export const standardAttendeeColumns = (domain: string): Column<Attendee>[] => [
     value: (a) =>
       a.quantity === 0 || isServicing(a.kind)
         ? ""
-        : `https://${domain}/t/${a.ticket_token}`,
+        : `https://${getEffectiveDomain()}/t/${a.ticket_token}`,
   },
 ];
 /* jscpd:ignore-end */
@@ -216,7 +216,6 @@ type AttendeeCsvOptions = {
   attendees: readonly Attendee[];
   /** Prepend a Date column (the booking's day/range) for daily listings. */
   includeDate: boolean;
-  domain: string;
   tz: string;
   /** Prepend fixed Listing Date / Listing Location columns. */
   listingInfo?: CsvListingInfo | undefined;
@@ -227,7 +226,6 @@ type AttendeeCsvOptions = {
 const attendeeColumns = ({
   attendees,
   includeDate,
-  domain,
   tz,
   listingInfo,
   questionData,
@@ -252,7 +250,7 @@ const attendeeColumns = ({
         },
       )
     : []),
-  ...standardAttendeeColumns(domain),
+  ...standardAttendeeColumns(),
   ...questionColumns(attendees, questionData),
 ];
 
@@ -270,7 +268,6 @@ export const generateAttendeesCsv = (
     attendees,
     attendeeColumns({
       attendees,
-      domain: getEffectiveDomain(),
       includeDate,
       listingInfo,
       questionData,

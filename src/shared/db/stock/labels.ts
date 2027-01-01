@@ -40,12 +40,11 @@ type LabelRecordFields = {
 };
 
 const baseLabel = (
-  domain: string,
   kind: StockTargetKind,
   code: string,
   row: LabelRecordFields,
 ) => {
-  const scanUrl = stockScanUrl(domain, kind, row.scanToken);
+  const scanUrl = stockScanUrl(getEffectiveDomain(), kind, row.scanToken);
   return {
     ...pick(row, ["id", "name", "scanToken"]),
     code,
@@ -55,28 +54,25 @@ const baseLabel = (
 };
 
 const renderItemLabel = (
-  domain: string,
   sku: string,
   locationPath: string,
   row: LabelRecordFields,
 ): StockLabel => ({
-  ...baseLabel(domain, "stock_item", sku, row),
+  ...baseLabel("stock_item", sku, row),
   kind: "stock_item",
   subtitle: locationPath,
 });
 
-const renderLocationLabel =
-  (domain: string) =>
-  (
-    loc: LabelRecordFields & {
-      readonly kind: StockLocationKind;
-      readonly path: string;
-    },
-  ): StockLabel => ({
-    ...baseLabel(domain, "stock_location", loc.path, loc),
-    kind: "stock_location",
-    subtitle: loc.kind,
-  });
+const renderLocationLabel = (
+  loc: LabelRecordFields & {
+    readonly kind: StockLocationKind;
+    readonly path: string;
+  },
+): StockLabel => ({
+  ...baseLabel("stock_location", loc.path, loc),
+  kind: "stock_location",
+  subtitle: loc.kind,
+});
 
 const LOCATION_LABEL_FIELDS = [
   "id",
@@ -126,7 +122,6 @@ const orderedLabelPage = <Row extends { readonly id: number }>(
  *  the page are read, so only their scan tokens are opened. `mustExist`
  *  names an item that the request asks for by id. */
 const itemLabelPage = async (
-  domain: string,
   targetIds: readonly number[],
   page: number,
   mustExist: number,
@@ -139,13 +134,12 @@ const itemLabelPage = async (
   return orderedLabelPage(
     pageIds,
     rowsById,
-    (item) => renderItemLabel(domain, item.sku, item.locationPath, item),
+    (item) => renderItemLabel(item.sku, item.locationPath, item),
     targetIds.length,
   );
 };
 
 const loadFilteredItemLabels = async (
-  domain: string,
   query: Extract<StockLabelQuery, { readonly source: "items" }>,
 ): Promise<LabelPage> => {
   const loaded = await queryFilteredStockItems(query.filters, {
@@ -173,7 +167,6 @@ const loadFilteredItemLabels = async (
       .filter((item) => tokensById.has(item.id))
       .map((item) =>
         renderItemLabel(
-          domain,
           item.sku,
           requiredMapValue(loaded.locationPathById, item.locationId),
           {
@@ -188,11 +181,9 @@ const loadFilteredItemLabels = async (
 };
 
 const loadLocationLabels = async (
-  domain: string,
   page: number,
   target: { readonly id: number; readonly includeRelated: boolean } | null,
 ): Promise<LabelPage | null> => {
-  const toLabel = renderLocationLabel(domain);
   if (target !== null && !target.includeRelated) {
     const found = await readOneRow(
       from(tables.stock_locations)
@@ -202,7 +193,12 @@ const loadLocationLabels = async (
     );
     return found === null
       ? null
-      : { labels: labelsOnPage([found], page).map(toLabel), total: 1 };
+      : {
+          labels: labelsOnPage([found], page).map((loc) =>
+            renderLocationLabel(loc),
+          ),
+          total: 1,
+        };
   }
   const locations = await readRows(locationTreeQuery());
   const ordered = inTreeOrder(locations);
@@ -220,7 +216,12 @@ const loadLocationLabels = async (
     ),
   );
   if (target !== null && !rowsById.has(target.id)) return null;
-  return orderedLabelPage(pageIds, rowsById, toLabel, chosen.length);
+  return orderedLabelPage(
+    pageIds,
+    rowsById,
+    (loc) => renderLocationLabel(loc),
+    chosen.length,
+  );
 };
 
 /** Load one page of labels for a validated label sheet query, or null when
@@ -228,16 +229,14 @@ const loadLocationLabels = async (
 const loadStockLabels = async (
   query: StockLabelQuery,
 ): Promise<LabelPage | null> => {
-  const domain = getEffectiveDomain();
-  if (query.source === "items") return loadFilteredItemLabels(domain, query);
+  if (query.source === "items") return loadFilteredItemLabels(query);
   if (query.source === "locations") {
-    return loadLocationLabels(domain, query.page, null);
+    return loadLocationLabels(query.page, null);
   }
   if (query.source === "location") {
-    return loadLocationLabels(domain, query.page, query);
+    return loadLocationLabels(query.page, query);
   }
   return itemLabelPage(
-    domain,
     query.includeRelated ? await kitMemberIds(query.id) : [query.id],
     query.page,
     query.id,

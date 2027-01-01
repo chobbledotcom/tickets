@@ -93,30 +93,27 @@ const loadFeedData = async () => {
     description: resolveImageReferences(item.description, imageUrls),
   }));
   return {
-    domain,
     items,
     listingsPageServes: publicListingsPageServes(
       settingsRead.features.categories,
       settingsRead.publicListingsMode,
     ),
-    timezone: settingsRead.timezone,
     title: settingsRead.websiteTitle || t("terms.listings"),
   };
 };
 
-const eventUrl = (domain: string, attendee: Attendee): string =>
-  `https://${domain}/admin/attendees/${attendee.id}`;
+const eventUrl = (attendee: Attendee): string =>
+  `https://${getEffectiveDomain()}/admin/attendees/${attendee.id}`;
 
 const attendeeName = (attendee: Attendee): string =>
   attendee.name || `Customer ${attendee.id}`;
 
 const buildVEvent = (opts: {
   attendee: Attendee;
-  domain: string;
   dtstamp: string;
   listing: ListingWithCount;
 }): string => {
-  const { attendee, domain, dtstamp, listing } = opts;
+  const { attendee, dtstamp, listing } = opts;
   const byListings = settingsRead.calendarFeedsGroupBy === "listings";
   const summary = byListings ? listing.name : attendeeName(attendee);
   const detail = byListings ? attendeeName(attendee) : listing.name;
@@ -126,8 +123,8 @@ const buildVEvent = (opts: {
     dtstamp,
     location: listing.location,
     summary,
-    uid: `attendee-${attendee.id}-listing-${listing.id}@${domain}`,
-    url: eventUrl(domain, attendee),
+    uid: `attendee-${attendee.id}-listing-${listing.id}@${getEffectiveDomain()}`,
+    url: eventUrl(attendee),
   });
 };
 
@@ -178,12 +175,10 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
       );
       const filtered = await filterCalendarFeedAttendees(rawAttendees, session);
       const attendees = await decryptAttendees(filtered);
-      const domain = getEffectiveDomain();
       const dtstamp = nowIso();
       const events = attendees.map((attendee) =>
         buildVEvent({
           attendee,
-          domain,
           dtstamp,
           listing: requiredMapValue(listingById, attendee.listing_id),
         }),
@@ -228,11 +223,7 @@ const handleNewsRss = feedRoute(rssResponse, async () => {
   const posts = await getNewsPostSummaries();
   return posts.length === 0
     ? null
-    : buildNewsRss(
-        posts,
-        getEffectiveDomain(),
-        settingsRead.websiteTitle || t("terms.news"),
-      );
+    : buildNewsRss(posts, settingsRead.websiteTitle || t("terms.news"));
 });
 
 /** Feed routes */
