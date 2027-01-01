@@ -39,7 +39,6 @@ describe("AttendeesSection", () => {
             type: "all",
           },
         },
-        phonePrefix: "44",
         questionData: undefined,
         returnUrl: setup.basePath,
         tableRows: rows,

@@ -183,7 +183,6 @@ const save = async (
 };
 
 const handleLoss = async (
-  session: Parameters<typeof attendeePage.renderPage>[0],
   id: number,
   command: LossCommand,
   ctx: { back: string; path: string; view: string },
@@ -196,7 +195,7 @@ const handleLoss = async (
   ) =>
     preview === "refused"
       ? reject(409, t("stock.custody.conflict"))
-      : attendeePage.renderPage(session, id, "stock", {
+      : attendeePage.renderPage(id, "stock", {
           panel: () => Promise.resolve(lossReview(ctx, preview, error)),
           status,
         });
@@ -248,10 +247,10 @@ const handleLoss = async (
 
 export const handleReservation = attendeeFormPost(
   "attendeeStock",
-  async (id, session, form) => {
+  async (id, _session, form) => {
     const input = submission(singleFields(form));
     const reject = (status: number, message = t("stock.booking.conflict")) =>
-      attendeePage.renderPage(session, id, "stock", {
+      attendeePage.renderPage(id, "stock", {
         panel: stockPanel(message),
         query: new URLSearchParams(input?.query),
         status,
@@ -264,7 +263,7 @@ export const handleReservation = attendeeFormPost(
       const request = transferRequest(command);
       const review = await reviewReservation(id, request, true);
       if (typeof review === "string") return reject(409);
-      return attendeePage.renderPage(session, id, "stock", {
+      return attendeePage.renderPage(id, "stock", {
         panel: ({ attendee, bookedListings }) => {
           const listing = requiredMapValue(bookedListings, review.listingId);
           return Promise.resolve(
@@ -280,7 +279,7 @@ export const handleReservation = attendeeFormPost(
       });
     }
     if (command.action === "reviewLoss" || command.action === "mark_lost") {
-      return handleLoss(session, id, command, { back, path, view }, reject);
+      return handleLoss(id, command, { back, path, view }, reject);
     }
     const outcome = await save(id, command, path, back);
     if (outcome === "warehouse_disabled")

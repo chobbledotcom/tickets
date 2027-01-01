@@ -39,5 +39,4 @@ export const advancedDefaultState: AdvancedSettingsPageState = {
   smsGatewayWebhookConfigured: false,
   subdomainPreview: "",
   subdomainPreviewFullDomain: "",
-  theme: "light",
 };

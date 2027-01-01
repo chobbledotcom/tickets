@@ -11,6 +11,7 @@ import {
 } from "#features/attendees/notes.tsx";
 import {
   setupAdminPageTest,
+  withAdminRole,
   withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -29,7 +30,9 @@ describe("AttendeeNotesSection", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders a system note as a red alert with its markdown link", () => {
-    const html = String(<AttendeeNotesSection isOwner notes={[note()]} />);
+    const html = withOwnerRole(() =>
+      String(<AttendeeNotesSection notes={[note()]} />),
+    );
     expectIncludesAll(html, [
       "system-note-alert",
       'role="alert"',
@@ -41,8 +44,8 @@ describe("AttendeeNotesSection", () => {
   });
 
   it("demotes the ledger link to plain text for a non-owner admin", () => {
-    const html = String(
-      <AttendeeNotesSection isOwner={false} notes={[note()]} />,
+    const html = withAdminRole("manager", () =>
+      String(<AttendeeNotesSection notes={[note()]} />),
     );
     // The words stay, the owner-only link goes — a rendered link is a promise
     // that it works, and only owners may open the ledger pages.
@@ -57,24 +60,25 @@ describe("AttendeeNotesSection", () => {
     const ledgerTabNote = note({
       note: "Check the [ledger](/admin/attendees/5/ledger).",
     });
-    const staffHtml = String(
-      <AttendeeNotesSection isOwner={false} notes={[ledgerTabNote]} />,
+    const staffHtml = withAdminRole("manager", () =>
+      String(<AttendeeNotesSection notes={[ledgerTabNote]} />),
     );
     assertStringIncludes(staffHtml, "Check the ledger");
     assert(!staffHtml.includes('href="/admin/attendees/5/ledger"'));
 
-    const ownerHtml = String(
-      <AttendeeNotesSection isOwner notes={[ledgerTabNote]} />,
+    const ownerHtml = withOwnerRole(() =>
+      String(<AttendeeNotesSection notes={[ledgerTabNote]} />),
     );
     assertStringIncludes(ownerHtml, 'href="/admin/attendees/5/ledger"');
   });
 
   it("renders an owner note without the alert styling", () => {
-    const html = String(
-      <AttendeeNotesSection
-        isOwner={false}
-        notes={[note({ note: "private reminder", type: "owner" })]}
-      />,
+    const html = withAdminRole("manager", () =>
+      String(
+        <AttendeeNotesSection
+          notes={[note({ note: "private reminder", type: "owner" })]}
+        />,
+      ),
     );
     assertStringIncludes(html, "private reminder");
     assert(!html.includes("system-note-alert"));
@@ -84,12 +88,14 @@ describe("AttendeeNotesSection", () => {
     // The empty section is dropped entirely (null renders as "" inside its
     // parent fragment) — the "Add a note" affordance now lives beside the page
     // heading (see AddNoteLink), not here.
-    expect(AttendeeNotesSection({ isOwner: false, notes: [] })).toBeNull();
+    expect(AttendeeNotesSection({ notes: [] })).toBeNull();
   });
 
   it("hides the delete link in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    const html = String(<AttendeeNotesSection isOwner notes={[note()]} />);
+    const html = withOwnerRole(() =>
+      String(<AttendeeNotesSection notes={[note()]} />),
+    );
     assertStringIncludes(html, "Refunded");
     assert(!html.includes("/admin/attendee/5/note/1/delete"));
   });
@@ -117,16 +123,17 @@ describe("AttendeeNotesSummary", () => {
       [5, "Alice"],
       [6, "Bob"],
     ]);
-    const html = String(
-      <AttendeeNotesSummary
-        isOwner={false}
-        names={names}
-        notes={[
-          note({ entityId: 5, id: 1, note: "first" }),
-          note({ entityId: 5, id: 2, note: "second" }),
-          note({ entityId: 6, id: 3, note: "other" }),
-        ]}
-      />,
+    const html = withAdminRole("manager", () =>
+      String(
+        <AttendeeNotesSummary
+          names={names}
+          notes={[
+            note({ entityId: 5, id: 1, note: "first" }),
+            note({ entityId: 5, id: 2, note: "second" }),
+            note({ entityId: 6, id: 3, note: "other" }),
+          ]}
+        />,
+      ),
     );
     expectIncludesAll(html, [
       "<details",
@@ -139,12 +146,13 @@ describe("AttendeeNotesSummary", () => {
   });
 
   it("falls back to the id when a name is unknown", () => {
-    const html = String(
-      <AttendeeNotesSummary
-        isOwner={false}
-        names={new Map()}
-        notes={[note({ entityId: 9 })]}
-      />,
+    const html = withAdminRole("manager", () =>
+      String(
+        <AttendeeNotesSummary
+          names={new Map()}
+          notes={[note({ entityId: 9 })]}
+        />,
+      ),
     );
     assertStringIncludes(html, "#9");
   });
@@ -152,30 +160,30 @@ describe("AttendeeNotesSummary", () => {
   it("demotes a note's ledger link for non-owners but keeps it for owners", () => {
     // A rendered link is a promise that it works: the ledger pages are
     // owner-only, so a non-owner sees the words without the link.
-    const staffHtml = String(
-      <AttendeeNotesSummary
-        isOwner={false}
-        names={new Map([[5, "Alice"]])}
-        notes={[note({ entityId: 5 })]}
-      />,
+    const staffHtml = withAdminRole("manager", () =>
+      String(
+        <AttendeeNotesSummary
+          names={new Map([[5, "Alice"]])}
+          notes={[note({ entityId: 5 })]}
+        />,
+      ),
     );
     assertStringIncludes(staffHtml, "see the ledger");
     assert(!staffHtml.includes('href="/admin/ledger?attendee=5"'));
 
-    const ownerHtml = String(
-      <AttendeeNotesSummary
-        isOwner
-        names={new Map([[5, "Alice"]])}
-        notes={[note({ entityId: 5 })]}
-      />,
+    const ownerHtml = withOwnerRole(() =>
+      String(
+        <AttendeeNotesSummary
+          names={new Map([[5, "Alice"]])}
+          notes={[note({ entityId: 5 })]}
+        />,
+      ),
     );
     assertStringIncludes(ownerHtml, 'href="/admin/ledger?attendee=5"');
   });
 
   it("renders nothing when there are no notes", () => {
-    const html = String(
-      <AttendeeNotesSummary isOwner={false} names={new Map()} notes={[]} />,
-    );
+    const html = String(<AttendeeNotesSummary names={new Map()} notes={[]} />);
     assert(!html.includes("<details"));
     assert(!html.includes("have notes"));
   });

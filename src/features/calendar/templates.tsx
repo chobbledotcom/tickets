@@ -74,7 +74,6 @@ export const adminCalendarPage = (
   availableDates: DatePickerDate[],
   today: string,
   viewMonth: string | null = null,
-  phonePrefix?: string,
   questionData?: AttendeeQuestionData,
   hasPaidListing = false,
   availabilityRows: AvailabilityRow[] = [],
@@ -155,7 +154,6 @@ export const adminCalendarPage = (
           )}
           {AttendeeTable({
             emptyMessage,
-            phonePrefix,
             questionData,
             returnUrl,
             rows: tableRows,

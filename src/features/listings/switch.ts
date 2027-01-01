@@ -21,7 +21,6 @@ import {
 import { records, rowValuesOf } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlCommas, sqlName } from "#db/sql.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { holidays } from "#features/holidays/db.ts";
 import { t } from "#i18n";
 import { getBookableStartDates } from "#shared/dates/index.ts";
@@ -244,13 +243,12 @@ export const planListingTypeSwitch = async (
  * card sits in front of the form, and a refusal sits above the card. */
 export const renderListingSwitchAssignPage = async (
   stored: ListingWithCount,
-  session: AuthSession,
   form: FormParams,
   page: AssignPageContext,
   error: string | undefined,
   status: number,
 ): Promise<Response> =>
-  listingPage.renderPage(session, stored.id, "edit", {
+  listingPage.renderPage(stored.id, "edit", {
     panel: listingEditPanel({
       assignUndatedDay: page,
       error,

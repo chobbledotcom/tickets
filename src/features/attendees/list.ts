@@ -144,7 +144,6 @@ export const handleAttendeesListGet: TypedRouteHandler<
         adminAttendeesListPage({
           hasNext,
           names: fieldById("name")(decrypted),
-          phonePrefix: settingsRead.phonePrefix,
           rows: built,
           setup,
           state,

@@ -67,6 +67,7 @@ import { nowMs } from "#shared/now.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import {
   getInviteUserForm,
@@ -242,7 +243,7 @@ const userOverviewTab: TabDef<DisplayUser> = overviewTab([
 
 const userActionsTab: TabDef<DisplayUser> = {
   ...deleteActionTab("users.delete.submit", "userDelete"),
-  visible: (user, session) => user.id !== session.userId,
+  visible: (user) => user.id !== requireRequestSession().userId,
 };
 
 /** The owner-only user management and agent-assignment page. */

@@ -14,7 +14,6 @@ import {
   InlineCreateForm,
   SettingsTabStrip,
   settingsListTable,
-  settingsPage,
 } from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
@@ -27,7 +26,10 @@ import {
   type LogisticsTab,
 } from "#shared/settings/pages.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import {
+  type PageBody,
+  renderAdminPageSpec,
+} from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
@@ -38,7 +40,7 @@ import {
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
-import type { AdminLevel, LogisticsAgent, Theme } from "#types";
+import type { AdminLevel, LogisticsAgent } from "#types";
 import { LOGISTICS_AGENT_FIELDS } from "./agent-fields.ts";
 import {
   type LogisticsRunSheetState,
@@ -160,28 +162,31 @@ const logisticsTabBody = (tab: LogisticsTab, content: Child): JSX.Element => (
   </>
 );
 
-/** The Logistics page on its Agents tab. */
-export const adminLogisticsAgentsPage = (
-  agents: LogisticsAgent[],
-  createError?: LogisticsAgentCreateError,
-): string =>
+const logisticsPage = (body: PageBody): string =>
   renderAdminPageSpec({
-    body: () =>
-      logisticsTabBody(
-        "agents",
-        <LogisticsAgentsPanel agents={agents} createError={createError} />,
-      ),
+    body,
     guide: true,
     route: "logistics",
     title: t("terms.logistics"),
   });
 
+/** The Logistics page on its Agents tab. */
+export const adminLogisticsAgentsPage = (
+  agents: LogisticsAgent[],
+  createError?: LogisticsAgentCreateError,
+): string =>
+  logisticsPage(() =>
+    logisticsTabBody(
+      "agents",
+      <LogisticsAgentsPanel agents={agents} createError={createError} />,
+    ),
+  );
+
 /** The Logistics page on its Run sheet template tab. */
 export const adminLogisticsRunSheetPage = (
-  theme: Theme,
   state: LogisticsRunSheetState,
 ): string =>
-  settingsPage(t("terms.logistics"), "logistics")(theme)(
+  logisticsPage(
     logisticsTabBody("run-sheet", LogisticsRunSheetTemplateForm(state)),
   );
 

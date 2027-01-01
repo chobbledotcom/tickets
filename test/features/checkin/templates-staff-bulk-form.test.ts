@@ -27,7 +27,6 @@ describe("the staff bulk form on the check-in admin page", () => {
         new Map([[pairKey(1, 1), { checked_in: 0, quantity: 1 }]]),
         "/checkin/test-token-1",
         "",
-        undefined,
         STAFF_PAGE_OPTIONS,
       );
 
@@ -47,7 +46,6 @@ describe("the staff bulk form on the check-in admin page", () => {
         new Map([[pairKey(1, 1), { checked_in: 1, quantity: 1 }]]),
         "/checkin/test-token-1",
         "",
-        undefined,
         STAFF_PAGE_OPTIONS,
       );
 

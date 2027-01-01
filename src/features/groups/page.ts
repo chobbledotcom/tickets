@@ -22,7 +22,10 @@ import {
   panelPart,
 } from "#features/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
-import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
+import {
+  currentAdminSurface,
+  currentSurfaceAllows,
+} from "#shared/admin-surface/context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { CONTENT_ADMIN_LEVELS, type Group, isContentRole } from "#types";
@@ -125,7 +128,7 @@ export const groupPage: EntityPage<Group> = defineEntityPage<Group>({
       visibleWhen: () => isStorageEnabled(),
     }),
     panelTab("actions", "entity.tab.actions", groupActionsPanel, {
-      visibleWhen: (session) => isContentRole(session.adminLevel),
+      visibleWhen: () => isContentRole(currentAdminSurface().adminLevel),
     }),
   ],
   titleOf: (group) => group.name,

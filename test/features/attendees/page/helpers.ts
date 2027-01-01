@@ -1,18 +1,12 @@
 import { attendeePage } from "#features/attendees/page.ts";
-import type { AuthSession } from "#features/auth/index.ts";
+import { withAdminRole } from "#test-utils/admin-page-test.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withTestSession } from "#test-utils/session.ts";
+import type { AdminLevel } from "#types";
 
-const sessionAt = (adminLevel: AuthSession["adminLevel"]): AuthSession => ({
-  adminLevel,
-  token: "t",
-  userId: 1,
-  wrappedDataKey: null,
-});
-
-export const OWNER = sessionAt("owner");
-export const MANAGER = sessionAt("manager");
+export const OWNER: AdminLevel = "owner";
+export const MANAGER: AdminLevel = "manager";
 
 /** One booked attendee to render the page against. */
 export const bookAttendee = async (): Promise<number> => {
@@ -29,12 +23,14 @@ export const bookAttendee = async (): Promise<number> => {
 export const renderTab = async (
   id: number,
   slug: string,
-  session: AuthSession = OWNER,
+  adminLevel: AdminLevel = OWNER,
 ): Promise<Response> =>
-  await withTestSession(() => attendeePage.renderPage(session, id, slug));
+  await withTestSession(() =>
+    withAdminRole(adminLevel, () => attendeePage.renderPage(id, slug)),
+  );
 
 export const tabHtml = async (
   id: number,
   slug: string,
-  session: AuthSession = OWNER,
-): Promise<string> => await (await renderTab(id, slug, session)).text();
+  adminLevel: AdminLevel = OWNER,
+): Promise<string> => await (await renderTab(id, slug, adminLevel)).text();

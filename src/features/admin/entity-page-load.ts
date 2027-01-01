@@ -3,7 +3,7 @@
  *
  * Stage 1 batches the entity read with id-keyed banner, title nav, and active
  * tab parts via `readWhenPresent`. Stage 2 runs one `readPage` for parts that
- * depend on the loaded entity. A tab that fails `visibleWhen(session)` or
+ * depend on the loaded entity. A tab that fails `visibleWhen()` or
  * read-only gating skips all SQL.
  */
 
@@ -26,7 +26,6 @@ import type {
   SlotLoader,
   TabDef,
 } from "#features/admin/entity-pages.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import {
   type FlankingNav,
   resolveTabsOrNull,
@@ -37,8 +36,8 @@ import { requireValue } from "#shared/required-value.ts";
 import type { LoadedSection } from "#templates/admin/entity-pages.tsx";
 
 export type TabGates<E> = {
-  visible?: (entity: E, session: AuthSession) => boolean;
-  visibleWhen?: (session: AuthSession) => boolean;
+  visible?: (entity: E) => boolean;
+  visibleWhen?: () => boolean;
 };
 
 type PartLoader<Key, Value> = (
@@ -165,7 +164,6 @@ const makeCtx = <E, Id extends EntityId>(
   baseUrl: req.opts.baseUrl ?? "",
   query: req.opts.query ?? new URLSearchParams(),
   returnUrl: tabPath(base, slug),
-  session: req.session,
   tabHref: (target) => tabPath(base, target),
 });
 
@@ -182,7 +180,6 @@ export type PageLoadRequest<E, Id extends EntityId> = {
   readonly id: Id;
   readonly opts: RenderPageOpts<E, Id>;
   readonly requestedTab: string;
-  readonly session: AuthSession;
 };
 
 type Helpers<E, Id extends EntityId> = {
@@ -197,13 +194,8 @@ type Helpers<E, Id extends EntityId> = {
     entity: E,
     ctx: PageCtx,
   ) => Promise<JSX.Element | null>;
-  readonly visibleBeforeEntity: (
-    session: AuthSession,
-  ) => (tab: TabDef<E, Id>) => boolean;
-  readonly visibleTab: (
-    entity: E,
-    session: AuthSession,
-  ) => (tab: TabDef<E, Id>) => boolean;
+  readonly visibleBeforeEntity: () => (tab: TabDef<E, Id>) => boolean;
+  readonly visibleTab: (entity: E) => (tab: TabDef<E, Id>) => boolean;
 };
 
 type EntityLoadArgs<E, Id extends EntityId> = {
@@ -252,7 +244,7 @@ const resolveVisibleTabs = <E, Id extends EntityId>(
 ) =>
   resolveTabsOrNull(
     def.tabs,
-    helpers.visibleTab(entity, req.session),
+    helpers.visibleTab(entity),
     req.requestedTab,
     base,
   );
@@ -335,7 +327,7 @@ export const loadEntityPage = async <E, Id extends EntityId>(
 ): Promise<LoadedEntityView<E> | null> => {
   const args: EntityLoadArgs<E, Id> = { def, helpers, req };
   const base = helpers.basePath(req.id);
-  const preVisible = helpers.visibleBeforeEntity(req.session);
+  const preVisible = helpers.visibleBeforeEntity();
   const preTab = def.tabs.find(
     (tab) =>
       preVisible(tab) && (!req.requestedTab || tab.slug === req.requestedTab),

@@ -22,7 +22,6 @@ import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
 import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { guideVideoFor } from "#features/guide/video.ts";
 import { currentGuideVideos } from "#features/guide/videos.ts";
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
@@ -162,7 +161,6 @@ const loadCreateSubmit = async () => ({
  * mode, the entity page's Edit tab in edit mode. Entered values and their
  * errors survive deterministically, with no redirect or stash involved. */
 const renderSubmittedForm = (
-  session: AuthSession,
   data: AttendeeFormTemplateData,
   status?: number,
 ): Promise<Response> =>
@@ -171,7 +169,7 @@ const renderSubmittedForm = (
     ? Promise.resolve(
         htmlResponse(attendeeFormPage(withCreateGuideVideo(data))),
       )
-    : attendeePage.renderPage(session, data.attendee.id, "edit", {
+    : attendeePage.renderPage(data.attendee.id, "edit", {
         panel: () => Promise.resolve(AttendeeFormPanel({ data })),
         ...(status === undefined ? {} : { status }),
       });
@@ -292,15 +290,14 @@ const handleSubmit =
     formGuard: DestinationGates["formGuard"],
   ) =>
   (request: Request): Promise<Response> =>
-    formGuard(request, (session, form) =>
-      handleSubmitInner(mode, attendeeId, session, form),
+    formGuard(request, (_session, form) =>
+      handleSubmitInner(mode, attendeeId, form),
     );
 
 /** Inner submit logic — parse, validate, then run the atomic create or edit. */
 const handleSubmitInner = async (
   mode: "create" | "edit",
   attendeeId: number | null,
-  session: AuthSession,
   form: FormParams,
 ): Promise<Response> => {
   const edit = await loadAfterDemoOverrides(form, ATTENDEE_DEMO_FIELDS, () =>
@@ -358,7 +355,6 @@ const handleSubmitInner = async (
   // the render options — the validation and save failure paths share this.
   const showErrors: ShowSubmitErrors = async (errors, override) =>
     renderSubmittedForm(
-      session,
       await buildTemplateData(
         override?.paths ?? paths,
         override?.parsed ?? result.values,
