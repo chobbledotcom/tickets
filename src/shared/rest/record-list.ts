@@ -6,12 +6,7 @@ import {
   authPage,
   type SessionGuard,
 } from "#features/auth/index.ts";
-import type {
-  AdminRecord,
-  ListRowOf,
-  RecordActor,
-  RecordShape,
-} from "./record.ts";
+import type { AdminRecord, ListRowOf, RecordShape } from "./record.ts";
 
 type RenderList<Data, Extra extends unknown[] = []> = (
   data: Data,
@@ -20,19 +15,19 @@ type RenderList<Data, Extra extends unknown[] = []> = (
 
 /** Bind the read to its renderer so that the list guard runs before either. */
 export const listWith = <Data>(
-  load: (actor: RecordActor) => Promise<Data>,
+  load: () => Promise<Data>,
   render: RenderList<Data>,
 ) => ({
-  render: async (session: AuthSession) => render(await load({ session })),
+  render: async () => render(await load()),
 });
 
 /** Bind a PagePart read to its renderer so independent reads share one batch. */
 export const listWithPart = <Data>(
-  part: (actor: RecordActor, request: Request) => PagePart<Data>,
+  part: (request: Request) => PagePart<Data>,
   render: RenderList<Data, [request: Request]>,
 ) => ({
-  render: async (session: AuthSession, request: Request) =>
-    render(await readPart(part({ session }, request)), request),
+  render: async (_session: AuthSession, request: Request) =>
+    render(await readPart(part(request)), request),
 });
 
 export type RecordListConfig<Shape extends RecordShape> = {
@@ -49,14 +44,14 @@ export const listRouteFor = <Shape extends RecordShape>(
   { renderList, renderListRequest }: RecordListConfig<Shape>,
 ) => {
   if (renderListRequest) {
-    return authPage(guard)(async (session, request) =>
-      renderListRequest(await readPart(record.allPart({ session })), request),
+    return authPage(guard)(async (_session, request) =>
+      renderListRequest(await readPart(record.allPart()), request),
     );
   }
   if (!renderList) return null;
   const page =
     typeof renderList === "function"
-      ? listWith((actor) => readPart(record.allPart(actor)), renderList)
+      ? listWith(() => readPart(record.allPart()), renderList)
       : renderList;
   return authPage(guard)(page.render);
 };
