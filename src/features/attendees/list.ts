@@ -19,7 +19,6 @@ import { loadCatalogPair } from "#db/name-registry.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { csvResponse } from "#features/admin/actions.ts";
 import { withPageData } from "#features/admin/page-route.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import {
   generateCalendarCsv,
   toCalendarAttendees,
@@ -87,9 +86,9 @@ type BrowserList = {
 const withBrowserList = (
   pattern: string,
   request: Request,
-  handler: (session: AuthSession, list: BrowserList) => Promise<Response>,
+  handler: (list: BrowserList) => Promise<Response>,
 ): Promise<Response> =>
-  withPageData(pattern, async (_session, request) => {
+  withPageData(pattern, async (request) => {
     const [listings, allGroups] = await loadCatalogPair();
     const groups = new Map(
       allGroups.map(({ id, name }) => [id, name] as const),
@@ -114,7 +113,7 @@ export const handleAttendeesListGet: TypedRouteHandler<
   withBrowserList(
     "/admin/attendees",
     request,
-    async (_session, { setup, state, listingIds, listingIdsQuery }) => {
+    async ({ setup, state, listingIds, listingIdsQuery }) => {
       const {
         holidays,
         page: { rows, hasNext },
@@ -197,7 +196,7 @@ export const handleAttendeesCsvExport: TypedRouteHandler<
   withBrowserList(
     "/admin/attendees/csv",
     request,
-    async (_session, { setup, listingIds, listingIdsQuery }) => {
+    async ({ setup, listingIds, listingIdsQuery }) => {
       const logStmt = await activityStatement({
         message: "Customers CSV exported",
       });

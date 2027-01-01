@@ -247,7 +247,7 @@ const handleLoss = async (
 
 export const handleReservation = attendeeFormPost(
   "attendeeStock",
-  async (id, _session, form) => {
+  async (id, form) => {
     const input = submission(singleFields(form));
     const reject = (status: number, message = t("stock.booking.conflict")) =>
       attendeePage.renderPage(id, "stock", {

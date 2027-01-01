@@ -11,7 +11,6 @@ import {
   verifyIdentifierOrJsonError,
   verifyOrRedirect,
 } from "#features/admin/confirmation.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { resetI18nForTest, t } from "#i18n";
 import type { AuthedHandlerArgs } from "#shared/forms/app.ts";
 import { FormParams } from "#shared/forms/data.ts";
@@ -125,7 +124,6 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       context,
       form: new FormParams({}),
       params: undefined,
-      session: {} as AuthSession,
     });
 
     it("deletes the record, then redirects with a success flash", async () => {

@@ -64,7 +64,7 @@ const pages = recordPages(questionRecord, {
 /** Handle POST /admin/questions/:id/listings (assign question to listings) */
 const handleQuestionListings = entityFormById(
   "/admin/questions/:id/listings",
-  async (id, _session, form) => {
+  async (id, form) => {
     const question = await getQuestionWithAnswers(id);
     if (!question) return notFoundResponse();
     const assignAll = form.get("assignAll") === "on";

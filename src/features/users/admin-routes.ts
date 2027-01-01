@@ -45,7 +45,6 @@ import {
   type TabDef,
 } from "#features/admin/entity-pages.ts";
 import { writeFormTab } from "#features/admin/entity-write-tab.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { entityFormById } from "#features/http/entity.ts";
 import {
   adminRedirect,
@@ -98,9 +97,9 @@ const loadAssignableAgents = (): Promise<LogisticsAgent[]> =>
  * owner's session somehow lacks its own key, so editors (which skip this) never
  * pay that check. */
 const wrapInviteDataKey = async (
-  session: AuthSession,
   inviteCode: string,
 ): Promise<WrappedKey | Response> => {
+  const session = requireRequestSession();
   if (!session.wrappedDataKey) {
     return adminRedirect("userNew", {}, t("error.session_lacks_key"), false);
   }
@@ -284,7 +283,7 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
       getInviteUserForm(settingsRead.features.logistics).validate(form),
   },
   onInvalid: ({ error }) => adminRedirect("userNew", {}, error, false),
-  onValid: async ({ values, form, session }) => {
+  onValid: async ({ values, form }) => {
     const { username, adminLevel } = values;
 
     if (await isUsernameTaken(username)) {
@@ -302,9 +301,7 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
     // password-bound (v2) KEK instead of an admin re-keying them from a
     // stored password hash.
     const inviteWrappedDataKey =
-      adminLevel === "editor"
-        ? null
-        : await wrapInviteDataKey(session, inviteCode);
+      adminLevel === "editor" ? null : await wrapInviteDataKey(inviteCode);
     if (inviteWrappedDataKey instanceof Response) return inviteWrappedDataKey;
 
     const user = await createInvitedUser(
@@ -333,7 +330,7 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
 
 /** Handle POST /admin/users/:id/agents - save an agent user's logistics agents */
 const handleUserAgentsPost: TypedRouteHandler<"POST /admin/users/:id/agents"> =
-  entityFormById("/admin/users/:id/agents", async (id, _session, form) => {
+  entityFormById("/admin/users/:id/agents", async (id, form) => {
     const user = await userRecord.load(id);
     if (!user) {
       return usersErrorResponse(t("error.user_not_found"), 404);

@@ -294,7 +294,7 @@ const processRefundAll = async (
 
 const handleAdminRefundAllPost = entityFormById(
   "/admin/listing/:id/refund-all",
-  async (id, _session, form) => {
+  async (id, form) => {
     const listing = await getListingWithCountPrimary(id);
     return listing === null
       ? notFoundResponse()

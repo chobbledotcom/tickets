@@ -38,6 +38,7 @@ import {
   redirect,
 } from "#features/http/response.ts";
 import {
+  type DestinationGates,
   featureRoutes,
   guardedDestinationRoutes,
 } from "#features/http/route-gates.ts";
@@ -132,7 +133,7 @@ const releaseForm = v.strictObject({
 // Review and confirmation each read the item with its current holds.
 const holdAction = createIdEntityHandler((id) => Promise.resolve(id));
 
-const placeHold: IdFormHandler = async (stockItemId, _session, form) => {
+const placeHold: IdFormHandler = async (stockItemId, form) => {
   const reject = (failure: StockHoldFailure, message?: string) => {
     const { code, error } = stockHoldFailureDetails(failure);
     return stockItemPage.renderPage(stockItemId, "", {
@@ -186,7 +187,7 @@ const itemExists = stockRowExistsPrimary(tables.stock_items);
 const releaseAction = createIdEntityHandler(async (id) =>
   (await itemExists(id)) ? id : null,
 );
-const releaseHold: IdFormHandler = async (stockItemId, _session, form) => {
+const releaseHold: IdFormHandler = async (stockItemId, form) => {
   const target = adminPath("stockItem", { id: stockItemId });
   const parsed = v.safeParse(releaseForm, singleFields(form));
   if (!parsed.success)
@@ -280,6 +281,11 @@ const accessoryHandlers = stockLinkHandlers("stockItem", "accessoryId", {
   successKey: "stock.item.success.accessory_attached",
 });
 
+const idFormPost =
+  (action: typeof holdAction, handle: IdFormHandler) =>
+  ({ formGuard }: DestinationGates) =>
+    action(formGuard)((id, _session, form) => handle(id, form));
+
 const stockItemRoutes = defineAdminRoutes({
   ...stockRecordRoutes({
     pages,
@@ -291,12 +297,8 @@ const stockItemRoutes = defineAdminRoutes({
   ...guardedDestinationRoutes({
     stockItemAccessoryAttach: { post: accessoryHandlers.attach },
     stockItemAccessoryDetach: { post: accessoryHandlers.detach },
-    stockItemHold: {
-      post: ({ formGuard }) => holdAction(formGuard)(placeHold),
-    },
-    stockItemHoldRelease: {
-      post: ({ formGuard }) => releaseAction(formGuard)(releaseHold),
-    },
+    stockItemHold: { post: idFormPost(holdAction, placeHold) },
+    stockItemHoldRelease: { post: idFormPost(releaseAction, releaseHold) },
     stockItemListingAttach: { post: itemListingForms.attach },
     stockItemListingDetach: { post: itemListingForms.detach },
     stockItems: {

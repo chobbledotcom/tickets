@@ -1,8 +1,4 @@
-import {
-  type AuthPolicy,
-  type AuthSession,
-  withAuth,
-} from "#features/auth/index.ts";
+import { type AuthPolicy, withAuth } from "#features/auth/index.ts";
 import { withCsrfForm } from "#features/http/csrf.ts";
 import {
   notFoundResponse,
@@ -27,7 +23,6 @@ export type AuthedHandlerArgs<TParams, TContext> = {
   context: TContext;
   form: FormParams;
   params: TParams;
-  session: AuthSession;
 };
 
 /** Shared auth + load context fields for all authed-form route primitives.
@@ -36,10 +31,7 @@ export type AuthedBase<TParams, TContext> = {
   /** The form policy, taken from the route's declaration. */
   auth: AuthPolicy<"form">;
   /** Load context after auth. Returning null yields a 404. */
-  loadContext?: (
-    params: TParams,
-    session: AuthSession,
-  ) => Promise<TContext | null>;
+  loadContext?: (params: TParams) => Promise<TContext | null>;
 };
 
 /** The handling step run once auth and any context load passes. */
@@ -62,16 +54,15 @@ export const createAuthedHandler =
     config: AuthedHandlerConfig<TParams, TContext>,
   ) =>
   (request: Request, params: TParams): Promise<Response> =>
-    withAuth<"form">(request, config.auth, async (session, form) => {
+    withAuth<"form">(request, config.auth, async (_session, form) => {
       const loaded = config.loadContext
-        ? await config.loadContext(params, session)
+        ? await config.loadContext(params)
         : (undefined as TContext);
       if (config.loadContext && loaded === null) return notFoundResponse();
       return config.handle({
         context: loaded as TContext,
         form,
         params,
-        session,
       });
     });
 
@@ -135,7 +126,7 @@ export const createAuthedFormRoute = <
 ) =>
   authedHandlerWithStep<TParams, TContext>(
     config,
-    ({ context, form, params, session }) => {
+    ({ context, form, params }) => {
       config.preprocessForm?.(form, context);
       const validator =
         typeof config.form === "function" ? config.form(context) : config.form;
@@ -145,7 +136,6 @@ export const createAuthedFormRoute = <
             context,
             form,
             params,
-            session,
             values: result.values,
           })
         : config.onInvalid({
@@ -153,7 +143,6 @@ export const createAuthedFormRoute = <
             error: result.error,
             form,
             params,
-            session,
           });
     },
   );
