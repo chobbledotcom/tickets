@@ -380,7 +380,6 @@ const handleAdminCalendarGet = (request: Request) =>
           availableDates,
           todayInTz(settingsRead.timezone),
           getMonthFilter(request),
-          settingsRead.phonePrefix,
           questionData,
           allListings.some(isPaidListing),
           buildAvailabilityRows(bookable, remaining),

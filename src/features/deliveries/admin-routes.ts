@@ -183,7 +183,6 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
   const days = await renderRunSheetDays(groups, {
     bodyTemplate: settingsRead.logisticsRunSheetBody,
     headingTemplate: settingsRead.logisticsRunSheetHeading,
-    phonePrefix: settingsRead.phonePrefix,
     today,
   });
   const dateNav = dates

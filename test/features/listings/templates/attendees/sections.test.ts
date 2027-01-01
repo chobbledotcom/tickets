@@ -67,7 +67,6 @@ describe("AttendeesSection", () => {
       AttendeesSection({
         emailDayHref,
         list,
-        phonePrefix: undefined,
         questionData: undefined,
         returnUrl: "/admin/listing/7/attendees",
         tableRows: [bookedLineRow(testAttendee(), listing)],

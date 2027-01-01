@@ -9,6 +9,7 @@ import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 import { testRadioQuestion } from "#test-utils/factories-questions.ts";
+import { withSetting } from "#test-utils/settings.ts";
 import {
   attendeeTableSuite,
   makeOpts,
@@ -19,7 +20,7 @@ import {
 
 attendeeTableSuite(() => {
   describe("component", () => {
-    it("orchestrates a supplied layout, filters, and column context", () => {
+    it("orchestrates a supplied layout, filters, and column context", async () => {
       const columnLayout = configurableTableLayouts.attendee.parse(
         '{{registered | date: "%Y"}}, {{phone}}, {{ticket}}',
       );
@@ -29,14 +30,15 @@ attendeeTableSuite(() => {
         ticket_token: "custom-token",
       });
       setEffectiveDomainForTest("tickets.example.test");
-      const html = (() => {
+      const html = await (async () => {
         try {
-          return render(
-            makeOpts({
-              columnLayout,
-              phonePrefix: "1",
-              rows: [makeRow({ attendee })],
-            }),
+          return await withSetting({ phone_prefix: "+1" }, () =>
+            render(
+              makeOpts({
+                columnLayout,
+                rows: [makeRow({ attendee })],
+              }),
+            ),
           );
         } finally {
           resetEffectiveDomain();

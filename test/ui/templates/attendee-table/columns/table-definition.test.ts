@@ -24,7 +24,6 @@ const rawValue = (key: AttendeeColumnKey, row: AttendeeTableRow): unknown => {
     adminLinks: true,
     answerQuestionMap: new Map(),
     answerTextMap: new Map(),
-    phonePrefix: "44",
     renderStatus: () => "",
   };
   return read(row, opts);

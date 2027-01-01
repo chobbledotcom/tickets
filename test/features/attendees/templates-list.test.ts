@@ -59,7 +59,6 @@ const buildProps = (
   return {
     hasNext: false,
     names: new Map(),
-    phonePrefix: "44",
     rows: [],
     setup: buildSetup(
       listings ?? [testListingWithCount({ id: 1, name: "Gala Night" })],

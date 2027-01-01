@@ -3,17 +3,19 @@
  * Phone number normalization utilities
  */
 
-/** Strip non-numeric characters from a phone number and normalize to +{prefix}{local} */
+/** Strip non-numeric characters from a phone number and normalize to
+ *  +{prefix}{local}. A leading "+" on `prefix` is tolerated. */
 export const normalizePhone = (phone: string, prefix: string): string => {
   const digits = phone.replace(/\D/g, "");
   if (!digits) return "";
+  const code = prefix.replace(/^\+/, "");
 
   // Local number with leading zero: 0161... → +44161...
-  if (digits.startsWith("0")) return `+${prefix}${digits.slice(1)}`;
+  if (digits.startsWith("0")) return `+${code}${digits.slice(1)}`;
 
   // Country code followed by spurious zero: 440161... → +44161...
-  if (digits.startsWith(`${prefix}0`)) {
-    return `+${prefix}${digits.slice(prefix.length + 1)}`;
+  if (digits.startsWith(`${code}0`)) {
+    return `+${code}${digits.slice(code.length + 1)}`;
   }
 
   // Already has country code without leading zero: 44161... → +44161...
@@ -33,7 +35,7 @@ export const phoneLinks = (
   phone: string,
   prefix: string,
 ): PhoneLinks | null => {
-  const normalized = normalizePhone(phone, prefix.replace(/^\+/, ""));
+  const normalized = normalizePhone(phone, prefix);
   if (!normalized) return null;
   return {
     tel: `tel:${normalized}`,

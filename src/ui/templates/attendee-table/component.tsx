@@ -25,7 +25,6 @@ const buildColumnOptions = (
   return {
     adminLinks: options.adminLinks ?? true,
     ...answerMaps,
-    phonePrefix: options.phonePrefix || "44",
     questionData,
     renderStatus: createStatusRenderer(options),
   };
