@@ -1,18 +1,12 @@
 // effects: pure
 /**
- * Shared opener for the settings-family pages (settings and debug). Each one
- * is a themed admin page that always closes with the settings guide footer.
- * This shell owns that shape, so each page only declares its title, route, and
- * body.
+ * Shared components for the settings-family pages (settings and debug).
  */
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { currentAdminSurface } from "#shared/admin-surface/context.ts";
-import type {
-  AdminDestinationId,
-  AdminStaticDestinationId,
-} from "#shared/admin-surface/ids.ts";
+import type { AdminStaticDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPattern } from "#shared/admin-surface/index.ts";
 import {
   EMAILS_ADMIN_PATH,
@@ -24,16 +18,11 @@ import type {
   ReorderColumnOptions,
   TableColumn,
 } from "#shared/tables/column.ts";
-import {
-  type PageBody,
-  renderAdminPageSpec,
-} from "#templates/admin/admin-page-spec.tsx";
 import { catalogParagraph } from "#templates/admin/resource-pages.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { TabStrip } from "#templates/components/tab-strip.tsx";
 import { renderListPartTable } from "#templates/components/table.tsx";
-import type { Theme } from "#types";
 
 /** A tab strip shared by tabbed settings pages. */
 export const SettingsTabStrip = <Tab extends string>({
@@ -96,21 +85,6 @@ export const SettingsPageIntro = ({
     <p>{intro}</p>
   </ProseHeading>
 );
-
-/** Open a settings page. Pass the title and the route that the nav marks. Then
- * pass the saved theme of the site, then the page body. The settings guide
- * footer always follows the body. */
-export const settingsPage =
-  (title: string, route: AdminDestinationId) =>
-  (theme: Theme) =>
-  (body: PageBody): string =>
-    renderAdminPageSpec({
-      body,
-      guide: true,
-      route,
-      theme,
-      title,
-    });
 
 /** Props for {@link InlineCreateForm}. */
 type InlineCreateFormProps = {

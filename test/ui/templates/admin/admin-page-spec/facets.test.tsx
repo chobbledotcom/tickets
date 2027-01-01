@@ -103,17 +103,6 @@ describe("the spec's shell", () => {
     );
   });
 
-  it("previews the theme it is given", () => {
-    const html = renderOwnerSpec({
-      body: BODY,
-      route: "settings",
-      theme: "dark",
-      title: "Advanced",
-    });
-
-    assertStringIncludes(html, 'data-theme="dark"');
-  });
-
   it("forwards custom shell and body classes", () => {
     const html = renderOwnerSpec({
       body: BODY,

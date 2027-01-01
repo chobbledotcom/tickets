@@ -66,7 +66,6 @@ export const handleFeatureGet: TypedRouteHandler<
           enabled,
           feature,
           inUse: usage[feature.key],
-          theme: settingsRead.theme,
           warehouse:
             feature.key === "warehouse" &&
             settingsRead.features.warehouse &&

@@ -29,7 +29,6 @@ const renderFeature = (
       enabled: false,
       feature: FEATURE,
       inUse: false,
-      theme: "light",
       ...overrides,
     }),
   );

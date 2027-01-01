@@ -79,6 +79,5 @@ export const makeDebugState = (
     spamProtection: false,
     timezone: "",
   },
-  theme: "light",
   ...overrides,
 });

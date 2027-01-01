@@ -37,7 +37,6 @@ import {
   type TableContextOptions,
 } from "#templates/components/table.tsx";
 import { Layout } from "#templates/layout.tsx";
-import type { Theme } from "#types";
 
 export type AdminPageProps = {
   title: string;
@@ -45,9 +44,6 @@ export type AdminPageProps = {
   bodyClass?: string;
   /** Page identity/custom-CSS hook. Defaults to admin-page. */
   contentClassName?: string;
-  /** Optional page theme forwarded to <Layout> — the settings/debug pages
-   *  preview the site's saved theme (`s.theme`) rather than the viewer's. */
-  theme?: Theme;
   /** Optional flash notice rendered right after <AdminNav>. When omitted or
    *  empty, AdminPage renders the unconsumed request flash here. */
   flash?: Child;
@@ -69,7 +65,6 @@ export const AdminPage = ({
   active,
   bodyClass,
   contentClassName = "admin-page",
-  theme,
   flash,
   headExtra,
   actions,
@@ -90,7 +85,6 @@ export const AdminPage = ({
       family="admin"
       headExtra={headExtra}
       imageStorageOff={!storage}
-      {...(theme !== undefined ? { theme } : {})}
       title={title}
     >
       {pageFlash}
@@ -166,9 +160,6 @@ export type AdminPageSpec<TItem = never, TContext = undefined> = {
    *  section and the guide. A page that shows another route in the nav, such
    *  as the list of its record, names that route. */
   route: AdminDestinationId;
-  /** Preview the site's saved theme (settings/debug) rather than the
-   *  viewer's. */
-  theme?: Theme;
   /** Page identity/custom-CSS hook. Defaults to admin-page. */
   contentClassName?: string | undefined;
   bodyClass?: string | undefined;
@@ -295,7 +286,6 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
     <AdminPage
       active={navActiveOf(spec.route)}
       title={spec.title}
-      {...(spec.theme !== undefined ? { theme: spec.theme } : {})}
       {...(spec.contentClassName !== undefined
         ? { contentClassName: spec.contentClassName }
         : {})}
