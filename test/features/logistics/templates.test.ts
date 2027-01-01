@@ -10,9 +10,9 @@ import {
 import { withAdminSurface } from "#shared/admin-surface/context.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
   testAdminSurface,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -110,7 +110,7 @@ describe("logistics agent delete and new pages", () => {
   beforeAll(setupAdminPageTest);
 
   it("confirms the agent by name with a plain submit button", () => {
-    const html = logisticsAgentDeletePage(agent, OWNER_SESSION);
+    const html = withOwnerRole(() => logisticsAgentDeletePage(agent));
     expectIncludesAll(html, [
       'action="/admin/logistics/7/delete"',
       "delete the logistics agent <strong>Van 1</strong>?",

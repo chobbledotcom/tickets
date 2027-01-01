@@ -6,7 +6,6 @@
 import { getAdminFeatureUsage } from "#db/admin-features.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { serializeTaxPolicy } from "#db/settings/tax.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import { pageGuardRun } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
@@ -189,7 +188,6 @@ const getAdvancedSettingsPageState = async (
 };
 
 const renderSettingsSubpage = async (
-  session: AuthSession,
   page: SettingsPageKey,
   emailTab?: SettingsEmailTab,
 ): Promise<Response> => {
@@ -212,7 +210,7 @@ const renderSettingsSubpage = async (
     ),
   ]);
   return htmlResponse(
-    adminSettingsPage(session, page, { advanced, settings }, emailTab),
+    adminSettingsPage(page, { advanced, settings }, emailTab),
   );
 };
 
@@ -220,18 +218,16 @@ const renderSettingsSubpage = async (
 export const handleAdminSettingsGet: TypedRouteHandler<
   "GET /admin/settings"
 > = (request) =>
-  pageGuardRun("/admin/settings", request, (session) =>
-    Promise.resolve(
-      htmlResponse(adminSettingsIndexPage(session, settingsRead.theme)),
-    ),
+  pageGuardRun("/admin/settings", request, () =>
+    Promise.resolve(htmlResponse(adminSettingsIndexPage(settingsRead.theme))),
   );
 
 /** Handle GET /admin/settings/<slug> — owner only. */
 export const handleSettingsPageGet =
   (page: SettingsPageKey) =>
   (request: Request): Promise<Response> =>
-    pageGuardRun(settingsPagePath(page), request, (session) =>
-      renderSettingsSubpage(session, page),
+    pageGuardRun(settingsPagePath(page), request, () =>
+      renderSettingsSubpage(page),
     );
 
 const handleEmailsTabGet =
@@ -240,9 +236,7 @@ const handleEmailsTabGet =
     tab: SettingsEmailTab,
   ): TypedRouteHandler<`GET ${Path}`> =>
   (request) =>
-    pageGuardRun(path, request, (session) =>
-      renderSettingsSubpage(session, "emails", tab),
-    );
+    pageGuardRun(path, request, () => renderSettingsSubpage("emails", tab));
 
 /** Handle GET /admin/settings/emails/confirmation — owner only. */
 export const handleEmailsConfirmationGet = handleEmailsTabGet(

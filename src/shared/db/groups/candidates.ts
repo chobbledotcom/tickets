@@ -111,33 +111,37 @@ export const groupListingAccountIds = (groupId: number) =>
           FROM (${groupListingIdsQuery(groupId)})`,
   );
 
-export const groupChoiceAnswersPart = (groupId: number) => {
+const groupAttendeeScope = (groupId: number) => {
   const { bookings, memberIds } = groupScope(groupId);
-  return choiceAnswersForIdsPart(
-    bookings.values((line) => line.attendeeId),
-    listingQuestionAnswerIds(memberIds),
-  );
+  return {
+    attendeeIds: bookings.values((line) => line.attendeeId),
+    memberIds,
+  };
 };
 
+const groupChoiceAnswersFor = ({
+  attendeeIds,
+  memberIds,
+}: ReturnType<typeof groupAttendeeScope>) =>
+  choiceAnswersForIdsPart(attendeeIds, listingQuestionAnswerIds(memberIds));
+
+export const groupChoiceAnswersPart = (groupId: number) =>
+  groupChoiceAnswersFor(groupAttendeeScope(groupId));
+
 /** Every answer read a group roster needs, in its first page batch. */
-export const groupAnswerDataParts = (groupId: number, key: CryptoKey) => {
-  const { bookings, memberIds } = groupScope(groupId);
-  const attendeeIds = bookings.values((line) => line.attendeeId);
+export const groupAnswerDataParts = (groupId: number) => {
+  const scope = groupAttendeeScope(groupId);
+  const { attendeeIds, memberIds } = scope;
   return {
-    attendeeAnswerMap: choiceAnswersForIdsPart(
-      attendeeIds,
-      listingQuestionAnswerIds(memberIds),
-    ),
+    attendeeAnswerMap: groupChoiceAnswersFor(scope),
     changedAttendeeIds: changedAnswersPart(attendeeIds),
     lineAnswerMap: lineAnswersPart(
       attendeeIds,
       memberIds,
       listingFreeTextQuestionIds(memberIds, LINE_ANSWER_LEVELS),
-      key,
     ),
     textAnswerMap: textAnswersPart(
       attendeeIds,
-      key,
       listingFreeTextQuestionIds(memberIds, BOOKING_ANSWER_LEVELS),
     ),
   };

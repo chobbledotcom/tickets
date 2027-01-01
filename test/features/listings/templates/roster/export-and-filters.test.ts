@@ -256,16 +256,12 @@ describe("adminListingPage Renewal tag", () => {
   registerListingTemplateHooks();
 
   it("renders Renewal tag for tier listings with months_per_unit > 0", () => {
-    const html = detailHtml(testListingWithCount({ monthsPerUnit: 3 }), {
-      allowedDomain: "",
-    });
+    const html = detailHtml(testListingWithCount({ monthsPerUnit: 3 }));
     assertStringIncludes(html, "Renewal");
   });
 
   it("does not render Renewal tag for listings with months_per_unit = 0", () => {
-    const html = detailHtml(testListingWithCount({ monthsPerUnit: 0 }), {
-      allowedDomain: "",
-    });
+    const html = detailHtml(testListingWithCount({ monthsPerUnit: 0 }));
     assert(!html.includes("Renewal"));
   });
 });
@@ -281,7 +277,6 @@ describe("adminListingPage daily roster detail table", () => {
     attendees: Parameters<typeof renderRosterPanel>[0]["attendees"],
   ) =>
     renderRosterPanel({
-      allowedDomain: "localhost",
       attendees,
       dateFilter: "2026-03-15",
       listing: testListingWithCount({

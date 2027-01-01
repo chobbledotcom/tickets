@@ -56,26 +56,20 @@ const reassignChoice = async (
 const pages = recordPages(statusRecord, {
   deleteInput: (form) => form.getOptionalInt("reassignStatusId") ?? undefined,
   form: getStatusForm(),
-  renderCreateError: async (session, form, error) =>
+  renderCreateError: async (form, error) =>
     htmlResponse(
-      statusPages.listPage(
-        await statusRecord.getAll(),
-        session,
-        undefined,
-        error,
-        form,
-      ),
+      statusPages.listPage(await statusRecord.getAll(), undefined, error, form),
       400,
     ),
-  renderDelete: async (status, session, error) => {
+  renderDelete: async (status, error) => {
     const prospects = await statusDeleteProspects(status.id);
     const retire = prospects.blocker
       ? { blocked: attendeeStatusDeleteMessage(prospects.blocker) }
       : await reassignChoice(status.id, prospects.others);
-    return retireStatusDeletePage(status, retire, session, error);
+    return retireStatusDeletePage(status, retire, error);
   },
   renderEditError: attendeeStatusPage.renderEditError,
-  renderList: (statuses, session) => statusPages.listPage(statuses, session),
+  renderList: (statuses) => statusPages.listPage(statuses),
   singular: "Status",
   toInput: statusInput,
   updateSavePath: (id) => `/admin/settings/statuses/${id}`,

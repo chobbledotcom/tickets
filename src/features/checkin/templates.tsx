@@ -91,7 +91,6 @@ export const checkinAdminPage = (
   pairBookings: PairBookings,
   checkinPath: string,
   message: string,
-  allowedDomain: string,
   phonePrefix: string | undefined,
   options: CheckinAdminPageOptions,
 ): string => {
@@ -162,7 +161,6 @@ export const checkinAdminPage = (
       <AttendeeTableBlock
         options={{
           adminLinks: options.linkAdminPages,
-          allowedDomain,
           // A door-only login reads the fixed door-safe columns: the staff
           // table's configured column order must not empty their table.
           columnLayout: options.doorOnly ? DOOR_SAFE_COLUMNS : undefined,

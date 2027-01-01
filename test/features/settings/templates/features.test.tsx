@@ -11,8 +11,8 @@ import {
   setFeatureEnabled,
 } from "#shared/admin/features.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -24,14 +24,15 @@ if (!FEATURE) throw new Error("Attributes feature definition was not found");
 const renderFeature = (
   overrides: Partial<Parameters<typeof adminFeaturePage>[0]> = {},
 ): string =>
-  adminFeaturePage({
-    enabled: false,
-    feature: FEATURE,
-    inUse: false,
-    session: OWNER_SESSION,
-    theme: "light",
-    ...overrides,
-  });
+  withOwnerRole(() =>
+    adminFeaturePage({
+      enabled: false,
+      feature: FEATURE,
+      inUse: false,
+      theme: "light",
+      ...overrides,
+    }),
+  );
 
 describe("admin feature templates", () => {
   beforeAll(setupAdminPageTest);

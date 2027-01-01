@@ -9,10 +9,7 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminNavigation } from "#shared/admin/pages.ts";
-import {
-  currentAdminSurface,
-  ensureAdminSurface,
-} from "#shared/admin-surface/context.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { NavActive } from "#shared/admin-surface/faces.ts";
 import {
   getReadOnlyCutoffIso,
@@ -23,7 +20,6 @@ import {
 import { markAdminFooter } from "#templates/admin/footer.tsx";
 import { SettingsNagBanner } from "#templates/admin/settings-nag-banner.tsx";
 import { leveledNav, nodeLis } from "#templates/components/nav.tsx";
-import type { AdminSession } from "#types";
 
 /** The " — Renew" link appended to a read-only/warning banner, or an empty
  *  string when there is no renewal URL to point at. */
@@ -69,49 +65,44 @@ const renderReadOnlyBanner = (
 
 interface AdminNavProps {
   active: NavActive;
-  session: AdminSession;
 }
 
 /**
  * The admin navigation derives the menu from the route that the page names.
  */
-export const AdminNav = ({ active, session }: AdminNavProps): JSX.Element =>
-  ensureAdminSurface(session.adminLevel, () => {
-    const ctx = currentAdminSurface();
-    // Flag this render as an admin page so the Layout emits the admin footer
-    // (Chobble link, optional debug menu, and the logout button).
-    markAdminFooter();
-    const { levels, root } = adminNavigation(active, ctx, t);
-    return (
-      <>
-        {renderReadOnlyBanner(
-          ctx.mode,
-          isReadOnlyWarning(),
-          getReadOnlyCutoffIso(),
-          getRenewalUrl(),
-        )}
-        {session.adminLevel === "owner" && (
-          <SettingsNagBanner
-            {...(session.settingsNagItems !== undefined
-              ? { items: session.settingsNagItems }
-              : {})}
-          />
-        )}
-        {leveledNav({
-          id: "main-nav",
-          label: t("nav.admin"),
-          levels,
-          rootLis: (nested) => nodeLis(root, nested),
-        })}
-      </>
-    );
-  });
+export const AdminNav = ({ active }: AdminNavProps): JSX.Element => {
+  const ctx = currentAdminSurface();
+  // Flag this render as an admin page so the Layout emits the admin footer
+  // (Chobble link, optional debug menu, and the logout button).
+  markAdminFooter();
+  const { levels, root } = adminNavigation(active, ctx, t);
+  return (
+    <>
+      {renderReadOnlyBanner(
+        ctx.mode,
+        isReadOnlyWarning(),
+        getReadOnlyCutoffIso(),
+        getRenewalUrl(),
+      )}
+      {ctx.adminLevel === "owner" && (
+        <SettingsNagBanner
+          {...(ctx.settingsNagItems !== undefined
+            ? { items: ctx.settingsNagItems }
+            : {})}
+        />
+      )}
+      {leveledNav({
+        id: "main-nav",
+        label: t("nav.admin"),
+        levels,
+        rootLis: (nested) => nodeLis(root, nested),
+      })}
+    </>
+  );
+};
 
 /** Staff navigation for pages that agents can also open with their own header. */
-export const StaffAdminNav = ({
-  active,
-  session,
-}: AdminNavProps): JSX.Element | null =>
-  session.adminLevel === "agent" ? null : (
-    <AdminNav active={active} session={session} />
+export const StaffAdminNav = ({ active }: AdminNavProps): JSX.Element | null =>
+  currentAdminSurface().adminLevel === "agent" ? null : (
+    <AdminNav active={active} />
   );

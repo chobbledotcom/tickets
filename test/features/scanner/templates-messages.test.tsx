@@ -10,8 +10,8 @@ import {
   ScannerWordsSchema,
 } from "#shared/scanner-words.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 
 /** The words whose catalog key does not follow the naming rule. */
@@ -41,17 +41,18 @@ describe("the scanner page's words", () => {
   beforeAll(setupAdminPageTest);
 
   it("sends every word once, each the catalog's words with its holes left open", () => {
-    const html = adminScannerPage(
-      { name: "Doors" },
-      {
-        cache: "/admin/groups/5/scan-cache",
-        scan: "/admin/groups/5/scan",
-        search: "/admin/groups/5/scan-search",
-      },
-      OWNER_SESSION,
-      false,
-      "test-door-cache-key",
-      7,
+    const html = withOwnerRole(() =>
+      adminScannerPage(
+        { name: "Doors" },
+        {
+          cache: "/admin/groups/5/scan-cache",
+          scan: "/admin/groups/5/scan",
+          search: "/admin/groups/5/scan-search",
+        },
+        false,
+        "test-door-cache-key",
+        7,
+      ),
     );
     expect(html.split("data-words=").length - 1).toBe(1);
     const words = pageWords(html);

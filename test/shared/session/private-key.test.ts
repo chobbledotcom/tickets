@@ -6,19 +6,37 @@ import type { WrappedKey } from "#crypto/sealed.ts";
 import { getDb } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import { setCachedSession } from "#shared/session/context.ts";
 import {
   getRequestPrivateKey,
-  getSessionPrivateKey,
   requireRequestPrivateKey,
   SessionKeyError,
 } from "#shared/session/private-key.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { withTestSession } from "#test-utils/session.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
+import { getTestAuthSession, withTestSession } from "#test-utils/session.ts";
+
+const withCachedSession = (
+  session: Parameters<typeof setCachedSession>[0],
+  fn: () => Promise<CryptoKey | null>,
+): Promise<CryptoKey | null> =>
+  withRequestContext(() => {
+    setCachedSession(session);
+    return fn();
+  });
 
 describeWithEnv("shared > session private key", { db: true }, () => {
-  it("returns null when an explicit session has no wrapped data key", async () => {
+  it("returns null when the session has no wrapped data key", async () => {
     expect(
-      await getSessionPrivateKey({ token: "token", wrappedDataKey: null }),
+      await withCachedSession(
+        {
+          adminLevel: "editor",
+          token: "token",
+          userId: 1,
+          wrappedDataKey: null,
+        },
+        getRequestPrivateKey,
+      ),
     ).toBeNull();
   });
 
@@ -28,24 +46,35 @@ describeWithEnv("shared > session private key", { db: true }, () => {
     );
     settings.invalidateCache();
     expect(
-      await getSessionPrivateKey({
-        token: "token",
-        wrappedDataKey: "wrapped" as WrappedKey,
-      }),
+      await withCachedSession(
+        {
+          adminLevel: "owner",
+          token: "token",
+          userId: 1,
+          wrappedDataKey: "wrapped" as WrappedKey,
+        },
+        getRequestPrivateKey,
+      ),
     ).toBeNull();
   });
 
-  it("returns null when an explicit session key cannot be unwrapped", async () => {
+  it("returns null when the session key cannot be unwrapped", async () => {
     expect(
-      await getSessionPrivateKey({
-        token: "token",
-        wrappedDataKey: "corrupt-key-data" as WrappedKey,
-      }),
+      await withCachedSession(
+        {
+          adminLevel: "owner",
+          token: "token",
+          userId: 1,
+          wrappedDataKey: "corrupt-key-data" as WrappedKey,
+        },
+        getRequestPrivateKey,
+      ),
     ).toBeNull();
   });
 
-  it("getRequestPrivateKey returns null with no session in scope", async () => {
+  it("getRequestPrivateKey returns null outside a request and inside a request with no session", async () => {
     expect(await getRequestPrivateKey()).toBeNull();
+    expect(await withRequestContext(getRequestPrivateKey)).toBeNull();
   });
 
   it("requireRequestPrivateKey throws SessionKeyError with no session in scope", async () => {
@@ -67,6 +96,70 @@ describeWithEnv("shared > session private key", { db: true }, () => {
     });
 
     expect(opened).toBe("top secret");
+  });
+
+  it("memoises the derivation promise within a request for the same session token", async () => {
+    const result = await withTestSession(async () => {
+      const first = getRequestPrivateKey();
+      const second = getRequestPrivateKey();
+      const [firstKey, secondKey] = await Promise.all([first, second]);
+      return {
+        firstKey,
+        sameKey: firstKey === secondKey,
+        samePromise: first === second,
+      };
+    });
+
+    expect(result.samePromise).toBe(true);
+    expect(result.sameKey).toBe(true);
+    expect(result.firstKey).not.toBeNull();
+  });
+
+  it("re-derives when the cached session token changes inside a request", async () => {
+    const session = await getTestAuthSession();
+    const outcome = await withRequestContext(async () => {
+      setCachedSession(session);
+      const firstKey = await getRequestPrivateKey();
+      setCachedSession({ ...session, token: `${session.token}-other` });
+      const secondPromise = getRequestPrivateKey();
+      const secondKey = await secondPromise;
+      return { firstKey, secondKey };
+    });
+
+    expect(outcome.firstKey).not.toBeNull();
+    expect(outcome.secondKey).toBeNull();
+  });
+
+  it("fails closed after setCachedSession(null) even when a key was memoised", async () => {
+    const session = await getTestAuthSession();
+    await withRequestContext(async () => {
+      setCachedSession(session);
+      expect(await getRequestPrivateKey()).not.toBeNull();
+      setCachedSession(null);
+      expect(await getRequestPrivateKey()).toBeNull();
+      await expect(requireRequestPrivateKey()).rejects.toBeInstanceOf(
+        SessionKeyError,
+      );
+    });
+  });
+
+  it("isolates concurrent requests with different sessions", async () => {
+    const session = await getTestAuthSession();
+    const [validKey, invalidKey] = await Promise.all([
+      withCachedSession(session, getRequestPrivateKey),
+      withCachedSession(
+        {
+          adminLevel: "owner",
+          token: "other-token",
+          userId: 2,
+          wrappedDataKey: "corrupt-key-data" as WrappedKey,
+        },
+        getRequestPrivateKey,
+      ),
+    ]);
+
+    expect(validKey).not.toBeNull();
+    expect(invalidKey).toBeNull();
   });
 
   it("the key is scoped to the request: unavailable once the context exits", async () => {

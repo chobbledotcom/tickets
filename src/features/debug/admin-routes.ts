@@ -297,9 +297,9 @@ const getDebugPageState = async (): Promise<DebugPageState> => {
  */
 const handleAdminDebugGet: TypedRouteHandler<"GET /admin/debug"> = authPageAt(
   "/admin/debug",
-)(async (session) => {
+)(async () => {
   const state = await getDebugPageState();
-  return adminDebugPage(session, state);
+  return adminDebugPage(state);
 });
 
 /** Send an owner-requested Sentry test and report whether it was delivered. */

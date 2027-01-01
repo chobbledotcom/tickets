@@ -7,18 +7,26 @@ import {
   adminSiteOrderPage,
 } from "#features/site/templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { enableFeature } from "#test-utils/settings.ts";
 
+const homePage = (...args: Parameters<typeof adminSiteHomePage>): string =>
+  withOwnerRole(() => adminSiteHomePage(...args));
+const contactPage = (
+  ...args: Parameters<typeof adminSiteContactPage>
+): string => withOwnerRole(() => adminSiteContactPage(...args));
+const orderPage = (...args: Parameters<typeof adminSiteOrderPage>): string =>
+  withOwnerRole(() => adminSiteOrderPage(...args));
+
 describeWithEnv("site editor pages", { db: true }, () => {
   beforeAll(setupAdminPageTest);
 
   it("the home page shows both boxes carrying the stored values", () => {
-    const html = adminSiteHomePage(OWNER_SESSION, "My site", "Welcome!");
+    const html = homePage("My site", "Welcome!");
     expectIncludesAll(html, [
       'value="My site"',
       "Welcome!",
@@ -31,13 +39,13 @@ describeWithEnv("site editor pages", { db: true }, () => {
 
   it("every site editor page links its guide chapter", () => {
     const pages = [
-      adminSiteHomePage(OWNER_SESSION, "", ""),
-      adminSiteContactPage(OWNER_SESSION, "", {
+      homePage("", ""),
+      contactPage("", {
         botpoisonEnabled: false,
         enabled: false,
         hasBusinessEmail: true,
       }),
-      adminSiteOrderPage(OWNER_SESSION, "", {
+      orderPage("", {
         enabled: false,
         listingCount: 0,
       }),
@@ -48,7 +56,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
   });
 
   it("the contact page shows its text box, its toggle, and the spam note", () => {
-    const html = adminSiteContactPage(OWNER_SESSION, "Email us", {
+    const html = contactPage("Email us", {
       botpoisonEnabled: false,
       enabled: false,
       hasBusinessEmail: true,
@@ -76,7 +84,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
   });
 
   it("the contact page names Botpoison when it is active", () => {
-    const html = adminSiteContactPage(OWNER_SESSION, "", {
+    const html = contactPage("", {
       botpoisonEnabled: true,
       enabled: false,
       hasBusinessEmail: true,
@@ -86,7 +94,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
   });
 
   it("the contact page asks for a business email when none is set", () => {
-    const html = adminSiteContactPage(OWNER_SESSION, "", {
+    const html = contactPage("", {
       botpoisonEnabled: false,
       enabled: false,
       hasBusinessEmail: false,
@@ -95,7 +103,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
   });
 
   it("the order page greys the intro until the order page is on", () => {
-    const off = adminSiteOrderPage(OWNER_SESSION, "Before you book, note:", {
+    const off = orderPage("Before you book, note:", {
       enabled: false,
       listingCount: 2,
     });
@@ -113,7 +121,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
     expect(off).toMatch(/name="orderEnabled"[^>]*>\s+Enable order page/);
     assertStringIncludes(off, 'class="prose"');
 
-    const on = adminSiteOrderPage(OWNER_SESSION, "Before you book, note:", {
+    const on = orderPage("Before you book, note:", {
       enabled: true,
       listingCount: 2,
     });
@@ -126,12 +134,12 @@ describeWithEnv("site editor pages", { db: true }, () => {
   });
 
   it("the order page counts the listings it will show", () => {
-    const two = adminSiteOrderPage(OWNER_SESSION, "", {
+    const two = orderPage("", {
       enabled: false,
       listingCount: 2,
     });
     assertStringIncludes(two, "2 listings will be shown on the order page.");
-    const one = adminSiteOrderPage(OWNER_SESSION, "", {
+    const one = orderPage("", {
       enabled: false,
       listingCount: 1,
     });
@@ -139,7 +147,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
   });
 
   it("the order page warns when no listing can appear yet", () => {
-    const html = adminSiteOrderPage(OWNER_SESSION, "", {
+    const html = orderPage("", {
       enabled: false,
       listingCount: 0,
     });
@@ -154,13 +162,13 @@ describeWithEnv("site editor pages", { db: true }, () => {
   it("each editor opens the Site nav section with its landing link lit", async () => {
     await enableFeature("site");
     for (const html of [
-      adminSiteHomePage(OWNER_SESSION, "", ""),
-      adminSiteContactPage(OWNER_SESSION, "", {
+      homePage("", ""),
+      contactPage("", {
         botpoisonEnabled: false,
         enabled: false,
         hasBusinessEmail: true,
       }),
-      adminSiteOrderPage(OWNER_SESSION, "", {
+      orderPage("", {
         enabled: false,
         listingCount: 1,
       }),

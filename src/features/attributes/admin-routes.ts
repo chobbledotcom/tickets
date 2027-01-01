@@ -19,7 +19,6 @@ import {
   defineRecordPages,
   formFields,
 } from "#templates/admin/resource-pages.tsx";
-import type { AdminSession } from "#types";
 import {
   type AttributeOption,
   type AttributeWithOptions,
@@ -49,17 +48,17 @@ const pages = recordPages(attributeRecord, {
   form: getAttributeForm(),
   identifier: flatField("name"),
   renderDelete: adminAttributeDeletePage,
-  renderEditError: (id, session, form, error) =>
+  renderEditError: (id, _session, form, error) =>
     orNotFound(getAttributeWithOptions(id), async (attribute) =>
       htmlResponse(
-        await renderAttributePage(attribute, session, {
+        await renderAttributePage(attribute, {
           error,
           values: form.toRenderValues(),
         }),
         400,
       ),
     ),
-  renderList: (rows, session) => adminAttributesPage(rows, session),
+  renderList: (rows) => adminAttributesPage(rows),
   renderNew: defineRecordPages(attributeRecord, {
     renderFields: formFields(getAttributeForm),
   }).newPage,
@@ -88,13 +87,11 @@ const loadAttributeUse = async (attribute: AttributeWithOptions) => {
 /** The attribute page. A refused edit passes its message and what was typed. */
 const renderAttributePage = async (
   attribute: AttributeWithOptions,
-  session: AdminSession,
   submitted: SubmittedValueProps = {},
 ): Promise<string> => {
   const { counts, groupsFor } = await loadAttributeUse(attribute);
   return adminAttributePage(
     attribute,
-    session,
     submitted.error,
     { counts, usageGroups: groupsFor(attribute.options) },
     submitted.values,
@@ -104,8 +101,7 @@ const renderAttributePage = async (
 const handleAttributeGet = entityPageById(
   "/admin/attributes/:id",
   getAttributeWithOptions,
-  async (attribute, session) =>
-    htmlResponse(await renderAttributePage(attribute, session)),
+  async (attribute) => htmlResponse(await renderAttributePage(attribute)),
 );
 
 /** Add, rename, and delete one attribute option with activity logs. Shared by
@@ -132,14 +128,9 @@ const optionCrud = orderedTextChildRoutes({
   order: attributeOptionsOrder,
   parent: attributeRecord,
   renderDelete: adminAttributeOptionDeletePage,
-  renderEdit: async (attribute, option, session) => {
+  renderEdit: async (attribute, option) => {
     const { groupsFor } = await loadAttributeUse(attribute);
-    return adminAttributeOptionEditPage(
-      attribute,
-      option,
-      session,
-      groupsFor([option]),
-    );
+    return adminAttributeOptionEditPage(attribute, option, groupsFor([option]));
   },
   writes: attributeOptionWrites,
 });

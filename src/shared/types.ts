@@ -305,12 +305,6 @@ export const isSiteRole = roleIn(SITE_ADMIN_LEVELS);
 /* jscpd:ignore-end */
 export const isAdminLevel = guardFor(AdminLevelSchema);
 
-/** Session data needed by admin page templates */
-export type AdminSession = {
-  readonly adminLevel: AdminLevel;
-  readonly settingsNagItems?: readonly LabeledLink[];
-};
-
 /** A stored user. `adminLevel` holds an encrypted "owner", "manager",
  * "agent", "editor" or "scanner". `kekVersion` names the KEK scheme for
  * `wrappedDataKey`: 1 = legacy (hash-derived), 2 = password-bound. */

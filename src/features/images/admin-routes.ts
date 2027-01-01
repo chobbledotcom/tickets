@@ -76,16 +76,13 @@ const imageHandlers = {
       ),
 };
 
-const handleImagesListGet = async (session: AuthSession): Promise<string> =>
+const handleImagesListGet = async (): Promise<string> =>
   getImagePages().listPage(
     isStorageEnabled() ? await imageRecord.getAll() : [],
-    session,
   );
 
-const handleImageNewGet = (
-  session: AuthSession,
-): Response | Promise<Response> =>
-  withStorageEnabled(() => htmlResponse(adminImageNewPage(session)));
+const handleImageNewGet = (): Response | Promise<Response> =>
+  withStorageEnabled(() => htmlResponse(adminImageNewPage()));
 
 const handleImageCreatePost = (
   _session: AuthSession,
@@ -115,9 +112,7 @@ const handleImageEditGet = imageHandlers.get(
     );
     const content: ImageEditContent = { image, ...links };
     return htmlResponse(
-      modal
-        ? String(imageEditBody(content))
-        : adminImageEditPage({ ...content, session }),
+      modal ? String(imageEditBody(content)) : adminImageEditPage(content),
     );
   },
 );
@@ -162,8 +157,8 @@ const imageRefusalRedirect = (
   message: string,
 ): Response => adminRedirect(destination, { id }, message, false);
 
-const handleImageDeleteGet = imageHandlers.get((image, session) =>
-  htmlResponse(adminImageDeletePage(image, session)),
+const handleImageDeleteGet = imageHandlers.get((image) =>
+  htmlResponse(adminImageDeletePage(image)),
 );
 
 const confirmDelete = (form: FormParams, image: Image): string | null =>

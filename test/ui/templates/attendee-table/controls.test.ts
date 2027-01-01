@@ -252,7 +252,6 @@ describe("the filtered attendee table", () => {
   beforeAll(setupAdminPageTest);
 
   const tableOptions = {
-    allowedDomain: "tickets.example.com",
     rows: [],
     showDate: false,
     showListing: false,

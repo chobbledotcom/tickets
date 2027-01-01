@@ -1,10 +1,7 @@
 // effects: pure
 import { map } from "#fp";
 import { t } from "#i18n";
-import {
-  currentAdminSurface,
-  ensureAdminSurface,
-} from "#shared/admin-surface/context.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { inferTemplate } from "#shared/listings/templates.ts";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
@@ -104,7 +101,6 @@ const renderListingEditPanel = ({
   listing,
   groups,
   categories = [],
-  session,
   error,
   aggregateRecalculation,
   parents,
@@ -117,13 +113,15 @@ const renderListingEditPanel = ({
     offeredUnder.length > 0
       ? offeredUnder.map((parent) => parent.name).join(", ")
       : null;
-  const { builder: builderEnabled, storage: storageEnabled } =
-    currentAdminSurface();
+  const {
+    adminLevel,
+    builder: builderEnabled,
+    storage: storageEnabled,
+  } = currentAdminSurface();
   const durationWarning = String(<DurationWarning listing={listing} />);
   const template = inferTemplate(listing);
-  const showFinancials = isStaffRole(session.adminLevel);
+  const showFinancials = isStaffRole(adminLevel);
   const form = listingFormState(
-    session,
     groups,
     selectedGroupIds,
     template,
@@ -222,9 +220,6 @@ const renderListingEditPanel = ({
 
 export const ListingEditPanel = (
   options: ListingEditPanelOptions,
-): JSX.Element =>
-  ensureAdminSurface(options.session.adminLevel, () =>
-    renderListingEditPanel(options),
-  );
+): JSX.Element => renderListingEditPanel(options);
 
 export type { ListingEditPanelOptions } from "./types.ts";

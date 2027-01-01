@@ -40,10 +40,7 @@ import { adminDestinationAt } from "#shared/admin-surface/index.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import type { ResponseHandler } from "#shared/response/steps.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
-import {
-  getSessionPrivateKey,
-  requireRequestPrivateKey,
-} from "#shared/session/private-key.ts";
+import { getRequestPrivateKey } from "#shared/session/private-key.ts";
 import { isOwnerRole, isStaffRole } from "#types";
 import { resolveAuth } from "./confirmation.ts";
 
@@ -152,10 +149,7 @@ export interface RecordNoteFeature<Record extends { id: number }> {
     ) => SlotLoader<Loaded>;
     /** One record's notes, decrypted, with image references resolved. Empty
      * for a session that cannot derive the owner key. */
-    notesPartFor: (
-      entity: Record,
-      key: CryptoKey | null,
-    ) => PagePart<SystemNote[]>;
+    notesPartFor: (entity: Record) => PagePart<SystemNote[]>;
   };
   routes: RecordNoteHandlers;
 }
@@ -166,12 +160,11 @@ export const staffNotesPart = async (
   id: number,
   session: AuthSession,
 ): Promise<PagePart<{ isOwner: boolean; notes: SystemNote[] }>> => {
-  if (!isStaffRole(session.adminLevel)) {
+  if (!isStaffRole(session.adminLevel) || !(await getRequestPrivateKey())) {
     return knownPart({ isOwner: false, notes: [] });
   }
-  const key = await getSessionPrivateKey(session);
   const isOwner = isOwnerRole(session.adminLevel);
-  return projectPart(recordNotesPart(entityKind, id, key), (notes) => ({
+  return projectPart(recordNotesPart(entityKind, id), (notes) => ({
     isOwner,
     notes,
   }));
@@ -206,7 +199,6 @@ export const recordNoteFeature = <Record extends { id: number }>(
    * after a rejected save). */
   const renderAddNote = (
     record: Record,
-    session: AuthSession,
     returnUrl: string,
     error?: string,
     status?: number,
@@ -218,7 +210,6 @@ export const recordNoteFeature = <Record extends { id: number }>(
         recordName: nameOf(record),
         returnUrl: recordReturn(record.id, returnUrl),
         route,
-        session,
       }),
       status,
     );
@@ -226,7 +217,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
   const addGet: RecordNoteHandlers["addGet"] = (request, id) =>
     requireSession(request, (session) =>
       withLoadedRecord(id, session, (record) =>
-        renderAddNote(record, session, getSearchParam(request, "return_url")),
+        renderAddNote(record, getSearchParam(request, "return_url")),
       ),
     );
 
@@ -238,13 +229,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
       // rather than redirect — nothing to preserve, no PRG round-trip needed.
       if (!note) {
         return withLoadedRecord(id, session, (record) =>
-          renderAddNote(
-            record,
-            session,
-            returnUrl,
-            t("notes.empty_error"),
-            400,
-          ),
+          renderAddNote(record, returnUrl, t("notes.empty_error"), 400),
         );
       }
       if (!(await createOwnerNote(targetOf(id), note))) {
@@ -254,11 +239,11 @@ export const recordNoteFeature = <Record extends { id: number }>(
     });
 
   type NoteRouteParams = { id: number; noteId: number };
-  const loadNote = async ({
+  const loadNote = ({
     id,
     noteId,
   }: NoteRouteParams): Promise<SystemNote | null> =>
-    getNote(targetOf(id), noteId, await requireRequestPrivateKey());
+    getNote(targetOf(id), noteId);
   const noteEntityHandler = createEntityHandler<NoteRouteParams, SystemNote>(
     loadNote,
   );
@@ -268,7 +253,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
   const noteGetHandler = noteEntityHandler(deleteAuth.requireSession);
 
   const deleteGet: RecordNoteHandlers["deleteGet"] = (request, id, noteId) =>
-    noteGetHandler(async (note, session, request, _params) => {
+    noteGetHandler(async (note, _session, request, _params) => {
       await addPageImageUrls([note.note]);
       return htmlResponse(
         adminNoteDeletePage({
@@ -277,7 +262,6 @@ export const recordNoteFeature = <Record extends { id: number }>(
             `${noteBasePath(note.entityId)}/${note.id}/delete`,
           returnUrl: recordReturn(id, getSearchParam(request, "return_url")),
           route,
-          session,
         }),
       );
     })(request, { id, noteId });
@@ -301,8 +285,8 @@ export const recordNoteFeature = <Record extends { id: number }>(
       config.recordPagePath(note.entityId),
     );
 
-  const notesPartFor = (entity: Record, key: CryptoKey | null) =>
-    recordNotesPart(entityKind, entity.id, key);
+  const notesPartFor = (entity: Record) =>
+    recordNotesPart(entityKind, entity.id);
 
   /** Whether the session can read owner-key-encrypted notes at all: the staff
    * floor. A content-only editor cannot decrypt them. */

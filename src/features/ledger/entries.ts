@@ -194,7 +194,7 @@ const postedTransferRoute =
 
 export const handleLedgerEntryAddGet: TypedRouteHandler<"GET /admin/ledger/:type/:ref/add"> =
   pageTypeRefHtml("/admin/ledger/:type/:ref/add")(
-    (request, session, { type, ref }) =>
+    (request, _session, { type, ref }) =>
       loadedEntryPage(
         request,
         loadAddableAccount(type, ref),
@@ -203,7 +203,6 @@ export const handleLedgerEntryAddGet: TypedRouteHandler<"GET /admin/ledger/:type
           adminLedgerEntryNewPage({
             ...loaded,
             returnUrl,
-            session,
             values: blankEntryValues(loaded.options),
           }),
       ),
@@ -279,7 +278,7 @@ export const handleLedgerEntryAddPost: TypedRouteHandler<
 export const handleLedgerEntryEditGet: TypedRouteHandler<
   "GET /admin/ledger/entries/:id/edit"
 > = (request, { id }) =>
-  pageHtml("/admin/ledger/entries/:id/edit", request, (session) =>
+  pageHtml("/admin/ledger/entries/:id/edit", request, () =>
     loadedEntryPage(
       request,
       getEditableTransferById(id),
@@ -294,7 +293,6 @@ export const handleLedgerEntryEditGet: TypedRouteHandler<
           amount,
           names,
           returnUrl,
-          session,
           taxRevision: charge === null ? null : charge.record.state.revision,
           transfer,
           values: {

@@ -39,10 +39,9 @@ const scanRedirectHandler =
       return redirectResponse(`${adminPath("stockScanner", {})}?q=${q}`);
     });
 
-const renderStockScanner = (session: AuthSession, request: Request): string =>
+const renderStockScanner = (_session: AuthSession, request: Request): string =>
   stockScannerPage({
     initialQuery: getSearchParam(request, "q"),
-    session,
   });
 
 const stockScannerRoutes = defineAdminRoutes(

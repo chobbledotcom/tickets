@@ -5,7 +5,6 @@ import { settingsRead } from "#db/settings/read.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import type { ListingWrite } from "#db/stock/listing-links.ts";
 import { poolListingLinks } from "#db/stock/pool-listings.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import {
   createEntityHandler,
   type EntityLoader,
@@ -26,7 +25,6 @@ import type { Result } from "#shared/result.ts";
 import type { LinkResult } from "#shared/stock/catalogue-impact.ts";
 import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
-import type { AdminSession } from "#types";
 import { stockImpactPage } from "./impact-confirm.tsx";
 import { stockItemListingRefusals, stockItemRecord } from "./items-record.ts";
 import { stockPoolListingRefusals, stockPoolRecord } from "./pools-record.ts";
@@ -54,7 +52,6 @@ type LinkForm<Failure extends string> = {
   readonly request: Request;
   readonly returnPath: string;
   readonly route: AdminDestinationId;
-  readonly session: AdminSession;
   readonly successKey: string;
 };
 
@@ -62,7 +59,7 @@ const runLinkAction = async <Failure extends string>(
   spec: LinkForm<Failure>,
   write: (token?: string) => Promise<LinkResult<unknown, Failure>>,
 ): Promise<Response> => {
-  const { form, refusals, request, returnPath, route, session } = spec;
+  const { form, refusals, request, returnPath, route } = spec;
   const result = await write(form.get("confirmImpact") ?? undefined);
   if (result.ok) return redirect(returnPath, t(spec.successKey), true);
   if (typeof result.error === "string") {
@@ -75,7 +72,6 @@ const runLinkAction = async <Failure extends string>(
     impact: result.error,
     returnPath,
     route,
-    session,
   });
   return htmlResponse(page, 409);
 };
@@ -101,7 +97,6 @@ const stockLinkForm =
   (
     run: (
       route: AdminDestinationId,
-      session: AuthSession,
       form: FormParams,
       request: Request,
       params: Params,
@@ -112,8 +107,8 @@ const stockLinkForm =
       settingsRead.features[STOCK_SYSTEM.feature]
         ? load(id)
         : Promise.resolve(null),
-    )(formGuard)((_row, session, form, request, params) =>
-      run(destination, session, form, request, params),
+    )(formGuard)((_row, _session, form, request, params) =>
+      run(destination, form, request, params),
     );
 
 export const stockLinkHandlers = <
@@ -133,7 +128,7 @@ export const stockLinkHandlers = <
     successKey: string;
   },
 ) => ({
-  attach: stockLinkForm(spec.load)((route, session, form, request, { id }) =>
+  attach: stockLinkForm(spec.load)((route, form, request, { id }) =>
     runLinkAttachForm({
       attach: spec.attach,
       form,
@@ -143,12 +138,11 @@ export const stockLinkHandlers = <
       request,
       returnPath: adminPath(parent, { id }),
       route,
-      session,
       successKey: spec.successKey,
     }),
   ),
   detach: stockLinkForm<IdParam & Record<Param, number>>(spec.load)(
-    (route, session, form, request, params) => {
+    (route, form, request, params) => {
       const childId = params[param];
       const [returnPath, successKey] = spec.detached(
         params.id,
@@ -162,7 +156,6 @@ export const stockLinkHandlers = <
           request,
           returnPath,
           route,
-          session,
           successKey,
         },
         (token) => spec.detach(params.id, childId, token),
@@ -183,7 +176,7 @@ const listingForms = <Failure extends string>(
   const spec = LISTING_FORMS[parent];
   const read = readLinkTargetForm(spec.field, spec.missing);
   const listingForm = stockLinkForm(records.listings.find);
-  const fromListing = listingForm((route, session, form, request, listing) =>
+  const fromListing = listingForm((route, form, request, listing) =>
     runLinkAttachForm({
       attach: (listingId, { id, quantityRequired }, token) =>
         links.attach(id, listingId, quantityRequired, token),
@@ -200,7 +193,6 @@ const listingForms = <Failure extends string>(
       request,
       returnPath: adminPath("listingStock", { id: listing.id }),
       route,
-      session,
       successKey: spec.attached,
     }),
   );

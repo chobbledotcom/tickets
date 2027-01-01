@@ -10,8 +10,8 @@ import {
   adminNoteNewPage,
 } from "#features/attendees/notes.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -185,13 +185,14 @@ describe("adminNoteNewPage", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders the add form scoped to the attendee", () => {
-    const html = adminNoteNewPage({
-      noteAction: "/admin/attendee/5/note",
-      recordName: "Alice Example",
-      returnUrl: "/admin/attendees/5",
-      route: "attendeeNote",
-      session: OWNER_SESSION,
-    });
+    const html = withOwnerRole(() =>
+      adminNoteNewPage({
+        noteAction: "/admin/attendee/5/note",
+        recordName: "Alice Example",
+        returnUrl: "/admin/attendees/5",
+        route: "attendeeNote",
+      }),
+    );
     expectIncludesAll(html, [
       "Add a note for Alice Example",
       'action="/admin/attendee/5/note"',
@@ -202,14 +203,15 @@ describe("adminNoteNewPage", () => {
   });
 
   it("shows a flash error when re-rendered after a rejected save", () => {
-    const html = adminNoteNewPage({
-      error: "Enter a note before saving.",
-      noteAction: "/admin/attendee/5/note",
-      recordName: "Alice",
-      returnUrl: "",
-      route: "attendeeNote",
-      session: OWNER_SESSION,
-    });
+    const html = withOwnerRole(() =>
+      adminNoteNewPage({
+        error: "Enter a note before saving.",
+        noteAction: "/admin/attendee/5/note",
+        recordName: "Alice",
+        returnUrl: "",
+        route: "attendeeNote",
+      }),
+    );
     assertStringIncludes(html, "Enter a note before saving.");
   });
 });
@@ -218,14 +220,15 @@ describe("adminNoteDeletePage", () => {
   beforeAll(setupAdminPageTest);
 
   it("asks for confirmation without a copy/paste field", () => {
-    const html = adminNoteDeletePage({
-      note: note({ note: "delete this" }),
-      noteAction: (note) =>
-        `/admin/attendee/${note.entityId}/note/${note.id}/delete`,
-      returnUrl: "/admin/attendees/5",
-      route: "attendeeNote",
-      session: OWNER_SESSION,
-    });
+    const html = withOwnerRole(() =>
+      adminNoteDeletePage({
+        note: note({ note: "delete this" }),
+        noteAction: (note) =>
+          `/admin/attendee/${note.entityId}/note/${note.id}/delete`,
+        returnUrl: "/admin/attendees/5",
+        route: "attendeeNote",
+      }),
+    );
     expectIncludesAll(html, [
       "Are you sure",
       "delete this",

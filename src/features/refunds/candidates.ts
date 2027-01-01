@@ -56,7 +56,6 @@ export const refundWorkRemains = (
  * line, at least one stored provider charge reference, and work remaining. */
 export const getRefundCandidates = async (
   attendees: readonly RefundCandidateAttendee[],
-  privateKey: CryptoKey,
 ): Promise<RefundCandidateSet> => {
   const ticketHolders = uniqueBy(
     (attendee: RefundCandidateAttendee) => attendee.id,
@@ -66,7 +65,6 @@ export const getRefundCandidates = async (
       currentPaymentId: attendee.payment_id,
       id: attendee.id,
     })),
-    privateKey,
   );
   const referenceSets = ticketHolders.map((attendee) => ({
     attendee,

@@ -26,7 +26,6 @@ describe("AttendeesSection", () => {
     const setup = testRosterListSetup();
     const html = String(
       AttendeesSection({
-        allowedDomain: "example.com",
         emailDayHref: undefined,
         list: {
           setup,

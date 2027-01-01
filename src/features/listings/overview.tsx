@@ -197,7 +197,6 @@ export const ListingOverviewPanel = (
   const {
     activity,
     listing,
-    allowedDomain,
     stats,
     noteNames,
     aggregateRecalculation,
@@ -252,11 +251,7 @@ export const ListingOverviewPanel = (
             />
           )}
           <ListingQuestionsPanel questionData={questionData} />
-          <ListingSharePanel
-            allowedDomain={allowedDomain}
-            listing={listing}
-            publicPage={publicPage}
-          />
+          <ListingSharePanel listing={listing} publicPage={publicPage} />
           {activity !== undefined && (
             <RecordActivityPanel
               allHref={`/admin/listing/${listing.id}/activity`}

@@ -19,7 +19,7 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { moneyPattern } from "#templates/components/price-input.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
-import type { AdminSession, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 
 const EXPIRY_LABEL = `${Math.round(QR_TOKEN_MAX_AGE_S / 60)} minutes`;
 
@@ -40,7 +40,6 @@ export type AdminListingQrResult = {
 /** Options for the admin listing-QR page */
 export type AdminListingQrPageOptions = {
   listing: ListingWithCount;
-  session: AdminSession;
   bookableDates: string[];
   values: AdminListingQrValues;
   canDirectCheckout: boolean;
@@ -163,7 +162,7 @@ export const ListingQrPanel = ({
   canDirectCheckout,
   error,
   result,
-}: Omit<AdminListingQrPageOptions, "session">): JSX.Element => {
+}: AdminListingQrPageOptions): JSX.Element => {
   const isDaily = listing.listingType === "daily";
   const formAction = `/admin/listing/${listing.id}/qr`;
   const refreshUrl = `/admin/listing/${listing.id}/qr.json`;
@@ -227,29 +226,11 @@ export const ListingQrPanel = ({
   );
 };
 
-export const adminListingQrPage = ({
-  listing,
-  session,
-  bookableDates,
-  values,
-  canDirectCheckout,
-  error,
-  result,
-}: AdminListingQrPageOptions): string =>
+export const adminListingQrPage = (
+  options: AdminListingQrPageOptions,
+): string =>
   renderAdminPageSpec({
-    body: (
-      <>
-        {ListingQrPanel({
-          bookableDates,
-          canDirectCheckout,
-          listing,
-          values,
-          ...(error !== undefined ? { error } : {}),
-          ...(result !== undefined ? { result } : {}),
-        })}
-      </>
-    ),
+    body: ListingQrPanel(options),
     route: "home",
-    session,
-    title: t("listing_qr.title", { name: listing.name }),
+    title: t("listing_qr.title", { name: options.listing.name }),
   });

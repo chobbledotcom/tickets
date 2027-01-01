@@ -100,10 +100,9 @@ const GroupAttendeesRow = ({
 const publicUrlRowsProps = (
   group: Group,
   shareable: boolean,
-  allowedDomain: string,
 ): PublicUrlRowsProps =>
   shareable
-    ? availablePublicUrl(group.id, group.slug, allowedDomain)
+    ? availablePublicUrl(group.id, group.slug)
     : { kind: "unavailable", message: t("groups.detail.share_unavailable") };
 
 /** The Overview tab's details, money summary, listings, and membership form. */
@@ -112,7 +111,6 @@ export const GroupOverviewPanel = ({
   listings,
   ungroupedListings,
   attendees,
-  allowedDomain,
   hasPaidListing,
   ledgerHref,
   money,
@@ -123,7 +121,6 @@ export const GroupOverviewPanel = ({
   listings: ListingWithCount[];
   ungroupedListings: GroupListingCandidate[];
   attendees: CheckInLine[];
-  allowedDomain: string;
   hasPaidListing: boolean;
   ledgerHref?: string | undefined;
   money: ListingMoneyTotals;
@@ -150,9 +147,7 @@ export const GroupOverviewPanel = ({
           <tr>
             <th colspan="2">{group.name}</th>
           </tr>
-          <PublicUrlRows
-            {...publicUrlRowsProps(group, shareable, allowedDomain)}
-          />
+          <PublicUrlRows {...publicUrlRowsProps(group, shareable)} />
           {group.hidden && <HiddenDetailRow />}
           <GroupAttendeesRow attendeeCount={totalCount} group={group} />
           <GroupAggregateMismatchRow

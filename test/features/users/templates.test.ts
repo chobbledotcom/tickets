@@ -9,8 +9,8 @@ import {
   UserAgentsPanel,
 } from "#features/users/templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
@@ -25,6 +25,12 @@ const displayUser = (overrides: Partial<DisplayUser> = {}): DisplayUser => ({
   username: "owner",
   ...overrides,
 });
+
+const usersPage = (...args: Parameters<typeof adminUsersPage>): string =>
+  withOwnerRole(() => adminUsersPage(...args));
+
+const newUserPage = (agents: LogisticsAgent[] | null): string =>
+  withOwnerRole(() => adminUserNewPage(agents));
 
 describe("adminUsersPage", () => {
   beforeAll(setupAdminPageTest);
@@ -45,7 +51,7 @@ describe("adminUsersPage", () => {
         username: "invited",
       }),
     ];
-    const html = adminUsersPage(users, OWNER_SESSION, {
+    const html = usersPage(users, {
       inviteLink: "",
     });
     expectIncludesAll(html, [
@@ -72,7 +78,7 @@ describe("adminUsersPage", () => {
         username: "expired-user",
       }),
     ];
-    const html = adminUsersPage(users, OWNER_SESSION, {
+    const html = usersPage(users, {
       inviteLink: "",
     });
     assertStringIncludes(html, "Invite Expired");
@@ -88,7 +94,7 @@ describe("adminUsersPage", () => {
         username: "owner",
       },
     ];
-    const withError = adminUsersPage(users, OWNER_SESSION, {
+    const withError = usersPage(users, {
       error: "Something went wrong",
       inviteLink: "https://example.com/join/abc123",
     });
@@ -107,7 +113,7 @@ describe("adminUsersPage", () => {
 
     const withSuccess = await withRequestContext(
       () =>
-        adminUsersPage(users, OWNER_SESSION, {
+        usersPage(users, {
           inviteLink: "https://example.com/join/abc123",
         }),
       { flash: { success: "Invite created" } },
@@ -116,7 +122,7 @@ describe("adminUsersPage", () => {
   });
 
   it("marks the Users nav link active and links to the roles guide", () => {
-    const html = adminUsersPage([displayUser()], OWNER_SESSION, {
+    const html = usersPage([displayUser()], {
       inviteLink: "",
     });
     expectIncludesAll(html, [
@@ -126,7 +132,7 @@ describe("adminUsersPage", () => {
   });
 
   it("shows an agent user's single assigned agent name", () => {
-    const html = adminUsersPage(
+    const html = usersPage(
       [
         displayUser({
           adminLevel: "agent",
@@ -135,7 +141,6 @@ describe("adminUsersPage", () => {
           username: "driver",
         }),
       ],
-      OWNER_SESSION,
       { inviteLink: "" },
     );
     assertStringIncludes(html, "Solo Van");
@@ -154,7 +159,7 @@ describe("adminUserDeletePage", () => {
       inviteExpired: false,
       username: "targetuser",
     };
-    const html = adminUserDeletePage(user, OWNER_SESSION);
+    const html = withOwnerRole(() => adminUserDeletePage(user));
     expectIncludesAll(html, [
       "Delete User",
       "targetuser",
@@ -173,10 +178,8 @@ describe("adminUserDeletePage", () => {
       inviteExpired: false,
       username: "targetuser",
     };
-    const html = adminUserDeletePage(
-      user,
-      OWNER_SESSION,
-      "Username does not match",
+    const html = withOwnerRole(() =>
+      adminUserDeletePage(user, "Username does not match"),
     );
     assertStringIncludes(html, "Username does not match");
   });
@@ -204,11 +207,9 @@ describe("adminUsersPage agent names", () => {
   beforeAll(setupAdminPageTest);
 
   const agentRow = (agentNames: string[]) =>
-    adminUsersPage(
-      [displayUser({ adminLevel: "agent", agentNames, id: 4 })],
-      OWNER_SESSION,
-      { inviteLink: "" },
-    );
+    usersPage([displayUser({ adminLevel: "agent", agentNames, id: 4 })], {
+      inviteLink: "",
+    });
 
   it("joins several agent names with a comma and a space", () => {
     assertStringIncludes(
@@ -226,7 +227,7 @@ describe("adminUserNewPage", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders the invite form with its title, heading, and button", () => {
-    const html = adminUserNewPage(OWNER_SESSION, []);
+    const html = newUserPage([]);
     expectIncludesAll(html, [
       "<title>Invite User</title>",
       "<h1>Invite User</h1>",
@@ -237,13 +238,13 @@ describe("adminUserNewPage", () => {
   });
 
   it("omits the agent selector when no agents exist", () => {
-    const html = adminUserNewPage(OWNER_SESSION, []);
+    const html = newUserPage([]);
     assert(!html.includes("Assigned logistics agents"));
     assert(!html.includes('name="agentIds"'));
   });
 
   it("renders the agent selector with its legend, hint, and class", () => {
-    const html = adminUserNewPage(OWNER_SESSION, VANS);
+    const html = newUserPage(VANS);
     expectIncludesAll(html, [
       "<legend>Assigned logistics agents</legend>",
       `<small>${AGENT_HINT}</small>`,
@@ -254,7 +255,7 @@ describe("adminUserNewPage", () => {
   });
 
   it("renders the agent selector for exactly one agent", () => {
-    const html = adminUserNewPage(OWNER_SESSION, [VANS[0] as LogisticsAgent]);
+    const html = newUserPage([VANS[0] as LogisticsAgent]);
     expectIncludesAll(html, ['name="agentIds"', "Van 1"]);
   });
 });

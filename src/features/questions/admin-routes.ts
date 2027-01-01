@@ -47,9 +47,7 @@ const pages = recordPages(questionRecord, {
   identifier: flatField("text"),
   renderDelete: adminQuestionDeletePage,
   renderEditError: renderQuestionEditError,
-  renderList: listWith(loadQuestionList, (rows, session) =>
-    adminQuestionsPage(rows, session),
-  ),
+  renderList: listWith(loadQuestionList, (rows) => adminQuestionsPage(rows)),
   renderNew: defineRecordPages(questionRecord, {
     renderFields: formFields(getQuestionTextForm),
   }).newPage,

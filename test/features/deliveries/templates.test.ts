@@ -5,16 +5,10 @@ import {
   agentDeliveriesPage,
   type DeliveriesDateNav,
 } from "#features/deliveries/templates.tsx";
+import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
-import type { AdminSession } from "#types";
-
-/** Agent-class session so the page renders the agent header (no staff nav). */
-const agentSession: AdminSession = { adminLevel: "agent" };
-
-/** Staff session so the page renders the calendar date picker. */
-const managerSession: AdminSession = { adminLevel: "manager" };
 
 /** A date picker offering one selectable delivery date. */
 const dateNav = (over: Partial<DeliveriesDateNav> = {}): DeliveriesDateNav => ({
@@ -41,15 +35,14 @@ describe("agentDeliveriesPage", () => {
   /** Render the page for the standard "agent has days" case. Agents get no
    *  date picker, so `dateNav` is null. */
   const renderDeliveries = (days: RunSheetDay[]): string =>
-    agentDeliveriesPage(days, { noAgents: false }, agentSession, null);
+    ensureAdminSurface("agent", () =>
+      agentDeliveriesPage(days, { noAgents: false }, null),
+    );
 
   it("shows a prompt when no agents are assigned", async () => {
     await withRequestContext(() => {
-      const html = agentDeliveriesPage(
-        [],
-        { noAgents: true },
-        agentSession,
-        null,
+      const html = ensureAdminSurface("agent", () =>
+        agentDeliveriesPage([], { noAgents: true }, null),
       );
       expectIncludesAll(html, [
         "no logistics agents assigned",
@@ -87,7 +80,10 @@ describe("agentDeliveriesPage", () => {
 
   it("renders an error flash message", async () => {
     const html = await withRequestContext(
-      () => agentDeliveriesPage([], { noAgents: true }, agentSession, null),
+      () =>
+        ensureAdminSurface("agent", () =>
+          agentDeliveriesPage([], { noAgents: true }, null),
+        ),
       { flash: { error: "Something went wrong" } },
     );
 
@@ -96,7 +92,10 @@ describe("agentDeliveriesPage", () => {
 
   it("renders a success flash message", async () => {
     const html = await withRequestContext(
-      () => agentDeliveriesPage([], { noAgents: true }, agentSession, null),
+      () =>
+        ensureAdminSurface("agent", () =>
+          agentDeliveriesPage([], { noAgents: true }, null),
+        ),
       { flash: { success: "Marked done" } },
     );
 
@@ -112,11 +111,12 @@ describe("agentDeliveriesPage", () => {
   });
 
   it("staff get the calendar date picker linking each date to the run sheet", () => {
-    const html = agentDeliveriesPage(
-      [day(), day({ empty: true })],
-      { noAgents: false },
-      managerSession,
-      dateNav(),
+    const html = ensureAdminSurface("manager", () =>
+      agentDeliveriesPage(
+        [day(), day({ empty: true })],
+        { noAgents: false },
+        dateNav(),
+      ),
     );
 
     // The shared calendar component renders, wired to reopen the run sheet.
@@ -129,14 +129,15 @@ describe("agentDeliveriesPage", () => {
   });
 
   it("staff picker keeps the opened date while paging months", () => {
-    const html = agentDeliveriesPage(
-      [
-        day({ heading: "Sunday 12 July 2026" }),
-        day({ heading: "Monday 13 July 2026" }),
-      ],
-      { noAgents: false },
-      managerSession,
-      dateNav({ selected: "2026-07-12" }),
+    const html = ensureAdminSurface("manager", () =>
+      agentDeliveriesPage(
+        [
+          day({ heading: "Sunday 12 July 2026" }),
+          day({ heading: "Monday 13 July 2026" }),
+        ],
+        { noAgents: false },
+        dateNav({ selected: "2026-07-12" }),
+      ),
     );
 
     // Paging months carries the selected date so it stays highlighted (the
@@ -145,14 +146,15 @@ describe("agentDeliveriesPage", () => {
   });
 
   it("links the owner to the template settings", () => {
-    const html = agentDeliveriesPage(
-      [day()],
-      {
-        editTemplateHref: "/admin/logistics/run-sheet",
-        noAgents: false,
-      },
-      agentSession,
-      null,
+    const html = ensureAdminSurface("agent", () =>
+      agentDeliveriesPage(
+        [day()],
+        {
+          editTemplateHref: "/admin/logistics/run-sheet",
+          noAgents: false,
+        },
+        null,
+      ),
     );
 
     expectIncludesAll(html, [

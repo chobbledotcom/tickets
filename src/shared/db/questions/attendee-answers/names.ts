@@ -55,7 +55,6 @@ export const loadAnswerLineNames = (
 export const namedLineAnswersPart = (
   rows: readonly ComparedLineRow[],
   known: ReadonlyMap<number, string>,
-  key: CryptoKey,
 ) => {
   if (!rows.length)
     return knownPart({
@@ -64,7 +63,7 @@ export const namedLineAnswersPart = (
     });
   const slots = rows.map(lineSlotOfRow);
   return combinePageParts(nameParts(slots, known), async (names) => ({
-    answers: await openBookedLineAnswers(rows, () => Promise.resolve(key)),
+    answers: await openBookedLineAnswers(rows),
     names,
   }));
 };

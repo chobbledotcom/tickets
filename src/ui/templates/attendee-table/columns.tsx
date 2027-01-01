@@ -3,6 +3,7 @@ import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
 import { attendeeAdminPath } from "#shared/attendees/links.ts";
 import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
+import { getEffectiveDomain } from "#shared/config.ts";
 import { formatDatetimeShort } from "#shared/dates/index.ts";
 import { formatDateLabel } from "#shared/dates/labels.ts";
 import { normalizePhone } from "#shared/phone.ts";
@@ -128,7 +129,7 @@ const qty: AttendeeRenderer = {
 
 const ticket: AttendeeRenderer = {
   ...attendeeColumnText("ticket"),
-  cell: (row, options) => {
+  cell: (row) => {
     if (isServicing(row.attendee.kind)) {
       return (
         <span class="muted small">{t("admin.attendee_table.servicing")}</span>
@@ -137,7 +138,7 @@ const ticket: AttendeeRenderer = {
     if (!hasTicketQuantity(row.attendee)) return noQuantityIndicator();
     return (
       <a
-        href={`https://${options.allowedDomain}/t/${row.attendee.ticket_token}`}
+        href={`https://${getEffectiveDomain()}/t/${row.attendee.ticket_token}`}
       >
         {row.attendee.ticket_token}
       </a>

@@ -37,7 +37,6 @@ const overviewHtml = (
 ): string =>
   String(
     GroupOverviewPanel({
-      allowedDomain: "localhost",
       attendees: [],
       hasPaidListing: false,
       listings: [],

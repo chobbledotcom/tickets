@@ -212,7 +212,6 @@ const buildListingCopyRows = (
 const publicUrlRowsProps = (
   listing: ListingWithCount,
   publicPage: "available" | "child" | "inactive",
-  allowedDomain: string,
 ): PublicUrlRowsProps => {
   if (publicPage !== "available") {
     return {
@@ -223,16 +222,14 @@ const publicUrlRowsProps = (
           : t("listings_table.inactive_share_suppressed"),
     };
   }
-  return availablePublicUrl(listing.id, listing.slug, allowedDomain);
+  return availablePublicUrl(listing.id, listing.slug);
 };
 
 /** Sharing, embed codes, and integration URLs grouped into one card. */
 export const ListingSharePanel = ({
-  allowedDomain,
   listing,
   publicPage,
 }: {
-  allowedDomain: string;
   listing: ListingWithCount;
   publicPage: "available" | "child" | "inactive";
 }): JSX.Element => {
@@ -240,9 +237,7 @@ export const ListingSharePanel = ({
   return (
     <Panel flush title={t("listings_table.sharing_heading")}>
       <DetailTable>
-        <PublicUrlRows
-          {...publicUrlRowsProps(listing, publicPage, allowedDomain)}
-        />
+        <PublicUrlRows {...publicUrlRowsProps(listing, publicPage)} />
         {copyRows.map(CopyableInputRow)}
       </DetailTable>
     </Panel>

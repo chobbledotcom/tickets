@@ -5,15 +5,14 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
  */
 
 import { settingsRead } from "#db/settings/read.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { guardedDestinationRoutes } from "#features/http/route-gates.ts";
 import { hostEmail } from "#shared/email/index.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
 import { adminFormattingHelpPage, adminGuidePage } from "./templates.tsx";
 
-const renderAdminGuide = (session: AuthSession) => {
+const renderAdminGuide = () => {
   const hostEmailConfig = hostEmail.getHostConfig();
-  return adminGuidePage(session, {
+  return adminGuidePage({
     hostAppleWalletPassTypeId:
       settingsRead.appleWallet.hostConfig?.passTypeId ?? null,
     hostEmailFromAddress: hostEmailConfig?.fromAddress ?? null,
@@ -33,7 +32,7 @@ export const adminHandlers = defineAdminRoutes(
      * Formatting section, never the full staff guide.
      */
     formatting: {
-      get: ({ page }) => page((session) => adminFormattingHelpPage(session)),
+      get: ({ page }) => page(() => adminFormattingHelpPage()),
     },
     guide: {
       get: ({ page }) => page(renderAdminGuide),

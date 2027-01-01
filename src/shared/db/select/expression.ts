@@ -265,6 +265,9 @@ export const idsOrQuery = (
 /** Ids that the caller has, or a query that selects them in the same batch. */
 export type SelectedIds = readonly number[] | ValuesStatement<number>;
 
+/** A non-empty list of numeric record ids. */
+export type NonEmptyIds = readonly [number, ...number[]];
+
 /** In a positive IN filter, a null reference never selects a record. */
 export type IdFilter = SelectedIds | ValuesStatement<number | null>;
 

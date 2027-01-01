@@ -37,13 +37,13 @@ export const attendeeListingIdsQuery = (attendeeId: number) =>
 
 /** The edit tab reads its question context with the attendee record, so no
  * listing rows have to return before this part joins the same batch. */
-export const questionsForAttendeePart = (attendeeId: number, key: CryptoKey) =>
+export const questionsForAttendeePart = (attendeeId: number) =>
   combinePageParts(
     {
       assigned: assignedQuestionsPart(attendeeListingIdsQuery(attendeeId)),
-      atBooking: bookedAnswersPart(attendeeId, () => Promise.resolve(key)),
+      atBooking: bookedAnswersPart(attendeeId),
       choices: choiceAnswersPart([attendeeId]),
-      texts: textAnswersPart([attendeeId], key),
+      texts: textAnswersPart([attendeeId]),
     },
     ({ assigned, atBooking, choices, texts }): EditQuestions => {
       if (!assigned.questions.length)

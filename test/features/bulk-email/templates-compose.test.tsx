@@ -10,8 +10,8 @@ import {
 } from "#features/bulk-email/templates.tsx";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
@@ -46,11 +46,14 @@ const composeState = (
   ...overrides,
 });
 
+const composePage = (overrides?: Partial<BulkEmailComposeState>): string =>
+  withOwnerRole(() => bulkEmailComposePage(composeState(overrides)));
+
 describe("bulkEmailComposePage", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders the heading, intro, form, and submit buttons", () => {
-    const html = bulkEmailComposePage(OWNER_SESSION, composeState());
+    const html = composePage();
 
     expectIncludesAll(html, [
       "<h1>Send a bulk email</h1>",
@@ -72,7 +75,7 @@ describe("bulkEmailComposePage", () => {
   });
 
   it("renders the recipient selector with its selected option", () => {
-    const html = bulkEmailComposePage(OWNER_SESSION, composeState());
+    const html = composePage();
 
     expectIncludesAll(html, [
       '<label>Audience<select name="audience">',
@@ -82,27 +85,21 @@ describe("bulkEmailComposePage", () => {
   });
 
   it("renders a fixed recipient as hidden inputs and a label", () => {
-    const plural = bulkEmailComposePage(
-      OWNER_SESSION,
-      composeState({
-        control: { fields: [["listingId", "7"]], mode: "fixed" },
-        targetLabel: "Customers of Gig",
-      }),
-    );
+    const plural = composePage({
+      control: { fields: [["listingId", "7"]], mode: "fixed" },
+      targetLabel: "Customers of Gig",
+    });
     expectIncludesAll(plural, [
       '<input name="listingId" type="hidden" value="7">',
       "<legend>Recipients</legend>",
       "<p>Customers of Gig</p>",
     ]);
 
-    const single = bulkEmailComposePage(
-      OWNER_SESSION,
-      composeState({
-        control: { fields: [["listingId", "7"]], mode: "fixed" },
-        single: true,
-        targetLabel: "Customers of Gig",
-      }),
-    );
+    const single = composePage({
+      control: { fields: [["listingId", "7"]], mode: "fixed" },
+      single: true,
+      targetLabel: "Customers of Gig",
+    });
     expectIncludesAll(single, [
       "<legend>Recipient</legend>",
       "<p>Customers of Gig</p>",
@@ -111,13 +108,10 @@ describe("bulkEmailComposePage", () => {
   });
 
   it("warns with the reason when provider sending is unavailable", () => {
-    const html = bulkEmailComposePage(
-      OWNER_SESSION,
-      composeState({
-        canBulkSend: false,
-        disabledReason: "You have not configured your own email provider",
-      }),
-    );
+    const html = composePage({
+      canBulkSend: false,
+      disabledReason: "You have not configured your own email provider",
+    });
     expectIncludesAll(html, [
       '<div class="prose"><p><strong>Heads up:</strong> You have not configured your own email provider',
       "email provider You can still compose and preview, then use the BCC email-app option on the preview page.",
@@ -127,22 +121,19 @@ describe("bulkEmailComposePage", () => {
   });
 
   it("keeps the warning off the page when sending is available", () => {
-    const html = bulkEmailComposePage(OWNER_SESSION, composeState());
+    const html = composePage();
     assert(!html.includes("Heads up"));
   });
 
   it("prefills the draft subject, body, and marketing checkbox", () => {
-    const html = bulkEmailComposePage(
-      OWNER_SESSION,
-      composeState({
-        draft: {
-          body: "Hello **world**",
-          marketing: true,
-          subject: "Spring sale",
-          target: AUDIENCE_TARGET,
-        },
-      }),
-    );
+    const html = composePage({
+      draft: {
+        body: "Hello **world**",
+        marketing: true,
+        subject: "Spring sale",
+        target: AUDIENCE_TARGET,
+      },
+    });
     expectIncludesAll(html, [
       'name="subject" required type="text" value="Spring sale">',
       `maxlength="${MAX_INPUT_LENGTH}"`,
@@ -153,7 +144,7 @@ describe("bulkEmailComposePage", () => {
   });
 
   it("leaves the draft fields empty when no draft is saved", () => {
-    const html = bulkEmailComposePage(OWNER_SESSION, composeState());
+    const html = composePage();
     expectIncludesAll(html, [
       `<input autocomplete="off" maxlength="${MAX_INPUT_LENGTH}" name="subject" required type="text">`,
       `name="body" required>\n</textarea>`,
@@ -163,59 +154,44 @@ describe("bulkEmailComposePage", () => {
   });
 
   it("leaves the subject value empty when the saved subject is blank", () => {
-    const html = bulkEmailComposePage(
-      OWNER_SESSION,
-      composeState({
-        draft: {
-          body: "",
-          marketing: false,
-          subject: "",
-          target: AUDIENCE_TARGET,
-        },
-      }),
-    );
+    const html = composePage({
+      draft: {
+        body: "",
+        marketing: false,
+        subject: "",
+        target: AUDIENCE_TARGET,
+      },
+    });
     assert(!html.includes('name="subject" required type="text" value='));
   });
 
   it("counts recipients with singular and plural wording", () => {
-    const single = bulkEmailComposePage(
-      OWNER_SESSION,
-      composeState({ single: true }),
-    );
+    const single = composePage({ single: true });
     assertStringIncludes(
       single,
       '<div class="prose"><p>Preview to confirm the message before sending.</p>',
     );
     assert(!single.includes("This selection currently covers"));
 
-    const one = bulkEmailComposePage(
-      OWNER_SESSION,
-      composeState({ recipientCount: 1 }),
-    );
+    const one = composePage({ recipientCount: 1 });
     assertStringIncludes(
       one,
       '<div class="prose"><p>This selection currently covers <strong>1</strong> customer.',
     );
     assert(!one.includes("customers."));
 
-    const many = bulkEmailComposePage(
-      OWNER_SESSION,
-      composeState({ recipientCount: 4 }),
-    );
+    const many = composePage({ recipientCount: 4 });
     assertStringIncludes(many, "<strong>4</strong> customers.");
   });
 
   it("lists saved templates with load and delete links", () => {
-    const html = bulkEmailComposePage(
-      OWNER_SESSION,
-      composeState({
-        selectedTemplateId: 9,
-        templates: [
-          { id: 9, subject: "March offers & news" },
-          { id: 12, subject: "June reminder" },
-        ],
-      }),
-    );
+    const html = composePage({
+      selectedTemplateId: 9,
+      templates: [
+        { id: 9, subject: "March offers & news" },
+        { id: 12, subject: "June reminder" },
+      ],
+    });
     expectIncludesAll(html, [
       "<summary>Load a template</summary>",
       '<div class="prose"><ul>',
@@ -236,13 +212,10 @@ describe("bulkEmailComposePage", () => {
   });
 
   it("shows the template controls with exactly one saved template", () => {
-    const html = bulkEmailComposePage(
-      OWNER_SESSION,
-      composeState({
-        selectedTemplateId: 9,
-        templates: [{ id: 9, subject: "March offers & news" }],
-      }),
-    );
+    const html = composePage({
+      selectedTemplateId: 9,
+      templates: [{ id: 9, subject: "March offers & news" }],
+    });
     expectIncludesAll(html, [
       "<summary>Load a template</summary>",
       'name="updateExisting" type="checkbox" value="1"',
@@ -252,7 +225,7 @@ describe("bulkEmailComposePage", () => {
   });
 
   it("keeps the submit button's two labelled spans", () => {
-    const html = bulkEmailComposePage(OWNER_SESSION, composeState());
+    const html = composePage();
     expectIncludesAll(html, [
       '<span class="save-as-new">Save as new template</span>',
       '<span class="save-update">Update template</span>',
@@ -260,7 +233,7 @@ describe("bulkEmailComposePage", () => {
   });
 
   it("omits the template controls when no templates exist", () => {
-    const html = bulkEmailComposePage(OWNER_SESSION, composeState());
+    const html = composePage();
     assert(!html.includes("Load a template"));
     assert(!html.includes('name="templateId"'));
     assert(!html.includes('name="updateExisting"'));

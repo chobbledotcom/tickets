@@ -194,12 +194,11 @@ const allDisplayUsersPart = () =>
 
 /** Render users page with an error message and return an HTML response */
 const usersErrorResponse = async (
-  session: AuthSession,
   error: string,
   status: number,
 ): Promise<Response> =>
   htmlResponse(
-    adminUsersPage(await readPart(allDisplayUsersPart()), session, {
+    adminUsersPage(await readPart(allDisplayUsersPart()), {
       error,
       inviteLink: "",
     }),
@@ -333,13 +332,13 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
 
 /** Handle POST /admin/users/:id/agents - save an agent user's logistics agents */
 const handleUserAgentsPost: TypedRouteHandler<"POST /admin/users/:id/agents"> =
-  entityFormById("/admin/users/:id/agents", async (id, session, form) => {
+  entityFormById("/admin/users/:id/agents", async (id, _session, form) => {
     const user = await userRecord.load(id);
     if (!user) {
-      return usersErrorResponse(session, t("error.user_not_found"), 404);
+      return usersErrorResponse(t("error.user_not_found"), 404);
     }
     if (user.adminLevel !== "agent") {
-      return usersErrorResponse(session, t("error.not_agent_user"), 400);
+      return usersErrorResponse(t("error.not_agent_user"), 400);
     }
     await saveAgentSelection(user.id, form);
     await logActivity(`Agents updated for user '${user.username}'`);
@@ -363,24 +362,20 @@ const userRecord = defineRecord<RecordShapeOf<DisplayUser, DisplayUser>>()({
 
 /** The user page routes, bound from the user record's declaration. */
 const pages = recordPages(userRecord, {
-  deleteOnNotFound: (_id, session) =>
-    usersErrorResponse(session, t("error.user_not_found"), 404),
+  deleteOnNotFound: () => usersErrorResponse(t("error.user_not_found"), 404),
   deletePreValidate: (id, session) =>
     id === session.userId
-      ? usersErrorResponse(session, t("error.cannot_delete_self"), 400)
+      ? usersErrorResponse(t("error.cannot_delete_self"), 400)
       : null,
   deleteSuccessMessage: t("success.user_deleted"),
   renderDelete: adminUserDeletePage,
-  renderListRequest: (users, session, request) =>
-    adminUsersPage(users, session, {
+  renderListRequest: (users, request) =>
+    adminUsersPage(users, {
       inviteLink: getSearchParam(request, "invite"),
     }),
-  renderNew: async (session) => {
+  renderNew: async () => {
     const agents = await loadAssignableAgents();
-    return adminUserNewPage(
-      session,
-      settingsRead.features.logistics ? agents : null,
-    );
+    return adminUserNewPage(settingsRead.features.logistics ? agents : null);
   },
 });
 

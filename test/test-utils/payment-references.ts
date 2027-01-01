@@ -15,7 +15,7 @@ import { readyRefund } from "#payment/refund-authority.ts";
 import { refundReplayUntil } from "#payment/refund-replay-window.ts";
 import { refundRequestIdentityIndex } from "#payment/refund-request-identity.ts";
 import { recordProviderRefunds } from "#shared/provider-refunds/index.ts";
-import { getTestPrivateKey } from "./crypto.ts";
+import { withTestSession } from "./session.ts";
 
 const RETURNED_AT = 1_700_000_000_000;
 
@@ -82,12 +82,13 @@ export const getCompleteRefundPaymentReferences = async (
 ): Promise<Map<number, TaggedRefundPaymentReference[]>> =>
   new Map(
     [
-      ...(await getRefundPaymentReferences(
-        attendees.map(({ id, payment_id }) => ({
-          currentPaymentId: payment_id,
-          id,
-        })),
-        await getTestPrivateKey(),
+      ...(await withTestSession(() =>
+        getRefundPaymentReferences(
+          attendees.map(({ id, payment_id }) => ({
+            currentPaymentId: payment_id,
+            id,
+          })),
+        ),
       )),
     ].map(([attendeeId, set]) => [
       attendeeId,
@@ -99,14 +100,15 @@ export const getCompleteRefundPaymentReferencesForAttendee = async (
   attendee: RefundPaymentReferenceSource | RefundPaymentReferenceOwner,
 ): Promise<TaggedRefundPaymentReference[]> =>
   requireCompleteRefundReferences(
-    await getRefundPaymentReferencesForAttendee(
-      "currentPaymentId" in attendee
-        ? attendee
-        : {
-            currentPaymentId: attendee.payment_id,
-            id: attendee.id,
-          },
-      await getTestPrivateKey(),
+    await withTestSession(() =>
+      getRefundPaymentReferencesForAttendee(
+        "currentPaymentId" in attendee
+          ? attendee
+          : {
+              currentPaymentId: attendee.payment_id,
+              id: attendee.id,
+            },
+      ),
     ),
     `Attendee ${attendee.id}`,
   );

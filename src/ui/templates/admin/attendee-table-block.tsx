@@ -5,7 +5,7 @@ import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
 
 type SharedAttendeeTableOptions = Pick<
   AttendeeTableOptions,
-  "allowedDomain" | "rows" | "showDate" | "showListing"
+  "rows" | "showDate" | "showListing"
 > &
   Partial<
     Pick<

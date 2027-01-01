@@ -6,6 +6,7 @@ import { settings } from "#db/settings.ts";
 import { adminLoginPage } from "#features/admin-auth/login-templates.tsx";
 import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
 import {
   CSS_PATH,
   IFRAME_RESIZER_CHILD_JS_PATH,
@@ -18,8 +19,8 @@ import { detectIframeMode } from "#shared/request/context.ts";
 import { AdminNav } from "#templates/admin/nav.tsx";
 import { Layout } from "#templates/layout.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -27,16 +28,14 @@ import { withEnv } from "#test-utils/env.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { withStorageDisabled, withStorageEnabled } from "#test-utils/mocks.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
-import type { AdminSession } from "#types";
-
-const EDITOR_SESSION: AdminSession = { adminLevel: "editor" };
+import type { AdminLevel } from "#types";
 
 /** Set `RENEWAL_URL`, render `AdminNav`, assert the renewal link is present,
  *  and clean up the env var. Both the read-only and warning-banner describe
  *  blocks repeat this exact sequence. */
 const expectRenewalLink = async (): Promise<void> => {
   using _env = withEnv({ RENEWAL_URL: "https://example.com/renew" });
-  const html = String(AdminNav({ active: "/admin/", session: OWNER_SESSION }));
+  const html = withOwnerRole(() => String(AdminNav({ active: "/admin/" })));
   expectIncludesAll(html, ["Renew now", "https://example.com/renew"]);
 };
 
@@ -296,18 +295,18 @@ describe("AdminNav image storage gating", () => {
   afterEach(resetLayoutTest);
 
   it("shows Images only when file storage is enabled", () => {
-    const hasImagesLink = (session: AdminSession): boolean =>
-      String(AdminNav({ active: "/admin/", session })).includes(
-        'href="/admin/images"',
-      );
+    const hasImagesLink = (adminLevel: AdminLevel): boolean =>
+      ensureAdminSurface(adminLevel, () =>
+        String(AdminNav({ active: "/admin/" })),
+      ).includes('href="/admin/images"');
 
     withStorageEnabled(() => {
-      expect(hasImagesLink(OWNER_SESSION)).toBe(true);
-      expect(hasImagesLink(EDITOR_SESSION)).toBe(true);
+      expect(hasImagesLink("owner")).toBe(true);
+      expect(hasImagesLink("editor")).toBe(true);
     });
     withStorageDisabled(() => {
-      expect(hasImagesLink(OWNER_SESSION)).toBe(false);
-      expect(hasImagesLink(EDITOR_SESSION)).toBe(false);
+      expect(hasImagesLink("owner")).toBe(false);
+      expect(hasImagesLink("editor")).toBe(false);
     });
   });
 });
@@ -320,9 +319,7 @@ describeWithEnv(
     afterEach(resetLayoutTest);
 
     it("AdminNav shows read-only banner", () => {
-      const html = String(
-        AdminNav({ active: "/admin/", session: OWNER_SESSION }),
-      );
+      const html = withOwnerRole(() => String(AdminNav({ active: "/admin/" })));
       expectIncludesAll(html, [
         "read-only-banner",
         "This site is in read-only mode",
@@ -358,9 +355,7 @@ describeWithEnv(
     afterEach(resetLayoutTest);
 
     it("AdminNav shows warning banner before expiry", () => {
-      const html = String(
-        AdminNav({ active: "/admin/", session: OWNER_SESSION }),
-      );
+      const html = withOwnerRole(() => String(AdminNav({ active: "/admin/" })));
       expectIncludesAll(html, ["read-only-banner-warning", "expires on"]);
     });
 
@@ -372,8 +367,8 @@ describeWithEnv(
       const original = Date.prototype.toLocaleDateString;
       Date.prototype.toLocaleDateString = () => "";
       try {
-        const html = String(
-          AdminNav({ active: "/admin/", session: OWNER_SESSION }),
+        const html = withOwnerRole(() =>
+          String(AdminNav({ active: "/admin/" })),
         );
         expectIncludesAll(html, [
           "read-only-banner-warning",

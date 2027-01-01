@@ -8,8 +8,8 @@ import {
 import type { AttendeeFormTemplateData } from "#features/attendees/form-types.ts";
 import { attendeeFormLine } from "#test/features/attendees/form-factories.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { data, parsed, question, statuses } from "./fixtures.ts";
@@ -346,7 +346,7 @@ describe("attendee form page shells", () => {
   beforeAll(setupAdminPageTest);
 
   it("the create page carries the new-attendee section and tab title", () => {
-    const html = attendeeFormPage(data(), OWNER_SESSION);
+    const html = withOwnerRole(() => attendeeFormPage(data()));
     expectIncludesAll(html, [
       '<a class="active" href="/admin/attendees/new">',
       "<title>Add new customer</title>",

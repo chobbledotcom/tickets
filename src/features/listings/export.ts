@@ -18,7 +18,6 @@ import { notFoundResponse } from "#features/http/response.ts";
 import { pageGuardAt } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { attendeeListOrder } from "#shared/attendees/list-controls.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { completePaymentAttendees, filterAttendees } from "./attendees.tsx";
 import { openRosterDay, rosterSelection } from "./view.ts";
 
@@ -39,12 +38,7 @@ export const handleAdminListingExport: TypedRouteHandler<
       new URL(request.url).searchParams,
     );
     const { date: dateFilter, checkin, sort } = state;
-    const privateKey = await requireRequestPrivateKey();
-    const filteredByDate = await openRosterDay(
-      attendeesRaw,
-      dateFilter,
-      privateKey,
-    );
+    const filteredByDate = await openRosterDay(attendeesRaw, dateFilter);
     const isDaily = listing.listingType === "daily";
     const activity = await activityStatement({
       listing,
@@ -60,7 +54,6 @@ export const handleAdminListingExport: TypedRouteHandler<
             { questions },
             [listing.id],
             filteredByDate.map((attendee) => attendee.id),
-            privateKey,
           ),
         },
         activity,

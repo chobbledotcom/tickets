@@ -37,7 +37,6 @@ interface ResolveProviderRefundCaseInput {
   readonly activityMessage: string;
   readonly choice: ProviderRefundOwnerChoice;
   readonly id: number;
-  readonly privateKey: CryptoKey;
   readonly revision: number;
 }
 
@@ -75,12 +74,11 @@ const resolutionRow = async (
 const notSentChoice = async (
   state: NeedsOwnerChoiceRefundState,
   row: ResolutionRow,
-  privateKey: CryptoKey,
   decidedAt: number,
 ): Promise<
   Exclude<RefundOwnerChoice, { kind: "provider_confirmed_returned" }>
 > => {
-  const reference = await loadProviderRefundCaseReference(row, privateKey);
+  const reference = await loadProviderRefundCaseReference(row);
   const generation = state.request.generation + 1;
   const common = {
     decidedAt,
@@ -145,7 +143,7 @@ const applyDecision = async (
   const choice: RefundOwnerChoice =
     providerChoice === "provider_confirmed_returned"
       ? { decidedAt, kind: providerChoice }
-      : await notSentChoice(state, row, input.privateKey, decidedAt);
+      : await notSentChoice(state, row, decidedAt);
   return (
     (await resolveRefundAuthorityMoney({
       money: decisionMoney(authority, state, providerChoice),

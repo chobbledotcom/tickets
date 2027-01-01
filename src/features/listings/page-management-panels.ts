@@ -36,7 +36,7 @@ export const listingEditPanel = (
     "assignUndatedDay" | "error" | "selectedCategoryIds" | "selectedGroupIds"
   >,
 ): TabPart<LoadedListing> =>
-  panelPart(listingEditPart, (ctxData, _entity, ctx) =>
+  panelPart(listingEditPart, (ctxData) =>
     ListingEditPanel({
       ...ctxData,
       ...(opts?.assignUndatedDay !== undefined
@@ -51,7 +51,6 @@ export const listingEditPanel = (
         opts?.selectedGroupIds !== undefined
           ? opts.selectedGroupIds
           : ctxData.selectedGroupIds,
-      session: ctx.session,
     }),
   );
 

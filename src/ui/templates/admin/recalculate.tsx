@@ -5,7 +5,6 @@ import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { renderTable } from "#templates/components/table.tsx";
-import type { AdminSession } from "#types";
 
 export type RecalculateRow = {
   current: string;
@@ -48,7 +47,6 @@ export const adminRecalculatePage = ({
   error,
   recalculatedLabel,
   rows,
-  session,
   success,
   submitLabel,
   title,
@@ -60,7 +58,6 @@ export const adminRecalculatePage = ({
   error?: string | undefined;
   recalculatedLabel: string;
   rows: RecalculateRow[];
-  session: AdminSession;
   success?: string | undefined;
   submitLabel: string;
   title: string;
@@ -80,6 +77,5 @@ export const adminRecalculatePage = ({
       flash: { error, success },
     },
     route,
-    session,
     title,
   });

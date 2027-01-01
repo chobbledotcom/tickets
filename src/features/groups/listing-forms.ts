@@ -26,7 +26,7 @@ import { xCount } from "#shared/count-text.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import { commaParts } from "#shared/split.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
-import type { AdminSession, Group, ListingWithCount } from "#types";
+import type { Group, ListingWithCount } from "#types";
 import { groupFormPost } from "./form-post.ts";
 import { adminGroupRemoveListingsPage } from "./remove-listings-page.tsx";
 
@@ -175,16 +175,13 @@ export const handleSetGroupListings = membershipRoute({
 
 const renderRemoveListingsPage = async (
   group: Group,
-  session: AdminSession,
   request: Request,
 ): Promise<Response> => {
   const listings = await selectedMembers(
     new URL(request.url).searchParams.getAll("listingIds"),
   );
   if (listings.length === 0) return redirectResponse(groupPathOf(group.id));
-  return htmlResponse(
-    adminGroupRemoveListingsPage({ group, listings }, session),
-  );
+  return htmlResponse(adminGroupRemoveListingsPage({ group, listings }));
 };
 
 const confirmRemoveListings = async ({
@@ -214,7 +211,9 @@ const confirmRemoveListings = async ({
 export const groupRemoveListingsRoutes = guardedDestinationRoutes({
   groupRemoveListings: {
     get: ({ pageGuard }) =>
-      createIdEntityHandler(getGroupById)(pageGuard)(renderRemoveListingsPage),
+      createIdEntityHandler(getGroupById)(pageGuard)(
+        (group, _session, request) => renderRemoveListingsPage(group, request),
+      ),
     post: ({ formPolicy }) =>
       createVerifiedFormRoute<{ id: number }, Group>({
         actionLabel: "removal",

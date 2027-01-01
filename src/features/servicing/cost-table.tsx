@@ -1,9 +1,9 @@
 // effects: pure
 
 import { settingsRead } from "#db/settings/read.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { formatCurrency, toMajorUnits } from "#shared/currency/index.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { serviceCostLedgerHref } from "#shared/ledger/links.ts";
@@ -31,7 +31,6 @@ import {
 type ServicingCostTableContext = {
   eventId: number;
   listingNames: ReadonlyMap<number, string>;
-  session: AuthSession;
 };
 
 type CostRow = {
@@ -43,7 +42,7 @@ type CostRow = {
 
 const costListingDisplay = (
   cost: ServicingCostRecord,
-  { eventId, listingNames, session }: ServicingCostTableContext,
+  { eventId, listingNames }: ServicingCostTableContext,
 ): CostRow => {
   const listingName =
     cost.listingId === null
@@ -52,7 +51,7 @@ const costListingDisplay = (
   return {
     amount: formatCurrency(cost.amount),
     cost,
-    ledgerHref: isOwnerRole(session.adminLevel)
+    ledgerHref: isOwnerRole(currentAdminSurface().adminLevel)
       ? serviceCostLedgerHref(
           eventId,
           cost.listingId,

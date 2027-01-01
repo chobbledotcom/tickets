@@ -24,7 +24,6 @@ import {
   labelColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
-import type { AdminSession } from "#types";
 import { stockCountColumn } from "./shared-templates.tsx";
 
 const changesTable = defineTable<ImpactOrder["changes"][number]>([
@@ -73,7 +72,6 @@ type ImpactPage = {
   impact: LinkReview;
   returnPath: string;
   route: AdminDestinationId;
-  session: AdminSession;
 };
 
 const changeLabels = {
@@ -137,6 +135,5 @@ export const stockImpactPage = (page: ImpactPage): string =>
     body: reviewBody(page),
     guide: "warehouse",
     route: page.route,
-    session: page.session,
     title: t("stock.impact.heading"),
   });

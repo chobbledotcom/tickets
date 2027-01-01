@@ -11,7 +11,7 @@ import {
   fillSelectedAndSend,
 } from "#test/specs/support/form-controls.ts";
 import type { StoryJourney, TicketsWorld } from "#test/specs/support/world.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
 import type { SelectedForm } from "#test-utils/test-browser/pressing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
@@ -45,8 +45,8 @@ const requiredPaidToken = (world: TicketsWorld): string =>
 /** An attendee record, or nothing when the id no longer resolves. */
 type AttendeeOrNull = Attendee | null;
 
-const attendeeOrNull = async (attendeeId: number) =>
-  await getAttendeeOrNull(attendeeId, await getTestPrivateKey());
+const attendeeOrNull = (attendeeId: number) =>
+  withTestSession(() => getAttendeeOrNull(attendeeId));
 
 const attendeePair = (paidId: number, freeId: number) =>
   Promise.all([attendeeOrNull(paidId), attendeeOrNull(freeId)]);
@@ -85,7 +85,7 @@ export const buyDuplicateFreePlace: ActsOnPaidBooking<
   void
 > = withPaidBooking(async (world, paid, listingName) => {
   const paidAttendee = requireValue(
-    await getAttendeeOrNull(paid.attendeeId, await getTestPrivateKey()),
+    await withTestSession(() => getAttendeeOrNull(paid.attendeeId)),
     `The paid booking for ${paid.who} disappeared`,
   );
   world.duplicateToken = paidAttendee.ticket_token;

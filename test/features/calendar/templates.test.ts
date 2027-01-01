@@ -6,8 +6,8 @@ import { adminCalendarPage } from "#features/calendar/templates.tsx";
 import { adminDashboardPage } from "#features/dashboard/templates.tsx";
 import { formatCurrency } from "#shared/currency/index.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import {
   expectIncludesAll,
@@ -109,14 +109,14 @@ describe("adminCalendarPage", () => {
     // The day is already chosen and listings carry their own dates, so the
     // roster omits the Date column, and a day holds no capacity or revenue.
     const attendees = [calendarAttendee()];
-    const html = adminCalendarPage(
-      attendees,
-      shownLineBookings(attendees),
-      "localhost",
-      OWNER_SESSION,
-      "2026-03-15",
-      [],
-      "2026-03-10",
+    const html = withOwnerRole(() =>
+      adminCalendarPage(
+        attendees,
+        shownLineBookings(attendees),
+        "2026-03-15",
+        [],
+        "2026-03-10",
+      ),
     );
     assert(!html.includes("<th>Date</th>"));
     assertStringIncludes(html, "Customers</th><td>1</td>");
@@ -301,7 +301,7 @@ describe("admin nav Calendar link", () => {
   beforeAll(setupAdminPageTest);
 
   it("admin dashboard includes Calendar link in nav", () => {
-    const html = adminDashboardPage([], OWNER_SESSION);
+    const html = withOwnerRole(() => adminDashboardPage([]));
     expectIncludesAll(html, ['href="/admin/calendar"', "Calendar"]);
   });
 });

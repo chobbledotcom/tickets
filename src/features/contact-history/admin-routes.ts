@@ -6,7 +6,7 @@ import {
 } from "#db/contact-preferences.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { type AuthSession, withAuth } from "#features/auth/index.ts";
+import { withAuth } from "#features/auth/index.ts";
 import {
   htmlResponse,
   notFoundResponse,
@@ -19,7 +19,6 @@ import type { FormParams } from "#shared/forms/data.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import {
   type ContactHistoryFormProps,
   contactHistoryPage,
@@ -47,24 +46,20 @@ const recordFromForm = (
 });
 
 const renderEditor = async (
-  session: AuthSession,
   data: ContactHistoryFormProps,
 ): Promise<Response> => {
   await addPageImageUrls([data.record.adminNotes]);
-  return htmlResponse(contactHistoryPage(session, data));
+  return htmlResponse(contactHistoryPage(data));
 };
 
 const handleContactHistoryGet: TypedRouteHandler<"GET /admin/history/:hmac"> = (
   request,
   { hmac },
 ) =>
-  pageGuardRun("/admin/history/:hmac", request, async (session) => {
+  pageGuardRun("/admin/history/:hmac", request, async () => {
     if (isReadOnly()) return notFoundResponse();
-    const record = await getContactRecord(
-      fromContactHashParam(hmac),
-      await requireRequestPrivateKey(),
-    );
-    return renderEditor(session, { hmac, record });
+    const record = await getContactRecord(fromContactHashParam(hmac));
+    return renderEditor({ hmac, record });
   });
 
 /** POST /admin/history/:hmac — overwrite the contact record from the form. */
@@ -74,13 +69,12 @@ const handleContactHistoryPost: TypedRouteHandler<
   withAuth(
     request,
     formPolicyAt("/admin/history/:hmac"),
-    async (session, form) => {
-      const pk = await requireRequestPrivateKey();
+    async (_session, form) => {
       const hash = fromContactHashParam(hmac);
-      const current = await getContactRecord(hash, pk);
+      const current = await getContactRecord(hash);
       const updated = recordFromForm(form, current);
       if (updated.adminNotes.length > MAX_TEXTAREA_LENGTH) {
-        return renderEditor(session, {
+        return renderEditor({
           formError: t("contact_history.note_too_long", {
             max: MAX_TEXTAREA_LENGTH,
           }),

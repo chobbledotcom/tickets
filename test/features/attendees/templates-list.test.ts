@@ -13,8 +13,8 @@ import type {
 } from "#shared/attendees/list-controls.ts";
 import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
@@ -57,12 +57,10 @@ const buildProps = (
 ): AttendeesListPageProps => {
   const { listings, ...rest } = overrides;
   return {
-    allowedDomain: "tickets.example.com",
     hasNext: false,
     names: new Map(),
     phonePrefix: "44",
     rows: [],
-    session: OWNER_SESSION,
     setup: buildSetup(
       listings ?? [testListingWithCount({ id: 1, name: "Gala Night" })],
     ),
@@ -75,7 +73,7 @@ const buildProps = (
 
 /** The attendees list page for these props. */
 const listPage = (overrides?: Parameters<typeof buildProps>[0]): string =>
-  adminAttendeesListPage(buildProps(overrides));
+  withOwnerRole(() => adminAttendeesListPage(buildProps(overrides)));
 
 /** A table row pairing an attendee with its listing */
 const row = (

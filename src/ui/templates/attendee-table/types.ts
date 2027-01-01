@@ -10,7 +10,6 @@ export type { AttendeeQuestionData };
 /** Values shared by attendee column renderers during one table render. */
 export type AttendeeColumnOpts = {
   adminLinks: boolean;
-  allowedDomain: string;
   phonePrefix: string;
   renderStatus: (row: AttendeeTableRow) => Child;
   answerTextMap: Map<number, string>;
@@ -21,7 +20,6 @@ export type AttendeeColumnOpts = {
 /** Options for the unified attendee table. */
 export type AttendeeTableOptions = {
   rows: AttendeeTableRow[];
-  allowedDomain: string;
   /** Link attendee/listing cells to staff-only admin pages (default: true). */
   adminLinks?: boolean | undefined;
   showListing: boolean;

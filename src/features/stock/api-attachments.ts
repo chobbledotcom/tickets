@@ -24,7 +24,6 @@ import { markdownSource } from "#shared/markdown/source.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
@@ -112,8 +111,7 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
     ),
     notes: command(custom.notes, (target, _body, ok) =>
       ifExists(target.id, async () => {
-        const key = await requireRequestPrivateKey();
-        const notes = await runWithPrimaryReads(() => getNotesFor(target, key));
+        const notes = await runWithPrimaryReads(() => getNotesFor(target));
         return ok({
           notes: notes.map(({ created, id, note }) => ({ created, id, note })),
         });

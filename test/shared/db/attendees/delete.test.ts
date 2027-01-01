@@ -19,7 +19,6 @@ import {
 import { modifierUsedQuantities } from "#features/modifiers/usage-db.ts";
 import { emptyBookingLine } from "#test-utils/attendees/helpers.ts";
 import { insertCheckoutStage } from "#test-utils/checkout-stages.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { listingWithAttendee } from "#test-utils/db-helpers/listing-attendee.ts";
@@ -36,6 +35,7 @@ import {
 } from "#test-utils/processed-payments.ts";
 import { racedBy } from "#test-utils/record-queries.ts";
 import { insertRefundConfirmationFixture } from "#test-utils/refund-confirmations.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
   /** A listing that thanks the buyer, with one attendee booked on it. */
@@ -49,8 +49,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
 
     await deleteAttendee(attendee.id);
 
-    const privateKey = await getTestPrivateKey();
-    const fetched = await getAttendeeOrNull(attendee.id, privateKey);
+    const fetched = await withTestSession(() => getAttendeeOrNull(attendee.id));
     expect(fetched).toBeNull();
   });
 
@@ -148,8 +147,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
 
     await deleteAttendee(attendee.id, { releaseBookings: false });
 
-    const privateKey = await getTestPrivateKey();
-    const fetched = await getAttendeeOrNull(attendee.id, privateKey);
+    const fetched = await withTestSession(() => getAttendeeOrNull(attendee.id));
     const updated = await getListingWithCount(listing.id);
     expect(fetched).toBeNull();
     expect(updated).toMatchObject({
@@ -304,8 +302,7 @@ describeWithEnv("db > attendees > deleteAttendee", { db: true }, () => {
     expect(await deleteAttendee(attendee.id)).toBe(true);
     expect(await deleteAttendee(attendee.id)).toBe(false);
 
-    const privateKey = await getTestPrivateKey();
-    const fetched = await getAttendeeOrNull(attendee.id, privateKey);
+    const fetched = await withTestSession(() => getAttendeeOrNull(attendee.id));
     expect(fetched).toBeNull();
   });
 });

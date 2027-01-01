@@ -30,6 +30,7 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { requireCompleteRefundReferences } from "#test-utils/payment-references.ts";
 import { refundReference } from "#test-utils/payment-state.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import type { PaymentProviderType } from "#types";
 
 type StoredProcessedPayment = ProcessedPayment & {
@@ -127,13 +128,11 @@ export const bookedWithPayment = async (
 /** One attendee's references, read the way every caller reads them. */
 export const refundReferencesFor = async (
   attendeeId: number,
-  privateKey: CryptoKey,
 ): Promise<TaggedRefundPaymentReference[]> =>
   requireCompleteRefundReferences(
     requiredMapValue(
-      await getRefundPaymentReferences(
-        [{ currentPaymentId: "", id: attendeeId }],
-        privateKey,
+      await withTestSession(() =>
+        getRefundPaymentReferences([{ currentPaymentId: "", id: attendeeId }]),
       ),
       attendeeId,
     ),
@@ -174,9 +173,8 @@ export const expectProcessedPaymentReference = async (
   attendeeId: number,
   sessionId: string,
   paymentReference: PaymentReference,
-  privateKey: CryptoKey,
 ): Promise<void> => {
-  expect(await refundReferencesFor(attendeeId, privateKey)).toEqual([
+  expect(await refundReferencesFor(attendeeId)).toEqual([
     await readReference(paymentReference, {
       rowSessionIds: [sessionId],
       sessionIds: [sessionId],

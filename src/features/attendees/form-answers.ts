@@ -38,7 +38,6 @@ import { heldFreeTexts } from "#shared/email/answers.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { firstDuplicateOrNull } from "#shared/seen-before.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import {
   type AnswerSlot,
   answerSlotOf,
@@ -74,24 +73,21 @@ export const editLineAnswerFieldsPart = (
       .map((slot) => ({ question, slot })),
   );
   if (asked.length === 0) return knownPart([]);
-  return projectPart(
-    attendeeLineAnswersPart(attendeeId, requireRequestPrivateKey),
-    (answers) => {
-      const saved = heldFreeTexts([], answers);
-      return asked.flatMap(({ question, slot }) =>
-        unitsAsked(question.answerLevel, slot.quantity).map((unit) => {
-          const name = heldFieldName(question.id, { ...slot, unit });
-          return {
-            name,
-            question,
-            slot,
-            text: submitted?.get(name) ?? saved.get(name) ?? "",
-            unit,
-          };
-        }),
-      );
-    },
-  );
+  return projectPart(attendeeLineAnswersPart(attendeeId), (answers) => {
+    const saved = heldFreeTexts([], answers);
+    return asked.flatMap(({ question, slot }) =>
+      unitsAsked(question.answerLevel, slot.quantity).map((unit) => {
+        const name = heldFieldName(question.id, { ...slot, unit });
+        return {
+          name,
+          question,
+          slot,
+          text: submitted?.get(name) ?? saved.get(name) ?? "",
+          unit,
+        };
+      }),
+    );
+  });
 };
 
 type EditedAnswerField = {
@@ -170,9 +166,7 @@ export const parseEditLineAnswers = async (
   // The parse skips a field whose text matches the stored text. A replica can
   // lag behind a recent save, so this read uses the primary.
   const { answers, assigned } = await readPage({
-    answers: primaryPart(
-      attendeeLineAnswersPart(attendeeId, requireRequestPrivateKey),
-    ),
+    answers: primaryPart(attendeeLineAnswersPart(attendeeId)),
     assigned: questionsForAnswerSlotsPart(desired),
   });
   const saved = heldFreeTexts([], answers);

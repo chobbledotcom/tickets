@@ -8,9 +8,8 @@
 import { t } from "#i18n";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
-import type { AdminSession } from "#types";
 
-export const adminCatalogImportPage = (session: AdminSession): string =>
+export const adminCatalogImportPage = (): string =>
   renderAdminPageSpec({
     body: (
       <AdminSaveForm
@@ -34,6 +33,5 @@ export const adminCatalogImportPage = (session: AdminSession): string =>
     ),
     guide: true,
     route: "catalogImport",
-    session,
     title: t("catalog_transfer.page_title"),
   });

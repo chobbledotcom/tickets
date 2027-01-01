@@ -24,7 +24,6 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import { renderTable } from "#templates/components/table.tsx";
-import type { AdminSession } from "#types";
 import type { Holiday } from "./db.ts";
 import { HOLIDAY_FIELDS } from "./fields.ts";
 import { getHolidayForm } from "./form.ts";
@@ -83,7 +82,6 @@ export const HolidayEditPanel = ({
 export const holidayPages = {
   listPage: (
     holidays: Holiday[],
-    session: AdminSession,
     success?: string,
     error?: string,
     values?: FormParams,
@@ -102,7 +100,6 @@ export const holidayPages = {
       flash: { error, success },
       guide: true,
       route: "holidays",
-      session,
       title: t("terms.holidays"),
     }),
 };

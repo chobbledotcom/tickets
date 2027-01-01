@@ -15,9 +15,9 @@ import {
   targetQuery,
 } from "#shared/bulk-email-targets/registry.ts";
 import { FormParams } from "#shared/forms/data.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const MONDAY = "2026-03-02";
 const TUESDAY = "2026-03-03";
@@ -61,7 +61,7 @@ const bookedOnTwoDays = async (): Promise<{ id: number }> => {
 const reaches = async (
   target: Parameters<typeof resolveRecipientEmails>[0],
 ): Promise<string[]> =>
-  (await resolveRecipientEmails(target, await getTestPrivateKey())).toSorted();
+  (await withTestSession(() => resolveRecipientEmails(target))).toSorted();
 
 describeWithEnv("bulk-email listing-day target", { db: true }, () => {
   it("parses a day from query and form fields", async () => {

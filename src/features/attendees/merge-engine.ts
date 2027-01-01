@@ -214,7 +214,7 @@ export const buildAttendeeMergeDiff = async (
 export const applyAttendeeMerge = async (
   input: ApplyAttendeeMergeInput,
 ): Promise<AttendeeMergeApplyResult> => {
-  const { targetId, sourceId, diff, decision, privateKey } = input;
+  const { targetId, sourceId, diff, decision } = input;
 
   const { answerIds, answersTakenFromSource, answersCleared } =
     applyAnswerDecisions(diff, decision);
@@ -230,12 +230,7 @@ export const applyAttendeeMerge = async (
   );
 
   // Read free-text answers before the batch deletes the source rows.
-  const freeTexts = await mergedFreeTexts(
-    targetId,
-    sourceId,
-    privateKey,
-    copiedRows,
-  );
+  const freeTexts = await mergedFreeTexts(targetId, sourceId, copiedRows);
 
   const {
     legs: moneyLegs,

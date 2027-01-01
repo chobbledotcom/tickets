@@ -3,7 +3,6 @@ import { it } from "@std/testing/bdd";
 import { attendeeTextAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { handleRequest } from "#routes";
 import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -14,6 +13,7 @@ import {
 import { signedMeta } from "#test-utils/factories.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 import { mockWebhookRequest } from "#test-utils/request.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
 import {
   checkoutSessionEvent,
@@ -233,8 +233,8 @@ describeWithEnv(
       // The same attendee is linked to both listings, so both free-text
       // answers land on the one attendee.
       const attendeeId = await expectSharedAttendee(listing1.id, listing2.id);
-      const textAnswers = await readTestPart(
-        attendeeTextAnswersPart(attendeeId, await getTestPrivateKey()),
+      const textAnswers = await withTestSession(() =>
+        readTestPart(attendeeTextAnswersPart(attendeeId)),
       );
       expect(textAnswers.get(q1.id)).toBe("Wheelchair access");
       expect(textAnswers.get(q2.id)).toBe("Vegan");

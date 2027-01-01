@@ -182,7 +182,6 @@ export type ComposeSummary = {
 /** Async reader that resolves a bulk-email target with the owner private key. */
 export type TargetReader<Result> = (
   target: BulkEmailTarget,
-  privateKey: CryptoKey,
   now?: number,
 ) => Promise<Result>;
 
@@ -203,7 +202,6 @@ export type TargetSpec<T extends BulkEmailTarget> = {
   /** Fast count and label for the compose page without full PII decryption. */
   readonly composeSummaryPart: (
     target: T,
-    privateKey: CryptoKey,
     now: number,
   ) =>
     | PagePart<ComposeSummary | null>

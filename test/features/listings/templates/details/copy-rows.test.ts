@@ -12,7 +12,6 @@ import { testListingWithCount } from "#test-utils/factories.ts";
 /** Render the listing overview record sheet for one listing, roster trimmed away. */
 const detailRows = (listing: Parameters<typeof testListingWithCount>[0]) => {
   const html = renderListingDetail({
-    allowedDomain: "localhost",
     attendees: [],
     listing: testListingWithCount(listing),
   });
@@ -134,7 +133,6 @@ describe("listing details table copy rows", () => {
     assertStringIncludes(child, 'id="embed-toggle-1"');
 
     const suppressedChild = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: testListingWithCount({ id: 12 }),
       publicPage: "child",
@@ -152,7 +150,6 @@ describe("listing details table copy rows", () => {
 
   it("an inactive listing names its switched-off page instead of the links", () => {
     const inactive = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: testListingWithCount({ id: 12 }),
       publicPage: "inactive",

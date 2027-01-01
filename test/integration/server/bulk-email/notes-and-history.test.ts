@@ -21,7 +21,6 @@ import {
   expectRedirect,
 } from "#test-utils/assertions.ts";
 import { seedOrderActivity } from "#test-utils/contact-tokens.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   buildAttendeeEditForm,
@@ -29,7 +28,11 @@ import {
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { useFetchStub } from "#test-utils/fetch-stub.ts";
-import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import {
+  adminFormPost,
+  adminGet,
+  withTestSession,
+} from "#test-utils/session.ts";
 import { seedDraft, seedListingWithAttendees, useResend } from "./helpers.ts";
 
 describeWithEnv("server bulk email > notes and history", { db: true }, () => {
@@ -116,9 +119,8 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       await adminFormPost("/admin/emails/send", {});
 
       // Each recipient now has one contact.
-      const stats = await getContactRecord(
-        await hashEmail("alice@example.com"),
-        await getTestPrivateKey(),
+      const stats = await withTestSession(async () =>
+        getContactRecord(await hashEmail("alice@example.com")),
       );
       expect(stats.contactCount).toBe(1);
       expect(stats.lastSubject).toBe("First");
@@ -143,7 +145,6 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
         1,
         "07700 900333",
       );
-      const pk = await getTestPrivateKey();
       const emailHash = await hashEmail("alice@example.com");
       const phoneHash = await hashPhone("07700 900333");
 
@@ -180,11 +181,11 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
       );
       await seedOrderActivity("alice@example.com", "", "admin", "tok-bulk-adm");
       await saveContactRecord(emailHash, {
-        ...(await getContactRecord(emailHash, pk)),
+        ...(await withTestSession(() => getContactRecord(emailHash))),
         adminNotes: "**Email VIP** customer",
       });
       await saveContactRecord(phoneHash, {
-        ...(await getContactRecord(phoneHash, pk)),
+        ...(await withTestSession(() => getContactRecord(phoneHash))),
         adminNotes: "**Phone VIP** customer",
       });
 

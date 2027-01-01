@@ -7,10 +7,10 @@ import {
   seedChoiceAndTextQuestions,
 } from "#test/shared/db/questions/helpers.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { expectQueryRows } from "#test-utils/query-rows.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 describeWithEnv("db > attendee answers > mixed answers", { db: true }, () => {
@@ -84,10 +84,11 @@ describeWithEnv("db > attendee answers > mixed answers", { db: true }, () => {
         },
       ]),
     );
-    const key = await getTestPrivateKey();
     for (const { attendee, texts } of selections) {
       expect(
-        await readTestPart(attendeeTextAnswersPart(attendee.id, key)),
+        await withTestSession(() =>
+          readTestPart(attendeeTextAnswersPart(attendee.id)),
+        ),
       ).toEqual(new Map([[textQuestion.id, texts.at(-1)]]));
     }
     await expectQueryRows(

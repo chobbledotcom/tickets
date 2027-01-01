@@ -27,6 +27,7 @@ import {
   greaterThan,
   hasIdsToRead,
   type IdFilter,
+  type NonEmptyIds,
   type ValuesStatement,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -106,7 +107,7 @@ const mergeBookingsStatement = <Row>(
   );
 
 export const mergeBookingsByIdsPart = (
-  attendeeIds: readonly [number, ...number[]],
+  attendeeIds: NonEmptyIds,
 ): PagePart<Map<number, ListingAttendeeRow[]>> =>
   projectPart(
     primaryPageRows(
@@ -442,20 +443,17 @@ export const attendeesByIdsPart = (ids: number[], kind?: AttendeeKindFilter) =>
 type StoredContact = { id: number; piiBlob: OwnerKeyEncrypted | "" };
 
 /** Only an in-memory attendee can have an empty blob. */
-export const openStoredContact = (
-  piiBlob: StoredContact["piiBlob"],
-  privateKey: CryptoKey,
-) => decryptPiiBlob(piiBlob as OwnerKeyEncrypted, privateKey);
+export const openStoredContact = (piiBlob: StoredContact["piiBlob"]) =>
+  decryptPiiBlob(piiBlob as OwnerKeyEncrypted);
 
 export const attendeeNames = async (
   rows: StoredContact[],
-  privateKey: CryptoKey,
 ): Promise<Map<number, string>> =>
   new Map(
     await mapConcurrent(
       CRYPTO_CONCURRENCY,
       async ({ id, piiBlob }: StoredContact) =>
-        [id, (await openStoredContact(piiBlob, privateKey)).name] as const,
+        [id, (await openStoredContact(piiBlob)).name] as const,
     )(rows),
   );
 
@@ -464,10 +462,10 @@ const contactPart =
     select: (ids: Ids) => RowsStatement<Row>,
     project: (names: Map<number, string>, rows: Row[]) => Value,
   ) =>
-  (ids: Ids, key: () => Promise<CryptoKey>) =>
+  (ids: Ids) =>
     projectPageRows(hasIdsToRead(ids) ? select(ids) : null, async (rows) => {
       const names = rows.length
-        ? await attendeeNames(rows, await key())
+        ? await attendeeNames(rows)
         : new Map<number, string>();
       return project(names, rows);
     });
@@ -489,8 +487,7 @@ export const attendeeLinksPart = contactPart(
  */
 export const getAttendeeOrNull = async (
   id: number,
-  privateKey: CryptoKey,
 ): Promise<Attendee | null> => {
   const row = await getAttendeeRaw(id);
-  return row ? decryptAttendeeFields(row, privateKey) : null;
+  return row ? decryptAttendeeFields(row) : null;
 };

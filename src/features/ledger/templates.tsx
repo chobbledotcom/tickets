@@ -52,7 +52,6 @@ import { PageBlock } from "#templates/components/page-structure.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { TableActionRow } from "#templates/components/table-action-row.tsx";
 import type { ColumnKind } from "#templates/components/table-columns.ts";
-import type { AdminSession } from "#types";
 import {
   LedgerDateRange,
   type LedgerFilterData,
@@ -346,7 +345,6 @@ const LedgerStats = ({ data }: { data: LedgerPageData }): JSX.Element => (
 
 /** Render a page under the Ledger nav section. */
 export const ledgerPage = (
-  session: AdminSession,
   title: string,
   body: PageBody,
   opts: { error?: string | undefined; guide?: true } = {},
@@ -356,7 +354,6 @@ export const ledgerPage = (
     flash: { error: opts.error },
     guide: opts.guide,
     route: "ledger",
-    session,
     title,
   });
 
@@ -366,12 +363,8 @@ export const ledgerPage = (
  * hidden). `truncated` surfaces a "showing recent" note when older transfers
  * were dropped, like the global log.
  */
-export const adminLedgerPage = (
-  data: LedgerPageData,
-  session: AdminSession,
-): string =>
+export const adminLedgerPage = (data: LedgerPageData): string =>
   ledgerPage(
-    session,
     t("admin.ledger.heading"),
     () => (
       <>

@@ -22,7 +22,6 @@ const rawValue = (key: AttendeeColumnKey, row: AttendeeTableRow): unknown => {
   if (read === undefined) throw new Error(`Column ${key} has no raw value`);
   const opts: AttendeeColumnOpts = {
     adminLinks: true,
-    allowedDomain: "example.com",
     answerQuestionMap: new Map(),
     answerTextMap: new Map(),
     phonePrefix: "44",

@@ -37,7 +37,7 @@ import { adminSupportPage } from "./templates.tsx";
 const SUPPORT_PATH = adminPattern("support");
 
 /** GET /admin/support — the page answers 404 when support is off. */
-const supportGetRoute = authResponsePageRoute(SUPPORT_PATH)(async (session) => {
+const supportGetRoute = authResponsePageRoute(SUPPORT_PATH)(async () => {
   if (!isSupportEnabled()) return notFoundResponse();
   const supportText = getSupportPageText();
   await addPageImageUrls([supportText]);
@@ -45,7 +45,6 @@ const supportGetRoute = authResponsePageRoute(SUPPORT_PATH)(async (session) => {
     adminSupportPage({
       formActive: isSupportFormActive(),
       nagLabel: supportNagLabel(),
-      session,
       supportText,
     }),
   );

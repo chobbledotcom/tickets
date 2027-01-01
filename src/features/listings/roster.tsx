@@ -91,7 +91,6 @@ export const ListingRosterPanel = (opts: ListingPanelOptions): JSX.Element => {
   const v = listingRosterView(opts);
   const {
     listing,
-    allowedDomain,
     attendees = [],
     list,
     phonePrefix,
@@ -126,7 +125,6 @@ export const ListingRosterPanel = (opts: ListingPanelOptions): JSX.Element => {
         notes={systemNotes}
       />
       <AttendeesSection
-        allowedDomain={allowedDomain}
         emailDayHref={emailDayHrefFor(
           listing.id,
           v.dateFilter,

@@ -34,9 +34,7 @@ import { refundReferenceProblemMessage } from "#features/refunds/readiness-probl
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface/index.ts";
-import { getEffectiveDomain } from "#shared/config.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { isOwnerRole } from "#types";
 import { AttendeeFormPanel } from "./form.tsx";
 import { bookingsFromExisting } from "./form-dates.ts";
@@ -186,14 +184,12 @@ const ATTENDEE_ACTIONS: readonly ActionDef<ActionCustomer>[] = [
 
 const editPanel = twoStagePanelPart({
   render: (data: AttendeeFormTemplateData) => AttendeeFormPanel({ data }),
-  stage1: async (id: number) => {
-    const key = await requireRequestPrivateKey();
-    return combinePageParts({
+  stage1: (id: number) =>
+    combinePageParts({
       listings: allListingsPart(),
       paths: packagePathsPart(),
-      selection: questionsForAttendeePart(id, key),
-    });
-  },
+      selection: questionsForAttendeePart(id),
+    }),
   stage2: (
     entity: CustomerMoneyRecord,
     ctx,
@@ -232,7 +228,6 @@ const overviewPanel = postPanelPart(
       bookings: bookingsFromExisting(existing, bookedListings),
       paymentRefresh: paymentRefreshControl(attendee.id, paymentReferences),
       ...attendeeSummaryRows({
-        allowedDomain: getEffectiveDomain(),
         attendee,
         hasRealLine: hasBooking(entity),
         invoices,

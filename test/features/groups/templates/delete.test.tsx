@@ -2,8 +2,8 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminGroupDeletePage } from "#features/groups/delete-page.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testGroup } from "#test-utils/factories.ts";
@@ -14,7 +14,7 @@ describe("adminGroupDeletePage", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders the heading, confirm copy, note, and prompt", () => {
-    const html = adminGroupDeletePage(group, OWNER_SESSION);
+    const html = withOwnerRole(() => adminGroupDeletePage(group));
 
     expectIncludesAll(html, [
       'action="/admin/groups/5/delete"',
@@ -33,24 +33,22 @@ describe("adminGroupDeletePage", () => {
       slug: "fish-chips",
     });
 
-    const html = adminGroupDeletePage(tricky, OWNER_SESSION);
+    const html = withOwnerRole(() => adminGroupDeletePage(tricky));
 
     assertStringIncludes(html, "<strong>Fish &amp; Chips &lt;b&gt;</strong>");
     assert(!html.includes("Chips <b>"));
   });
 
   it("renders a non-dangerous submit button", () => {
-    const html = adminGroupDeletePage(group, OWNER_SESSION);
+    const html = withOwnerRole(() => adminGroupDeletePage(group));
 
     assert(!html.includes('<button class="danger" type="submit">'));
     expectIncludesAll(html, ["/icons.svg#check", "Delete Group"]);
   });
 
   it("renders a rejected-submit error", () => {
-    const html = adminGroupDeletePage(
-      group,
-      OWNER_SESSION,
-      "Group Name does not match.",
+    const html = withOwnerRole(() =>
+      adminGroupDeletePage(group, "Group Name does not match."),
     );
 
     assertStringIncludes(html, "Group Name does not match.");

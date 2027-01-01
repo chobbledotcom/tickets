@@ -19,6 +19,7 @@ import {
   earliestGroupCapOverflow,
   parseAggregatesForRole,
 } from "#features/listings/edit-save.ts";
+import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
 import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -31,27 +32,21 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { testFormParams } from "#test-utils/form-values.ts";
 import { adminMultipartPost } from "#test-utils/session.ts";
-import type { AdminSession } from "#types";
-
-const sessionOf = (adminLevel: "owner" | "editor"): AdminSession =>
-  ({ adminLevel }) as AdminSession;
 
 const formWithAggregates = (bookedQuantity: string, ticketsCount: string) =>
   testFormParams({ bookedQuantity, ticketsCount });
 
 describe("edit save path > aggregates by role", () => {
   it("an editor's crafted owner-level figures are ignored, never trusted", () => {
-    const result = parseAggregatesForRole(
-      sessionOf("editor"),
-      formWithAggregates("99", "99"),
+    const result = ensureAdminSurface("editor", () =>
+      parseAggregatesForRole(formWithAggregates("99", "99")),
     );
     expect(result).toEqual({ input: null, ok: true });
   });
 
   it("staff submissions parse the editable aggregates", () => {
-    const result = parseAggregatesForRole(
-      sessionOf("owner"),
-      formWithAggregates("12", "13"),
+    const result = ensureAdminSurface("owner", () =>
+      parseAggregatesForRole(formWithAggregates("12", "13")),
     );
     expect(result.ok).toBe(true);
     if (result.ok) {

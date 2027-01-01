@@ -1,12 +1,16 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it } from "@std/testing/bdd";
+import { afterEach, beforeAll, describe, it } from "@std/testing/bdd";
 import {
   BookingStatusBadges,
   InactiveNote,
 } from "#features/attendees/detail.tsx";
 import { attendeeSummaryRows } from "#features/attendees/page.tsx";
 import type { InvoiceSummary } from "#features/invoices/db.ts";
+import {
+  resetEffectiveDomain,
+  setEffectiveDomainForTest,
+} from "#shared/config.ts";
 import { renderSection } from "#templates/admin/entity-pages.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
@@ -28,8 +32,8 @@ const renderDetail = (
   hasRealLine = true,
   invoices: readonly InvoiceSummary[] = [],
 ): string => {
+  setEffectiveDomainForTest(ALLOWED_DOMAIN);
   const { customerRows, orderRows } = attendeeSummaryRows({
-    allowedDomain: ALLOWED_DOMAIN,
     attendee,
     hasRealLine,
     invoices,
@@ -45,6 +49,10 @@ const renderDetail = (
 
 beforeAll(() => {
   setupTestEncryptionKey();
+});
+
+afterEach(() => {
+  resetEffectiveDomain();
 });
 
 describe("attendee summary section", () => {

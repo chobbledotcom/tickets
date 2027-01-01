@@ -344,35 +344,38 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
     requestedTab: string,
     opts: RenderPageOpts<E, Id> = {},
   ): Promise<Response> =>
-    ensureAdminSurface(session.adminLevel, async () => {
-      const loaded = await loadEntityPage(
-        def,
-        { id, opts, requestedTab, session },
-        {
-          basePath,
-          loadSection,
-          panelSections,
-          resolveSlot,
-          visibleBeforeEntity,
-          visibleTab,
-        },
-      );
-      if (loaded === null) return notFoundResponse();
-      return htmlResponse(
-        entityPageView({
-          banner: loaded.banner,
-          guide: def.guide,
-          proseExtra: loaded.proseExtra,
-          route: def.navRoute ?? def.destination,
-          sections: loaded.sections,
-          session,
-          tabs: loaded.links,
-          title: def.titleOf(loaded.entity),
-          titleNav: loaded.titleNav,
-        }),
-        opts.status ?? 200,
-      );
-    });
+    ensureAdminSurface(
+      session.adminLevel,
+      async () => {
+        const loaded = await loadEntityPage(
+          def,
+          { id, opts, requestedTab, session },
+          {
+            basePath,
+            loadSection,
+            panelSections,
+            resolveSlot,
+            visibleBeforeEntity,
+            visibleTab,
+          },
+        );
+        if (loaded === null) return notFoundResponse();
+        return htmlResponse(
+          entityPageView({
+            banner: loaded.banner,
+            guide: def.guide,
+            proseExtra: loaded.proseExtra,
+            route: def.navRoute ?? def.destination,
+            sections: loaded.sections,
+            tabs: loaded.links,
+            title: def.titleOf(loaded.entity),
+            titleNav: loaded.titleNav,
+          }),
+          opts.status ?? 200,
+        );
+      },
+      session.settingsNagItems,
+    );
 
   const renderTab = (
     request: Request,

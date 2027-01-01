@@ -11,7 +11,7 @@ import {
 } from "#templates/admin/resource-pages.tsx";
 import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
 import { getBuiltSiteForm } from "#templates/fields/admin.ts";
-import type { AdminSession, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 import type { BuiltSitesSort } from "./list.ts";
 import { BuiltSitesListActions, BuiltSitesListBody } from "./list-parts.tsx";
 import { builtSiteRecord } from "./record.ts";
@@ -19,7 +19,6 @@ import { type BuiltSite, DEFAULT_UPDATE_TIER } from "./types.ts";
 
 export const adminBuiltSitesPage = (
   sites: BuiltSite[],
-  session: AdminSession,
   renewalTiers: ListingWithCount[] = [],
   sort: BuiltSitesSort = "name",
 ): string => {
@@ -40,7 +39,6 @@ export const adminBuiltSitesPage = (
     ),
     guide: true,
     route: "builtSites",
-    session,
     title: t("built_sites.list_title"),
   });
 };

@@ -37,7 +37,6 @@ import { publicListingsPageServes } from "#shared/public/listings-mode.ts";
 import { PUBLIC_PAGES } from "#shared/public/pages.ts";
 import { requirePublicSite } from "#shared/public/site.ts";
 import type { ResponseHandler } from "#shared/response/steps.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { type ListingWithCount, sortListings } from "#shared/sort-listings.ts";
 import type { Attendee } from "#types";
 import {
@@ -168,7 +167,6 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
     request,
     { allowApiKey: true, body: "json", roles: ["owner", "manager", "agent"] },
     async (session) => {
-      const privateKey = await requireRequestPrivateKey();
       const datedListings = (await getAllListings()).filter((listing) =>
         Boolean(listing.date),
       );
@@ -179,7 +177,7 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
         true,
       );
       const filtered = await filterCalendarFeedAttendees(rawAttendees, session);
-      const attendees = await decryptAttendees(filtered, privateKey);
+      const attendees = await decryptAttendees(filtered);
       const domain = getEffectiveDomain();
       const dtstamp = nowIso();
       const events = attendees.map((attendee) =>

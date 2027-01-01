@@ -20,7 +20,6 @@ import {
   refreshPaymentAsStripe,
   setupListingAndAttendee,
 } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { dropAttendeeBookings } from "#test-utils/db-helpers/booking-shapes.ts";
@@ -229,9 +228,9 @@ describeWithEnv(
         // The "no manual refund needed" note belongs to a quantity-0
         // placeholder only. A normal booking has sale legs as well as payment
         // legs, so it must not pick up the placeholder's note.
-        const notes = await getNotesFor(
-          attendeeNotes(attendee.id),
-          await getTestPrivateKey(),
+        const { withTestSession } = await import("#test-utils/session.ts");
+        const notes = await withTestSession(() =>
+          getNotesFor(attendeeNotes(attendee.id)),
         );
         expect(
           notes.some((note) => note.note.includes("Refund confirmed")),

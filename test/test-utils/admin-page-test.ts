@@ -3,19 +3,18 @@ import {
   parseEnabledFeatures,
   setFeatureEnabled,
 } from "#shared/admin/features.ts";
+import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import type { SiteMode } from "#shared/read-only-mode.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
-import type { AdminLevel, AdminSession } from "#types";
-
-/** Owner session for tests that render an admin page template directly. */
-export const OWNER_SESSION: AdminSession = { adminLevel: "owner" };
+import type { AdminLevel, LabeledLink } from "#types";
 
 export type TestAdminSurfaceOptions = {
   builder?: boolean;
   enabled?: readonly AdminFeatureKey[];
   mode?: SiteMode;
+  settingsNagItems?: readonly LabeledLink[];
 };
 
 /** An admin surface context for direct render and scope tests. */
@@ -31,9 +30,16 @@ export const testAdminSurface = (
     parseEnabledFeatures(""),
   ),
   mode: options.mode ?? "normal",
+  ...(options.settingsNagItems !== undefined
+    ? { settingsNagItems: options.settingsNagItems }
+    : {}),
   storage: false,
   support: false,
 });
+
+/** Run `fn` inside a live owner admin surface scope. */
+export const withOwnerRole = <T>(fn: () => T): T =>
+  ensureAdminSurface("owner", fn);
 
 /** Prime the test encryption key and sign a CSRF token — the setup every
  *  admin page template test needs before it renders a page. Pass this to

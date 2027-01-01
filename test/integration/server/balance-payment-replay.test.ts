@@ -83,15 +83,16 @@ describeWithEnv("server (balance payment replay)", { db: true }, () => {
     const { getRefundPaymentReferences } = await import(
       "#db/payment-references.ts"
     );
-    const { getTestPrivateKey } = await import("#test-utils/crypto.ts");
+    const { withTestSession } = await import("#test-utils/session.ts");
     const { requireCompleteRefundReferences } = await import(
       "#test-utils/payment-references.ts"
     );
     const references = requireCompleteRefundReferences(
       (
-        await getRefundPaymentReferences(
-          [{ currentPaymentId: "", id: attendeeId }],
-          await getTestPrivateKey(),
+        await withTestSession(() =>
+          getRefundPaymentReferences([
+            { currentPaymentId: "", id: attendeeId },
+          ]),
         )
       ).get(attendeeId)!,
     );

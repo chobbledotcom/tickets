@@ -27,7 +27,6 @@ import {
 import { t } from "#i18n";
 import type { FormParams } from "#shared/forms/data.ts";
 import { reportRefundNotRecorded } from "#shared/invariant-errors.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { Attendee } from "#types";
 import { attendeeActions } from "./route-helpers.ts";
 
@@ -65,11 +64,10 @@ const loadRefreshState = async (
   const ctx = await loadRefreshContext(attendeeId);
   if (!ctx) return htmlResponse("", 404);
   const { attendee, listingId } = ctx;
-  const privateKey = await requireRequestPrivateKey();
-  const referenceSet = await getRefundPaymentReferencesForAttendee(
-    { currentPaymentId: attendee.payment_id, id: attendee.id },
-    privateKey,
-  );
+  const referenceSet = await getRefundPaymentReferencesForAttendee({
+    currentPaymentId: attendee.payment_id,
+    id: attendee.id,
+  });
   if (referenceSet.kind !== "complete") {
     return redirect(
       `/admin/attendees/${attendeeId}`,

@@ -28,6 +28,7 @@ import { t } from "#i18n";
 import { refusalText } from "#shared/param-faults.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { errorResult, okResult } from "#shared/result.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -135,10 +136,8 @@ const unrelatedUpdateInput = async (
 ): Promise<{ input: ListingInput; resolved: ListingWithCount }> => {
   const resolved = await getListingWithCount(listingId);
   if (!resolved) throw new Error(`no listing ${listingId} in the database`);
-  const result = await bodyToUpdateInput(
-    { description: "Unrelated edit" },
-    resolved,
-    { adminLevel: "owner" },
+  const result = await withOwnerRole(() =>
+    bodyToUpdateInput({ description: "Unrelated edit" }, resolved),
   );
   if (!result.ok) throw new Error(refusalText(result.error));
   return { input: result.value, resolved };
@@ -229,14 +228,15 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     const listing = await createTestListing({ name: "Late package member" });
     const resolved = await getListingWithCount(listing.id);
     if (!resolved) throw new Error(`no listing ${listing.id} in the database`);
-    const result = await bodyToUpdateInput(
-      {
-        can_pay_more: true,
-        description: "Unrelated edit",
-        max_price: 5_000,
-      },
-      resolved,
-      { adminLevel: "owner" },
+    const result = await withOwnerRole(() =>
+      bodyToUpdateInput(
+        {
+          can_pay_more: true,
+          description: "Unrelated edit",
+          max_price: 5_000,
+        },
+        resolved,
+      ),
     );
     if (!result.ok) throw new Error(refusalText(result.error));
 
@@ -283,10 +283,8 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     );
     const resolved = await getListingWithCount(listing.id);
     if (!resolved) throw new Error(`no listing ${listing.id} in the database`);
-    const result = await bodyToUpdateInput(
-      { description: "Unrelated edit" },
-      resolved,
-      { adminLevel: "owner" },
+    const result = await withOwnerRole(() =>
+      bodyToUpdateInput({ description: "Unrelated edit" }, resolved),
     );
     if (!result.ok) throw new Error(refusalText(result.error));
 

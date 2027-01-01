@@ -23,9 +23,7 @@ import { itemImagesPart } from "#features/images/item-routes.ts";
 import { ItemImagesPanel } from "#features/images/templates.tsx";
 import { packageShareable } from "#features/public/group-liveness.ts";
 import { buyerSeesMember } from "#features/public/group-members.ts";
-import { getEffectiveDomain } from "#shared/config.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import { type Group, isOwnerRole, type ListingWithCount } from "#types";
 import { GroupAttendeesPanel } from "./attendees-panel.tsx";
@@ -76,7 +74,6 @@ export const groupOverviewPanel = panelPart(
       ...(isOwnerRole(ctx.session.adminLevel)
         ? { ledgerHref: `/admin/ledger?group=${group.id}` }
         : {}),
-      allowedDomain: getEffectiveDomain(),
       attendees: overview.attendees,
       group,
       listings: overview.includeChoices
@@ -94,18 +91,18 @@ export const groupOverviewPanel = panelPart(
   },
 );
 
-const rosterPart = (id: number, key: CryptoKey) =>
+const rosterPart = (id: number) =>
   combinePageParts(
     {
       ...groupRosterParts(id),
-      ...groupAnswerDataParts(id, key),
+      ...groupAnswerDataParts(id),
       ...groupPriceParts(id),
     },
-    (roster) => ({ ...roster, key }),
+    (roster) => roster,
   );
 
 export const groupRosterPanel = panelPart(
-  async (id: number) => rosterPart(id, await requireRequestPrivateKey()),
+  (id: number) => rosterPart(id),
   async (roster, group: Group) => {
     const pricing = groupPricingFrom(
       group,
@@ -123,12 +120,7 @@ export const groupRosterPanel = panelPart(
         }
       : undefined;
     return GroupAttendeesPanel({
-      allowedDomain: getEffectiveDomain(),
-      attendees: await decryptAttendees(
-        roster.raw,
-        roster.key,
-        pricing.hasPaidListing,
-      ),
+      attendees: await decryptAttendees(roster.raw, pricing.hasPaidListing),
       group,
       listings: roster.listings,
       // The display hides refunds on free listings. Check-in still excludes them.

@@ -18,10 +18,14 @@ import { renderMarkdown } from "#shared/markdown/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { createOwing } from "#test/features/invoices/helpers.ts";
 import { assertJson } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { describeWithRecordFeatures } from "#test-utils/feature-suites.ts";
-import { adminFormPost, adminGet, apiRequest } from "#test-utils/session.ts";
+import {
+  adminFormPost,
+  adminGet,
+  apiRequest,
+  withTestSession,
+} from "#test-utils/session.ts";
 import {
   expectFormStoresMarkdown,
   MARKDOWN_BOX,
@@ -235,9 +239,8 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
   it("a record note keeps the indentation of a code block", async () => {
     const { id } = await createTestGroup({ name: "Noted group" });
     await adminFormPost(`/admin/groups/${id}/note`, { note: MARKDOWN_BOX });
-    const notes = await getNotesFor(
-      noteTargets.of("group")(id),
-      await getTestPrivateKey(),
+    const notes = await withTestSession(() =>
+      getNotesFor(noteTargets.of("group")(id)),
     );
     expect(notes.map((row) => row.note)).toEqual([MARKDOWN_CODE]);
   });
@@ -247,7 +250,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     await adminFormPost(`/admin/history/${base64ToBase64Url(hash)}`, {
       adminNotes: MARKDOWN_BOX,
     });
-    const record = await getContactRecord(hash, await getTestPrivateKey());
+    const record = await withTestSession(() => getContactRecord(hash));
     expect(record.adminNotes).toBe(MARKDOWN_CODE);
   });
 

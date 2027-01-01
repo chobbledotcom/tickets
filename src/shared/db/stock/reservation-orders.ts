@@ -13,7 +13,6 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { todayDateInTz } from "#shared/timezone/index.ts";
 import type { BookingStock } from "./booking-stock.ts";
 import { liveHoldRows } from "./hold-reads.ts";
@@ -35,7 +34,7 @@ const namedOrders = async <
 ) => {
   if (!rows.length) return [];
   const contacts = uniqueBy((row: Row) => row.id)(rows);
-  const names = await attendeeNames(contacts, await requireRequestPrivateKey());
+  const names = await attendeeNames(contacts);
   return rows.map(({ id, piiBlob: _sealed, ...row }) => ({
     ...row,
     attendeeId: id,

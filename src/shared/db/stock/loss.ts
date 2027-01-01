@@ -23,7 +23,6 @@ import { byId, requiredMapValue, uniqueBy } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { nameActivity } from "#shared/rest/record.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { statusChangeOf } from "#shared/stock/items.ts";
 import {
   analyzeLossImpact,
@@ -263,7 +262,7 @@ export const reviewLossForPage = (
       otherRows,
     ).map((r) => ({ id: r.attendeeId, piiBlob: r.piiBlob }));
     const names = contacts.length
-      ? await attendeeNames(contacts, await requireRequestPrivateKey())
+      ? await attendeeNames(contacts)
       : new Map<number, string>();
     const holdsById = byId(holdRows);
     const hydrate = (rows: readonly LossAllocationRow[]): LossOrderView[] =>

@@ -18,7 +18,7 @@ import {
   routeParamNames,
 } from "#shared/route-pattern.ts";
 import { firstDuplicateOrNull } from "#shared/seen-before.ts";
-import type { AdminLevel } from "#types";
+import type { AdminLevel, LabeledLink } from "#types";
 
 export interface AdminSurfaceContext {
   readonly adminLevel: AdminLevel;
@@ -26,6 +26,7 @@ export interface AdminSurfaceContext {
   readonly domains: boolean;
   readonly enabledFeatures: EnabledFeatures;
   readonly mode: SiteMode;
+  readonly settingsNagItems?: readonly LabeledLink[];
   readonly storage: boolean;
   readonly support: boolean;
 }

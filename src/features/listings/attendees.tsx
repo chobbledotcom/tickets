@@ -138,7 +138,6 @@ export const filterAttendees = (
 
 export const AttendeesSection = ({
   list,
-  allowedDomain,
   emailDayHref,
   returnUrl,
   tableRows,
@@ -146,7 +145,6 @@ export const AttendeesSection = ({
   phonePrefix,
 }: {
   list: RosterListView;
-  allowedDomain: string;
   emailDayHref: string | undefined;
   returnUrl: string;
   tableRows: AttendeeTableRow[];
@@ -162,7 +160,6 @@ export const AttendeesSection = ({
       }
       options={attendeeTableOptions({
         activeFilter: list.state.checkin,
-        allowedDomain,
         phonePrefix,
         // The caller ordered the rows through attendeeListOrder, the same
         // helper the CSV export applies.

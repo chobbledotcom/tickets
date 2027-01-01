@@ -65,7 +65,6 @@ describe("AttendeesSection", () => {
   const sectionHtml = (emailDayHref: string | undefined): string =>
     String(
       AttendeesSection({
-        allowedDomain: "localhost",
         emailDayHref,
         list,
         phonePrefix: undefined,

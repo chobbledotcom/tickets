@@ -2,21 +2,22 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { attendeeCheckinQuantityPage } from "#features/attendees/checkin-quantity.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 import type { DisplayAttendee } from "#types";
 
 const renderPage = (attendee: Partial<DisplayAttendee>): string =>
-  attendeeCheckinQuantityPage({
-    attendee: testAttendee({ listing_id: 5, ...attendee }),
-    filter: "all",
-    listingName: "Show",
-    returnUrl: undefined,
-    session: OWNER_SESSION,
-  });
+  withOwnerRole(() =>
+    attendeeCheckinQuantityPage({
+      attendee: testAttendee({ listing_id: 5, ...attendee }),
+      filter: "all",
+      listingName: "Show",
+      returnUrl: undefined,
+    }),
+  );
 
 describe("attendee check-in quantity page", () => {
   beforeAll(setupAdminPageTest);

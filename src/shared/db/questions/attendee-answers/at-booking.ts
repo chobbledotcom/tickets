@@ -41,11 +41,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { idSet } from "#shared/fp/records.ts";
-import {
-  type OwnerKeyReader,
-  openOwnerAnswerRowsWith,
-  type ownerAnswerText,
-} from "./owner-text.ts";
+import { openOwnerAnswerRowsWith, type ownerAnswerText } from "./owner-text.ts";
 import {
   type AttendeeAnswerSet,
   bindPreparedSaveToAttendee,
@@ -370,10 +366,8 @@ const toBookedAnswer = async (
 const openBookedAnswers = openOwnerAnswerRowsWith(toBookedAnswer);
 
 /** One customer's answers now and at booking, in question order. */
-export const bookedAnswersPart = (attendeeId: number, key: OwnerKeyReader) =>
-  projectPageRows(bookedAnswersStatement(attendeeId), (rows) =>
-    openBookedAnswers(rows, key),
-  );
+export const bookedAnswersPart = (attendeeId: number) =>
+  projectPageRows(bookedAnswersStatement(attendeeId), openBookedAnswers);
 
 /** The current and original free-text answer for a line and unit. The
  * original still supplies the line and question when either is deleted. */

@@ -6,7 +6,6 @@ import {
   authPage,
   type SessionGuard,
 } from "#features/auth/index.ts";
-import type { AdminSession } from "#types";
 import type {
   AdminRecord,
   ListRowOf,
@@ -16,7 +15,6 @@ import type {
 
 type RenderList<Data, Extra extends unknown[] = []> = (
   data: Data,
-  session: AdminSession,
   ...extra: Extra
 ) => string | Promise<string>;
 
@@ -25,8 +23,7 @@ export const listWith = <Data>(
   load: (actor: RecordActor) => Promise<Data>,
   render: RenderList<Data>,
 ) => ({
-  render: async (session: AuthSession) =>
-    render(await load({ session }), session),
+  render: async (session: AuthSession) => render(await load({ session })),
 });
 
 /** Bind a PagePart read to its renderer so independent reads share one batch. */
@@ -35,7 +32,7 @@ export const listWithPart = <Data>(
   render: RenderList<Data, [request: Request]>,
 ) => ({
   render: async (session: AuthSession, request: Request) =>
-    render(await readPart(part({ session }, request)), session, request),
+    render(await readPart(part({ session }, request)), request),
 });
 
 export type RecordListConfig<Shape extends RecordShape> = {
@@ -53,11 +50,7 @@ export const listRouteFor = <Shape extends RecordShape>(
 ) => {
   if (renderListRequest) {
     return authPage(guard)(async (session, request) =>
-      renderListRequest(
-        await readPart(record.allPart({ session })),
-        session,
-        request,
-      ),
+      renderListRequest(await readPart(record.allPart({ session })), request),
     );
   }
   if (!renderList) return null;

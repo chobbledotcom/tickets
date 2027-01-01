@@ -4,16 +4,15 @@ import {
   getRefundCandidates,
   type RefundCandidate,
 } from "#features/refunds/candidates.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 /** Refund candidates for fixtures that deliberately contain only current
  * indexed history. A legacy row means the fixture itself is incomplete. */
 export const getCompleteRefundCandidates = async (
   attendees: Parameters<typeof getRefundCandidates>[0],
-  privateKey: CryptoKey,
 ): Promise<RefundCandidate[]> => {
-  const loaded = await getRefundCandidates(attendees, privateKey);
+  const loaded = await withTestSession(() => getRefundCandidates(attendees));
   const problem = {
     complete: "Test refund candidates are complete",
     legacy_unindexed:
@@ -28,12 +27,11 @@ export const getCompleteRefundCandidates = async (
 
 /** Load and decrypt one listing before applying the production candidate
  * contract. Raw attendee rows do not carry usable PII fields. */
-export const getCompleteRefundCandidatesForListing = async (
+export const getCompleteRefundCandidatesForListing = (
   listingId: number,
-): Promise<RefundCandidate[]> => {
-  const privateKey = await getTestPrivateKey();
-  return getCompleteRefundCandidates(
-    await decryptAttendees(await getAttendeesRaw(listingId), privateKey),
-    privateKey,
+): Promise<RefundCandidate[]> =>
+  withTestSession(async () =>
+    getCompleteRefundCandidates(
+      await decryptAttendees(await getAttendeesRaw(listingId)),
+    ),
   );
-};

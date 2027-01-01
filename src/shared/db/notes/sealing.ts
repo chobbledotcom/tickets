@@ -7,10 +7,10 @@
 
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
-
-import { openEach } from "#crypto/open-each.ts";
 import type { EnvKeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { mapParallel } from "#fp";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import type { SystemNote, SystemNoteRow, SystemNoteType } from "./types.ts";
 
 type SealedNote = OwnerKeyEncrypted | EnvKeyEncrypted;
@@ -33,20 +33,18 @@ export const sealNote = (
  * never renders. A placeholder only hides a whole-system failure behind an
  * unreachable branch. Let it throw.
  */
-export const openNote = async (
-  row: SystemNoteRow,
-  privateKey: CryptoKey,
-): Promise<SystemNote> => {
+export const openNote = async (row: SystemNoteRow): Promise<SystemNote> => {
   const { systemName: _systemName, ...visible } = row;
-  return { ...visible, note: await openText(row, privateKey) };
+  return { ...visible, note: await openText(row) };
 };
 
-const openText = (
-  row: SystemNoteRow,
-  privateKey: CryptoKey,
-): Promise<string> =>
+const openText = async (row: SystemNoteRow): Promise<string> =>
   row.type === "owner"
-    ? decryptWithOwnerKey(row.note as OwnerKeyEncrypted, privateKey)
+    ? decryptWithOwnerKey(
+        row.note as OwnerKeyEncrypted,
+        await requireRequestPrivateKey(),
+      )
     : decrypt(row.note as EnvKeyEncrypted);
 
-export const openNotes = openEach(openNote);
+export const openNotes = (rows: readonly SystemNoteRow[]) =>
+  mapParallel(openNote)([...rows]);

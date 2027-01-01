@@ -18,7 +18,6 @@ import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ConfirmForm } from "#templates/components/admin-save-forms.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
-import type { AdminSession } from "#types";
 import {
   defineLedgerEntryAddForm,
   type LedgerEntryAddOption,
@@ -43,7 +42,6 @@ type LedgerEntryPageData = {
   error?: string | undefined;
   names: LedgerNames;
   returnUrl: string;
-  session: AdminSession;
   values: LedgerEntryFormValues;
 };
 
@@ -61,12 +59,10 @@ const LedgerEntryCancel = ({
 
 const ledgerEntryPage = (
   headingKey: string,
-  session: AdminSession,
   error: string | undefined,
   child: PageBody,
 ): string =>
   ledgerPage(
-    session,
     t(headingKey),
     () => (
       <>
@@ -144,7 +140,6 @@ export const adminLedgerEntryNewPage = ({
   taxOrders,
   values,
   returnUrl,
-  session,
   error,
 }: LedgerEntryPageData & {
   account: AccountRef;
@@ -153,7 +148,6 @@ export const adminLedgerEntryNewPage = ({
 }): string =>
   ledgerEntryPage(
     "admin.ledger.add.heading",
-    session,
     error,
     <LedgerEntryForm
       action={`/admin/ledger/${account.type}/${account.id}/add`}
@@ -191,7 +185,6 @@ export const adminLedgerEntryEditPage = ({
   names,
   values,
   returnUrl,
-  session,
   error,
   taxRevision,
 }: LedgerEntryPageData & {
@@ -199,7 +192,7 @@ export const adminLedgerEntryEditPage = ({
   taxRevision: number | null;
   transfer: Transfer;
 }): string =>
-  ledgerEntryPage("admin.ledger.edit.heading", session, error, () => (
+  ledgerEntryPage("admin.ledger.edit.heading", error, () => (
     <>
       <div class="prose">
         <p>{humanDescription(transfer, accountCellFor(names))}</p>

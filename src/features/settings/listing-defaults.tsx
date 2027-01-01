@@ -24,7 +24,6 @@ import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
-import type { AdminSession } from "#types";
 
 const labelFor = (field: ListingDefaultField): string =>
   t(listingDefaultLabelKey(field));
@@ -221,7 +220,6 @@ const DefaultControl = ({
  * just confusing.
  */
 export const adminListingDefaultsPage = (
-  session: AdminSession,
   defaults: ListingDefaults,
   hasLogistics: boolean,
   bookNowText: string,
@@ -250,7 +248,6 @@ export const adminListingDefaultsPage = (
     ),
     guide: "listings",
     route: "listingDefaults",
-    session,
     title: t("listing_defaults.title"),
   });
 };

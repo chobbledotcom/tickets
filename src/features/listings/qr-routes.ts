@@ -53,7 +53,7 @@ import {
   checkUnlessBlank,
   validateName,
 } from "#templates/fields/validators.ts";
-import type { AdminSession, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 import { loadListingOr } from "./load.ts";
 import {
   type AdminListingQrResult,
@@ -123,7 +123,6 @@ const loadQrContext = (id: number): Promise<QrContext | null> =>
 /** The result and any error show the same dates that the form checked. */
 const renderPage = (
   context: QrContext,
-  session: AdminSession,
   values: AdminListingQrValues,
   extras: { error?: string; result?: AdminListingQrResult },
 ): Promise<Response> =>
@@ -135,7 +134,6 @@ const renderPage = (
           bookableDates: context.bookableDates,
           canDirectCheckout,
           listing,
-          session,
           values,
           ...extras,
         }),
@@ -276,13 +274,12 @@ const signAndRenderQr = async (
 /** Process a validated QR form submission and render the result panel */
 const generateAndRender = (
   context: QrContext,
-  session: AdminSession,
   values: AdminListingQrValues,
 ): Promise<Response> =>
   unlessChild(context.listing, async () => {
     const parsed = parsedFromValues(values);
     const result = await signAndRenderQr(context.listing, parsed);
-    return renderPage(context, session, values, { result });
+    return renderPage(context, values, { result });
   });
 
 /** POST /admin/listing/:id/qr */
@@ -295,10 +292,9 @@ const handlePost = createAuthedFormRoute<
   form: ({ bookableDates, listing }) =>
     createQrFormValidator(listing, bookableDates),
   loadContext: ({ id }) => loadQrContext(id),
-  onInvalid: ({ context, error, form, session }) =>
-    renderPage(context, session, extractRawValues(form), { error }),
-  onValid: ({ context, session, values }) =>
-    generateAndRender(context, session, values),
+  onInvalid: ({ context, error, form }) =>
+    renderPage(context, extractRawValues(form), { error }),
+  onValid: ({ context, values }) => generateAndRender(context, values),
 });
 
 /**

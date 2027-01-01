@@ -42,7 +42,7 @@ import {
   CONTACT_TEXTAREA_LIMIT,
   PHONE_FIELD_LENGTH,
 } from "#templates/fields/validators.ts";
-import { type AdminSession, MAX_DURATION_DAYS } from "#types";
+import { MAX_DURATION_DAYS } from "#types";
 import { EditLineAnswers } from "./form-line-answers.tsx";
 import { ListingEditor } from "./form-listing-editor.tsx";
 import {
@@ -362,15 +362,11 @@ export const AttendeeFormPanel = ({ data }: AttendeeFormProps): JSX.Element => (
 
 /** Render the standalone create page (/admin/attendees/new). Edit renders
  * through the attendee entity page instead. */
-export const attendeeFormPage = (
-  data: AttendeeFormTemplateData,
-  session: AdminSession,
-): string =>
+export const attendeeFormPage = (data: AttendeeFormTemplateData): string =>
   renderAdminPageSpec({
     body: <AttendeeFormPanel data={data} />,
     // The title lives inside the form (see AttendeeEditForm), so the page shell
     // carries no prose heading of its own — just the <title> for the tab.
     route: "attendeeNew",
-    session,
     title: t("attendee_form.title_create"),
   });

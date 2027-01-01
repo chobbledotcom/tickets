@@ -55,7 +55,7 @@ const saveFeatureChoice = async (
 export const handleFeatureGet: TypedRouteHandler<
   "GET /admin/features/:slug"
 > = (request, { slug }) =>
-  pageGuardRun("/admin/features/:slug", request, (session) =>
+  pageGuardRun("/admin/features/:slug", request, () =>
     withAdminFeature(slug, async (feature) => {
       const usage = await getAdminFeatureUsage();
       const enabled = enabledFeaturesWithUsage(settingsRead.features, usage)[
@@ -66,7 +66,6 @@ export const handleFeatureGet: TypedRouteHandler<
           enabled,
           feature,
           inUse: usage[feature.key],
-          session,
           theme: settingsRead.theme,
           warehouse:
             feature.key === "warehouse" &&

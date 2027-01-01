@@ -5,6 +5,7 @@ import { bodyToUpdateInput } from "#features/listings/api-body.ts";
 import { recurringPlanError } from "#features/subscriptions/listing-rules.ts";
 import { t } from "#i18n";
 import { requireSuccess } from "#shared/result.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withMonthlyPlan } from "#test-utils/db-helpers/subscriptions.ts";
@@ -12,10 +13,15 @@ import { withEnv } from "#test-utils/env.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 /** The update input that `body` merges over the stored listing. */
-const mergedUpdate = async (listingId: number, body: Record<string, unknown>) =>
-  requireSuccess(
-    await bodyToUpdateInput(body, (await getListingWithCount(listingId))!),
+const mergedUpdate = async (
+  listingId: number,
+  body: Record<string, unknown>,
+) => {
+  const stored = (await getListingWithCount(listingId))!;
+  return requireSuccess(
+    await withOwnerRole(() => bodyToUpdateInput(body, stored)),
   );
+};
 
 describeWithEnv(
   "built-site plan fields in a merged update input",
@@ -31,7 +37,9 @@ describeWithEnv(
       const storedPlan = await getListingWithCount(plan.id);
       if (!storedPlan) throw new Error(`created plan ${plan.id} is missing`);
       const input = requireSuccess(
-        await bodyToUpdateInput({ max_attendees: 12 }, storedPlan),
+        await withOwnerRole(() =>
+          bodyToUpdateInput({ max_attendees: 12 }, storedPlan),
+        ),
       );
       expect(input).toMatchObject({
         assignBuiltSite: true,

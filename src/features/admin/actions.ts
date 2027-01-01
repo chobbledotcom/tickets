@@ -5,7 +5,6 @@
 import * as v from "valibot";
 import { logActivity } from "#db/activity-log.ts";
 import { attendeeLinksPart } from "#db/attendees/queries.ts";
-import { getAllListings } from "#db/listings/records.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import type { IdFilter } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
@@ -23,7 +22,6 @@ import {
 import { adminDestinationAt } from "#shared/admin-surface/index.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import type { FormParams } from "#shared/forms/data.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { IsoMonthSchema } from "#shared/validation/date.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";
 import { paramOr, readSearchParams } from "#shared/validation/params.ts";
@@ -53,12 +51,9 @@ export const attendeeAndListingParts = (
   attendeeIds: IdFilter,
   listingIds: IdFilter,
 ) => ({
-  attendees: attendeeLinksPart(attendeeIds, requireRequestPrivateKey),
+  attendees: attendeeLinksPart(attendeeIds),
   listings: namesByIdsPart(tables.listings, listingIds),
 });
-
-export const listingsAndPrivateKey = () =>
-  Promise.all([getAllListings(), requireRequestPrivateKey()]);
 
 /** Error mapping: convert an Error into a redirect response */
 export type ErrorMapper = (error: Error) => Response;

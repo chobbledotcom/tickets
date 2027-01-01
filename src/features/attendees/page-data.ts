@@ -39,7 +39,6 @@ import { byId, fieldById, filter, requiredMapValue } from "#fp";
 import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact/info.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { taxSavePlanPart } from "#shared/tax/save.ts";
 import type { Attendee, ListingWithCount } from "#types";
 import { bookingWarningsPart } from "./booking-warnings.ts";
@@ -93,8 +92,7 @@ export const withRefundOffer = (
 export const loadAttendeeForEdit = async (
   id: number,
 ): Promise<LoadedAttendee | null> => {
-  const key = await requireRequestPrivateKey();
-  const record = await readPart(attendeeCorePart(id, key));
+  const record = await readPart(attendeeCorePart(id));
   return record === null ? null : withRefundOffer(record);
 };
 

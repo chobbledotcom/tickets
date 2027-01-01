@@ -8,7 +8,6 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { countPublicListings } from "#db/listings/catalog.ts";
 import { settings } from "#db/settings.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { errorRedirect, redirect } from "#features/http/response.ts";
 import { authPageAt, formPolicyAt } from "#features/http/route-gates.ts";
 import { settingsHandler, settingsToggle } from "#features/settings/helpers.ts";
@@ -44,27 +43,27 @@ import {
   adminSiteOrderPage,
 } from "./templates.tsx";
 
-type PageRenderer = (session: AuthSession) => string;
+type PageRenderer = () => string;
 
 /** Site-editing GET route that renders a site editor page */
 const siteGetRoute = (route: string, render: PageRenderer): RequestRoute =>
   authPageAt(route)(render);
 
 /** Render homepage editor with current state */
-const renderHomePage: PageRenderer = (session) =>
-  adminSiteHomePage(session, settings.websiteTitle, settings.homepageText);
+const renderHomePage: PageRenderer = () =>
+  adminSiteHomePage(settings.websiteTitle, settings.homepageText);
 
 /** Render contact editor with current state */
-const renderContactPage: PageRenderer = (session) =>
-  adminSiteContactPage(session, settings.contactPageText, {
+const renderContactPage: PageRenderer = () =>
+  adminSiteContactPage(settings.contactPageText, {
     botpoisonEnabled: isBotpoisonEnabled(),
     enabled: settings.contactFormEnabled,
     hasBusinessEmail: settings.businessEmail !== "",
   });
 
 /** Render listings page editor with current state */
-const renderListingsPage: PageRenderer = (session) =>
-  adminSiteListingsPage(session, settings.listingsIntroText, {
+const renderListingsPage: PageRenderer = () =>
+  adminSiteListingsPage(settings.listingsIntroText, {
     categoriesEnabled: settings.features.categories,
     listingMode: settings.listingMode,
     publicListingsMode: settings.publicListingsMode,
@@ -252,9 +251,9 @@ const sitePageRoutes = Object.fromEntries([
 /** Handle GET /admin/site/order - order page editor.
  * Loads the live listing count so the editor can warn when there is nothing to
  * show, then renders the toggle + intro-text forms. */
-const handleSiteOrderGet = authPageAt("siteOrder")(async (session) => {
+const handleSiteOrderGet = authPageAt("siteOrder")(async () => {
   const listingCount = await countPublicListings();
-  return adminSiteOrderPage(session, settings.orderIntroText, {
+  return adminSiteOrderPage(settings.orderIntroText, {
     enabled: settings.orderEnabled,
     listingCount,
   });

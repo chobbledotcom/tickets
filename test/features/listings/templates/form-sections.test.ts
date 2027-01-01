@@ -2,20 +2,22 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { listingFormState } from "#features/listings/form-sections.tsx";
-import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { registerListingTemplateHooks } from "./helpers.ts";
 
 /** The form sections for a listing template, with the smallest values the
  *  renderer needs. */
 const formSectionsHtml = (template: { id: string } | null): string =>
-  listingFormState(OWNER_SESSION, [], [], template)
-    .formSections({
-      advancedOpen: false,
-      customiseOpen: false,
-      durationWarning: "",
-      values: {},
-    })
-    .toString();
+  withOwnerRole(() =>
+    listingFormState([], [], template)
+      .formSections({
+        advancedOpen: false,
+        customiseOpen: false,
+        durationWarning: "",
+        values: {},
+      })
+      .toString(),
+  );
 
 describe("listing form sections", () => {
   registerListingTemplateHooks();

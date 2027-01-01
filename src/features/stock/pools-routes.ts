@@ -42,10 +42,9 @@ const pages = recordPages(stockPoolRecord, {
     ),
   deleteInput: (form) => form.getRaw("confirmIdentifier"),
   form: getStockPoolForm(),
-  renderDelete: (pool, session, error) =>
+  renderDelete: (pool, error) =>
     stockPoolDeletePage(
       pool,
-      session,
       error,
       error === t("stock.pool.error.pool_in_use"),
     ),

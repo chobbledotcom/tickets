@@ -57,6 +57,7 @@ import { upcomingServicingPart } from "#features/servicing/db.ts";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import { adminLandingPath } from "#shared/admin/pages.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { groupScopeOptions } from "#shared/ledger/scope.ts";
 import {
@@ -68,7 +69,7 @@ import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
 import { todayInTz } from "#shared/timezone/index.ts";
 import { adminGlobalActivityLogPage } from "#templates/admin/activity-log.tsx";
-import type { AdminSession, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 import type { ListingAttributeFilterView } from "./listing-attribute-filters.ts";
 import { adminDashboardPage, adminListingsPage } from "./templates.tsx";
 
@@ -114,11 +115,9 @@ const dashboardListingParts = (listingIds: IdFilter) => ({
   listings: allListingsPart(),
 });
 
-const fullDashboard = async (
-  session: AdminSession,
-  request: Request,
-): Promise<Response> => {
-  const privateKey = await requireRequestPrivateKey();
+const fullDashboard = async (request: Request): Promise<Response> => {
+  // Verify the session can unwrap the private key even with zero attendees.
+  await requireRequestPrivateKey();
   const features = settingsRead.features;
   const { attributes, holidays, listings, newest, pending, upcoming } =
     await readPage({
@@ -127,7 +126,7 @@ const fullDashboard = async (
       pending: pendingNotificationsPart(),
       upcoming: whenPart(
         features.servicing,
-        () => upcomingServicingPart(privateKey, todayInTz(settings.timezone)),
+        () => upcomingServicingPart(todayInTz(settings.timezone)),
         [],
       ),
     });
@@ -140,8 +139,7 @@ const fullDashboard = async (
   return htmlResponse(
     adminDashboardPage(
       sortedListings,
-      session,
-      await decryptAttendees(newest, privateKey),
+      await decryptAttendees(newest),
       getActiveListingStats(sortedListings),
       settings.listingColumnLayout,
       listingTypeFromRequest(request),
@@ -150,7 +148,7 @@ const fullDashboard = async (
       listingAttributeFilterContext(request, activeIds, attributes),
       // The welcome steps are the owner's alone. Managers share the page
       // without them.
-      session.adminLevel === "owner" && settings.welcomeEnabled,
+      currentAdminSurface().adminLevel === "owner" && settings.welcomeEnabled,
       pending,
     ),
   );
@@ -167,7 +165,7 @@ const handleAdminGet = (request: Request): Promise<Response> =>
       if (adminLandingPath(session.adminLevel) !== "/admin") {
         return redirectResponse(adminLandingPath(session.adminLevel));
       }
-      return fullDashboard(session, request);
+      return fullDashboard(request);
     },
     () => loginResponse(request),
   );
@@ -226,7 +224,6 @@ const renderAdminListings = async (
     await listingIndex(request, true);
   return adminListingsPage(
     shownListings,
-    session,
     session.adminLevel === "editor" ? undefined : settings.listingColumnLayout,
     attributeContext,
     unbookableIds,
@@ -269,14 +266,14 @@ const exportListingsCsv = async (request: Request): Promise<Response> => {
 
 const LOG_DISPLAY_LIMIT = 200;
 
-const renderAdminLog = async (session: AuthSession): Promise<string> => {
+const renderAdminLog = async (): Promise<string> => {
   const { activity, attendeeIds, listingIds } =
     globalActivityReads(LOG_DISPLAY_LIMIT);
   const { activity: log, ...refs } = await readPage({
     activity,
     ...attendeeAndListingParts(attendeeIds, listingIds),
   });
-  return adminGlobalActivityLogPage(log.entries, log.hasNext, session, refs);
+  return adminGlobalActivityLogPage(log.entries, log.hasNext, refs);
 };
 
 /** The owner chose "Got it": store the welcome flag as off for the site, so no

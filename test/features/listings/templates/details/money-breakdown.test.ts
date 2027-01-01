@@ -16,7 +16,6 @@ describe("adminListingPage money breakdown", () => {
 
   it("omits the section entirely when no breakdown is supplied", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -26,7 +25,6 @@ describe("adminListingPage money breakdown", () => {
 
   it("shows money in, money out, and the net result with consistent signs", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
       moneyTotals: {
@@ -67,7 +65,6 @@ describe("adminListingPage money breakdown", () => {
     // Recognised income (£90) and the net ledger balance (£70) legitimately
     // differ after a refund; both must render so the reconciliation is shown.
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
       moneyTotals: {
@@ -97,7 +94,6 @@ describe("adminListingPage money breakdown", () => {
 
   it("omits the manual-adjustments row when there are none", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
       moneyTotals: {
@@ -124,7 +120,6 @@ describe("adminListingPage money breakdown", () => {
 
   it("shows a signed positive manual write-up", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
       moneyTotals: {
@@ -144,7 +139,6 @@ describe("adminListingPage money breakdown", () => {
 
   it("shows outside income and listing-specific costs when present", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
       moneyTotals: {

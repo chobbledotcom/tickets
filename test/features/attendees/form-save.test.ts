@@ -11,7 +11,6 @@ import { createQuestion } from "#test/shared/db/questions/helpers.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectListingActivityLogContains } from "#test-utils/assertions/requests.ts";
 import { assertJson, expectHtmlResponse } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
@@ -30,7 +29,7 @@ import { MONTHLY, subscribe } from "#test-utils/db-helpers/subscriptions.ts";
 import { logisticsTabHtml } from "#test-utils/logistics-tab.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
-import { adminFormPost } from "#test-utils/session.ts";
+import { adminFormPost, withTestSession } from "#test-utils/session.ts";
 import { featureSetting, withSetting } from "#test-utils/settings.ts";
 
 describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
@@ -74,10 +73,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
       `/admin/attendees/${attendee.id}/edit?form=attendee-form#attendee-form`,
       "Updated After",
     )(response);
-    const stored = await getAttendeeOrNull(
-      attendee.id,
-      await getTestPrivateKey(),
-    );
+    const stored = await withTestSession(() => getAttendeeOrNull(attendee.id));
     expect(stored!.name).toBe("After");
     await expectListingActivityLogContains(
       listing.id,

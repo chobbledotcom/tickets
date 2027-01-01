@@ -7,7 +7,7 @@ import { withEnv } from "#test-utils/env.ts";
 import { createTestManagerSession, testCookie } from "#test-utils/session.ts";
 
 // ---------------------------------------------------------------------------
-// AdminSession.settingsNagItems population
+// AuthSession.settingsNagItems population
 // ---------------------------------------------------------------------------
 
 const SUPERUSER_NAG_HREF = "/admin/settings/account#settings-superuser";

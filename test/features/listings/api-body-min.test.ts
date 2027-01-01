@@ -10,6 +10,7 @@ import {
   bodyToCreateInput,
   bodyToUpdateInput,
 } from "#features/listings/api-body.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
@@ -18,10 +19,12 @@ describeWithEnv("Admin API - listing min_quantity", { db: true }, () => {
     it("omits the field when the body is absent", async () => {
       // Absent means the stored default of 1 applies at insert; mapping a
       // key here would freeze today's default into every API create.
-      const result = await bodyToCreateInput({
-        max_attendees: 10,
-        name: "No Minimum",
-      });
+      const result = await withOwnerRole(() =>
+        bodyToCreateInput({
+          max_attendees: 10,
+          name: "No Minimum",
+        }),
+      );
 
       expect(result.ok).toBe(true);
       if (result.ok) expect("minQuantity" in result.value).toBe(false);
@@ -37,7 +40,9 @@ describeWithEnv("Admin API - listing min_quantity", { db: true }, () => {
         slug: "kept-minimum",
       });
 
-      const result = await bodyToUpdateInput({ name: "Renamed" }, existing);
+      const result = await withOwnerRole(() =>
+        bodyToUpdateInput({ name: "Renamed" }, existing),
+      );
       expect(result.ok).toBe(true);
       if (result.ok) expect(result.value.minQuantity).toBe(3);
     });
@@ -51,7 +56,9 @@ describeWithEnv("Admin API - listing min_quantity", { db: true }, () => {
         slug: "new-minimum",
       });
 
-      const result = await bodyToUpdateInput({ min_quantity: 2 }, existing);
+      const result = await withOwnerRole(() =>
+        bodyToUpdateInput({ min_quantity: 2 }, existing),
+      );
       expect(result.ok).toBe(true);
       if (result.ok) expect(result.value.minQuantity).toBe(2);
     });

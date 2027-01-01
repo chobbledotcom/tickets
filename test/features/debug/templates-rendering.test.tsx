@@ -7,8 +7,12 @@ import {
 } from "#features/debug/templates.tsx";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { debugOwnerSession, makeDebugState } from "./helpers.ts";
+import { makeDebugState } from "./helpers.ts";
+
+const renderDebugPage = (state: ReturnType<typeof makeDebugState>): string =>
+  withOwnerRole(() => adminDebugPage(state));
 
 const rowValues = (html: string, label: string): string[] => {
   const marker = `<tr><th>${label}</th><td>`;
@@ -36,7 +40,7 @@ const expectBadgeRow = (
 
 describe("admin debug template rendering", () => {
   it("keeps the debug navigation and every section heading", () => {
-    const html = adminDebugPage(debugOwnerSession, makeDebugState());
+    const html = renderDebugPage(makeDebugState());
 
     assertStringIncludes(html, 'class="active" href="/admin/settings"');
     // An independent literal list — deliberately not derived from the
@@ -61,7 +65,7 @@ describe("admin debug template rendering", () => {
   });
 
   it("shows every missing value in its own row", () => {
-    const html = adminDebugPage(debugOwnerSession, makeDebugState());
+    const html = renderDebugPage(makeDebugState());
     const missingValue = "—";
     const missingValueLabels = [
       "debug.field.timestamp",
@@ -107,8 +111,7 @@ describe("admin debug template rendering", () => {
   });
 
   it("renders every supplied configuration value", () => {
-    const html = adminDebugPage(
-      debugOwnerSession,
+    const html = renderDebugPage(
       makeDebugState({
         appleWallet: {
           certValidation: {
@@ -244,7 +247,7 @@ describe("admin debug template rendering", () => {
   });
 
   it("renders the disabled site and database states", () => {
-    const html = adminDebugPage(debugOwnerSession, makeDebugState());
+    const html = renderDebugPage(makeDebugState());
 
     expectBadgeRow(html, t("debug.field.public_site"), "missing", "Hidden");
     expectBadgeRow(html, t("debug.field.public_api"), "missing", "Disabled");
@@ -268,7 +271,7 @@ describe("admin debug template rendering", () => {
     for (const [state, stateBadge] of Object.entries(expected)) {
       const pageState = makeDebugState();
       pageState.availability.state = state as keyof typeof expected;
-      const html = adminDebugPage(debugOwnerSession, pageState);
+      const html = renderDebugPage(pageState);
       expectBadgeRow(
         html,
         t("debug.field.write_access"),
@@ -288,7 +291,7 @@ describe("admin debug template rendering", () => {
     for (const [backend, backendBadge] of Object.entries(expected)) {
       const pageState = makeDebugState();
       pageState.bunny.storageBackend = backend as keyof typeof expected;
-      const html = adminDebugPage(debugOwnerSession, pageState);
+      const html = renderDebugPage(pageState);
       expectBadgeRow(
         html,
         t("debug.field.file_storage"),
@@ -299,8 +302,7 @@ describe("admin debug template rendering", () => {
   });
 
   it("marks only changed limits as overridden", () => {
-    const html = adminDebugPage(
-      debugOwnerSession,
+    const html = renderDebugPage(
       makeDebugState({
         limits: [
           {

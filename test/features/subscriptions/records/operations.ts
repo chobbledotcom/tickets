@@ -4,7 +4,7 @@
  * subscription-loss guard. The caller must validate the same diff and choice.
  */
 
-import { generateKeyPair, importPrivateKey } from "#crypto/hybrid.ts";
+import { generateKeyPair } from "#crypto/hybrid.ts";
 import type { DesiredListingLine } from "#db/attendee-types.ts";
 import {
   applyAttendeeAtomicEdit,
@@ -232,10 +232,7 @@ const desiredLine = (
   quantity,
 });
 
-const merge = async (
-  input: RecordScenario,
-  keys: Keys,
-): Promise<MergeStage> => {
+const merge = async (input: RecordScenario): Promise<MergeStage> => {
   const diff = await buildAttendeeMergeDiff({
     sourceBookings: (await loadExistingLines(1)).map((line) => line.booking),
     sourceId: 1,
@@ -268,7 +265,6 @@ const merge = async (
     await applyAttendeeMerge({
       decision,
       diff,
-      privateKey: await importPrivateKey(keys.privateKey),
       sourceId: 1,
       targetId: 2,
       updateTargetPii: async (tx: TxScope) => {
@@ -325,9 +321,8 @@ const edit = async (input: RecordScenario) => {
 
 const executeOperation = async (
   input: RecordScenario,
-  keys: Keys,
 ): Promise<Operation["stage"]> => {
-  if (input.operation.startsWith("merge")) return merge(input, keys);
+  if (input.operation.startsWith("merge")) return merge(input);
   if (input.operation.startsWith("delete")) {
     const deleted = await orRefusal<boolean | string>(
       () => deleteAttendee(1),
@@ -346,7 +341,7 @@ export const recordOperations = async (inspect: (fact: Operation) => void) => {
       const protectedAttendee = await seed(input, keys);
       const deletePreview = await prepareDeleteRace(input);
       const before = await readRecordBefore(protectedAttendee);
-      const stage = await executeOperation(input, keys);
+      const stage = await executeOperation(input);
       const after = await readRecordSnapshot();
       const scenario = `${input.operation}:${input.status || "ordinary"}:${input.quantity}`;
       return { ...input, ...before, after, deletePreview, scenario, stage };

@@ -14,12 +14,12 @@ import {
   type RebuiltLegacyReferences,
   rebuildLegacyPaymentReferences,
 } from "#features/migrate/db.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import {
   bookAttendee,
   bookedAttendee,
 } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import type { Attendee, Listing, PaymentProviderType } from "#types";
 
 /** Reproduce the raw owner-encrypted value and raw blind index old rows used. */
@@ -84,7 +84,7 @@ export const bookLegacyPaidAttendee = async (
 export const statedForEveryRow = async (
   provider: PaymentProviderType,
 ): Promise<ReadonlyMap<string, PaymentProviderType>> => {
-  const page = await legacyPaymentReferencePage(await getTestPrivateKey());
+  const page = await withTestSession(() => legacyPaymentReferencePage());
   return new Map(
     page
       .filter((row) => !row.alreadyTagged)
@@ -97,9 +97,8 @@ export const statedForEveryRow = async (
 export const rebuildStatingProviderForEveryRow = async (
   provider: PaymentProviderType,
 ): Promise<RebuiltLegacyReferences> =>
-  await rebuildLegacyPaymentReferences(
-    await statedForEveryRow(provider),
-    await getTestPrivateKey(),
+  await withTestSession(async () =>
+    rebuildLegacyPaymentReferences(await statedForEveryRow(provider)),
   );
 
 /** The attendee's provenance pointer, or null while it is unqualified. */

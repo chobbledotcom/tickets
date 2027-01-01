@@ -29,7 +29,6 @@ import {
   readRefundAuthorityState,
 } from "#payment/refund-authority-state.ts";
 import { readProviderRefundCursor } from "#shared/provider-refunds/cursor.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   addProviderRefundTestCase,
@@ -37,6 +36,7 @@ import {
 } from "#test-utils/provider-refund-cases.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
 import { readTestPart, recordQueries } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import type { PaymentProviderType } from "#types";
 
 const taggedReference = (
@@ -88,36 +88,35 @@ const resolveCase = async (
   choice: ProviderRefundOwnerChoice,
 ): Promise<StoredState> => {
   expect(
-    await resolveProviderRefundCase({
-      activityMessage: `Resolve provider refund case ${id}`,
-      choice,
-      id,
-      privateKey: await getTestPrivateKey(),
-      revision: 1,
-    }),
+    await withTestSession(() =>
+      resolveProviderRefundCase({
+        activityMessage: `Resolve provider refund case ${id}`,
+        choice,
+        id,
+        revision: 1,
+      }),
+    ),
   ).toBe("resolved");
   const row = await storedState(id);
   if (row === null) throw new Error("Resolved refund case is missing");
   return row;
 };
 
-const expectMoneyChoicesRejected = async (
-  id: number,
-  privateKey: CryptoKey,
-): Promise<void> => {
+const expectMoneyChoicesRejected = async (id: number): Promise<void> => {
   const before = await storedState(id);
   for (const choice of [
     "provider_confirmed_not_sent",
     "provider_confirmed_returned",
   ] as const) {
     expect(
-      await resolveProviderRefundCase({
-        activityMessage: `Reject provider refund case ${id}`,
-        choice,
-        id,
-        privateKey,
-        revision: 1,
-      }),
+      await withTestSession(() =>
+        resolveProviderRefundCase({
+          activityMessage: `Reject provider refund case ${id}`,
+          choice,
+          id,
+          revision: 1,
+        }),
+      ),
     ).toBe("changed");
   }
   expect(await storedState(id)).toEqual(before);
@@ -134,7 +133,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
       cases: [{ id, state: "ready" }],
     });
     expect(
-      await loadProviderRefundCase(id, await getTestPrivateKey()),
+      await withTestSession(() => loadProviderRefundCase(id)),
     ).toMatchObject({ id, state: "ready" });
   });
 
@@ -192,7 +191,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     const restore = recordQueries(queries);
     let loaded: ProviderRefundCase | null;
     try {
-      loaded = await loadProviderRefundCase(id, await getTestPrivateKey());
+      loaded = await withTestSession(() => loadProviderRefundCase(id));
     } finally {
       restore();
     }
@@ -225,9 +224,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
       ),
     );
 
-    expect(
-      await loadProviderRefundCase(id, await getTestPrivateKey()),
-    ).toBeNull();
+    expect(await withTestSession(() => loadProviderRefundCase(id))).toBeNull();
   });
 
   it("exposes returned money until the owner confirms it is recorded", async () => {
@@ -240,16 +237,14 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
       ),
     );
     expect(
-      await loadProviderRefundCase(id, await getTestPrivateKey()),
+      await withTestSession(() => loadProviderRefundCase(id)),
     ).toMatchObject({ id, reason: null, state: "completed" });
 
     const row = await resolveCase(id, "money_recorded");
     expect(
       readRefundAuthorityState(row.refund_state, "recorded case"),
     ).toMatchObject({ kind: "completed", local: { kind: "recorded" } });
-    expect(
-      await loadProviderRefundCase(id, await getTestPrivateKey()),
-    ).toBeNull();
+    expect(await withTestSession(() => loadProviderRefundCase(id))).toBeNull();
   });
 
   it("records returned money through one revision-fenced transition", async () => {
@@ -313,20 +308,21 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
       "sumup",
       400,
     );
-    const privateKey = await getTestPrivateKey();
-
-    expect(await loadProviderRefundCase(id, privateKey)).toMatchObject({
+    expect(
+      await withTestSession(() => loadProviderRefundCase(id)),
+    ).toMatchObject({
       state: "needs_owner_choice",
     });
     // "Not sent" would forget the money that did come back.
     expect(
-      await resolveProviderRefundCase({
-        activityMessage: "Reject a false not-sent for a partial return",
-        choice: "provider_confirmed_not_sent",
-        id,
-        privateKey,
-        revision: 1,
-      }),
+      await withTestSession(() =>
+        resolveProviderRefundCase({
+          activityMessage: "Reject a false not-sent for a partial return",
+          choice: "provider_confirmed_not_sent",
+          id,
+          revision: 1,
+        }),
+      ),
     ).toBe("changed");
     expect((await storedState(id))?.refund_state_name).toBe(
       "needs_owner_choice",
@@ -335,13 +331,14 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     // Confirming the return completes with the partial amount — never the
     // full payment — and recording keeps that exact money.
     expect(
-      await resolveProviderRefundCase({
-        activityMessage: "Confirm a partial provider return",
-        choice: "provider_confirmed_returned",
-        id,
-        privateKey,
-        revision: 1,
-      }),
+      await withTestSession(() =>
+        resolveProviderRefundCase({
+          activityMessage: "Confirm a partial provider return",
+          choice: "provider_confirmed_returned",
+          id,
+          revision: 1,
+        }),
+      ),
     ).toBe("resolved");
     expect(await storedState(id)).toMatchObject({
       refund_state_name: "completed",
@@ -362,14 +359,14 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
         },
       ),
     );
-    const privateKey = await getTestPrivateKey();
-
-    expect(await loadProviderRefundCase(id, privateKey)).toMatchObject({
+    expect(
+      await withTestSession(() => loadProviderRefundCase(id)),
+    ).toMatchObject({
       choices: null,
       reason: "provider_conflict",
       state: "needs_provider_check",
     });
-    await expectMoneyChoicesRejected(id, privateKey);
+    await expectMoneyChoicesRejected(id);
   });
 
   it("refuses a choice which does not apply to the current case", async () => {
@@ -377,13 +374,14 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     const before = await storedState(id);
 
     expect(
-      await resolveProviderRefundCase({
-        activityMessage: `Wrong provider refund choice ${id}`,
-        choice: "money_recorded",
-        id,
-        privateKey: await getTestPrivateKey(),
-        revision: 1,
-      }),
+      await withTestSession(() =>
+        resolveProviderRefundCase({
+          activityMessage: `Wrong provider refund choice ${id}`,
+          choice: "money_recorded",
+          id,
+          revision: 1,
+        }),
+      ),
     ).toBe("changed");
     expect(await storedState(id)).toEqual(before);
   });
@@ -393,26 +391,28 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     const before = await storedState(id);
 
     expect(
-      await resolveProviderRefundCase({
-        activityMessage: `Stale provider refund choice ${id}`,
-        choice: "provider_confirmed_returned",
-        id,
-        privateKey: await getTestPrivateKey(),
-        revision: 99,
-      }),
+      await withTestSession(() =>
+        resolveProviderRefundCase({
+          activityMessage: `Stale provider refund choice ${id}`,
+          choice: "provider_confirmed_returned",
+          id,
+          revision: 99,
+        }),
+      ),
     ).toBe("changed");
     expect(await storedState(id)).toEqual(before);
   });
 
   it("a missing owner case remains missing", async () => {
     expect(
-      await resolveProviderRefundCase({
-        activityMessage: "Missing provider refund choice",
-        choice: "provider_confirmed_returned",
-        id: 987_654_321,
-        privateKey: await getTestPrivateKey(),
-        revision: 1,
-      }),
+      await withTestSession(() =>
+        resolveProviderRefundCase({
+          activityMessage: "Missing provider refund choice",
+          choice: "provider_confirmed_returned",
+          id: 987_654_321,
+          revision: 1,
+        }),
+      ),
     ).toBe("missing");
   });
 });

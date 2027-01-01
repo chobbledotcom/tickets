@@ -15,6 +15,7 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface/index.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
+import { getEffectiveDomain } from "#shared/config.ts";
 import { formatRecordDate } from "#shared/dates/labels.ts";
 import type { LineItem } from "#shared/line-item.ts";
 import { renderMarkdown } from "#shared/markdown/index.ts";
@@ -91,13 +92,11 @@ const invoiceSummaryRow = (
  */
 export const attendeeSummaryRows = ({
   attendee,
-  allowedDomain,
   phonePrefix,
   hasRealLine,
   invoices,
 }: {
   attendee: Attendee;
-  allowedDomain: string;
   phonePrefix: string;
   hasRealLine: boolean;
   /** The attendee's invoices, newest first. */
@@ -149,7 +148,7 @@ export const attendeeSummaryRows = ({
   orderRows: compact([
     hasRealLine
       ? {
-          href: `https://${allowedDomain}/t/${attendee.ticket_token}`,
+          href: `https://${getEffectiveDomain()}/t/${attendee.ticket_token}`,
           labelKey: "terms.ticket",
           value: `#${attendee.id} · ${attendee.ticket_token}`,
         }

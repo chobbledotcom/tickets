@@ -8,7 +8,6 @@
 
 import { blindIndexFor } from "#crypto/hashing.ts";
 import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
-import { openEach } from "#crypto/open-each.ts";
 import type { BlindIndex, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import type { TxScope } from "#db/client.ts";
 import { contactHash, preferenceOf } from "#db/contact-preferences.ts";
@@ -25,10 +24,11 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
-import { chunk, firstMatch, mapNotNullish } from "#fp";
+import { chunk, firstMatch, mapNotNullish, mapParallel } from "#fp";
 import type { ContactChannel } from "#shared/contact/channel.ts";
 import { nowMs } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 
 /** Booking origin: an online public checkout vs an admin manual add. Each is
  * counted in its own plaintext column so the split survives without the owner
@@ -91,9 +91,11 @@ const splitTokenBlob = (blob: string): StoredTokenLine[] =>
 /** Decrypt one entry back to its source + ticket token. */
 const parseTokenEntry = async (
   line: OwnerKeyEncrypted,
-  privateKey: CryptoKey,
 ): Promise<BookingToken> => {
-  const decoded = await decryptWithOwnerKey(line, privateKey);
+  const decoded = await decryptWithOwnerKey(
+    line,
+    await requireRequestPrivateKey(),
+  );
   const tag = decoded.slice(0, 1);
   return {
     source: requireValue(TAG_SOURCE[tag], `Unknown booking source tag: ${tag}`),
@@ -286,25 +288,20 @@ const loadTokenLines = async (
   tokenLinesFrom(await loadTokenBlob(hash, transaction));
 
 /** Decrypt loaded token lines into source + ticket token pairs. */
-const bookingTokensFrom = openEach(parseTokenEntry);
+const bookingTokensFrom = mapParallel(parseTokenEntry);
 
 /** Open the whole contact history without queuing every decryption at once. */
 export const decodeBookingTokens = async (
   blob: string | null,
-  privateKey: CryptoKey,
 ): Promise<BookingToken[]> => {
   const batches = chunk(100)(tokenLinesFrom(blob));
   const opened = await Array.fromAsync(batches, (batch) =>
-    bookingTokensFrom(
-      batch.map((line) => line.encrypted),
-      privateKey,
-    ),
+    bookingTokensFrom(batch.map((line) => line.encrypted)),
   );
   return opened.flat();
 };
 
 type TokenLookup = {
-  privateKey: CryptoKey;
   ticketToken: string;
   transaction?: TxScope | undefined;
 };
@@ -321,9 +318,7 @@ const firstStoredSource = async (
         lookup.ticketToken,
         lookup.transaction,
       );
-      return line
-        ? (await parseTokenEntry(line.encrypted, lookup.privateKey)).source
-        : undefined;
+      return line ? (await parseTokenEntry(line.encrypted)).source : undefined;
     }),
   )) ?? null;
 
@@ -336,9 +331,8 @@ export const storedBookingSource = (
   email: string,
   phone: string,
   ticketToken: string,
-  privateKey: CryptoKey,
 ): Promise<BookingSource | null> =>
-  firstStoredSource(contactsFor(email, phone), { privateKey, ticketToken });
+  firstStoredSource(contactsFor(email, phone), { ticketToken });
 
 /** Find a contact's stored entry for one ticket token, or null when the
  * contact holds no such booking. */
@@ -366,7 +360,7 @@ const removeBookingToken = async (
     lookup.transaction,
   );
   if (!match) return null;
-  const removed = await parseTokenEntry(match.encrypted, lookup.privateKey);
+  const removed = await parseTokenEntry(match.encrypted);
   // Delete just this entry's ciphertext line in place. REPLACE reads the
   // column's current value at write time, so a concurrent keyless checkout
   // append survives instead of being overwritten.
@@ -403,7 +397,6 @@ export type ContactTokenSync = {
   ticketToken: string;
   before: ContactTokenValues;
   after: ContactTokenValues;
-  privateKey: CryptoKey;
   /** Source to use when a token is first attached and no stored history
    * names the booking's source — a genuinely admin-made booking. A channel
    * the edit adds inherits the stored source instead. */
@@ -440,7 +433,6 @@ const syncChannelToken = async (
   const removedSource =
     oldHash !== null && changed
       ? await removeBookingToken(oldHash, {
-          privateKey: sync.privateKey,
           ticketToken: sync.ticketToken,
           transaction,
         })
@@ -471,7 +463,6 @@ const storedSourceFor = (
       .map((value): [ContactChannel, string] => [channel, value]),
   );
   return firstStoredSource(candidates, {
-    privateKey: sync.privateKey,
     ticketToken: sync.ticketToken,
     transaction,
   });

@@ -5,16 +5,15 @@ import {
   adminGroupNewPage,
   groupPages,
 } from "#features/groups/page-templates.tsx";
+import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testGroup } from "#test-utils/factories.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
-import type { AdminSession } from "#types";
 
-const EDITOR_SESSION: AdminSession = { adminLevel: "editor" };
 const GROUP = testGroup({
   id: 7,
   name: "Family <script>",
@@ -26,7 +25,7 @@ describe("admin groups pages", () => {
 
   it("renders populated rows with safe staff detail links and the guide", () => {
     const second = testGroup({ id: 8, name: "Summer", slug: "summer" });
-    const html = groupPages.listPage([GROUP, second], OWNER_SESSION);
+    const html = withOwnerRole(() => groupPages.listPage([GROUP, second]));
 
     expectIncludesAll(html, [
       "<th>Name</th><th>Slug</th>",
@@ -43,7 +42,9 @@ describe("admin groups pages", () => {
   it("links an editor to the group and hides the forbidden staff guide", () => {
     // The group page opens on the first tab its viewer can see, so an editor
     // following this link lands on Edit.
-    const html = groupPages.listPage([GROUP], EDITOR_SESSION);
+    const html = ensureAdminSurface("editor", () =>
+      groupPages.listPage([GROUP]),
+    );
 
     assertStringIncludes(
       html,
@@ -54,14 +55,14 @@ describe("admin groups pages", () => {
   });
 
   it("marks the groups list as the section the page belongs to", () => {
-    const html = groupPages.listPage([GROUP], OWNER_SESSION);
+    const html = withOwnerRole(() => groupPages.listPage([GROUP]));
 
     assertStringIncludes(html, '<a class="active" href="/admin/groups">');
   });
 
   it("renders the empty state without an empty table", async () => {
     const html = await withRequestContext(
-      () => groupPages.listPage([], OWNER_SESSION),
+      () => withOwnerRole(() => groupPages.listPage([])),
       { flash: { success: "Group deleted." } },
     );
 
@@ -72,7 +73,7 @@ describe("admin groups pages", () => {
 
   it("renders the create form with empty group fields and no editable slug", async () => {
     const html = await withRequestContext(
-      () => adminGroupNewPage(OWNER_SESSION),
+      () => withOwnerRole(() => adminGroupNewPage()),
       { flash: { error: "Fix the group." } },
     );
 

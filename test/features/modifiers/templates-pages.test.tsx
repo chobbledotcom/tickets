@@ -9,7 +9,7 @@ import {
   resetFeaturePageTest,
   setupFeaturePageTest,
 } from "#test/ui/templates/admin/feature-page-test.ts";
-import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { testModifier } from "#test-utils/factories.ts";
@@ -21,8 +21,8 @@ describe("modifierPages list page", () => {
   afterAll(resetFeaturePageTest);
 
   it("renders a rule summary and edit link for each modifier", () => {
-    const html = modifierPages.listPage(
-      [
+    const html = withOwnerRole(() =>
+      modifierPages.listPage([
         testModifier({ calcKind: "percent", direction: "discount", id: 1 }),
         testModifier({
           calcKind: "fixed",
@@ -31,8 +31,7 @@ describe("modifierPages list page", () => {
           id: 2,
         }),
         testModifier({ calcKind: "multiply", calcValue: 1.5, id: 3 }),
-      ],
-      OWNER_SESSION,
+      ]),
     );
     expectIncludesAll(html, [
       "Discount · 10%",
@@ -45,16 +44,15 @@ describe("modifierPages list page", () => {
   });
 
   it("shows the trigger-maintained usage figures", () => {
-    const html = modifierPages.listPage(
-      [
+    const html = withOwnerRole(() =>
+      modifierPages.listPage([
         testModifier({
           id: 1,
           totalRevenue: 2500,
           totalUses: 7,
           usageCount: 3,
         }),
-      ],
-      OWNER_SESSION,
+      ]),
     );
     expectIncludesAll(html, [
       "Uses",
@@ -69,13 +67,13 @@ describe("modifierPages list page", () => {
   });
 
   it("shows an empty state when there are no modifiers", () => {
-    const html = modifierPages.listPage([], OWNER_SESSION);
+    const html = withOwnerRole(() => modifierPages.listPage([]));
     assertStringIncludes(html, "<p>No modifiers configured.</p>");
   });
 
   it("hides create and edit actions in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    const html = modifierPages.listPage([testModifier()], OWNER_SESSION);
+    const html = withOwnerRole(() => modifierPages.listPage([testModifier()]));
     assert(!html.includes("Add Modifier"));
     assert(!html.includes("/admin/modifiers/1/edit"));
     assertStringIncludes(html, "Modifier");
@@ -87,7 +85,7 @@ describe("modifierPages new page", () => {
   afterAll(resetFeaturePageTest);
 
   it("renders the create form", () => {
-    const html = modifierPages.newPage(OWNER_SESSION);
+    const html = withOwnerRole(() => modifierPages.newPage());
     expectIncludesAll(html, [
       "Add Modifier",
       "Create Modifier",
@@ -115,9 +113,8 @@ describe("adminModifierDeletePage", () => {
   afterAll(resetFeaturePageTest);
 
   it("renders a confirmation form keyed on the modifier name", () => {
-    const html = adminModifierDeletePage(
-      testModifier({ name: "Loyalty" }),
-      OWNER_SESSION,
+    const html = withOwnerRole(() =>
+      adminModifierDeletePage(testModifier({ name: "Loyalty" })),
     );
     expectIncludesAll(html, [
       "Delete Modifier",

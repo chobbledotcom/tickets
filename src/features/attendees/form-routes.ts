@@ -44,7 +44,6 @@ import {
   selectedListingQuantities,
   selectedStartDate,
 } from "#shared/order/select.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { confirmedTaxSavePlanOrNull } from "#shared/tax/save.ts";
 import type { Attendee, ListingWithCount } from "#types";
 import { AttendeeFormPanel, attendeeFormPage } from "./form.tsx";
@@ -98,7 +97,7 @@ const withCreateGuideVideo = (
 export const createAttendeeGet = (
   page: DestinationGates["page"],
 ): TypedRouteHandler<"GET /admin/attendees/new"> =>
-  page(async (session, request) => {
+  page(async (_session, request) => {
     const { listings, paths } = await readPage({
       listings: allListingsPart(),
       paths: packagePathsPart(),
@@ -114,7 +113,7 @@ export const createAttendeeGet = (
     const data = await buildTemplateData(paths, parsed, null, {
       returnUrl: getSearchParam(request, "return_url"),
     });
-    return attendeeFormPage(withCreateGuideVideo(data), session);
+    return attendeeFormPage(withCreateGuideVideo(data));
   });
 
 // ---------------------------------------------------------------------------
@@ -140,10 +139,9 @@ const submitParts = () => ({
 });
 
 const loadEditSubmit = async (attendeeId: number) => {
-  const key = await requireRequestPrivateKey();
-  const loaded = await readWhenPresent(attendeeCorePart(attendeeId, key), {
+  const loaded = await readWhenPresent(attendeeCorePart(attendeeId), {
     ...submitParts(),
-    editQuestions: questionsForAttendeePart(attendeeId, key),
+    editQuestions: questionsForAttendeePart(attendeeId),
   });
   if (loaded === null) return null;
   const { editQuestions, primary, ...catalog } = loaded;
@@ -171,7 +169,7 @@ const renderSubmittedForm = (
   // A null attendee is exactly create mode — the standalone page.
   data.attendee === null
     ? Promise.resolve(
-        htmlResponse(attendeeFormPage(withCreateGuideVideo(data), session)),
+        htmlResponse(attendeeFormPage(withCreateGuideVideo(data))),
       )
     : attendeePage.renderPage(session, data.attendee.id, "edit", {
         panel: () => Promise.resolve(AttendeeFormPanel({ data })),

@@ -47,7 +47,7 @@ import {
   FilterBar,
 } from "#templates/components/filter-bar.tsx";
 import { openSection } from "#templates/components/open-section.tsx";
-import type { AdminSession, DisplayAttendee, ListingWithCount } from "#types";
+import type { DisplayAttendee, ListingWithCount } from "#types";
 import {
   attributeFilterHref,
   csvExportHref,
@@ -239,7 +239,6 @@ const newestAttendeesSection = (
     t("admin.dashboard.newest_attendees", { count }),
     <AttendeeTableBlock
       options={{
-        allowedDomain: getEffectiveDomain(),
         presorted: true,
         rows: tableRows,
         showCheckin: false,
@@ -281,7 +280,6 @@ export const pendingNotificationsSection = (count: number): string =>
  */
 export const adminDashboardPage = (
   listings: ListingWithCount[],
-  session: AdminSession,
   newestAttendees: DisplayAttendee[] = [],
   stats?: ActiveListingStats | null,
   listingColumnLayout?: TableLayout<ListingColumnKey>,
@@ -362,7 +360,6 @@ export const adminDashboardPage = (
     ),
     guide: "dashboard",
     route: "home",
-    session,
     title: t("terms.listings"),
   });
 };
@@ -370,7 +367,6 @@ export const adminDashboardPage = (
 /** Admin listings index page with active and deactivated listings split. */
 export const adminListingsPage = (
   listings: ListingWithCount[],
-  session: AdminSession,
   listingColumnLayout?: TableLayout<ListingColumnKey>,
   attributeFilterView: ListingAttributeFilterView = emptyAttributeFilterView(),
   unbookableIds: ReadonlySet<number> = new Set(),
@@ -379,7 +375,7 @@ export const adminListingsPage = (
   // Editors see a money-free, edit-linked table in fixed order, ignoring any
   // saved column template. Editors get no CSV export because that route is
   // staff-only and exports ledger revenue.
-  const isEditor = session.adminLevel === "editor";
+  const isEditor = currentAdminSurface().adminLevel === "editor";
   const layout = listingColumnLayout ?? listingTable.layout.defaultLayout;
   const tableOptions = isEditor
     ? ({ reorder: ORDERED_LISTS.listing.column(), table: "editor" } as const)
@@ -460,7 +456,6 @@ export const adminListingsPage = (
     ),
     guide: "listings",
     route: "listings",
-    session,
     title: t("terms.listings"),
   });
 };

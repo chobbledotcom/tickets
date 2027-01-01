@@ -7,8 +7,8 @@ import {
   type RecalculateRow,
 } from "#templates/admin/recalculate.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
@@ -28,19 +28,20 @@ const rows: RecalculateRow[] = [
 ];
 
 const renderPage = (error?: string, success?: string): string =>
-  adminRecalculatePage({
-    action: "/admin/synthetic/recalculate",
-    currentLabel: "Stored value",
-    description: "Choose totals & save.",
-    error,
-    recalculatedLabel: "Counted value",
-    route: "settings",
-    rows,
-    session: OWNER_SESSION,
-    submitLabel: "Apply selected totals",
-    success,
-    title: "Recalculate synthetic totals",
-  });
+  withOwnerRole(() =>
+    adminRecalculatePage({
+      action: "/admin/synthetic/recalculate",
+      currentLabel: "Stored value",
+      description: "Choose totals & save.",
+      error,
+      recalculatedLabel: "Counted value",
+      route: "settings",
+      rows,
+      submitLabel: "Apply selected totals",
+      success,
+      title: "Recalculate synthetic totals",
+    }),
+  );
 
 describe("admin recalculate page", () => {
   beforeAll(setupAdminPageTest);

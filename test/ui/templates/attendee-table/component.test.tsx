@@ -1,6 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import {
+  resetEffectiveDomain,
+  setEffectiveDomainForTest,
+} from "#shared/config.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee } from "#test-utils/factories.ts";
@@ -24,14 +28,20 @@ attendeeTableSuite(() => {
         phone: "0234 567 8900",
         ticket_token: "custom-token",
       });
-      const html = render(
-        makeOpts({
-          allowedDomain: "tickets.example.test",
-          columnLayout,
-          phonePrefix: "1",
-          rows: [makeRow({ attendee })],
-        }),
-      );
+      setEffectiveDomainForTest("tickets.example.test");
+      const html = (() => {
+        try {
+          return render(
+            makeOpts({
+              columnLayout,
+              phonePrefix: "1",
+              rows: [makeRow({ attendee })],
+            }),
+          );
+        } finally {
+          resetEffectiveDomain();
+        }
+      })();
 
       expectIncludesAll(html, [
         "<thead><tr><th>Ordered</th><th>Phone</th><th>Order</th></tr></thead>",

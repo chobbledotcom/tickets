@@ -5,7 +5,7 @@ import {
 } from "#features/calendar/templates.tsx";
 import type { AgentFilter } from "#features/logistics/filter.ts";
 import type { DatePickerDate } from "#templates/date-picker.tsx";
-import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { shownLineBookings } from "#test-utils/attendees/pair-bookings.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 import type { LogisticsAgent } from "#types";
@@ -40,19 +40,19 @@ export const calendarHtml = (
     agentFilter?: AgentFilter;
   } = {},
 ): string =>
-  adminCalendarPage(
-    overrides.attendees ?? [],
-    shownLineBookings(overrides.attendees ?? []),
-    "localhost",
-    OWNER_SESSION,
-    overrides.dateFilter ?? null,
-    overrides.availableDates ?? [],
-    overrides.today ?? "2026-03-10",
-    overrides.viewMonth ?? null,
-    undefined,
-    undefined,
-    false,
-    overrides.availabilityRows ?? [],
-    overrides.agents ?? [],
-    overrides.agentFilter ?? "all",
+  withOwnerRole(() =>
+    adminCalendarPage(
+      overrides.attendees ?? [],
+      shownLineBookings(overrides.attendees ?? []),
+      overrides.dateFilter ?? null,
+      overrides.availableDates ?? [],
+      overrides.today ?? "2026-03-10",
+      overrides.viewMonth ?? null,
+      undefined,
+      undefined,
+      false,
+      overrides.availabilityRows ?? [],
+      overrides.agents ?? [],
+      overrides.agentFilter ?? "all",
+    ),
   );

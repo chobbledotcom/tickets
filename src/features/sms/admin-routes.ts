@@ -33,7 +33,6 @@ import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { bestEffort } from "#shared/logger/index.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { tryResultAsync } from "#shared/result.ts";
-import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { parseParams, singleParam } from "#shared/validation/params.ts";
 import { setAttendeePhoneIndexIfEmpty } from "./attendee-phone-index.ts";
@@ -112,15 +111,13 @@ const smsQueueCountPart = () =>
 
 /** GET /admin/sms */
 const handleSmsGet = (request: Request): Promise<Response> =>
-  pageGuardRun("/admin/sms", request, async (session) => {
+  pageGuardRun("/admin/sms", request, async () => {
     const target = parseParams(request, SmsTargetSchema);
     const configured = getSmsGatewayConfig() !== null;
 
     if (!target.ok) {
       const queueCount = await countRows("sms_messages");
-      return htmlResponse(
-        smsPage(session, { configured, history: [], queueCount }),
-      );
+      return htmlResponse(smsPage({ configured, history: [], queueCount }));
     }
 
     const loaded = await readWhenPresent(
@@ -132,7 +129,7 @@ const handleSmsGet = (request: Request): Promise<Response> =>
     );
     if (loaded === null) return notFoundResponse();
     return htmlResponse(
-      smsPage(session, {
+      smsPage({
         configured,
         draft: smsDraft(target.value),
         history: smsHistoryOf(loaded.activity),
@@ -210,11 +207,7 @@ const sendSms = (
     // not report the send as failed. A failure prompt sends the operator to
     // retry, and the retry delivers a duplicate text.
     await bestEffort("SMS contact-history update", async () =>
-      recordContacts(
-        [await hashPhone(phone)],
-        message,
-        await requireRequestPrivateKey(),
-      ),
+      recordContacts([await hashPhone(phone)], message),
     );
     await logActivity(
       `${SMS_LOG_PREFIX} queued for ${data.attendee.name}: ${message}`,

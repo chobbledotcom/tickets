@@ -38,7 +38,7 @@ import {
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
-import type { AdminLevel, AdminSession, LogisticsAgent, Theme } from "#types";
+import type { AdminLevel, LogisticsAgent, Theme } from "#types";
 import { LOGISTICS_AGENT_FIELDS } from "./agent-fields.ts";
 import {
   type LogisticsRunSheetState,
@@ -162,7 +162,6 @@ const logisticsTabBody = (tab: LogisticsTab, content: Child): JSX.Element => (
 
 /** The Logistics page on its Agents tab. */
 export const adminLogisticsAgentsPage = (
-  session: AdminSession,
   agents: LogisticsAgent[],
   createError?: LogisticsAgentCreateError,
 ): string =>
@@ -174,17 +173,15 @@ export const adminLogisticsAgentsPage = (
       ),
     guide: true,
     route: "logistics",
-    session,
     title: t("terms.logistics"),
   });
 
 /** The Logistics page on its Run sheet template tab. */
 export const adminLogisticsRunSheetPage = (
-  session: AdminSession,
   theme: Theme,
   state: LogisticsRunSheetState,
 ): string =>
-  settingsPage(t("terms.logistics"), "logistics")(session, theme)(
+  settingsPage(t("terms.logistics"), "logistics")(theme)(
     logisticsTabBody("run-sheet", LogisticsRunSheetTemplateForm(state)),
   );
 

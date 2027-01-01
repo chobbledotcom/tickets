@@ -16,7 +16,6 @@ import {
   loadRefundAllBatch,
   refundAllSummaryPart,
 } from "#features/refunds/bulk-candidates.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -261,9 +260,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       source: sourceWithPiiPayment,
       target,
     });
-    expect(
-      await refundReferencesFor(target.id, await getTestPrivateKey()),
-    ).toEqual([]);
+    expect(await refundReferencesFor(target.id)).toEqual([]);
   });
 
   it("preserves package_group_id when moving a source package booking", async () => {
