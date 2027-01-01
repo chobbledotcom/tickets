@@ -2,8 +2,10 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { requireListingWithCount } from "#db/listings/records.ts";
-import { importCatalog } from "#features/catalog-transfer/import.ts";
-import { requireEntityImport } from "#test-utils/catalog-import.ts";
+import {
+  importCatalogAsOwner,
+  requireEntityImport,
+} from "#test-utils/catalog-import.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** Import a one-listing blob and assert it is rejected with a message naming
@@ -12,7 +14,11 @@ const expectListingImportError = async (
   listing: Record<string, unknown>,
   contains: string,
 ): Promise<void> => {
-  const result = await importCatalog({ kind: "listing", listing, version: 1 });
+  const result = await importCatalogAsOwner({
+    kind: "listing",
+    listing,
+    version: 1,
+  });
   expect(result.ok).toBe(false);
   if (result.ok) throw new Error("unreachable");
   assertStringIncludes(result.error, contains);
@@ -22,7 +28,7 @@ const expectListingImportError = async (
 const importStoredListing = async (listing: Record<string, unknown>) =>
   requireListingWithCount(
     requireEntityImport(
-      await importCatalog({ kind: "listing", listing, version: 1 }),
+      await importCatalogAsOwner({ kind: "listing", listing, version: 1 }),
     ).id,
   );
 

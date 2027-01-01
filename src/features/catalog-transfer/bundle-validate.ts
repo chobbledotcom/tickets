@@ -10,7 +10,6 @@
  * for the phase modules.
  */
 
-import type { AdminLevel } from "#types";
 import { validateGroups } from "./bundle-groups.ts";
 import { validateEdges, validateListings } from "./bundle-listings.ts";
 import { checkItemNames, failureCollector } from "./bundle-names.ts";
@@ -26,13 +25,12 @@ export type BundleValidation =
 /** Validate the whole document, or collect every failure. */
 export const validateBundle = async (
   bundle: CatalogBundle,
-  adminLevel: AdminLevel | undefined,
 ): Promise<BundleValidation> => {
   const fail = failureCollector();
   const indexes = await checkItemNames(bundle, fail);
   const context = await buildContext(bundle, indexes, fail);
   const pairs = collectPairs(context, fail);
-  const listingPlans = await validateListings(context, pairs, adminLevel, fail);
+  const listingPlans = await validateListings(context, pairs, fail);
   const edges = validateEdges(context, listingPlans, pairs, fail);
   const groupPlans = await validateGroups(context, pairs, listingPlans, fail);
   if (fail.failures.length > 0) return { failures: fail.failures, ok: false };

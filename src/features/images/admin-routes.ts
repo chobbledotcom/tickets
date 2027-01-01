@@ -95,7 +95,7 @@ const handleImageCreatePost = (
   );
 
 const handleImageEditGet = imageHandlers.get(
-  async (image, session, request) => {
+  async (image, _session, request) => {
     if (image.deletePending)
       return adminRedirect(
         "imageDelete",
@@ -106,10 +106,7 @@ const handleImageEditGet = imageHandlers.get(
     // The modal shows the form alone. Its save answers the library page, so
     // the modal takes no flash of its own.
     const modal = getSearchParam(request, MODAL_VIEW) !== "";
-    const links = await readItemLinkChoices(
-      session.adminLevel,
-      imageTargetsPart(image.id),
-    );
+    const links = await readItemLinkChoices(imageTargetsPart(image.id));
     const content: ImageEditContent = { image, ...links };
     return htmlResponse(
       modal ? String(imageEditBody(content)) : adminImageEditPage(content),

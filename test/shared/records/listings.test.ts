@@ -12,6 +12,7 @@ import {
   activityMessages,
   getListingActivityLog,
 } from "#test-utils/activity-log.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { storedListingNames } from "#test-utils/db-helpers/listings.ts";
 import { baseListingForm } from "#test-utils/factories.ts";
 import { testFormParams } from "#test-utils/form-values.ts";
@@ -31,7 +32,10 @@ const createListing = (name: string) => {
     name,
     unitPrice: "0",
   });
-  return createListingFromForm(form, listingFormView("owner"));
+  return createListingFromForm(
+    form,
+    withOwnerRole(() => listingFormView()),
+  );
 };
 
 describeRecord(listingRecord, "Listing", "Listing name", () => {
@@ -73,7 +77,7 @@ describeRecord(listingRecord, "Listing", "Listing name", () => {
     };
     const parsed = await parseListingUpdateForm(
       stored,
-      listingFormView("owner"),
+      withOwnerRole(() => listingFormView()),
       testFormParams({
         ...baseListingForm,
         maxAttendees: "50",

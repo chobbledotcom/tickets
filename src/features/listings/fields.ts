@@ -7,6 +7,7 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { formatCurrency, getDecimalPlaces } from "#shared/currency/index.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
@@ -29,7 +30,6 @@ import {
   validateHttpsDomainUrl,
   validateNonNegativePrice,
 } from "#templates/fields/validators.ts";
-import type { AdminLevel } from "#types";
 import { type ListingCopy, listingCopy } from "./fields-copy.ts";
 
 export interface ListingFormView {
@@ -57,10 +57,9 @@ const visibleIn =
 
 /** What the listing page shows to a writer of this level for this template. */
 export const listingFormView = (
-  adminLevel: AdminLevel,
   templateId?: string | null,
 ): ListingFormView & { copy: ListingCopy } => ({
-  closed: closedFieldsFor(LISTING_FIELDS, adminLevel),
+  closed: closedFieldsFor(LISTING_FIELDS, currentAdminSurface().adminLevel),
   copy: listingCopy(listingCopyContext(templateId)),
   storage: isStorageEnabled(),
 });

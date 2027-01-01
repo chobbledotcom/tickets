@@ -8,9 +8,9 @@ import { listingParents } from "#db/listing-parents.ts";
 import { createListing, getListingWithCount } from "#db/listings/records.ts";
 import { loadCatalogNameIndex, matchName } from "#db/name-registry.ts";
 import { sql } from "#db/sql.ts";
-import { importCatalog } from "#features/catalog-transfer/import.ts";
 import type { CatalogBundle } from "#features/catalog-transfer/schema.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { importCatalogAsOwner } from "#test-utils/catalog-import.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -60,7 +60,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     const group = await createTestGroup({ name: "Plan Day" });
     await storePlanInGroup("Legacy Plan", group.id);
 
-    const result = await importCatalog(
+    const result = await importCatalogAsOwner(
       bundleOf({
         groups: [{ group: "Plan Day" }],
         listing: { maxAttendees: 1, maxPrice: 0, name: "Plan Joiner" },
@@ -78,7 +78,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     const mid = await createTestListing({ name: "Stored Mid" });
     await listingParents.setIds(mid.id, [top.id]);
 
-    const result = await importCatalog(
+    const result = await importCatalogAsOwner(
       bundleOf({
         groups: [],
         listing: { maxAttendees: 1, maxPrice: 0, name: "Stored Kid" },
@@ -94,7 +94,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
   it("refuses a parent the document itself makes a child", async () => {
     await createTestListing({ name: "Doc Top" });
 
-    const result = await importCatalog({
+    const result = await importCatalogAsOwner({
       groups: [],
       kind: "bundle",
       listings: [
@@ -125,7 +125,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     await optInAddOnForGroups("Day Extra", [group.id, otherGroup.id]);
     await optInAddOnForGroups("Night Extra", [group.id]);
 
-    const result = await importCatalog(
+    const result = await importCatalogAsOwner(
       bundleOf({
         groups: [{ group: "Extra Day" }, { group: "Extra Night" }],
         listing: { maxAttendees: 1, maxPrice: 0, name: "Add-on Kid" },
@@ -142,7 +142,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     const group = await createTestGroup({ name: "Solo Day" });
     await optInAddOnForGroups("Solo Extra", [group.id]);
 
-    const result = await importCatalog({
+    const result = await importCatalogAsOwner({
       groups: [],
       kind: "bundle",
       listings: [
@@ -171,7 +171,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     await assignListingsToGroup([parent.id], group.id);
     await optInAddOnForGroups("Shared Extra", [group.id]);
 
-    const result = await importCatalog(
+    const result = await importCatalogAsOwner(
       bundleOf({
         groups: [{ group: "Shared Day" }],
         listing: { maxAttendees: 1, maxPrice: 0, name: "Shared Kid" },
@@ -189,7 +189,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     const group = await createTestGroup({ name: "Planned Day" });
     await optInAddOnForGroups("Planned Extra", [group.id]);
 
-    const result = await importCatalog({
+    const result = await importCatalogAsOwner({
       groups: [],
       kind: "bundle",
       listings: [
@@ -221,7 +221,7 @@ describeWithEnv("catalog bundle import guard parity", { db: true }, () => {
     await createTestListing({ name: "Alone Top" });
     await optInAddOnForGroups("Alone Extra", [group.id]);
 
-    const result = await importCatalog(
+    const result = await importCatalogAsOwner(
       bundleOf({
         groups: [{ group: "Alone Day" }],
         listing: {

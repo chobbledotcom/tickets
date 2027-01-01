@@ -6,6 +6,7 @@
 import { getListingsByGroupIds } from "#db/groups.ts";
 import { mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { matchKey } from "#shared/keys.ts";
 import { validateListingInput } from "#shared/listings/actions.ts";
 import { dayPriceFieldsFromInput } from "#shared/listings/edge.ts";
@@ -22,7 +23,7 @@ import { closedFieldsFor } from "#shared/records/write-access.ts";
 import { requiredMapValueWithMessage } from "#shared/required-map-value.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { closedFieldErrorOrNull } from "#shared/rest/field-specs.ts";
-import type { AdminLevel, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 import type { FailureCollector } from "./bundle-names.ts";
 import {
   type BundleRef,
@@ -50,11 +51,13 @@ import type { ListingBody } from "./schema.ts";
 export const validateListings = async (
   context: ValidationContext,
   pairs: MembershipPairs,
-  adminLevel: AdminLevel | undefined,
   fail: FailureCollector,
 ): Promise<ListingPlan[]> => {
   const siblingsByGroup = await getListingsByGroupIds(context.siteGroupIds);
-  const closed = closedFieldsFor(LISTING_FIELDS, adminLevel);
+  const closed = closedFieldsFor(
+    LISTING_FIELDS,
+    currentAdminSurface().adminLevel,
+  );
   const entries = [...context.listingRefs].map(([body, refs]) => ({
     body,
     plan: {

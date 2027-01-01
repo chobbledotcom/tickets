@@ -9,11 +9,15 @@ import { assert } from "@std/assert";
 import { requireListingWithCount } from "#db/listings/records.ts";
 import { loadCatalogNameIndex } from "#db/name-registry.ts";
 import type { ImportedBundle } from "#features/catalog-transfer/bundle-plan.ts";
-import { CatalogExportError } from "#features/catalog-transfer/export.ts";
+import {
+  CatalogExportError,
+  exportListing,
+} from "#features/catalog-transfer/export.ts";
 import { importCatalog } from "#features/catalog-transfer/import.ts";
 import type { ImportedEntity } from "#features/catalog-transfer/import-listing.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";
+import { withAdminRole, withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { adminMultipartPost } from "#test-utils/session.ts";
 import type { AdminLevel, ListingWithCount } from "#types";
 
@@ -90,11 +94,25 @@ export const storedListingIdOf = storedCatalogIdOf("listing");
 /** The id of the one stored group the name index resolves. */
 export const storedGroupIdOf = storedCatalogIdOf("group");
 
+/** Export a listing inside an owner admin surface scope. */
+export const exportListingAsOwner = (id: number) =>
+  withOwnerRole(() => exportListing(id));
+
+/** Import a catalog blob inside an admin surface scope for the given role. */
+export const importCatalogAs = (adminLevel: AdminLevel, blob: unknown) =>
+  withAdminRole(adminLevel, () => importCatalog(blob));
+
+/** Import a catalog blob inside an owner admin surface scope. */
+export const importCatalogAsOwner = (blob: unknown) =>
+  withOwnerRole(() => importCatalog(blob));
+
 /** The stored row of the one listing an import created. */
 export const importedListing = async (
   blob: unknown,
-  adminLevel?: AdminLevel,
+  adminLevel: AdminLevel = "owner",
 ): Promise<ListingWithCount> =>
   requireListingWithCount(
-    requireEntityImport(await importCatalog(blob, adminLevel)).id,
+    requireEntityImport(
+      await withAdminRole(adminLevel, () => importCatalog(blob)),
+    ).id,
   );
