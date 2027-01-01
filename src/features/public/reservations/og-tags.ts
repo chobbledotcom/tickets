@@ -4,6 +4,7 @@
 import { compact } from "#fp";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { getImageProxyUrl } from "#shared/images/proxy-url.ts";
+import { getRequestBaseUrl } from "#shared/request/context.ts";
 import type { ItemImageColumns } from "#types";
 
 /** OpenGraph meta tags for a public listing page. */
@@ -48,8 +49,8 @@ export const ticketPageHeadExtra = (
   headerName: string | undefined,
   headerDescription: string | null | undefined,
   slugs: string[],
-  baseUrl: string | undefined,
 ): string | undefined => {
+  const baseUrl = getRequestBaseUrl();
   if (!headerImage || !headerName || !baseUrl) return;
   return buildOgTags(
     {

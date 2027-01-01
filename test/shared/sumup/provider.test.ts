@@ -149,10 +149,7 @@ describe("sumup-provider", () => {
           ),
         async () => {
           expect(
-            await sumupPaymentProvider.createCheckoutSession(
-              intent,
-              "http://localhost",
-            ),
+            await sumupPaymentProvider.createCheckoutSession(intent),
           ).toEqual({
             checkoutUrl: "https://pay.sumup.com/x",
             sessionId: "session_new",
@@ -165,10 +162,7 @@ describe("sumup-provider", () => {
         () => stub(sumupApi, "createCheckout", () => Promise.resolve(null)),
         async () => {
           expect(
-            await sumupPaymentProvider.createCheckoutSession(
-              intent,
-              "http://localhost",
-            ),
+            await sumupPaymentProvider.createCheckoutSession(intent),
           ).toBeNull();
         },
       ));
@@ -181,10 +175,7 @@ describe("sumup-provider", () => {
           ),
         async () => {
           expect(
-            await sumupPaymentProvider.createCheckoutSession(
-              intent,
-              "http://localhost",
-            ),
+            await sumupPaymentProvider.createCheckoutSession(intent),
           ).toEqual({ error: "Phone number is invalid" });
         },
       ));
@@ -195,10 +186,7 @@ describe("sumup-provider", () => {
         () => stub(sumupApi, "createCheckout", () => Promise.reject(failure)),
         async () => {
           await expect(
-            sumupPaymentProvider.createCheckoutSession(
-              intent,
-              "http://localhost",
-            ),
+            sumupPaymentProvider.createCheckoutSession(intent),
           ).rejects.toBe(failure);
         },
       );

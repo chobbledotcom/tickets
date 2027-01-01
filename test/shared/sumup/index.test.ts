@@ -35,9 +35,9 @@ describe("sumup", () => {
       });
 
       await withSumupClient(client, async () => {
-        await expect(
-          sumupApi.createCheckout(checkoutIntent(), "https://example.com"),
-        ).rejects.toBe(failure);
+        await expect(sumupApi.createCheckout(checkoutIntent())).rejects.toBe(
+          failure,
+        );
       });
     });
   });

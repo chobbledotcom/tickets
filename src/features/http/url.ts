@@ -12,14 +12,6 @@ export const parseCookies = (request: Request): Map<string, string> =>
   new Map(Object.entries(getCookies(request.headers)) as [string, string][]);
 
 /**
- * Get base URL from request
- */
-export const getBaseUrl = (request: Request): string => {
-  const url = new URL(request.url);
-  return `${url.protocol}//${url.host}`;
-};
-
-/**
  * Parse request URL and extract path/method
  * Paths are normalized to strip trailing slashes
  */

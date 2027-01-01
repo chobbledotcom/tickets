@@ -118,7 +118,7 @@ const handleBalancePost = (
           special_instructions: "",
           taxPolicy: NO_TAX,
         };
-        return runCheckoutFlow("balance", request, intent, () =>
+        return runCheckoutFlow("balance", intent, () =>
           publicPageResponse(balanceInvalidPage),
         );
       }),

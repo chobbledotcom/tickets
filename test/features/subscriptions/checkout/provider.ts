@@ -204,7 +204,7 @@ export const observeCheckout = async (
     taxPolicy: policy,
   };
   // This executes the production request composer, not a copy of its params.
-  await stripeApi.createCheckoutSession(intent, "https://example.invalid");
+  await stripeApi.createCheckoutSession(intent);
   const params = onlyRequest(create.calls);
   const observed = await stripePaymentProvider.retrieveSession(sessionId);
   assert(

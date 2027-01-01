@@ -7,6 +7,7 @@ import {
   getIframeMode,
   getLocale,
   getPageImageUrls,
+  getRequestBaseUrl,
   getRequestClientIp,
   getRequestId,
   getRequestTrace,
@@ -50,6 +51,18 @@ describe("request-context", () => {
 
   it("falls back to direct outside any request scope", () => {
     expect(getRequestClientIp()).toBe("direct");
+  });
+
+  it("carries the request origin including a custom port", async () => {
+    expect(
+      await withRequestContext(() => getRequestBaseUrl(), {
+        baseUrl: "https://tickets.example:8443",
+      }),
+    ).toBe("https://tickets.example:8443");
+  });
+
+  it("reads an empty origin outside any request scope", () => {
+    expect(getRequestBaseUrl()).toBe("");
   });
 
   it("mints a 4-character hex request id inside the context", async () => {

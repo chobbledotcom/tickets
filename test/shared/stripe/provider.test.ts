@@ -51,7 +51,6 @@ describeStripe("stripe-provider", () => {
                 items: [lineFor(listing)],
                 name: "John",
               }),
-              "http://localhost:3000",
             ),
           );
         },

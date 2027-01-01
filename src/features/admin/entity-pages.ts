@@ -11,7 +11,6 @@
 
 import { recordPageGuardFor } from "#features/auth/index.ts";
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
-import { getBaseUrl } from "#features/http/url.ts";
 import { currentSurfaceAllows } from "#shared/admin-surface/context.ts";
 import type { AdminRouteIntent } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
@@ -68,9 +67,6 @@ export interface PageCtx {
   /** The slug of the tab this request lands on — what sibling-page links
    * (for example, a pager's prev/next arrows) carry so following one keeps the tab. */
   activeTabSlug: string;
-  /** The request's origin (for absolute links, for example the customer pay link).
-   * Empty on POST failure re-renders, which never build absolute links. */
-  baseUrl: string;
   /** The request's query string (for example a `return_url` a caller threaded in). */
   query: URLSearchParams;
   /** The canonical URL of the active tab — what sub-actions return to. */
@@ -281,7 +277,6 @@ export const panelSections = <E, Id extends EntityId = number>(
  * failure re-renders). It also takes an optional replacement panel for the
  * active tab (the failing form, submitted values and errors intact). */
 export interface RenderPageOpts<E, Id extends EntityId = number> {
-  baseUrl?: string;
   panel?: PanelContent<E, Id>;
   query?: URLSearchParams;
   status?: number;
@@ -372,7 +367,6 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
   ): Promise<Response> =>
     guard(request, () =>
       renderPage(id, requestedTab, {
-        baseUrl: getBaseUrl(request),
         query: new URL(request.url).searchParams,
       }),
     );

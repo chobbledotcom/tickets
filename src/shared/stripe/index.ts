@@ -37,6 +37,7 @@ import { CHECKOUT_WINDOW_MINUTES } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { formattedError } from "#shared/named-error.ts";
 import { nowSeconds } from "#shared/now.ts";
+import { getRequestBaseUrl } from "#shared/request/context.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import type {
@@ -92,8 +93,8 @@ export const checkoutExpiry = (now: number, windowMinutes: number): number =>
 
 const createCheckoutSession = async (
   intent: CheckoutIntent,
-  baseUrl: string,
 ): Promise<StripeCheckoutSession | null> => {
+  const baseUrl = getRequestBaseUrl();
   const currency = settingsRead.currency.toLowerCase();
   const order = priceCheckout(intent);
   const lineItems = buildProviderLineItems<StripeCheckoutLineItemParams>(

@@ -18,6 +18,7 @@ import { xCount } from "#shared/count-text.ts";
 import { CHECKOUT_WINDOW_MS } from "#shared/limits.ts";
 import { ErrorCode, logDebug } from "#shared/logger/index.ts";
 import { normalizePhone } from "#shared/phone.ts";
+import { getRequestBaseUrl } from "#shared/request/context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   epochMsToIso,
@@ -73,7 +74,6 @@ export type PaymentLinkResult = SquarePaymentLink | null;
 type PaymentLinkParams = PaymentLinkConfig & {
   lineItems: SquareLineItem[];
   metadata: Record<string, string>;
-  baseUrl: string;
   email: string;
   phone?: string | undefined;
   label: string;
@@ -90,7 +90,7 @@ const createPaymentLink = (
       client.checkout.paymentLinks
         .create({
           checkoutOptions: {
-            redirectUrl: `${params.baseUrl}/payment/success`,
+            redirectUrl: `${getRequestBaseUrl()}/payment/success`,
           },
           idempotencyKey: crypto.randomUUID(),
           order: {
@@ -114,7 +114,6 @@ const checkoutPhone = (phone: string | undefined): string | undefined =>
 export const createSquarePaymentLink = async (
   getClient: GetSquareClient,
   intent: CheckoutIntent,
-  baseUrl: string,
 ): Promise<PaymentLinkResult> => {
   const order = priceCheckout(intent);
   const config = getPaymentLinkConfig();
@@ -152,7 +151,6 @@ export const createSquarePaymentLink = async (
   const label = "Payment link";
   const result = await createPaymentLink(getClient, {
     ...config,
-    baseUrl,
     email: intent.email,
     label,
     lineItems,

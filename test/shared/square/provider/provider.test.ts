@@ -260,7 +260,6 @@ describeSquare(() => {
           await configureSquare({ locationId: "L_loc_prov" });
           const result = await squarePaymentProvider.createCheckoutSession(
             checkoutIntent(),
-            "http://localhost",
           );
           expectCheckout(result, "order_prov", "https://square.link/prov");
         },
@@ -276,7 +275,6 @@ describeSquare(() => {
             checkoutIntent({
               items: [checkoutItem({ name: "Listing 1", slug: "listing-1" })],
             }),
-            "http://localhost",
           );
           expectCheckout(result, "order_mprov", "https://square.link/mprov");
         },

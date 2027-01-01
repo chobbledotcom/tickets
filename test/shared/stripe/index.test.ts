@@ -58,7 +58,7 @@ describeStripe("what Stripe is asked to charge for", () => {
           );
         }),
       async () => {
-        await stripeApi.createCheckoutSession(intent, "http://localhost:3000");
+        await stripeApi.createCheckoutSession(intent);
       },
     );
     return params;

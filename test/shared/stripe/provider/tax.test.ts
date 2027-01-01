@@ -31,7 +31,6 @@ describeStripe("Stripe VAT charges", () => {
             reservationAmount,
             taxPolicy: policy,
           }),
-          "http://localhost",
         );
         const payload = create.calls[0]!.args[0];
         const sum = payload.line_items!.reduce(

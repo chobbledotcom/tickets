@@ -20,10 +20,7 @@ describeStripe("stripe", () => {
     intent: CheckoutIntent,
   ): Promise<void> => {
     await settings.update.stripe.secretKey("sk_test_mock");
-    const session = await stripeApi.createCheckoutSession(
-      intent,
-      "http://localhost:3000",
-    );
+    const session = await stripeApi.createCheckoutSession(intent);
     expect(session?.id).toMatch(/^cs_test_/u);
     expect(session?.url).toMatch(/^https:\/\/checkout\.stripe\.com\//u);
   };
@@ -83,7 +80,6 @@ describeStripe("stripe", () => {
           items: [checkoutItem({ name: "Listing A", slug: "listing-a" })],
           name: "Jane Doe",
         }),
-        "http://localhost:3000",
       );
       expect(result).toBeNull();
     });

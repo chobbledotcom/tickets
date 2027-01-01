@@ -23,10 +23,7 @@ type SquareApi = {
   getSquareClient(): Promise<SquareClient | null>;
   resetSquareClient(): void;
   testSquareConnection(): Promise<SquareConnectionTestResult>;
-  createPaymentLink(
-    intent: CheckoutIntent,
-    baseUrl: string,
-  ): Promise<PaymentLinkResult>;
+  createPaymentLink(intent: CheckoutIntent): Promise<PaymentLinkResult>;
   readOrder(orderId: string): Promise<ProviderRead<SquareOrder>>;
   readPayment(paymentId: string): Promise<ProviderRead<SquarePayment>>;
   refundCharge(
@@ -38,8 +35,7 @@ const getClient = () => squareApi.getSquareClient();
 
 /** The single stubbable seam shared by Square production code and tests. */
 export const squareApi: SquareApi = {
-  createPaymentLink: (intent, baseUrl) =>
-    createSquarePaymentLink(getClient, intent, baseUrl),
+  createPaymentLink: (intent) => createSquarePaymentLink(getClient, intent),
   endLink: (linkId) => endSquareLink(getClient, linkId),
   getSquareClient,
   readOrder: (orderId) => readSquareOrder(getClient, orderId),

@@ -55,30 +55,33 @@ describe("ticketPage — packages", () => {
     }),
   ];
 
-  it("uses group header details before the single listing details", () => {
-    const html = ticketPage({
-      attributesByListing: new Map([
-        [1, [attributeWithOptions(3, "Format", "Outdoor")]],
-      ]),
-      baseUrl: "https://tickets.example",
-      groupDescription: "Group description",
-      groupImage: {
-        imageAltText: "Group image",
-        imageThumbUrl: "group-thumb.webp",
-        imageUrl: "group.webp",
-      },
-      groupName: "Group heading",
-      listings: [
-        ticketListing({
-          description: "Listing description",
-          id: 1,
-          imageUrl: "listing.webp",
-          name: "Listing heading",
-          slug: "listing",
+  it("uses group header details before the single listing details", async () => {
+    const html = await withRequestContext(
+      () =>
+        ticketPage({
+          attributesByListing: new Map([
+            [1, [attributeWithOptions(3, "Format", "Outdoor")]],
+          ]),
+          groupDescription: "Group description",
+          groupImage: {
+            imageAltText: "Group image",
+            imageThumbUrl: "group-thumb.webp",
+            imageUrl: "group.webp",
+          },
+          groupName: "Group heading",
+          listings: [
+            ticketListing({
+              description: "Listing description",
+              id: 1,
+              imageUrl: "listing.webp",
+              name: "Listing heading",
+              slug: "listing",
+            }),
+          ],
+          slugs: ["group-page"],
         }),
-      ],
-      slugs: ["group-page"],
-    });
+      { baseUrl: "https://tickets.example" },
+    );
     expectIncludesAll(html, [
       "<title>Group heading</title>",
       "<h1>Group heading</h1>",

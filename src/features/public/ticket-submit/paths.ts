@@ -62,7 +62,6 @@ export const TICKETS_UNAVAILABLE_MESSAGE =
 /** Start the paid checkout. `placeOrder` runs this only after the
  * availability check passed. */
 export const startTicketCheckout = async (
-  request: Request,
   params: PaymentPathParams,
 ): Promise<CheckoutStart> => {
   const { info, intent } = params;
@@ -76,7 +75,6 @@ export const startTicketCheckout = async (
       : intent;
   return startProviderCheckout(
     `ticket items=${checkoutIntent.items.length}`,
-    request,
     checkoutIntent,
   );
 };

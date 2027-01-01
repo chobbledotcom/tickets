@@ -15,6 +15,7 @@ import {
 import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
 const intent: CheckoutIntent = {
   address: "",
@@ -26,7 +27,6 @@ const intent: CheckoutIntent = {
   special_instructions: "",
 };
 
-const request = new Request("https://tickets.example/ticket/test");
 type CheckoutFailure = { message: string; status: number };
 
 const captureCheckout = async (
@@ -43,7 +43,9 @@ const captureCheckout = async (
   });
   return {
     failure,
-    messages: debug.calls.map((call) => call.args[0]),
+    messages: debug.calls.map((call) =>
+      String(call.args[0]).replace(/^\[[0-9a-f]{4}\] /, ""),
+    ),
     response,
   };
 };
@@ -57,8 +59,10 @@ const captureProviderCheckout = async (result: CheckoutSessionResult) => {
   using _checkout = stub(stripePaymentProvider, "createCheckoutSession", () =>
     Promise.resolve(result),
   );
-  return await captureCheckout((onError) =>
-    runCheckoutFlow("test", request, intent, onError),
+  return await withRequestContext(
+    () =>
+      captureCheckout((onError) => runCheckoutFlow("test", intent, onError)),
+    { baseUrl: "https://tickets.example" },
   );
 };
 
@@ -68,7 +72,7 @@ describe("runCheckoutFlow", () => {
   it("reports the missing-provider status and logs the failed start", async () => {
     using configured = stub(paymentsApi, "getConfiguredProvider", () => null);
     const result = await captureCheckout((onError) =>
-      runCheckoutFlow("test", request, intent, onError),
+      runCheckoutFlow("test", intent, onError),
     );
 
     expect(configured.calls).toHaveLength(1);

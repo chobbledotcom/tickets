@@ -10,10 +10,11 @@ import { runWithRequestContext } from "#shared/request/context.ts";
 import type { PromiseTask } from "#shared/request/scoped.ts";
 
 const requestFor = (options: {
+  baseUrl?: string;
   formId?: string;
   iframe?: boolean;
 }): Request => {
-  const url = new URL("https://example.com/test");
+  const url = new URL("/test", options.baseUrl ?? "https://example.com");
   if (options.iframe) url.searchParams.set("iframe", "true");
   if (options.formId) url.searchParams.set("form", options.formId);
   return new Request(url);
@@ -24,6 +25,7 @@ const requestFor = (options: {
 export const withRequestContext = <T>(
   fn: () => T | Promise<T>,
   options: {
+    baseUrl?: string;
     clientIp?: string;
     flash?: Flash;
     formId?: string;

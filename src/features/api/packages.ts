@@ -377,7 +377,6 @@ export const handleBookPackage: SlugRouteHandler = async (
     // paid member free).
     const items = concealLineNames(built.items, standIns, new Set());
     return finishFoldedBooking(
-      request,
       body,
       items.some((item) => Boolean(item.unitPrice)),
       { date, fold, items },

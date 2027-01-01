@@ -79,7 +79,7 @@ const sentParams = async (intent: CheckoutIntent) => {
   using create = stub(client.checkout.sessions, "create", () =>
     Promise.resolve(stripeCheckoutSession()),
   );
-  await stripePaymentProvider.createCheckoutSession(intent, "http://localhost");
+  await stripePaymentProvider.createCheckoutSession(intent);
   return create.calls[0]!.args[0];
 };
 

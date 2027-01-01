@@ -35,7 +35,6 @@ describeSquare(() => {
                 reservationAmount,
                 taxPolicy: policy,
               }),
-              "http://localhost",
             );
             const payload = mock.checkoutCreate.calls[0]!
               .args[0] as CreatePaymentLinkInput;

@@ -28,7 +28,6 @@ import {
   getActiveHolidays,
 } from "#features/holidays/db.ts";
 import { checkoutResponse } from "#features/http/payment-response.ts";
-import { getBaseUrl } from "#features/http/url.ts";
 import { bookingFieldsPart } from "#features/modifiers/resolve-db.ts";
 import {
   type CheckoutOutcome,
@@ -41,6 +40,7 @@ import {
 } from "#payment/index.ts";
 import { dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
 import { logDebug } from "#shared/logger/index.ts";
+import { getRequestBaseUrl } from "#shared/request/context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Group, ListingWithCount } from "#types";
 import {
@@ -96,25 +96,23 @@ const checkoutNotes = (
 const askProvider = (
   provider: PaymentProvider,
   label: string,
-  request: Request,
   intent: CheckoutIntent,
 ): Promise<CheckoutOutcome> => {
   logDebug("Payment", `Using provider=${provider.type} for ${label}`);
-  const baseUrl = getBaseUrl(request);
+  const baseUrl = getRequestBaseUrl();
   logDebug("Payment", `Creating checkout session baseUrl=${baseUrl}`);
-  return startCheckoutWith(provider, intent, baseUrl);
+  return startCheckoutWith(provider, intent);
 };
 
 /** Start a checkout with the site's provider, and log each step. */
 export const startProviderCheckout = async (
   label: string,
-  request: Request,
   intent: CheckoutIntent,
 ): Promise<CheckoutStart> => {
   logDebug("Payment", `Starting ${label} checkout`);
   const provider = await getActivePaymentProvider();
   const start: CheckoutStart = provider
-    ? await askProvider(provider, label, request, intent)
+    ? await askProvider(provider, label, intent)
     : { kind: "no_provider" };
   for (const note of dispatchKind(checkoutNotes(label), start.kind, start)) {
     logDebug("Payment", note);
@@ -147,11 +145,10 @@ export const checkoutStartResponses = (
 /** Start a checkout, then redirect to it or show the error. */
 export const runCheckoutFlow = async (
   label: string,
-  request: Request,
   intent: CheckoutIntent,
   onError: CheckoutError,
 ): Promise<Response> => {
-  const start = await startProviderCheckout(label, request, intent);
+  const start = await startProviderCheckout(label, intent);
   return dispatchKind(checkoutStartResponses(onError), start.kind, start);
 };
 

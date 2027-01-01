@@ -89,20 +89,23 @@ describeWithEnv(
       });
     });
 
-    it("renders a group image in the ticket header", () => {
-      const html = ticketPage({
-        baseUrl: "https://tickets.example",
-        groupImage: {
-          imageAltText: "Camp kit display",
-          imageThumbUrl: "camp-kit-thumb.webp",
-          imageUrl: "camp-kit.webp",
-        },
-        groupName: "Camp Kit",
-        listings: [
-          buildTicketListing(testListingWithCount(), false, undefined),
-        ],
-        slugs: ["camp-kit"],
-      });
+    it("renders a group image in the ticket header", async () => {
+      const html = await withRequestContext(
+        () =>
+          ticketPage({
+            groupImage: {
+              imageAltText: "Camp kit display",
+              imageThumbUrl: "camp-kit-thumb.webp",
+              imageUrl: "camp-kit.webp",
+            },
+            groupName: "Camp Kit",
+            listings: [
+              buildTicketListing(testListingWithCount(), false, undefined),
+            ],
+            slugs: ["camp-kit"],
+          }),
+        { baseUrl: "https://tickets.example" },
+      );
 
       expectIncludesAll(html, [
         "/image/camp-kit.webp",
@@ -143,7 +146,8 @@ describeWithEnv(
             imageUrl: "listing-img.jpg",
           });
           const html = renderSingleListing(listing);
-          assert(!html.includes("listing-img.jpg"));
+          assert(!html.includes('class="listing-image"'));
+          assert(!html.includes("<img"));
         });
       });
     });

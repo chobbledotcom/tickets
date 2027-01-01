@@ -80,7 +80,6 @@ export type GroupAvailability = {
 export type TicketRenderExtras = {
   /** Selected listing attributes, populated only on render paths. */
   attributesByListing?: ListingAttributesById;
-  baseUrl?: string;
   prefill?: BookingPrefill | undefined;
   /** The public site menu, shown above the form on a normal page and dropped
    * in iframe mode. Set only on the render path. Absent means no menu. */
