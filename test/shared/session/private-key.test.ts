@@ -130,6 +130,19 @@ describeWithEnv("shared > session private key", { db: true }, () => {
     expect(outcome.secondKey).toBeNull();
   });
 
+  it("fails closed after setCachedSession(null) even when a key was memoised", async () => {
+    const session = await getTestAuthSession();
+    await withRequestContext(async () => {
+      setCachedSession(session);
+      expect(await getRequestPrivateKey()).not.toBeNull();
+      setCachedSession(null);
+      expect(await getRequestPrivateKey()).toBeNull();
+      await expect(requireRequestPrivateKey()).rejects.toBeInstanceOf(
+        SessionKeyError,
+      );
+    });
+  });
+
   it("isolates concurrent requests with different sessions", async () => {
     const session = await getTestAuthSession();
     const [validKey, invalidKey] = await Promise.all([
