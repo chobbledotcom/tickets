@@ -1,4 +1,5 @@
 // effects: pure
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { CONTACT_JS_PATH } from "#shared/asset-paths.ts";
@@ -23,16 +24,15 @@ export type PublicPageType = "home" | "terms";
 export const publicSitePage = (
   pageType: PublicPageType,
   nav: PublicNavProps,
-  websiteTitle: string,
   content: string | null,
 ): string => {
   const home = pageType === "home";
+  const websiteTitle = settingsRead.websiteTitle;
   const pageTitle =
     home && websiteTitle
       ? websiteTitle
       : titleWithSiteName(
           home ? t("public.home") : t("public.terms_and_conditions"),
-          websiteTitle,
         );
 
   return publicPage(
@@ -77,14 +77,13 @@ const ContactForm = ({
  * public key is configured (progressive enhancement).
  */
 export const contactPage = (options: {
-  websiteTitle: string;
   content?: string | null;
   formActive: boolean;
   botpoisonPublicKey: string;
   nav: PublicNavProps;
 }): string => {
-  const { websiteTitle, content, formActive, botpoisonPublicKey } = options;
-  const pageTitle = titleWithSiteName(t("public.contact"), websiteTitle);
+  const { content, formActive, botpoisonPublicKey } = options;
+  const pageTitle = titleWithSiteName(t("public.contact"));
   const loadWidget = formActive && botpoisonPublicKey !== "";
   const feedTags = feedDiscoveryTags(options.nav.hasNews);
   const headExtra = loadWidget

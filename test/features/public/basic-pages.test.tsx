@@ -8,6 +8,7 @@ import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+import { withSetting } from "#test-utils/settings.ts";
 
 /** The nav a public page test needs: fixed links on, no operator pages. */
 const nav = (): PublicNavProps => ({
@@ -32,13 +33,14 @@ describe("the public contact page", () => {
     // A per-request saved-form slot: another suite's contact POST cannot
     // leave an "email" value behind, so the echo would appear here if the
     // slot leaked across requests.
-    const html = await withRequestContext(() =>
-      contactPage({
-        botpoisonPublicKey: "",
-        formActive: true,
-        nav: nav(),
-        websiteTitle: "Teeside Walks",
-      }),
+    const html = await withSetting({ website_title: "Teeside Walks" }, () =>
+      withRequestContext(() =>
+        contactPage({
+          botpoisonPublicKey: "",
+          formActive: true,
+          nav: nav(),
+        }),
+      ),
     );
 
     expectIncludesAll(html, [
@@ -56,7 +58,6 @@ describe("the public contact page", () => {
       botpoisonPublicKey: "pk_example",
       formActive: true,
       nav: nav(),
-      websiteTitle: "",
     });
 
     expectIncludesAll(withKey, [
@@ -68,7 +69,6 @@ describe("the public contact page", () => {
       botpoisonPublicKey: "",
       formActive: true,
       nav: nav(),
-      websiteTitle: "",
     });
 
     assert(!withoutKey.includes("/contact.js"));
@@ -80,7 +80,6 @@ describe("the public contact page", () => {
       botpoisonPublicKey: "",
       formActive: false,
       nav: nav(),
-      websiteTitle: "",
     });
 
     assertStringIncludes(html, "<title>Contact</title>");
@@ -90,13 +89,14 @@ describe("the public contact page", () => {
     assert(!html.includes('<div class="prose">'));
   });
 
-  it("prefixes the contact title with the site title", () => {
-    const html = contactPage({
-      botpoisonPublicKey: "",
-      formActive: false,
-      nav: nav(),
-      websiteTitle: "Teeside Walks",
-    });
+  it("prefixes the contact title with the site title", async () => {
+    const html = await withSetting({ website_title: "Teeside Walks" }, () =>
+      contactPage({
+        botpoisonPublicKey: "",
+        formActive: false,
+        nav: nav(),
+      }),
+    );
 
     assertStringIncludes(html, "<title>Contact - Teeside Walks</title>");
     expect(html).not.toContain("<h1>Teeside Walks</h1>");
@@ -108,7 +108,6 @@ describe("the public contact page", () => {
       content: "## Find us\nCall first.",
       formActive: false,
       nav: nav(),
-      websiteTitle: "",
     });
 
     expectIncludesAll(html, [
@@ -122,12 +121,9 @@ describe("the public home page", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  it("renders the site title in the head, its content, and the login footer", () => {
-    const html = publicSitePage(
-      "home",
-      nav(),
-      "Teeside Walks",
-      "# Welcome\nEnjoy.",
+  it("renders the site title in the head, its content, and the login footer", async () => {
+    const html = await withSetting({ website_title: "Teeside Walks" }, () =>
+      publicSitePage("home", nav(), "# Welcome\nEnjoy."),
     );
 
     assertStringIncludes(html, "<title>Teeside Walks</title>");
@@ -141,7 +137,7 @@ describe("the public home page", () => {
   });
 
   it("falls back to the bare title and the no-content note", () => {
-    const html = publicSitePage("home", nav(), "", "");
+    const html = publicSitePage("home", nav(), "");
 
     assertStringIncludes(html, "<title>Home</title>");
     assert(!html.includes("<title>Home - "));
@@ -149,8 +145,10 @@ describe("the public home page", () => {
     expect(html).not.toMatch(/<h1/);
   });
 
-  it("labels the terms page by the site's dictionary title", () => {
-    const html = publicSitePage("terms", nav(), "Teeside Walks", "Be kind.");
+  it("labels the terms page by the site's dictionary title", async () => {
+    const html = await withSetting({ website_title: "Teeside Walks" }, () =>
+      publicSitePage("terms", nav(), "Be kind."),
+    );
 
     assertStringIncludes(
       html,

@@ -18,7 +18,7 @@ type SeoContent = Parameters<typeof publicSeoPage>[0];
 
 export const seoContentPage =
   <T extends SeoContent>(
-    options: Parameters<typeof publicSeoPage>[3],
+    options: Parameters<typeof publicSeoPage>[2],
     body: (
       item: T,
       images: readonly Image[],
@@ -29,13 +29,11 @@ export const seoContentPage =
     item: T,
     images: readonly Image[],
     nav: PublicNavProps,
-    websiteTitle: string,
     reviews: readonly Review[] = [],
   ): string =>
     publicSeoPage(
       item,
       nav,
-      websiteTitle,
       options,
     )(
       <>
