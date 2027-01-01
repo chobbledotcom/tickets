@@ -40,7 +40,7 @@ import { OptionalStringSchema } from "#shared/validation/string.ts";
 const normalizeFor = (channel: ContactChannel, id: string): string =>
   channel === "email"
     ? id.trim().toLowerCase()
-    : normalizePhone(id, settingsRead.phonePrefix.replace(/^\+/, ""));
+    : normalizePhone(id, settingsRead.phonePrefix);
 
 export const contactHash = (
   channel: ContactChannel,

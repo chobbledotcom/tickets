@@ -8,7 +8,6 @@
 
 import type { SystemNote } from "#db/notes/types.ts";
 import { t } from "#i18n";
-import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type {
   AttendeeListSetup,
   AttendeeListState,
@@ -18,7 +17,6 @@ import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { FilteredAttendeeTable } from "#templates/attendee-table/controls.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
-import { isOwnerRole } from "#types";
 import { AttendeeNotesSummary } from "./notes.tsx";
 import type { WarningsByAttendee } from "./warnings.ts";
 import { AttendeeWarningsSummary } from "./warnings.tsx";
@@ -31,7 +29,6 @@ export type AttendeesListPageProps = {
   state: AttendeeListState<AttendeeSort>;
   /** Whether a further page of results exists */
   hasNext: boolean;
-  phonePrefix: string;
   /** Decrypted notes for the listed attendees (empty when none). */
   systemNotes: SystemNote[];
   /** Attendee id → display name, for labelling notes in the summary. */
@@ -50,7 +47,6 @@ export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
           warnings={props.warnings}
         />
         <AttendeeNotesSummary
-          isOwner={isOwnerRole(currentAdminSurface().adminLevel)}
           names={props.names}
           notes={props.systemNotes}
           summary={(count) => t("notes.summary_page", { count })}
@@ -60,7 +56,6 @@ export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
           hasNext={props.hasNext}
           options={{
             emptyMessage: t("attendees_list.no_attendees_yet"),
-            phonePrefix: props.phonePrefix,
             presorted: true,
             rows: props.rows,
             showCheckin: false,

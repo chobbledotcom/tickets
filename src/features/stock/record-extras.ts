@@ -27,7 +27,6 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { parseIdList } from "#shared/validation/params.ts";
-import { isOwnerRole } from "#types";
 import { STOCK_EDITS } from "./edit.ts";
 import { StockLabelPanel } from "./labels-templates.tsx";
 import { stockFormPost } from "./status.ts";
@@ -79,11 +78,10 @@ export const stockRecordExtras = <
     "entity.tab.attributes",
     panelPart(
       (id) => attributeChoicesPart(kind, id),
-      ({ options, selected }, row, { session }) =>
+      ({ options, selected }, row) =>
         RecordAttributesPanel({
           action: `${meta.basePath}/${row.id}/attributes`,
           attributes: options,
-          canManageAttributes: isOwnerRole(session.adminLevel),
           recordName: row.name,
           revision: row.revision,
           selectedOptionIds: new Set(selected),

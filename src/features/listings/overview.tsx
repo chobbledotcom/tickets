@@ -6,10 +6,12 @@ import {
 } from "#features/attendees/notes.tsx";
 import { compact } from "#fp";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import {
   formatCurrency,
   formatSignedCurrency,
 } from "#shared/currency/index.ts";
+import { listingLedgerHref } from "#shared/ledger/links.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import {
   AggregateMismatchRow,
@@ -30,7 +32,12 @@ import {
 } from "#templates/components/dashboard.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
-import { type Attendee, isPaidListing, type ListingWithCount } from "#types";
+import {
+  type Attendee,
+  isOwnerRole,
+  isPaidListing,
+  type ListingWithCount,
+} from "#types";
 import { attendeeStatsForListing } from "./attendees.tsx";
 import {
   AttendeeCountDisplay,
@@ -66,17 +73,15 @@ export const ListingDeactivatedBanner = ({
 export const ListingBanner = ({
   active,
   deleteHref,
-  isOwner,
   notes,
 }: {
   active: boolean;
   deleteHref: (note: SystemNote) => string;
-  isOwner: boolean;
   notes: SystemNote[];
 }): JSX.Element => (
   <>
     {ListingDeactivatedBanner({ active })}
-    {NotesSection({ deleteHref, isOwner, notes })}
+    {NotesSection({ deleteHref, notes })}
   </>
 );
 
@@ -203,11 +208,12 @@ export const ListingOverviewPanel = (
     questionData,
     groupContext,
     moneyTotals,
-    ledgerHref,
     publicPage,
     systemNotes = [],
-    isOwner,
   } = opts;
+  const ledgerHref = isOwnerRole(currentAdminSurface().adminLevel)
+    ? listingLedgerHref(listing.id)
+    : undefined;
   const isDaily = listing.listingType === "daily";
   const dailySuffix = attendeeCountLabelSuffix(isDaily, null);
   const capacity = listingCapacityRowsFor(
@@ -233,11 +239,7 @@ export const ListingOverviewPanel = (
       className="listing-record"
       document={
         <>
-          <AttendeeNotesSummary
-            isOwner={isOwner}
-            names={noteNames}
-            notes={systemNotes}
-          />
+          <AttendeeNotesSummary names={noteNames} notes={systemNotes} />
           {mismatchRow && (
             <Panel flush title={t("aggregates.running_total_check")}>
               <DetailTable>{mismatchRow}</DetailTable>

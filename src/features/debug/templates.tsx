@@ -3,13 +3,11 @@
  * Admin debug page template - shows configuration status for troubleshooting
  */
 
-import {
-  SettingsPageIntro,
-  settingsPage,
-} from "#features/settings/page-shell.tsx";
+import { SettingsPageIntro } from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatLimitValue } from "#shared/format-units.ts";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Badge, statusBadge } from "#templates/components/badge.tsx";
 import { LabelledRow } from "#templates/components/labelled-row.tsx";
@@ -413,4 +411,9 @@ const debugBody = (s: DebugPageState): JSX.Element => (
  * Admin debug page
  */
 export const adminDebugPage = (s: DebugPageState): string =>
-  settingsPage(t("debug.title"), "debug")(s.theme)(debugBody(s));
+  renderAdminPageSpec({
+    body: debugBody(s),
+    guide: true,
+    route: "debug",
+    title: t("debug.title"),
+  });

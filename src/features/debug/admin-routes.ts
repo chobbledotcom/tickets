@@ -288,7 +288,6 @@ const getDebugPageState = async (): Promise<DebugPageState> => {
       spamProtection: isBotpoisonEnabled(),
       timezone: settings.timezone,
     },
-    theme: settings.theme,
   };
 };
 

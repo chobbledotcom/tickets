@@ -2,6 +2,7 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface/index.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/forms/data.ts";
@@ -36,6 +37,7 @@ import {
 } from "#templates/components/reorder-list.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import { isOwnerRole } from "#types";
 import type { AttributeOption, AttributeWithOptions } from "./db.ts";
 import { attributeOptionForm, getAttributeForm } from "./form.ts";
 import type { AttributeUsageGroup, AttributeUseRow } from "./page-data.ts";
@@ -300,7 +302,6 @@ export const adminAttributeOptionDeletePage = rowDeletePage(
 type RecordAttributesPanelProps = {
   action: string;
   attributes: AttributeWithOptions[];
-  canManageAttributes: boolean;
   recordName: string;
   revision?: number;
   selectedOptionIds: Set<number>;
@@ -309,12 +310,12 @@ type RecordAttributesPanelProps = {
 export const RecordAttributesPanel = ({
   action,
   attributes,
-  canManageAttributes,
   recordName,
   revision,
   selectedOptionIds,
-}: RecordAttributesPanelProps): JSX.Element =>
-  listingChoicePanel(
+}: RecordAttributesPanelProps): JSX.Element => {
+  const canManageAttributes = isOwnerRole(currentAdminSurface().adminLevel);
+  return listingChoicePanel(
     t("attributes.listing.heading", { listing: recordName }),
     canManageAttributes ? (
       <p>
@@ -375,6 +376,7 @@ export const RecordAttributesPanel = ({
       </AdminSaveForm>
     ),
   );
+};
 
 type ListingAttributesPanelProps = ListingPanelProps & {
   attributes: AttributeWithOptions[];
@@ -389,7 +391,6 @@ export const ListingAttributesPanel = ({
   <RecordAttributesPanel
     action={`/admin/listing/${listing.id}/attributes`}
     attributes={attributes}
-    canManageAttributes={true}
     recordName={listing.name}
     selectedOptionIds={selectedOptionIds}
   />

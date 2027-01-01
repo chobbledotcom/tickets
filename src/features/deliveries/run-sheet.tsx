@@ -158,10 +158,7 @@ const legData = (
 
 /** One booking's display data. Maps and phone links are the site's own
  * fragments. Every value the customer or the staff typed is escaped. */
-const bookingData = (
-  booking: DeliveryBookingView,
-  phonePrefix: string,
-): RunSheetBookingData => ({
+const bookingData = (booking: DeliveryBookingView): RunSheetBookingData => ({
   address: escapeHtml(booking.address),
   legs: booking.legs.map((leg) => legData(booking, leg)),
   listing: escapeHtml(booking.listingName),
@@ -170,9 +167,7 @@ const bookingData = (
   name: escapeHtml(booking.attendeeName),
   phone: escapeHtml(booking.phone),
   phone_links:
-    booking.phone === ""
-      ? ""
-      : String(<PhoneLinks phone={booking.phone} phonePrefix={phonePrefix} />),
+    booking.phone === "" ? "" : String(<PhoneLinks phone={booking.phone} />),
   token: escapeHtml(booking.ticketToken),
 });
 
@@ -182,8 +177,6 @@ export type RunSheetTemplates = {
 };
 
 type RenderOptions = RunSheetTemplates & {
-  /** Country dialling prefix for the phone links. */
-  phonePrefix: string;
   /** The real today, so a day can read as Today or Tomorrow. */
   today: DateString;
 };
@@ -201,9 +194,7 @@ const renderDay = async (
         : "other";
   const dateLabel = escapeHtml(formatDateLabel(group.date));
   const day = {
-    bookings: group.bookings.map((booking) =>
-      bookingData(booking, options.phonePrefix),
-    ),
+    bookings: group.bookings.map(bookingData),
     date: group.date,
     date_label: dateLabel,
     relative,

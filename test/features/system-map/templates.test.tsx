@@ -17,7 +17,7 @@ const CLEAN_SCAN = { anomalies: [], incomplete: [] };
 const atlasPage = (...args: Parameters<typeof adminSchemaAtlasPage>): string =>
   withOwnerRole(() => adminSchemaAtlasPage(...args));
 
-const html = (): string => atlasPage("light", CLEAN_SCAN, NO_UNANSWERED);
+const html = (): string => atlasPage(CLEAN_SCAN, NO_UNANSWERED);
 
 describe("the system map page", () => {
   beforeAll(async () => {
@@ -112,7 +112,6 @@ describe("the system map page", () => {
 
   it("does not report an incomplete warehouse scan as clean", () => {
     const page = atlasPage(
-      "light",
       { ...CLEAN_SCAN, incomplete: ["kits"] },
       NO_UNANSWERED,
     );
@@ -124,7 +123,6 @@ describe("the system map page", () => {
 
   it("the live check names an unknown SumUp state", () => {
     const page = atlasPage(
-      "light",
       {
         ...CLEAN_SCAN,
         anomalies: [
@@ -145,7 +143,6 @@ describe("the system map page", () => {
 
   it("the live check names a SumUp checkout id mismatch", () => {
     const page = atlasPage(
-      "light",
       {
         ...CLEAN_SCAN,
         anomalies: [
@@ -166,7 +163,6 @@ describe("the system map page", () => {
 
   it("the live check names a SumUp check time mismatch", () => {
     const page = atlasPage(
-      "light",
       {
         ...CLEAN_SCAN,
         anomalies: [
@@ -195,7 +191,7 @@ describe("the system map page", () => {
   });
 
   it("the unanswered section counts and lists the oldest rows", () => {
-    const page = atlasPage("light", CLEAN_SCAN, {
+    const page = atlasPage(CLEAN_SCAN, {
       rows: [
         {
           createdAt: "2026-08-01T00:00:00.000Z",
@@ -218,7 +214,7 @@ describe("the system map page", () => {
     // A writer's clock slightly ahead of the renderer's makes a fresh row
     // read as future, where an age label would be a lie — the raw stored
     // time is shown instead.
-    const page = atlasPage("light", CLEAN_SCAN, {
+    const page = atlasPage(CLEAN_SCAN, {
       rows: [
         {
           createdAt: "2999-01-01T00:00:00.000Z",
@@ -238,7 +234,7 @@ describe("the system map page", () => {
   });
 
   it("the unanswered section says nothing about truncation when whole", () => {
-    const page = atlasPage("light", CLEAN_SCAN, {
+    const page = atlasPage(CLEAN_SCAN, {
       rows: [
         {
           createdAt: "2026-08-01T00:00:00.000Z",

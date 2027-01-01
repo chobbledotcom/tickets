@@ -4,6 +4,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { deleteListing } from "#db/listings/delete.ts";
 import { attendeePage } from "#features/attendees/page.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
@@ -29,7 +30,7 @@ import {
 import { addProviderRefundTestCase } from "#test-utils/provider-refund-cases.ts";
 import { withTestSession } from "#test-utils/session.ts";
 import type { PaymentProviderType } from "#types";
-import { bookAttendee, MANAGER, OWNER, tabHtml } from "./helpers.ts";
+import { bookAttendee, MANAGER, tabHtml } from "./helpers.ts";
 
 /** One paid attendee whose modern payment row can carry review work. */
 const paidPagePayment = async (
@@ -262,9 +263,11 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
       );
 
       const response = await withTestSession(() =>
-        attendeePage.renderPage(OWNER, attendeeId, "actions", {
-          query: new URLSearchParams({ token: sourceToken }),
-        }),
+        withOwnerRole(() =>
+          attendeePage.renderPage(attendeeId, "actions", {
+            query: new URLSearchParams({ token: sourceToken }),
+          }),
+        ),
       );
       const html = await response.text();
 
@@ -286,9 +289,11 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
       );
       const preview = async (): Promise<string> => {
         const response = await withTestSession(() =>
-          attendeePage.renderPage(OWNER, attendeeId, "actions", {
-            query: new URLSearchParams({ token: sourceToken }),
-          }),
+          withOwnerRole(() =>
+            attendeePage.renderPage(attendeeId, "actions", {
+              query: new URLSearchParams({ token: sourceToken }),
+            }),
+          ),
         );
         return response.text();
       };
@@ -319,9 +324,11 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
     it("looks up the ticket the caller named, and says when there is none", async () => {
       const id = await bookAttendee();
       const response = await withTestSession(() =>
-        attendeePage.renderPage(OWNER, id, "actions", {
-          query: new URLSearchParams({ token: "no-such-ticket" }),
-        }),
+        withOwnerRole(() =>
+          attendeePage.renderPage(id, "actions", {
+            query: new URLSearchParams({ token: "no-such-ticket" }),
+          }),
+        ),
       );
       assertStringIncludes(await response.text(), "Order token not found");
     });

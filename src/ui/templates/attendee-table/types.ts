@@ -10,7 +10,6 @@ export type { AttendeeQuestionData };
 /** Values shared by attendee column renderers during one table render. */
 export type AttendeeColumnOpts = {
   adminLinks: boolean;
-  phonePrefix: string;
   renderStatus: (row: AttendeeTableRow) => Child;
   answerTextMap: Map<number, string>;
   answerQuestionMap: Map<number, string>;
@@ -27,7 +26,6 @@ export type AttendeeTableOptions = {
   activeFilter?: string | undefined;
   returnUrl?: string | undefined;
   emptyMessage?: string | undefined;
-  phonePrefix?: string | undefined;
   /** Show the check-in/check-out status column (default: true). */
   showCheckin?: boolean | undefined;
   /** Render each row's check-in state as a read-only badge instead of the

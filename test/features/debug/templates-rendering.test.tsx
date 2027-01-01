@@ -191,7 +191,6 @@ describe("admin debug template rendering", () => {
           spamProtection: true,
           timezone: "timezone-marker",
         },
-        theme: "dark",
       }),
     );
     const values = [

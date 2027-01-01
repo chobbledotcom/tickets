@@ -65,7 +65,7 @@ const handleLogisticsAgentsGet = authPageAt(LOGISTICS_PATH)(async () =>
 );
 
 const handleLogisticsRunSheetGet = authPageAt(LOGISTICS_RUN_SHEET_PATH)(() =>
-  adminLogisticsRunSheetPage(settingsRead.theme, {
+  adminLogisticsRunSheetPage({
     logisticsRunSheetBody: settingsRead.logisticsRunSheetBody,
     logisticsRunSheetHeading: settingsRead.logisticsRunSheetHeading,
   }),

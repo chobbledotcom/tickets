@@ -5,7 +5,6 @@ import type { DatabaseHost } from "#db/host.ts";
 import type { LIMIT_ENTRIES } from "#shared/limits.ts";
 import type { RuntimeInfo } from "#shared/runtime.ts";
 import type { StorageBackend } from "#shared/storage/config.ts";
-import type { Theme } from "#types";
 
 /** Config-source status shared by the Apple Wallet and Google Wallet debug cards. */
 export type WalletDebugConfig = {
@@ -81,5 +80,4 @@ export type DebugPageState = {
   runtime: RuntimeInfo;
   domain: string;
   limits: typeof LIMIT_ENTRIES;
-  theme: Theme;
 };

@@ -91,7 +91,6 @@ export const checkinAdminPage = (
   pairBookings: PairBookings,
   checkinPath: string,
   message: string,
-  phonePrefix: string | undefined,
   options: CheckinAdminPageOptions,
 ): string => {
   const { canCheckIn } = options;
@@ -164,7 +163,6 @@ export const checkinAdminPage = (
           // A door-only login reads the fixed door-safe columns: the staff
           // table's configured column order must not empty their table.
           columnLayout: options.doorOnly ? DOOR_SAFE_COLUMNS : undefined,
-          phonePrefix,
           returnUrl: checkinPath,
           rows: tableRows,
           // Each row's form POSTs to a staff-only admin endpoint, so only staff

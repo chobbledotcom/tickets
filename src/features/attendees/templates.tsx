@@ -10,6 +10,7 @@ import type {
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { formatCurrency } from "#shared/currency/index.ts";
 import { formatDatetimeShort } from "#shared/dates/index.ts";
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
@@ -26,7 +27,7 @@ import { LabelledParas } from "#templates/components/labelled-para.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { questionControl } from "#templates/components/question-controls.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
-import type { Attendee, ListingWithCount } from "#types";
+import { type Attendee, isOwnerRole, type ListingWithCount } from "#types";
 import { atBookingHints } from "./answer-rows.ts";
 
 /** Render the alert "Refunded" badge when refunded, or the caller's fallback. */
@@ -310,13 +311,9 @@ export type PaymentRefreshControl =
 export const PaymentDetails = ({
   attendee,
   refresh,
-  showBalanceLink,
 }: {
   attendee: Attendee;
   refresh: PaymentRefreshControl;
-  /** The balance link targets the owner-only Ledger tab, so callers gate it
-   * on the viewer's role (never render a forbidden link). */
-  showBalanceLink: boolean;
 }): JSX.Element | null => {
   if (
     !attendee.payment_id &&
@@ -325,6 +322,7 @@ export const PaymentDetails = ({
   ) {
     return null;
   }
+  const showBalanceLink = isOwnerRole(currentAdminSurface().adminLevel);
   const footer =
     refresh.kind === "available" ? (
       <AdminSaveForm

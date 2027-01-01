@@ -146,7 +146,6 @@ const renderAdminCheckin = async (
       rosterBookings(shown.map((entry) => entry.attendee)),
       checkinPath(tokens),
       message,
-      settingsRead.phonePrefix,
       page,
     ),
   );

@@ -8,9 +8,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { listingPage } from "#features/listings/page.ts";
 import { listingEditPanel } from "#features/listings/page-management-panels.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -22,13 +22,6 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createQuestion } from "#test-utils/questions/helpers.ts";
 import { adminGet, withTestSession } from "#test-utils/session.ts";
 import { featureSetting, useSetting } from "#test-utils/settings.ts";
-
-const SESSION: AuthSession = {
-  adminLevel: "owner",
-  token: "t",
-  userId: 1,
-  wrappedDataKey: null,
-};
 
 const checkboxId = (tag: string): number => {
   const found = /value="(\d+)"/.exec(tag);
@@ -62,13 +55,15 @@ const editHtml = async (
   error?: string,
   selectedGroupIds?: number[],
 ): Promise<string> =>
-  await withTestSession(async () =>
-    (
-      await listingPage.renderPage(SESSION, listingId, "edit", {
-        panel: listingEditPanel({ error, selectedGroupIds }),
-        status: error ? 400 : 200,
-      })
-    ).text(),
+  await withTestSession(() =>
+    withOwnerRole(async () =>
+      (
+        await listingPage.renderPage(listingId, "edit", {
+          panel: listingEditPanel({ error, selectedGroupIds }),
+          status: error ? 400 : 200,
+        })
+      ).text(),
+    ),
   );
 
 /** A listing that belongs to one group, beside a second group it is not in. */
