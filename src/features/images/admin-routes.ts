@@ -126,20 +126,15 @@ const handleImageEditPost = imageHandlers.post(async (image, form, session) => {
   const preserveHiddenKinds = ItemLinkTypeSchema.options.filter(
     (kind) => itemLinkKindRefusal(session.adminLevel, features, kind) !== null,
   );
-  const verdict = await imageRecord.update(
-    image.id,
-    {
-      altText: form.getString("altText"),
-      filename: image.filename,
-      filenameThumb: image.filenameThumb,
-      items: targets.value,
-      name: form.getString("name"),
-      preserveHiddenKinds,
-      skipMissingItems: true,
-    },
-    undefined,
-    { session },
-  );
+  const verdict = await imageRecord.update(image.id, {
+    altText: form.getString("altText"),
+    filename: image.filename,
+    filenameThumb: image.filenameThumb,
+    items: targets.value,
+    name: form.getString("name"),
+    preserveHiddenKinds,
+    skipMissingItems: true,
+  });
   // A save answers the library list. The full page load then drops the modal
   // and shows the updated grid.
   return answerImageWrite(
@@ -167,12 +162,12 @@ const confirmDelete = (form: FormParams, image: Image): string | null =>
     : t("images.delete.mismatch");
 
 const handleImageDeletePost = imageHandlers.post(
-  async (image, form, session) => {
+  async (image, form, _session) => {
     const mismatch = confirmDelete(form, image);
     if (mismatch) {
       return imageRefusalRedirect("imageDelete", image.id, mismatch);
     }
-    const verdict = await imageRecord.remove(image.id, undefined, { session });
+    const verdict = await imageRecord.remove(image.id);
     return answerImageWrite(
       verdict,
       notFoundResponse,

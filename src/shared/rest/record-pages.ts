@@ -315,15 +315,14 @@ const deleteHandlersFor = <Shape extends RecordShape>(
       : {}),
     ...(config.deleteGuardPart ? { guardPart: config.deleteGuardPart } : {}),
     ...(config.deleteGuardInTx ? { guardInTx: true } : {}),
-    entityPart: (id: number, session: AuthSession) => onePart(id, { session }),
+    entityPart: (id: number) => onePart(id),
     identifier: (row: FullRowOf<Shape>) =>
       config.identifier ? config.identifier(row) : record.nameOf(row),
     identifierLabel: confirmLabelOf(record.nameLabel),
-    onConfirm: async (_row, id, session, form) => {
+    onConfirm: async (_row, id, _session, form) => {
       const verdict = await record.remove(
         id,
         config.deleteInput ? config.deleteInput(form) : undefined,
-        { session },
       );
       const failure = await deleteFailure(
         verdict,
@@ -390,13 +389,13 @@ export const recordPages = <
   };
 
   const createSubmit = (request: Request): Promise<Response> =>
-    auth.create(request, (session, form) => {
+    auth.create(request, (_session, form) => {
       const rejectCreate = (message: string): Response | Promise<Response> =>
         config.renderCreateError === undefined
           ? errorRedirect(createErrorPath, message)
           : config.renderCreateError(form, message);
       return runParsedForm(form, false, rejectCreate, async (input) => {
-        const verdict = await record.create(input, undefined, { session });
+        const verdict = await record.create(input);
         const refusal = refusalOf(verdict);
         if (refusal !== null) return rejectCreate(refusal);
         return verdict.kind === "written"
@@ -447,12 +446,7 @@ export const recordPages = <
               async (input) =>
                 editVerdict(
                   editPath,
-                  await record.update(
-                    id,
-                    input,
-                    await config.editPlan?.(form),
-                    { session },
-                  ),
+                  await record.update(id, input, await config.editPlan?.(form)),
                   id,
                   session,
                   form,
