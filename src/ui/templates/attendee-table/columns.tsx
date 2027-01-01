@@ -89,7 +89,7 @@ const phone: AttendeeRenderer = {
     if (!row.attendee.phone) return "";
     const normalized = normalizePhone(
       row.attendee.phone,
-      settingsRead.phonePrefix.replace(/^\+/, ""),
+      settingsRead.phonePrefix,
     );
     return <a href={`tel:${normalized}`}>{row.attendee.phone}</a>;
   },

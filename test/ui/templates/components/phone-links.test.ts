@@ -3,6 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { PhoneLinks } from "#templates/components/phone-links.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { withSetting } from "#test-utils/settings.ts";
 
 describe("PhoneLinks", () => {
   it("renders the number with tel: and WhatsApp links when callable", () => {
@@ -24,5 +25,15 @@ describe("PhoneLinks", () => {
 
   it("renders nothing when the phone is blank", () => {
     expect(PhoneLinks({ phone: "" })).toBeNull();
+  });
+
+  it("uses the configured phone prefix", async () => {
+    const html = await withSetting({ phone_prefix: "+1" }, () =>
+      String(PhoneLinks({ phone: "0234 567 8900" })),
+    );
+    expectIncludesAll(html, [
+      'href="tel:+12345678900"',
+      'href="https://wa.me/12345678900"',
+    ]);
   });
 });

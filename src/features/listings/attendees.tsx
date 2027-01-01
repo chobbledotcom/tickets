@@ -7,7 +7,6 @@ import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { formatDatetimeShort } from "#shared/dates/index.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
-import { attendeeTableOptions } from "#templates/admin/attendee-table-block.tsx";
 import { sumQuantity } from "#templates/admin/detail-rows.tsx";
 import { FilteredAttendeeTable } from "#templates/attendee-table/controls.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
@@ -156,7 +155,7 @@ export const AttendeesSection = ({
           <a href={emailDayHref}>{t("listings_table.email_this_date")}</a>
         )
       }
-      options={attendeeTableOptions({
+      options={{
         activeFilter: list.state.checkin,
         // The caller ordered the rows through attendeeListOrder, the same
         // helper the CSV export applies.
@@ -166,7 +165,7 @@ export const AttendeesSection = ({
         rows: tableRows,
         showDate: list.setup.withDates,
         showListing: false,
-      })}
+      }}
       view={list}
     />
   </ProseArticle>
