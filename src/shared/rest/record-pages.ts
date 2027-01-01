@@ -436,7 +436,7 @@ export const recordPages = <
     editPath === null || editAuth === null
       ? null
       : (request, { id }) =>
-          editAuth(request, (session, form) =>
+          editAuth(request, (_session, form) =>
             runParsedForm(
               form,
               true,
