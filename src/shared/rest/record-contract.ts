@@ -73,11 +73,6 @@ export type DeleteVerdict = Deleted | Refused | Missing;
 /** One read by key, for a page, the JSON API, and the delete confirmation. */
 export type LoadCommand<FullRow> = (id: number) => Promise<FullRow | null>;
 
-/** One read of the row a write just committed. */
-export type LoadAfterWriteCommand<FullRow> = (
-  id: number,
-) => Promise<FullRow | null>;
-
 /** One collection read. */
 export type GetAllCommand<ListRow> = () => Promise<ListRow[]>;
 
@@ -326,7 +321,7 @@ export interface RecordSpec<
   /** Read one row for a page, the API, and the delete confirmation. */
   readonly load?: LoadCommand<FullRowOf<Shape>>;
   /** Read a just-committed row back. Pinned to the primary by default. */
-  readonly loadAfterWrite?: LoadAfterWriteCommand<FullRowOf<Shape>>;
+  readonly loadAfterWrite?: LoadCommand<FullRowOf<Shape>>;
   /* jscpd:ignore-end */
   /** Log after the row transaction commits. A failed log must not undo a
    * committed listing. */
@@ -416,7 +411,7 @@ export interface AdminRecord<
   >;
   readonly getAll: GetAllCommand<ListRowOf<Shape>>;
   readonly load: LoadCommand<FullRowOf<Shape>>;
-  readonly loadAfterWrite: LoadAfterWriteCommand<FullRowOf<Shape>>;
+  readonly loadAfterWrite: LoadCommand<FullRowOf<Shape>>;
   /** The display-name column. Undefined on a page-only record with no JSON
    *  API, which the API record type then excludes. */
   readonly nameField: NameField;

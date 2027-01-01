@@ -9,7 +9,7 @@ import {
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyIdentifierOrJsonError } from "#features/admin/confirmation.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { type AuthSession, withAuth } from "#features/auth/index.ts";
+import { withAuth } from "#features/auth/index.ts";
 import { jsonResponse } from "#features/http/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import { t } from "#i18n";
@@ -30,11 +30,11 @@ import type {
 } from "./crud-api-types.ts";
 import {
   answerParsed,
-  type EntityHandler,
   parseApiBody,
+  type RowBodyHandler,
   withApiEntity,
 } from "./crud-parsers.ts";
-import type { LoadAfterWriteCommand, RecordSurface } from "./record.ts";
+import type { LoadCommand, RecordSurface } from "./record.ts";
 import { recordJsonPolicy } from "./record-api.ts";
 
 /** One declared child surface whose create and update bodies have schemas. */
@@ -52,7 +52,7 @@ type RecordWithChildren<
   readonly api: AdminApiResource & {
     readonly children: Record<Key, ChildSpec>;
   };
-  readonly loadAfterWrite: LoadAfterWriteCommand<Parent>;
+  readonly loadAfterWrite: LoadCommand<Parent>;
 };
 
 /** Build a child surface's JSON API handlers (create, update, delete) from its
@@ -85,20 +85,18 @@ export const recordChild = <
     create: (
       parent: AddParent,
       body: v.InferOutput<ChildSpec["createBodySchema"]>,
-      session: AuthSession,
       respond: ParentRowResponder,
     ) => Promise<Response>;
     loadChild: (
       parent: Parent,
       childId: number,
     ) => Child | null | undefined | Promise<Child | null | undefined>;
-    loadForAdd?: LoadAfterWriteCommand<AddParent>;
+    loadForAdd?: LoadCommand<AddParent>;
     remove: (parent: Parent, child: Child) => Promise<unknown>;
     update: (
       parent: Parent,
       child: Child,
       body: v.InferOutput<ChildSpec["updateBodySchema"]>,
-      session: AuthSession,
       respond: ParentRowResponder,
     ) => Promise<Response>;
   },
@@ -111,8 +109,8 @@ export const recordChild = <
   const withParent = <Row>(
     request: Request,
     params: RouteParams,
-    load: LoadAfterWriteCommand<Row>,
-    run: EntityHandler<Row>,
+    load: LoadCommand<Row>,
+    run: RowBodyHandler<Row>,
   ) =>
     withApiEntity(
       request,
@@ -127,7 +125,7 @@ export const recordChild = <
     (
       run: (
         parent: Parent,
-        ...args: Parameters<EntityHandler<Child>>
+        ...args: Parameters<RowBodyHandler<Child>>
       ) => Promise<Response>,
     ): RouteHandlerFn =>
     (request, params) =>
@@ -135,26 +133,26 @@ export const recordChild = <
         request,
         params,
         record.loadAfterWrite,
-        async (parent, session, body) => {
+        async (parent, body) => {
           const child = await config.loadChild(
             parent,
             params[childParam] as number,
           );
           return child
-            ? run(parent, child, session, body)
+            ? run(parent, child, body)
             : childNotFound(config.childLabel);
         },
       );
 
   return (respond) => ({
     create: (request, params) =>
-      withParent(request, params, loadForAdd, (parent, session, rawBody) =>
+      withParent(request, params, loadForAdd, (parent, rawBody) =>
         answerParsed(
           parseApiBody(childSpec.createBodySchema, rawBody),
-          (body) => config.create(parent, body, session, respond),
+          (body) => config.create(parent, body, respond),
         ),
       ),
-    delete: withChild(async (parent, child, _session, body) => {
+    delete: withChild(async (parent, child, body) => {
       const error = verifyIdentifierOrJsonError(
         config.confirmText(child),
         body.confirm_identifier,
@@ -166,9 +164,9 @@ export const recordChild = <
       }
       return jsonResponse({ status: "ok" });
     }),
-    update: withChild((parent, child, session, rawBody) =>
+    update: withChild((parent, child, rawBody) =>
       answerParsed(parseApiBody(childSpec.updateBodySchema, rawBody), (body) =>
-        config.update(parent, child, body, session, respond),
+        config.update(parent, child, body, respond),
       ),
     ),
   });
@@ -232,7 +230,7 @@ export const recordTextChild = <
   childKey: ChildKey,
   config: {
     childLabel: string;
-    loadForAdd: LoadAfterWriteCommand<ParentFacts>;
+    loadForAdd: LoadCommand<ParentFacts>;
     refuseAdd?: (parent: ParentFacts) => Response | null;
     textLabelKey: string;
     writes: TextChildMutations<ParentFacts, Child>;
@@ -243,7 +241,6 @@ export const recordTextChild = <
     parent: ParentFacts,
     child: Child | null,
     text: string,
-    session: AuthSession,
     respond: ParentRowResponder,
   ): Promise<Response> => {
     const error = tooLongErrorOrNull([
@@ -254,10 +251,10 @@ export const recordTextChild = <
       const refusal = config.refuseAdd?.(parent);
       if (refusal) return refusal;
       await add(parent, text);
-      return respond(parent.id, session, 201);
+      return respond(parent.id, 201);
     }
     return (await rename(parent, child, text))
-      ? respond(parent.id, session)
+      ? respond(parent.id)
       : childNotFound(config.childLabel);
   };
   return recordChild(record, childKey, {
@@ -266,13 +263,13 @@ export const recordTextChild = <
       return t(config.textLabelKey);
     },
     confirmText: (child) => child.text,
-    create: (parent, { text }, session, respond) =>
-      saveText(parent, null, text, session, respond),
+    create: (parent, { text }, respond) =>
+      saveText(parent, null, text, respond),
     loadChild: (parent, childId) =>
       parent[childKey].find((row) => row.id === childId),
     loadForAdd: config.loadForAdd,
     remove,
-    update: (parent, child, { text }, session, respond) =>
-      saveText(parent, child, text, session, respond),
+    update: (parent, child, { text }, respond) =>
+      saveText(parent, child, text, respond),
   });
 };

@@ -51,7 +51,7 @@ import {
 } from "#shared/ordered-lists/routes.ts";
 import type { ParamsRoute } from "#shared/response/steps.ts";
 import type { TextChildMutations } from "#shared/rest/crud-api-types.ts";
-import type { LoadAfterWriteCommand } from "#shared/rest/record-contract.ts";
+import type { LoadCommand } from "#shared/rest/record-contract.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
 
 /** Any child row with an id and editable text. */
@@ -181,7 +181,7 @@ export const orderedTextChildRoutes = <
   messagePrefix: string;
   onEdit?: ChildEditSave<Parent, Child>;
   order: OrderedCollection<"id", string>;
-  parent: { readonly loadAfterWrite: LoadAfterWriteCommand<Parent> };
+  parent: { readonly loadAfterWrite: LoadCommand<Parent> };
   refuseAdd?: (parent: ParentFacts) => string | null;
   loadForAdd: (id: number) => Promise<ParentFacts | null>;
   renderDelete: (context: { parent: Parent; row: Child }) => string;
