@@ -58,6 +58,7 @@ describeWithEnv(
         `${POOLS_LIST}/${pool.id}/delete`,
         `/admin/listing/${listing.id}/stock`,
         `/admin/listing/${listing.id}/stock/pools`,
+        "/admin/deliveries/stock",
       ];
       for (const path of postPaths) {
         const response = await app.postRaw(path, { csrfToken });

@@ -10,7 +10,6 @@ import {
   setLogisticsAssignments,
 } from "#features/logistics/db.ts";
 import {
-  type DeliveryLegKind,
   getAgentRunSheetBookings,
   readUserRunSheet,
   setLegDone,
@@ -167,7 +166,9 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
           attendeeId,
           date: D1,
           done: false,
+          isCustomer: true,
           kind: "start",
+          listingAttendeeIds: [expect.any(Number)],
           listingId,
           time: "09:00",
         },
@@ -185,11 +186,21 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
           attendeeId,
           date: D2,
           done: false,
+          isCustomer: true,
           kind: "end",
+          listingAttendeeIds: [expect.any(Number)],
           listingId,
           time: "17:00",
         },
       ]);
+    });
+
+    it("marks servicing legs as non-customer", async () => {
+      const { attendeeId } = await makeBooking(van, D1, null, D2);
+      await getDb().execute(
+        sql`UPDATE attendees SET kind = 'servicing' WHERE id = ${attendeeId}`,
+      );
+      expect((await getAgentRunSheet([van], [D1]))[0]?.isCustomer).toBe(false);
     });
 
     it("yields both legs when one agent does drop-off and collection", async () => {
@@ -225,7 +236,9 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
           attendeeId,
           date: D1,
           done: false,
+          isCustomer: true,
           kind: "start",
+          listingAttendeeIds: [expect.any(Number)],
           listingId,
           time: "",
         },
@@ -294,6 +307,24 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
           [soloId, "start"],
           [soloId, "end"],
         ].sort(),
+      );
+      const dualIds = (
+        await queryAll<{ id: number }>(
+          sql`SELECT id FROM listing_attendees WHERE attendee_id = ${attendeeId} ORDER BY id`,
+        )
+      ).map((row) => row.id);
+      expect(dualIds).toHaveLength(2);
+      const dualStart = legs.find(
+        (leg) => leg.attendeeId === attendeeId && leg.kind === "start",
+      );
+      const dualEnd = legs.find(
+        (leg) => leg.attendeeId === attendeeId && leg.kind === "end",
+      );
+      expect([...(dualStart?.listingAttendeeIds ?? [])].toSorted()).toEqual(
+        dualIds,
+      );
+      expect([...(dualEnd?.listingAttendeeIds ?? [])].toSorted()).toEqual(
+        dualIds,
       );
     });
 
@@ -406,9 +437,8 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
 
     it("refuses to update a leg owned by another agent", async () => {
       const { attendeeId, listingId } = await makeBooking(other, D1, null, D2);
-      const kind: DeliveryLegKind = "start";
       expect(
-        await setLegDone(attendeeId, listingId, kind, D1, true, [van]),
+        await setLegDone(attendeeId, listingId, "start", D1, true, [van]),
       ).toBe(false);
       expect((await getAgentRunSheet([other], [D1]))[0]?.done).toBe(false);
     });

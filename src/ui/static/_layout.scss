@@ -171,8 +171,16 @@ article > * {
 }
 
 /* Space the inline "mark done" toggle away from the job it belongs to. */
-.delivery-mark {
+.delivery-mark,
+.delivery-stock-action {
   margin-left: 1rem;
+}
+
+.delivery-stock-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
 }
 
 .stock-logistics {

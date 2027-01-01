@@ -11,6 +11,12 @@ import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { settings } from "#db/settings.ts";
 import { setLogisticsAssignments } from "#features/logistics/db.ts";
 import { todayInTz } from "#shared/timezone/index.ts";
+import {
+  addItem,
+  itemBody,
+  link,
+  stockRoom,
+} from "#test/blackbox/stock/items.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
@@ -32,6 +38,7 @@ describeWithEnv("server (run sheet display)", { db: true }, () => {
     // Servicing rows carry delivery legs, but the attendee lookup used to keep
     // only regular attendees, so a servicing job never reached the sheet.
     await enableFeature("logistics");
+    const room = await stockRoom();
     const van = await makeVan("Van 9");
     await assignOwnerAgents([van]);
     const { id, listing } = await createServicingHold({
@@ -39,6 +46,11 @@ describeWithEnv("server (run sheet display)", { db: true }, () => {
       durationDays: 1,
       name: "Boiler Service",
     });
+    const unit = await addItem(
+      room.api,
+      itemBody(room, { name: "Boiler Kit", sku: "BLR-1" }),
+    );
+    await link(room.api, listing.id, unit, 1);
     await setLogisticsAssignments(
       id,
       false,
@@ -57,8 +69,10 @@ describeWithEnv("server (run sheet display)", { db: true }, () => {
 
     const html = await fetchDeliveriesHtml();
     expectIncludesAll(html, ["Boiler Service", listing.name, "Drop-off"]);
-    // A servicing event has no contact details, so those lines stay out.
+    // A servicing event has no contact details or stock section.
     assert(!html.includes("delivery-phone"));
+    assert(!html.includes('action="/admin/deliveries/stock"'));
+    assert(!html.includes("<strong>Stock:</strong>"));
   });
 
   it("the owner's body template renders the day's bookings", async () => {

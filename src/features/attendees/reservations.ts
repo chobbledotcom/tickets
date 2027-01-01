@@ -13,6 +13,7 @@ import { t } from "#i18n";
 import type { FlashLevel } from "#shared/flash/fields.ts";
 import {
   type BulkHandoverCommand,
+  type DeliveryStockForm,
   type HandoverCommand,
   handoverEventAndTargets,
   type LossCommand,
@@ -107,7 +108,10 @@ const showSavedChange = (
 };
 
 const handoverConfirmation = (
-  command: HandoverCommand | BulkHandoverCommand,
+  command:
+    | HandoverCommand
+    | BulkHandoverCommand
+    | v.InferOutput<typeof DeliveryStockForm>,
   name: string,
 ): string => {
   if (command.action === "bulk_handover") {
@@ -123,7 +127,7 @@ const handoverConfirmation = (
     : t("stock.custody.back", { bin: command.destination[1], name });
 };
 
-const handoverFlashMessage = (
+export const handoverFlashMessage = (
   command: Parameters<typeof handoverConfirmation>[0],
   name: string,
   warnings: readonly string[],

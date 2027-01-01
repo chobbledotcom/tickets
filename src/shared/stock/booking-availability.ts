@@ -9,6 +9,7 @@ import { itemAt, requireValue } from "#shared/required-value.ts";
 import { utcToLocalInput } from "#shared/timezone/index.ts";
 import {
   type DateString,
+  IsoDateSchema,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
@@ -168,8 +169,31 @@ export const ReservationForm = v.pipe(
   ),
 );
 
+const deliveryBaseFields = {
+  csrfToken: v.string(),
+  date: IsoDateSchema,
+  selectedDate: v.optional(v.string()),
+};
+const deliveryHandoverFields = {
+  ...deliveryBaseFields,
+  itemRevision: PositiveIntSchema,
+  reservationId: PositiveIntSchema,
+  revision: PositiveIntSchema,
+};
+
+export const DeliveryStockForm = v.pipe(
+  v.variant("action", [
+    ...handoverActions(deliveryHandoverFields, deliveryBaseFields),
+  ]),
+  v.transform((form) => {
+    const { csrfToken: _, ...command } = form;
+    return command;
+  }),
+);
+type DeliveryStockCommand = v.InferOutput<typeof DeliveryStockForm>;
+
 export const handoverEventAndTargets = (
-  command: HandoverCommand | BulkHandoverCommand,
+  command: HandoverCommand | BulkHandoverCommand | DeliveryStockCommand,
 ) => {
   const isBulk = command.action === "bulk_handover";
   return {

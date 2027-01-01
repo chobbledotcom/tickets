@@ -5,9 +5,14 @@ import type { AttendeeCoreBundle } from "#db/attendees/page-read.ts";
 import { attendeeNames } from "#db/attendees/queries.ts";
 import { sealedContactsOf } from "#db/attendees/reads.ts";
 import {
+  customerBookings,
+  liveTicketLine,
+} from "#db/attendees/ticket-lines.ts";
+import {
   combinePageParts,
   knownPart,
   type PagePart,
+  projectPart,
 } from "#db/fill-together.ts";
 import { primaryBatchPart, readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
@@ -86,7 +91,7 @@ const stockLines = ({ attendee, existing, bookedListings }: Order) => {
   })(existing);
 };
 
-type StockReservationView = {
+export type StockReservationView = {
   id: number;
   stockItemId: number;
   revision: number;
@@ -105,7 +110,7 @@ type StockReservationView = {
   extra: number;
 };
 
-type EvaluatedStockLine = {
+export type EvaluatedStockLine = {
   readonly bookingId: number;
   readonly handover: LineHandover;
   readonly needs: BookingNeeds;
@@ -406,5 +411,45 @@ export const bookingStockPart = async (
         handover,
       };
     },
+  );
+};
+
+/** Read handover readiness and allocations for live customer bookings on a run sheet. */
+export const deliveryStockPart = (
+  bookingIds: readonly number[],
+  listingIds: readonly number[],
+  today: DateString,
+): PagePart<ReadonlyMap<number, EvaluatedStockLine>> => {
+  const batch = primaryBatchPart([
+    customerBookings()
+      .where(liveTicketLine)
+      .where({ id: [...bookingIds] })
+      .pick("id", "listingId", "quantity"),
+    ...stockClaimQueries([...listingIds], [...bookingIds], today),
+  ]);
+  return projectPart(
+    batch,
+    ([
+      orderRows,
+      items,
+      direct,
+      parts,
+      pools,
+      claims,
+      competing,
+      holds,
+      bins,
+    ]) =>
+      new Map(
+        evaluateStockLines(
+          orderRows.map(({ id, listingId, quantity }) => ({
+            bookingId: id,
+            listingId,
+            quantity,
+          })),
+          today,
+          [items, direct, parts, pools, claims, competing, holds, bins],
+        ).map((stock) => [stock.bookingId, stock]),
+      ),
   );
 };
