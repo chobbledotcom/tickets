@@ -19,7 +19,6 @@ import { getIframeMode } from "#shared/request/context.ts";
 import { renderAdminFooter } from "#templates/admin/footer.tsx";
 import { PageRegions } from "#templates/components/page-structure.tsx";
 import type { PageFamily } from "#templates/page-family.ts";
-import type { Theme } from "#types";
 
 interface LayoutProps {
   /** Page parts that must stay directly inside main, such as the navigation
@@ -37,7 +36,6 @@ interface LayoutProps {
    * editor's image control renders inert. The admin shell supplies it: the
    * storage module must stay off this generic layout's static import graph. */
   imageStorageOff?: boolean;
-  theme?: Theme;
   title: string;
 }
 
@@ -77,9 +75,7 @@ export const Layout = ({
   contentClassName,
   family,
   imageStorageOff,
-  theme,
 }: LayoutProps): SafeHtml => {
-  const resolvedTheme = theme ?? settingsRead.theme;
   const headerImage = settingsRead.headerImageUrl;
 
   return new SafeHtml(
@@ -87,7 +83,7 @@ export const Layout = ({
     (
       <html
         data-image-storage={imageStorageOff ? "off" : undefined}
-        data-theme={resolvedTheme}
+        data-theme={settingsRead.theme}
         data-underline-links={settingsRead.underlineLinks}
         lang="en"
       >

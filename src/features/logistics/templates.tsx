@@ -38,7 +38,7 @@ import {
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
-import type { AdminLevel, LogisticsAgent, Theme } from "#types";
+import type { AdminLevel, LogisticsAgent } from "#types";
 import { LOGISTICS_AGENT_FIELDS } from "./agent-fields.ts";
 import {
   type LogisticsRunSheetState,
@@ -178,12 +178,12 @@ export const adminLogisticsAgentsPage = (
 
 /** The Logistics page on its Run sheet template tab. */
 export const adminLogisticsRunSheetPage = (
-  theme: Theme,
   state: LogisticsRunSheetState,
 ): string =>
-  settingsPage(t("terms.logistics"), "logistics")(theme)(
-    logisticsTabBody("run-sheet", LogisticsRunSheetTemplateForm(state)),
-  );
+  settingsPage(
+    t("terms.logistics"),
+    "logistics",
+  )(logisticsTabBody("run-sheet", LogisticsRunSheetTemplateForm(state)));
 
 type LogisticsAgentRenderValues = FormRenderValuesFor<
   ReturnType<typeof getLogisticsAgentForm>["fields"]

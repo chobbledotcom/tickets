@@ -413,4 +413,4 @@ const debugBody = (s: DebugPageState): JSX.Element => (
  * Admin debug page
  */
 export const adminDebugPage = (s: DebugPageState): string =>
-  settingsPage(t("debug.title"), "debug")(s.theme)(debugBody(s));
+  settingsPage(t("debug.title"), "debug")(debugBody(s));

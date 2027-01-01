@@ -17,7 +17,6 @@ import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { Theme } from "#types";
 import { settingsPage } from "./page-shell.tsx";
 
 type FeatureRow = {
@@ -90,16 +89,17 @@ export const adminFeaturePage = ({
   enabled,
   feature,
   inUse,
-  theme,
   warehouse,
 }: {
   enabled: boolean;
   feature: AdminFeatureDefinition;
   inUse: boolean;
-  theme: Theme;
   warehouse?: WarehouseBlockingOrders | null;
 }): string =>
-  settingsPage(t(feature.labelKey), "settingsFeatures")(theme)(() => (
+  settingsPage(
+    t(feature.labelKey),
+    "settingsFeatures",
+  )(() => (
     <>
       <div class="prose">
         <h1>{t(feature.labelKey)}</h1>

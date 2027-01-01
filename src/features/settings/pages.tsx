@@ -168,7 +168,10 @@ export const adminSettingsPage = (
   emailTab: SettingsEmailTab = "business",
 ): string => {
   const label = t(SETTINGS_PAGES[page].labelKey);
-  return settingsPage(label, settingsDestinationId(page))(state.settings.theme)(
+  return settingsPage(
+    label,
+    settingsDestinationId(page),
+  )(
     <>
       <ProseHeading heading={label} />
       {PAGE_BODIES[page](state, emailTab)}

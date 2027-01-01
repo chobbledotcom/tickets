@@ -183,7 +183,6 @@ const getAdvancedSettingsPageState = async (
     smsGatewayWebhookConfigured: settingsRead.smsGateway.hasWebhookSecret,
     subdomainPreview,
     subdomainPreviewFullDomain,
-    theme: settingsRead.theme,
   };
 };
 
@@ -219,7 +218,7 @@ export const handleAdminSettingsGet: TypedRouteHandler<
   "GET /admin/settings"
 > = (request) =>
   pageGuardRun("/admin/settings", request, () =>
-    Promise.resolve(htmlResponse(adminSettingsIndexPage(settingsRead.theme))),
+    Promise.resolve(htmlResponse(adminSettingsIndexPage())),
   );
 
 /** Handle GET /admin/settings/<slug> — owner only. */

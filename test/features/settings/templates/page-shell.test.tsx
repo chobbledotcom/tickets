@@ -9,9 +9,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 /** The page of the owner, named by its title and its route. */
 const pageOf = (title: string, route: "settings" | "settingsPayment"): string =>
-  withOwnerRole(() =>
-    settingsPage(title, route)("light")(<p>Page body line</p>),
-  );
+  withOwnerRole(() => settingsPage(title, route)(<p>Page body line</p>));
 
 describe("settingsPage", () => {
   beforeAll(setupAdminPageTest);
@@ -39,7 +37,10 @@ describe("settingsPage", () => {
 
   it("runs a deferred body inside the active admin surface scope", () => {
     const html = withOwnerRole(() =>
-      settingsPage("Site settings", "settings")("light")(() => {
+      settingsPage(
+        "Site settings",
+        "settings",
+      )(() => {
         const surface = currentAdminSurface();
         return <p>{`${surface.adminLevel}:${surface.mode}`}</p>;
       }),

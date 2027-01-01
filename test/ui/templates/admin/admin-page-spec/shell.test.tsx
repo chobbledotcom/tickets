@@ -66,11 +66,6 @@ describe("the admin page shell", () => {
     );
   });
 
-  it("previews the theme it is given", () => {
-    assert(!page().includes('data-theme="dark"'));
-    assertStringIncludes(page({ theme: "dark" }), 'data-theme="dark"');
-  });
-
   it("shows the flash between the nav and the body", () => {
     const html = page({ flash: <Flash success="Saved" /> });
 
