@@ -6,7 +6,6 @@
  * and `client/admin/schema-atlas.ts` turns it into an SVG map. */
 
 import type { UnansweredSumupMoney } from "#db/sumup-recovery.ts";
-import { settingsPage } from "#features/settings/page-shell.tsx";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { formatTimeAgo } from "#shared/dates/index.ts";
@@ -17,6 +16,7 @@ import type {
   SchemaAnomaly,
   SchemaScanReport,
 } from "#shared/schema-atlas/types.ts";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { JsonScript } from "#templates/components/json-script.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 
@@ -276,34 +276,36 @@ export const adminSchemaAtlasPage = (
   unanswered: UnansweredSumupMoney,
 ): string => {
   const machines = SCHEMA_ATLAS_MACHINES.map(viewMachine);
-  return settingsPage(
-    t("schema.title"),
-    "schemaAtlas",
-  )(
-    <>
-      <ProseHeading heading={t("schema.title")}>
-        <p>{t("schema.intro")}</p>
-      </ProseHeading>
-      <div class="prose">
-        <p class="schema-legend">
-          <strong>{t("schema.legend.heading")}</strong>{" "}
-          {(["system", "provider", "owner"] as const).map((actor, index) => (
-            <>
-              {index > 0 && ", "}
-              <span class={`schema-actor ${ACTOR_CLASS[actor]}`}>
-                {t(`schema.legend.${actor}`)}
-              </span>
-            </>
+  return renderAdminPageSpec({
+    body: (
+      <>
+        <ProseHeading heading={t("schema.title")}>
+          <p>{t("schema.intro")}</p>
+        </ProseHeading>
+        <div class="prose">
+          <p class="schema-legend">
+            <strong>{t("schema.legend.heading")}</strong>{" "}
+            {(["system", "provider", "owner"] as const).map((actor, index) => (
+              <>
+                {index > 0 && ", "}
+                <span class={`schema-actor ${ACTOR_CLASS[actor]}`}>
+                  {t(`schema.legend.${actor}`)}
+                </span>
+              </>
+            ))}
+            .
+          </p>
+          {machines.map((machine) => (
+            <MachineSection machine={machine} />
           ))}
-          .
-        </p>
-        {machines.map((machine) => (
-          <MachineSection machine={machine} />
-        ))}
-        <LiveCheckSection {...report} />
-        <UnansweredMoneySection unanswered={unanswered} />
-      </div>
-      <JsonScript id="schema-atlas-data" value={{ machines }} />
-    </>,
-  );
+          <LiveCheckSection {...report} />
+          <UnansweredMoneySection unanswered={unanswered} />
+        </div>
+        <JsonScript id="schema-atlas-data" value={{ machines }} />
+      </>
+    ),
+    guide: true,
+    route: "schemaAtlas",
+    title: t("schema.title"),
+  });
 };

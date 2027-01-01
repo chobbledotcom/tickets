@@ -22,6 +22,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withStorageDisabled, withStorageEnabled } from "#test-utils/mocks.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+import { withSetting } from "#test-utils/settings.ts";
 import type { AdminLevel } from "#types";
 
 const page = (props: Partial<Parameters<typeof AdminPage>[0]> = {}): string =>
@@ -114,6 +115,20 @@ describe("rendering an admin page to a string", () => {
       '<a class="active" href="/admin/settings">',
       "<p>Plain body</p>",
     ]);
+  });
+
+  it("renders the configured theme from settings", async () => {
+    const html = await withSetting({ theme: "dark" }, () =>
+      withOwnerRole(() =>
+        renderAdminPageSpec({
+          body: <p>Dark body</p>,
+          route: "settings",
+          title: "Dark page",
+        }),
+      ),
+    );
+
+    assertStringIncludes(html, 'data-theme="dark"');
   });
 });
 
