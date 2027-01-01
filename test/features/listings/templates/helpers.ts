@@ -19,6 +19,7 @@ import { listingLedgerHref } from "#shared/ledger/links.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import {
   setupAdminPageTest,
+  withAdminRole,
   withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { shownLineBookings } from "#test-utils/attendees/pair-bookings.ts";
@@ -40,7 +41,7 @@ export const withoutBuilder = withBuilderEnv(undefined);
  *  the shared list view (setup + state) from them. */
 type DetailOptions = Omit<
   Parameters<typeof ListingRosterPanel>[0],
-  "list" | "isOwner" | "pairBookings" | "warnings"
+  "list" | "pairBookings" | "warnings"
 > & {
   pairBookings?: PairBookings;
   warnings?: WarningsByAttendee;
@@ -73,50 +74,52 @@ const rosterListViewOf = (opts: DetailOptions): RosterListView => ({
  *  table, filters, failed payments, add-attendee). The legacy `adminListingPage`
  *  composer was removed, so these tests assert against the live panels. */
 export const renderListingDetail = (opts: DetailOptions): string =>
-  String(
-    ListingOverviewPanel({
-      aggregateRecalculation: opts.aggregateRecalculation,
-      groupContext: opts.groupContext,
-      isOwner: opts.isOwner ?? false,
-      ledgerHref: opts.moneyTotals
-        ? listingLedgerHref(opts.listing.id)
-        : undefined,
-      listing: opts.listing,
-      moneyTotals: opts.moneyTotals,
-      // The Overview now takes precomputed stats + note-author names instead of
-      // the raw attendee list; derive them from the fixture's attendees so these
-      // tests exercise the same rendered output the SQL path produces.
-      noteNames: fieldById("name")(opts.attendees),
-      // Tests that say nothing about share eligibility render a live page.
-      publicPage: opts.publicPage ?? "available",
-      questionData: opts.questionData,
-      stats: overviewStatsFromAttendees(
-        opts.listing,
-        opts.attendees,
-        opts.paymentReferenceAttendeeIds,
-      ),
-      systemNotes: opts.systemNotes,
-    }),
+  withAdminRole(opts.isOwner ? "owner" : "manager", () =>
+    String(
+      ListingOverviewPanel({
+        aggregateRecalculation: opts.aggregateRecalculation,
+        groupContext: opts.groupContext,
+        ledgerHref: opts.moneyTotals
+          ? listingLedgerHref(opts.listing.id)
+          : undefined,
+        listing: opts.listing,
+        moneyTotals: opts.moneyTotals,
+        // The Overview now takes precomputed stats + note-author names instead of
+        // the raw attendee list; derive them from the fixture's attendees so these
+        // tests exercise the same rendered output the SQL path produces.
+        noteNames: fieldById("name")(opts.attendees),
+        // Tests that say nothing about share eligibility render a live page.
+        publicPage: opts.publicPage ?? "available",
+        questionData: opts.questionData,
+        stats: overviewStatsFromAttendees(
+          opts.listing,
+          opts.attendees,
+          opts.paymentReferenceAttendeeIds,
+        ),
+        systemNotes: opts.systemNotes,
+      }),
+    ),
   ) + renderRosterPanel(opts);
 
 /** Render only the Roster panel, for a test that must see what the roster
  *  itself draws — the overview's detail table renders the same labels. */
 export const renderRosterPanel = (opts: DetailOptions): string =>
-  String(
-    ListingRosterPanel({
-      ...opts,
-      isOwner: opts.isOwner ?? false,
-      list: rosterListViewOf(opts),
-      pairBookings:
-        opts.pairBookings ??
-        shownLineBookings(
-          opts.attendees.map((attendee) => ({
-            ...attendee,
-            listingId: opts.listing.id,
-          })),
-        ),
-      warnings: opts.warnings ?? new Map(),
-    }),
+  withAdminRole(opts.isOwner ? "owner" : "manager", () =>
+    String(
+      ListingRosterPanel({
+        ...opts,
+        list: rosterListViewOf(opts),
+        pairBookings:
+          opts.pairBookings ??
+          shownLineBookings(
+            opts.attendees.map((attendee) => ({
+              ...attendee,
+              listingId: opts.listing.id,
+            })),
+          ),
+        warnings: opts.warnings ?? new Map(),
+      }),
+    ),
   );
 
 /** Render the listing detail view with the common defaults (localhost domain,

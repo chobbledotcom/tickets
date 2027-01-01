@@ -5,6 +5,7 @@ import type { SystemNote } from "#db/notes/types.ts";
 import { attendeeBanner, ContactHistory } from "#features/attendees/page.tsx";
 import { PaymentDetails } from "#features/attendees/templates.tsx";
 import type { AttendeeStatus } from "#features/statuses/db.ts";
+import { withAdminRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { testAttendee } from "#test-utils/factories.ts";
@@ -35,14 +36,15 @@ const renderBanner = (
   notes: SystemNote[] = [],
   isOwner = false,
 ): JSX.Element | null =>
-  attendeeBanner({
-    attendee: testAttendee({ status_id: 1 }),
-    isOwner,
-    notes,
-    returnUrl: "/admin/attendees/1",
-    statuses,
-    warnings: { hiddenAnswers: [], warnings: [] },
-  });
+  withAdminRole(isOwner ? "owner" : "manager", () =>
+    attendeeBanner({
+      attendee: testAttendee({ status_id: 1 }),
+      notes,
+      returnUrl: "/admin/attendees/1",
+      statuses,
+      warnings: { hiddenAnswers: [], warnings: [] },
+    }),
+  );
 
 const contactRecord = {
   adminBookingCount: 0,

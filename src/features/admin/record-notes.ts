@@ -35,13 +35,14 @@ import {
 import type { RouteHandlerFn } from "#features/http/router.ts";
 import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestinationAt } from "#shared/admin-surface/index.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import type { ResponseHandler } from "#shared/response/steps.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import { getRequestPrivateKey } from "#shared/session/private-key.ts";
-import { isOwnerRole, isStaffRole } from "#types";
+import { isStaffRole } from "#types";
 import { resolveAuth } from "./confirmation.ts";
 
 export interface RecordNoteRoutesConfig<Record extends { id: number }> {
@@ -158,16 +159,14 @@ export interface RecordNoteFeature<Record extends { id: number }> {
 export const staffNotesPart = async (
   entityKind: NoteEntity,
   id: number,
-  session: AuthSession,
-): Promise<PagePart<{ isOwner: boolean; notes: SystemNote[] }>> => {
-  if (!isStaffRole(session.adminLevel) || !(await getRequestPrivateKey())) {
-    return knownPart({ isOwner: false, notes: [] });
+): Promise<PagePart<SystemNote[]>> => {
+  if (
+    !isStaffRole(currentAdminSurface().adminLevel) ||
+    !(await getRequestPrivateKey())
+  ) {
+    return knownPart([]);
   }
-  const isOwner = isOwnerRole(session.adminLevel);
-  return projectPart(recordNotesPart(entityKind, id), (notes) => ({
-    isOwner,
-    notes,
-  }));
+  return recordNotesPart(entityKind, id);
 };
 
 export const recordNoteFeature = <Record extends { id: number }>(
@@ -290,14 +289,14 @@ export const recordNoteFeature = <Record extends { id: number }>(
 
   /** Whether the session can read owner-key-encrypted notes at all: the staff
    * floor. A content-only editor cannot decrypt them. */
-  const staffSession = (ctx: PageCtx): boolean =>
-    isStaffRole(ctx.session.adminLevel);
+  const staffSession = (): boolean =>
+    isStaffRole(currentAdminSurface().adminLevel);
 
   /** The "Add a note" link beside the heading, returning to the record page.
    * Staff-only, like the notes it opens. Read-only mode hides it by the shared
    * link renderer. */
-  const proseExtra: SlotLoader<Record> = (entity, ctx) => {
-    if (!staffSession(ctx)) return Promise.resolve(null);
+  const proseExtra: SlotLoader<Record> = (entity) => {
+    if (!staffSession()) return Promise.resolve(null);
     return addNoteLinkProse(
       withReturnUrl(
         config.noteBasePath(entity.id),
@@ -308,16 +307,16 @@ export const recordNoteFeature = <Record extends { id: number }>(
 
   return {
     page: {
-      bannerPart: async (id, ctx) => {
-        if (!staffSession(ctx)) return knownPart(() => null);
-        const deleteHref = deleteAudience.includes(ctx.session.adminLevel)
+      bannerPart: async (id) => {
+        if (!staffSession()) return knownPart(() => null);
+        const deleteHref = deleteAudience.includes(
+          currentAdminSurface().adminLevel,
+        )
           ? noteDeleteUrl
           : undefined;
         return projectPart(
-          await staffNotesPart(entityKind, id, ctx.session),
-          ({ isOwner, notes }) =>
-            () =>
-              NotesSection({ deleteHref, isOwner, notes }),
+          await staffNotesPart(entityKind, id),
+          (notes) => () => NotesSection({ deleteHref, notes }),
         );
       },
       noteDeleteUrl,

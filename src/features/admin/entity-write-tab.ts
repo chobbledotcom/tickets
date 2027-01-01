@@ -79,9 +79,9 @@ export const editErrorRenderer =
     editSlug: string,
     edit: RejectedEditPanelLoader<Entity> | EditWithPart<Entity>,
   ): EditErrorRenderer =>
-  (id, session, form, error) => {
+  (id, _session, form, error) => {
     const rejected = { error, form };
-    return getEntityPage().renderPage(session, id, editSlug, {
+    return getEntityPage().renderPage(id, editSlug, {
       panel:
         typeof edit === "function"
           ? (entity, ctx) => edit(entity, ctx, rejected)
@@ -121,7 +121,7 @@ export type EditEntityPageDef<Entity extends { id: number; name: string }> =
       /** The write route the delete action leads to. */
       deleteDestination: AdminDestinationId;
       deleteLabelKey: string;
-      deleteVisible?: (row: Entity, session: AuthSession) => boolean;
+      deleteVisible?: (row: Entity) => boolean;
       edit: EditPanelLoader<Entity> | EditWithPart<Entity>;
       editSlug?: string;
       extraTabs?: readonly TabDef<Entity>[];

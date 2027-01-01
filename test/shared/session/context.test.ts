@@ -1,7 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { AuthSession } from "#features/auth/index.ts";
-import { getCachedSession, setCachedSession } from "#shared/session/context.ts";
+import {
+  getCachedSession,
+  requireRequestSession,
+  setCachedSession,
+} from "#shared/session/context.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 const makeSession = (token = "tok"): AuthSession => ({
@@ -35,6 +39,34 @@ describe("session-context", () => {
       withRequestContext(() => {
         setCachedSession(session);
         expect(getCachedSession()).toBe(session);
+      });
+    });
+  });
+
+  describe("requireRequestSession", () => {
+    it("throws outside a request context", () => {
+      expect(() => requireRequestSession()).toThrow(
+        "Request session is not active",
+      );
+    });
+
+    it("throws when the cached session is null", () => {
+      withRequestContext(() => {
+        setCachedSession(null);
+        expect(() => requireRequestSession()).toThrow(
+          "Request session is not active",
+        );
+      });
+    });
+
+    it("returns the active cookie or API-key session", () => {
+      const cookieSession = makeSession("cookie-tok");
+      const apiKeySession = makeSession("api-tok");
+      withRequestContext(() => {
+        setCachedSession(cookieSession, "cookie");
+        expect(requireRequestSession()).toBe(cookieSession);
+        setCachedSession(apiKeySession, "apiKey");
+        expect(requireRequestSession()).toBe(apiKeySession);
       });
     });
   });

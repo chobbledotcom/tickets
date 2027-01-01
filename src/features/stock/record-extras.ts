@@ -21,6 +21,7 @@ import {
 } from "#features/images/item-routes.ts";
 import { ItemImagesPanel } from "#features/images/templates.tsx";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -79,11 +80,11 @@ export const stockRecordExtras = <
     "entity.tab.attributes",
     panelPart(
       (id) => attributeChoicesPart(kind, id),
-      ({ options, selected }, row, { session }) =>
+      ({ options, selected }, row) =>
         RecordAttributesPanel({
           action: `${meta.basePath}/${row.id}/attributes`,
           attributes: options,
-          canManageAttributes: isOwnerRole(session.adminLevel),
+          canManageAttributes: isOwnerRole(currentAdminSurface().adminLevel),
           recordName: row.name,
           revision: row.revision,
           selectedOptionIds: new Set(selected),

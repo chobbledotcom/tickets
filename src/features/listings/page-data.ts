@@ -48,6 +48,7 @@ import {
   listingPublicPageState,
 } from "#features/public/page-listings.ts";
 import { byId, requiredMapValue } from "#fp";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { parseIsoDateParam } from "#shared/dates/index.ts";
 import { listingLedgerHref } from "#shared/ledger/links.ts";
 import { resolveListingDate } from "#shared/listings/defaults.ts";
@@ -135,14 +136,13 @@ export const listingPageEntityPart = (
  * system_notes SQL. Staff batch their note read into Stage 1. */
 export const listingBannerPart: EntityBannerPart<LoadedListing> = async (
   id,
-  ctx,
 ) => {
   const deleteHref = listingNoteFeature.page.noteDeleteUrl;
   return projectPart(
-    await staffNotesPart("listing", id, ctx.session),
-    ({ isOwner, notes }) =>
+    await staffNotesPart("listing", id),
+    (notes) =>
       ({ listing }) =>
-        ListingBanner({ active: listing.active, deleteHref, isOwner, notes }),
+        ListingBanner({ active: listing.active, deleteHref, notes }),
   );
 };
 
@@ -165,16 +165,15 @@ const overviewDetailsPart = (id: number) =>
 export const listingOverviewPanel = panelPart<
   LoadedListing,
   Awaited<ReturnType<ReturnType<typeof overviewDetailsPart>["rows"]>>
->(overviewDetailsPart, (details, { listing, publicPage }, { session }) => {
+>(overviewDetailsPart, (details, { listing, publicPage }) => {
   const { attendeeAnswerMap, notes, questions, statsFor, totals, ...rest } =
     details;
-  const isOwner = isOwnerRole(session.adminLevel);
+  const isOwner = isOwnerRole(currentAdminSurface().adminLevel);
   const paid = isPaidListing(listing);
   return ListingOverviewPanel({
     ...rest,
     ...notes,
     aggregateRecalculation: compareListingAggregates(listing, totals),
-    isOwner,
     listing,
     publicPage,
     questionData: { attendeeAnswerMap, questions },
@@ -208,7 +207,7 @@ export const listingRosterPanel = panelPart<
   async (
     { allListings, children, groupContext, orders, questions, raw },
     { listing },
-    { query, session },
+    { query },
   ) => {
     const { controls, state } = rosterSelection(listing, query);
     const setup = { ...controls, dates: dateOptionsFor(listing, raw) };
@@ -230,7 +229,6 @@ export const listingRosterPanel = panelPart<
       attendees: filteredByDate,
       childNames,
       groupContext,
-      isOwner: isOwnerRole(session.adminLevel),
       list: { setup, state },
       listing,
       pairBookings: rosterBookings(raw),

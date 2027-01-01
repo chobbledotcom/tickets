@@ -132,10 +132,10 @@ const releaseForm = v.strictObject({
 // Review and confirmation each read the item with its current holds.
 const holdAction = createIdEntityHandler((id) => Promise.resolve(id));
 
-const placeHold: IdFormHandler = async (stockItemId, session, form) => {
+const placeHold: IdFormHandler = async (stockItemId, _session, form) => {
   const reject = (failure: StockHoldFailure, message?: string) => {
     const { code, error } = stockHoldFailureDetails(failure);
-    return stockItemPage.renderPage(session, stockItemId, "", {
+    return stockItemPage.renderPage(stockItemId, "", {
       panel: overviewPanel(message ?? error),
       status: stockHoldRefusals.status(code),
     });
@@ -162,7 +162,7 @@ const placeHold: IdFormHandler = async (stockItemId, session, form) => {
   if (intent === "review") {
     const review = await reviewStockHold(claim);
     if (!review.ok) return reject(review.error);
-    return stockItemPage.renderPage(session, stockItemId, "", {
+    return stockItemPage.renderPage(stockItemId, "", {
       panel: () => Promise.resolve(stockHoldReview(claim, review.value)),
     });
   }

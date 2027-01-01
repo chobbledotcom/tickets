@@ -2,6 +2,7 @@ import { filter, joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { isIncompletePayment } from "#payment/incomplete.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { AttendeeFilter } from "#shared/attendees/list-controls.ts";
 import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
@@ -24,6 +25,7 @@ import {
   type Attendee,
   availableDayCounts,
   hasTicketQuantity,
+  isOwnerRole,
   isPaidListing,
   type ListingWithCount,
 } from "#types";
@@ -47,10 +49,9 @@ const wouldBeEmailed = (attendee: Attendee, day: string): boolean =>
 export const emailDayHrefFor = (
   listingId: number,
   dateFilter: string | null,
-  isOwner: boolean,
   dayAttendees: Attendee[],
 ): string | undefined => {
-  if (!dateFilter || !isOwner) return;
+  if (!dateFilter || !isOwnerRole(currentAdminSurface().adminLevel)) return;
   return dayAttendees.some((a) => wouldBeEmailed(a, dateFilter))
     ? `/admin/emails${targetQuery({ day: dateFilter, kind: "listing-day", listingId })}`
     : undefined;

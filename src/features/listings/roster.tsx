@@ -119,18 +119,9 @@ export const ListingRosterPanel = (opts: ListingPanelOptions): JSX.Element => {
         summary={(count) => t("attendee_warnings.summary", { count })}
         warnings={opts.warnings}
       />
-      <AttendeeNotesSummary
-        isOwner={opts.isOwner}
-        names={names}
-        notes={systemNotes}
-      />
+      <AttendeeNotesSummary names={names} notes={systemNotes} />
       <AttendeesSection
-        emailDayHref={emailDayHrefFor(
-          listing.id,
-          v.dateFilter,
-          opts.isOwner,
-          attendees,
-        )}
+        emailDayHref={emailDayHrefFor(listing.id, v.dateFilter, attendees)}
         list={list}
         phonePrefix={phonePrefix}
         questionData={questionData}

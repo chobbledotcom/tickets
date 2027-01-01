@@ -54,18 +54,8 @@ const noteDeleteAction = (note: SystemNote): string =>
 const deleteNoteUrl = (note: SystemNote, returnUrl: string): string =>
   withReturnUrl(noteDeleteAction(note), returnUrl);
 
-type NoteViewProps = {
-  isOwner: boolean;
-  note: SystemNote;
-};
-
-/** A collection of notes plus whether the viewer is an owner. Shared by the
- * note section, the summary, and the attendee banner so the `{ notes, isOwner }`
- * pair has one declared shape. */
-export type NotesViewProps = {
-  notes: SystemNote[];
-  isOwner: boolean;
-};
+const isCurrentOwner = (): boolean =>
+  isOwnerRole(currentAdminSurface().adminLevel);
 
 /** True when a link target is an owner-only page — the standalone ledger routes
  * (`/admin/ledger…`) and the attendee page's ledger tab
@@ -78,21 +68,23 @@ const isOwnerOnlyLink = (href: string): boolean =>
 /** Render a note's body as safe markdown (HTML escaped), resolving img#N
  * references through the request's page-image slot. Strips owner-only ledger
  * links to plain text for non-owners. */
-const NoteBody = ({ isOwner, note }: NoteViewProps): JSX.Element => (
+const NoteBody = ({ note }: { note: SystemNote }): JSX.Element => (
   <Raw
     html={renderMarkdown(
-      isOwner ? note.note : withoutLinksTo(note.note, isOwnerOnlyLink),
+      isCurrentOwner() ? note.note : withoutLinksTo(note.note, isOwnerOnlyLink),
     )}
   />
 );
 
 const NoteCard = ({
   alert,
-  isOwner,
   note,
-}: NoteViewProps & { alert?: boolean }): JSX.Element => (
+}: {
+  alert?: boolean;
+  note: SystemNote;
+}): JSX.Element => (
   <div class={alert ? "system-note system-note-alert" : "system-note"}>
-    <NoteBody isOwner={isOwner} note={note} />
+    <NoteBody note={note} />
   </div>
 );
 
@@ -118,11 +110,11 @@ const NoteActions = ({
 const NoteBox = ({
   createdLabel,
   deleteHref,
-  isOwner,
   note,
-}: NoteViewProps & {
+}: {
   createdLabel: string;
   deleteHref?: ((note: SystemNote) => string) | undefined;
+  note: SystemNote;
 }): JSX.Element => {
   const isSystem = note.type === "system";
   return (
@@ -145,7 +137,7 @@ const NoteBox = ({
       {isSystem && (
         <span class="system-note-tag">{t("notes.system_label")}</span>
       )}
-      <NoteBody isOwner={isOwner} note={note} />
+      <NoteBody note={note} />
       <p class="muted small">{createdLabel}</p>
     </div>
   );
@@ -161,12 +153,12 @@ export const NotesSection = ({
   deleteHref,
   formatDate = formatDatetimeShort,
   notes,
-  isOwner,
-}: NotesViewProps & {
+}: {
   /** Mint one note's are-you-sure delete URL, returning to the record page.
    *  Omitted when the viewer's role cannot delete notes on this record. */
   deleteHref?: ((note: SystemNote) => string) | undefined;
   formatDate?: (value: string) => string;
+  notes: SystemNote[];
 }): JSX.Element | null =>
   notes.length === 0 ? null : (
     <section class="attendee-notes">
@@ -174,7 +166,6 @@ export const NotesSection = ({
         <NoteBox
           createdLabel={formatDate(note.created)}
           deleteHref={deleteHref}
-          isOwner={isOwner}
           note={note}
         />
       ))}
@@ -185,12 +176,12 @@ export const NotesSection = ({
  * attendee's own delete URLs. */
 export const AttendeeNotesSection = ({
   notes,
-  isOwner,
-}: NotesViewProps): JSX.Element | null =>
+}: {
+  notes: SystemNote[];
+}): JSX.Element | null =>
   NotesSection({
     deleteHref: (note) => deleteNoteUrl(note, attendeeUrl(note.entityId)),
     formatDate: formatRecordDate,
-    isOwner,
     notes,
   });
 
@@ -253,16 +244,16 @@ export const AttendeeAlertsSummary = <Alert,>({
 export const AttendeeNotesSummary = ({
   notes,
   names,
-  isOwner,
   summary = (count) => t("notes.summary", { count }),
-}: NotesViewProps & {
+}: {
   names: Map<number, string>;
+  notes: SystemNote[];
   summary?: SummaryWords;
 }): JSX.Element | null =>
   AttendeeAlertsSummary({
     alerts: groupNotesByTargetId(notes),
     names,
-    render: (note: SystemNote) => <NoteCard isOwner={isOwner} note={note} />,
+    render: (note: SystemNote) => <NoteCard note={note} />,
     summary,
   });
 
@@ -344,13 +335,7 @@ export const adminNoteDeletePage = ({
     error,
     label: "",
     name: "",
-    prefix: (
-      <NoteCard
-        alert={note.type === "system"}
-        isOwner={isOwnerRole(currentAdminSurface().adminLevel)}
-        note={note}
-      />
-    ),
+    prefix: <NoteCard alert={note.type === "system"} note={note} />,
     returnUrl,
     route,
     title: t("notes.delete_title"),

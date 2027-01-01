@@ -27,9 +27,6 @@ type ListingPanelSharedOptions = {
   moneyTotals?: ListingMoneyTotals | undefined;
   ledgerHref?: string | undefined;
   systemNotes?: SystemNote[] | undefined;
-  /** Only owners can open the ledger pages, so a note's ledger link renders
-   * as plain text for everyone else. */
-  isOwner: boolean;
 };
 
 /** The roster's filter/sort description: its controls and current choices. */

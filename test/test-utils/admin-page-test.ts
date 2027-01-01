@@ -41,6 +41,10 @@ export const testAdminSurface = (
 export const withOwnerRole = <T>(fn: () => T): T =>
   ensureAdminSurface("owner", fn);
 
+/** Run `fn` inside a live admin surface scope for the given role. */
+export const withAdminRole = <T>(adminLevel: AdminLevel, fn: () => T): T =>
+  ensureAdminSurface(adminLevel, fn);
+
 /** Prime the test encryption key and sign a CSRF token — the setup every
  *  admin page template test needs before it renders a page. Pass this to
  *  `beforeAll` from each test file's own suite; a shared helper must not

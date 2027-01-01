@@ -162,7 +162,6 @@ const loadCreateSubmit = async () => ({
  * mode, the entity page's Edit tab in edit mode. Entered values and their
  * errors survive deterministically, with no redirect or stash involved. */
 const renderSubmittedForm = (
-  session: AuthSession,
   data: AttendeeFormTemplateData,
   status?: number,
 ): Promise<Response> =>
@@ -171,7 +170,7 @@ const renderSubmittedForm = (
     ? Promise.resolve(
         htmlResponse(attendeeFormPage(withCreateGuideVideo(data))),
       )
-    : attendeePage.renderPage(session, data.attendee.id, "edit", {
+    : attendeePage.renderPage(data.attendee.id, "edit", {
         panel: () => Promise.resolve(AttendeeFormPanel({ data })),
         ...(status === undefined ? {} : { status }),
       });
@@ -300,7 +299,7 @@ const handleSubmit =
 const handleSubmitInner = async (
   mode: "create" | "edit",
   attendeeId: number | null,
-  session: AuthSession,
+  _session: AuthSession,
   form: FormParams,
 ): Promise<Response> => {
   const edit = await loadAfterDemoOverrides(form, ATTENDEE_DEMO_FIELDS, () =>
@@ -358,7 +357,6 @@ const handleSubmitInner = async (
   // the render options — the validation and save failure paths share this.
   const showErrors: ShowSubmitErrors = async (errors, override) =>
     renderSubmittedForm(
-      session,
       await buildTemplateData(
         override?.paths ?? paths,
         override?.parsed ?? result.values,

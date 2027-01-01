@@ -17,7 +17,6 @@ import {
   recalculateRoute,
 } from "#features/admin/aggregate-recalculation.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
-import type { PageCtx } from "#features/admin/entity-pages.ts";
 import type { EditEntityPage } from "#features/admin/entity-write-tab.ts";
 import { makeMoneyAdjustHandler } from "#features/admin/money-adjust.ts";
 import { recordEditPage } from "#features/admin/record-edit-page.ts";
@@ -28,6 +27,7 @@ import {
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { accountLedgerPart } from "#features/ledger/statements.ts";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { toMinorUnits } from "#shared/currency/index.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import { matchKey } from "#shared/keys.ts";
@@ -140,7 +140,6 @@ const scopeLinksFor = ({
 
 const loadModifierEditPanel = async (
   modifier: Modifier,
-  ctx: Pick<PageCtx, "session">,
   error?: string,
   values?: Record<string, string | number | null>,
 ): Promise<JSX.Element> => {
@@ -153,7 +152,7 @@ const loadModifierEditPanel = async (
           })
         : knownPart(null),
     ledger:
-      ctx.session.adminLevel === "owner"
+      currentAdminSurface().adminLevel === "owner"
         ? accountLedgerPart(modifierAccount(modifier.id), {
             modifiers: new Map([[modifier.id, modifier.name]]),
           })
@@ -171,10 +170,9 @@ const loadModifierEditPanel = async (
 };
 
 const modifierPage: EditEntityPage<Modifier> = recordEditPage(modifierRecord, {
-  edit: (modifier, ctx, rejected) =>
+  edit: (modifier, _ctx, rejected) =>
     loadModifierEditPanel(
       modifier,
-      ctx,
       rejected?.error,
       rejected?.form.toRenderValues(),
     ),

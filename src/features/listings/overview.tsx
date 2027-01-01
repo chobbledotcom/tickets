@@ -66,17 +66,15 @@ export const ListingDeactivatedBanner = ({
 export const ListingBanner = ({
   active,
   deleteHref,
-  isOwner,
   notes,
 }: {
   active: boolean;
   deleteHref: (note: SystemNote) => string;
-  isOwner: boolean;
   notes: SystemNote[];
 }): JSX.Element => (
   <>
     {ListingDeactivatedBanner({ active })}
-    {NotesSection({ deleteHref, isOwner, notes })}
+    {NotesSection({ deleteHref, notes })}
   </>
 );
 
@@ -206,7 +204,6 @@ export const ListingOverviewPanel = (
     ledgerHref,
     publicPage,
     systemNotes = [],
-    isOwner,
   } = opts;
   const isDaily = listing.listingType === "daily";
   const dailySuffix = attendeeCountLabelSuffix(isDaily, null);
@@ -233,11 +230,7 @@ export const ListingOverviewPanel = (
       className="listing-record"
       document={
         <>
-          <AttendeeNotesSummary
-            isOwner={isOwner}
-            names={noteNames}
-            notes={systemNotes}
-          />
+          <AttendeeNotesSummary names={noteNames} notes={systemNotes} />
           {mismatchRow && (
             <Panel flush title={t("aggregates.running_total_check")}>
               <DetailTable>{mismatchRow}</DetailTable>

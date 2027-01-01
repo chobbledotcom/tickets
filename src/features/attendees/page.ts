@@ -32,6 +32,7 @@ import {
 import { AttendeeLogisticsPanel } from "#features/logistics/attendee-tab-template.tsx";
 import { refundReferenceProblemMessage } from "#features/refunds/readiness-problem.ts";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface/index.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
@@ -95,16 +96,15 @@ const actionWhen =
     action: AttendeeActionName,
     allowed: ActionVisibility = alwaysAllow,
   ): ActionVisibility =>
-  (entity, session) =>
-    attendeeActions[action].isAvailable(hasBooking(entity)) &&
-    allowed(entity, session);
+  (entity) =>
+    attendeeActions[action].isAvailable(hasBooking(entity)) && allowed(entity);
 
 /** Show an owner action for one named durable payment state. The owner gate
  * comes from the action's destination. This keeps only the state check. */
 const ownerPaymentStatusWhen =
   (status: PaymentWorkStatus, allowed: ActionVisibility): ActionVisibility =>
-  (entity, _session) =>
-    entity.paymentMove.work.status === status && allowed(entity, _session);
+  (entity) =>
+    entity.paymentMove.work.status === status && allowed(entity);
 
 /** Gate an attendee route on its action scope and durable payment state. */
 const ownerPaymentWhen = (
@@ -292,7 +292,7 @@ export const attendeePage: EntityPage<CustomerMoneyRecord> = defineEntityPage({
       labelKey: "entity.tab.ledger",
       ...postPanelPart(attendeeLedgerPart, AttendeeLedgerPanel),
       slug: "ledger",
-      visibleWhen: (session) => isOwnerRole(session.adminLevel),
+      visibleWhen: () => isOwnerRole(currentAdminSurface().adminLevel),
     },
     {
       labelKey: "entity.tab.activity",

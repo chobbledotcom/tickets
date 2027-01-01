@@ -367,7 +367,6 @@ const saveListingEdit = async (
   if (step.kind === "page") {
     return renderListingSwitchAssignPage(
       existing,
-      session,
       form,
       step.page,
       step.error,
@@ -400,7 +399,6 @@ const saveListingEdit = async (
   return confirmed
     ? renderListingSwitchAssignPage(
         existing,
-        session,
         form,
         confirmed.page,
         verdict.message,
