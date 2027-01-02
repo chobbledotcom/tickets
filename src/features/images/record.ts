@@ -31,7 +31,6 @@ import { tables } from "#db/select/tables.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
-import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { ownNameOf } from "#shared/fp/records.ts";
 import {
   byNameThenUpload,
@@ -243,11 +242,7 @@ const withAuthorisedImageOn = async <Value, Failure extends string>(
     await tx.execute(records.images.byId(id).everyColumn()),
   );
   if (image === undefined) return refuse("notFound");
-  const block = await imageAccessBlock(
-    currentAdminSurface().adminLevel,
-    image.id,
-    tx,
-  );
+  const block = await imageAccessBlock(image.id, tx);
   if (block !== null) {
     await logImage(image.name, "denied", tx);
     return errorResult(IMAGE_ACCESS_KEYS[block]);
@@ -261,7 +256,7 @@ const imageChangeRefusal = (
 ): ImageRefusal | null =>
   image.deletePending
     ? "images.delete.pending"
-    : itemLinkTargetsRefusal(currentAdminSurface().adminLevel, input.items);
+    : itemLinkTargetsRefusal(input.items);
 
 /** Read hidden links inside the same transaction that replaces the visible links. */
 const itemsWithHiddenLinks = async (

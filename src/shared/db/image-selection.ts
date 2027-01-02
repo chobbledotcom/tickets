@@ -16,7 +16,6 @@ import {
   itemLinkTables,
 } from "#shared/item-links/target.ts";
 import { errorResult, okResult, type Result, refuse } from "#shared/result.ts";
-import type { AdminLevel } from "#types";
 
 export const imageTargetExistsOn = (tx: TxScope, target: ItemLinkTarget) =>
   existsOn(tx, records[itemLinkTables[target.kind]].byId(target.id));
@@ -32,7 +31,6 @@ type ChooseItemImagesError = "notFound" | "unavailable" | ImageAccessRefusal;
 export const chooseItemImages = (
   target: ItemLinkTarget,
   imageIds: readonly number[],
-  adminLevel: AdminLevel,
 ): Promise<Result<number[], ChooseItemImagesError>> =>
   withTransaction(async (tx) => {
     if (!(await imageTargetExistsOn(tx, target))) return refuse("notFound");
@@ -40,7 +38,7 @@ export const chooseItemImages = (
     const found = await txIdSet(tx, ids, availableImageIds);
     if (found.size !== ids.length) return refuse("unavailable");
     for (const id of ids) {
-      const block = await imageAccessBlock(adminLevel, id, tx);
+      const block = await imageAccessBlock(id, tx);
       if (block !== null) return errorResult(IMAGE_ACCESS_KEYS[block]);
     }
     await setImagesForItem({

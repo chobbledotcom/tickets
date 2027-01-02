@@ -12,6 +12,7 @@ import {
 import { ItemLinkTypeSchema } from "#shared/item-links/target.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { imageOnListingAndGroup, makeImage } from "#test-utils/admin-images.ts";
+import { withAdminRole } from "#test-utils/admin-page-test.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestNewsPost,
@@ -50,8 +51,10 @@ describe("image library order", () => {
   it("only news posts and pages are Site content, and only stock records are warehouse", () => {
     const features = featuresOn();
     expect(
-      ItemLinkTypeSchema.options.map((kind) =>
-        itemLinkKindRefusal("owner", features, kind),
+      withAdminRole("owner", () =>
+        ItemLinkTypeSchema.options.map((kind) =>
+          itemLinkKindRefusal(features, kind),
+        ),
       ),
     ).toEqual([null, null, "site", "site", "warehouse", "warehouse"]);
   });
@@ -61,12 +64,12 @@ describeWithEnv("image library access blocks", { db: true }, () => {
   it("keeps the first role denial when two roles block different targets", () => {
     const page = { id: 1, kind: "page" } as const;
     const stock = { id: 2, kind: "stock_item" } as const;
-    expect(itemLinkTargetsRefusal("agent", [page, stock])).toBe(
-      "images.news_target_gated",
-    );
-    expect(itemLinkTargetsRefusal("agent", [stock, page])).toBe(
-      "images.warehouse_target_gated",
-    );
+    expect(
+      withAdminRole("agent", () => itemLinkTargetsRefusal([page, stock])),
+    ).toBe("images.news_target_gated");
+    expect(
+      withAdminRole("agent", () => itemLinkTargetsRefusal([stock, page])),
+    ).toBe("images.warehouse_target_gated");
   });
 
   it("an image on a news post or a page blocks a manager only", async () => {
@@ -77,10 +80,18 @@ describeWithEnv("image library access blocks", { db: true }, () => {
     await appendImageToItem(onNews.id, { id: post.id, kind: "news" });
     await appendImageToItem(onPage.id, { id: page.id, kind: "page" });
 
-    expect(await imageAccessBlock("manager", onNews.id)).toBe("site_content");
-    expect(await imageAccessBlock("manager", onPage.id)).toBe("site_content");
-    expect(await imageAccessBlock("editor", onNews.id)).toBeNull();
-    expect(await imageAccessBlock("owner", onPage.id)).toBeNull();
+    expect(
+      await withAdminRole("manager", () => imageAccessBlock(onNews.id)),
+    ).toBe("site_content");
+    expect(
+      await withAdminRole("manager", () => imageAccessBlock(onPage.id)),
+    ).toBe("site_content");
+    expect(
+      await withAdminRole("editor", () => imageAccessBlock(onNews.id)),
+    ).toBeNull();
+    expect(
+      await withAdminRole("owner", () => imageAccessBlock(onPage.id)),
+    ).toBeNull();
   });
 
   it("an image only on listings and groups blocks nobody", async () => {
@@ -90,7 +101,11 @@ describeWithEnv("image library access blocks", { db: true }, () => {
       "Linked group",
     );
 
-    expect(await imageAccessBlock("manager", onListing.id)).toBeNull();
-    expect(await imageAccessBlock("editor", onListing.id)).toBeNull();
+    expect(
+      await withAdminRole("manager", () => imageAccessBlock(onListing.id)),
+    ).toBeNull();
+    expect(
+      await withAdminRole("editor", () => imageAccessBlock(onListing.id)),
+    ).toBeNull();
   });
 });

@@ -9,7 +9,6 @@ import { imageChoicesPart, moveItemImage } from "#db/images.ts";
 import { servedRoutes } from "#features/admin/route-tables.ts";
 import {
   type AuthPolicy,
-  type AuthSession,
   formGuard,
   formPolicyFor,
   multipartPolicyFor,
@@ -141,11 +140,7 @@ const createItemImageHandlers = <T>(
         action(body, loaded, itemId),
       );
   const setItem = itemAction(
-    async (
-      { form, session }: { form: FormParams; session: AuthSession },
-      item: T,
-      itemId: number,
-    ) => {
+    async (form: FormParams, item: T, itemId: number) => {
       const selected = parseIdList(
         form,
         "imageIds",
@@ -156,7 +151,6 @@ const createItemImageHandlers = <T>(
       const saved = await chooseItemImages(
         itemLinkTargets.of(config.itemType)(itemId),
         selected.value,
-        session.adminLevel,
       );
       if (!saved.ok) {
         return saved.error === "notFound"
@@ -196,8 +190,7 @@ const createItemImageHandlers = <T>(
     },
   );
   const set = itemHandler(formGuard(config.formPolicy))(
-    async (item, session, form, _request, { id }) =>
-      setItem({ form, session }, item, id),
+    async (item, _session, form, _request, { id }) => setItem(form, item, id),
   );
   const { multipartPolicy } = config;
   const upload: RouteHandlerFn | null =
