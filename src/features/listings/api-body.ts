@@ -20,7 +20,7 @@ import {
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
 import { closedFieldsFor } from "#shared/records/write-access.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import { readBody } from "#shared/rest/field-reads.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { type ListingWithCount, parseDayPrices } from "#types";

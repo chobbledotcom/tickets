@@ -6,6 +6,7 @@
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { normalizedSlugSchema } from "#shared/slug.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
@@ -258,6 +259,28 @@ export const apiBodyPair = <
       mapValues(updateEntries, optionalUpdateField),
     ) as ObjectBodySchema<ViewEntries<Fields, "update", UpdateOnly>, "partial">,
   };
+};
+
+/** Parse one write body with the schema the resource table declares, so the
+ *  server, the client, and the docs read one shape. The first valibot issue
+ *  carries the wire message the caller answers. Fill missing keys so each
+ *  field supplies its own message. Keep extra keys for strict schemas to refuse. */
+export const parseApiBody = <Schema extends v.GenericSchema>(
+  schema: Schema,
+  body: Record<string, unknown>,
+  formatIssue: (issue: v.BaseIssue<unknown>) => string = (issue) =>
+    issue.message,
+): Result<v.InferOutput<Schema>> => {
+  const entries = objectEntries(schema);
+  const declared =
+    entries === null ? body : mapValues(entries, (_, key) => body[key]);
+  const parsed = v.safeParse(
+    schema,
+    schema.type === "strict_object" ? { ...body, ...declared } : declared,
+  );
+  return parsed.success
+    ? okResult(parsed.output)
+    : errorResult(formatIssue(parsed.issues[0]));
 };
 
 /** The optional slug field accepted on an update when creates auto-generate one. */

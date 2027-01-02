@@ -13,7 +13,7 @@ import {
   adminApiServes,
   HolidayRowSchema,
 } from "#shared/admin-api/resources.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 
 const RESOURCES: Record<string, AdminApiResource> = ADMIN_API_RESOURCES;
 

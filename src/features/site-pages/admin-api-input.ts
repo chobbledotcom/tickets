@@ -20,7 +20,7 @@ import {
   CONTENT_BODY_FIELD,
   SITE_PAGE_FIELDS,
 } from "#shared/records/content-fields.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import { readOpenBody } from "#shared/rest/field-reads.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";

@@ -23,8 +23,9 @@ import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import type { RecordHydration } from "#shared/rest/crud-api-types.ts";
-import { answerParsed, parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import {
   recordApi,
   recordJsonPolicy,

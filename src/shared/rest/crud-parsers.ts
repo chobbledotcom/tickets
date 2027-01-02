@@ -1,7 +1,5 @@
 /** JSON body parsing and validation helpers for CRUD API modules. */
 
-import { mapValues } from "@std/collections/map-values";
-import * as v from "valibot";
 import { apiErrorResponse } from "#features/api/cors.ts";
 import { type AuthPolicy, withAuth } from "#features/auth/index.ts";
 import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
@@ -23,7 +21,7 @@ import {
   parseDateString,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
-import { objectEntries, trimText } from "./api-body-fields.ts";
+import { trimText } from "./api-body-fields.ts";
 
 /**
  * JSON body for confirmed delete endpoints
@@ -156,28 +154,6 @@ export const optionalDateString = (
   fallback: string,
 ): Result<DateString, FieldFault> =>
   readDateField(body, key, optionalDateAbsent(key, fallback));
-
-/** Parse one write body with the schema the resource table declares, so the
- *  server, the client, and the docs read one shape. The first valibot issue
- *  carries the wire message the caller answers. Fill missing keys so each
- *  field supplies its own message. Keep extra keys for strict schemas to refuse. */
-export const parseApiBody = <Schema extends v.GenericSchema>(
-  schema: Schema,
-  body: Record<string, unknown>,
-  formatIssue: (issue: v.BaseIssue<unknown>) => string = (issue) =>
-    issue.message,
-): Result<v.InferOutput<Schema>> => {
-  const entries = objectEntries(schema);
-  const declared =
-    entries === null ? body : mapValues(entries, (_, key) => body[key]);
-  const parsed = v.safeParse(
-    schema,
-    schema.type === "strict_object" ? { ...body, ...declared } : declared,
-  );
-  return parsed.success
-    ? okResult(parsed.output)
-    : errorResult(formatIssue(parsed.issues[0]));
-};
 
 /** A JSON API handler that needs no session: the loaded row and the raw body. */
 export type RowBodyHandler<Row> = (

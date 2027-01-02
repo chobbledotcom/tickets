@@ -38,8 +38,9 @@ import {
 } from "#shared/admin-api/resources.ts";
 import { apiFaultText, readApiParams } from "#shared/param-faults.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import type { RecordHydration } from "#shared/rest/crud-api-types.ts";
-import { answerParsed, parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import {
   recordApi,

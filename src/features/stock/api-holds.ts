@@ -3,11 +3,8 @@ import { createStockHold, releaseStockHold } from "#db/stock/holds.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { jsonResponse } from "#features/http/response.ts";
 import { camelCaseKeys } from "#shared/column-names.ts";
-import {
-  answerParsed,
-  apiBodyRoute,
-  parseApiBody,
-} from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
+import { answerParsed, apiBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import {
   customResourceRoutes,

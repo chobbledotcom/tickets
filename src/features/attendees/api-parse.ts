@@ -23,7 +23,7 @@ import {
   contactInfoFrom,
 } from "#shared/contact/info.ts";
 import { paramFault, type Refusal } from "#shared/param-faults.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import {
   errorResult,
   okResult,

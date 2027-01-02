@@ -10,11 +10,11 @@ import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
 } from "#shared/admin-api/resources.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import {
   answerParsed,
   apiBodyRoute,
   apiEntityGate,
-  parseApiBody,
 } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
