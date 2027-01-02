@@ -24,13 +24,12 @@ import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { entityFormById } from "#features/entity.ts";
-import { notFoundResponse, redirect } from "#features/response.ts";
+import { entityFormById } from "#features/http/entity.ts";
+import { notFoundResponse, redirect } from "#features/http/response.ts";
 import { t } from "#i18n";
-import { getFlash } from "#shared/flash-context.ts";
 import { flatField } from "#shared/flat-text.ts";
-import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
+import { orderedListRoutes } from "#shared/ordered-lists/routes.ts";
 import { listWith } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {
@@ -48,9 +47,7 @@ const pages = recordPages(questionRecord, {
   identifier: flatField("text"),
   renderDelete: adminQuestionDeletePage,
   renderEditError: renderQuestionEditError,
-  renderList: listWith(loadQuestionList, (rows, session) =>
-    adminQuestionsPage(rows, session, getFlash().error),
-  ),
+  renderList: listWith(loadQuestionList, (rows) => adminQuestionsPage(rows)),
   renderNew: defineRecordPages(questionRecord, {
     renderFields: formFields(getQuestionTextForm),
   }).newPage,
@@ -67,7 +64,7 @@ const pages = recordPages(questionRecord, {
 /** Handle POST /admin/questions/:id/listings (assign question to listings) */
 const handleQuestionListings = entityFormById(
   "/admin/questions/:id/listings",
-  async (id, _session, form) => {
+  async (id, form) => {
     const question = await getQuestionWithAnswers(id);
     if (!question) return notFoundResponse();
     const assignAll = form.get("assignAll") === "on";

@@ -21,6 +21,7 @@ import {
   imageOnListingAndGroup,
   makeImage,
 } from "#test-utils/admin-images.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
@@ -304,11 +305,13 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     const image = await makeImage("Before");
 
     expect(
-      await imageRecord.update(image.id, {
-        ...imageInput,
-        altText: "New alt",
-        name: "After",
-      }),
+      await withOwnerRole(() =>
+        imageRecord.update(image.id, {
+          ...imageInput,
+          altText: "New alt",
+          name: "After",
+        }),
+      ),
     ).toMatchObject({
       kind: "written",
       row: { altText: "New alt", id: image.id, name: "After" },
@@ -316,14 +319,27 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     expect(await loggedMessages()).toEqual(["Image 'After' updated"]);
   });
 
+  it("refuses update and delete outside an active admin surface", async () => {
+    const image = await makeImage("Guarded");
+
+    await expect(
+      imageRecord.update(image.id, { ...imageInput, name: "Changed" }),
+    ).rejects.toThrow("Admin surface context is not active");
+    await expect(imageRecord.remove(image.id)).rejects.toThrow(
+      "Admin surface context is not active",
+    );
+  });
+
   it("keeps the stored links when an update carries no link list", async () => {
     const { image, listingId } = await imageOnListing("Linked");
 
-    await imageRecord.update(image.id, {
-      ...imageInput,
-      items: null,
-      name: "Linked",
-    });
+    await withOwnerRole(() =>
+      imageRecord.update(image.id, {
+        ...imageInput,
+        items: null,
+        name: "Linked",
+      }),
+    );
 
     expect(
       (await getImagesForItem("listing", listingId)).map((row) => row.id),
@@ -337,11 +353,13 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
       "Club",
     );
 
-    await imageRecord.update(image.id, {
-      ...imageInput,
-      items: [{ id: group.id, kind: "group" }],
-      name: "Moved",
-    });
+    await withOwnerRole(() =>
+      imageRecord.update(image.id, {
+        ...imageInput,
+        items: [{ id: group.id, kind: "group" }],
+        name: "Moved",
+      }),
+    );
 
     expect([
       (await getImagesForItem("listing", listing.id)).map((row) => row.id),
@@ -354,15 +372,17 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     const listing = await createTestListing({ name: "Real" });
 
     await expectRefused(
-      imageRecord.update(image.id, {
-        ...imageInput,
-        items: [
-          { id: listing.id, kind: "listing" },
-          { id: 98, kind: "listing" },
-          { id: 99, kind: "group" },
-        ],
-        name: "Changed",
-      }),
+      withOwnerRole(() =>
+        imageRecord.update(image.id, {
+          ...imageInput,
+          items: [
+            { id: listing.id, kind: "listing" },
+            { id: 98, kind: "listing" },
+            { id: 99, kind: "group" },
+          ],
+          name: "Changed",
+        }),
+      ),
       "items must name existing records: listing:98, group:99",
     );
     expect((await records.images.find(image.id))?.name).toBe("Kept");
@@ -373,15 +393,17 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     const image = await makeImage("Kept");
     const listing = await createTestListing({ name: "Real" });
 
-    await imageRecord.update(image.id, {
-      ...imageInput,
-      items: [
-        { id: listing.id, kind: "listing" },
-        { id: 98, kind: "listing" },
-      ],
-      name: "Changed",
-      skipMissingItems: true,
-    });
+    await withOwnerRole(() =>
+      imageRecord.update(image.id, {
+        ...imageInput,
+        items: [
+          { id: listing.id, kind: "listing" },
+          { id: 98, kind: "listing" },
+        ],
+        name: "Changed",
+        skipMissingItems: true,
+      }),
+    );
 
     expect([
       (await records.images.find(image.id))?.name,
@@ -393,7 +415,9 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     const image = await makeImage("Named");
 
     await expectRefused(
-      imageRecord.update(image.id, { ...imageInput, name: " " }),
+      withOwnerRole(() =>
+        imageRecord.update(image.id, { ...imageInput, name: " " }),
+      ),
       "Image name is required",
     );
   });
@@ -407,11 +431,13 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     });
     try {
       expect(
-        await imageRecord.update(image.id, {
-          filename: image.filename,
-          filenameThumb: image.filenameThumb,
-          name: "Gone",
-        }),
+        await withOwnerRole(() =>
+          imageRecord.update(image.id, {
+            filename: image.filename,
+            filenameThumb: image.filenameThumb,
+            name: "Gone",
+          }),
+        ),
       ).toEqual({ kind: "not-found" });
     } finally {
       restore();
@@ -423,7 +449,9 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     const image = await makeImage("Protected");
 
     expect(
-      await withStorageDisabled(() => imageRecord.remove(image.id)),
+      await withOwnerRole(() =>
+        withStorageDisabled(() => imageRecord.remove(image.id)),
+      ),
     ).toEqual({
       kind: "refused",
       message: "File storage is not configured.",
@@ -435,9 +463,13 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
   it("deletes an image and its stored files, and logs it with the image name", async () => {
     const image = await makeImage("Old");
 
-    await withStorageMock(async () => {
-      await expectRecordDelete(imageRecord, image.id, ["Image 'Old' deleted"]);
-    });
+    await withOwnerRole(() =>
+      withStorageMock(async () => {
+        await expectRecordDelete(imageRecord, image.id, [
+          "Image 'Old' deleted",
+        ]);
+      }),
+    );
     expect(await records.images.find(image.id)).toBe(null);
   });
 });

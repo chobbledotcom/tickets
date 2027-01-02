@@ -2,14 +2,15 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { ActivityLogEntry } from "#db/activity-log.ts";
-import { ErrorCode, formatErrorMessage } from "#shared/logger.ts";
+import { ensureAdminSurface } from "#shared/admin-surface/context.ts";
+import { ErrorCode, formatErrorMessage } from "#shared/logger/index.ts";
 import {
   type ActivityLogRefs,
   ActivityLogTable,
   adminGlobalActivityLogPage,
   RecordActivityPanel,
 } from "#templates/admin/activity-log.tsx";
-import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withCsrfRequest } from "#test-utils/csrf-request.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
@@ -37,7 +38,7 @@ const renderGlobalLog = (
   truncated: boolean | undefined = false,
   refs: ActivityLogRefs = emptyRefs(),
 ): string =>
-  adminGlobalActivityLogPage(entries, truncated, OWNER_SESSION, refs);
+  withOwnerRole(() => adminGlobalActivityLogPage(entries, truncated, refs));
 
 describe("activity log templates", () => {
   testWithSetting(
@@ -45,18 +46,22 @@ describe("activity log templates", () => {
     { timezone: "America/New_York" },
     () => {
       const entries = [logEntry({})];
-      const panel = RecordActivityPanel({
-        allHref: "/admin/attendees/7/activity",
-        compactDates: true,
-        entries,
-        title: "Recent activity",
-      });
+      const panel = ensureAdminSurface("owner", () =>
+        RecordActivityPanel({
+          allHref: "/admin/attendees/7/activity",
+          compactDates: true,
+          entries,
+          title: "Recent activity",
+        }),
+      );
       expectIncludesAll(String(panel), [
         "<td>15 Jan 24, 05:30</td>",
         'href="/admin/attendees/7/activity"',
         "View all activity",
       ]);
-      const log = String(ActivityLogTable({ entries }));
+      const log = ensureAdminSurface("owner", () =>
+        String(ActivityLogTable({ entries })),
+      );
       expectIncludesAll(log, [
         "<td>2024-01-15 05:30</td>",
         "<th>Time</th>",
@@ -67,8 +72,30 @@ describe("activity log templates", () => {
     },
   );
 
+  it("hides the owner-only Square settings link inside a manager surface", () => {
+    const message = formatErrorMessage({
+      code: ErrorCode.SQUARE_SIGNATURE,
+      detail: "mismatch",
+    });
+    const html = ensureAdminSurface("manager", () =>
+      String(
+        RecordActivityPanel({
+          allHref: "/admin/attendees/7/activity",
+          entries: [logEntry({ message })],
+          title: "Recent activity",
+        }),
+      ),
+    );
+    assert(
+      !html.includes('href="/admin/settings/payment#settings-square-webhook"'),
+    );
+    expectIncludesAll(html, ["Re-enter your Square settings", message]);
+  });
+
   it("shows the empty state without a link on the full Activity tab", () => {
-    const html = String(ActivityLogTable({ entries: [] }));
+    const html = ensureAdminSurface("owner", () =>
+      String(ActivityLogTable({ entries: [] })),
+    );
     expect(html).toContain("No activity recorded yet");
     expect(html).not.toContain("<a ");
   });
@@ -150,11 +177,12 @@ describe("activity log templates", () => {
           code: ErrorCode.SQUARE_SIGNATURE,
           detail: "mismatch",
         });
-        const html = adminGlobalActivityLogPage(
-          [logEntry({ message })],
-          false,
-          { ...OWNER_SESSION, adminLevel: "manager" },
-          emptyRefs(),
+        const html = ensureAdminSurface("manager", () =>
+          adminGlobalActivityLogPage(
+            [logEntry({ message })],
+            false,
+            emptyRefs(),
+          ),
         );
         assert(
           !html.includes(
@@ -307,7 +335,9 @@ describe("activity log templates", () => {
             message: "Ticket reserved",
           }),
         ];
-        const html = String(ActivityLogTable({ entries }));
+        const html = ensureAdminSurface("owner", () =>
+          String(ActivityLogTable({ entries })),
+        );
         assertStringIncludes(html, "Ticket reserved");
         assert(!html.includes("<th>Attendee</th>"));
         assert(!html.includes('href="/admin/attendees/7"'));

@@ -7,13 +7,13 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getNoteRows } from "#db/notes/queries.ts";
 import { openNotes } from "#db/notes/sealing.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withConcurrentDoorDrain } from "#test-utils/db-fault.ts";
 import { createMultiBookingAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { storedCheckinRows } from "#test-utils/db-helpers/checkin-rows.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import {
   deliverDigest,
   doorDigest,
@@ -28,9 +28,8 @@ describeWithEnv(
     /** The once-only note the booking carries, opened up: the test asserts
      * there is exactly one and reads its words. */
     const overAdmissionNote = async (attendeeId: number): Promise<string> => {
-      const notes = await openNotes(
-        await getNoteRows("attendee", [attendeeId]),
-        await getTestPrivateKey(),
+      const notes = await withTestSession(async () =>
+        openNotes(await getNoteRows("attendee", [attendeeId])),
       );
       expect(notes).toHaveLength(1);
       return notes[0]!.note;

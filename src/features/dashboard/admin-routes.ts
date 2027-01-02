@@ -43,47 +43,42 @@ import {
   filterByAttributes,
   selectedAttributeFiltersFromRequest,
 } from "#features/attributes/filter.ts";
-import { type AuthSession, withSession } from "#features/auth.ts";
-import { flashForPage } from "#features/flash-for-page.ts";
+import { withSession } from "#features/auth/index.ts";
 import { groupMembersPart } from "#features/groups/filter.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
-import { generateListingsCsv } from "#features/listings/csv.ts";
 import {
   htmlResponse,
   redirect,
   redirectResponse,
-} from "#features/response.ts";
-import { guardedDestinationRoutes } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import { guardedDestinationRoutes } from "#features/http/route-gates.ts";
+import { generateListingsCsv } from "#features/listings/csv.ts";
 import { upcomingServicingPart } from "#features/servicing/db.ts";
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
-import { adminLandingPath } from "#shared/admin-pages.ts";
-import { getFlash } from "#shared/flash-context.ts";
-import { groupScopeOptions } from "#shared/ledger-scope.ts";
+import { adminLandingPath } from "#shared/admin/pages.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { signCsrfToken } from "#shared/csrf.ts";
+import { groupScopeOptions } from "#shared/ledger/scope.ts";
 import {
   filterListingsByType,
   groupIdFromRequest,
   listingTypeFromRequest,
-} from "#shared/listing-filter.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+} from "#shared/listings/filter.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { adminGlobalActivityLogPage } from "#templates/admin/activity-log.tsx";
-import type { ListingAttributeFilterView } from "#templates/admin/listing-attribute-filters.ts";
-import type { AdminSession, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
+import type { ListingAttributeFilterView } from "./listing-attribute-filters.ts";
 import { adminDashboardPage, adminListingsPage } from "./templates.tsx";
 
 export const loginResponse = async (
   request: Request,
   status = 200,
 ): Promise<Response> => {
-  // success (for example, "Logged out") is rendered by the Layout backstop
-  // from context.
-  const flash = await flashForPage(request);
-  return htmlResponse(
-    adminLoginPage(flash.error, returnPathFromQuery(request)),
-    status,
-  );
+  await signCsrfToken();
+  return htmlResponse(adminLoginPage(returnPathFromQuery(request)), status);
 };
 
 const NEWEST_ATTENDEES_LIMIT = 10;
@@ -120,12 +115,9 @@ const dashboardListingParts = (listingIds: IdFilter) => ({
   listings: allListingsPart(),
 });
 
-const fullDashboard = async (
-  session: AdminSession,
-  request: Request,
-): Promise<Response> => {
-  const { error: imageError, success: successMessage } = getFlash();
-  const privateKey = await requireRequestPrivateKey();
+const fullDashboard = async (request: Request): Promise<Response> => {
+  // Verify the session can unwrap the private key even with zero attendees.
+  await requireRequestPrivateKey();
   const features = settingsRead.features;
   const { attributes, holidays, listings, newest, pending, upcoming } =
     await readPage({
@@ -134,7 +126,7 @@ const fullDashboard = async (
       pending: pendingNotificationsPart(),
       upcoming: whenPart(
         features.servicing,
-        () => upcomingServicingPart(privateKey, todayInTz(settings.timezone)),
+        () => upcomingServicingPart(todayInTz(settings.timezone)),
         [],
       ),
     });
@@ -147,10 +139,7 @@ const fullDashboard = async (
   return htmlResponse(
     adminDashboardPage(
       sortedListings,
-      session,
-      imageError,
-      await decryptAttendees(newest, privateKey),
-      successMessage,
+      await decryptAttendees(newest),
       getActiveListingStats(sortedListings),
       settings.listingColumnLayout,
       listingTypeFromRequest(request),
@@ -159,7 +148,7 @@ const fullDashboard = async (
       listingAttributeFilterContext(request, activeIds, attributes),
       // The welcome steps are the owner's alone. Managers share the page
       // without them.
-      session.adminLevel === "owner" && settings.welcomeEnabled,
+      currentAdminSurface().adminLevel === "owner" && settings.welcomeEnabled,
       pending,
     ),
   );
@@ -176,7 +165,7 @@ const handleAdminGet = (request: Request): Promise<Response> =>
       if (adminLandingPath(session.adminLevel) !== "/admin") {
         return redirectResponse(adminLandingPath(session.adminLevel));
       }
-      return fullDashboard(session, request);
+      return fullDashboard(request);
     },
     () => loginResponse(request),
   );
@@ -227,16 +216,14 @@ const listingIndex = async (
 /** Editors land on this page, so it is gated to content roles (staff +
  * editor). The template renders role-aware columns and links, so editors see
  * no financials or forbidden detail links. */
-const renderAdminListings = async (
-  session: AuthSession,
-  request: Request,
-): Promise<string> => {
+const renderAdminListings = async (request: Request): Promise<string> => {
   const { attributeContext, groupId, groups, shownListings, unbookableIds } =
     await listingIndex(request, true);
   return adminListingsPage(
     shownListings,
-    session,
-    session.adminLevel === "editor" ? undefined : settings.listingColumnLayout,
+    currentAdminSurface().adminLevel === "editor"
+      ? undefined
+      : settings.listingColumnLayout,
     attributeContext,
     unbookableIds,
     { activeGroupId: groupId, groups },
@@ -278,14 +265,14 @@ const exportListingsCsv = async (request: Request): Promise<Response> => {
 
 const LOG_DISPLAY_LIMIT = 200;
 
-const renderAdminLog = async (session: AuthSession): Promise<string> => {
+const renderAdminLog = async (): Promise<string> => {
   const { activity, attendeeIds, listingIds } =
     globalActivityReads(LOG_DISPLAY_LIMIT);
   const { activity: log, ...refs } = await readPage({
     activity,
     ...attendeeAndListingParts(attendeeIds, listingIds),
   });
-  return adminGlobalActivityLogPage(log.entries, log.hasNext, session, refs);
+  return adminGlobalActivityLogPage(log.entries, log.hasNext, refs);
 };
 
 /** The owner chose "Got it": store the welcome flag as off for the site, so no

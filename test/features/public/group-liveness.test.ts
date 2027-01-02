@@ -6,6 +6,7 @@ import { listingChildren } from "#db/listing-parents.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { linkGroupImage, makeImage } from "#test-utils/admin-images.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -228,6 +229,32 @@ describeWithEnv(
       expect(packageRows.length).toBe(1);
       expect(onePackageIds.length).toBe(0);
       expect(seen.length).toBe(first.length);
+    });
+
+    it("loads gallery group card images in the catalog batch", async () => {
+      await settings.update.listingMode("image");
+      const group = await createTestGroup({
+        name: "Gallery Group",
+        slug: "gallery-group",
+      });
+      await createTestListing({
+        groupId: group.id,
+        name: "Gallery Listing",
+      });
+      const image = await makeImage("Group Cover");
+      await linkGroupImage(image.id, group.id);
+
+      const seen = await recordListingsPage([
+        "Gallery Group",
+        image.filenameThumb,
+      ]);
+      const imageBatches = seen.filter(
+        (entry) =>
+          entry.startsWith("batch[") &&
+          entry.includes("FROM groups AS groupRow") &&
+          entry.includes("image_uses"),
+      );
+      expect(imageBatches).toHaveLength(1);
     });
   },
 );

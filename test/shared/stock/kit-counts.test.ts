@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { bookingCoverageFor, kitPartsFor } from "#shared/stock/kit-counts.ts";
-import { stockKitLink } from "#test/shared/stock/stock-measure-fixtures.ts";
+import { stockKitLink } from "./stock-measure-fixtures.ts";
 
 const item = (id: number) => ({ id, name: `Part ${id}`, sku: `P${id}` });
 const link = (

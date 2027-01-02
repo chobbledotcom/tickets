@@ -3,7 +3,7 @@
 import type { ContactRecord } from "#db/contact-preferences.ts";
 import { ContactNotes } from "#features/attendees/page.tsx";
 import { t } from "#i18n";
-import { formatRecordDate } from "#shared/date-labels.ts";
+import { formatRecordDate } from "#shared/dates/labels.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
@@ -14,7 +14,6 @@ import { SmallFormattingHint } from "#templates/components/formatting-hint.ts";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
-import type { AdminSession } from "#types";
 
 /** A labelled non-negative integer field for one of the plaintext counters. */
 const CountField = ({
@@ -121,10 +120,7 @@ const ContactHistoryForm = ({
   </AdminPostForm>
 );
 
-export const contactHistoryPage = (
-  session: AdminSession,
-  data: ContactHistoryFormProps,
-): string => {
+export const contactHistoryPage = (data: ContactHistoryFormProps): string => {
   const title = t("contact_history.title");
   return renderAdminPageSpec({
     body: (
@@ -139,7 +135,6 @@ export const contactHistoryPage = (
       </>
     ),
     route: "contactHistory",
-    session,
     title,
   });
 };

@@ -15,12 +15,6 @@ import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
-import {
-  requiredWorldValue,
-  type TicketsWorld,
-  theBooking,
-  theListing,
-} from "#test/specs/support/world.ts";
 import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -39,6 +33,12 @@ import {
   theWayToPost,
 } from "#test-utils/test-browser/pressing.ts";
 import type { ListingWithCount } from "#types";
+import {
+  requiredWorldValue,
+  type TicketsWorld,
+  theBooking,
+  theListing,
+} from "./world.ts";
 
 /** What the merge page shows before anything is merged: the page itself, the
  *  version it was built from, every booking field it offers a choice about,

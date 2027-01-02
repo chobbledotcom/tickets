@@ -10,21 +10,21 @@ import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { withAuth } from "#features/auth.ts";
-import { isRegistrationClosed } from "#features/format.ts";
+import { withAuth } from "#features/auth/index.ts";
 import { activeHolidaysPart } from "#features/holidays/db.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
+import {
+  icsResponse,
+  notFoundResponse,
+  rssResponse,
+} from "#features/http/response.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import {
   filterByMatchingAssignments,
   logisticsAssignmentsForAttendeesPart,
 } from "#features/logistics/db.ts";
 import { getNewsPostSummaries } from "#features/news/db.ts";
 import { loadCatalogFromScope } from "#features/public/group-liveness.ts";
-import {
-  icsResponse,
-  notFoundResponse,
-  rssResponse,
-} from "#features/response.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
 import { identity, mapById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -33,11 +33,11 @@ import {
   resolveImageReferences,
 } from "#shared/images/resolve-references.ts";
 import { nowIso } from "#shared/now.ts";
-import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
-import { PUBLIC_PAGES } from "#shared/public-pages.ts";
-import { requirePublicSite } from "#shared/public-site.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { publicListingsPageServes } from "#shared/public/listings-mode.ts";
+import { PUBLIC_PAGES } from "#shared/public/pages.ts";
+import { requirePublicSite } from "#shared/public/site.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { type ListingWithCount, sortListings } from "#shared/sort-listings.ts";
 import type { Attendee } from "#types";
 import {
@@ -94,30 +94,27 @@ const loadFeedData = async () => {
     description: resolveImageReferences(item.description, imageUrls),
   }));
   return {
-    domain,
     items,
     listingsPageServes: publicListingsPageServes(
       settingsRead.features.categories,
       settingsRead.publicListingsMode,
     ),
-    timezone: settingsRead.timezone,
     title: settingsRead.websiteTitle || t("terms.listings"),
   };
 };
 
-const eventUrl = (domain: string, attendee: Attendee): string =>
-  `https://${domain}/admin/attendees/${attendee.id}`;
+const eventUrl = (attendee: Attendee): string =>
+  `https://${getEffectiveDomain()}/admin/attendees/${attendee.id}`;
 
 const attendeeName = (attendee: Attendee): string =>
   attendee.name || `Customer ${attendee.id}`;
 
 const buildVEvent = (opts: {
   attendee: Attendee;
-  domain: string;
   dtstamp: string;
   listing: ListingWithCount;
 }): string => {
-  const { attendee, domain, dtstamp, listing } = opts;
+  const { attendee, dtstamp, listing } = opts;
   const byListings = settingsRead.calendarFeedsGroupBy === "listings";
   const summary = byListings ? listing.name : attendeeName(attendee);
   const detail = byListings ? attendeeName(attendee) : listing.name;
@@ -127,8 +124,8 @@ const buildVEvent = (opts: {
     dtstamp,
     location: listing.location,
     summary,
-    uid: `attendee-${attendee.id}-listing-${listing.id}@${domain}`,
-    url: eventUrl(domain, attendee),
+    uid: `attendee-${attendee.id}-listing-${listing.id}@${getEffectiveDomain()}`,
+    url: eventUrl(attendee),
   });
 };
 
@@ -167,8 +164,8 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
   return withAuth(
     request,
     { allowApiKey: true, body: "json", roles: ["owner", "manager", "agent"] },
-    async (session) => {
-      const privateKey = await requireRequestPrivateKey();
+    async () => {
+      const session = requireRequestSession();
       const datedListings = (await getAllListings()).filter((listing) =>
         Boolean(listing.date),
       );
@@ -179,13 +176,11 @@ const buildCalendarFeed = async (request: Request): Promise<Response> => {
         true,
       );
       const filtered = await filterCalendarFeedAttendees(rawAttendees, session);
-      const attendees = await decryptAttendees(filtered, privateKey);
-      const domain = getEffectiveDomain();
+      const attendees = await decryptAttendees(filtered);
       const dtstamp = nowIso();
       const events = attendees.map((attendee) =>
         buildVEvent({
           attendee,
-          domain,
           dtstamp,
           listing: requiredMapValue(listingById, attendee.listing_id),
         }),
@@ -230,11 +225,7 @@ const handleNewsRss = feedRoute(rssResponse, async () => {
   const posts = await getNewsPostSummaries();
   return posts.length === 0
     ? null
-    : buildNewsRss(
-        posts,
-        getEffectiveDomain(),
-        settingsRead.websiteTitle || t("terms.news"),
-      );
+    : buildNewsRss(posts, settingsRead.websiteTitle || t("terms.news"));
 });
 
 /** Feed routes */

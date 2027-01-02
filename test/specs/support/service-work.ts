@@ -6,16 +6,12 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { SERVICING_PATH } from "#test/blackbox/servicing/cost-forms.ts";
-import {
-  ORGANISER,
-  openAdminPage,
-  tableRowContaining,
-} from "#test/specs/support/browser.ts";
-import { copyFrom } from "#test/specs/support/copy.ts";
-import { keepsAnswerAs, type TicketsWorld } from "#test/specs/support/world.ts";
 import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestServicingEvent } from "#test-utils/servicing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { ORGANISER, openAdminPage, tableRowContaining } from "./browser.ts";
+import { copyFrom } from "./copy.ts";
+import { keepsAnswerAs, type TicketsWorld } from "./world.ts";
 
 export const EVENT_ADDRESS = /^\/admin\/servicing\/([1-9]\d*)$/;
 

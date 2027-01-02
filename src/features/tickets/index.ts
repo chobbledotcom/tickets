@@ -6,32 +6,33 @@
 
 import { orderModifierLinesPart } from "#accounting/queries.ts";
 import { hmacHash } from "#crypto/hashing.ts";
-import { hasTicketForToken } from "#db/attendees/tokens.ts";
+import { hasTicketForToken, tokenTicketQueries } from "#db/attendees/tokens.ts";
 import { readPage } from "#db/fill-together.ts";
 import { packageDisplaysPart } from "#db/groups/package-display.ts";
-import { pageImageUrls } from "#db/image-urls.ts";
+import { addPageImageUrls, pageImageUrls } from "#db/image-urls.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import type { PathMethodRoute } from "#features/types.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
+import type { PathMethodRoute } from "#features/http/types.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { signAttachmentUrl } from "#shared/attachment-url.ts";
-import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
-import { generateQrSvg } from "#shared/qr.ts";
+import { signAttachmentUrl } from "#shared/attachments/url.ts";
+import { PUBLIC_IMMUTABLE } from "#shared/cache/headers.ts";
+import { generateQrSvg } from "#shared/qr/index.ts";
 import { addedTaxByOrder } from "#shared/tax/added.ts";
 import { taxAssessmentsPart } from "#shared/tax/store.ts";
-import { buildCheckinUrl } from "#shared/ticket-url.ts";
-import { type TicketCard, ticketViewPage } from "#templates/tickets.tsx";
+import { buildCheckinUrl } from "#shared/tickets/url.ts";
 import {
   type ModifierLine,
   splitModifiersAcrossCards,
   splitTaxAcrossCards,
 } from "./modifier-shares.ts";
+import { type TicketCard, ticketViewPage } from "./templates.tsx";
 import {
   createTokenRoute,
-  resolveTokenEntries,
   type TokenEntry,
-  type TokenLookupOutcome,
+  type TokenMethodHandler,
+  tokenEntriesPart,
+  withResolvedEntries,
   withTokenRateLimit,
 } from "./token-utils.ts";
 
@@ -58,61 +59,50 @@ const buildTicketCard = async (
   };
 };
 
-const withResolvedEntries =
-  (render: (entries: TokenEntry[], tokens: string[]) => Promise<Response>) =>
-  async (_request: Request, tokens: string[]): Promise<TokenLookupOutcome> => {
-    const { entries, failedTokens } = await resolveTokenEntries(tokens);
-    return {
-      failedTokens,
-      response:
-        entries.length === 0
-          ? await notFoundResponse()
-          : await render(entries, tokens),
-    };
-  };
-
-const handleTicketView = withResolvedEntries(async (entries, tokens) => {
-  // This view does not decrypt, so each resolved attendee carries only its token
-  // INDEX. Map every URL token to its index, then re-attach the matching token to
-  // each card so cards key by their real token.
-  const tokenByIndex = new Map(
-    await Promise.all(tokens.map(async (t) => [await hmacHash(t), t] as const)),
-  );
-  const { lines, taxes, packageDisplays } = await readPage({
-    images: pageImageUrls([
-      ...entries.map((entry) => entry.listing.description),
-      settingsRead.siteFooter,
-    ]),
+const handleTicketView: TokenMethodHandler = async (_request, tokens) => {
+  const queries = tokenTicketQueries(tokens);
+  const { lines, packageDisplays, resolved, taxes } = await readPage({
+    footerImages: pageImageUrls([settingsRead.siteFooter]),
     lines: orderModifierLinesPart(
-      entries.map((entry) => entry.ledgerEventGroup),
+      queries.ledgerEventGroups,
       t("tickets.modifier_fallback"),
     ),
-    packageDisplays: packageDisplaysPart(
-      entries.map((entry) => entry.attendee.package_group_id),
-    ),
-    taxes: taxAssessmentsPart(entries.map((entry) => entry.attendee.id)),
+    packageDisplays: packageDisplaysPart(queries.packageGroupIds),
+    resolved: tokenEntriesPart(tokens),
+    taxes: taxAssessmentsPart(queries.attendeeIds),
   });
-  const shares = splitModifiersAcrossCards(entries, lines);
-  const taxShares = splitTaxAcrossCards(entries, addedTaxByOrder(taxes));
-  const cards = await Promise.all(
-    entries.map((entry) =>
-      buildTicketCard(
-        entry,
-        requiredMapValue(tokenByIndex, entry.attendee.ticket_token_index),
-        requiredMapValue(shares, entry),
-        taxShares.get(entry) ?? 0,
+  return withResolvedEntries(resolved, async (entries) => {
+    await addPageImageUrls(entries.map((entry) => entry.listing.description));
+    // This view does not decrypt, so each resolved attendee carries only its token
+    // INDEX. Map every URL token to its index, then re-attach the matching token to
+    // each card so cards key by their real token.
+    const tokenByIndex = new Map(
+      await Promise.all(
+        tokens.map(async (t) => [await hmacHash(t), t] as const),
       ),
-    ),
-  );
-  return htmlResponse(
-    ticketViewPage(
-      cards,
-      settingsRead.appleWallet.hasConfig,
-      settingsRead.googleWallet.hasConfig,
-      packageDisplays,
-    ),
-  );
-});
+    );
+    const shares = splitModifiersAcrossCards(entries, lines);
+    const taxShares = splitTaxAcrossCards(entries, addedTaxByOrder(taxes));
+    const cards = await Promise.all(
+      entries.map((entry) =>
+        buildTicketCard(
+          entry,
+          requiredMapValue(tokenByIndex, entry.attendee.ticket_token_index),
+          requiredMapValue(shares, entry),
+          taxShares.get(entry) ?? 0,
+        ),
+      ),
+    );
+    return htmlResponse(
+      ticketViewPage(
+        cards,
+        settingsRead.appleWallet.hasConfig,
+        settingsRead.googleWallet.hasConfig,
+        packageDisplays,
+      ),
+    );
+  });
+};
 
 /** Handle GET /t/:token/svg — serve QR code SVG for CDN caching */
 const handleTicketSvg = async (token: string): Promise<Response> => {

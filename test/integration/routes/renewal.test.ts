@@ -5,9 +5,8 @@ import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import { handleRequest } from "#routes";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
-import { addMonthsIso } from "#shared/dates.ts";
-import { postExpectingNoCheckout } from "#test/integration/routes/_shared-checkout.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
+import { addMonthsIso } from "#shared/dates/index.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -23,6 +22,7 @@ import {
 import { withEnv } from "#test-utils/env.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
+import { postExpectingNoCheckout } from "./_shared-checkout.ts";
 
 const setupRenewalSite = async () => {
   await insertBuiltSite(

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { addDays } from "#shared/dates.ts";
+import { addDays } from "#shared/dates/index.ts";
 import {
   stopOpeningOn,
   weekdayOf,

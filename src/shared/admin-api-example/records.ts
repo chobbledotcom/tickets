@@ -16,7 +16,7 @@ import type {
   AdminApiAttendeeStatus,
   AdminApiCreateAttendeeStatusBody,
   AdminApiHoliday,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import type { SnakeCased } from "#shared/column-names.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { Group } from "#types";

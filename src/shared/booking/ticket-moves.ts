@@ -5,8 +5,8 @@
 
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { byId, filter, requiredMapValue, sumOf } from "#fp";
-import { mapWithState } from "#shared/fp-cells.ts";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { mapWithState } from "#shared/fp/cells.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { pairKey } from "#shared/keys.ts";
 import { safeIntegerAtLeast } from "#shared/validation/number.ts";
 import type { Attendee } from "#types";

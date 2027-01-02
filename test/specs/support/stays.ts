@@ -6,20 +6,17 @@
  */
 
 import { assert } from "@std/assert";
-import { addDays } from "#shared/dates.ts";
-import { adminBrowser } from "#test/specs/support/browser.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { testDate } from "#test-utils/dates.ts";
+import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
+import type { Attendee, Listing } from "#types";
+import { adminBrowser } from "./browser.ts";
 import {
   listingIdNamed,
   organiserSavesFields,
   putsOnSaleByTheDay,
-} from "#test/specs/support/listings.ts";
-import type {
-  ReadAboutOneThing,
-  TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { testDate } from "#test-utils/dates.ts";
-import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
-import type { Attendee, Listing } from "#types";
+} from "./listings.ts";
+import type { ReadAboutOneThing, TicketsWorld } from "./world.ts";
 
 /** Somebody new each time, so two stays are never taken for one person. */
 export const guest = (order: number): { email: string; who: string } => ({

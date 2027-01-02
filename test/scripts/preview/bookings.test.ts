@@ -6,7 +6,7 @@ import { PREVIEW_RESERVATION } from "#scripts/preview/stock-fixtures.ts";
 import type {
   AdminApiResponse,
   AdminApiTransport,
-} from "#shared/admin-api-client.ts";
+} from "#shared/admin-api/client.ts";
 
 const { customer, sku } = PREVIEW_RESERVATION;
 const listingId = 17;

@@ -16,6 +16,11 @@ import {
 } from "#db/processed-payments.ts";
 import { settlePaymentCallback } from "#features/api/payment-callback.ts";
 import { findHeldAnchor } from "#features/api/payment-processing/placeholder-resume.ts";
+import type {
+  SessionMetadata,
+  ValidatedPaymentSession,
+} from "#payment/index.ts";
+import { signPrice } from "#payment/signature.ts";
 import {
   CHECKOUT_SESSION,
   type CheckoutProbe,
@@ -32,16 +37,11 @@ import {
   outcomeOf,
   withModelClock,
 } from "#scripts/verify-models/fixtures/db.ts";
-import { signPrice } from "#shared/payment-signature.ts";
-import type {
-  SessionMetadata,
-  ValidatedPaymentSession,
-} from "#shared/payments.ts";
 import {
   extractSessionMetadata,
   isReceiptRecord,
   receiptRecord,
-} from "#shared/session-metadata.ts";
+} from "#shared/session/metadata.ts";
 import { testListingInput } from "#test-utils/factories.ts";
 
 /** The processed_payments row. `finalized` holds a booking, `failed` holds a

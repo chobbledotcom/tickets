@@ -14,7 +14,7 @@ import {
   PACKAGE_SELECT_PREFIX,
   SELECT_PREFIX,
   START_DATE_FIELD,
-} from "#shared/order-select.ts";
+} from "#shared/order/select.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { Icon, type IconName } from "#templates/components/actions.tsx";
 import { CARD_GRID_CLASS, cardInner } from "#templates/components/card.tsx";
@@ -192,7 +192,6 @@ export const orderGalleryPage = (
   packages: GroupWithMembers[],
   states: OrderGalleryStates,
   nav: PublicNavProps,
-  websiteTitle: string,
   introText?: string | null,
   attributesByListing: ListingAttributesById = new Map(),
   holidays: Holiday[] = [],
@@ -207,7 +206,6 @@ export const orderGalleryPage = (
 
   return publicIntroPage(
     t("nav.public.order"),
-    websiteTitle,
     nav,
     introText,
   )(

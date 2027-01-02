@@ -17,18 +17,18 @@ import type {
   FakeStripe,
 } from "#test/blackbox/bookings/fake-stripe.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { enablePublicSite } from "#test-utils/settings.ts";
 import {
   type BooksTwoTickets,
   ticketAnswerEntries,
-} from "#test/specs/support/buyer-questions.ts";
-import { listingNamed, putsOnSale } from "#test/specs/support/listings.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
+} from "./buyer-questions.ts";
+import { listingNamed, putsOnSale } from "./listings.ts";
+import { minorUnits } from "./money-reads.ts";
 import {
   type ActOnTheStory,
   requiredWorldValue,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { enablePublicSite } from "#test-utils/settings.ts";
+} from "./world.ts";
 
 const SEALED_CHECKOUT_KEY = "active";
 

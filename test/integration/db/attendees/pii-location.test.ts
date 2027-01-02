@@ -13,11 +13,11 @@ import {
   parsePiiBlob,
 } from "#db/attendees/pii.ts";
 import { settings } from "#db/settings.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { decryptFirstAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const basePii = {
   address: "10 Downing Street, LONDON, SW1A 2AA",
@@ -51,9 +51,9 @@ describeWithEnv("db > attendees > pii pinned location", { db: true }, () => {
       buildPiiBlob({ ...basePii, lat: "57.147740", lng: "-2.096323" }),
       settings.publicKey,
     );
-    const pii = await decryptPiiBlob(encrypted, await getTestPrivateKey(), {
-      paidListing: true,
-    });
+    const pii = await withTestSession(() =>
+      decryptPiiBlob(encrypted, { paidListing: true }),
+    );
     expect(pii.lat).toBe("57.147740");
     expect(pii.lng).toBe("-2.096323");
     expect(pii.address).toBe(basePii.address);
@@ -64,9 +64,9 @@ describeWithEnv("db > attendees > pii pinned location", { db: true }, () => {
       buildPiiBlob(basePii),
       settings.publicKey,
     );
-    const pii = await decryptPiiBlob(encrypted, await getTestPrivateKey(), {
-      paidListing: true,
-    });
+    const pii = await withTestSession(() =>
+      decryptPiiBlob(encrypted, { paidListing: true }),
+    );
     expect(pii.lat).toBe("");
     expect(pii.lng).toBe("");
   });

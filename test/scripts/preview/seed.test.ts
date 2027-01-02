@@ -21,8 +21,8 @@ import {
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/stock-fixtures.ts";
+import { ADMIN_FEATURES } from "#shared/admin/features.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
-import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { itemAt } from "#shared/required-value.ts";
 import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
 import {

@@ -17,8 +17,8 @@ import {
 import type { MessageGroup } from "#locales/message-groups.generated.ts";
 import { getEnv } from "#shared/env.ts";
 import { buildReplacer, needsIcu, type Replacer } from "#shared/rebrand.ts";
-import { getLocale } from "#shared/request-context.ts";
-import { createScopedValue } from "#shared/request-scoped.ts";
+import { getLocale } from "#shared/request/context.ts";
+import { createScopedValue } from "#shared/request/scoped.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 const LOCALE_LOADERS = { en: ENGLISH_MESSAGE_LOADERS };

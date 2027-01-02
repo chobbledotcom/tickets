@@ -33,7 +33,7 @@ import type {
   UntaggedPaymentReference,
 } from "#payment/provider-reference.ts";
 import { type RefundState, refundStateOf } from "#payment/refund-state.ts";
-import { mapGroupedRows } from "#shared/fp-records.ts";
+import { mapGroupedRows } from "#shared/fp/records.ts";
 
 export type RefundPaymentReferenceSource = {
   id: number;
@@ -197,7 +197,6 @@ const resolveRefundPaymentReferences = async <
 >(
   attendees: readonly Owner[],
   rows: readonly PaymentReferenceRow[],
-  privateKey: CryptoKey,
 ): RefundReferenceMap => {
   const incompleteAttendeeIds = attendeeIdSet(
     rows.filter((row) => Number(row.unindexed_history) === 1),
@@ -218,10 +217,7 @@ const resolveRefundPaymentReferences = async <
   );
   const loadedRows = await mapSequential(
     async (row: PaymentReferenceRow): Promise<LoadedReferenceRow> => {
-      const { index, payment } = await loadIndexedPaymentReference(
-        row,
-        privateKey,
-      );
+      const { index, payment } = await loadIndexedPaymentReference(row);
       return { attendeeId: Number(row.attendee_id), index, payment, row };
     },
   )(eligibleRows);
@@ -271,11 +267,10 @@ export const getRefundPaymentReferences = async <
   Owner extends RefundPaymentReferenceOwner,
 >(
   attendees: readonly Owner[],
-  privateKey: CryptoKey,
 ): RefundReferenceMap => {
   if (attendees.length === 0) return new Map();
   const rows = await loadSelectedPaymentReferenceRows(attendeeIdsOf(attendees));
-  return resolveRefundPaymentReferences(attendees, rows, privateKey);
+  return resolveRefundPaymentReferences(attendees, rows);
 };
 
 /** Keep the references sealed until the customer and the action are known. */
@@ -285,12 +280,10 @@ export const customerPaymentRowsPart = (id: number) =>
 export const openCustomerReferences = async (
   attendee: RefundPaymentReferenceSource,
   rows: readonly PaymentReferenceRow[],
-  privateKey: CryptoKey,
 ): Promise<RefundPaymentReferenceSet> => {
   const payments = await resolveRefundPaymentReferences(
     [{ currentPaymentId: attendee.payment_id, id: attendee.id }],
     rows,
-    privateKey,
   );
   return requiredMapValue(payments, attendee.id);
 };
@@ -300,12 +293,8 @@ export const getRefundPaymentReferencesForAttendee = async <
   Owner extends RefundPaymentReferenceOwner,
 >(
   attendee: Owner,
-  privateKey: CryptoKey,
 ): Promise<RefundPaymentReferenceSet> =>
-  requiredMapValue(
-    await getRefundPaymentReferences([attendee], privateKey),
-    attendee.id,
-  );
+  requiredMapValue(await getRefundPaymentReferences([attendee]), attendee.id);
 
 /**
  * Whether a refund run is still holding any of these charges' rows.

@@ -12,7 +12,7 @@ import {
   API_BOOK_REQUEST_JSON,
   API_LIST_EXAMPLE_JSON,
   API_SINGLE_EXAMPLE_JSON,
-} from "#shared/api-example.ts";
+} from "#shared/admin-api-example/public-listing.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { CodeBlock, ExampleCode } from "#templates/components/code-block.tsx";
 import { sectionHeading } from "./anchors.ts";

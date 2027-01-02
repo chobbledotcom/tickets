@@ -25,6 +25,9 @@ import { allIdsQuery } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { listingWithCountHandler } from "#features/admin/listing-entity.ts";
 import { categoryListingLinks } from "#features/categories/db.ts";
+import { redirect } from "#features/http/response.ts";
+import { formGuardAt } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { resolveWouldBeAddOns } from "#features/modifiers/add-on-reachability.ts";
 import {
   childOnlyAddOnNameWithScopes,
@@ -32,9 +35,6 @@ import {
   optionalAddOnsWithScopes,
   toListingGroupMembership,
 } from "#features/modifiers/resolve-db.ts";
-import { redirect } from "#features/response.ts";
-import { formGuardAt } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
 import {
   byId,
   compact,
@@ -44,19 +44,19 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
-import { resolveListingDate } from "#shared/listing-defaults.ts";
+import { resolveListingDate } from "#shared/listings/defaults.ts";
 import {
   childEdgeIneligibility,
   childSelectionError,
   type EdgeBookingFacts,
   type EdgeListing,
   type ParentChildEdge,
-} from "#shared/listing-parents-rules.ts";
+} from "#shared/listings/parents-rules.ts";
 import {
   type PackageChildEdgeBlock,
   packageChildEdgeError,
   packageChildEdgeErrorOrNull,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import { parseIdList, pickListError } from "#shared/validation/params.ts";
@@ -316,7 +316,7 @@ const commitListingChildren = async (
 };
 
 export const handleAdminListingChildren: TypedRouteHandler<"POST /admin/listing/:id/children"> =
-  listingChildrenHandler(async (listing, _session, form, _request, { id }) => {
+  listingChildrenHandler(async (listing, form, _request, { id }) => {
     const submitted = parseIdList(
       form,
       "childListingIds",

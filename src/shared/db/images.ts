@@ -24,7 +24,7 @@ import {
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { columnsNamed, pickedColumns } from "#db/picked-columns.ts";
-import { readOneRow, readRows } from "#db/read.ts";
+import { readRows } from "#db/read.ts";
 import {
   allRowsByIdQuery,
   allRowsNewestFirst,
@@ -191,14 +191,13 @@ export const imageColumns = (
   };
 };
 
-export const getListingImage = async (listingId: number) => {
-  const image = await readOneRow(
+export const listingImagePart = (listingId: number) =>
+  projectPageRows(
     imagesOfItem(itemLinkTargets.of("listing")(listingId))
       .limit(1)
       .select((use) => imageFileColumns(use.image)),
+    ([image]) => imageColumns(image),
   );
-  return imageColumns(image);
-};
 
 const itemImagesWith =
   <Fields extends Selection>(
@@ -243,12 +242,12 @@ const openGroupImage = async (row: SealedItemImages & { id: number }) =>
 
 /** Read only the first picture of each group, in the operator's image order. */
 export const groupCardImagesPart = (
-  ids: readonly number[],
+  ids: IdFilter,
 ): PagePart<Map<number, ItemImageColumns>> =>
   projectPageRows(
     queryWhenIds(ids, () =>
       from(tables.groups)
-        .where((group) => among(group.id, ids))
+        .where((group) => idAmong(group.id, ids))
         .select((group) => ({
           id: group.id,
           ...itemImageValues("group", group.id),

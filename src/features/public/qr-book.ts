@@ -17,31 +17,31 @@ import {
   nonStandaloneChildIdsPart,
 } from "#db/listing-parents.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
-import { isRegistrationClosed } from "#features/format.ts";
 import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
-import { publicPageResponse } from "#features/response.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
+import { publicPageResponse } from "#features/http/response.ts";
+import { getSearchParam } from "#features/http/url.ts";
+import type {
+  BookingPrefill,
+  TicketPrefill,
+} from "#features/public/reservations/types.ts";
 import { subscriptionOrderError } from "#features/subscriptions/checkout-rules.ts";
-import { getSearchParam } from "#features/url.ts";
 import { t } from "#i18n";
-import { capacityDateFor, countsPerDate } from "#shared/capacity-rules.ts";
-import { priceCheckout } from "#shared/checkout-pricing.ts";
-import { saleProviderOrNull } from "#shared/config.ts";
-import { getBookableStartDates } from "#shared/dates.ts";
 import {
   type CheckoutIntent,
   checkoutItem,
   paymentsApi,
-} from "#shared/payments.ts";
-import { listingSupportsDirectCheckout } from "#shared/qr.ts";
-import { type QrBookPayload, verifyQrBookToken } from "#shared/qr-token.ts";
+} from "#payment/index.ts";
+import { capacityDateFor, countsPerDate } from "#shared/capacity/rules.ts";
+import { priceCheckout } from "#shared/checkout/pricing.ts";
+import { saleProviderOrNull } from "#shared/config.ts";
+import { getBookableStartDates } from "#shared/dates/index.ts";
+import { listingSupportsDirectCheckout } from "#shared/qr/index.ts";
+import { type QrBookPayload, verifyQrBookToken } from "#shared/qr/token.ts";
 import {
   qrBookCheckoutErrorPage,
   qrBookErrorPage,
 } from "#templates/public/errors.tsx";
-import type {
-  BookingPrefill,
-  TicketPrefill,
-} from "#templates/public/reservations/types.ts";
 import type { ListingWithCount } from "#types";
 import { runCheckoutFlow } from "./ticket-payment.ts";
 import { handleTicket } from "./ticket-submit.ts";
@@ -133,7 +133,6 @@ const buildCheckoutIntent = (
  * payment flow's error straight to the page so the visitor sees why it failed.
  * This covers both a provider 400 refusal and a failed session 500. */
 const skipToCheckout = async (
-  request: Request,
   listing: ListingWithCount,
   payload: QrBookPayload,
 ): Promise<Response> => {
@@ -163,12 +162,7 @@ const skipToCheckout = async (
     priceCheckout(intent).total,
   );
   if (refusal !== null) return onError(refusal, 400);
-  return runCheckoutFlow(
-    `qr-book listing=${listing.id}`,
-    request,
-    intent,
-    onError,
-  );
+  return runCheckoutFlow(`qr-book listing=${listing.id}`, intent, onError);
 };
 
 /** Whether the scanned parent has any required child. Its QR must not skip
@@ -211,7 +205,7 @@ const dispatchVerified = async (
     !(await parentHasChildren(listing)) &&
     (await canSkipToCheckout(listing, payload))
   ) {
-    return skipToCheckout(request, listing, payload);
+    return skipToCheckout(listing, payload);
   }
   const ticketListing = buildTicketListing(
     listing,

@@ -7,7 +7,7 @@
  */
 
 import * as v from "valibot";
-import { ItemRefSchema, ItemRefsRow } from "#shared/admin-api-item-links.ts";
+import { ItemRefSchema, ItemRefsRow } from "#shared/admin-api/item-links.ts";
 import {
   apiBodyPair,
   nonEmptyTextField,

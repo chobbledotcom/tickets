@@ -12,14 +12,17 @@ import {
   toPublicDiscoveryListings,
   toPublicListing,
 } from "#features/api/public-listing.ts";
-import { isRegistrationClosed } from "#features/format.ts";
 import { getActiveHolidays } from "#features/holidays/db.ts";
+import { isRegistrationClosed } from "#features/http/format.ts";
 import { keepDatesSomeChildCanServe } from "#features/public/booking-dates.ts";
 import { loadPackageCatalog } from "#features/public/catalog.ts";
 import { publicGroupListItem } from "#features/public/group-members.ts";
 import { requiredMapValue } from "#fp";
-import { capacityDateFor } from "#shared/capacity-rules.ts";
-import { getAvailableDates, getBookableStartDates } from "#shared/dates.ts";
+import { capacityDateFor } from "#shared/capacity/rules.ts";
+import {
+  getAvailableDates,
+  getBookableStartDates,
+} from "#shared/dates/index.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 import {
   paramOr,

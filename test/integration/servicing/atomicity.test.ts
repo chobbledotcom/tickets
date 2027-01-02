@@ -2,11 +2,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb, queryOne } from "#db/client.ts";
-import { getAttendeeTextAnswers } from "#db/questions/attendee-answers/reads.ts";
+import { attendeeTextAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
 import { servicingStateRevision } from "#features/servicing/rules.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import {
@@ -21,6 +20,7 @@ import {
   freeTextQuestionsOn,
   seedQuestion,
 } from "#test-utils/db-helpers/question-seeds.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   createServicingHold,
   createTestServicingEvent,
@@ -28,6 +28,7 @@ import {
   servicingRowsForListing,
   updateServicingEvent,
 } from "#test-utils/servicing.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const withAnswerInsertFailure = <T>(save: () => Promise<T>) =>
   withDbFault(
@@ -135,9 +136,8 @@ describeWithEnv("service event atomic saves", { db: true }, () => {
     ).rejects.toThrow("answer insert failed");
     expect(await getServicingEvent(event.id)).toEqual(event);
     expect(await servicingRowsForListing(listing.id)).toEqual(before);
-    const texts = await getAttendeeTextAnswers(
-      event.id,
-      await getTestPrivateKey(),
+    const texts = await withTestSession(() =>
+      readTestPart(attendeeTextAnswersPart(event.id)),
     );
     expect(texts.get(notes.id)).toBe("Serial 12345");
   });

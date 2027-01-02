@@ -24,7 +24,7 @@ import {
 } from "#db/sql.ts";
 import { tableCache } from "#db/table-cache.ts";
 import { insertInto } from "#db/write.ts";
-import type { CacheInvalidation } from "#shared/cache-registry.ts";
+import type { CacheInvalidation } from "#shared/cache/registry.ts";
 import { now } from "#shared/now.ts";
 import { type AdminLevel, isAdminLevel, type User } from "#types";
 

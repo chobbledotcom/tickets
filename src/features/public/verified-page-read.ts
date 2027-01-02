@@ -4,16 +4,16 @@ import type { StatementClient } from "#db/statement-client.ts";
 import type { Review } from "#features/reviews/types.ts";
 import type { NavLevel } from "#features/site-pages/types.ts";
 import { sumOf, ttlCache } from "#fp";
-import { registerCacheReset } from "#shared/cache-registry.ts";
+import { registerCacheReset } from "#shared/cache/registry.ts";
 import { nowMs } from "#shared/now.ts";
 import {
   publicPageNow,
   reachedPublicPageCutoff,
-} from "#shared/public-page-deadline.ts";
+} from "#shared/public/page-deadline.ts";
 import {
   openingRevisionOrNull,
   writeRequestField,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 import { navFlags, type PublicNavProps } from "#templates/public/shared.tsx";
 import type { Image, NewsPostCard } from "#types";
 

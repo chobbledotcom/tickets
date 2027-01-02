@@ -18,7 +18,6 @@ import {
 } from "#features/listings/overview.tsx";
 import { listingOverviewStatsPart } from "#features/listings/overview-stats.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createPaidAttendeeWithoutLedger,
@@ -32,6 +31,7 @@ import {
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { type Attendee, isPaidListing, type ListingWithCount } from "#types";
 
 const checkIn = (attendeeId: number, listingId: number): Promise<unknown> =>
@@ -44,7 +44,7 @@ const checkIn = (attendeeId: number, listingId: number): Promise<unknown> =>
 const referenceFor = async (listingId: number) => {
   const withCount = (await getListingWithCount(listingId))!;
   const raw = await getAttendeesByListingIds([listingId]);
-  const decrypted = await decryptAttendees(raw, await getTestPrivateKey());
+  const decrypted = await withTestSession(() => decryptAttendees(raw));
   return {
     reference: overviewStatsFromAttendees(withCount, decrypted),
     withCount,

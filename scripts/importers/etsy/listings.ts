@@ -53,9 +53,9 @@ import {
   type AdminApiTransport,
   adminApiChildCreate,
   adminApiWrite,
-} from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { toMinorUnits } from "#shared/currency.ts";
+} from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
 import type {
   CreateListingBody,
   UpdateListingBody,

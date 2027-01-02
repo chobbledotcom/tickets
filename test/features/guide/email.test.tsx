@@ -14,7 +14,6 @@ const renderEmailGuide = (): string =>
   String(renderGuideSections(emailSections()));
 
 const hostWithEmail = {
-  builderEnabled: false,
   bunnyDnsSubdomainSuffix: null,
   hostAppleWalletPassTypeId: null,
   hostEmailFromAddress: "host@example.com",

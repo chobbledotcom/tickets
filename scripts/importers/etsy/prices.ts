@@ -17,8 +17,8 @@ import {
   resolveCurrency,
   siteListings,
 } from "#scripts/importers/etsy/site.ts";
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
-import { toMinorUnits } from "#shared/currency.ts";
+import type { AdminApiTransport } from "#shared/admin-api/client.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 
 /** The Apify actor that reads exact prices for known listings. */

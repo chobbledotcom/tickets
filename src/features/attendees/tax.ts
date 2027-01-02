@@ -4,7 +4,7 @@ import type { AttendeeEditWork } from "#db/attendees/atomic-update.ts";
 import { tables } from "#db/select/tables.ts";
 import { update } from "#db/write.ts";
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { nowIso } from "#shared/now.ts";
 import type { TaxSavePlan, TaxSavePreview } from "#shared/tax/save.ts";
 

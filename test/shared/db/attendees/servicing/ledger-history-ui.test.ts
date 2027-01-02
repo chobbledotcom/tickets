@@ -8,7 +8,7 @@ import { queryAll } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
 import { getServicingCosts } from "#features/servicing/cost-legs.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";

@@ -22,8 +22,8 @@ import {
 } from "#payment/row-machine-spec.ts";
 import type { PaymentRowState } from "#payment/row-state.ts";
 import { movesIn } from "#shared/schema-atlas/machine-spec.ts";
-import { EXPECTED_MOVES } from "#test/shared/payment/row-machine-spec/expected-moves.ts";
 import { machineGraph } from "#test-utils/machine-graph.ts";
+import { EXPECTED_MOVES } from "./expected-moves.ts";
 
 type RowNode = (typeof ROW_NODES)[number];
 

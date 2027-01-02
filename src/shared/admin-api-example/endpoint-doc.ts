@@ -4,7 +4,8 @@
  */
 
 import * as v from "valibot";
-import { DeleteBodySchema } from "#shared/admin-api-delete.ts";
+import type { EnabledFeatures } from "#shared/admin/features.ts";
+import { DeleteBodySchema } from "#shared/admin-api/delete.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiChild,
@@ -14,9 +15,8 @@ import {
   type AdminApiServes,
   adminApiIdParam,
   adminApiServes,
-} from "#shared/admin-api-resources.ts";
-import type { EnabledFeatures } from "#shared/admin-features.ts";
-import { withoutKeys } from "#shared/fp-records.ts";
+} from "#shared/admin-api/resources.ts";
+import { withoutKeys } from "#shared/fp/records.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import {
   apiClosedFields,

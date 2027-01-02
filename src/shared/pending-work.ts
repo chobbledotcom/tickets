@@ -16,8 +16,8 @@ import {
   currentRequestStore,
   requestSlot,
   storeSlot,
-} from "#shared/request-context.ts";
-import type { ScopeRunner } from "#shared/request-scoped.ts";
+} from "#shared/request/context.ts";
+import type { ScopeRunner } from "#shared/request/scoped.ts";
 
 const PENDING_SLOT = storeSlot("pending", () => []);
 

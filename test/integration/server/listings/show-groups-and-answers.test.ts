@@ -1,8 +1,8 @@
 import { assert } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";

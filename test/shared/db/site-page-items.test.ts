@@ -12,9 +12,9 @@ import { appendImageToItem, getImagesForItem } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
 import {
   addPageItem,
+  allPageItemsPart,
   clearItemEdgesStatement,
   deleteSitePageWithEdges,
-  getAllPageItems,
   getItemsForPage,
   invalidatePageItemsCache,
   removePageItem,
@@ -24,7 +24,10 @@ import { sitePageItemTargets } from "#features/site-pages/target.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+
+const getAllPageItems = () => readTestPart(allPageItemsPart());
 
 describeWithEnv("db > site-page-items", { db: true }, () => {
   it("enforces missing-page, duplicate, single-parent, self-loop, and ancestor-cycle guards in transaction", async () => {

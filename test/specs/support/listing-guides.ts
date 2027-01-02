@@ -6,19 +6,16 @@
 
 import { t } from "#i18n";
 import type { EvidenceCaptureId } from "#scripts/specs/evidence/declarations.ts";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import type { AdminFeatureKey } from "#shared/admin/features.ts";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  openNewListingEditor,
-  saveNewListingForGuide,
-} from "#test/specs/support/editors.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
 import {
   enablePublicSite,
   featureSetting,
   setupStripe,
   withSetting,
 } from "#test-utils/settings.ts";
+import { openNewListingEditor, saveNewListingForGuide } from "./editors.ts";
+import type { TicketsWorld } from "./world.ts";
 
 interface GuideListingType {
   feature: AdminFeatureKey | null;

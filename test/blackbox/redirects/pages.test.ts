@@ -7,6 +7,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
+import { addListing, openApi } from "#test/blackbox/seed.ts";
+import {
+  followed,
+  sendLoggedOut,
+  sendWithWrongToken,
+} from "#test/blackbox/settings.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   addRedirect,
   deleteRedirect,
@@ -18,14 +25,7 @@ import {
   sentFrom,
   shopWith,
   visit,
-} from "#test/blackbox/redirects/support.ts";
-import { addListing, openApi } from "#test/blackbox/seed.ts";
-import {
-  followed,
-  sendLoggedOut,
-  sendWithWrongToken,
-} from "#test/blackbox/settings.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./support.ts";
 
 const ADD = { action: LIST, field: "fromPath", page: `${LIST}/new` };
 

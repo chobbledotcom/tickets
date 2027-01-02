@@ -1,0 +1,112 @@
+// effects: pure
+/**
+ * Tamper-evident signature over a checkout's agreed price and the metadata it
+ * was agreed under, keyed on the server's encryption key. The provider sees
+ * only the digest, so the webhook trusts the total and never derives it again.
+ * The proof binds the whole logical metadata, so a field that feeds pricing
+ * indirectly, such as a visit-gated modifier's email, cannot change under it.
+ *
+ * Three keys are excluded: `price_proof` (cannot sign itself), `b` (wire-only
+ * packed entry), and `_origin`. Unsigned `_origin` lets foreign-session checks
+ * route tampered sessions to the no-refund path. `canonicalPricePayload`
+ * derives the signed bytes for both sides.
+ */
+
+import { constantTimeEqualBytes, hmacHashSync } from "#crypto/hashing.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { PACKED_FIELD, sessionFieldsWhere } from "#shared/session/metadata.ts";
+
+/** The logical checkout metadata a price signature is computed over — every
+ *  field optional, since any can be omitted at signing or "" at verification. */
+type SignedMetadata = Partial<Record<string, string>>;
+
+/** Bump when the signed-payload layout changes, so old digests never validate
+ * against new code. */
+const PRICE_SIG_VERSION = "v2";
+
+/** Metadata keys excluded from the signed payload (see module doc). */
+const UNSIGNED_KEYS: ReadonlySet<string> = new Set([
+  ...sessionFieldsWhere((spec) => !spec.signed),
+  PACKED_FIELD,
+]);
+
+/**
+ * Deterministic canonical string over the agreed total and every signed
+ * metadata field.
+ *
+ * Entries are reduced to truthy fields and sorted by key, regardless of key
+ * order. Bytes match whether checkout omitted an empty field at signing or the
+ * webhook normalised it to "" at verification. "" is the canonical "absent"
+ * everywhere in this codebase, so treating falsy as absent keeps both sides
+ * symmetric.
+ */
+const canonicalPricePayload = (
+  metadata: SignedMetadata,
+  total: number,
+): string => {
+  const entries = Object.entries(metadata)
+    .filter(
+      (entry): entry is [string, string] =>
+        !!entry[1] && !UNSIGNED_KEYS.has(entry[0]),
+    )
+    .toSorted(([left], [right]) => (left < right ? -1 : 1));
+  return JSON.stringify([PRICE_SIG_VERSION, total, entries]);
+};
+
+/** HMAC the canonical payload with the server encryption key. */
+export const signPrice = (metadata: SignedMetadata, total: number): string =>
+  hmacHashSync(`price-sig:${canonicalPricePayload(metadata, total)}`);
+
+/** Attach the agreed total and its proof to the metadata that it covers. */
+export const withPriceProof = (
+  metadata: Record<string, string>,
+  total: number,
+): Record<string, string> => ({
+  ...metadata,
+  price_proof: `${total}.${signPrice(metadata, total)}`,
+});
+
+/** Split the `total.sig` price proof into a non-negative integer total and a
+ * non-empty signature, or null when the field is absent or malformed. */
+export const parsePriceProof = (
+  proof: string,
+): { total: number; sig: string } | null => {
+  const match = /^(\d+)\.(.+)$/.exec(proof);
+  if (!match) return null;
+  return {
+    sig: requireValue(match[2], "Price proof signature missing"),
+    total: Number(match[1]),
+  };
+};
+
+/** Whether `signature` is a valid server signature for `metadata` at `total`.
+ * False for any tampered field, a wrong total, or a malformed/empty signature. */
+export const verifyPrice = async (
+  metadata: SignedMetadata,
+  total: number,
+  signature: string,
+): Promise<boolean> => {
+  if (!signature) return false;
+  // Compare digest bytes in constant time (digest length is fixed, so checking
+  // length first is safe).
+  const expected = new TextEncoder().encode(signPrice(metadata, total));
+  const provided = new TextEncoder().encode(signature);
+  return (
+    expected.length === provided.length &&
+    constantTimeEqualBytes(expected, provided)
+  );
+};
+
+/** The signed total, or null when the proof cannot establish ownership. */
+export const verifiedPriceTotalOrNull = async (
+  metadata: SignedMetadata & { price_proof: string },
+): Promise<number | null> => {
+  const proof = parsePriceProof(metadata.price_proof);
+  if (
+    proof === null ||
+    !(await verifyPrice(metadata, proof.total, proof.sig))
+  ) {
+    return null;
+  }
+  return proof.total;
+};

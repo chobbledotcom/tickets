@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import type { BookingIntent } from "#booking/intent.ts";
 import type { ValidatedItem } from "#features/api/payment-processing/package-pricing.ts";
 import {
   checkoutIntentForSession,
@@ -7,9 +8,8 @@ import {
   paidByItem,
   paidPricingRefund,
 } from "#features/api/payment-processing/pricing.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
-import { type PricedOrder, priceCheckout } from "#shared/checkout-pricing.ts";
-import type { CheckoutItem, ModifierSpec } from "#shared/payments.ts";
+import type { CheckoutItem, ModifierSpec } from "#payment/index.ts";
+import { type PricedOrder, priceCheckout } from "#shared/checkout/pricing.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { pricedOrder } from "#test-utils/factories-pricing.ts";
 import { testWithSetting } from "#test-utils/settings.ts";

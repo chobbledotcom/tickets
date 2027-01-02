@@ -19,12 +19,12 @@ import {
 import { queryOneOn } from "#db/on-tx.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import {
   performListingDelete,
   refuseUndatedListingSwitch,
   validateListingInput,
-} from "#shared/listings-actions.ts";
+} from "#shared/listings/actions.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordRule, RecordShapeOf } from "#shared/rest/record.ts";

@@ -10,7 +10,7 @@ import { stub } from "@std/testing/mock";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { postRunningTotal, quoteTicketHtml } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

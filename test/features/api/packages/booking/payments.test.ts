@@ -14,7 +14,7 @@ describePackageBooking(() => {
     const { setupStripe } = await import("#test-utils/settings.ts");
     const { stub } = await import("@std/testing/mock");
     const { stripePaymentProvider } = await import(
-      "#shared/stripe-provider.ts"
+      "#shared/stripe/provider.ts"
     );
     await setupStripe();
 
@@ -25,11 +25,11 @@ describePackageBooking(() => {
       hidePackageListings: true,
     });
 
-    const intents: import("#shared/payments.ts").CheckoutIntent[] = [];
+    const intents: import("#payment/index.ts").CheckoutIntent[] = [];
     using _mockCreate = stub(
       stripePaymentProvider,
       "createCheckoutSession",
-      (intent: import("#shared/payments.ts").CheckoutIntent) => {
+      (intent: import("#payment/index.ts").CheckoutIntent) => {
         intents.push(intent);
         return Promise.resolve({
           checkoutUrl: "https://stripe.test/checkout",

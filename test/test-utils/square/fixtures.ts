@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { afterEach, beforeEach } from "@std/testing/bdd";
 import { type Spy, spy, stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
+import type { CheckoutIntent, WebhookEvent } from "#payment/index.ts";
 import type { RefundRequest } from "#payment/refund-attempt.ts";
 import {
   type AuthorizedRefundRequest,
@@ -9,19 +10,18 @@ import {
 } from "#payment/refund-provider-authorization.ts";
 import { handleRequest } from "#routes";
 import { setEffectiveDomainForTest } from "#shared/config.ts";
-import { setSuppressDebugLogs } from "#shared/log-settings.ts";
-import type { CheckoutIntent, WebhookEvent } from "#shared/payments.ts";
+import { setSuppressDebugLogs } from "#shared/logger/settings.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { mockWebhookRequest } from "#test-utils/request.ts";
-import { createMockClient } from "#test-utils/square/harness.ts";
+import { createMockClient } from "./harness.ts";
 import {
   squareOrderRead,
   squarePaymentRead,
   stubSquareWebhookVerify,
-} from "#test-utils/square/outcomes.ts";
+} from "./outcomes.ts";
 
 type MockImpls = Parameters<typeof createMockClient>[0];
 type SquareMock = ReturnType<typeof createMockClient>;
@@ -71,11 +71,8 @@ export const withSquareAnswer = async <Result>(
 };
 
 /** Asserts that creating a payment link for this intent yields no link. */
-export const expectNoLink = async (
-  intent: CheckoutIntent,
-  redirectUrl = "http://localhost",
-): Promise<void> => {
-  const result = await squareApi.createPaymentLink(intent, redirectUrl);
+export const expectNoLink = async (intent: CheckoutIntent): Promise<void> => {
+  const result = await squareApi.createPaymentLink(intent);
   expect(result).toBeNull();
 };
 

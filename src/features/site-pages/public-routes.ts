@@ -12,17 +12,16 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { readPage } from "#db/fill-together.ts";
-import { settingsRead } from "#db/settings/read.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { pageLayout, pageMedia } from "#features/public/page-media.ts";
 import { publicMenu } from "#features/public/site-nav.ts";
 import { applyNoindex } from "#features/public/types.ts";
 import { definePageRead } from "#features/public/verified-page-read.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
 import type { Review } from "#features/reviews/types.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
-import { PUBLIC_PAGES } from "#shared/public-pages.ts";
-import { requirePublicSite } from "#shared/public-site.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
+import { PUBLIC_PAGES } from "#shared/public/pages.ts";
+import { requirePublicSite } from "#shared/public/site.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
 import type { Image } from "#types";
 import { getSitePageBySlugIndex } from "./db.ts";
@@ -34,7 +33,6 @@ type ContentPageRender<T> = (
   item: T,
   images: Image[],
   nav: PublicNavProps,
-  websiteTitle: string,
   reviews: readonly Review[],
 ) => string;
 
@@ -77,9 +75,7 @@ export const publicSlugRoute = <
     const page = await lookup(await hmacHash(slug));
     if (!page) return notFoundResponse();
     const { item, galleryImages, nav, reviews } = page;
-    const response = htmlResponse(
-      render(item, galleryImages, nav, settingsRead.websiteTitle, reviews),
-    );
+    const response = htmlResponse(render(item, galleryImages, nav, reviews));
     return noindexWhen?.(item) ? applyNoindex(response) : response;
   };
   return (_request, { slug }) => requirePublicSite(() => handle(slug));

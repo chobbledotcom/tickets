@@ -2,10 +2,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import type { ImportedBundle } from "#features/catalog-transfer/bundle-plan.ts";
-import { importCatalog } from "#features/catalog-transfer/import.ts";
 import type { ImportedEntity } from "#features/catalog-transfer/import-listing.ts";
 import type { Result } from "#shared/result.ts";
 import {
+  importCatalogAsOwner,
   requireEntityImport,
   storedListingIdOf,
 } from "#test-utils/catalog-import.ts";
@@ -27,20 +27,20 @@ const listingBody = (name: string) => ({
 const importBothShapes = async (
   soloName: string,
   bundledName: string,
-  body: Partial<Parameters<typeof importCatalog>[0] & object> = {},
+  body: Partial<Parameters<typeof importCatalogAsOwner>[0] & object> = {},
 ): Promise<
   [
     Result<ImportedEntity | ImportedBundle>,
     Result<ImportedEntity | ImportedBundle>,
   ]
 > => {
-  const solo = await importCatalog({
+  const solo = await importCatalogAsOwner({
     ...listingBody(soloName),
     ...body,
     kind: "listing",
     version: 1,
   });
-  const bundled = await importCatalog({
+  const bundled = await importCatalogAsOwner({
     kind: "bundle",
     listings: [{ ...listingBody(bundledName), ...body }],
     version: 1,
@@ -116,13 +116,13 @@ describeWithEnv("single import equals a bundle of one", { db: true }, () => {
 
   it("stores the same group membership through either shape", async () => {
     const member = await createTestListing({ name: "Parity Group Member" });
-    const solo = await importCatalog({
+    const solo = await importCatalogAsOwner({
       group: { name: "Parity Solo Group" },
       kind: "group",
       members: [{ listing: member.name }],
       version: 1,
     });
-    const bundled = await importCatalog({
+    const bundled = await importCatalogAsOwner({
       groups: [
         {
           group: { name: "Parity Bundled Group" },

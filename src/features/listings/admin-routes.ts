@@ -1,9 +1,9 @@
 import {
   defineAdminRoutes,
-  destinationRoutes,
   entityTabRoutes,
 } from "#features/admin/route-tables.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { guardedDestinationRoutes } from "#features/http/route-gates.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 /**
  * Admin listing management routes — assembled from per-feature modules:
  *   - listings-form.ts        form parsing + create/update resources
@@ -24,8 +24,8 @@ import {
   itemListingForms,
   poolListingForms,
 } from "#features/stock/link-actions.ts";
-import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
+import { orderedListRoutes } from "#shared/ordered-lists/routes.ts";
 import { loadSortedListings } from "#shared/sort-listings.ts";
 import {
   handleAdminListingDuplicateGet,
@@ -80,7 +80,7 @@ export const adminHandlers = defineAdminRoutes({
   "POST /admin/listing/:id/income": handleAdminListingIncomePost,
   ...listingOrderRoutes,
   "POST /admin/listings/recalculate/:listingId": handleListingRecalculatePost,
-  ...destinationRoutes({
+  ...guardedDestinationRoutes({
     listingStock: { post: itemListingForms.fromListing },
     listingStockPoolAttach: { post: poolListingForms.fromListing },
   }),

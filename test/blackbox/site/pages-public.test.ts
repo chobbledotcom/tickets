@@ -17,14 +17,11 @@ import {
   uploadImage,
 } from "#test/blackbox/seed.ts";
 import { formToken } from "#test/blackbox/settings.ts";
-import {
-  ADMIN_SITE_PAGES,
-  addSitePageApi,
-} from "#test/blackbox/site/pages-support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withSetting } from "#test-utils/settings.ts";
+import { ADMIN_SITE_PAGES, addSitePageApi } from "./pages-support.ts";
 
 const visit = (path: string) => createApp(inProcess).get(path);
 

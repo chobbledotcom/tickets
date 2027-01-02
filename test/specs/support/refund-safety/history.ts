@@ -6,8 +6,8 @@ import { execute, queryAll } from "#db/client.ts";
 import { loadIndexedPaymentReference } from "#db/payment-reference-store.ts";
 import { sql } from "#db/sql.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { historicalPaymentReferenceStorage } from "#test-utils/historical-payment-references.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import type { PaymentProviderType } from "#types";
 
 type StoredReferenceRow = {
@@ -39,37 +39,37 @@ const paymentRowsFor = (attendeeId: number): Promise<StoredReferenceRow[]> =>
       ORDER BY processed_at, payment_session_id`,
   );
 
-const oneModernPayment = async (attendeeId: number): Promise<ModernPayment> => {
-  const privateKey = await getTestPrivateKey();
-  const attendee = requireValue(
-    await getAttendeeOrNull(attendeeId, privateKey),
-    `There is no booking ${attendeeId}`,
-  );
-  const rows = await paymentRowsFor(attendeeId);
-  assert(
-    rows.length === 1,
-    `Historical setup expected one stored payment for booking ${attendeeId}, found ${rows.length}`,
-  );
-  const row = firstOf(rows, `No stored payment for booking ${attendeeId}`)[0];
-  assert(
-    row.protected_state === "",
-    `Payment ${row.payment_session_id} already has live refund work`,
-  );
-  assert(
-    row.refund_state_name === null,
-    `Payment ${row.payment_session_id} already has live refund work`,
-  );
-  const { payment } = await loadIndexedPaymentReference(row, privateKey);
-  assert(
-    payment.kind === "tagged",
-    `Payment ${row.payment_session_id} is already historical`,
-  );
-  assert(
-    attendee.payment_id === payment.reference,
-    `Booking ${attendeeId} does not carry payment ${payment.reference}`,
-  );
-  return { provider: payment.provider, reference: payment.reference, row };
-};
+const oneModernPayment = (attendeeId: number): Promise<ModernPayment> =>
+  withTestSession(async () => {
+    const attendee = requireValue(
+      await getAttendeeOrNull(attendeeId),
+      `There is no booking ${attendeeId}`,
+    );
+    const rows = await paymentRowsFor(attendeeId);
+    assert(
+      rows.length === 1,
+      `Historical setup expected one stored payment for booking ${attendeeId}, found ${rows.length}`,
+    );
+    const row = firstOf(rows, `No stored payment for booking ${attendeeId}`)[0];
+    assert(
+      row.protected_state === "",
+      `Payment ${row.payment_session_id} already has live refund work`,
+    );
+    assert(
+      row.refund_state_name === null,
+      `Payment ${row.payment_session_id} already has live refund work`,
+    );
+    const { payment } = await loadIndexedPaymentReference(row);
+    assert(
+      payment.kind === "tagged",
+      `Payment ${row.payment_session_id} is already historical`,
+    );
+    assert(
+      attendee.payment_id === payment.reference,
+      `Booking ${attendeeId} does not carry payment ${payment.reference}`,
+    );
+    return { provider: payment.provider, reference: payment.reference, row };
+  });
 
 /**
  * Keep the payment on its processed row but remove its provider tag.

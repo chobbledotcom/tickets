@@ -38,7 +38,7 @@ import type {
   InspectedAccessory,
   InspectedAttribute,
 } from "#shared/stock/wire.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone/index.ts";
 import {
   allKitLinksQuery,
   kitHoldsQuery,

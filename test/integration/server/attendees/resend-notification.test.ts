@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import type { AttendeeInput } from "#db/attendee-types.ts";
 import { builtSites, insertBuiltSite } from "#features/built-sites/db.ts";
 import { handleRequest } from "#routes";
-import { addMonthsIso } from "#shared/dates.ts";
+import { addMonthsIso } from "#shared/dates/index.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { stubEdgeSecretSuccess } from "#test/integration/server/site-assignment-shared.ts";

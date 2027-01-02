@@ -7,9 +7,9 @@ import {
   paymentReferenceIndex,
 } from "#db/payment-reference-store.ts";
 import type { PaymentReference } from "#payment/provider-reference.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { taggedPaymentReference } from "#test-utils/processed-payments.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 const untagged = (reference: string): PaymentReference => ({
   kind: "untagged",
@@ -29,10 +29,11 @@ describeWithEnv("db > payment anchor > reference", { db: true }, () => {
     expect(prepared.matchingIndexes).toEqual([taggedIndex, untaggedIndex]);
     assert(!prepared.stored.encrypted.includes(payment.reference));
     expect(
-      await loadPaymentReference(
-        prepared.stored.encrypted,
-        await getTestPrivateKey(),
-        "tagged payment anchor test",
+      await withTestSession(() =>
+        loadPaymentReference(
+          prepared.stored.encrypted,
+          "tagged payment anchor test",
+        ),
       ),
     ).toEqual(payment);
   });

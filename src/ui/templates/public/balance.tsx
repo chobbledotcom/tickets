@@ -6,7 +6,7 @@
  */
 
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import type { LineItem } from "#shared/line-item.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { SaveForm } from "#templates/components/save-form.tsx";

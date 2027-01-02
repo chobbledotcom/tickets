@@ -3,7 +3,7 @@
 /// <reference lib="dom.iterable" />
 /** Embed loader: creates an iframe and wires iframe-resizer. */
 
-import { recordCell } from "#shared/fp-cells.ts";
+import { recordCell } from "#shared/fp/cells.ts";
 import { createElement, requiredAttribute } from "#src/ui/client/dom.ts";
 import "#src/ui/client/window-globals.ts";
 

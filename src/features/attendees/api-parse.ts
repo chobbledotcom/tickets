@@ -15,13 +15,13 @@ import {
   publicDefaultStatusOf,
 } from "#features/statuses/db.ts";
 import { byId } from "#fp";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import type { CreateAdjustment } from "#shared/checkout-complete.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import type { CreateAdjustment } from "#shared/checkout/complete.ts";
 import {
   CONTACT_INFO_KEYS,
   type ContactInfoKey,
   contactInfoFrom,
-} from "#shared/contact-info.ts";
+} from "#shared/contact/info.ts";
 import { paramFault, type Refusal } from "#shared/param-faults.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import {

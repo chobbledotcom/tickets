@@ -25,8 +25,8 @@ import {
   planStatusTrail,
   warehouseRecordLine,
 } from "#scripts/preview/warehouse.ts";
+import { ADMIN_FEATURES } from "#shared/admin/features.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
-import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { itemAt } from "#shared/required-value.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { AnyRow } from "./fake-seed-rows.ts";

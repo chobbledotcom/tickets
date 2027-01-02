@@ -12,7 +12,7 @@ import {
   packageMemberMaps,
 } from "#db/groups/statements.ts";
 import { requiredMapValue } from "#fp";
-import { isPublicListing } from "#shared/listing-visibility.ts";
+import { isPublicListing } from "#shared/listings/visibility.ts";
 import type {
   Group,
   GroupListing,

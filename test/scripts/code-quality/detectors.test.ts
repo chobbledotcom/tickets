@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { tempDir } from "#test-utils/files.ts";
 import {
   detectAliasing,
   detectModuleLevelLet,
@@ -9,8 +10,7 @@ import {
   findInMemoryStateViolations,
   findRawDbViolation,
   getAllFilesWithExt,
-} from "#test/scripts/code-quality/source-rules.ts";
-import { tempDir } from "#test-utils/files.ts";
+} from "./source-rules.ts";
 
 describe("getAllFilesWithExt", () => {
   it("collects matching files recursively and ignores other extensions", async () => {

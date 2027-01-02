@@ -2,14 +2,9 @@ import { assertExists } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { addAttribute } from "#test/blackbox/attributes/support.ts";
-import {
-  addItem,
-  itemBody,
-  savedItem,
-  stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import * as stockLocations from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { addItem, itemBody, savedItem, stockRoom } from "./items.ts";
+import * as stockLocations from "./locations.ts";
 
 describeWithEnv("stock attribute revisions", { db: true }, () => {
   it("keeps the form selection when a client saves an old revision", async () => {

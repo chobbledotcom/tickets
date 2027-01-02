@@ -51,7 +51,7 @@ mechanisms to copy:
 - **Schema-driven forms.** `defineForm` + a `Field[]`
   (`src/shared/forms/definition.ts`): one field list drives the HTML rendering,
   the parsing/validation, and the `FormValuesFor<>` value types.
-  `createFormRoute`/`createAuthedFormRoute` (`src/shared/app-forms.ts`) wire
+  `createFormRoute`/`createAuthedFormRoute` (`src/shared/forms/app.ts`) wire
   that same schema to both the GET (render) and POST (validate) handlers.
 - **Admin forms have two layouts.** For a task with its own form, give
   `AdminSaveForm`, `AdminPostForm` or `AdminGetForm` a `legend`. For several
@@ -243,7 +243,7 @@ AGENTS.md) and API design: the factory takes the configuration, the returned
 function takes the data.
 
 - `makeOutcome(succeeded)` → `export const ok = makeOutcome(true)` /
-  `fail = makeOutcome(false)` (`src/shared/response.ts`).
+  `fail = makeOutcome(false)` (`src/shared/response/index.ts`).
 - `roleIn(levels)` → `isStaffRole`, `isDeliveryRole` (`src/shared/types.ts`) —
   predicate factories instead of near-identical functions.
 - `balanceOf(account)` → `(transfers) => number` and friends

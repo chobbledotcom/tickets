@@ -148,15 +148,15 @@ describeWithEnv(
         await settings.update.square.locationId("L_test_123");
         const listing = await setupReturningCustomerFeeListing();
         const { squarePaymentProvider } = await import(
-          "#shared/square-provider.ts"
+          "#shared/square/provider.ts"
         );
         let capturedIntent:
-          | import("#shared/payments.ts").CheckoutIntent
+          | import("#payment/index.ts").CheckoutIntent
           | undefined;
         using _checkout = stub(
           squarePaymentProvider,
           "createCheckoutSession",
-          (intent: import("#shared/payments.ts").CheckoutIntent) => {
+          (intent: import("#payment/index.ts").CheckoutIntent) => {
             capturedIntent = intent;
             return Promise.resolve({
               checkoutUrl: "https://square.example/checkout",

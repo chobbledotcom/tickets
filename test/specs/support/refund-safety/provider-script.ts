@@ -9,17 +9,17 @@
 
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
+import type { PaymentProvider } from "#payment/index.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type {
   RefundAttemptResult,
   RefundRequest,
 } from "#payment/refund-attempt.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
-import type { PaymentProvider } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { squarePaymentProvider } from "#shared/square-provider.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
-import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
+import { squarePaymentProvider } from "#shared/square/provider.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
+import { sumupPaymentProvider } from "#shared/sumup/provider.ts";
 import type { PutsThingsBack } from "#test/specs/support/memory.ts";
 import type { PaymentProviderType } from "#types";
 

@@ -3,7 +3,6 @@ import { it } from "@std/testing/bdd";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
@@ -13,6 +12,7 @@ import {
   getAttendeesRaw,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("db > attendees > decryptAttendees", { db: true }, () => {
   it("returns empty array when no attendees", async () => {
@@ -41,9 +41,8 @@ describeWithEnv("db > attendees > decryptAttendees", { db: true }, () => {
       "jane@example.com",
     );
 
-    const privateKey = await getTestPrivateKey();
     const raw = await getAttendeesRaw(listing.id);
-    const attendees = await decryptAttendees(raw, privateKey);
+    const attendees = await withTestSession(() => decryptAttendees(raw));
     expect(attendees.length).toBe(2);
     const names = attendees.map((a) => a.name).sort();
     expect(names).toEqual(["Jane Doe", "John Doe"]);
@@ -158,10 +157,9 @@ describeWithEnv("db > attendees > decryptAttendees", { db: true }, () => {
               WHERE listing_id = ${listing.id}
             )`);
 
-    const privateKey = await getTestPrivateKey();
     const rows = await getAttendeesRaw(listing.id);
     expect(rows[0]?.checked_in).toBe(0);
-    const decrypted = await decryptAttendees(rows, privateKey);
+    const decrypted = await withTestSession(() => decryptAttendees(rows));
     expect(decrypted[0]?.checked_in).toBe(0);
   });
 });
@@ -169,8 +167,7 @@ describeWithEnv("db > attendees > decryptAttendees", { db: true }, () => {
 describeWithEnv("db > attendees > decryptAttendeeOrNull", { db: true }, () => {
   it("returns null when row is null", async () => {
     const { decryptAttendeeOrNull } = await import("#db/attendees/pii.ts");
-    const privateKey = await getTestPrivateKey();
-    const result = await decryptAttendeeOrNull(null, privateKey);
+    const result = await withTestSession(() => decryptAttendeeOrNull(null));
     expect(result).toBeNull();
   });
 });

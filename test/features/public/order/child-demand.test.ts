@@ -6,15 +6,8 @@ import {
   judgeOrderOptions,
   loadOrderCatalog,
 } from "#features/public/order-catalog.ts";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
-import {
-  enablePublicOrder,
-  expectState,
-  fetchAvailability,
-  nextWeekday,
-  orderDate,
-} from "#test/features/public/order/helpers.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import {
   createEarlyWeekPair,
   createSpanKitPair,
@@ -28,6 +21,13 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { runAndCountRoundTrips } from "#test-utils/query-log.ts";
+import {
+  enablePublicOrder,
+  expectState,
+  fetchAvailability,
+  nextWeekday,
+  orderDate,
+} from "./helpers.ts";
 
 /** Two parent listings that share one child listing with the given capacity. */
 const sharedChildParents = async (childName: string, maxAttendees: number) => {

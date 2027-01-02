@@ -8,7 +8,7 @@
  */
 
 import { t } from "#i18n";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   type ListingDefaultField,
@@ -18,13 +18,12 @@ import {
   listingDefaultInputName,
   listingDefaultLabelKey,
   openListingDefaultFields,
-} from "#shared/listing-defaults.ts";
+} from "#shared/listings/defaults.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
-import type { AdminSession } from "#types";
 
 const labelFor = (field: ListingDefaultField): string =>
   t(listingDefaultLabelKey(field));
@@ -221,12 +220,9 @@ const DefaultControl = ({
  * just confusing.
  */
 export const adminListingDefaultsPage = (
-  session: AdminSession,
   defaults: ListingDefaults,
   hasLogistics: boolean,
   bookNowText: string,
-  error?: string,
-  success?: string,
 ): string => {
   const fields = openListingDefaultFields(hasLogistics);
   const renderField = (field: ListingDefaultField) => (
@@ -250,10 +246,8 @@ export const adminListingDefaultsPage = (
         </AdminFieldset>
       </AdminSaveForm>
     ),
-    flash: { error, success },
     guide: "listings",
     route: "listingDefaults",
-    session,
     title: t("listing_defaults.title"),
   });
 };

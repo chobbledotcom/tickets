@@ -3,19 +3,19 @@
  * every owner POST that starts from the compose form runs first.
  */
 
-import { formPost } from "#features/auth.ts";
-import { errorRedirect } from "#features/response.ts";
-import { formPolicyAt } from "#features/route-gates.ts";
+import { gatedPost } from "#features/auth/index.ts";
+import { errorRedirect } from "#features/http/response.ts";
+import { formPolicyAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
 import {
   targetFromForm,
   targetQuery,
 } from "#shared/bulk-email-targets/registry.ts";
 import type { BulkEmailTarget } from "#shared/bulk-email-targets/types.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
-import type { RequestRoute } from "#shared/response-steps.ts";
+import type { RequestRoute } from "#shared/response/steps.ts";
 import { validateDraftInput } from "./domain.ts";
 
 export const COMPOSE_PATH = adminPattern("emails");
@@ -63,7 +63,7 @@ export const validatedEmailPost = (
   pattern: string,
   next: (fields: ValidatedEmailForm, form: FormParams) => Promise<Response>,
 ): RequestRoute =>
-  formPost(formPolicyAt(pattern))(async (form) => {
+  gatedPost(formPolicyAt(pattern))(async (form) => {
     const result = await validateFormBody(form);
     return result instanceof Response ? result : next(result, form);
   });

@@ -5,13 +5,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
-  confirmDelete,
-  HIDDEN,
-  hidden,
-  tabText,
-  withBooking,
-} from "#test/blackbox/answers/hidden.ts";
-import {
   book,
   fieldFor,
   openDiscos,
@@ -20,6 +13,13 @@ import {
   withPupilName,
 } from "#test/blackbox/bookings/discos.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  confirmDelete,
+  HIDDEN,
+  hidden,
+  tabText,
+  withBooking,
+} from "./hidden.ts";
 
 /** A booking whose answer staff clear and whose ticket they then unbook: the
  * places and names it books, the ticket of the cleared answer, the quantity

@@ -10,7 +10,7 @@ import {
   type ChildDateCapacityCtx,
   childDateCapacity,
 } from "#features/public/discovery/child-date-capacity.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { today } from "#test-utils/booking-model-fixtures.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";

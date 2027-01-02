@@ -14,7 +14,7 @@ import { readOneRow } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
-import { adminLandingPath } from "#shared/admin-pages.ts";
+import { adminLandingPath } from "#shared/admin/pages.ts";
 import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

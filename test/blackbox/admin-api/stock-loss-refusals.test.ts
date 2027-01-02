@@ -2,19 +2,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { t } from "#i18n";
-import {
-  expectLossConflict,
-  expectReviewConflict,
-  handoverPath,
-  lossPreviewPath,
-  markLostPath,
-  previewLoss,
-  reserveClaim,
-} from "#test/blackbox/admin-api/stock-loss.ts";
-import {
-  cancelPath,
-  list,
-} from "#test/blackbox/admin-api/stock-reservations.ts";
 import { createSessionApi, expectApiError } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { activityLogEntries } from "#test/blackbox/record-pages.ts";
@@ -34,6 +21,16 @@ import {
   createTestAgentSession,
   createTestEditorSession,
 } from "#test-utils/session.ts";
+import {
+  expectLossConflict,
+  expectReviewConflict,
+  handoverPath,
+  lossPreviewPath,
+  markLostPath,
+  previewLoss,
+  reserveClaim,
+} from "./stock-loss.ts";
+import { cancelPath, list } from "./stock-reservations.ts";
 
 describeWithEnv(
   "Warehouse loss API refusals",

@@ -15,6 +15,7 @@ import {
   insertBuiltSite,
 } from "#features/built-sites/db.ts";
 import { setBookingLineQuantity } from "#test/features/refunds/helpers.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
@@ -27,13 +28,7 @@ import { withEnv } from "#test-utils/env.ts";
 import { seedHistoricalProcessedPayment } from "#test-utils/historical-payment-references.ts";
 import { finalizeProcessedPayment } from "#test-utils/processed-payments.ts";
 import { withTestSession } from "#test-utils/session.ts";
-import {
-  bookAttendee,
-  MANAGER,
-  OWNER,
-  renderTab,
-  tabHtml,
-} from "./page/helpers.ts";
+import { bookAttendee, MANAGER, renderTab, tabHtml } from "./page/helpers.ts";
 
 describeWithEnv("the attendee page", { db: true }, () => {
   describe("its URLs", () => {
@@ -145,9 +140,11 @@ describeWithEnv("the attendee page", { db: true }, () => {
     it("comes back to wherever the caller said", async () => {
       const id = await bookAttendee();
       const response = await withTestSession(() =>
-        attendeePage.renderPage(OWNER, id, "edit", {
-          query: new URLSearchParams({ return_url: "/admin/calendar" }),
-        }),
+        withOwnerRole(() =>
+          attendeePage.renderPage(id, "edit", {
+            query: new URLSearchParams({ return_url: "/admin/calendar" }),
+          }),
+        ),
       );
       // The hidden field itself — the admin nav also links /admin/calendar,
       // so a looser check would pass without the value ever being carried.

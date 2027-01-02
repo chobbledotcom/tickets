@@ -11,13 +11,13 @@ import { recordEditPage } from "#features/admin/record-edit-page.ts";
 import { holidayRecord } from "#features/holidays/record.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestHoliday } from "#test-utils/db-helpers/holidays.ts";
-import { getTestAuthSession } from "#test-utils/session.ts";
 
 const holidayPageWith = (navRoute?: AdminDestinationId) =>
   recordEditPage(holidayRecord, {
@@ -28,12 +28,12 @@ const holidayPageWith = (navRoute?: AdminDestinationId) =>
   });
 
 /** Renders the page's `tab` for record `id` as the owner. */
-const renderHolidayPage = async (
+const renderHolidayPage = (
   id: number,
   tab: string,
   navRoute?: AdminDestinationId,
 ): Promise<Response> =>
-  holidayPageWith(navRoute).renderPage(await getTestAuthSession(), id, tab);
+  withOwnerRole(() => holidayPageWith(navRoute).renderPage(id, tab));
 
 /** Stores a holiday called `name`, then renders the page's `tab` for it and
  * checks that the page loads. */

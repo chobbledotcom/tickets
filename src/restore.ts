@@ -1,7 +1,7 @@
 import { inspectBackupZip, restoreFromZip } from "#features/backups/db.ts";
 import { type RestoreCliDeps, runRestoreCli } from "#scripts/restore-lib.ts";
 import type { ScriptIo } from "#scripts/script-runner.ts";
-import { readRecordedScriptCommit } from "#shared/update.ts";
+import { readRecordedScriptCommit } from "#shared/update/index.ts";
 
 type RestoreTaskDeps = Omit<RestoreCliDeps, keyof ScriptIo>;
 type ScriptRunner = (

@@ -3,8 +3,8 @@ import { t } from "#i18n";
 import {
   type AttendeeFailureFormatter,
   attendeeFailureFormatter,
-} from "#shared/attendee-failures.ts";
-import type { FormParams } from "#shared/form-data.ts";
+} from "#shared/attendees/failures.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { validatePrice } from "#shared/validation/money.ts";
 
 /** Parse and validate a custom unit price from a form field.

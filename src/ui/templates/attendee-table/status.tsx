@@ -5,7 +5,7 @@ import { isServicing } from "#db/attendees/kind.ts";
 import { siteAllowsAdminPost } from "#features/app/action-availability.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
+import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";

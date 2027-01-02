@@ -2,6 +2,7 @@
  *  Attendee Edit tab. Preserves unrelated edits on untouched no-op lines and
  *  pins changed or removed rows against concurrent quantity and date edits. */
 
+import { resolveBookingTimings, type SharedDates } from "#booking/timing.ts";
 import type {
   DesiredListingLine,
   ListingAttendeeRow,
@@ -15,13 +16,9 @@ import {
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { sameOn } from "#fp";
 import { t } from "#i18n";
-import {
-  resolveBookingTimings,
-  type SharedDates,
-} from "#shared/booking-timing.ts";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { pickContactInfo } from "#shared/contact-info.ts";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import { pickContactInfo } from "#shared/contact/info.ts";
+import { formatDateRangeLabel } from "#shared/dates/labels.ts";
 import { bookingDurationDays } from "./form-dates.ts";
 import {
   type AttendeeFormLine,

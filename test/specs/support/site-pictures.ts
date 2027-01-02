@@ -6,13 +6,10 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { showsPicture } from "#test/specs/support/picture-assertions.ts";
-import {
-  requiredWorldValue,
-  type TicketsWorld,
-} from "#test/specs/support/world.ts";
 import { regionOutOf } from "#test-utils/test-browser/parsing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { showsPicture } from "./picture-assertions.ts";
+import { requiredWorldValue, type TicketsWorld } from "./world.ts";
 
 /** The picture the story put in the site's words. A story that never uploaded
  * one has nothing to look for, so it says so rather than hunting for a row

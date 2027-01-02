@@ -2,7 +2,7 @@
  * curried POST that mints a token and verifies it against the listing. */
 
 import { expect } from "@std/expect";
-import { verifyQrBookToken } from "#shared/qr-token.ts";
+import { verifyQrBookToken } from "#shared/qr/token.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 /** Extract the ?t= token from a generated QR booking link */

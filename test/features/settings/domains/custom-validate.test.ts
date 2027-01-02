@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";

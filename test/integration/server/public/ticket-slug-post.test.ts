@@ -3,7 +3,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { twoListingsAttendees } from "#test/integration/server/attendee-read-helpers.ts";
-import { expectBasicTicketBookingRedirectsToThanks } from "#test/integration/server/public/basic-ticket-booking.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
@@ -19,6 +18,7 @@ import {
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
+import { expectBasicTicketBookingRedirectsToThanks } from "./basic-ticket-booking.ts";
 
 describeWithEnv(
   "server public > ticket slug POST",

@@ -9,11 +9,11 @@ import {
   recordPageUnder,
   type TakesOneThingDown,
   takesDownFromList,
-} from "#test/specs/support/browser.ts";
-import { putsOnSaleByTheDay } from "#test/specs/support/listings.ts";
-import { daysOfferedFor } from "#test/specs/support/public-booking.ts";
-import { dayFromToday } from "#test/specs/support/stays.ts";
-import type { ActOnOneThing, TicketsWorld } from "#test/specs/support/world.ts";
+} from "./browser.ts";
+import { putsOnSaleByTheDay } from "./listings.ts";
+import { daysOfferedFor } from "./public-booking.ts";
+import { dayFromToday } from "./stays.ts";
+import type { ActOnOneThing, TicketsWorld } from "./world.ts";
 
 /** Something bookable by the day, every day, so any day a story finds gone
  * can only be gone because of the holiday. */

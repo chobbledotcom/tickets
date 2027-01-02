@@ -12,24 +12,24 @@ import { assertArrayIncludes } from "@std/assert";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
 import {
+  checkboxValueOffered,
+  rowsOnList,
+} from "#test/specs/support/form-controls/reading.ts";
+import {
   findsTheWayInFrom,
   keepsWhatTheOrganiserSaw,
   opensAdminPageAt,
   opensListAtRow,
   type TakesOneThingDown,
   takesDownFromList,
-} from "#test/specs/support/browser.ts";
-import {
-  checkboxValueOffered,
-  rowsOnList,
-} from "#test/specs/support/form-controls/reading.ts";
-import { fillSelectedAndSend } from "#test/specs/support/form-controls.ts";
-import { upArrowOn } from "#test/specs/support/reordering.ts";
+} from "./browser.ts";
+import { fillSelectedAndSend } from "./form-controls.ts";
+import { upArrowOn } from "./reordering.ts";
 import type {
   ActOnOneThing,
   ReadAboutOneThing,
   TicketsWorld,
-} from "#test/specs/support/world.ts";
+} from "./world.ts";
 
 /** Where the organiser's own list of states lives. */
 const THE_LIST = "/admin/settings/statuses";

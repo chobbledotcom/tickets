@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { setN1GuardNotifyOnly } from "#db/query-log.ts";
-import {
-  createPaidListing,
-  createRefundableAttendee,
-} from "#test/features/refunds/helpers.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -16,6 +12,7 @@ import {
   refundStaysPending,
   withRefundMock,
 } from "#test-utils/refund-routes.ts";
+import { createPaidListing, createRefundableAttendee } from "./helpers.ts";
 
 const bulkRefundActivity = async (listingId: number): Promise<string> => {
   const log = (await getListingActivityLog(listingId)).find((entry) =>

@@ -16,7 +16,10 @@ import {
   type TicketListing,
 } from "#booking/model.ts";
 import type { Holiday } from "#features/holidays/db.ts";
-import { getBookableStartDates, isBookingRangeValid } from "#shared/dates.ts";
+import {
+  getBookableStartDates,
+  isBookingRangeValid,
+} from "#shared/dates/index.ts";
 import {
   availableDayCounts,
   clampDurationDays,

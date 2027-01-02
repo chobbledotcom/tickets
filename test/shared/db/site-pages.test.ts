@@ -20,7 +20,7 @@ import {
   sitePages,
   updateSitePage,
 } from "#features/site-pages/db.ts";
-import { getAllCacheStats } from "#shared/cache-registry.ts";
+import { getAllCacheStats } from "#shared/cache/registry.ts";
 import { expectEncryptedAtRest } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";

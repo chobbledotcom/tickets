@@ -16,7 +16,7 @@ import {
 } from "#crypto/hybrid.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { settings } from "#db/settings.ts";
-import { getAllCacheStats } from "#shared/cache-registry.ts";
+import { getAllCacheStats } from "#shared/cache/registry.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { OTHER_TEST_ENCRYPTION_KEY } from "#test-utils/internal.ts";

@@ -24,7 +24,7 @@ import {
   getAllCacheStats,
   invalidateCachesForWrite,
   resetAllCaches,
-} from "#shared/cache-registry.ts";
+} from "#shared/cache/registry.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { createSessionWithoutKey } from "#test-utils/role-sessions.ts";

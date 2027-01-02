@@ -17,7 +17,7 @@ import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import {
   PAYMENT_PROVIDER_IDS,
   providerCredentialKey,
-} from "#shared/payment-providers.ts";
+} from "#payment/providers.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
   isPaymentProvider,

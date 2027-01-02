@@ -10,7 +10,7 @@ import {
 } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import {
   checkoutListingId,
   deliver,

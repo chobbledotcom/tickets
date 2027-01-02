@@ -6,8 +6,8 @@
  */
 
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { WritableLink } from "#templates/admin/writable-only.tsx";
 import { openSection } from "#templates/components/open-section.tsx";
 import type { ServicingEventSummary } from "./db.ts";

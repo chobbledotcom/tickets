@@ -2,8 +2,8 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
   catalogListingsPart,
-  getListingOfferFlags,
   getListingPickerNames,
+  listingOfferFlagsPart,
 } from "#db/listings/catalog.ts";
 import { settings } from "#db/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -26,14 +26,16 @@ describeWithEnv("db > listing catalog", { db: true }, () => {
       purchaseOnly: true,
     });
 
-    expect(await getListingOfferFlags(listing.id)).toEqual({
+    expect(await readTestPart(listingOfferFlagsPart(listing.id))).toEqual({
       active: true,
       assignBuiltSite: false,
       hidden: true,
       monthsPerUnit: 3,
       purchaseOnly: true,
     });
-    expect(await getListingOfferFlags(listing.id + 1)).toBe(undefined);
+    expect(await readTestPart(listingOfferFlagsPart(listing.id + 1))).toBe(
+      undefined,
+    );
     expect(await getListingPickerNames()).toEqual(
       new Map([
         [

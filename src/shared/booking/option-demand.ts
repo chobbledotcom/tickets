@@ -15,8 +15,8 @@ import { maxBy } from "@std/collections/max-by";
 import * as v from "valibot";
 import type { Holiday } from "#features/holidays/db.ts";
 import { requiredMapValue, sumByKey } from "#fp";
-import { isBookingRangeValid } from "#shared/dates.ts";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { isBookingRangeValid } from "#shared/dates/index.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   errorResult,

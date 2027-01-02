@@ -7,7 +7,7 @@ import {
   notActivatedPageMeta,
   updateBuildTagMeta,
   updatePageMeta,
-} from "#shared/update-page-markers.ts";
+} from "#shared/update/page-markers.ts";
 import { installedZone } from "./cache-settings.ts";
 import { answer } from "./preview/fake-bunny.ts";
 

@@ -1,13 +1,13 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { t } from "#i18n";
-import { formatCurrency } from "#shared/currency.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import {
   customerBuysBundles,
   organiserSellsAsBundle,
   thingsGroupedTogether,
 } from "#test/specs/support/bundles.ts";
-import { minorUnits } from "#test/specs/support/money.ts";
+import { minorUnits } from "#test/specs/support/money-reads.ts";
 import {
   A_MADE_UP_CODE,
   customerBooksTheirDay,

@@ -8,10 +8,11 @@
  */
 
 import type { ResultSet } from "@libsql/client";
+import { bookingDateFields } from "#booking/date-fields.ts";
+import type { BookingIntent, BookingItem } from "#booking/intent.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { attendeePaymentProvenance } from "#db/attendees/payment-provenance.ts";
-
 import { prepareClaimedAttendeePaymentAnchor } from "#db/payment-anchor/attendee.ts";
 import { balanceFinalizeStatements } from "#db/payment-finalize.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
@@ -25,6 +26,7 @@ import type {
   PaymentResult,
 } from "#features/api/webhook-types.ts";
 import { withSubscriptionPlan } from "#features/subscriptions/booking-plan.ts";
+import type { ValidatedPaymentSession } from "#payment/index.ts";
 import {
   type PlaceholderRefund,
   placeholderRefund,
@@ -33,11 +35,8 @@ import {
 } from "#payment/placeholder-refund.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
 import { paidPaymentReferenceOf } from "#payment/validated-session.ts";
-import { bookingDateFields } from "#shared/booking-date-fields.ts";
-import type { BookingIntent, BookingItem } from "#shared/booking-intent.ts";
-import { ErrorCode, type ErrorCodeType } from "#shared/logger.ts";
+import { ErrorCode, type ErrorCodeType } from "#shared/logger/index.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { NO_TAX } from "#shared/tax/types.ts";

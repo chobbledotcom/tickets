@@ -1,6 +1,6 @@
 /** The catalog and the scripted API that the import runner tests share. */
 
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
+import type { AdminApiTransport } from "#shared/admin-api/client.ts";
 
 /** A catalog with one product in one category. */
 export const PRODUCT_FRONTMATTER = [

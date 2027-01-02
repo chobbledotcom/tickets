@@ -8,17 +8,10 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { countPublicListings } from "#db/listings/catalog.ts";
 import { settings } from "#db/settings.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { authFlashPage } from "#features/auth-flash-page.ts";
-import { errorRedirect, redirect } from "#features/response.ts";
-import {
-  authPageAt,
-  formPolicyAt,
-  pageGuardAt,
-} from "#features/route-gates.ts";
+import { errorRedirect, redirect } from "#features/http/response.ts";
+import { authPageAt, formPolicyAt } from "#features/http/route-gates.ts";
 import { settingsHandler, settingsToggle } from "#features/settings/helpers.ts";
 import { t } from "#i18n";
-import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isBotpoisonEnabled } from "#shared/config.ts";
 import {
   applyDemoOverrides,
@@ -26,15 +19,16 @@ import {
   SITE_CONTACT_DEMO_FIELDS,
   SITE_HOME_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
+import { createAuthedFormRoute } from "#shared/forms/app.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import { maxTextareaValidator } from "#shared/forms/textarea-limit.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import type { ListingMode } from "#shared/listing-mode.ts";
+import type { ListingMode } from "#shared/listings/mode.ts";
 import {
   type PublicListingsMode,
   publicListingsPageServes,
-} from "#shared/public-listings-mode.ts";
-import type { RequestRoute } from "#shared/response-steps.ts";
+} from "#shared/public/listings-mode.ts";
+import type { RequestRoute } from "#shared/response/steps.ts";
 import {
   SITE_LISTINGS_CHOICES,
   SITE_PAGE_FORMS,
@@ -49,59 +43,37 @@ import {
   adminSiteOrderPage,
 } from "./templates.tsx";
 
-type PageRenderer = (
-  session: AuthSession,
-  error?: string,
-  success?: string,
-) => string;
+type PageRenderer = () => string;
 
 /** Site-editing GET route that renders a site editor page */
 const siteGetRoute = (route: string, render: PageRenderer): RequestRoute =>
-  authFlashPage(pageGuardAt(route), render);
+  authPageAt(route)(render);
 
 /** Render homepage editor with current state */
-const renderHomePage: PageRenderer = (session, error, success) =>
-  adminSiteHomePage(
-    session,
-    settings.websiteTitle,
-    settings.homepageText,
-    error,
-    success,
-  );
+const renderHomePage: PageRenderer = () =>
+  adminSiteHomePage(settings.websiteTitle, settings.homepageText);
 
 /** Render contact editor with current state */
-const renderContactPage: PageRenderer = (session, error, success) =>
-  adminSiteContactPage(
-    session,
-    settings.contactPageText,
-    {
-      botpoisonEnabled: isBotpoisonEnabled(),
-      enabled: settings.contactFormEnabled,
-      hasBusinessEmail: settings.businessEmail !== "",
-    },
-    error,
-    success,
-  );
+const renderContactPage: PageRenderer = () =>
+  adminSiteContactPage(settings.contactPageText, {
+    botpoisonEnabled: isBotpoisonEnabled(),
+    enabled: settings.contactFormEnabled,
+    hasBusinessEmail: settings.businessEmail !== "",
+  });
 
 /** Render listings page editor with current state */
-const renderListingsPage: PageRenderer = (session, error, success) =>
-  adminSiteListingsPage(
-    session,
-    settings.listingsIntroText,
-    {
-      categoriesEnabled: settings.features.categories,
-      listingMode: settings.listingMode,
-      publicListingsMode: settings.publicListingsMode,
-      publicUrlEnabled:
-        settings.features.site &&
-        publicListingsPageServes(
-          settings.features.categories,
-          settings.publicListingsMode,
-        ),
-    },
-    error,
-    success,
-  );
+const renderListingsPage: PageRenderer = () =>
+  adminSiteListingsPage(settings.listingsIntroText, {
+    categoriesEnabled: settings.features.categories,
+    listingMode: settings.listingMode,
+    publicListingsMode: settings.publicListingsMode,
+    publicUrlEnabled:
+      settings.features.site &&
+      publicListingsPageServes(
+        settings.features.categories,
+        settings.publicListingsMode,
+      ),
+  });
 
 /** Handle POST /admin/site - save homepage */
 const handleSiteHomePost = createAuthedFormRoute({
@@ -279,18 +251,13 @@ const sitePageRoutes = Object.fromEntries([
 /** Handle GET /admin/site/order - order page editor.
  * Loads the live listing count so the editor can warn when there is nothing to
  * show, then renders the toggle + intro-text forms. */
-const handleSiteOrderGet = authPageAt("siteOrder")(
-  async (session, _request, flash) => {
-    const listingCount = await countPublicListings();
-    return adminSiteOrderPage(
-      session,
-      settings.orderIntroText,
-      { enabled: settings.orderEnabled, listingCount },
-      flash.error,
-      flash.success,
-    );
-  },
-);
+const handleSiteOrderGet = authPageAt("siteOrder")(async () => {
+  const listingCount = await countPublicListings();
+  return adminSiteOrderPage(settings.orderIntroText, {
+    enabled: settings.orderEnabled,
+    listingCount,
+  });
+});
 
 /** Site editor routes */
 export const adminHandlers = defineAdminRoutes({

@@ -1,7 +1,7 @@
 /** The admin API transport over fetch. Fetch carries large image bodies
  *  without the command line's argument limit. */
 
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
+import type { AdminApiTransport } from "#shared/admin-api/client.ts";
 import { parseJsonWith } from "#shared/read-json.ts";
 import type { CliConfig } from "./config.ts";
 

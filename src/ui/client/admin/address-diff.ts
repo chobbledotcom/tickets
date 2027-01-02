@@ -11,7 +11,7 @@
  */
 
 import { runningReduce } from "@std/collections/running-reduce";
-import { mapGroupedRows } from "#shared/fp-records.ts";
+import { mapGroupedRows } from "#shared/fp/records.ts";
 import { textElement } from "#src/ui/client/dom.ts";
 
 /** A run of consecutive words that are all changed or all unchanged. */

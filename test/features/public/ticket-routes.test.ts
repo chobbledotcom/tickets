@@ -9,7 +9,7 @@ import {
 } from "#features/public/ticket-routes.ts";
 import { addPageItem } from "#features/site-pages/items-db.ts";
 import { handleRequest } from "#routes";
-import { hostEmail } from "#shared/email.ts";
+import { hostEmail } from "#shared/email/index.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { submitMultiTicketForm, submitTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

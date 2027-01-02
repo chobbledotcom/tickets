@@ -8,10 +8,10 @@ import { databaseHostFor } from "#db/host.ts";
 import { updateBuiltSite } from "#features/built-sites/db.ts";
 import type { BuiltSite } from "#features/built-sites/types.ts";
 import { t } from "#i18n";
-import { adminRecordPath } from "#shared/admin-surface.ts";
-import { bunnyDbProvider } from "#shared/bunny-db.ts";
+import { adminRecordPath } from "#shared/admin-surface/index.ts";
+import { bunnyDbProvider } from "#shared/bunny/db.ts";
 import { getEnv } from "#shared/env.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { nowMs } from "#shared/now.ts";
 import type { DatabaseProviderApi } from "#shared/provider-types.ts";
 import {
@@ -23,7 +23,7 @@ import {
 import {
   resolveHostingProvider,
   siteHostingAccess,
-} from "#shared/site-hosting.ts";
+} from "#shared/site/hosting.ts";
 import { tursoDbProvider } from "#shared/turso-api.ts";
 
 /** Seconds the database needs after it removes every key, before a new key

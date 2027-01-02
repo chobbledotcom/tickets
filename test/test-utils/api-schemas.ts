@@ -15,7 +15,7 @@ import { snakeCaseKeys } from "#shared/column-names.ts";
 import {
   mergeListingFields,
   storedListingFields,
-} from "#shared/listing-fields.ts";
+} from "#shared/listings/fields.ts";
 import { byFieldKey } from "#shared/rest/field-specs.ts";
 import { fieldValueSchema } from "#shared/rest/field-values.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";

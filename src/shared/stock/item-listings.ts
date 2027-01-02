@@ -2,7 +2,7 @@
 /** A listing can require units from a pool or a specific item. */
 
 import * as v from "valibot";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 import type { KitItemSummary } from "./accessories.ts";

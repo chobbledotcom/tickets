@@ -15,7 +15,7 @@ import {
   ADMIN_API_RESOURCES,
   type AdminApiChild,
   type AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";

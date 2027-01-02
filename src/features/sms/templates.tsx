@@ -17,7 +17,7 @@ import {
   datetimeColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
-import type { AdminSession, Attendee, ListingWithCount } from "#types";
+import type { Attendee, ListingWithCount } from "#types";
 import { SMS_MESSAGE_MAX_LENGTH } from "./message-limit.ts";
 
 /** A text-message activity-log entry, shown as conversation history. */
@@ -30,7 +30,6 @@ type SmsPageOptions = {
   configured: boolean;
   draft?: string;
   queueCount: number;
-  flash: { success?: string | undefined; error?: string | undefined };
   target?: { attendee: Attendee; listing: ListingWithCount };
   history: SmsHistoryItem[];
 };
@@ -99,7 +98,7 @@ const ComposeForm = ({
     </>,
   );
 
-export const smsPage = (session: AdminSession, opts: SmsPageOptions): string =>
+export const smsPage = (opts: SmsPageOptions): string =>
   renderAdminPageSpec({
     body: (
       <>
@@ -120,10 +119,8 @@ export const smsPage = (session: AdminSession, opts: SmsPageOptions): string =>
         )}
       </>
     ),
-    flash: { error: opts.flash.error, success: opts.flash.success },
     guide: true,
     route: "sms",
-    session,
     title: opts.target
       ? t("sms.contact.title", { name: opts.target.attendee.name })
       : t("sms.page.title"),

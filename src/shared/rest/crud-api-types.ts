@@ -5,16 +5,14 @@ import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
 import type { PagePart } from "#db/fill-together.ts";
 import type { IdFilter } from "#db/select/expression.ts";
-import type { AuthSession } from "#features/auth.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import type {
   AdminApiChild,
   AdminApiCustomRoute,
   AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import type { Refusal } from "#shared/param-faults.ts";
 import type { AsyncResult, Result } from "#shared/result.ts";
-import type { AdminSession } from "#types";
 
 /** Extra response fields a record's batched hydration adds, keyed by row id. */
 export type HydratedRows = ReadonlyMap<number, Record<string, unknown>>;
@@ -86,11 +84,10 @@ export type WriteBody<Schema> = Schema extends v.GenericSchema
   : Record<string, unknown>;
 
 /** One write mapper: the validated body and the stored row in, the table input
- *  out. `session` rides along so a field-level gate can refuse per actor. */
+ *  out. */
 export type WriteMapper<Input, Body, Existing> = (
   body: Body,
   existing: Existing,
-  session?: AdminSession,
 ) => Result<Input, Refusal> | Promise<Result<Input, Refusal>>;
 
 /** The handlers a record supplies for one declared child surface. Every
@@ -111,7 +108,6 @@ export type TextChildMutations<Parent, Child extends { id: number }> = {
 /** Re-read the parent row from the primary and answer with its JSON envelope. */
 export type ParentRowResponder = (
   id: number,
-  session: AuthSession,
   status?: number,
 ) => Promise<Response>;
 

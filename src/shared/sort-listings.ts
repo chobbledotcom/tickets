@@ -2,9 +2,10 @@
  * Listing sorting and catalog loaders built on `#shared/catalog-order.ts`.
  */
 
+import { readPage } from "#db/fill-together.ts";
 import { groupListings } from "#db/groups/table.ts";
-import { getAllListings } from "#db/listings/records.ts";
-import { getActiveHolidays, type Holiday } from "#features/holidays/db.ts";
+import { allListingsPart } from "#db/listings/records.ts";
+import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
 import {
   listingSortKey,
   type OrderedListing,
@@ -26,10 +27,10 @@ export const sortListings = <T extends OrderedListing>(
   sortByCatalogKey(listings, (listing) => listingSortKey(listing, holidays));
 
 export const loadSortedListings = async (): Promise<ListingWithCount[]> => {
-  const [listings, holidays] = await Promise.all([
-    getAllListings(),
-    getActiveHolidays(),
-  ]);
+  const { holidays, listings } = await readPage({
+    holidays: activeHolidaysPart(),
+    listings: allListingsPart(),
+  });
   return sortListings(listings, holidays);
 };
 

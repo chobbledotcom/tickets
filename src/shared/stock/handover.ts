@@ -2,7 +2,7 @@
 /** Pure batch checkout conflict checks and order handover readiness. */
 
 import { mapNotNullish, partition, sumOf, unique } from "#fp";
-import { idSet } from "#shared/fp-records.ts";
+import { idSet } from "#shared/fp/records.ts";
 import { itemAt } from "#shared/required-value.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import type { StockHold } from "./holds.ts";

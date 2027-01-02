@@ -11,7 +11,7 @@ import {
   transitionStockItem,
 } from "#db/stock/items.ts";
 import { t } from "#i18n";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {

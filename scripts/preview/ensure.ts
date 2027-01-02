@@ -16,7 +16,7 @@ import type {
 import type { PreviewNames } from "#scripts/preview/names.ts";
 import { andThen } from "#scripts/preview/steps.ts";
 import { eachResult, okResult, type Result } from "#shared/result.ts";
-import { siteBaseUrl } from "#shared/site-address.ts";
+import { siteBaseUrl } from "#shared/site/address.ts";
 
 export type EnsureInput = {
   /** The staging account key. The site keeps a copy, so that it can manage its

@@ -4,7 +4,7 @@
  * there is no read-modify-write race. Range length is bounded at 90 by form
  * validation, so the per-day clauses stay cheap.
  *
- * The type predicates are interpolated from `#shared/capacity-rules.ts`, never
+ * The type predicates are interpolated from `#shared/capacity/rules.ts`, never
  * hardcoded, so this guard and the JS preflight read the same declaration.
  */
 
@@ -34,8 +34,8 @@ import { tables } from "#db/select/tables.ts";
 import {
   type CapacityRuleKey,
   capacityRuleTypeSql,
-} from "#shared/capacity-rules.ts";
-import { addDays } from "#shared/dates.ts";
+} from "#shared/capacity/rules.ts";
+import { addDays } from "#shared/dates/index.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";

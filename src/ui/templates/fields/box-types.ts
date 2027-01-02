@@ -3,7 +3,7 @@
 
 import type { RecurringIntervalChoice } from "#features/subscriptions/plan.ts";
 import { t } from "#i18n";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import type { AdminFeatureKey } from "#shared/admin/features.ts";
 import type {
   ChoiceField,
   InputField,

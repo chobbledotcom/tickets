@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ExistingPaymentProviderForm } from "#features/settings/payment-provider.tsx";
 import type { SettingsPageState } from "#features/settings/state.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";

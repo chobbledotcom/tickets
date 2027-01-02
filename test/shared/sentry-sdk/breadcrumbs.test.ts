@@ -3,8 +3,8 @@
 // another suite decide that before this file installs its fetch stub.
 import { assert, assertStringIncludes } from "@std/assert";
 import { afterEach, describe, it } from "@std/testing/bdd";
-import { ErrorCode, logDebug } from "#shared/logger.ts";
-import { captureServerError, initSentry } from "#shared/sentry.ts";
+import { ErrorCode, logDebug } from "#shared/logger/index.ts";
+import { captureServerError, initSentry } from "#shared/sentry/index.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";

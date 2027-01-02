@@ -16,7 +16,7 @@ import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList, sqlRows } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { collectPages } from "#fp";
-import { followAsync } from "#shared/fp-cells.ts";
+import { followAsync } from "#shared/fp/cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 import { refundEventGroup } from "./mappers.ts";

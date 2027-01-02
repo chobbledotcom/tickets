@@ -3,7 +3,7 @@ import type * as v from "valibot";
 import type { ReservationReview } from "#db/stock/reservation-command.ts";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { requireValue } from "#shared/required-value.ts";
 import type { ReservationForm } from "#shared/stock/booking-availability.ts";

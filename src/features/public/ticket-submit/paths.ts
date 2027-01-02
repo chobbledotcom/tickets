@@ -9,6 +9,7 @@ import type { OrderSpan } from "#booking/order-span.ts";
 import type { PlacedOrder } from "#booking/place-order.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
+import { errorRedirect, redirectResponse } from "#features/http/response.ts";
 import {
   type AnswerInfo,
   listingAnswerMaps,
@@ -21,19 +22,18 @@ import {
   startProviderCheckout,
 } from "#features/public/ticket-payment.ts";
 import type { TicketCtx } from "#features/public/types.ts";
-import { errorRedirect, redirectResponse } from "#features/response.ts";
 import { requirePublicDefaultStatus } from "#features/statuses/db.ts";
-import { owedOrderForLedger } from "#shared/checkout-ledger.ts";
+import type { CheckoutIntent, CheckoutItem } from "#payment/index.ts";
+import { owedOrderForLedger } from "#shared/checkout/ledger.ts";
 import {
   type PricedOrder,
   priceCheckout,
   ticketPaymentBreakdown,
-} from "#shared/checkout-pricing.ts";
+} from "#shared/checkout/pricing.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
 import { heldFreeTexts } from "#shared/email/answers.ts";
-import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
-import { createFreeReservation } from "#shared/free-reservation.ts";
-import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
+import { dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
+import { createFreeReservation } from "#shared/reservation/free.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 import type { ContactInfo } from "#types";
 
@@ -62,7 +62,6 @@ export const TICKETS_UNAVAILABLE_MESSAGE =
 /** Start the paid checkout. `placeOrder` runs this only after the
  * availability check passed. */
 export const startTicketCheckout = async (
-  request: Request,
   params: PaymentPathParams,
 ): Promise<CheckoutStart> => {
   const { info, intent } = params;
@@ -76,7 +75,6 @@ export const startTicketCheckout = async (
       : intent;
   return startProviderCheckout(
     `ticket items=${checkoutIntent.items.length}`,
-    request,
     checkoutIntent,
   );
 };

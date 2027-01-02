@@ -7,7 +7,7 @@ import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { ProviderCheckoutError } from "#payment/checkout-failure.ts";
 import { matchKey } from "#shared/keys.ts";
-import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+import { stripePaymentProvider } from "#shared/stripe/provider.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectRedirect } from "#test-utils/assertions.ts";

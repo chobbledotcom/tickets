@@ -7,7 +7,7 @@
 import type { TxScope } from "#db/client.ts";
 import { createSystemNote } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
-import { jsonResponse } from "#features/response.ts";
+import { jsonResponse } from "#features/http/response.ts";
 import type { TokenEntry } from "#features/tickets/token-utils.ts";
 import { sumOf, unique } from "#fp";
 import type { DeliveredScanOperation } from "./db.ts";

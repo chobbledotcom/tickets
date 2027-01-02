@@ -66,6 +66,11 @@ describe("normalizePhone", () => {
   it("normalizes 0161 1234567", () => {
     expect(normalizePhone("0161 1234567", "44")).toBe("+441611234567");
   });
+
+  it("tolerates a prefix with a leading plus", () => {
+    expect(normalizePhone("07700 900000", "+44")).toBe("+447700900000");
+    expect(normalizePhone("+44 0161 1234567", "+44")).toBe("+441611234567");
+  });
 });
 
 describe("phoneLinks", () => {

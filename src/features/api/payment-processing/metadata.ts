@@ -9,24 +9,24 @@
  */
 
 import * as v from "valibot";
-import { openCheckoutBundle } from "#db/checkout-bundles.ts";
-import { readStagedCheckoutAnswersOrNull } from "#db/checkout-pending-answers.ts";
 import {
   type BookingIntent,
   BookingIntentSchema,
   type CheckoutTextAnswers,
-} from "#shared/booking-intent.ts";
-import { nowIso } from "#shared/now.ts";
+} from "#booking/intent.ts";
+import { openCheckoutBundle } from "#db/checkout-bundles.ts";
+import { readStagedCheckoutAnswersOrNull } from "#db/checkout-pending-answers.ts";
 import type {
   SessionMetadata,
   ValidatedPaymentSession,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import { nowIso } from "#shared/now.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   extractSessionMetadata,
   isReceiptRecord,
-} from "#shared/session-metadata.ts";
+} from "#shared/session/metadata.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 

@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
+import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import { getCurrentCsrfToken } from "#shared/csrf.ts";
 import {
   createStatusRenderer,

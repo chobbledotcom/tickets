@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import type { Answer, Question } from "#db/question-types.ts";
-import { choiceAnswerIdsPrimary } from "#db/questions/attendee-answers/reads.ts";
+import { choiceAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import {
   type AttendeeAnswerSet,
   attendeeAnswerSaveStatements,
@@ -25,6 +25,7 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { runWriteBatch } from "#test-utils/raw-db.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import type { Attendee, Listing } from "#types";
@@ -177,7 +178,7 @@ export const setupListingWithQuestion = async (
 export const attendeeAnswerIds = async (
   attendeeId: number,
 ): Promise<number[]> => {
-  const answers = await choiceAnswerIdsPrimary([attendeeId]);
+  const answers = await readTestPart(choiceAnswersPart([attendeeId]));
   return answers.get(attendeeId) ?? [];
 };
 

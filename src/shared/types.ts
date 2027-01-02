@@ -12,7 +12,7 @@ import type {
 } from "#crypto/sealed.ts";
 import type { DecodedRowOf } from "#db/select/tables.ts";
 import { mapNotNullish } from "#fp";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst } from "#shared/fp/bind.ts";
 import type { SettingChoice } from "#shared/settings/values.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 import { clampInteger, integerAtLeast } from "#shared/validation/number.ts";
@@ -304,12 +304,6 @@ export const isContentRole = roleIn(CONTENT_ADMIN_LEVELS);
 export const isSiteRole = roleIn(SITE_ADMIN_LEVELS);
 /* jscpd:ignore-end */
 export const isAdminLevel = guardFor(AdminLevelSchema);
-
-/** Session data needed by admin page templates */
-export type AdminSession = {
-  readonly adminLevel: AdminLevel;
-  readonly settingsNagItems?: readonly LabeledLink[];
-};
 
 /** A stored user. `adminLevel` holds an encrypted "owner", "manager",
  * "agent", "editor" or "scanner". `kekVersion` names the KEK scheme for

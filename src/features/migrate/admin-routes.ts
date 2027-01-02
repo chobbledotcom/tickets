@@ -7,21 +7,26 @@
  * of old rows can span several. */
 
 import { logActivity } from "#db/activity-log.ts";
+import { readPage } from "#db/fill-together.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { errorRedirect, htmlResponse, redirect } from "#features/response.ts";
-import { authResponsePageRoute } from "#features/route-gates.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  redirect,
+} from "#features/http/response.ts";
+import { authResponsePageRoute } from "#features/http/route-gates.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
-import { formHandlerAt } from "#shared/app-forms.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { formHandlerAt } from "#shared/forms/app.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { isPaymentProvider } from "#types";
 import {
-  countLegacyPaymentReferences,
   type LegacyPaymentReferencePreview,
+  legacyPaymentReferenceCountPart,
   legacyPaymentReferencePage,
+  legacyPaymentReferencePagePart,
   rebuildLegacyPaymentReferences,
   type StatedPaymentProviders,
 } from "./db.ts";
@@ -56,27 +61,16 @@ const rowsNeedingProvider = (
   page: readonly LegacyPaymentReferencePreview[],
 ): LegacyPaymentReferencePreview[] => page.filter((row) => !row.alreadyTagged);
 
-const rebuildGetRoute = authResponsePageRoute(REBUILD_PATH)(
-  async (session, _request, flash) => {
-    const [remaining, page] = await Promise.all([
-      countLegacyPaymentReferences(),
-      legacyPaymentReferencePage(await requireRequestPrivateKey()),
-    ]);
-    return htmlResponse(
-      adminMigrateRebuildPaymentsPage(session, {
-        error: flash.error,
-        info: flash.info,
-        page,
-        remaining,
-        success: flash.success,
-      }),
-    );
-  },
-);
+const rebuildGetRoute = authResponsePageRoute(REBUILD_PATH)(async () => {
+  const { page, remaining } = await readPage({
+    page: legacyPaymentReferencePagePart(),
+    remaining: legacyPaymentReferenceCountPart(),
+  });
+  return htmlResponse(adminMigrateRebuildPaymentsPage({ page, remaining }));
+});
 
 const handleRebuildPost = formHandlerAt(REBUILD_PATH)(async ({ form }) => {
-  const privateKey = await requireRequestPrivateKey();
-  const page = await legacyPaymentReferencePage(privateKey);
+  const page = await legacyPaymentReferencePage();
   const providers = statedProvidersFor(form, page);
   if (providers === null) {
     return errorRedirect(REBUILD_PATH, t("migrate.rebuild.error_provider"));
@@ -91,7 +85,7 @@ const handleRebuildPost = formHandlerAt(REBUILD_PATH)(async ({ form }) => {
   if (mismatch !== null) return mismatch;
 
   const { rebuilt, remaining, unqualifiedAttendees } =
-    await rebuildLegacyPaymentReferences(providers, privateKey);
+    await rebuildLegacyPaymentReferences(providers);
   await logActivity(
     t("migrate.rebuild.log_rebuilt", {
       count: rebuilt,

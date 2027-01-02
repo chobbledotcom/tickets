@@ -10,11 +10,10 @@ import {
 } from "#db/questions/attendee-answers/hidden.ts";
 import { namedLineAnswersPart } from "#db/questions/attendee-answers/names.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { adminRedirect, errorRedirect } from "#features/response.ts";
+import { adminRedirect, errorRedirect } from "#features/http/response.ts";
 import { isNotNullish } from "#fp";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   adminHiddenAnswersPage,
   adminNoHiddenAnswersPage,
@@ -70,9 +69,8 @@ const handleHiddenAnswersGet = attendeeActions[ACTION].page(
         render: adminNoHiddenAnswersPage,
       };
     }
-    const key = await requireRequestPrivateKey();
     const { answers, names } = await readPart(
-      namedLineAnswersPart(rows, new Map(), key),
+      namedLineAnswersPart(rows, new Map()),
     );
     const hiddenAnswers = buildLineAnswerRows(answers, names);
     return {

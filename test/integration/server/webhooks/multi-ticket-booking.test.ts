@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";

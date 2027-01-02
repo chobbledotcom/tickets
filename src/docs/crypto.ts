@@ -16,5 +16,5 @@ export * from "#crypto/hashing.ts";
 export * from "#crypto/hybrid.ts";
 export * from "#crypto/keys.ts";
 export * from "#crypto/utils.ts";
+export * from "#payment/crypto.ts";
 export * from "#shared/csrf.ts";
-export * from "#shared/payment-crypto.ts";

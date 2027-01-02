@@ -14,39 +14,31 @@ import { requireListingsWithCountsByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyOrRedirect } from "#features/admin/confirmation.ts";
 import { withEntityLoader } from "#features/admin/entity-handlers.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { applyFlash } from "#features/csrf.ts";
 import {
   createEntityHandler,
   entityFormById,
   type IdFormHandler,
-} from "#features/entity.ts";
-import { htmlResponse } from "#features/response.ts";
+} from "#features/http/entity.ts";
+import { htmlResponse } from "#features/http/response.ts";
 import {
   formGuardAt,
   formPolicyAt,
   pageGuardAt,
-} from "#features/route-gates.ts";
-import { getSearchParam } from "#features/url.ts";
+} from "#features/http/route-gates.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { byId, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import type { PaymentRecoveryAction } from "#payment/admit-move.ts";
-import { createAuthedHandler } from "#shared/app-forms.ts";
 import {
   PENDING_NOTIFICATION,
   type PendingNotificationFlag,
 } from "#shared/attendees/notification-flags.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { createAuthedHandler } from "#shared/forms/app.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { pairKey } from "#shared/keys.ts";
-import { parseListingFields } from "#shared/listing-fields.ts";
-import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import type {
-  AdminSession,
-  Attendee,
-  ListingFields,
-  ListingWithCount,
-} from "#types";
+import { parseListingFields } from "#shared/listings/fields.ts";
+import type { ParamsRoute, ResponseHandler } from "#shared/response/steps.ts";
+import type { Attendee, ListingFields, ListingWithCount } from "#types";
 import { type AttendeeFormLine, isNoQuantityLine } from "./form-model.ts";
 
 /**
@@ -93,10 +85,9 @@ export const emailPendingForAdminLines = (
 /** Decrypt each raw row and resolve its listing, as notification entries. */
 export const attendeeListingEntries = async (
   rows: Attendee[],
-  pk: CryptoKey,
 ): Promise<AttendeeWithListing[]> => {
   const [attendees, listings] = await Promise.all([
-    Promise.all(rows.map((row) => decryptAttendeeFields(row, pk))),
+    Promise.all(rows.map((row) => decryptAttendeeFields(row))),
     requireListingsWithCountsByIds(unique(rows.map((row) => row.listing_id))),
   ]);
   const listingsById = byId(listings);
@@ -125,10 +116,7 @@ export const attendeeForListingPart = (
       if (firstRow === undefined) return null;
       // The row exists, so its decrypt always answers — the null-tolerant helper
       // is for the batch reads that can hold no row.
-      const attendee = await decryptAttendeeFields(
-        firstRow,
-        await requireRequestPrivateKey(),
-      );
+      const attendee = await decryptAttendeeFields(firstRow);
       return { attendee, listing: raw.listing };
     },
   );
@@ -171,10 +159,7 @@ type ActionPart<Data> = (id: number) => PagePart<Data | null>;
 export const customerPart: ActionPart<AttendeeActionData> = (id) =>
   projectPart(rawAttendeePart(id), async (row) => {
     if (!row) return null;
-    const attendee = await decryptAttendeeFields(
-      row,
-      await requireRequestPrivateKey(),
-    );
+    const attendee = await decryptAttendeeFields(row);
     return { attendee };
   });
 
@@ -217,7 +202,6 @@ export const attendeeActionUrlWithReturn = (
 
 type AttendeeActionRenderer<Data> = (
   data: Data,
-  session: AdminSession,
   returnUrl?: string,
   error?: string,
 ) => string | Promise<string>;
@@ -273,12 +257,12 @@ const confirmationPage =
         : { data: loaded.primary, extra: loaded.extra };
     };
     return createEntityHandler(load)(pageGuardAt(pattern))(
-      async ({ data, extra }, session, request) => {
+      async ({ data, extra }, request) => {
         const returnUrl = getSearchParam(request, "return_url");
         const page = await prepare(data, extra);
-        const error = page.reason ?? applyFlash(request).error;
+        const error = page.reason ?? undefined;
         return htmlResponse(
-          await page.render(data, session, returnUrl, error),
+          await page.render(data, returnUrl, error),
           page.reason === null ? 200 : 400,
         );
       },
@@ -305,7 +289,7 @@ const scopedAction =
       page: confirmationPage(customer),
       url: (attendeeId) => attendeeActionUrl(attendeeId, action),
       verified: (pattern, actionLabel, handler) =>
-        actionHandler(formGuardAt(pattern))((data, _session, form) => {
+        actionHandler(formGuardAt(pattern))((data, form) => {
           const error = verifyOrRedirect(
             form,
             data.attendee.name,
@@ -366,7 +350,6 @@ export const attendeeFormPost =
 type AttendeeFormAction = ResponseHandler<
   [
     data: AttendeeWithListing,
-    session: AuthSession,
     form: FormParams,
     listingId: number,
     attendeeId: number,
@@ -390,8 +373,8 @@ const attendeeFormActionLoading =
   ): ((request: Request, params: TicketPair) => Promise<Response>) =>
     createAuthedHandler<TicketPair, AttendeeWithListing>({
       auth: formPolicyAt(pattern),
-      handle: ({ context, form, params, session }) =>
-        handler(context, session, form, params.listingId, params.attendeeId),
+      handle: ({ context, form, params }) =>
+        handler(context, form, params.listingId, params.attendeeId),
       loadContext: ({ listingId, attendeeId }) => load(listingId, attendeeId),
     });
 

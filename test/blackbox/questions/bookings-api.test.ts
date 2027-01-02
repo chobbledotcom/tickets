@@ -14,6 +14,8 @@ import {
   expectJson,
 } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
+import { addListing, openShop } from "#test/blackbox/seed.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
 import {
   ADMIN_QUESTIONS,
   API_QUESTIONS,
@@ -22,9 +24,7 @@ import {
   QuestionBookingsEnvelope,
   QuestionEnvelope,
   QuestionListEnvelope,
-} from "#test/blackbox/questions/support.ts";
-import { addListing, openShop } from "#test/blackbox/seed.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./support.ts";
 
 const AttendeeCreated = v.object({ attendee: v.object({ id: v.number() }) });
 

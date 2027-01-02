@@ -5,17 +5,17 @@ import type { RefundCounts } from "#features/refunds/provider.ts";
 import type {
   ProviderRefundResult,
   RefundAuthorityReceipt,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { setupErrorSpy } from "#test-utils/error-spy.ts";
+import { grantingRowClaim } from "#test-utils/refund-routes.ts";
 import {
   finishedCounts,
   processRefundBatchAt,
   provider,
   rowBackedCandidate,
-} from "#test/features/refunds/provider/helpers.ts";
-import { recordEveryRefund } from "#test/features/refunds/provider/ledger-results.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { setupErrorSpy } from "#test-utils/error-spy.ts";
-import { grantingRowClaim } from "#test-utils/refund-routes.ts";
+} from "./helpers.ts";
+import { recordEveryRefund } from "./ledger-results.ts";
 
 const ATTENDEE_ID = 91;
 const LISTING_ID = 7;

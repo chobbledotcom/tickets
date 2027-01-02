@@ -11,7 +11,6 @@ import { getQuestionBookings } from "#db/questions/attendee-answers/bookings.ts"
 import { sql } from "#db/sql.ts";
 import { seedChoiceAndTextQuestions } from "#test/shared/db/questions/helpers.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { dropAttendeeBookings } from "#test-utils/db-helpers/booking-shapes.ts";
@@ -19,6 +18,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedListingLevelQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { testLineAnswer } from "#test-utils/factories-questions.ts";
 import { questionBookingRow } from "#test-utils/question-booking-rows.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { ascending } from "#types";
 
 /** A booking on the given listings, recorded at the given time so the read's
@@ -46,7 +46,7 @@ describeWithEnv("db > question bookings", { db: true }, () => {
     );
     await bookAnswers(attendeeId, [small.id]);
 
-    const rows = await getQuestionBookings(size.id, await getTestPrivateKey());
+    const rows = await withTestSession(() => getQuestionBookings(size.id));
     expect(rows).toEqual([
       questionBookingRow(
         size.id,
@@ -76,7 +76,7 @@ describeWithEnv("db > question bookings", { db: true }, () => {
       ]),
     );
 
-    const rows = await getQuestionBookings(notes.id, await getTestPrivateKey());
+    const rows = await withTestSession(() => getQuestionBookings(notes.id));
     expect(rows).toEqual([
       questionBookingRow(
         notes.id,
@@ -96,7 +96,7 @@ describeWithEnv("db > question bookings", { db: true }, () => {
     await bookAnswers(older, [small.id]);
     await bookAnswers(newer, [small.id]);
 
-    const rows = await getQuestionBookings(size.id, await getTestPrivateKey());
+    const rows = await withTestSession(() => getQuestionBookings(size.id));
     expect(rows.map((row) => row.attendee_id)).toEqual([newer, older]);
   });
 
@@ -109,7 +109,7 @@ describeWithEnv("db > question bookings", { db: true }, () => {
     );
     await bookAnswers(attendeeId, [small.id]);
 
-    const [row] = await getQuestionBookings(size.id, await getTestPrivateKey());
+    const [row] = await withTestSession(() => getQuestionBookings(size.id));
     expect(row!.listing_ids).toEqual([listing.id, other.id].sort(ascending));
   });
 
@@ -122,7 +122,7 @@ describeWithEnv("db > question bookings", { db: true }, () => {
     await bookAnswers(attendeeId, [small.id]);
     await dropAttendeeBookings(attendeeId);
 
-    const [row] = await getQuestionBookings(size.id, await getTestPrivateKey());
+    const [row] = await withTestSession(() => getQuestionBookings(size.id));
     expect(row!.listing_ids).toEqual([]);
   });
 
@@ -152,10 +152,7 @@ describeWithEnv("db > question bookings", { db: true }, () => {
       ]),
     );
 
-    const rows = await getQuestionBookings(
-      question.id,
-      await getTestPrivateKey(),
-    );
+    const rows = await withTestSession(() => getQuestionBookings(question.id));
 
     expect(rows.map(({ free_text, line }) => [free_text, line])).toEqual(
       ["Ava", "Amy"].map((text, ticket) => [
@@ -173,8 +170,6 @@ describeWithEnv("db > question bookings", { db: true }, () => {
 
   it("answers no bookings for a question nobody answered", async () => {
     const { size } = await seedChoiceAndTextQuestions();
-    expect(
-      await getQuestionBookings(size.id, await getTestPrivateKey()),
-    ).toEqual([]);
+    expect(await getQuestionBookings(size.id)).toEqual([]);
   });
 });

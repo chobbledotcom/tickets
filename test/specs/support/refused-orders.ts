@@ -7,10 +7,9 @@
 
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { boxFor } from "#test/specs/support/form-controls/reading.ts";
-import {
-  listingNamed,
-  putsOnSaleByTheDay,
-} from "#test/specs/support/listings.ts";
+import type { TestListingOverrides } from "#test-utils/factories.ts";
+import type { PageScope } from "#test-utils/test-browser/page.ts";
+import { listingNamed, putsOnSaleByTheDay } from "./listings.ts";
 import {
   type BookingAttempt,
   type BookingChoices,
@@ -19,19 +18,14 @@ import {
   type FillsInOrder,
   type OrderInHand,
   visitorFillsInOrder,
-} from "#test/specs/support/public-booking.ts";
-import {
-  type LineWithoutItsThing,
-  ownPageOrder,
-} from "#test/specs/support/sales-pages.ts";
+} from "./public-booking.ts";
+import { type LineWithoutItsThing, ownPageOrder } from "./sales-pages.ts";
 import {
   type ReadAboutOneThing,
   requiredWorldValue,
   stillThere,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import type { TestListingOverrides } from "#test-utils/factories.ts";
-import type { PageScope } from "#test-utils/test-browser/page.ts";
+} from "./world.ts";
 
 export const THE_CUSTOMER = { email: "jane@example.com", who: "Jane Doe" };
 export const SOMEONE_QUICKER = {

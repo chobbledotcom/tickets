@@ -3,11 +3,12 @@ import { it } from "@std/testing/bdd";
 import { recordFacts } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
 import { followed, READ_ONLY_ENV } from "#test/blackbox/settings.ts";
-import {
-  checkOut,
-  handoverForm,
-  returnUnit,
-} from "#test/blackbox/stock/handover.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withStockMovementFault } from "#test-utils/db-fault.ts";
+import { withEnv } from "#test-utils/env.ts";
+import { pageText } from "#test-utils/test-browser/parsing.ts";
+import { checkOut, handoverForm, returnUnit } from "./handover.ts";
 import {
   addBulkItem,
   addItem,
@@ -17,24 +18,19 @@ import {
   LIST,
   listedItems,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
+} from "./items.ts";
 import {
   addLocation,
   changeLocation,
   listed,
   moveLocation,
-} from "#test/blackbox/stock/locations.ts";
+} from "./locations.ts";
 import {
   cancelForm,
   reserve,
   stockBooking,
   unitBooking,
-} from "#test/blackbox/stock/reservations.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withStockMovementFault } from "#test-utils/db-fault.ts";
-import { withEnv } from "#test-utils/env.ts";
-import { pageText } from "#test-utils/test-browser/parsing.ts";
+} from "./reservations.ts";
 
 const reservedUnit = async () => {
   const room = await unitBooking();

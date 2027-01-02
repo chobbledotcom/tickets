@@ -12,8 +12,8 @@ import {
   type AdminApiTransport,
   adminApiChildCall,
   adminApiCustomRoute,
-} from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
 
 const items = ADMIN_API_RESOURCES["stock-items"];

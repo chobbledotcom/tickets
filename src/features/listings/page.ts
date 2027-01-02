@@ -18,11 +18,11 @@ import {
   type TabDef,
 } from "#features/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#features/admin/entity-write-tab.ts";
-import type { AuthSession } from "#features/auth.ts";
-import { adminDestinationAllowed } from "#shared/admin-surface.ts";
+import {
+  currentAdminSurface,
+  currentSurfaceAllows,
+} from "#shared/admin-surface/context.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
-import { siteMode } from "#shared/read-only-mode.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
   CONTENT_ADMIN_LEVELS,
@@ -109,25 +109,19 @@ const LISTING_ACTIONS: readonly ActionDef<ActionListing>[] = [
   },
 ];
 
-const ownerFeature =
-  (feature: "questions" | "attributes") => (session: AuthSession) =>
-    isOwnerRole(session.adminLevel) && settingsRead.features[feature];
+const ownerFeature = (feature: "questions" | "attributes") => () =>
+  isOwnerRole(currentAdminSurface().adminLevel) &&
+  settingsRead.features[feature];
 
 const actionsTab: TabDef<LoadedListing> = {
   labelKey: "entity.tab.actions",
   slug: "actions",
-  visibleWhen: (session) => isContentRole(session.adminLevel),
+  visibleWhen: () => isContentRole(currentAdminSurface().adminLevel),
   ...panelPart<LoadedListing, boolean>(
-    async (id, { session }) => {
-      const canEmail = adminDestinationAllowed(
-        "emails",
-        session.adminLevel,
-        siteMode(),
-      );
-      if (!canEmail) return knownPart(false);
-      const pk = await requireRequestPrivateKey();
-      return listingRecipientEmailPart(id, pk);
-    },
+    (id) =>
+      currentSurfaceAllows("emails")
+        ? listingRecipientEmailPart(id)
+        : knownPart(false),
     (hasEmailableAttendees, entity, ctx) => [
       actionSection(LISTING_ACTIONS, "entity.tab.actions", {
         ctx,
@@ -161,8 +155,7 @@ const tabs: TabDef<LoadedListing>[] = [
     visibleWhen: ownerFeature("questions"),
   }),
   writeFormTab("stock", "entity.tab.stock", listingStock, {
-    visibleWhen: (session) =>
-      staffOnly(session) && settingsRead.features.warehouse,
+    visibleWhen: () => staffOnly() && settingsRead.features.warehouse,
   }),
   writeFormTab("qr", "entity.tab.qr", listingQr, {
     visible: (entity) => entity.publicPage === "available",

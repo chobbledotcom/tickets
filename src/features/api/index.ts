@@ -19,7 +19,7 @@ import {
   handleGetCategory,
   handleListCategories,
 } from "#features/categories/public-api.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 
 /** The handlers each public API path serves. */
 const endpoints = {

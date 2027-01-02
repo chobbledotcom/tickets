@@ -16,12 +16,10 @@ export const joinPage = (
   code: string,
   username: string,
   formHtml: string,
-  error?: string,
 ): string =>
   AuthFormPage({
     action: `/join/${code}`,
     children: [<button type="submit">{t("join.set_password.submit")}</button>],
-    error,
     formHtml,
     /* jscpd:ignore-start -- declarative SuccessCompletePage call matching setup.tsx */
     heading: t("join.set_password.welcome", { username }),

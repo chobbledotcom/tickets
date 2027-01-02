@@ -9,7 +9,6 @@ import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { CategoryRowSchema } from "#features/categories/api-schema.ts";
 import { type Api, expectJson } from "#test/blackbox/api.ts";
-import { addTicket } from "#test/blackbox/categories/support.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { openShop } from "#test/blackbox/seed.ts";
 import {
@@ -22,6 +21,7 @@ import {
   measureWarmRequest,
   recordQueries,
 } from "#test-utils/record-queries.ts";
+import { addTicket } from "./support.ts";
 
 const ADMIN_CATEGORIES = "/api/admin/categories";
 const ADMIN_LISTINGS = "/api/admin/listings";

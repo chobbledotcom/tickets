@@ -7,7 +7,7 @@ import type { BookingLine } from "#db/attendee-types.ts";
 import {
   type AttendeeTableRow,
   attendeeLineRow,
-} from "#shared/attendee-table-rows.ts";
+} from "#shared/attendees/table-rows.ts";
 import type { DisplayAttendee, NamedRecord } from "#types";
 
 /** A shown line: the person, its listing, and its own counts. */

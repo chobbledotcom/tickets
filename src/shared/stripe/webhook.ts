@@ -1,6 +1,6 @@
 import { settingsRead } from "#db/settings/read.ts";
 import { mapNotNullish } from "#fp";
-import { ErrorCode } from "#shared/logger.ts";
+import { ErrorCode } from "#shared/logger/index.ts";
 import {
   errorResult,
   okResult,
@@ -12,7 +12,7 @@ import {
   type ProviderDelivery,
   type ProviderWebhookScheme,
   providerWebhookVerifier,
-} from "#shared/webhook-verification.ts";
+} from "#shared/webhook/verification.ts";
 
 type HeaderPart = { key: string; value: string | null };
 

@@ -31,7 +31,6 @@ describe("adminListingPage duration display", () => {
       listingType: "daily",
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -45,7 +44,6 @@ describe("adminListingPage duration display", () => {
       listingType: "standard",
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -60,7 +58,6 @@ describe("adminListingPage duration display", () => {
       durationDays: 2,
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -76,7 +73,6 @@ describe("adminListingPage duration display", () => {
       listingType: "daily",
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -91,7 +87,6 @@ describe("adminListingPage duration display", () => {
       durationDays: 3,
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -104,7 +99,6 @@ describe("adminListingPage duration display", () => {
       customisableDays: false,
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -122,14 +116,12 @@ describe("adminListingPage details table", () => {
         bookedQuantity: { current: 2, recalculated: 1 },
         ticketsCount: { current: 0, recalculated: 0 },
       },
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
 
   it("renders listing name", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -139,7 +131,6 @@ describe("adminListingPage details table", () => {
   it("shows the listing ticket price in the details table", () => {
     const paidListing = testListingWithCount({ unitPrice: 1250 });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: paidListing,
     });
@@ -153,7 +144,6 @@ describe("adminListingPage details table", () => {
       unitPrice: 1000,
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: payMoreListing,
     });
@@ -167,7 +157,6 @@ describe("adminListingPage details table", () => {
       unitPrice: 0,
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: payMoreListing,
     });
@@ -177,7 +166,6 @@ describe("adminListingPage details table", () => {
   it("shows free when the listing has no ticket price", () => {
     const freeListing = testListingWithCount({ unitPrice: 0 });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing: freeListing,
     });
@@ -186,7 +174,6 @@ describe("adminListingPage details table", () => {
 
   it("shows attendees row with count and remaining", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -213,7 +200,6 @@ describe("adminListingPage details table", () => {
 
   it("renders no Group Customers row when groupContext is omitted", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -227,7 +213,6 @@ describe("adminListingPage details table", () => {
       name: "Summer Festival",
     });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       groupContext: { attendeeCount: 30, group },
       listing,
@@ -245,7 +230,6 @@ describe("adminListingPage details table", () => {
   it("Group Customers row gets danger-text when at or near cap", () => {
     const group = testGroup({ id: 8, maxAttendees: 10 });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       groupContext: { attendeeCount: 10, group },
       listing,
@@ -256,7 +240,6 @@ describe("adminListingPage details table", () => {
   it("daily roster detail table shows group capacity for the selected date", () => {
     const group = testGroup({ id: 9, maxAttendees: 20, name: "Day Pass" });
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       dateFilter: "2026-03-15",
       groupContext: { attendeeCount: 6, group },
@@ -273,7 +256,6 @@ describe("adminListingPage details table", () => {
 
   it("shows checked in row with 0 of 0 when no attendees", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: [],
       listing,
     });
@@ -287,7 +269,6 @@ describe("adminListingPage details table", () => {
       testAttendee({ checked_in: 0, id: 3 }),
     ];
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees,
       listing,
     });
@@ -297,7 +278,6 @@ describe("adminListingPage details table", () => {
   it("roster keeps one row per booking line, with no Listings column", () => {
     const attendees = [testAttendee({ id: 8, listing_id: listing.id })];
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees,
       listing,
     });
@@ -312,7 +292,6 @@ describe("adminListingPage details table", () => {
 
   it("shows dual checked-in rows when attendees have multi-quantity", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: multiQtyPair(),
       listing,
     });
@@ -330,7 +309,6 @@ describe("adminListingPage details table", () => {
 
   it("dual checked-in rows show daily suffix when daily listing with dateFilter", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: multiQtyPair(),
       dateFilter: "2026-03-15",
       listing: dailyListingFive(),
@@ -343,7 +321,6 @@ describe("adminListingPage details table", () => {
 
   it("dual checked-in rows show total suffix when daily listing without dateFilter", () => {
     const html = renderListingDetail({
-      allowedDomain: "localhost",
       attendees: multiQtyPair(),
       listing: dailyListingFive(),
     });

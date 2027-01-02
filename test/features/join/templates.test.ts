@@ -7,17 +7,16 @@ import {
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
 describe("join templates", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  it("renders the password form for the invited user", () => {
-    const html = joinPage(
-      "invite-code",
-      "New <User>",
-      "<password-fields/>",
-      "Try again",
+  it("renders the password form for the invited user", async () => {
+    const html = await withRequestContext(
+      () => joinPage("invite-code", "New <User>", "<password-fields/>"),
+      { flash: { error: "Try again" } },
     );
 
     expectIncludesAll(html, [

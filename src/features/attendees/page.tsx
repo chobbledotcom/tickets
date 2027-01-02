@@ -7,17 +7,20 @@
  */
 
 import type { ContactRecord } from "#db/contact-preferences.ts";
+import type { SystemNote } from "#db/notes/types.ts";
 import type { InvoiceSummary } from "#features/invoices/db.ts";
 import { INVOICE_STATUS_LABEL_KEYS } from "#features/invoices/status.ts";
 import type { AttendeeStatus } from "#features/statuses/db.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
-import { formatRecordDate } from "#shared/date-labels.ts";
+import { getEffectiveDomain } from "#shared/config.ts";
+import { formatRecordDate } from "#shared/dates/labels.ts";
 import type { LineItem } from "#shared/line-item.ts";
-import { renderMarkdown } from "#shared/markdown.ts";
+import { renderMarkdown } from "#shared/markdown/index.ts";
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
@@ -26,8 +29,8 @@ import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
 import { MapsLinks } from "#templates/components/maps-links.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { PhoneLinks } from "#templates/components/phone-links.tsx";
-import type { Attendee } from "#types";
-import { AttendeeNotesSection, type NotesViewProps } from "./notes.tsx";
+import { type Attendee, isOwnerRole } from "#types";
+import { AttendeeNotesSection } from "./notes.tsx";
 import type { AttendeePageWarnings } from "./warnings.ts";
 import { AttendeeWarningsBox } from "./warnings.tsx";
 
@@ -91,14 +94,10 @@ const invoiceSummaryRow = (
  */
 export const attendeeSummaryRows = ({
   attendee,
-  allowedDomain,
-  phonePrefix,
   hasRealLine,
   invoices,
 }: {
   attendee: Attendee;
-  allowedDomain: string;
-  phonePrefix: string;
   hasRealLine: boolean;
   /** The attendee's invoices, newest first. */
   invoices: readonly InvoiceSummary[];
@@ -123,9 +122,7 @@ export const attendeeSummaryRows = ({
     attendee.phone
       ? {
           labelKey: "common.phone",
-          value: (
-            <PhoneLinks phone={attendee.phone} phonePrefix={phonePrefix} />
-          ),
+          value: <PhoneLinks phone={attendee.phone} />,
         }
       : null,
     attendee.address
@@ -149,7 +146,7 @@ export const attendeeSummaryRows = ({
   orderRows: compact([
     hasRealLine
       ? {
-          href: `https://${allowedDomain}/t/${attendee.ticket_token}`,
+          href: `https://${getEffectiveDomain()}/t/${attendee.ticket_token}`,
           labelKey: "terms.ticket",
           value: `#${attendee.id} · ${attendee.ticket_token}`,
         }
@@ -260,13 +257,12 @@ const ContactRecordSection = ({
 };
 
 /** The owner action that opens the bulk-email composer for this attendee. */
-type SendEmailActionProps = { attendee: Attendee; isOwner: boolean };
+type SendEmailActionProps = { attendee: Attendee };
 
 export const SendEmailAction = ({
   attendee,
-  isOwner,
 }: SendEmailActionProps): JSX.Element | null => {
-  if (!isOwner) return null;
+  if (!isOwnerRole(currentAdminSurface().adminLevel)) return null;
   const hasEmail = Boolean(attendee.email);
   return (
     <>
@@ -325,16 +321,16 @@ export const attendeeBanner = ({
   attendee,
   statuses,
   notes,
-  isOwner,
   returnUrl,
   warnings,
 }: {
   attendee: Attendee;
+  notes: SystemNote[];
   /** The tab that an action from the banner returns to. */
   returnUrl: string;
   statuses: AttendeeStatus[];
   warnings: AttendeePageWarnings;
-} & NotesViewProps): JSX.Element | null => {
+}): JSX.Element | null => {
   const showStatus = statuses.length > 1;
   if (!showStatus && notes.length === 0 && warnings.warnings.length === 0) {
     return null;
@@ -356,7 +352,7 @@ export const attendeeBanner = ({
         returnUrl={returnUrl}
         {...warnings}
       />
-      <AttendeeNotesSection isOwner={isOwner} notes={notes} />
+      <AttendeeNotesSection notes={notes} />
     </PageBlock>
   );
 };

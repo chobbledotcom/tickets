@@ -12,18 +12,12 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { mapSequential } from "#fp";
-import type { AdminApiResourceName } from "#shared/admin-api-resources.ts";
+import type { AdminApiResourceName } from "#shared/admin-api/resources.ts";
 import {
   type AdminDestinationId,
   adminDestination,
   oneServedPath,
-} from "#shared/admin-surface.ts";
-import {
-  bodyFor,
-  type DeclaredRoute,
-  declaredRoutes,
-  missingPath,
-} from "#test/blackbox/admin-api/routes.ts";
+} from "#shared/admin-surface/index.ts";
 import { type Api, createSessionApi } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { loggedInWithFeatures } from "#test/blackbox/seed.ts";
@@ -36,6 +30,12 @@ import {
   createTestManagerSession,
 } from "#test-utils/session.ts";
 import { type AdminLevel, ALL_ADMIN_LEVELS, STAFF_ADMIN_LEVELS } from "#types";
+import {
+  bodyFor,
+  type DeclaredRoute,
+  declaredRoutes,
+  missingPath,
+} from "./routes.ts";
 
 type ResourceAudience =
   | { readonly audience: readonly AdminLevel[] }

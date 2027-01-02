@@ -5,9 +5,9 @@ import type { Counted } from "#db/select/expression.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
-import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { errorFlash } from "#templates/admin/admin-page.tsx";
@@ -28,7 +28,7 @@ import {
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { AdminSession, Category, LinkableItem, NamedRecord } from "#types";
+import type { Category, LinkableItem, NamedRecord } from "#types";
 import { categoryForms } from "./form.ts";
 import {
   type CategoryTreeRow,
@@ -216,7 +216,6 @@ const categoryTables = (rows: readonly CategoryListRow[]): JSX.Element => {
 /** The list page, with drag-and-drop sibling tables and item counts. */
 export const categoryListPage = (
   rows: CategoryListRow[],
-  session: AdminSession,
   success?: string,
 ): string =>
   renderAdminPageSpec({
@@ -228,7 +227,6 @@ export const categoryListPage = (
       render: categoryTables,
     },
     route: "categories",
-    session,
     title: t("terms.categories"),
   });
 
@@ -236,11 +234,9 @@ export const categoryListPage = (
 export const categoryNewPage = ({
   error,
   parentOptions,
-  session,
 }: {
   error?: string;
   parentOptions: readonly CategoryParentOption[];
-  session: AdminSession;
 }): string =>
   renderAdminPageSpec({
     body: (
@@ -255,7 +251,6 @@ export const categoryNewPage = ({
     ),
     flash: { error },
     route: "categoryNew",
-    session,
     title: t("categories.add.title"),
   });
 

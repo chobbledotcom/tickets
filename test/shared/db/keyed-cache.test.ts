@@ -8,6 +8,7 @@ import {
 import { mustReadFromPrimary } from "#db/primary-reads.ts";
 import { runWithPublicPageReads } from "#db/public-page-reads.ts";
 import { sql } from "#db/sql.ts";
+import { makeCounter } from "#shared/counter.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** A minimal cached row: a numeric id and a secondary string key. */
@@ -385,6 +386,18 @@ describe("db > keyed-cache", () => {
     expect(calls.all).toBe(0);
   });
 
+  const stubPart = <V>(value: V, needsPrimary = false) => ({
+    reads: [
+      {
+        needsPrimary: () => needsPrimary,
+        prime: () => {},
+        run: () => Promise.resolve(),
+        statement: sql`SELECT 1`,
+      },
+    ],
+    rows: () => Promise.resolve(value),
+  });
+
   it("onePart checks cache hits, scans allPart without config.onePart, and primes with config.onePart", async () => {
     const small = buildLite([row(1), row(2)]);
     expect(await readTestPart(small.cache.onePart(2))).toEqual(row(2));
@@ -395,29 +408,9 @@ describe("db > keyed-cache", () => {
     const { base } = makeFetchers([row(1)]);
     const cache = createKeyedCache<Row>({
       ...base,
-      allPart: () => ({
-        reads: [
-          {
-            needsPrimary: () => true,
-            prime: () => {},
-            run: () => Promise.resolve(),
-            statement: sql`SELECT 1`,
-          },
-        ],
-        rows: () => Promise.resolve([row(1)]),
-      }),
+      allPart: () => stubPart([row(1)], true),
       now,
-      onePart: (id) => ({
-        reads: [
-          {
-            needsPrimary: () => false,
-            prime: () => {},
-            run: () => Promise.resolve(),
-            statement: sql`SELECT 1`,
-          },
-        ],
-        rows: () => Promise.resolve(id === 1 ? row(1) : null),
-      }),
+      onePart: (id) => stubPart(id === 1 ? row(1) : null),
       ttlMs: 1000,
     });
     expect(cache.allPart().reads[0]?.needsPrimary?.()).toBe(true);
@@ -426,6 +419,65 @@ describe("db > keyed-cache", () => {
     expect(await readTestPart(cache.onePart(99))).toBeNull();
     cache.invalidate("write");
     expect(cache.onePart(1).reads[0]?.needsPrimary?.()).toBe(true);
+  });
+
+  it("byQueryPart caches rows when cold and skips its query once getAll is warm", async () => {
+    const { cache, calls } = build([row(1), row(2)]);
+    const queries = makeCounter();
+    const load = () => {
+      queries.next();
+      return { reads: [], rows: () => Promise.resolve([row(1)]) };
+    };
+    expect(await readTestPart(cache.byQueryPart(load))).toEqual([row(1)]);
+    expect(queries.current()).toBe(1);
+    expect((await cache.getById(1))?.id).toBe(1);
+    expect(calls.byIds).toEqual([]);
+    await cache.getAll();
+    expect(await readTestPart(cache.byQueryPart(load))).toEqual([
+      row(1),
+      row(2),
+    ]);
+    expect(queries.current()).toBe(1);
+  });
+
+  it("byKeysPart serves hits, skips queries when full cache is warm, and primes on miss", async () => {
+    const empty = buildLite([row(1)]);
+    expect(await readTestPart(empty.cache.byKeysPart([]))).toEqual([]);
+    expect(empty.calls.all).toBe(0);
+
+    const small = buildLite([row(1), row(2)]);
+    const sample = ["k2", "missing"];
+    expect(await readTestPart(small.cache.byKeysPart(sample))).toEqual([
+      row(2),
+      null,
+    ]);
+    expect(small.calls.all).toBe(1);
+    expect(small.cache.byKeysPart(sample).reads).toEqual([]);
+
+    const { base } = makeFetchers([row(1), row(2)]);
+    const queries = makeCounter();
+    const cache = createKeyedCache<Row>({
+      ...base,
+      byKeysPart: (keys) => {
+        queries.next();
+        expect(keys).toEqual(
+          queries.current() === 1 ? ["k1", "missing"] : ["k2"],
+        );
+        const wanted = new Set(keys);
+        return stubPart(
+          [row(1), row(2)].filter((item) => wanted.has(item.key)),
+        );
+      },
+      now,
+      ttlMs: 1000,
+    });
+    expect(
+      await readTestPart(cache.byKeysPart(["k1", "k1", "missing"])),
+    ).toEqual([row(1), row(1), null]);
+    expect(queries.current()).toBe(1);
+    expect(cache.byKeysPart(["k1"]).reads).toEqual([]);
+    cache.invalidate("write");
+    expect(cache.byKeysPart(["k2"]).reads[0]?.needsPrimary?.()).toBe(true);
   });
 
   it("defaults the clock to wall time when none is injected", async () => {

@@ -82,12 +82,12 @@ const prepareDatabase = async (): Promise<void> => {
   const { setAdminFeatureEnabled } = await import("#db/admin-features.ts");
   const { setFastPbkdf2ForTest } = await import("#crypto/hashing.ts");
   const { setRsaKeySizeForTest } = await import("#crypto/hybrid.ts");
-  const { setSuppressDebugLogs } = await import("#shared/log-settings.ts");
+  const { setSuppressDebugLogs } = await import("#shared/logger/settings.ts");
   const {
     recordScriptVersion,
     setBuildCommitForTest,
     setBuildTimestampForTest,
-  } = await import("#shared/update.ts");
+  } = await import("#shared/update/index.ts");
 
   // Weaker prep-only crypto; the child never logs in, so unmeasured.
   setFastPbkdf2ForTest(true);

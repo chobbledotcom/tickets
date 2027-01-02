@@ -12,7 +12,7 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
-import type { AdminSession, DisplayAttendee } from "#types";
+import type { DisplayAttendee } from "#types";
 
 /** What one direction's count form reads. */
 type CountFormProps = {
@@ -56,20 +56,21 @@ const CountForm = ({
   </AdminPostForm>
 );
 
+/** What the quantity page renders. */
+type CheckinQuantityPageProps = {
+  attendee: DisplayAttendee;
+  filter: string;
+  listingName: string;
+  returnUrl: string | undefined;
+};
+
 /** Render the quantity page for one booking line. */
 export const attendeeCheckinQuantityPage = ({
   attendee,
   filter,
   listingName,
   returnUrl,
-  session,
-}: {
-  attendee: DisplayAttendee;
-  filter: string;
-  listingName: string;
-  returnUrl: string | undefined;
-  session: AdminSession;
-}): string => {
+}: CheckinQuantityPageProps): string => {
   const remaining = remainingTickets(attendee);
   const headingKey =
     remaining > 0
@@ -116,7 +117,6 @@ export const attendeeCheckinQuantityPage = ({
       </>
     ),
     route: "home",
-    session,
     title: t(headingKey),
   });
 };

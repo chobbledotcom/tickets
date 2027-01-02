@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { PROVIDER_TIMEOUT_MS } from "#payment/provider-fetch.ts";
-import { sumupApi } from "#shared/sumup.ts";
+import { sumupApi } from "#shared/sumup/index.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { setupSumupSuite } from "#test-utils/sumup.ts";
 

@@ -1,4 +1,4 @@
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { createTestListing } from "./listings.ts";
 
 /** The hidden monthly tier a plan booking's validation requires. */
 export const createTierListing = () =>

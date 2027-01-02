@@ -10,12 +10,12 @@
 
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
-import { authPageAt } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
+import { authPageAt } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
 import { t } from "#i18n";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { VALID_DAY_NAMES } from "#shared/dates/day-names.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import { maxLengthError } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
@@ -25,7 +25,7 @@ import {
   listingDefaultInputName,
   listingDefaultLabelKey,
   openListingDefaultFields,
-} from "#shared/listing-defaults.ts";
+} from "#shared/listings/defaults.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import { settingsHandler } from "./helpers.ts";
@@ -177,14 +177,11 @@ export const parseListingDefaultsForm = (
 
 /** GET /admin/listing-defaults — owner only. */
 export const handleListingDefaultsGet: TypedRouteHandler<"GET /admin/listing-defaults"> =
-  authPageAt("/admin/listing-defaults")((session, _request, flash) =>
+  authPageAt("/admin/listing-defaults")(() =>
     adminListingDefaultsPage(
-      session,
       settings.listingDefaults,
       settings.features.logistics,
       settings.listingDefaults.bookNowText ?? "",
-      flash.error,
-      flash.success,
     ),
   );
 

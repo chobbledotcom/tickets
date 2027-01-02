@@ -6,8 +6,8 @@ import {
 } from "#db/fill-together.ts";
 import type { TableName } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import { registerTableInvalidation } from "#shared/cache-registry.ts";
-import { requestCache } from "#shared/request-cache.ts";
+import { registerTableInvalidation } from "#shared/cache/registry.ts";
+import { requestCache } from "#shared/request/cache.ts";
 
 /** A cached "does this table hold a row?" probe as a batched page part. A write
  *  to the table clears the answer. */

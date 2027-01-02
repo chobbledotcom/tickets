@@ -1,15 +1,15 @@
 import * as v from "valibot";
 import { bookingError } from "#booking/form.ts";
+import type { BookingResult } from "#booking/index.ts";
 import { bookingLimiter } from "#db/booking-attempts.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
 import { apiError, apiResponse } from "#features/api/cors.ts";
 import type { JsonBodyReader } from "#features/api/json-body.ts";
-import { readJsonBody } from "#features/read-json-body.ts";
-import { orResponse, withHeaders } from "#features/response.ts";
-import type { BookingResult } from "#shared/booking.ts";
-import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
+import { readJsonBody } from "#features/http/read-json-body.ts";
+import { orResponse, withHeaders } from "#features/http/response.ts";
+import { dispatchKind, type KindAnswers } from "#shared/fp/bind.ts";
 import { BOOKING_LOCKOUT_MS } from "#shared/limits.ts";
-import { getRequestClientIp } from "#shared/request-context.ts";
+import { getRequestClientIp } from "#shared/request/context.ts";
 import { validatePrice } from "#shared/validation/money.ts";
 import { tryValidateTicketContact } from "#templates/fields/ticket.ts";
 import {

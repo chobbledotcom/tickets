@@ -7,7 +7,6 @@ import { getRefundPaymentReferencesForAttendee } from "#db/payment-references.ts
 import { sql } from "#db/sql.ts";
 import type { RefundCandidate } from "#features/refunds/candidates.ts";
 import { processRefundBatch } from "#features/refunds/provider.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { requireCompleteRefundReferences } from "#test-utils/payment-references.ts";
@@ -17,6 +16,7 @@ import {
   finalizeProcessedPayment,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import type { Attendee } from "#types";
 
 const withStoredRevision = async (
@@ -31,9 +31,11 @@ const withStoredRevision = async (
     ).pii_blob,
   } as Attendee,
   references: requireCompleteRefundReferences(
-    await getRefundPaymentReferencesForAttendee(
-      { currentPaymentId: attendee.payment_id, id: attendee.id },
-      await getTestPrivateKey(),
+    await withTestSession(() =>
+      getRefundPaymentReferencesForAttendee({
+        currentPaymentId: attendee.payment_id,
+        id: attendee.id,
+      }),
     ),
   ),
 });
@@ -184,9 +186,8 @@ describeWithEnv(
         "sess_edited_before_claim",
         "pi_edited_before_claim",
       );
-      const attendee = await getAttendeeOrNull(
-        attendeeId,
-        await getTestPrivateKey(),
+      const attendee = await withTestSession(() =>
+        getAttendeeOrNull(attendeeId),
       );
       if (attendee === null) throw new Error("the attendee was not loaded");
       const candidate = await withStoredRevision(attendee);

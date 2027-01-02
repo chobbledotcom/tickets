@@ -2,12 +2,15 @@
  * Route definitions, endpoint handlers, and the routeTicket router
  */
 
-import { notFoundResponse, publicPageResponse } from "#features/response.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
+import {
+  notFoundResponse,
+  publicPageResponse,
+} from "#features/http/response.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { withTokenLookupRateLimit } from "#features/tickets/token-utils.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { getEmailConfig, hostEmail } from "#shared/email.ts";
-import { generateQrSvg } from "#shared/qr.ts";
+import { getEmailConfig, hostEmail } from "#shared/email/index.ts";
+import { generateQrSvg } from "#shared/qr/index.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { splitParts } from "#shared/split.ts";
 import { successPage } from "#templates/payment.tsx";

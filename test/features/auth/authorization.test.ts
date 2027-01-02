@@ -5,15 +5,15 @@ import { requireAdminApiOr } from "#features/admin/api-mount.ts";
 import {
   ADMIN_API,
   type AuthPolicy,
-  type AuthSession,
   authPage,
   pageGuardFor,
   requireDeliveryOr,
   withAuth,
   withSession,
-} from "#features/auth.ts";
+} from "#features/auth/index.ts";
 import { t } from "#i18n";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import { adminDestinationAt } from "#shared/admin-surface/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestAgentSession,
@@ -27,10 +27,7 @@ import { CONTENT_ADMIN_LEVELS } from "#types";
 
 /** A session guard: authenticates, checks role, and either runs the handler
  *  with the session or returns an auth-failure response. */
-type Guard = (
-  request: Request,
-  handler: (session: AuthSession) => Response,
-) => Promise<Response>;
+type Guard = (request: Request, handler: () => Response) => Promise<Response>;
 
 const EVERY_GUARD: Guard[] = [
   pageGuardFor(adminDestinationAt("/admin/backup")),
@@ -67,12 +64,12 @@ const runGuard = (guard: Guard, cookie?: string): Promise<Response> =>
       "http://localhost/admin/x",
       cookie ? { headers: { cookie } } : undefined,
     ),
-    (session) => new Response("OK", { status: session ? 200 : 500 }),
+    () => new Response("OK", { status: 200 }),
   );
 
 const runAnyUserPage = (cookie?: string): Promise<Response> =>
   authPage(pageGuardFor(adminDestinationAt("logout")))(
-    (session) => session.adminLevel,
+    () => currentAdminSurface().adminLevel,
   )(
     new Request(
       "http://localhost/admin/x",
@@ -207,7 +204,7 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
       new Request("http://localhost/admin/x", {
         headers: { cookie: (await createTestEditorSession()).cookie },
       }),
-      (session) => new Response(session.adminLevel),
+      () => new Response(currentAdminSurface().adminLevel),
     );
     expect(response.status).toBe(403);
     assertStringIncludes(await response.text(), t("auth.forbidden_owner_only"));
@@ -268,8 +265,8 @@ const ownerApi: AuthPolicy<"json"> = {
 
 describeWithEnv("which JSON policies accept a key", { db: true }, () => {
   const answerRole = (policy: typeof ADMIN_API) => async (request: Request) =>
-    await withAuth(request, policy, (session) =>
-      Promise.resolve(new Response(session.adminLevel)),
+    await withAuth(request, policy, () =>
+      Promise.resolve(new Response(currentAdminSurface().adminLevel)),
     );
 
   for (const [name, policy] of [

@@ -10,9 +10,9 @@ import {
   type AttendeeListSetup,
   type DateOption,
   readAttendeeListState,
-} from "#shared/attendee-list-controls.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { coveredDays } from "#shared/dates.ts";
+} from "#shared/attendees/list-controls.ts";
+import { coveredDays } from "#shared/dates/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
@@ -75,8 +75,5 @@ export const rosterSelection = (
 };
 
 /** Booked dates are plaintext. Only open the selected people's details. */
-export const openRosterDay = (
-  raw: Attendee[],
-  date: DateString | null,
-  key: CryptoKey,
-) => decryptAttendees(filterByDate(raw, date), key);
+export const openRosterDay = (raw: Attendee[], date: DateString | null) =>
+  decryptAttendees(filterByDate(raw, date));

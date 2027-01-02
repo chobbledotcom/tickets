@@ -2,23 +2,20 @@
 
 import { expect } from "@std/expect";
 import { t } from "#i18n";
-import { openAsNewcomer } from "#test/specs/support/browser.ts";
 import {
   boxFor,
   checkboxValueOffered,
 } from "#test/specs/support/form-controls/reading.ts";
 import { whyValueCannotBeSent } from "#test/specs/support/form-controls/rules.ts";
-import {
-  fillInAndSend,
-  fillSelectedAndSend,
-} from "#test/specs/support/form-controls.ts";
+import { createTestDb, resetDb } from "#test-utils/db.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
+import { openAsNewcomer } from "./browser.ts";
+import { fillInAndSend, fillSelectedAndSend } from "./form-controls.ts";
 import {
   keepWhatTheyWereTold,
   type TicketsWorld,
   whatTheyWereTold,
-} from "#test/specs/support/world.ts";
-import { createTestDb, resetDb } from "#test-utils/db.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./world.ts";
 
 const SETUP_PAGE = "/setup/";
 

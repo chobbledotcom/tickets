@@ -8,6 +8,7 @@
 import { LOGISTICS_AGENT_FIELDS } from "#features/logistics/agent-fields.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
+import { PAYMENT_PROVIDERS } from "#payment/providers.ts";
 import {
   defineFieldsForm,
   defineForm,
@@ -15,7 +16,6 @@ import {
 } from "#shared/forms/definition.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { AdminLevelSchema } from "#types";
 import { newPasswordPair } from "./new-password.ts";

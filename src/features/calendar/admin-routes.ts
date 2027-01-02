@@ -24,6 +24,7 @@ import {
   dailyAttendeesPart,
   listingAttendeeIdsQuery,
 } from "#db/listings/attendees.ts";
+import { getAllListings } from "#db/listings/records.ts";
 import { attendeeQuestionDataPart } from "#db/questions/attendee-answers/reads.ts";
 import type { ValuesStatement } from "#db/select/expression.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -32,10 +33,11 @@ import {
   csvResponse,
   getDateFilter,
   getMonthFilter,
-  listingsAndPrivateKey,
 } from "#features/admin/actions.ts";
-import type { AuthSession } from "#features/auth.ts";
 import { activeHolidaysPart, type Holiday } from "#features/holidays/db.ts";
+import { htmlResponse, redirect } from "#features/http/response.ts";
+import { pageGuardRun } from "#features/http/route-gates.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { logisticsAgentsPart } from "#features/logistics/agents-db.ts";
 import {
   type BookingLogisticsAssignment,
@@ -48,9 +50,6 @@ import {
   assignmentMatchesAgentFilter,
   parseAgentFilter,
 } from "#features/logistics/filter.ts";
-import { htmlResponse, redirect } from "#features/response.ts";
-import { pageGuardRun } from "#features/route-gates.ts";
-import { getSearchParam } from "#features/url.ts";
 import {
   fieldById,
   flatMap,
@@ -64,13 +63,14 @@ import {
   unique,
 } from "#fp";
 import { t } from "#i18n";
-import { getEffectiveDomain } from "#shared/config.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { getAvailableDates, listingDateToCalendarDate } from "#shared/dates.ts";
-import { idSet } from "#shared/fp-records.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
-import { todayInTz } from "#shared/timezone.ts";
-import type { AvailabilityRow } from "#templates/admin/availability-checker.tsx";
+import {
+  getAvailableDates,
+  listingDateToCalendarDate,
+} from "#shared/dates/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
+import { idSet } from "#shared/fp/records.ts";
+import type { ResponseHandler } from "#shared/response/steps.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import type { DatePickerDate } from "#templates/date-picker.tsx";
 import {
   type Attendee,
@@ -78,6 +78,7 @@ import {
   type ListingWithCount,
   type LogisticsAgent,
 } from "#types";
+import type { AvailabilityRow } from "./availability-checker.tsx";
 import {
   type CalendarLogisticsCsv,
   generateCalendarCsv,
@@ -102,7 +103,6 @@ type CalendarContext = {
   allListings: ListingWithCount[];
   dailyListings: ListingWithCount[];
   standardByDate: Map<string, ListingWithCount[]>;
-  privateKey: CryptoKey;
 };
 
 const unionWhenFixed = (
@@ -236,22 +236,18 @@ const sortAttendeesByCreatedDesc = (attendees: Attendee[]): Attendee[] =>
 const withCalendarSession = (
   pattern: string,
   request: Request,
-  handler: ResponseHandler<[session: AuthSession, dateFilter: string | null]>,
-) =>
-  pageGuardRun(pattern, request, (session) =>
-    handler(session, getDateFilter(request)),
-  );
+  handler: ResponseHandler<[dateFilter: string | null]>,
+) => pageGuardRun(pattern, request, () => handler(getDateFilter(request)));
 
 /** Split the cached listing list once for the calendar view/export. */
 const loadCalendarContext = async (): Promise<CalendarContext> => {
-  const [allListings, privateKey] = await listingsAndPrivateKey();
+  const allListings = await getAllListings();
   const [dailyListings, standardListings] = partition(
     (listing: ListingWithCount) => listing.listingType === "daily",
   )(allListings);
   return {
     allListings,
     dailyListings,
-    privateKey,
     standardByDate: standardByDate(standardListings),
   };
 };
@@ -269,7 +265,6 @@ const calendarDayPart = (
       assignments: [],
       attendees: [],
     });
-  const { privateKey } = listings;
   const matching = listings.standardByDate.get(date) ?? [];
   const fixedIds = matching.map((listing) => listing.id);
   const agent = getSearchParam(request, "agent");
@@ -295,8 +290,8 @@ const calendarDayPart = (
         view === "csv" || listings.dailyListings.some(isPaidListing);
       const paidStandard = view === "csv" || matching.some(isPaidListing);
       const [dailyRows, standardRows] = await Promise.all([
-        decryptAttendees(daily, privateKey, paidDaily),
-        decryptAttendees(standard, privateKey, paidStandard),
+        decryptAttendees(daily, paidDaily),
+        decryptAttendees(standard, paidStandard),
       ]);
       const sorted = sortAttendeesByCreatedDesc([
         ...dailyRows,
@@ -331,105 +326,80 @@ const buildAvailabilityRows = (
 
 /** Handle GET /admin/calendar. */
 const handleAdminCalendarGet = (request: Request) =>
-  withCalendarSession(
-    "/admin/calendar",
-    request,
-    async (session, dateFilter) => {
-      const context = await loadCalendarContext();
-      const { allListings, privateKey } = context;
-      const bookable = allListings.filter((listing) => listing.active);
-      const fixedIds =
-        dateFilter === null
-          ? []
-          : (context.standardByDate.get(dateFilter) ?? []).map(
-              (listing) => listing.id,
-            );
-      const { attendeeIds: dayIds, listingIds: dayListingIds } =
-        dateFilter === null
-          ? { attendeeIds: [], listingIds: [] }
-          : dayQueries(dateFilter, fixedIds);
-      const {
-        attendeeDates,
-        capacity,
-        day,
-        holidays,
-        pairLines,
-        questionData,
-      } = await readPage({
+  withCalendarSession("/admin/calendar", request, async (dateFilter) => {
+    const context = await loadCalendarContext();
+    const { allListings } = context;
+    const bookable = allListings.filter((listing) => listing.active);
+    const fixedIds =
+      dateFilter === null
+        ? []
+        : (context.standardByDate.get(dateFilter) ?? []).map(
+            (listing) => listing.id,
+          );
+    const { attendeeIds: dayIds, listingIds: dayListingIds } =
+      dateFilter === null
+        ? { attendeeIds: [], listingIds: [] }
+        : dayQueries(dateFilter, fixedIds);
+    const { attendeeDates, capacity, day, holidays, pairLines, questionData } =
+      await readPage({
         attendeeDates: dailyAttendeeDatesPart(),
         capacity: capacitySnapshotPart(bookable, dateFilter, 1, {}),
         day: calendarDayPart(request, dateFilter, context, "page"),
         holidays: activeHolidaysPart(),
         pairLines: ticketLinesForAttendeeQueryPart(dayIds),
-        questionData: attendeeQuestionDataPart(
-          dayListingIds,
-          dayIds,
-          privateKey,
-        ),
+        questionData: attendeeQuestionDataPart(dayListingIds, dayIds),
       });
-      const { agents, agentFilter, attendees } = day;
-      const pairBookings = pairBookingsOf(attendees.map(linePair), pairLines);
+    const { agents, agentFilter, attendees } = day;
+    const pairBookings = pairBookingsOf(attendees.map(linePair), pairLines);
 
-      const availableDates = compileDateOptions(
-        context,
-        attendeeDates,
-        holidays,
-      );
-      const remaining = await getListingRemainingForRange(bookable, capacity);
+    const availableDates = compileDateOptions(context, attendeeDates, holidays);
+    const remaining = await getListingRemainingForRange(bookable, capacity);
 
-      return htmlResponse(
-        adminCalendarPage(
-          attendees,
-          pairBookings,
-          getEffectiveDomain(),
-          session,
-          dateFilter,
-          availableDates,
-          todayInTz(settingsRead.timezone),
-          getMonthFilter(request),
-          settingsRead.phonePrefix,
-          questionData,
-          allListings.some(isPaidListing),
-          buildAvailabilityRows(bookable, remaining),
-          agents,
-          agentFilter,
-        ),
-      );
-    },
-  );
+    return htmlResponse(
+      adminCalendarPage(
+        attendees,
+        pairBookings,
+        dateFilter,
+        availableDates,
+        todayInTz(settingsRead.timezone),
+        getMonthFilter(request),
+        questionData,
+        allListings.some(isPaidListing),
+        buildAvailabilityRows(bookable, remaining),
+        agents,
+        agentFilter,
+      ),
+    );
+  });
 
 /**
  * Handle GET /admin/calendar/export (CSV export for calendar view)
  */
 const handleAdminCalendarExport = (request: Request) =>
-  withCalendarSession(
-    "/admin/calendar/export",
-    request,
-    async (_session, dateFilter) => {
-      if (!dateFilter) {
-        return redirect(
-          "/admin/calendar",
-          t("admin.calendar.select_date_export"),
-          false,
-        );
-      }
+  withCalendarSession("/admin/calendar/export", request, async (dateFilter) => {
+    if (!dateFilter) {
+      return redirect(
+        "/admin/calendar",
+        t("admin.calendar.select_date_export"),
+        false,
+      );
+    }
 
-      const context = await loadCalendarContext();
-      const { day } = await readPageWithStatement(
-        { day: calendarDayPart(request, dateFilter, context, "csv") },
-        await activityStatement({
-          message: `Calendar CSV exported for date ${dateFilter}`,
-        }),
-      );
-      const csv = generateCalendarCsv(
-        day.attendees,
-        buildLogisticsCsvContext(context.allListings, day),
-        settingsRead.timezone,
-      );
-      const filename = `calendar_${dateFilter}_attendees.csv`;
-      return csvResponse(csv, filename);
-    },
-  );
+    const context = await loadCalendarContext();
+    const { day } = await readPageWithStatement(
+      { day: calendarDayPart(request, dateFilter, context, "csv") },
+      await activityStatement({
+        message: `Calendar CSV exported for date ${dateFilter}`,
+      }),
+    );
+    const csv = generateCalendarCsv(
+      day.attendees,
+      buildLogisticsCsvContext(context.allListings, day),
+      settingsRead.timezone,
+    );
+    const filename = `calendar_${dateFilter}_attendees.csv`;
+    return csvResponse(csv, filename);
+  });
 
 /** Calendar routes */
 export const adminHandlers = defineAdminRoutes({

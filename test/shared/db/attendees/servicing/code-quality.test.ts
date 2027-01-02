@@ -15,7 +15,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
 import { ATTENDEE_FIELDS, attendeeColumns } from "#db/attendees/select.ts";
-import { attendeeAdminPath } from "#shared/attendee-links.ts";
+import { attendeeAdminPath } from "#shared/attendees/links.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 // Anchored to the repo root (the test runner's cwd) rather than this file's own

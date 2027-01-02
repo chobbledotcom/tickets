@@ -1,0 +1,171 @@
+import { assertArrayIncludes } from "@std/assert";
+import { expect } from "@std/expect";
+import { describe, it } from "@std/testing/bdd";
+import { DAY_NAMES } from "#shared/dates/day-names.ts";
+import {
+  calendarGridDates,
+  formatDateLabel,
+  formatDateRangeLabel,
+  formatMonthLabel,
+  formatMonthYearShortLabel,
+  monthsAround,
+  shiftMonth,
+} from "#shared/dates/labels.ts";
+import { useSetting } from "#test-utils/settings.ts";
+
+describe("dates", () => {
+  useSetting({ timezone: "UTC" });
+
+  describe("shiftMonth", () => {
+    it("advances to the next month", () => {
+      expect(shiftMonth("2026-07", 1)).toBe("2026-08");
+    });
+
+    it("steps back to the previous month", () => {
+      expect(shiftMonth("2026-07", -1)).toBe("2026-06");
+    });
+
+    it("crosses the year boundary forward", () => {
+      expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+    });
+
+    it("crosses the year boundary backward", () => {
+      expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+    });
+
+    it("shifts by several months at once", () => {
+      expect(shiftMonth("2026-07", 6)).toBe("2027-01");
+    });
+  });
+
+  describe("formatMonthLabel", () => {
+    it("formats a mid-year month", () => {
+      expect(formatMonthLabel("2026-07")).toBe("July 2026");
+    });
+
+    it("formats January", () => {
+      expect(formatMonthLabel("2026-01")).toBe("January 2026");
+    });
+
+    it("formats December", () => {
+      expect(formatMonthLabel("2026-12")).toBe("December 2026");
+    });
+  });
+
+  describe("formatMonthYearShortLabel", () => {
+    it("formats a review date as a short month and year", () => {
+      expect(formatMonthYearShortLabel("2024-11-20")).toBe("Nov '24");
+    });
+
+    it("keeps a single-digit year suffix narrow", () => {
+      expect(formatMonthYearShortLabel("2005-01-01")).toBe("Jan '05");
+    });
+  });
+
+  describe("monthsAround", () => {
+    it("spans the requested years either side of the month's year", () => {
+      const months = monthsAround("2026-03", 5);
+      expect(months[0]).toBe("2021-01");
+      expect(months[months.length - 1]).toBe("2031-12");
+    });
+
+    it("returns twelve months for every year in range", () => {
+      expect(monthsAround("2026-03", 5)).toHaveLength(11 * 12);
+    });
+
+    it("centres on the year, ignoring the month part", () => {
+      expect(monthsAround("2026-12", 1)).toEqual(monthsAround("2026-01", 1));
+    });
+
+    it("includes the centre month itself", () => {
+      assertArrayIncludes(monthsAround("2026-03", 5), ["2026-03"]);
+    });
+  });
+
+  describe("calendarGridDates", () => {
+    it("starts on the Monday a full week before the month's first week", () => {
+      // 1 March 2026 is a Sunday; its Monday is 23 Feb, minus one week = 16 Feb.
+      expect(calendarGridDates("2026-03")[0]).toBe("2026-02-16");
+    });
+
+    it("ends on the Sunday a full week after the month's last week", () => {
+      const grid = calendarGridDates("2026-03");
+      expect(grid[grid.length - 1]).toBe("2026-04-12");
+    });
+
+    it("always spans whole weeks", () => {
+      expect(calendarGridDates("2026-03").length % 7).toBe(0);
+      expect(calendarGridDates("2026-07").length % 7).toBe(0);
+      expect(calendarGridDates("2024-02").length % 7).toBe(0);
+    });
+
+    it("begins on a Monday and ends on a Sunday", () => {
+      const grid = calendarGridDates("2026-07");
+      expect(DAY_NAMES[new Date(`${grid[0]}T00:00:00Z`).getUTCDay()]).toBe(
+        "Monday",
+      );
+      expect(
+        DAY_NAMES[new Date(`${grid[grid.length - 1]}T00:00:00Z`).getUTCDay()],
+      ).toBe("Sunday");
+    });
+
+    it("includes every day of the target month", () => {
+      const grid = calendarGridDates("2026-07");
+      assertArrayIncludes(grid, ["2026-07-01"]);
+      assertArrayIncludes(grid, ["2026-07-31"]);
+    });
+
+    it("includes the leap day in a leap February", () => {
+      assertArrayIncludes(calendarGridDates("2024-02"), ["2024-02-29"]);
+    });
+  });
+
+  describe("formatDateLabel", () => {
+    it("formats a Monday date", () => {
+      // 2026-02-09 is a Monday
+      expect(formatDateLabel("2026-02-09")).toBe("Monday 9 February 2026");
+    });
+
+    it("formats a Saturday date", () => {
+      // 2026-02-14 is a Saturday
+      expect(formatDateLabel("2026-02-14")).toBe("Saturday 14 February 2026");
+    });
+
+    it("formats a Sunday date", () => {
+      // 2026-02-15 is a Sunday
+      expect(formatDateLabel("2026-02-15")).toBe("Sunday 15 February 2026");
+    });
+
+    it("formats dates across different months", () => {
+      // 2026-12-25 is a Friday
+      expect(formatDateLabel("2026-12-25")).toBe("Friday 25 December 2026");
+    });
+  });
+
+  describe("formatDateRangeLabel", () => {
+    for (const [end, expected] of [
+      ["2027-02-03", "Tuesday 2 February 2027"],
+      ["2027-02-05", "2–4 February 2027"],
+      ["2027-03-04", "2 February – 3 March 2027"],
+      ["2028-02-04", "2 February 2027 – 3 February 2028"],
+    ] as const) {
+      it(`excludes the checkout day ${end}`, () => {
+        expect(
+          formatDateRangeLabel("2027-02-02T00:00:00Z", `${end}T00:00:00.000Z`),
+        ).toBe(expected);
+      });
+    }
+
+    it("returns empty string when start is null", () => {
+      expect(formatDateRangeLabel(null, null)).toBe("");
+    });
+
+    it("collapses to single-day label when end is null but start is set", () => {
+      // Defensive path for rows that somehow have start_at but no end_at —
+      // callers in the admin template still render something sensible.
+      expect(formatDateRangeLabel("2026-02-09T00:00:00Z", null)).toBe(
+        "Monday 9 February 2026",
+      );
+    });
+  });
+});

@@ -12,15 +12,15 @@ import {
   storedOrderSummaryPart,
 } from "#db/attendees/balance.ts";
 import { readWhenPresent } from "#db/fill-together.ts";
-import { withCsrfForm } from "#features/csrf.ts";
+import { withCsrfForm } from "#features/http/csrf.ts";
+import { publicPageResponse } from "#features/http/response.ts";
+import type { PathMethodRoute } from "#features/http/types.ts";
 import { runCheckoutFlow } from "#features/public/ticket-payment.ts";
-import { publicPageResponse } from "#features/response.ts";
-import type { PathMethodRoute } from "#features/types.ts";
 import { t } from "#i18n";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { verifyBalanceToken } from "#shared/balance-link.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { orderLineItems } from "#shared/order-line-items.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
+import { orderLineItems } from "#shared/order/line-items.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import {
   balanceInvalidPage,
@@ -118,7 +118,7 @@ const handleBalancePost = (
           special_instructions: "",
           taxPolicy: NO_TAX,
         };
-        return runCheckoutFlow("balance", request, intent, () =>
+        return runCheckoutFlow("balance", intent, () =>
           publicPageResponse(balanceInvalidPage),
         );
       }),

@@ -13,6 +13,10 @@ import { type Money, sameMoney } from "#payment/money.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
 import {
+  PAYMENT_PROVIDERS,
+  type RefundProviderCapability,
+} from "#payment/providers.ts";
+import {
   armRefundSend,
   markRefundObservationDue,
   readyRefund,
@@ -35,16 +39,12 @@ import {
 import { refundReplayUntil } from "#payment/refund-replay-window.ts";
 import { refundRequestIdentityIndex } from "#payment/refund-request-identity.ts";
 import { type ChargeMoney, returnedRefundMoney } from "#payment/resources.ts";
-import {
-  PAYMENT_PROVIDERS,
-  type RefundProviderCapability,
-} from "#shared/payment-providers.ts";
 import type {
   ProviderRefundResult,
   ProviderRefundTarget,
   RefundAuthorityReceipt,
   RefundEngineProvider,
-} from "#shared/provider-refunds.ts";
+} from "./index.ts";
 
 export const REFUND_OBSERVATION_DELAY_MS = 5 * 60 * 1000;
 

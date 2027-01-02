@@ -1,6 +1,6 @@
 // effects: pure
 import { t } from "#i18n";
-import type { ListingCopyContext } from "#shared/listing-templates.ts";
+import type { ListingCopyContext } from "#shared/listings/templates.ts";
 
 /** The nouns a listing form uses for its unit and its buyer.
  *

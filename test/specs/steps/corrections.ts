@@ -8,7 +8,7 @@ import {
   WRITEOFF,
 } from "#accounting/accounts.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import {
   addBalanceEntry,
   cashBefore,
@@ -24,10 +24,7 @@ import {
   unpaidPlace,
 } from "#test/specs/support/deposits.ts";
 import { listingIdNamed } from "#test/specs/support/listings.ts";
-import {
-  expectMoneyHandedBack,
-  minorUnits,
-} from "#test/specs/support/money.ts";
+import { expectMoneyHandedBack } from "#test/specs/support/money.ts";
 import {
   adminPageHtml,
   assertEditPageIncome,
@@ -38,6 +35,7 @@ import {
   incomeOf,
   kindsOf,
   legsOfKind,
+  minorUnits,
   modifierRevenueOf,
   owedBy,
   worldBalance,

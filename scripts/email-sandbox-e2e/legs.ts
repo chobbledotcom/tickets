@@ -5,12 +5,12 @@
  * If the key is present but an address is invalid, fail the run.
  */
 
+import type { EmailConfig } from "#shared/email/index.ts";
 import {
   type EmailProvider,
   EmailProviderSchema,
   isEmailProvider,
 } from "#shared/email/providers.ts";
-import type { EmailConfig } from "#shared/email.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 
 /** Where one address comes from: a secret, with an optional safe default. */

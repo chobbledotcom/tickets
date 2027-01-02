@@ -14,13 +14,13 @@ import { CliError } from "#cli/errors.ts";
 import { readStdin, type StdinLike, writeErr, writeOut } from "#cli/io.ts";
 import { runApi } from "#cli/run.ts";
 import { ADMIN_API_LOADERS } from "#features/admin/api.ts";
-import { jsonResponse } from "#features/response.ts";
+import { jsonResponse } from "#features/http/response.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
   type AdminApiServes,
   adminApiIdParam,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import { routeKeysOfLoaders } from "#test/shared/admin-api-example/helpers.ts";
 import {
   recordingTransport,

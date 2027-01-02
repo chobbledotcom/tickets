@@ -1,10 +1,12 @@
 // effects: pure
 import { isServicing } from "#db/attendees/kind.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import { attendeeAdminPath } from "#shared/attendee-links.ts";
-import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import { attendeeAdminPath } from "#shared/attendees/links.ts";
+import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
+import { getEffectiveDomain } from "#shared/config.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { normalizePhone } from "#shared/phone.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -83,9 +85,12 @@ const email: AttendeeRenderer = {
 
 const phone: AttendeeRenderer = {
   ...attendeeColumnText("phone"),
-  cell: (row, options) => {
+  cell: (row) => {
     if (!row.attendee.phone) return "";
-    const normalized = normalizePhone(row.attendee.phone, options.phonePrefix);
+    const normalized = normalizePhone(
+      row.attendee.phone,
+      settingsRead.phonePrefix,
+    );
     return <a href={`tel:${normalized}`}>{row.attendee.phone}</a>;
   },
 };
@@ -128,7 +133,7 @@ const qty: AttendeeRenderer = {
 
 const ticket: AttendeeRenderer = {
   ...attendeeColumnText("ticket"),
-  cell: (row, options) => {
+  cell: (row) => {
     if (isServicing(row.attendee.kind)) {
       return (
         <span class="muted small">{t("admin.attendee_table.servicing")}</span>
@@ -137,7 +142,7 @@ const ticket: AttendeeRenderer = {
     if (!hasTicketQuantity(row.attendee)) return noQuantityIndicator();
     return (
       <a
-        href={`https://${options.allowedDomain}/t/${row.attendee.ticket_token}`}
+        href={`https://${getEffectiveDomain()}/t/${row.attendee.ticket_token}`}
       >
         {row.attendee.ticket_token}
       </a>

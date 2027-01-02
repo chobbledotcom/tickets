@@ -1,14 +1,13 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import type { BookingIntent } from "#booking/intent.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
 import { validateAllItems } from "#features/api/payment-processing/items.ts";
 import { loadPaidOrderSnapshot } from "#features/api/payment-processing/snapshot/io.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import { paymentSession } from "#test/features/api/payment-processing/index/helpers.ts";
-import { packageParentOrder } from "#test/features/api/payment-processing/items/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
@@ -17,6 +16,7 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
+import { packageParentOrder } from "./helpers.ts";
 
 const cases = [
   { name: "package-only child", path: "package", safeName: "Parent bundle" },

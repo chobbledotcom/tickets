@@ -5,11 +5,11 @@ import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { lazyRef } from "#fp";
 import { runCleanups } from "#scripts/cleanup.ts";
-import { resetAllCaches } from "#shared/cache-registry.ts";
+import { resetAllCaches } from "#shared/cache/registry.ts";
 import { resetEffectiveDomain } from "#shared/config.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import { hostEmail } from "#shared/email.ts";
-import { setStorageConfigForTest } from "#shared/storage.ts";
+import { hostEmail } from "#shared/email/index.ts";
+import { setStorageConfigForTest } from "#shared/storage/index.ts";
 import { createTestDbClient } from "#test-utils/db-client.ts";
 import {
   type EnvScope,

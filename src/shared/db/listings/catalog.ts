@@ -9,7 +9,6 @@ import {
   readPart,
 } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
-import { readOneRow } from "#db/read.ts";
 import {
   and,
   type Expr,
@@ -30,7 +29,7 @@ import {
   type ResolvableListing,
   resolveListingDate,
   resolveListingDefaults,
-} from "#shared/listing-defaults.ts";
+} from "#shared/listings/defaults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Listing } from "#types";
 import { listingReadsNeedPrimary } from "./records.ts";
@@ -169,16 +168,16 @@ export const listingLinkPart = () =>
   pageRows(listingLinkRows, listingReadsNeedPrimary);
 
 /** Read the flags that decide whether one listing can be offered. */
-export const getListingOfferFlags = async (
+export const listingOfferFlagsPart = (
   id: number,
-): Promise<ListingOfferFlags | undefined> => {
-  const row = await readOneRow(
+): PagePart<ListingOfferFlags | undefined> =>
+  projectPageRows(
     from(tables.listings)
       .where({ id })
       .pick(...OFFER_FLAG_COLUMNS),
+    ([row]) => row,
+    listingReadsNeedPrimary,
   );
-  return row ?? undefined;
-};
 
 const pickerRows = listingsInIdOrder.pick("id", "name", ...OFFER_FLAG_COLUMNS);
 

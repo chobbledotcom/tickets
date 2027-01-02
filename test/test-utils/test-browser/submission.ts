@@ -1,4 +1,4 @@
-import type { SelectedForm } from "#test-utils/test-browser/pressing.ts";
+import type { SelectedForm } from "./pressing.ts";
 
 /** A file upload or a multipart form needs a browser-generated boundary. */
 export const postForm = (

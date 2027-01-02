@@ -3,8 +3,8 @@ import { describe, it } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import {
-  choiceAnswerIdsPrimary,
-  getAttendeeTextAnswers,
+  attendeeTextAnswersPart,
+  choiceAnswersPart,
   listingChoiceAnswersPart,
 } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
@@ -18,7 +18,6 @@ import {
   attendeeAnswerIds,
   saveAttendeeAnswers,
 } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -31,6 +30,7 @@ import { withPoisonedWrite } from "#test-utils/db-poison.ts";
 import { testLineAnswer } from "#test-utils/factories-questions.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 import { expectRejects } from "#test-utils/servicing.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 /** "Colour?" question with Red/Blue options, an attendee who has saved Red, and
  *  the checked Red id — the prior state the replace and rollback tests start
@@ -51,8 +51,11 @@ const seedAttendeeHoldingRed = async (): Promise<{
 };
 
 /** One attendee's stored text answers, decrypted for the edit form. */
-const textAnswersOf = async (attendeeId: number) =>
-  await getAttendeeTextAnswers(attendeeId, await getTestPrivateKey());
+const choiceAnswerIdsPrimary = (ids: number[]) =>
+  readTestPart(choiceAnswersPart(ids));
+
+const textAnswersOf = (attendeeId: number) =>
+  withTestSession(() => readTestPart(attendeeTextAnswersPart(attendeeId)));
 
 describeWithEnv("custom questions", { db: true }, () => {
   describe("createAttendee helper", () => {
@@ -208,11 +211,14 @@ describeWithEnv("custom questions", { db: true }, () => {
       // answer, forces the INSERT to fail mid-save, and asserts the decrypted
       // text survives the rollback.
       const { attendee: att, q } = await seedFreeTextQuestion("Notes?");
-      const privateKey = await getTestPrivateKey();
       await saveTextAnswers(att.id, [{ questionId: q.id, text: "Keep me" }]);
-      expect((await getAttendeeTextAnswers(att.id, privateKey)).get(q.id)).toBe(
-        "Keep me",
-      );
+      expect(
+        (
+          await withTestSession(() =>
+            readTestPart(attendeeTextAnswersPart(att.id)),
+          )
+        ).get(q.id),
+      ).toBe("Keep me");
 
       await withPoisonedWrite(
         (sql) => sql.includes("INSERT INTO attendee_answers"),
@@ -227,9 +233,13 @@ describeWithEnv("custom questions", { db: true }, () => {
       });
 
       // The free-text answer survived the rolled-back save, not lost.
-      expect((await getAttendeeTextAnswers(att.id, privateKey)).get(q.id)).toBe(
-        "Keep me",
-      );
+      expect(
+        (
+          await withTestSession(() =>
+            readTestPart(attendeeTextAnswersPart(att.id)),
+          )
+        ).get(q.id),
+      ).toBe("Keep me");
     });
 
     it("saves text-only answers and decrypts them for editing", async () => {
@@ -323,9 +333,8 @@ describeWithEnv("custom questions", { db: true }, () => {
       const listing = await createTestListing();
       const att = await createAttendee(listing.id);
       await saveTextAnswers(att.id, [{ questionId: 999_999, text: "orphan" }]);
-      const texts = await getAttendeeTextAnswers(
-        att.id,
-        await getTestPrivateKey(),
+      const texts = await withTestSession(() =>
+        readTestPart(attendeeTextAnswersPart(att.id)),
       );
       expect(texts.size).toBe(0);
     });
@@ -349,7 +358,9 @@ describeWithEnv("custom questions", { db: true }, () => {
       );
 
       expect(
-        await getAttendeeTextAnswers(att.id, await getTestPrivateKey()),
+        await withTestSession(() =>
+          readTestPart(attendeeTextAnswersPart(att.id)),
+        ),
       ).toEqual(new Map([[note.id, "Nut allergy"]]));
     });
 

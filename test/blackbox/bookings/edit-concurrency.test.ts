@@ -1,6 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
+import { selectedValue } from "#test/blackbox/record-pages.ts";
+import { addBooking, addListing } from "#test/blackbox/seed.ts";
+import { boxText, openBareApiShop } from "#test/blackbox/settings.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withConcurrentAttendeeLineDrift } from "#test-utils/db-fault.ts";
 import {
   addDailyRig,
   editLineIndexFor,
@@ -8,12 +13,7 @@ import {
   SAT,
   SUN,
   submitEdits,
-} from "#test/blackbox/bookings/edit-lines.ts";
-import { selectedValue } from "#test/blackbox/record-pages.ts";
-import { addBooking, addListing } from "#test/blackbox/seed.ts";
-import { boxText, openBareApiShop } from "#test/blackbox/settings.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withConcurrentAttendeeLineDrift } from "#test-utils/db-fault.ts";
+} from "./edit-lines.ts";
 
 describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
   it("keeps the original review through a name error, for both a no-op and a deliberate change", async () => {

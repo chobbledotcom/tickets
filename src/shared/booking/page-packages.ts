@@ -1,7 +1,7 @@
 // effects: pure
 import type { PackagePrices } from "#db/groups/statements.ts";
 import { compact } from "#fp";
-import { mapGroupedRows } from "#shared/fp-records.ts";
+import { mapGroupedRows } from "#shared/fp/records.ts";
 import type { Group } from "#types";
 
 /**

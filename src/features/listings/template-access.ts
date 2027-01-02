@@ -6,7 +6,7 @@ import { saleProviderOrNull } from "#shared/config.ts";
 import type {
   ListingTemplate,
   TemplateRequirement,
-} from "#shared/listing-templates.ts";
+} from "#shared/listings/templates.ts";
 
 /** A subscription also needs Stripe, because only Stripe charges a plan. */
 const REQUIREMENT_MET: Record<TemplateRequirement, () => boolean> = {

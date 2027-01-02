@@ -12,14 +12,14 @@ import {
 } from "#features/admin/record-notes.ts";
 import { attributeChoicesPart } from "#features/attributes/db.ts";
 import { RecordAttributesPanel } from "#features/attributes/templates.tsx";
-import type { EntityLoader } from "#features/entity.ts";
+import type { EntityLoader } from "#features/http/entity.ts";
+import { redirect } from "#features/http/response.ts";
+import { featureRoutes } from "#features/http/route-gates.ts";
 import {
   imagePanelRoutes,
   itemImagesPart,
 } from "#features/images/item-routes.ts";
 import { ItemImagesPanel } from "#features/images/templates.tsx";
-import { redirect } from "#features/response.ts";
-import { featureRoutes } from "#features/route-gates.ts";
 import { t } from "#i18n";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
@@ -27,7 +27,6 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { parseIdList } from "#shared/validation/params.ts";
-import { isOwnerRole } from "#types";
 import { STOCK_EDITS } from "./edit.ts";
 import { StockLabelPanel } from "./labels-templates.tsx";
 import { stockFormPost } from "./status.ts";
@@ -79,11 +78,10 @@ export const stockRecordExtras = <
     "entity.tab.attributes",
     panelPart(
       (id) => attributeChoicesPart(kind, id),
-      ({ options, selected }, row, { session }) =>
+      ({ options, selected }, row) =>
         RecordAttributesPanel({
           action: `${meta.basePath}/${row.id}/attributes`,
           attributes: options,
-          canManageAttributes: isOwnerRole(session.adminLevel),
           recordName: row.name,
           revision: row.revision,
           selectedOptionIds: new Set(selected),

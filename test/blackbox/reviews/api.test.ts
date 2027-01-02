@@ -5,7 +5,7 @@ import {
   ReviewListSchema,
   ReviewRowSchema,
 } from "#features/reviews/api-schema.ts";
-import { ItemLinksAnswerSchema } from "#shared/admin-api-item-links.ts";
+import { ItemLinksAnswerSchema } from "#shared/admin-api/item-links.ts";
 import { type Api, expectJson } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";

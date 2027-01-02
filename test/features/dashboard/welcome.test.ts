@@ -4,14 +4,14 @@ import { it } from "@std/testing/bdd";
 import { execute, queryOne } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { handleRequest } from "#routes";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { signCsrfToken } from "#shared/csrf.ts";
-import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
   WELCOME_STEPS,
   type WelcomeStep,
-} from "#templates/admin/welcome-banner.tsx";
+} from "#features/dashboard/welcome-banner.tsx";
+import { handleRequest } from "#routes";
+import { adminPattern } from "#shared/admin-surface/index.ts";
+import { signCsrfToken } from "#shared/csrf.ts";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

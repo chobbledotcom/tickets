@@ -1,6 +1,6 @@
 import { getAllUsers } from "#db/users.ts";
-import { createLogisticsAgent } from "#test-utils/db-helpers/logistics-agents.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { createLogisticsAgent } from "./logistics-agents.ts";
 
 /** Create a logistics agent and assign the first stored user to it through the
  *  edit form. Answers the agent's id, that user's id, and the POST's response,

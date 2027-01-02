@@ -1,7 +1,7 @@
 // effects: pure
-import { type StateCell, stateCell } from "#shared/fp-cells.ts";
+import { type StateCell, stateCell } from "#shared/fp/cells.ts";
 import { namedError } from "#shared/named-error.ts";
-import { createScope } from "#shared/request-scoped.ts";
+import { createScope } from "#shared/request/scoped.ts";
 
 /** Bunny Edge Scripting stops an incoming request after this many subrequests. */
 export const BUNNY_SUBREQUEST_LIMIT = 50;

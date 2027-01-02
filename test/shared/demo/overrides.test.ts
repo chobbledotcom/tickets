@@ -14,7 +14,7 @@ import {
   LOGISTICS_DEMO_FIELDS,
   loadAfterDemoOverrides,
 } from "#shared/demo/overrides.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("demo overrides", { db: true }, () => {

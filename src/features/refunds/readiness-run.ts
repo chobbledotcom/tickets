@@ -1,7 +1,7 @@
 import type { LoadedRefundAttendee } from "#db/payment-claim/take.ts";
 import { t } from "#i18n";
 import { PAYMENT_REVIEW_RETIREMENT } from "#payment/review.ts";
-import { requestProviderRefund } from "#shared/provider-refunds.ts";
+import { requestProviderRefund } from "#shared/provider-refunds/index.ts";
 import { getSubrequestRemaining } from "#shared/subrequest-budget.ts";
 import {
   REFRESH_BUDGET_MESSAGE,

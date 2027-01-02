@@ -1,0 +1,83 @@
+// effects: pure
+import type { ListingAttributesById } from "#features/attributes/db.ts";
+import {
+  type AttributeFilterGroup,
+  attributeFilterParams,
+  type SelectedAttributeFilters,
+  toggleAttributeFilter,
+} from "#features/attributes/filter.ts";
+import { compact } from "#fp";
+import type { ListingFilter } from "#shared/listings/filter.ts";
+
+export type ListingAttributeFilterView = {
+  activeAttributeFilters: SelectedAttributeFilters;
+  attributeFilters: AttributeFilterGroup[];
+  attributesByListing: ListingAttributesById;
+};
+
+export const emptyAttributeFilterView = (): ListingAttributeFilterView => ({
+  activeAttributeFilters: new Map(),
+  attributeFilters: [],
+  attributesByListing: new Map(),
+});
+
+/**
+ * The filters one listings-page link keeps: the listing kind, the chosen
+ * attribute options, and the chosen group. A null group keeps every group.
+ */
+export type ListingLinkFilters = {
+  activeAttributes: SelectedAttributeFilters;
+  groupId: number | null;
+  type: ListingFilter;
+};
+
+const filterParams = ({
+  activeAttributes,
+  groupId,
+  type,
+}: ListingLinkFilters): URLSearchParams =>
+  new URLSearchParams(
+    compact<[string, string]>([
+      type !== "all" ? ["type", type] : null,
+      groupId !== null ? ["group", String(groupId)] : null,
+      ...attributeFilterParams(activeAttributes),
+    ]),
+  );
+
+const hrefWithParams = (path: string, params: URLSearchParams): string => {
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
+};
+
+export const typeFilterHref =
+  (path: string, fixed: Omit<ListingLinkFilters, "type">) =>
+  (type: ListingFilter): string =>
+    hrefWithParams(path, filterParams({ ...fixed, type }));
+
+export const attributeFilterHref =
+  (path: string, filters: ListingLinkFilters) =>
+  (attributeId: number, optionId: number | null): string =>
+    hrefWithParams(
+      path,
+      filterParams({
+        ...filters,
+        activeAttributes: toggleAttributeFilter(
+          filters.activeAttributes,
+          attributeId,
+          optionId,
+        ),
+      }),
+    );
+
+/** Link targets for the group filter bar: each keeps the current type and
+ *  attribute filters and changes only the group. */
+export const groupFilterHref =
+  (path: string, fixed: Omit<ListingLinkFilters, "groupId">) =>
+  (groupId: number | null): string =>
+    hrefWithParams(path, filterParams({ ...fixed, groupId }));
+
+/** Build the CSV-export URL so it carries the current type, group, and
+ *  attribute filters through. This keeps the download aligned with the
+ *  filtered table. */
+export const csvExportHref = (filters: ListingLinkFilters): string =>
+  hrefWithParams("/admin/listings/csv", filterParams(filters));

@@ -4,21 +4,23 @@
  * `/feeds/listings.rss`, `/feeds/news.rss`, and `/caldav/events.ics`.
  */
 
+import { settingsRead } from "#db/settings/read.ts";
 import type { CoreListingFields } from "#features/api/public-listing.ts";
 import type { Holiday } from "#features/holidays/db.ts";
 import { compact, mapNotNullish } from "#fp";
 import { t } from "#i18n";
-import { inDateAndNameOrder } from "#shared/attendee-list-controls.ts";
+import { inDateAndNameOrder } from "#shared/attendees/list-controls.ts";
 import {
   groupSortKey,
   listingSortKey,
   sortWithCatalogKeys,
   visibleGroupMembers,
 } from "#shared/catalog-order.ts";
-import { isStandaloneBookable } from "#shared/listing-visibility.ts";
-import { PUBLIC_PAGES } from "#shared/public-pages.ts";
+import { getEffectiveDomain } from "#shared/config.ts";
+import { isStandaloneBookable } from "#shared/listings/visibility.ts";
+import { PUBLIC_PAGES } from "#shared/public/pages.ts";
 import { replacing } from "#shared/replacements.ts";
-import { formatDatetimeInTz } from "#shared/timezone.ts";
+import { formatDatetimeInTz } from "#shared/timezone/index.ts";
 import { escapeXml } from "#shared/xml.ts";
 import type {
   Group,
@@ -102,17 +104,15 @@ type FeedItem = CoreListingFields & {
   uid: string;
 };
 
-/** Shared feed context: syndicated items, effective domain, and site title. */
+/** Shared feed context: syndicated items and site title. */
 type IcsFeedData = {
-  domain: string;
   items: FeedItem[];
   title: string;
 };
 
-/** Listings RSS context: shared feed data plus channel link mode and site timezone. */
+/** Listings RSS context: shared feed data plus channel link mode. */
 type RssFeedData = IcsFeedData & {
   listingsPageServes: boolean;
-  timezone: string;
 };
 
 /** One public group alongside its pre-filtered open, non-purchase-only members. */
@@ -237,8 +237,9 @@ export const buildFeedItems = ({
 };
 
 /** Build the full ICS calendar document for public listings and groups. */
-export const buildIcs = ({ items, domain, title }: IcsFeedData): string =>
-  buildIcsCalendar(
+export const buildIcs = ({ items, title }: IcsFeedData): string => {
+  const domain = getEffectiveDomain();
+  return buildIcsCalendar(
     title,
     items.map((item) =>
       formatVEvent({
@@ -252,14 +253,17 @@ export const buildIcs = ({ items, domain, title }: IcsFeedData): string =>
       }),
     ),
   );
+};
 
 /** Build a plain-text description for RSS items, including date in site
  *  timezone and location when present. */
-const buildRssDescription = (item: FeedItem, timezone: string): string =>
+const buildRssDescription = (item: FeedItem): string =>
   compact([
     item.description || null,
     item.date
-      ? t("feeds.item_date", { date: formatDatetimeInTz(item.date, timezone) })
+      ? t("feeds.item_date", {
+          date: formatDatetimeInTz(item.date, settingsRead.timezone),
+        })
       : null,
     item.location
       ? t("feeds.item_location", { location: item.location })
@@ -275,18 +279,20 @@ type RssItem = {
 };
 
 /** Build a single RSS item. */
-const buildRssItem = (item: RssItem): string => {
-  const escapedLink = escapeXml(item.link);
-  return [
-    "    <item>",
-    `      <title>${escapeXml(item.title)}</title>`,
-    `      <link>${escapedLink}</link>`,
-    `      <guid isPermaLink="true">${escapedLink}</guid>`,
-    `      <description>${escapeXml(item.description)}</description>`,
-    `      <pubDate>${formatRfc822(item.pubDate)}</pubDate>`,
-    "    </item>",
-  ].join("\n");
-};
+const buildRssItem =
+  (origin: string) =>
+  (item: RssItem): string => {
+    const escapedLink = escapeXml(`${origin}${item.link}`);
+    return [
+      "    <item>",
+      `      <title>${escapeXml(item.title)}</title>`,
+      `      <link>${escapedLink}</link>`,
+      `      <guid isPermaLink="true">${escapedLink}</guid>`,
+      `      <description>${escapeXml(item.description)}</description>`,
+      `      <pubDate>${formatRfc822(item.pubDate)}</pubDate>`,
+      "    </item>",
+    ].join("\n");
+  };
 
 /** Build a full RSS 2.0 document with Atom self-link and XML-escaped fields. */
 const buildRssDocument = (
@@ -297,38 +303,40 @@ const buildRssDocument = (
     title: string;
   },
   items: RssItem[],
-): string =>
-  [
+): string => {
+  const origin = `https://${getEffectiveDomain()}`;
+  return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
     "  <channel>",
     `    <title>${escapeXml(channel.title)}</title>`,
-    `    <link>${escapeXml(channel.link)}</link>`,
+    `    <link>${escapeXml(`${origin}${channel.link}`)}</link>`,
     `    <description>${escapeXml(channel.description)}</description>`,
-    `    <atom:link href="${escapeXml(channel.selfLink)}" rel="self" type="application/rss+xml" />`,
-    ...items.map(buildRssItem),
+    `    <atom:link href="${escapeXml(`${origin}${channel.selfLink}`)}" rel="self" type="application/rss+xml" />`,
+    ...items.map(buildRssItem(origin)),
     "  </channel>",
     "</rss>",
   ].join("\n");
+};
 
 /** The listings RSS document: every syndicated listing or group as an item. */
 export const buildRss = ({
-  domain,
   items: feedItems,
   listingsPageServes,
-  timezone,
   title,
 }: RssFeedData): string =>
   buildRssDocument(
     {
       description: t("feeds.listings_description", { title }),
-      link: `https://${domain}${listingsPageServes ? PUBLIC_PAGES.listings.path : PUBLIC_PAGES.home.path}`,
-      selfLink: `https://${domain}${PUBLIC_PAGES.listingsRss.path}`,
+      link: listingsPageServes
+        ? PUBLIC_PAGES.listings.path
+        : PUBLIC_PAGES.home.path,
+      selfLink: PUBLIC_PAGES.listingsRss.path,
       title,
     },
     feedItems.map((item) => ({
-      description: buildRssDescription(item, timezone),
-      link: `https://${domain}/ticket/${item.slug}`,
+      description: buildRssDescription(item),
+      link: `/ticket/${item.slug}`,
       pubDate: item.published,
       title: item.name,
     })),
@@ -338,19 +346,18 @@ export const buildRss = ({
  *  with the plain-text snippet as the description. */
 export const buildNewsRss = (
   posts: readonly NewsPostSummary[],
-  domain: string,
   title: string,
 ): string =>
   buildRssDocument(
     {
       description: t("feeds.news_description", { title }),
-      link: `https://${domain}${PUBLIC_PAGES.news.path}`,
-      selfLink: `https://${domain}${PUBLIC_PAGES.newsRss.path}`,
+      link: PUBLIC_PAGES.news.path,
+      selfLink: PUBLIC_PAGES.newsRss.path,
       title,
     },
     posts.map((post) => ({
       description: post.snippet,
-      link: `https://${domain}/news/${post.slug}`,
+      link: `/news/${post.slug}`,
       pubDate: post.created,
       title: post.name,
     })),

@@ -9,21 +9,13 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   expectApiDeleteOk,
   expectApiError,
   expectJson,
 } from "#test/blackbox/api.ts";
-import {
-  ADMIN_QUESTIONS,
-  API_QUESTIONS,
-  addAnswerApi,
-  createQuestionApi,
-  QuestionEnvelope,
-  QuestionListEnvelope,
-} from "#test/blackbox/questions/support.ts";
 import {
   expectChildNotFound,
   expectRefusedApiWrites,
@@ -38,6 +30,14 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { measureWarmRequest } from "#test-utils/record-queries.ts";
+import {
+  ADMIN_QUESTIONS,
+  API_QUESTIONS,
+  addAnswerApi,
+  createQuestionApi,
+  QuestionEnvelope,
+  QuestionListEnvelope,
+} from "./support.ts";
 
 const UNKNOWN_DISPLAY_TYPE =
   "Display as must be radio buttons, a select box, or free text";

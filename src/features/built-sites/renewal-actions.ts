@@ -4,15 +4,15 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
-import { pickTierListing } from "#shared/renewal-tier.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import { pickTierListing } from "#shared/renewal/tier.ts";
 import type { Outcome } from "#shared/result.ts";
 import {
   addMonthsToRenewalDeadline,
   provisionSiteRenewal,
   renewalUrlFor,
   syncReadOnlyFrom,
-} from "#shared/site-renewal.ts";
+} from "#shared/site/renewal.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { type BuiltSitePost, builtSiteFormPost } from "./form.ts";
@@ -61,7 +61,7 @@ const reservedRenewalError = (site: BuiltSite) =>
 /** Run the write only when the site's renewal URL is not reserved-unconfirmed. */
 const whenProvisioned =
   (write: RenewalWrite): BuiltSitePost =>
-  (site, _session, form) => {
+  (site, form) => {
     const blocked = reservedRenewalError(site);
     return blocked !== undefined ? blocked : write(site, form);
   };
@@ -167,6 +167,6 @@ export const handleReSyncDeadline = builtSiteFormPost((site) =>
   resyncDeadline(site),
 );
 
-export const handleProvisionRenewal = builtSiteFormPost(
-  (site, _session, form) => provisionRenewal(site, form),
+export const handleProvisionRenewal = builtSiteFormPost((site, form) =>
+  provisionRenewal(site, form),
 );

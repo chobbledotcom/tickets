@@ -18,10 +18,10 @@ import {
   refundMoneyMatchesCapture,
   refundMoneyReturned,
 } from "#payment/resources.ts";
-import { toMinorUnits } from "#shared/currency.ts";
-import { sumupApi } from "#shared/sumup.ts";
+import { toMinorUnits } from "#shared/currency/index.ts";
 import { exceedsCurrencyPrecision } from "#shared/validation/money.ts";
 import type { SumupRefundSubmission } from "./failures.ts";
+import { sumupApi } from "./index.ts";
 import type { SumupTransactionMoney } from "./transaction.ts";
 import type { SumupEventStatus } from "./wire.ts";
 

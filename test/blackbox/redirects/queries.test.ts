@@ -6,17 +6,12 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  addRedirect,
-  deleteRedirect,
-  shopWith,
-  visit,
-} from "#test/blackbox/redirects/support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   observeTransactions,
   wrapDbClient,
 } from "#test-utils/record-queries.ts";
+import { addRedirect, deleteRedirect, shopWith, visit } from "./support.ts";
 
 type Sent = { args: unknown[]; sql: string };
 

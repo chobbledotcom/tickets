@@ -10,10 +10,10 @@
 
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import { htmlResponse } from "#features/response.ts";
-import { guardedDestinationRoutes } from "#features/route-gates.ts";
+import { htmlResponse } from "#features/http/response.ts";
+import { guardedDestinationRoutes } from "#features/http/route-gates.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { renderPageMarkdown } from "#shared/markdown.ts";
+import { renderPageMarkdown } from "#shared/markdown/index.ts";
 
 export const adminHandlers = defineAdminRoutes({
   ...guardedDestinationRoutes({
@@ -21,7 +21,7 @@ export const adminHandlers = defineAdminRoutes({
       post:
         ({ formGuard }) =>
         (request) =>
-          formGuard(request, async (_session, form) => {
+          formGuard(request, async (form) => {
             const content = form.getString("content");
             if (content.length > MAX_TEXTAREA_LENGTH) {
               return htmlResponse("Content too long", 413);

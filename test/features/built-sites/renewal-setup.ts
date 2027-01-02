@@ -5,7 +5,7 @@ import {
   updateBuiltSiteRenewalState,
 } from "#features/built-sites/db.ts";
 import type { BuiltSite } from "#features/built-sites/types.ts";
-import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   createTestBuiltSite,

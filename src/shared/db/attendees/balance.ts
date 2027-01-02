@@ -43,7 +43,7 @@ import { update } from "#db/write.ts";
 import { markOpenInvoicesPaidStatement } from "#features/invoices/db.ts";
 import { requirePaidDefaultStatus } from "#features/statuses/db.ts";
 import { mapNotNullish, mapParallel, requiredMapValue, sumOf } from "#fp";
-import { formatCurrency } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency/index.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ExistingLine } from "./atomic-update.ts";

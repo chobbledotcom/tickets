@@ -49,9 +49,10 @@ import {
   type ContactInfoKey,
   contactInfoFrom,
   pickContactInfo,
-} from "#shared/contact-info.ts";
+} from "#shared/contact/info.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { requireRequestPrivateKey } from "#shared/session/private-key.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 import { ATTENDEE_KIND } from "./kind.ts";
 
@@ -115,10 +116,13 @@ type DecryptPiiBlobOptions = HybridDecryptOptions & {
  * unless `{ paidListing: true }` is set. */
 export const decryptPiiBlob = async (
   encrypted: OwnerKeyEncrypted,
-  privateKey: CryptoKey,
   options?: DecryptPiiBlobOptions,
 ): Promise<AttendeePii> => {
-  const json = await decryptWithOwnerKey(encrypted, privateKey, options);
+  const json = await decryptWithOwnerKey(
+    encrypted,
+    await requireRequestPrivateKey(),
+    options,
+  );
   const blob = parsePiiBlob(json);
   return {
     ...contactInfoFrom((key) => blob[CONTACT_INFO_FIELDS[key].blob]),
@@ -169,17 +173,14 @@ export type DecryptedAttendeeRow<R extends RawAttendeeRow> = Omit<
  */
 export const decryptAttendeeFields = async <R extends RawAttendeeRow>(
   row: R,
-  privateKey: CryptoKey,
   paidListing = true,
 ): Promise<DecryptedAttendeeRow<R>> => {
   // Rows here come from the database, where pii_blob is owner-key ciphertext.
   // The "" sentinel exists only on just-created in-memory echoes, which are
   // never decrypted.
-  const pii = await decryptPiiBlob(
-    row.pii_blob as OwnerKeyEncrypted,
-    privateKey,
-    { paidListing },
-  );
+  const pii = await decryptPiiBlob(row.pii_blob as OwnerKeyEncrypted, {
+    paidListing,
+  });
   return {
     ...row,
     ...pii,
@@ -226,11 +227,10 @@ export const encryptAttendeeFields = async (
  */
 export const decryptAttendees = <R extends RawAttendeeRow>(
   rows: R[],
-  privateKey: CryptoKey,
   paidListing = true,
 ): Promise<DecryptedAttendeeRow<R>[]> =>
   mapConcurrent(CRYPTO_CONCURRENCY, (row: R) =>
-    decryptAttendeeFields(row, privateKey, paidListing),
+    decryptAttendeeFields(row, paidListing),
   )(rows);
 
 /**
@@ -239,9 +239,8 @@ export const decryptAttendees = <R extends RawAttendeeRow>(
  */
 export const decryptAttendeeOrNull = <R extends RawAttendeeRow>(
   row: R | null,
-  privateKey: CryptoKey,
 ): Promise<DecryptedAttendeeRow<R> | null> =>
-  row ? decryptAttendeeFields(row, privateKey) : Promise.resolve(null);
+  row ? decryptAttendeeFields(row) : Promise.resolve(null);
 
 /** Keeps only attendees with at least one real (quantity > 0) booking line. A
  * no-quantity placeholder (interested or cancelled) has no valid ticket URL
@@ -293,7 +292,7 @@ const EMAIL_CHECK_PAGE_SIZE = 100;
 type AudienceContact = { id: number; pii_blob: OwnerKeyEncrypted };
 
 /** Only a full page without an address needs another trip. */
-const recipientEmailPart = (scope: SqlStatement, privateKey: CryptoKey) => {
+const recipientEmailPart = (scope: SqlStatement) => {
   const where = audienceWhere(scope);
   const page = (afterId: number) =>
     typedSql<RowsStatement<AudienceContact>>(
@@ -304,7 +303,7 @@ const recipientEmailPart = (scope: SqlStatement, privateKey: CryptoKey) => {
   const hasAddress = (first: AudienceContact[]): Promise<boolean> =>
     iterateUntilAsync(first, async (rows) => {
       for (const row of rows) {
-        const pii = await decryptPiiBlob(row.pii_blob, privateKey, {
+        const pii = await decryptPiiBlob(row.pii_blob, {
           cache: false,
         });
         if (pii.email.trim() !== "") return { done: true, value: true };
@@ -342,10 +341,8 @@ export const audienceCountPart = (listingIds: number[] | "all") => {
 };
 
 /** The listing action uses the same address check as the compose page. */
-export const listingRecipientEmailPart = (
-  listingId: number,
-  privateKey: CryptoKey,
-) => recipientEmailPart(hasRealLineOnListings([listingId]), privateKey);
+export const listingRecipientEmailPart = (listingId: number) =>
+  recipientEmailPart(hasRealLineOnListings([listingId]));
 
 /** The same half-open range as capacity. A multi-day booking covers each day. */
 export const getAttendeePiiBlobsForListingDay = (
@@ -357,7 +354,6 @@ export const getAttendeePiiBlobsForListingDay = (
 /** Count every customer in scope, but open contacts only to the first address. */
 export const listingAudiencePart = (
   listingId: number,
-  privateKey: CryptoKey,
   day: DayRange | undefined,
 ) => {
   const scope = day
@@ -365,7 +361,7 @@ export const listingAudiencePart = (
     : hasRealLineOnListings([listingId]);
   return combinePageParts({
     attendeeCount: attendeeCountPart(scope),
-    hasEmail: recipientEmailPart(scope, privateKey),
+    hasEmail: recipientEmailPart(scope),
   });
 };
 

@@ -15,22 +15,21 @@ import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { ADMIN_API, withAuth } from "#features/auth.ts";
+import { ADMIN_API, withAuth } from "#features/auth/index.ts";
 import { logLinkActivity } from "#features/external-sources/api-routes.ts";
 import { linkNewAttendee } from "#features/external-sources/new-record-link.ts";
-import { jsonResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { jsonResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { byId } from "#fp";
 import {
   type CreateAdjustment,
   taxableChargeAmounts,
-} from "#shared/checkout-complete.ts";
-import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
+} from "#shared/checkout/complete.ts";
+import { listPriceOrder, type PricedOrder } from "#shared/checkout/pricing.ts";
 import { ATTENDEE_FEATURE_KEYS } from "#shared/records/attendee-answer-keys.ts";
 import { withoutHiddenKeys } from "#shared/records/write-access.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { featureOffResponse } from "#shared/rest/resource-feature.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { Attendee } from "#types";
 import { type ApiExternalLink, holderOfExternalLink } from "./api-external.ts";
 import {
@@ -81,9 +80,7 @@ const existingAttendeeResponse = async (
   existing: Attendee,
 ): Promise<Response> =>
   jsonResponse({
-    attendee: toApiAttendee(
-      await decryptAttendeeFields(existing, await requireRequestPrivateKey()),
-    ),
+    attendee: toApiAttendee(await decryptAttendeeFields(existing)),
   });
 
 /** The answer for a retried create, or null when the create is new. A caller
@@ -182,7 +179,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
 /** Handle POST /api/admin/attendees. Staff-only, matching the dashboard's
  *  attendee create surface (areas-a-l.ts "attendees"). */
 export const handleCreateAttendee: RouteHandlerFn = (request) =>
-  withAuth(request, ADMIN_API, async (_session, body) =>
+  withAuth(request, ADMIN_API, async (body) =>
     answerParsed(parseCreateBody(body), (parsedValue) => {
       if (
         parsedValue.externalLink !== undefined &&

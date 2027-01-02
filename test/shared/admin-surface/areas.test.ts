@@ -14,7 +14,7 @@ import {
   adminPattern,
   recordAreaIds,
   recordAreaPatterns,
-} from "#shared/admin-surface.ts";
+} from "#shared/admin-surface/index.ts";
 import { ALL_ADMIN_LEVELS } from "#types";
 
 const routes = Object.values(ADMIN_SURFACE.destinations);

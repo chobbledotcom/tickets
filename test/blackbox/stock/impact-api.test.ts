@@ -8,6 +8,9 @@ import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { activityLogEntries } from "#test/blackbox/record-pages.ts";
 import { addBooking, createdId } from "#test/blackbox/seed.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { pageText } from "#test-utils/test-browser/parsing.ts";
 import {
   addBulkItem,
   addItem,
@@ -19,20 +22,9 @@ import {
   PATH,
   type StockRoom,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import {
-  addPool,
-  linkPoolListing,
-  POOLS_PATH,
-} from "#test/blackbox/stock/pools.ts";
-import {
-  needRows,
-  reserve,
-  stockBooking,
-} from "#test/blackbox/stock/reservations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { pageRoot } from "#test-utils/test-browser/page.ts";
-import { pageText } from "#test-utils/test-browser/parsing.ts";
+} from "./items.ts";
+import { addPool, linkPoolListing, POOLS_PATH } from "./pools.ts";
+import { needRows, reserve, stockBooking } from "./reservations.ts";
 
 const stock = (app: App, id: number) => app.get(`/admin/attendees/${id}/stock`);
 

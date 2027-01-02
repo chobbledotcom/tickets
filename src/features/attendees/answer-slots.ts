@@ -1,4 +1,5 @@
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
+import { readPart } from "#db/fill-together.ts";
 import type { LineSlot, Question } from "#db/question-types.ts";
 import {
   asksEachLine,
@@ -9,11 +10,11 @@ import {
   lineSlotOf,
 } from "#db/questions/line-answers.ts";
 import {
-  getQuestionsWithListingIds,
+  assignedQuestionsPart,
   type QuestionListingMap,
 } from "#db/questions/queries.ts";
 import { unique } from "#fp";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { formatDateRangeLabel } from "#shared/dates/labels.ts";
 import { flatText } from "#shared/flat-text.ts";
 
 export type AnswerSlot = LineSlot & {
@@ -36,11 +37,15 @@ export const answerSlotOf = (line: {
   startAt: dateToStartEnd(line.date ?? null).startAt,
 });
 
+/** Build a page part for the questions assigned to these booking rows. */
+export const questionsForAnswerSlotsPart = (
+  slots: readonly Pick<AnswerSlot, "listingId">[],
+) => assignedQuestionsPart(unique(slots.map(({ listingId }) => listingId)));
+
 /** Read the questions assigned to at least one of these booking rows. */
 export const questionsForAnswerSlots = (
   slots: readonly Pick<AnswerSlot, "listingId">[],
-) =>
-  getQuestionsWithListingIds(unique(slots.map(({ listingId }) => listingId)));
+) => readPart(questionsForAnswerSlotsPart(slots));
 
 /** A line answer names a question assigned to that row's listing. */
 export const asksOnSlot = (

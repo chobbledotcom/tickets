@@ -10,7 +10,7 @@ import {
   withClaimDir,
   withTestClaim,
   writeClaim,
-} from "#test/scripts/stale-claim/helpers.ts";
+} from "./helpers.ts";
 
 describe("taking a claim", () => {
   it("takes a free claim, writing who holds it and since when", async () => {

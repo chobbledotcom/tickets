@@ -58,7 +58,7 @@ describeWithEnv("server webhooks > signature validation", { db: true }, () => {
     await setupStripe();
 
     const { stripePaymentProvider } = await import(
-      "#shared/stripe-provider.ts"
+      "#shared/stripe/provider.ts"
     );
     using _mockVerify = stub(
       stripePaymentProvider,

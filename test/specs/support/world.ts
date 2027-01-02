@@ -2,26 +2,8 @@ import type { ChargeMoney } from "#payment/resources.ts";
 import type { CleanupTask } from "#scripts/cleanup.ts";
 import type { EvidencePages } from "#scripts/specs/evidence/pages.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
-import type { ApiAnswer } from "#test/specs/support/booking-api.ts";
-import type { ThingForSale } from "#test/specs/support/bundles.ts";
-import type { DoorAnswer, QueuedDelivery } from "#test/specs/support/door.ts";
-import type {
-  PutsThingsBack,
-  RemembersThings,
-  ThingKind,
-  ThingsByKind,
-} from "#test/specs/support/memory.ts";
-import type {
-  BookingAttempt,
-  OrderInHand,
-} from "#test/specs/support/public-booking.ts";
 import type { RefundLedgerFault } from "#test/specs/support/refund-safety/faults.ts";
 import type { RefundSafetyState } from "#test/specs/support/refund-safety/state.ts";
-import type {
-  CodeOnScreen,
-  WhereTheCodeLed,
-} from "#test/specs/support/shown-code.ts";
-import type { LostSumupPayment } from "#test/specs/support/sumup-recovery.ts";
 import type { World } from "#test-utils/cucumber.ts";
 import { withEnv } from "#test-utils/env.ts";
 import type { RecordedFetchCall } from "#test-utils/mocks.ts";
@@ -29,6 +11,18 @@ import type {
   JourneyCatalogSpec,
   OrderJourneyCtx,
 } from "#test-utils/order-journey.ts";
+import type { ApiAnswer } from "./booking-api.ts";
+import type { ThingForSale } from "./bundles.ts";
+import type { DoorAnswer, QueuedDelivery } from "./door.ts";
+import type {
+  PutsThingsBack,
+  RemembersThings,
+  ThingKind,
+  ThingsByKind,
+} from "./memory.ts";
+import type { BookingAttempt, OrderInHand } from "./public-booking.ts";
+import type { CodeOnScreen, WhereTheCodeLed } from "./shown-code.ts";
+import type { LostSumupPayment } from "./sumup-recovery.ts";
 
 /** Something a story does, told which one to do it to. The three below differ
  * only in what that second word means — the name of a thing for sale, a

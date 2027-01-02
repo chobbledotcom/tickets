@@ -6,12 +6,12 @@
  *  entry appear only while the page has something to show. */
 
 import { settingsRead } from "#db/settings/read.ts";
+import { notFoundResponse } from "#features/http/response.ts";
+import { createRouter, defineRoutes } from "#features/http/router.ts";
 import { publicIndex } from "#features/public/public-index.ts";
-import { notFoundResponse } from "#features/response.ts";
-import { createRouter, defineRoutes } from "#features/router.ts";
-import { PUBLIC_PAGES } from "#shared/public-pages.ts";
-import { requirePublicSite } from "#shared/public-site.ts";
-import { getIframeMode } from "#shared/request-context.ts";
+import { PUBLIC_PAGES } from "#shared/public/pages.ts";
+import { requirePublicSite } from "#shared/public/site.ts";
+import { getIframeMode } from "#shared/request/context.ts";
 import { reviewCards } from "./db.ts";
 import { reviewsPage } from "./public-templates.tsx";
 

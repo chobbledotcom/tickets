@@ -8,7 +8,7 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";

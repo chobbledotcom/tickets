@@ -7,14 +7,14 @@
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { clearSessionCookie } from "#shared/cookies.ts";
-import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
+import { existingPaymentProviderState } from "#payment/existing-provider.ts";
 import {
   PAYMENT_PROVIDERS,
   providerCurrencyBlock,
-} from "#shared/payment-providers.ts";
-import { ok } from "#shared/response.ts";
-import type { RequestRoute } from "#shared/response-steps.ts";
+} from "#payment/providers.ts";
+import { clearSessionCookie } from "#shared/cookies.ts";
+import { ok } from "#shared/response/index.ts";
+import type { RequestRoute } from "#shared/response/steps.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { isPaymentProvider } from "#types";
 import {
@@ -22,7 +22,12 @@ import {
   getResetDatabaseForm,
 } from "./database-reset.ts";
 import type { SettingsFormSaver, SettingsFormValues } from "./form-handler.ts";
-import { formTask, settingsEndpointOk, settingsPageRoute } from "./helpers.ts";
+import {
+  formTask,
+  settingsEndpointOk,
+  settingsPageRoute,
+  validatedSettingsPageRoute,
+} from "./helpers.ts";
 
 /** Save handler for POST /admin/settings/payment-provider — owner only. */
 export const paymentProviderSaver: SettingsFormSaver<
@@ -79,13 +84,11 @@ export const handlePaymentProviderRecoveryPost: RequestRoute =
 /**
  * Handle POST /admin/settings/reset-database - owner only
  */
-export const handleResetDatabasePost = settingsPageRoute("advanced")(
-  async (form, errorPage) => {
-    const phraseResult = getResetDatabaseForm().validate(form);
-    if (!phraseResult.valid) {
-      return errorPage(phraseResult.error, "settings-reset-database");
-    }
-
+export const handleResetDatabasePost = validatedSettingsPageRoute(
+  "advanced",
+  getResetDatabaseForm,
+  "settings-reset-database",
+  async () => {
     // No activity-log line: the reset drops the table the line writes to.
     await deleteStorageAndResetDatabase();
 

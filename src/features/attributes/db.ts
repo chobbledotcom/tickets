@@ -36,7 +36,7 @@ import type { SqlStatement } from "#db/sql.ts";
 import { refuseTheWriteOn, txIdSet } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
 import { mapFields, mapNotNullish, unique } from "#fp";
-import { mapGroupedRows, mapMapValues } from "#shared/fp-records.ts";
+import { mapGroupedRows, mapMapValues } from "#shared/fp/records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   type AttributeScope,

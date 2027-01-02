@@ -10,8 +10,8 @@ import { it } from "@std/testing/bdd";
 import {
   readOnlyGetRoutePatterns,
   readOnlyWriteRoutePatterns,
-} from "#shared/admin-pages.ts";
-import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
+} from "#shared/admin/pages.ts";
+import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface/index.ts";
 import {
   type DeclaredRoute,
   declaredRoutes,

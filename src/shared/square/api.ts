@@ -1,8 +1,8 @@
+import type { CheckoutIntent } from "#payment/index.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
 import type { FetchResult } from "#shared/fetch.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
 import { createSquarePaymentLink, type PaymentLinkResult } from "./checkout.ts";
 import {
   getSquareClient,
@@ -23,10 +23,7 @@ type SquareApi = {
   getSquareClient(): Promise<SquareClient | null>;
   resetSquareClient(): void;
   testSquareConnection(): Promise<SquareConnectionTestResult>;
-  createPaymentLink(
-    intent: CheckoutIntent,
-    baseUrl: string,
-  ): Promise<PaymentLinkResult>;
+  createPaymentLink(intent: CheckoutIntent): Promise<PaymentLinkResult>;
   readOrder(orderId: string): Promise<ProviderRead<SquareOrder>>;
   readPayment(paymentId: string): Promise<ProviderRead<SquarePayment>>;
   refundCharge(
@@ -38,8 +35,7 @@ const getClient = () => squareApi.getSquareClient();
 
 /** The single stubbable seam shared by Square production code and tests. */
 export const squareApi: SquareApi = {
-  createPaymentLink: (intent, baseUrl) =>
-    createSquarePaymentLink(getClient, intent, baseUrl),
+  createPaymentLink: (intent) => createSquarePaymentLink(getClient, intent),
   endLink: (linkId) => endSquareLink(getClient, linkId),
   getSquareClient,
   readOrder: (orderId) => readSquareOrder(getClient, orderId),

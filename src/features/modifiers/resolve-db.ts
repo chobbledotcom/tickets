@@ -3,6 +3,7 @@
  * Stored `calc_value` is a positive magnitude converted here to signed pricing.
  */
 
+import { itemsSubtotal } from "#booking/fee.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { TxScope } from "#db/client.ts";
 import { getVisits, hashEmail, hashPhone } from "#db/contact-preferences.ts";
@@ -11,14 +12,13 @@ import { listingGroups } from "#db/groups/table.ts";
 import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { addToTotal, byId, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
-import { itemsSubtotal } from "#shared/booking-fee.ts";
-import { formatCurrency, toMinorUnits } from "#shared/currency.ts";
+import type { CheckoutItem, ModifierSpec } from "#payment/index.ts";
+import { formatCurrency, toMinorUnits } from "#shared/currency/index.ts";
 import { matchKey } from "#shared/keys.ts";
 import {
   scopeIsChildDeadEnd,
   scopeReachesPage,
-} from "#shared/listing-parents-rules.ts";
-import type { CheckoutItem, ModifierSpec } from "#shared/payments.ts";
+} from "#shared/listings/parents-rules.ts";
 import type { Modifier } from "#types";
 import {
   bookingModifierRows,

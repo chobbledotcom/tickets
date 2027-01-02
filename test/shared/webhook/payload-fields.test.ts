@@ -10,8 +10,7 @@ import type { RegistrationPackagePricing } from "#shared/registration-package-fa
 import {
   buildWebhookPayload,
   type RegistrationEntry,
-} from "#shared/webhook.ts";
-import { defaultEntries } from "#test/shared/webhook/helpers.ts";
+} from "#shared/webhook/index.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   makeTestAttendee,
@@ -19,6 +18,7 @@ import {
   makeTestListing,
 } from "#test-utils/factories.ts";
 import type { EmailEntry } from "#test-utils/internal.ts";
+import { defaultEntries } from "./helpers.ts";
 
 /** Assert each field a record reports, so a record's whole report reads as one
  *  table. */

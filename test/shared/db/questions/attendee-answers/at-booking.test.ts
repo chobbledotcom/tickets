@@ -22,10 +22,11 @@ import {
   seedChoiceAndTextQuestions,
 } from "#test/shared/db/questions/helpers.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { runUpgradeFromRelease } from "#test-utils/migrations.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
+import { reloadSettings } from "#test-utils/settings-accessors.ts";
 
 const attendeesWithChangedAnswers = (ids: number[]) =>
   readTestPart(changedAnswersPart(ids));
@@ -59,7 +60,7 @@ const recordRows = (attendeeId: number) =>
   );
 
 const bookedAnswers = (attendeeId: number) =>
-  readTestPart(bookedAnswersPart(attendeeId, getTestPrivateKey));
+  withTestSession(() => readTestPart(bookedAnswersPart(attendeeId)));
 
 const recordedQuestionIds = async (attendeeId: number): Promise<number[]> =>
   (await recordRows(attendeeId)).map((row) => row.question_id);
@@ -72,31 +73,35 @@ const seedSmallChangedToLarge = async () => {
   return seeded;
 };
 
+const expectedSizeAndNotes = (sizeId: number, notesId: number) => [
+  {
+    answer: "Small",
+    answerAtBooking: "Small",
+    askedAs: "Size?",
+    changed: false,
+    changesPrice: false,
+    question: "Size?",
+    questionId: sizeId,
+  },
+  {
+    answer: null,
+    answerAtBooking: null,
+    askedAs: "Notes?",
+    changed: false,
+    changesPrice: false,
+    question: "Notes?",
+    questionId: notesId,
+  },
+];
+
 describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
   it("records every question the listing asked, answered or blank", async () => {
     const { attendee, book, notes, size, small } = await seedBooking();
     await book({ answerIds: [small.id] });
 
-    expect(await bookedAnswers(attendee.id)).toEqual([
-      {
-        answer: "Small",
-        answerAtBooking: "Small",
-        askedAs: "Size?",
-        changed: false,
-        changesPrice: false,
-        question: "Size?",
-        questionId: size.id,
-      },
-      {
-        answer: null,
-        answerAtBooking: null,
-        askedAs: "Notes?",
-        changed: false,
-        changesPrice: false,
-        question: "Notes?",
-        questionId: notes.id,
-      },
-    ]);
+    expect(await bookedAnswers(attendee.id)).toEqual(
+      expectedSizeAndNotes(size.id, notes.id),
+    );
   });
 
   it("records the questions of a booking that gave no answers", async () => {
@@ -308,16 +313,14 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     await bookRecorded({ answerIds: [recordedSmall.id] });
     await editRecorded({ answerIds: [recordedLarge.id] });
 
-    const privateKey = await getTestPrivateKey();
     const readBooked = (attendeeId: number) =>
-      readTestPart(
-        bookedAnswersPart(attendeeId, () => Promise.resolve(privateKey)),
-      );
+      withTestSession(() => readTestPart(bookedAnswersPart(attendeeId)));
 
     await runUpgradeFromRelease(
       "Keep the original answers for each booking line.",
       "2026-12-05_backfill_answers_at_booking",
     );
+    await reloadSettings(["wrapped_private_key"]);
 
     expect(await readBooked(legacy.id)).toEqual([
       {
@@ -361,17 +364,12 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
   });
 
   it("reads the owner key only when there is free text to show", async () => {
-    const { attendee, book, small } = await seedBooking();
+    const { attendee, book, notes, size, small } = await seedBooking();
     await book({ answerIds: [small.id] });
-    let keyReads = 0;
 
-    await readTestPart(
-      bookedAnswersPart(attendee.id, () => {
-        keyReads++;
-        return getTestPrivateKey();
-      }),
-    );
-    expect(keyReads).toBe(0);
+    // Runs outside withTestSession: succeeds only when no key is requested.
+    const rows = await readTestPart(bookedAnswersPart(attendee.id));
+    expect(rows).toEqual(expectedSizeAndNotes(size.id, notes.id));
   });
 
   it("deletes the record with the attendee", async () => {

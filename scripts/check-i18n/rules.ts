@@ -127,7 +127,7 @@ const templatePropLeftovers = (code: string): string[] =>
   );
 
 /** The response helpers whose second argument is a flash message. ok and
- * fail wrap redirect in src/shared/response.ts. */
+ * fail wrap redirect in src/shared/response/index.ts. */
 const FLASH_CALL =
   /(?<![A-Za-z0-9_$.])(errorRedirect|infoRedirect|redirect|ok|fail)\s*\(/g;
 

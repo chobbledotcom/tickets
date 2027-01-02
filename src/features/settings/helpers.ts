@@ -13,24 +13,28 @@ import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import {
   type AuthPolicy,
-  type AuthSession,
   gatedPost,
   OWNER_FORM,
   withAuth,
-} from "#features/auth.ts";
-import { errorRedirect, jsonResponse, redirect } from "#features/response.ts";
+} from "#features/auth/index.ts";
+import {
+  errorRedirect,
+  jsonResponse,
+  redirect,
+} from "#features/http/response.ts";
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { adminPattern } from "#shared/admin-surface/index.ts";
+import type { FormValidator } from "#shared/forms/app.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   processSecretField,
   type SecretFieldResult,
 } from "#shared/forms/secret.ts";
 import type { ValidationResult } from "#shared/forms/validation.ts";
 import { mapValidationError } from "#shared/optional-validate.ts";
-import { ok } from "#shared/response.ts";
-import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
+import { ok } from "#shared/response/index.ts";
+import type { RequestRoute, ResponseHandler } from "#shared/response/steps.ts";
 import {
   type SettingsEndpointName,
   settingsEndpointReturnPath,
@@ -47,7 +51,7 @@ import {
 type ErrorPageFn = ResponseHandler<[error: string, formId?: string]>;
 
 type SettingsFormHandler = ResponseHandler<
-  [form: FormParams, errorPage: ErrorPageFn, session: AuthSession]
+  [form: FormParams, errorPage: ErrorPageFn]
 >;
 
 type ValidateFn<T> = (value: T) => string | null | Promise<string | null>;
@@ -88,20 +92,29 @@ const formIdOf = (
  * It defaults to owner-only. Pass a wider policy for pages other roles can
  * save. */
 const wrapRoute = (path: string, auth: AuthPolicy<"form"> = OWNER_FORM) => {
-  const mkErrorPage =
-    (_session: AuthSession) =>
-    (error: string, formId?: string): Response =>
-      errorRedirect(path, error, formId);
+  const errorPage: ErrorPageFn = (error, formId) =>
+    errorRedirect(path, error, formId);
   return (handler: SettingsFormHandler) =>
     (request: Request): Promise<Response> =>
-      withAuth(request, auth, (session, form) =>
-        handler(form, mkErrorPage(session), session),
-      );
+      withAuth(request, auth, (form) => handler(form, errorPage));
 };
 
 /** Owner auth form route for one settings page — errors land on that page. */
 export const settingsPageRoute = (page: SettingsPageKey) =>
   wrapRoute(settingsPagePath(page));
+
+/** Owner settings route that validates a form before calling `handle`. */
+export const validatedSettingsPageRoute = <TValues>(
+  page: SettingsPageKey,
+  getForm: () => FormValidator<TValues>,
+  formId: string,
+  handle: (values: TValues, errorPage: ErrorPageFn) => Promise<Response>,
+): RequestRoute =>
+  settingsPageRoute(page)(async (form, errorPage) => {
+    const validation = getForm().validate(form);
+    if (!validation.valid) return errorPage(validation.error, formId);
+    return handle(validation.values, errorPage);
+  });
 
 /** A success message beside the form that posts to a settings endpoint. */
 export const settingsEndpointOk = (
@@ -122,12 +135,12 @@ export const withSettingsFields =
     endpoint: SettingsEndpointName | undefined,
     handler: SettingsFormHandler,
   ): SettingsFormHandler =>
-  (form, errorPage, session) => {
+  (form, errorPage) => {
     const fields = endpoint ? settingsFormFields(endpoint) : [];
     const error = formFieldError(form, fields);
     return error
       ? errorPage(error, formIdOf(endpoint))
-      : handler(form, errorPage, session);
+      : handler(form, errorPage);
   };
 
 /** Owner auth POST that runs a "test connection" function and returns its
@@ -255,13 +268,12 @@ const settingsFormRouteHandler = <T>(
     parse: (form: FormParams) => ValidationResult<T>;
   },
 ): RequestRoute =>
-  asRoute(cfg, (form, errorPage, session) => {
+  asRoute(cfg, (form, errorPage) => {
     const parsed = cfg.parse(form);
     if (!parsed.valid) return errorPage(parsed.error, formIdOf(cfg.endpoint));
     return settingsValueHandler({ ...cfg, extract: () => parsed.values })(
       form,
       errorPage,
-      session,
     );
   });
 

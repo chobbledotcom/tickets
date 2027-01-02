@@ -1,11 +1,11 @@
 // effects: pure
 import { map } from "#fp";
 import { t } from "#i18n";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { Flash } from "#shared/forms/flash.tsx";
-import { inferTemplate } from "#shared/listing-templates.ts";
+import { inferTemplate } from "#shared/listings/templates.ts";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
 import { MoneyAdjustSection } from "#templates/admin/money-adjust-section.tsx";
-import { navCtx } from "#templates/admin/nav.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import {
   AdminPostForm,
@@ -97,12 +97,10 @@ const ListingChildrenSection = ({
   </StackDetails>
 );
 
-export const ListingEditPanel = ({
+const renderListingEditPanel = ({
   listing,
   groups,
   categories = [],
-  session,
-  surface,
   error,
   aggregateRecalculation,
   parents,
@@ -115,14 +113,15 @@ export const ListingEditPanel = ({
     offeredUnder.length > 0
       ? offeredUnder.map((parent) => parent.name).join(", ")
       : null;
-  const resolvedSurface = surface ?? navCtx(session.adminLevel);
-  const storageEnabled = resolvedSurface.storage;
-  const builderEnabled = resolvedSurface.builder;
+  const {
+    adminLevel,
+    builder: builderEnabled,
+    storage: storageEnabled,
+  } = currentAdminSurface();
   const durationWarning = String(<DurationWarning listing={listing} />);
   const template = inferTemplate(listing);
-  const showFinancials = isStaffRole(session.adminLevel);
+  const showFinancials = isStaffRole(adminLevel);
   const form = listingFormState(
-    session,
     groups,
     selectedGroupIds,
     template,
@@ -189,7 +188,6 @@ export const ListingEditPanel = ({
           currentValue={listing.income}
           destination="listingIncome"
           id={listing.id}
-          surface={resolvedSurface}
         />
       )}
       {storageEnabled && listing.attachmentName && (
@@ -219,5 +217,9 @@ export const ListingEditPanel = ({
     </>
   );
 };
+
+export const ListingEditPanel = (
+  options: ListingEditPanelOptions,
+): JSX.Element => renderListingEditPanel(options);
 
 export type { ListingEditPanelOptions } from "./types.ts";

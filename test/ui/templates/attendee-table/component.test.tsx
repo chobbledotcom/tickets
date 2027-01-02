@@ -1,21 +1,26 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import {
+  resetEffectiveDomain,
+  setEffectiveDomainForTest,
+} from "#shared/config.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { testAttendee } from "#test-utils/factories.ts";
+import { testRadioQuestion } from "#test-utils/factories-questions.ts";
+import { withSetting } from "#test-utils/settings.ts";
 import {
   attendeeTableSuite,
   makeOpts,
   makeRow,
   render,
   zaraAliceRows,
-} from "#test/ui/templates/attendee-table/shared.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { testAttendee } from "#test-utils/factories.ts";
-import { testRadioQuestion } from "#test-utils/factories-questions.ts";
+} from "./shared.ts";
 
 attendeeTableSuite(() => {
   describe("component", () => {
-    it("orchestrates a supplied layout, filters, and column context", () => {
+    it("orchestrates a supplied layout, filters, and column context", async () => {
       const columnLayout = configurableTableLayouts.attendee.parse(
         '{{registered | date: "%Y"}}, {{phone}}, {{ticket}}',
       );
@@ -24,14 +29,21 @@ attendeeTableSuite(() => {
         phone: "0234 567 8900",
         ticket_token: "custom-token",
       });
-      const html = render(
-        makeOpts({
-          allowedDomain: "tickets.example.test",
-          columnLayout,
-          phonePrefix: "1",
-          rows: [makeRow({ attendee })],
-        }),
-      );
+      setEffectiveDomainForTest("tickets.example.test");
+      const html = await (async () => {
+        try {
+          return await withSetting({ phone_prefix: "+1" }, () =>
+            render(
+              makeOpts({
+                columnLayout,
+                rows: [makeRow({ attendee })],
+              }),
+            ),
+          );
+        } finally {
+          resetEffectiveDomain();
+        }
+      })();
 
       expectIncludesAll(html, [
         "<thead><tr><th>Ordered</th><th>Phone</th><th>Order</th></tr></thead>",

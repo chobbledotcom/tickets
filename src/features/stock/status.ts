@@ -6,12 +6,15 @@ import {
   type RouteTable,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { createIdEntityHandler, type EntityLoader } from "#features/entity.ts";
-import { adminRedirect } from "#features/response.ts";
-import { guardedDestinationRoute } from "#features/route-gates.ts";
+import {
+  createIdEntityHandler,
+  type EntityLoader,
+} from "#features/http/entity.ts";
+import { adminRedirect } from "#features/http/response.ts";
+import { guardedDestinationRoute } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   type RefusalWords,
   refusalVerdict,
@@ -42,9 +45,7 @@ export const stockFormPost = <Row extends { readonly id: number }>(
 ): RouteTable =>
   guardedDestinationRoute(destination, {
     post: ({ formGuard }) =>
-      createIdEntityHandler(load)(formGuard)((row, _session, form) =>
-        handle(row, form),
-      ),
+      createIdEntityHandler(load)(formGuard)((row, form) => handle(row, form)),
   });
 
 /** The routes of one stock record, with the route of its status button.

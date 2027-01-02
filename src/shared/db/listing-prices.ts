@@ -10,8 +10,8 @@
  */
 
 import * as v from "valibot";
-import { execute, type TxScope } from "#db/client.ts";
-import { projectPageRows, readPart } from "#db/fill-together.ts";
+import type { TxScope } from "#db/client.ts";
+import { type PagePart, projectPageRows, readPart } from "#db/fill-together.ts";
 import { requireTouchingRelationshipsTx } from "#db/listing-relationship-validation.ts";
 import {
   dayPricesFromRows,
@@ -43,7 +43,7 @@ import {
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
 import type { PackageMemberInput } from "#features/groups/fields.ts";
 import { mapNotNullish } from "#fp";
-import { foldGroupedForKeys, mapMapValues } from "#shared/fp-records.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -246,17 +246,6 @@ const groupDayPriceRows = (ids: IdFilter) =>
 export const groupDayPricesPart = (groupId: number) =>
   projectPageRows(groupDayPriceRows([groupId]), foldGroupDayRows);
 
-/** Include each requested group, even when no member has a day price. */
-export const groupDayPricesByGroupPart = (ids: readonly number[]) =>
-  projectPageRows(
-    ids.length ? groupDayPriceRows(ids) : null,
-    foldGroupedForKeys(
-      ids,
-      (row: DayPriceRow) => parseGroupDayPriceId(row.price_id).groupId,
-      foldGroupDayRows,
-    ),
-  );
-
 /** Day-price overrides keyed by group id for any IdFilter. */
 export const groupDayPricesByGroupIdPart = (ids: IdFilter) =>
   projectPageRows(
@@ -306,18 +295,13 @@ const DayCountPriceRowSchema = v.object({
 /** One listing's per-day-count prices from its `day_count` rows as a
  * {@link DayPrices} map. Used when a partial update cannot supply day prices,
  * matching how loaders project the rows in bulk. Empty when none exist. */
-export const getListingDayPrices = async (
-  listingId: number,
-): Promise<DayPrices> => {
-  const result = await execute(
+export const listingDayPricesPart = (listingId: number): PagePart<DayPrices> =>
+  projectPageRows(
     from(tables.listing_prices)
       .where({ listingId, priceType: PRICE_TYPE_DAY_COUNT })
       .pick("priceId", "unitPrice"),
+    (rows) => dayPricesFromRows(v.parse(v.array(DayCountPriceRowSchema), rows)),
   );
-  return dayPricesFromRows(
-    v.parse(v.array(DayCountPriceRowSchema), result.rows),
-  );
-};
 
 /** Replace day prices, finish any relationship change that depends on them, then
  * check every edge against the saved listing's final state. */

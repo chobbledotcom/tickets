@@ -8,7 +8,7 @@ import {
   PRODUCT_FRONTMATTER,
   scriptedApi,
   seedCatalog,
-} from "#test/integration/tooling/import-run/helpers.ts";
+} from "./helpers.ts";
 
 /** A site with no records, and attributes on or off. Any attribute call
  *  fails the run, because the stub has no attribute route. */

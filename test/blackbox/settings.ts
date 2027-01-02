@@ -8,7 +8,7 @@ import { it } from "@std/testing/bdd";
 import {
   ADMIN_FEATURES_BY_KEY,
   type AdminFeatureKey,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { type Api, createSessionApi } from "#test/blackbox/api.ts";
 import {

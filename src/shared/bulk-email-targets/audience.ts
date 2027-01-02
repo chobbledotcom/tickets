@@ -58,7 +58,7 @@ export const audienceSpec: TargetSpec<AudienceTarget> = {
     selected: target.audience,
   }),
   composeCopy: BULK_COMPOSE_COPY,
-  composeSummaryPart: async ({ audience }, _privateKey, now) => {
+  composeSummaryPart: async ({ audience }, now) => {
     const ids =
       audience === "all" ? audience : await audienceListingIds(audience, now);
     return projectPart(audienceCountPart(ids), (attendeeCount) => ({

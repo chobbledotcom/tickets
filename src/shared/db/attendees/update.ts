@@ -35,8 +35,8 @@ import {
   sumOf,
   unique,
 } from "#fp";
-import { countsPerDate } from "#shared/capacity-rules.ts";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { countsPerDate } from "#shared/capacity/rules.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { clampDurationDays, type ListingType } from "#types";
 import { attendeePiiWriteStatements } from "./pii-write.ts";
 import { ticketLinesQuery } from "./ticket-lines.ts";

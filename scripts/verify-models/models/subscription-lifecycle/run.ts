@@ -17,9 +17,9 @@ import {
   seedBooking,
   withModelDb,
 } from "#scripts/verify-models/fixtures/db.ts";
-import { type RecordCell, recordCell } from "#shared/fp-cells.ts";
+import { type RecordCell, recordCell } from "#shared/fp/cells.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import {
   type LifecycleCase,
   type LifecycleFacts,

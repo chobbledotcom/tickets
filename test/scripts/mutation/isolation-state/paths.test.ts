@@ -69,7 +69,7 @@ describe("mutation isolation paths", () => {
       expect(await pathExists(join(snapshot, ".env"))).toBe(false);
       expect(await pathExists(join(snapshot, "tickets.db"))).toBe(false);
       // Built browser assets come along so suites that read them at module
-      // load (src/features/assets.ts) do not die at import in the snapshot.
+      // load (src/features/app/assets.ts) do not die at import in the snapshot.
       expect(
         await Deno.readTextFile(
           join(snapshot, "src", "ui", "static", "app.js"),

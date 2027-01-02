@@ -5,14 +5,14 @@
  */
 
 import { CONFIG_KEYS } from "#db/settings.ts";
-import { defineRoutes } from "#features/router.ts";
+import { defineRoutes } from "#features/http/router.ts";
 import {
   ADMIN_SHELL_MESSAGE_GROUPS,
   JOIN_MESSAGE_GROUPS,
   PUBLIC_LISTINGS_MESSAGE_GROUPS,
   publicMessageGroups,
 } from "#locales/groups.ts";
-import { PUBLIC_PAGES } from "#shared/public-pages.ts";
+import { PUBLIC_PAGES } from "#shared/public/pages.ts";
 import { EMAIL_SETTINGS } from "#shared/settings/registry.ts";
 import type { PrefixSpec } from "./prefix-fold.ts";
 import {
@@ -80,7 +80,7 @@ export const PREFIXES_A_L = {
   attachment: {
     getOnly: true,
     handler: routerFromModule(
-      () => import("#features/attachments.ts"),
+      () => import("#features/app/attachments.ts"),
       ({ attachmentRoutes }) => attachmentRoutes,
     ),
     settings: [],
@@ -202,7 +202,7 @@ export const PREFIXES_A_L = {
   // Inter-instance machine endpoint: reads built_sites + an env key only.
   instance: {
     handler: routerFromModule(
-      () => import("#features/instance.ts"),
+      () => import("#features/http/instance.ts"),
       ({ instanceRoutes }) => instanceRoutes,
     ),
     settings: [],

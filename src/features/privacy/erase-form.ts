@@ -1,6 +1,6 @@
 // effects: pure
 import { t } from "#i18n";
-import { ContactChannelSchema } from "#shared/contact-channel.ts";
+import { ContactChannelSchema } from "#shared/contact/channel.ts";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
 import { picklistOptions } from "#templates/fields/picklist-options.ts";
 

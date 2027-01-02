@@ -30,10 +30,10 @@ import {
   outcomeOf,
   withModelDb,
 } from "#scripts/verify-models/fixtures/db.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
-import { setCachedSession } from "#shared/session-context.ts";
+import { setCachedSession } from "#shared/session/context.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   ATTENDEE_ID,

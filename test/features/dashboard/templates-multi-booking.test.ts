@@ -8,8 +8,8 @@ import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminListingsPage } from "#features/dashboard/templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
@@ -27,7 +27,10 @@ describe("adminListingsPage multi-booking link", () => {
     listings: ListingWithCount[],
     ...expectations: string[]
   ): string =>
-    expectIncludesAll(adminListingsPage(listings, OWNER_SESSION), expectations);
+    expectIncludesAll(
+      withOwnerRole(() => adminListingsPage(listings)),
+      expectations,
+    );
 
   const expectNoMultiBookingLink = (listings: ListingWithCount[]) => {
     assert(!expectListingsPageShows(listings).includes("Combined order link"));
@@ -64,13 +67,12 @@ describe("adminListingsPage multi-booking link", () => {
   });
 
   it("renders the builder below the deactivated listings", () => {
-    const html = adminListingsPage(
-      [
+    const html = withOwnerRole(() =>
+      adminListingsPage([
         testListingWithCount({ active: true, id: 1, slug: "ab12c" }),
         testListingWithCount({ active: true, id: 2, slug: "cd34e" }),
         testListingWithCount({ active: false, id: 3, name: "Old Show" }),
-      ],
-      OWNER_SESSION,
+      ]),
     );
     expect(html.indexOf("Combined order link")).toBeGreaterThan(
       html.indexOf("Deactivated"),
@@ -113,31 +115,32 @@ describe("adminListingsPage multi-booking link", () => {
   });
 
   it("excludes listings without standalone pages from checkboxes", () => {
-    const html = adminListingsPage(
-      [
-        testListingWithCount({
-          active: true,
-          id: 1,
-          name: "Open",
-          slug: "ab12c",
-        }),
-        testListingWithCount({
-          active: true,
-          id: 2,
-          name: "Hidden Member",
-          slug: "cd34e",
-        }),
-        testListingWithCount({
-          active: true,
-          id: 3,
-          name: "Other",
-          slug: "ef56g",
-        }),
-      ],
-      OWNER_SESSION,
-      undefined,
-      undefined,
-      new Set<number>([2]),
+    const html = withOwnerRole(() =>
+      adminListingsPage(
+        [
+          testListingWithCount({
+            active: true,
+            id: 1,
+            name: "Open",
+            slug: "ab12c",
+          }),
+          testListingWithCount({
+            active: true,
+            id: 2,
+            name: "Hidden Member",
+            slug: "cd34e",
+          }),
+          testListingWithCount({
+            active: true,
+            id: 3,
+            name: "Other",
+            slug: "ef56g",
+          }),
+        ],
+        undefined,
+        undefined,
+        new Set<number>([2]),
+      ),
     );
     expectIncludesAll(html, [
       'data-multi-booking-slug="ab12c"',
@@ -197,33 +200,34 @@ describe("adminListingsPage multi-booking link", () => {
       scope: "listing" as const,
       sortOrder: 0,
     });
-    const html = adminListingsPage(
-      [
-        testListingWithCount({
-          active: true,
-          id: 1,
-          name: "Hall Show",
-          slug: "ab12c",
-        }),
-        testListingWithCount({
-          active: true,
-          id: 2,
-          name: "Field Show",
-          slug: "cd34e",
-        }),
-      ],
-      OWNER_SESSION,
-      undefined,
-      {
-        activeAttributeFilters: new Map([[10, 101]]),
-        attributeFilters: [
-          { id: 10, name: "Venue", options: venueOptions, sortOrder: 0 },
+    const html = withOwnerRole(() =>
+      adminListingsPage(
+        [
+          testListingWithCount({
+            active: true,
+            id: 1,
+            name: "Hall Show",
+            slug: "ab12c",
+          }),
+          testListingWithCount({
+            active: true,
+            id: 2,
+            name: "Field Show",
+            slug: "cd34e",
+          }),
         ],
-        attributesByListing: new Map([
-          [1, [venue(101)]],
-          [2, [venue(102)]],
-        ]),
-      },
+        undefined,
+        {
+          activeAttributeFilters: new Map([[10, 101]]),
+          attributeFilters: [
+            { id: 10, name: "Venue", options: venueOptions, sortOrder: 0 },
+          ],
+          attributesByListing: new Map([
+            [1, [venue(101)]],
+            [2, [venue(102)]],
+          ]),
+        },
+      ),
     );
     // The venue filter narrows the table to the Hall listing...
     assert(!html.includes('href="/admin/listing/2"'));
@@ -235,29 +239,30 @@ describe("adminListingsPage multi-booking link", () => {
   });
 
   it("renders the attribute bar on the listings page with the page path and fixed filters", () => {
-    const html = adminListingsPage(
-      [
-        testListingWithCount({
-          active: true,
-          id: 1,
-          name: "Hall Show",
-          slug: "ab12c",
-        }),
-      ],
-      OWNER_SESSION,
-      undefined,
-      {
-        activeAttributeFilters: new Map([[10, 101]]),
-        attributeFilters: [
-          {
-            id: 10,
-            name: "Venue & <b>Hall</b>",
-            options: venueOptions,
-            sortOrder: 0,
-          },
+    const html = withOwnerRole(() =>
+      adminListingsPage(
+        [
+          testListingWithCount({
+            active: true,
+            id: 1,
+            name: "Hall Show",
+            slug: "ab12c",
+          }),
         ],
-        attributesByListing: new Map([[1, []]]),
-      },
+        undefined,
+        {
+          activeAttributeFilters: new Map([[10, 101]]),
+          attributeFilters: [
+            {
+              id: 10,
+              name: "Venue & <b>Hall</b>",
+              options: venueOptions,
+              sortOrder: 0,
+            },
+          ],
+          attributesByListing: new Map([[1, []]]),
+        },
+      ),
     );
     // The bar is labelled by the group, escapes the group name, marks the
     // active option, and links through the listings path with the active id.

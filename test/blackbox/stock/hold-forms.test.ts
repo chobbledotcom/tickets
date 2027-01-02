@@ -24,7 +24,15 @@ import {
   READ_ONLY_ENV,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
-import { HOLD_API, holdBody, placeHold } from "#test/blackbox/stock/holds.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
+import {
+  createTestEditorSession,
+  createTestManagerSession,
+} from "#test-utils/session.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
+import { HOLD_API, holdBody, placeHold } from "./holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -34,16 +42,8 @@ import {
   moveItem,
   PATH,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { offerRows } from "#test/blackbox/stock/reservations.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
-import {
-  createTestEditorSession,
-  createTestManagerSession,
-} from "#test-utils/session.ts";
-import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
+} from "./items.ts";
+import { offerRows } from "./reservations.ts";
 
 const invalid =
   "Enter a name and a whole quantity from 1 to 1,000,000. Choose today or a later date for the last day.";

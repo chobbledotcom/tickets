@@ -26,7 +26,7 @@ import {
   SERVICING_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
 import { DEMO_NAMES, DEMO_SERVICING_NAMES } from "#shared/demo/samples.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { getServicingEvent } from "#test-utils/servicing.ts";

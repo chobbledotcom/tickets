@@ -7,7 +7,7 @@ import {
   withProperties,
 } from "#db/settings/namespace.ts";
 import { settings } from "#db/settings.ts";
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 
 describe("db > settings namespace", () => {
   it("adds every property of the part to the target", () => {

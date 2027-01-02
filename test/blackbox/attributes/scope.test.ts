@@ -7,6 +7,12 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
+import { addedThrough } from "#test/blackbox/seed.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { stubResultSet } from "#test-utils/db-helpers/result-set.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 import {
   ATTRIBUTES,
   boxOf,
@@ -16,13 +22,7 @@ import {
   reselect,
   scopeOf,
   selectionOf,
-} from "#test/blackbox/attributes/support.ts";
-import { addedThrough } from "#test/blackbox/seed.ts";
-import { activityMessages } from "#test-utils/activity-log.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { stubResultSet } from "#test-utils/db-helpers/result-set.ts";
-import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
-import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
+} from "./support.ts";
 
 const LIST = "/admin/attributes";
 const NEW = `${LIST}/new`;

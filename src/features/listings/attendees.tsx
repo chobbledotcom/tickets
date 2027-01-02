@@ -1,13 +1,13 @@
 import { filter, joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import type { AttendeeFilter } from "#shared/attendee-list-controls.ts";
-import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
+import { isIncompletePayment } from "#payment/incomplete.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
+import type { AttendeeFilter } from "#shared/attendees/list-controls.ts";
+import type { AttendeeTableRow } from "#shared/attendees/table-rows.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
-import { isIncompletePayment } from "#shared/incomplete-payment.ts";
-import { attendeeTableOptions } from "#templates/admin/attendee-table-block.tsx";
 import { sumQuantity } from "#templates/admin/detail-rows.tsx";
 import { FilteredAttendeeTable } from "#templates/attendee-table/controls.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
@@ -24,6 +24,7 @@ import {
   type Attendee,
   availableDayCounts,
   hasTicketQuantity,
+  isOwnerRole,
   isPaidListing,
   type ListingWithCount,
 } from "#types";
@@ -47,10 +48,9 @@ const wouldBeEmailed = (attendee: Attendee, day: string): boolean =>
 export const emailDayHrefFor = (
   listingId: number,
   dateFilter: string | null,
-  isOwner: boolean,
   dayAttendees: Attendee[],
 ): string | undefined => {
-  if (!dateFilter || !isOwner) return;
+  if (!dateFilter || !isOwnerRole(currentAdminSurface().adminLevel)) return;
   return dayAttendees.some((a) => wouldBeEmailed(a, dateFilter))
     ? `/admin/emails${targetQuery({ day: dateFilter, kind: "listing-day", listingId })}`
     : undefined;
@@ -138,20 +138,16 @@ export const filterAttendees = (
 
 export const AttendeesSection = ({
   list,
-  allowedDomain,
   emailDayHref,
   returnUrl,
   tableRows,
   questionData,
-  phonePrefix,
 }: {
   list: RosterListView;
-  allowedDomain: string;
   emailDayHref: string | undefined;
   returnUrl: string;
   tableRows: AttendeeTableRow[];
   questionData: AttendeeQuestionData | undefined;
-  phonePrefix: string | undefined;
 }): JSX.Element => (
   <ProseArticle heading={<h2 id="attendees">{t("terms.attendees")}</h2>}>
     <FilteredAttendeeTable
@@ -160,10 +156,8 @@ export const AttendeesSection = ({
           <a href={emailDayHref}>{t("listings_table.email_this_date")}</a>
         )
       }
-      options={attendeeTableOptions({
+      options={{
         activeFilter: list.state.checkin,
-        allowedDomain,
-        phonePrefix,
         // The caller ordered the rows through attendeeListOrder, the same
         // helper the CSV export applies.
         presorted: true,
@@ -172,7 +166,7 @@ export const AttendeesSection = ({
         rows: tableRows,
         showDate: list.setup.withDates,
         showListing: false,
-      })}
+      }}
       view={list}
     />
   </ProseArticle>

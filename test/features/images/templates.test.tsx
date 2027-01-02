@@ -10,15 +10,16 @@ import {
   ItemImagesPanel,
   imageEditBody,
 } from "#features/images/templates.tsx";
-import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+import { IMAGE_ORDERS } from "#shared/ordered-lists/lists.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withStorageDisabled, withStorageEnabled } from "#test-utils/mocks.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 import type { Image } from "#types";
 
 const image = (id: number, name: string): Image => ({
@@ -65,13 +66,13 @@ const expectThumbnailRule = (html: string, count: number): void =>
 
 /** The image library page for `images`, rendered with file storage on. */
 const libraryPage = (images: Image[]): string =>
-  withStorageEnabled(() => getImagePages().listPage(images, OWNER_SESSION));
+  withStorageEnabled(() =>
+    withOwnerRole(() => getImagePages().listPage(images)),
+  );
 
 /** The full edit page for one image's content, rendered with storage on. */
 const editPage = (content: ImageEditContent): string =>
-  withStorageEnabled(() =>
-    adminImageEditPage({ ...content, session: OWNER_SESSION }),
-  );
+  withStorageEnabled(() => withOwnerRole(() => adminImageEditPage(content)));
 
 describe("admin image templates", () => {
   beforeAll(setupAdminPageTest);
@@ -146,9 +147,8 @@ describe("admin image templates", () => {
 
   it("hides the image library table and actions when storage is disabled", () => {
     withStorageDisabled(() => {
-      const html = getImagePages().listPage(
-        [image(8, "Poster")],
-        OWNER_SESSION,
+      const html = withOwnerRole(() =>
+        getImagePages().listPage([image(8, "Poster")]),
       );
       assertStringIncludes(
         html,
@@ -160,32 +160,33 @@ describe("admin image templates", () => {
     });
   });
 
-  it("renders the new image upload form", () => {
-    withStorageEnabled(() => {
-      const html = adminImageNewPage(OWNER_SESSION, "Upload failed");
-      expectIncludesAll(html, [
-        "Upload failed",
-        'action="/admin/images"',
-        'enctype="multipart/form-data"',
-        '<a class="active" href="/admin/images">',
-        '<input maxlength="250" name="name" required type="text">',
-        '<input maxlength="250" name="altText" type="text">',
-        '<input accept="image/jpeg,image/png,image/webp" name="image" type="file">',
-        "/icons.svg#save",
-      ]);
+  const newImageWithError = () =>
+    withRequestContext(() => withOwnerRole(() => adminImageNewPage()), {
+      flash: { error: "Upload failed" },
     });
+
+  it("renders the new image upload form", async () => {
+    const html = await withStorageEnabled(newImageWithError);
+    expectIncludesAll(html, [
+      "Upload failed",
+      'action="/admin/images"',
+      'enctype="multipart/form-data"',
+      '<a class="active" href="/admin/images">',
+      '<input maxlength="250" name="name" required type="text">',
+      '<input maxlength="250" name="altText" type="text">',
+      '<input accept="image/jpeg,image/png,image/webp" name="image" type="file">',
+      "/icons.svg#save",
+    ]);
   });
 
-  it("renders the new image disabled state when storage is disabled", () => {
-    withStorageDisabled(() => {
-      const html = adminImageNewPage(OWNER_SESSION, "Upload failed");
-      expectIncludesAll(html, [
-        "Upload failed",
-        "File storage is not configured.",
-      ]);
-      assert(!html.includes('enctype="multipart/form-data"'));
-      assert(!html.includes('name="image"'));
-    });
+  it("renders the new image disabled state when storage is disabled", async () => {
+    const html = await withStorageDisabled(newImageWithError);
+    expectIncludesAll(html, [
+      "Upload failed",
+      "File storage is not configured.",
+    ]);
+    assert(!html.includes('enctype="multipart/form-data"'));
+    assert(!html.includes('name="image"'));
   });
 
   it("renders one edit body for the full page and the modal", () => {
@@ -334,7 +335,7 @@ describe("admin image templates", () => {
 
   it("renders the delete confirmation page", () => {
     const html = withStorageEnabled(() =>
-      adminImageDeletePage(image(2, "Remove me"), OWNER_SESSION, "Nope"),
+      withOwnerRole(() => adminImageDeletePage(image(2, "Remove me"), "Nope")),
     );
     expectIncludesAll(html, [
       "Delete Remove me",

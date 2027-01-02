@@ -1,4 +1,4 @@
-import { stateCell } from "#shared/fp-cells.ts";
+import { stateCell } from "#shared/fp/cells.ts";
 import { UptimeKumaError, type UptimeKumaErrorKind } from "./error.ts";
 import {
   SOCKET_TIMEOUT_MS,

@@ -3,7 +3,7 @@
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { formatDateLabel } from "#shared/date-labels.ts";
+import { formatDateLabel } from "#shared/dates/labels.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
@@ -27,7 +27,6 @@ import {
 } from "#templates/components/item-link-checkboxes.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { AdminSession } from "#types";
 import { getReviewForm } from "./form.ts";
 import { reviewRecord } from "./record.ts";
 import type { Review } from "./types.ts";
@@ -120,7 +119,6 @@ export const reviewDeletePage = recordDeletePage<Review>("reviewDelete", {
 
 /** The shared shell around a review form page. */
 const reviewPage = (
-  session: AdminSession,
   title: string,
   body: Child,
   error?: string | undefined,
@@ -129,13 +127,11 @@ const reviewPage = (
     body,
     flash: { error },
     route: "siteReviews",
-    session,
     title,
   });
 
 /** One review form page, with its own action and field heading. */
 const reviewFormPage = (
-  session: AdminSession,
   links: ItemLinks,
   config: {
     action: string;
@@ -148,7 +144,6 @@ const reviewFormPage = (
   error?: string | undefined,
 ): string =>
   reviewPage(
-    session,
     config.title,
     <AdminSaveForm
       action={config.action}
@@ -178,18 +173,16 @@ const reviewPageConfig = (review?: Review) => ({
 
 /** The page that starts a new review, with the records it can link to. */
 export const adminReviewNewPage = (
-  session: AdminSession,
   links: ItemLinks,
   error?: string | undefined,
 ): string => {
   const config = reviewPageConfig();
-  return reviewFormPage(session, links, config, error);
+  return reviewFormPage(links, config, error);
 };
 
 /** One review's edit page. */
 export const adminReviewEditPage = (
   review: Review,
   links: ItemLinks,
-  session: AdminSession,
   error?: string | undefined,
-): string => reviewFormPage(session, links, reviewPageConfig(review), error);
+): string => reviewFormPage(links, reviewPageConfig(review), error);

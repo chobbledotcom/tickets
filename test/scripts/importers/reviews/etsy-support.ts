@@ -3,12 +3,12 @@
 import type { AdminApiExternalSourceLink } from "#features/external-sources/api-schema.ts";
 import { ETSY_REVIEW_ACTOR } from "#scripts/importers/reviews/etsy.ts";
 import { etsyCollection } from "#scripts/importers/reviews/urls.ts";
-import { reviewLinkRow } from "#test/scripts/importers/reviews/support.ts";
 import {
   answer,
   type Routes,
   scriptedTransport,
 } from "#test/scripts/importers/transport-support.ts";
+import { reviewLinkRow } from "./support.ts";
 
 export const date = "2026-11-01";
 

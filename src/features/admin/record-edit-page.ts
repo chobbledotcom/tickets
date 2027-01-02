@@ -4,7 +4,7 @@
  * module supplies only the edit panel and its words.
  */
 
-import type { SubmittedValueProps } from "#shared/form-data.ts";
+import type { SubmittedValueProps } from "#shared/forms/data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   type AdminRecord,

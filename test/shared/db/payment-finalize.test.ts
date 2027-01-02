@@ -11,7 +11,6 @@ import {
   reserveSession,
 } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookAttendee,
@@ -107,7 +106,6 @@ describeWithEnv("db > processed payment finalize guard", { db: true }, () => {
       attendeeId,
       "already-finalized",
       taggedPaymentReference("pi_first"),
-      await getTestPrivateKey(),
     );
 
     await expect(
@@ -127,7 +125,6 @@ describeWithEnv("db > processed payment finalize guard", { db: true }, () => {
       attendeeId,
       "already-finalized",
       taggedPaymentReference("pi_first"),
-      await getTestPrivateKey(),
     );
   });
 });

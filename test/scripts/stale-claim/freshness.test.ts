@@ -10,7 +10,7 @@ import {
   withClaimDir,
   withTestClaim,
   writeClaim,
-} from "#test/scripts/stale-claim/helpers.ts";
+} from "./helpers.ts";
 
 describe("asking whether a claim is fresh", () => {
   it("a missing claim is nobody's", async () => {

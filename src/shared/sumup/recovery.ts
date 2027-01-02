@@ -10,7 +10,7 @@
 
 import type { CallbackOutcome } from "#features/api/payment-callback.ts";
 import type { RecoveryEventId } from "#payment/sumup-recovery-machine-spec.ts";
-import type { SumupCheckoutStatus } from "#shared/sumup-observation.ts";
+import type { SumupCheckoutStatus } from "./observation.ts";
 
 /** What the checkout read came back as. An unusable read is not a status. It
  * is the absence of one and must never be read as "unpaid". */

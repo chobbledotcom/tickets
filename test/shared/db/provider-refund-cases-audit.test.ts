@@ -4,9 +4,9 @@ import { execute, queryOne } from "#db/client.ts";
 import { resolveProviderRefundCase } from "#db/provider-refund-case-resolution.ts";
 import { sql } from "#db/sql.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { addProviderRefundTestCase } from "#test-utils/provider-refund-cases.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 type StoredCase = {
   readonly refund_revision: number;
@@ -22,13 +22,14 @@ const storedCase = (id: number): Promise<StoredCase | null> =>
 
 const resolveReturned = async (id: number): Promise<void> => {
   expect(
-    await resolveProviderRefundCase({
-      activityMessage: `Refund recovery ${id}: owner confirmed return`,
-      choice: "provider_confirmed_returned",
-      id,
-      privateKey: await getTestPrivateKey(),
-      revision: 1,
-    }),
+    await withTestSession(() =>
+      resolveProviderRefundCase({
+        activityMessage: `Refund recovery ${id}: owner confirmed return`,
+        choice: "provider_confirmed_returned",
+        id,
+        revision: 1,
+      }),
+    ),
   ).toBe("resolved");
 };
 

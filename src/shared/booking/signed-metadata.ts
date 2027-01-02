@@ -2,8 +2,8 @@
 
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import { mapNotNullish } from "#fp";
-import type { BookingItem } from "#shared/booking-intent.ts";
 import { allocatedQuantityByChildId } from "#shared/child-parents.ts";
+import type { BookingItem } from "./intent.ts";
 import { nodesDeepestFirst } from "./node-order.ts";
 import {
   type BookingTree,

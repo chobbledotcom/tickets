@@ -13,7 +13,7 @@ import {
   answerModifierQuantities,
   resolveModifiers,
 } from "#features/modifiers/resolve-db.ts";
-import type { ModifierSpec } from "#shared/payments.ts";
+import type { ModifierSpec } from "#payment/index.ts";
 import { checkoutItem } from "#test-utils/checkout-items.ts";
 import { insertModifier, patchModifier } from "#test-utils/modifiers.ts";
 

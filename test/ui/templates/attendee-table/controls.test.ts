@@ -9,7 +9,7 @@ import { beforeAll, describe, it } from "@std/testing/bdd";
 import type {
   AttendeeListSetup,
   AttendeeListState,
-} from "#shared/attendee-list-controls.ts";
+} from "#shared/attendees/list-controls.ts";
 import {
   AttendeeListControls,
   AttendeeListPagination,
@@ -252,7 +252,6 @@ describe("the filtered attendee table", () => {
   beforeAll(setupAdminPageTest);
 
   const tableOptions = {
-    allowedDomain: "tickets.example.com",
     rows: [],
     showDate: false,
     showListing: false,

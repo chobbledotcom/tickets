@@ -105,7 +105,7 @@ describe("balance-link", () => {
     // distinct prefix and HMAC domain keep them isolated, so a QR token must
     // never pass as a balance token even though the signing machinery is shared.
     const { buildQrBookPayload, signQrBookToken } = await import(
-      "#shared/qr-token.ts"
+      "#shared/qr/token.ts"
     );
     const qrToken = await signQrBookToken(
       "listing",

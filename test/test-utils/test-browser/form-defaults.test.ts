@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
-import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { extractFormEntries } from "./forms.ts";
 import { paramsFromEntries } from "./helpers.ts";
+import { pageRoot } from "./page.ts";
 
 describe("TestBrowser form defaults", () => {
   it("submits checked checkboxes and radios with repeated default values", () => {

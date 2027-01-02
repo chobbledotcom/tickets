@@ -6,7 +6,7 @@
  */
 
 import { makeCounter } from "#shared/counter.ts";
-import { recordCell, stateCell } from "#shared/fp-cells.ts";
+import { recordCell, stateCell } from "#shared/fp/cells.ts";
 
 /** One single-active timeout handle: scheduling replaces any pending timer. */
 export interface TimerSlot {

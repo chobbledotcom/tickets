@@ -11,13 +11,13 @@
 
 import { pick } from "@std/collections/pick";
 import { compact } from "#fp";
-import { listingInputToEdge } from "#shared/listing-edge.ts";
-import type { EdgeListing } from "#shared/listing-parents-rules.ts";
+import { listingInputToEdge } from "#shared/listings/edge.ts";
+import type { EdgeListing } from "#shared/listings/parents-rules.ts";
 import {
   memberBlockKey,
   packageMemberMessage,
   packageMemberQuantityError,
-} from "#shared/package-membership.ts";
+} from "#shared/packages/membership.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import type { DayPricedListing, DayPrices, ListingWithCount } from "#types";
 import { siteIdsOfRefs } from "./bundle-refs.ts";

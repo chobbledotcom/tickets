@@ -4,13 +4,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import {
-  addReview,
-  deleteReview,
-  fields,
-  saveRedirect,
-  withReviews,
-} from "#test/blackbox/reviews/support.ts";
 import { followed, loggedIn } from "#test/blackbox/settings.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -19,6 +12,13 @@ import {
   enablePublicSite,
   setReviewsPageEnabled,
 } from "#test-utils/settings.ts";
+import {
+  addReview,
+  deleteReview,
+  fields,
+  saveRedirect,
+  withReviews,
+} from "./support.ts";
 
 describeWithEnv("the reviews page", { db: true }, () => {
   it("starts with no reviews", () =>

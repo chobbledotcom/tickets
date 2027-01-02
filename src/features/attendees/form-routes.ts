@@ -7,46 +7,42 @@
  * the next GET.
  */
 
+import { keepIndividualDates, type SharedDates } from "#booking/timing.ts";
 import {
   existingByKeyMap,
-  existingListingIds,
-  loadExistingLines,
+  existingLinesPart,
   removedLineAnswersFor,
 } from "#db/attendees/atomic-update.ts";
 import type { StoredBooking } from "#db/attendees/booking-review.ts";
-import { readPage } from "#db/fill-together.ts";
+import { attendeeCorePart } from "#db/attendees/page-read.ts";
+import { readPage, readWhenPresent } from "#db/fill-together.ts";
 import { packagePathsPart } from "#db/groups.ts";
-import { allListingsPart, getAllListings } from "#db/listings/records.ts";
+import { allListingsPart } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
-import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
+import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { AuthSession } from "#features/auth.ts";
 import { guideVideoFor } from "#features/guide/video.ts";
 import { currentGuideVideos } from "#features/guide/videos.ts";
+import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
+import type { DestinationGates } from "#features/http/route-gates.ts";
+import type { TypedRouteHandler } from "#features/http/router.ts";
+import { getSearchParam } from "#features/http/url.ts";
 import { logisticsAgents } from "#features/logistics/agents-db.ts";
 import { parseLogisticsPlan } from "#features/logistics/attendee-logistics.ts";
-import { htmlResponse, notFoundResponse } from "#features/response.ts";
-import type { DestinationGates } from "#features/route-gates.ts";
-import type { TypedRouteHandler } from "#features/router.ts";
-import { attendeeStatuses } from "#features/statuses/db.ts";
-import { getSearchParam } from "#features/url.ts";
+import { attendeeStatusesPart } from "#features/statuses/db.ts";
 import { fieldById, identity, mapById } from "#fp";
 import { t } from "#i18n";
-import {
-  keepIndividualDates,
-  type SharedDates,
-} from "#shared/booking-timing.ts";
 import {
   ATTENDEE_DEMO_FIELDS,
   loadAfterDemoOverrides,
 } from "#shared/demo/overrides.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import { idSet } from "#shared/fp-records.ts";
+import type { FormParams } from "#shared/forms/data.ts";
+import { idSet } from "#shared/fp/records.ts";
 import {
   selectedListingQuantities,
   selectedStartDate,
-} from "#shared/order-select.ts";
+} from "#shared/order/select.ts";
 import { confirmedTaxSavePlanOrNull } from "#shared/tax/save.ts";
 import type { Attendee, ListingWithCount } from "#types";
 import { AttendeeFormPanel, attendeeFormPage } from "./form.tsx";
@@ -76,17 +72,15 @@ import {
   buildCreateForm,
   buildEditFormFromAttendee,
   buildTemplateData,
-  getRenderListings,
-  loadAttendeeForEdit,
-  loadPackagePaths,
   type PackagePath,
   packagesByListingIdFrom,
   selectRenderListings,
 } from "./page-data.ts";
 import {
+  attendeeListingIdsQuery,
   type EditQuestions,
   emptySelectedQuestionAnswers,
-  loadQuestionsForExisting,
+  questionsForAttendeePart,
 } from "./questions.ts";
 
 /** Add the guide video to a create form. Edit pages have no link. */
@@ -102,7 +96,7 @@ const withCreateGuideVideo = (
 export const createAttendeeGet = (
   page: DestinationGates["page"],
 ): TypedRouteHandler<"GET /admin/attendees/new"> =>
-  page(async (session, request) => {
+  page(async (request) => {
     const { listings, paths } = await readPage({
       listings: allListingsPart(),
       paths: packagePathsPart(),
@@ -118,7 +112,7 @@ export const createAttendeeGet = (
     const data = await buildTemplateData(paths, parsed, null, {
       returnUrl: getSearchParam(request, "return_url"),
     });
-    return attendeeFormPage(withCreateGuideVideo(data), session);
+    return attendeeFormPage(withCreateGuideVideo(data));
   });
 
 // ---------------------------------------------------------------------------
@@ -137,34 +131,45 @@ const EMPTY_EDIT_CONTEXT: EditContext = {
   ...emptySelectedQuestionAnswers(),
 };
 
-/** Edit mode: load the attendee, its existing lines (indexed by key), and its
- * question/answer context. Returns null when the attendee does not exist. */
-const loadEditContext = async (
-  attendeeId: number,
-): Promise<EditContext | null> => {
-  const loaded = await loadAttendeeForEdit(attendeeId);
-  if (!loaded) return null;
+const submitParts = () => ({
+  allListings: allListingsPart(),
+  paths: packagePathsPart(),
+  statuses: attendeeStatusesPart(),
+});
+
+const loadEditSubmit = async (attendeeId: number) => {
+  const loaded = await readWhenPresent(attendeeCorePart(attendeeId), {
+    ...submitParts(),
+    editQuestions: questionsForAttendeePart(attendeeId),
+  });
+  if (loaded === null) return null;
+  const { editQuestions, primary, ...catalog } = loaded;
   return {
-    attendee: loaded.attendee,
-    existingByKey: existingByKeyMap(loaded.existing),
-    ...(await loadQuestionsForExisting(attendeeId, loaded.existing)),
+    ...catalog,
+    ...editQuestions,
+    attendee: primary.attendee,
+    existingByKey: existingByKeyMap(primary.existing),
   };
 };
+
+const loadCreateSubmit = async () => ({
+  ...EMPTY_EDIT_CONTEXT,
+  ...(await readPage(submitParts())),
+});
 
 /** Re-render the submitted form in place: the bare create page in create
  * mode, the entity page's Edit tab in edit mode. Entered values and their
  * errors survive deterministically, with no redirect or stash involved. */
 const renderSubmittedForm = (
-  session: AuthSession,
   data: AttendeeFormTemplateData,
   status?: number,
 ): Promise<Response> =>
   // A null attendee is exactly create mode — the standalone page.
   data.attendee === null
     ? Promise.resolve(
-        htmlResponse(attendeeFormPage(withCreateGuideVideo(data), session)),
+        htmlResponse(attendeeFormPage(withCreateGuideVideo(data))),
       )
-    : attendeePage.renderPage(session, data.attendee.id, "edit", {
+    : attendeePage.renderPage(data.attendee.id, "edit", {
         panel: () => Promise.resolve(AttendeeFormPanel({ data })),
         ...(status === undefined ? {} : { status }),
       });
@@ -185,12 +190,13 @@ const renderBookingConflict = async (
   parsed: ParsedAttendeeForm,
   showErrors: ShowSubmitErrors,
 ): Promise<Response> => {
-  const freshExisting = await loadExistingLines(attendee.id);
-  const [renderListings, packagePaths, assigned] = await Promise.all([
-    getRenderListings(freshExisting),
-    loadPackagePaths(),
-    getQuestionsWithListingIds(existingListingIds(freshExisting)),
-  ]);
+  const { assigned, freshExisting, listings, packagePaths } = await readPage({
+    assigned: assignedQuestionsPart(attendeeListingIdsQuery(attendee.id)),
+    freshExisting: existingLinesPart(attendee.id),
+    listings: allListingsPart(),
+    packagePaths: packagePathsPart(),
+  });
+  const renderListings = selectRenderListings(listings, freshExisting);
   const fresh = buildEditFormFromAttendee(
     attendee,
     freshExisting,
@@ -284,44 +290,39 @@ const handleSubmit =
     formGuard: DestinationGates["formGuard"],
   ) =>
   (request: Request): Promise<Response> =>
-    formGuard(request, (session, form) =>
-      handleSubmitInner(mode, attendeeId, session, form),
-    );
+    formGuard(request, (form) => handleSubmitInner(mode, attendeeId, form));
 
 /** Inner submit logic — parse, validate, then run the atomic create or edit. */
 const handleSubmitInner = async (
   mode: "create" | "edit",
   attendeeId: number | null,
-  session: AuthSession,
   form: FormParams,
 ): Promise<Response> => {
   const edit = await loadAfterDemoOverrides(form, ATTENDEE_DEMO_FIELDS, () =>
     mode === "edit" && attendeeId !== null
-      ? runWithPrimaryReads(() => loadEditContext(attendeeId))
-      : Promise.resolve(EMPTY_EDIT_CONTEXT),
+      ? runWithPrimaryReads(() => loadEditSubmit(attendeeId))
+      : loadCreateSubmit(),
   );
   if (edit === null) return notFoundResponse();
   const {
+    allListings,
     atBooking,
     attendee,
     existingByKey,
+    paths,
     questions,
     selectedAnswerIds,
     selectedTextAnswers,
+    statuses,
   } = edit;
 
-  const allListings = await getAllListings();
+  // Coerce a missing/blank status back to the public default (the form offers
+  // no "no status" choice) — the same resolver the template pre-selects with.
   const listingsById = mapById(identity<ListingWithCount>)(allListings);
   const sharedDates = resolveSharedDates(
     [...existingByKey.values()],
     fieldById("listingType")(allListings),
   );
-  // Coerce a missing/blank status back to the public default (the form offers
-  // no "no status" choice) — the same resolver the template pre-selects with.
-  const [statuses, paths] = await Promise.all([
-    attendeeStatuses.getAll(),
-    loadPackagePaths(),
-  ]);
   const rawParsed = parseAttendeeForm(
     form,
     listingsById,
@@ -352,7 +353,6 @@ const handleSubmitInner = async (
   // the render options — the validation and save failure paths share this.
   const showErrors: ShowSubmitErrors = async (errors, override) =>
     renderSubmittedForm(
-      session,
       await buildTemplateData(
         override?.paths ?? paths,
         override?.parsed ?? result.values,

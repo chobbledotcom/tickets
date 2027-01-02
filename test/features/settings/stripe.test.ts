@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectErrorFlash,
@@ -15,7 +15,6 @@ import {
   expectRedirect,
   redirectFormId,
 } from "#test-utils/assertions.ts";
-import { testRejectsEmptyField } from "#test-utils/form-refusals.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import {
@@ -23,6 +22,7 @@ import {
   describeAdminSettings,
   withSuccessfulStripeWebhook,
 } from "#test-utils/settings.ts";
+import { testRejectsEmptyField } from "./form-refusals.ts";
 
 describeAdminSettings(() => {
   const stubWebhookAndPostStripe = async (

@@ -5,7 +5,8 @@ import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { renderListingEditError } from "#features/listings/edit-save.ts";
 import { t } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
+import { withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -78,16 +79,12 @@ describeWithEnv(
       it("renders a rejected edit directly with its submitted groups", async () => {
         const group = await createTestGroup({ name: "Direct group" });
         const { listing } = await setupListingAndLogin({ name: "Direct edit" });
-        const response = await renderListingEditError(
-          listing.id,
-          {
-            adminLevel: "owner",
-            token: "test",
-            userId: 1,
-            wrappedDataKey: null,
-          },
-          new FormParams({ groupIds: String(group.id) }),
-          "Direct rejection",
+        const response = await withOwnerRole(() =>
+          renderListingEditError(
+            listing.id,
+            new FormParams({ groupIds: String(group.id) }),
+            "Direct rejection",
+          ),
         );
 
         const html = await expectHtmlResponse(

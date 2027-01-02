@@ -6,6 +6,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { emailDayHrefFor } from "#features/listings/attendees.tsx";
+import { withAdminRole, withOwnerRole } from "#test-utils/admin-page-test.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 
 const DAY = "2026-03-02";
@@ -17,36 +18,46 @@ const bookedBy = (email: string, quantity = 1) =>
 describe("emailDayHrefFor", () => {
   it("links an owner to the day's compose page", () => {
     expect(
-      emailDayHrefFor(7, DAY, true, [bookedBy("rachel@example.com")]),
+      withOwnerRole(() =>
+        emailDayHrefFor(7, DAY, [bookedBy("rachel@example.com")]),
+      ),
     ).toBe("/admin/emails?listing=7&day=2026-03-02");
   });
 
   it("offers nothing when no date is chosen", () => {
     // Without a date the listing's own Email action already covers every date.
     expect(
-      emailDayHrefFor(7, null, true, [bookedBy("rachel@example.com")]),
+      withOwnerRole(() =>
+        emailDayHrefFor(7, null, [bookedBy("rachel@example.com")]),
+      ),
     ).toBe(undefined);
   });
 
   it("offers nothing to a manager", () => {
     // A manager can open this roster but not /admin/emails.
     expect(
-      emailDayHrefFor(7, DAY, false, [bookedBy("rachel@example.com")]),
+      withAdminRole("manager", () =>
+        emailDayHrefFor(7, DAY, [bookedBy("rachel@example.com")]),
+      ),
     ).toBe(undefined);
   });
 
   it("offers nothing when nobody on the day has an email", () => {
     // The compose page 404s on an empty recipient set.
-    expect(emailDayHrefFor(7, DAY, true, [])).toBe(undefined);
-    expect(emailDayHrefFor(7, DAY, true, [bookedBy("")])).toBe(undefined);
-    expect(emailDayHrefFor(7, DAY, true, [bookedBy("  ")])).toBe(undefined);
+    withOwnerRole(() => {
+      expect(emailDayHrefFor(7, DAY, [])).toBe(undefined);
+      expect(emailDayHrefFor(7, DAY, [bookedBy("")])).toBe(undefined);
+      expect(emailDayHrefFor(7, DAY, [bookedBy("  ")])).toBe(undefined);
+    });
   });
 
   it("ignores a booking that holds no ticket", () => {
     // The recipient query counts only rows with a quantity, so a quantity-0
     // row on its own is nobody to write to.
     expect(
-      emailDayHrefFor(7, DAY, true, [bookedBy("rachel@example.com", 0)]),
+      withOwnerRole(() =>
+        emailDayHrefFor(7, DAY, [bookedBy("rachel@example.com", 0)]),
+      ),
     ).toBe(undefined);
   });
 
@@ -57,12 +68,14 @@ describe("emailDayHrefFor", () => {
       end_date: "2026-03-05",
     });
 
-    for (const day of ["2026-03-02", "2026-03-03", "2026-03-04"]) {
-      expect(emailDayHrefFor(7, day, true, [stay])).toBe(
-        `/admin/emails?listing=7&day=${day}`,
-      );
-    }
-    expect(emailDayHrefFor(7, "2026-03-05", true, [stay])).toBe(undefined);
+    withOwnerRole(() => {
+      for (const day of ["2026-03-02", "2026-03-03", "2026-03-04"]) {
+        expect(emailDayHrefFor(7, day, [stay])).toBe(
+          `/admin/emails?listing=7&day=${day}`,
+        );
+      }
+      expect(emailDayHrefFor(7, "2026-03-05", [stay])).toBe(undefined);
+    });
   });
 
   it("ignores a booking with no stored range", () => {
@@ -70,13 +83,15 @@ describe("emailDayHrefFor", () => {
     // without one is counted for no day anywhere, capacity included. Offering
     // the link for it would promise a compose page that 404s.
     expect(
-      emailDayHrefFor(7, DAY, true, [
-        testAttendee({
-          date: DAY,
-          email: "rachel@example.com",
-          end_date: null,
-        }),
-      ]),
+      withOwnerRole(() =>
+        emailDayHrefFor(7, DAY, [
+          testAttendee({
+            date: DAY,
+            email: "rachel@example.com",
+            end_date: null,
+          }),
+        ]),
+      ),
     ).toBe(undefined);
   });
 });

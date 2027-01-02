@@ -5,14 +5,14 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import type { AdminSession, Session } from "#types";
+import type { Session } from "#types";
 
 const sessionColumns: readonly TableColumn<Session, string>[] = [
   translatedTableColumn(
@@ -35,8 +35,6 @@ const sessionsTable = defineTable(sessionColumns);
 export const adminSessionsPage = (
   sessions: Session[],
   currentToken: string,
-  adminSession: AdminSession,
-  success?: string,
 ): string => {
   const otherSessionCount = sessions.filter(
     (s) => s.token !== currentToken,
@@ -68,10 +66,8 @@ export const adminSessionsPage = (
         )}
       </>
     ),
-    flash: { success },
     guide: true,
     route: "sessions",
-    session: adminSession,
     title: t("sessions.title"),
   });
 };

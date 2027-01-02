@@ -1,6 +1,7 @@
 // effects: pure
 /** Link edits can change what a reservation covers without moving any stock. */
 import type * as v from "valibot";
+import type { BookingPeriod } from "#booking/timing.ts";
 import {
   byId,
   mapNotNullish,
@@ -8,9 +9,8 @@ import {
   sortedNumbers,
   unique,
 } from "#fp";
-import type { BookingPeriod } from "#shared/booking-timing.ts";
 import type { CamelCasedDeep } from "#shared/column-names.ts";
-import { collectItemsWith } from "#shared/fp-cells.ts";
+import { collectItemsWith } from "#shared/fp/cells.ts";
 import type { Result } from "#shared/result.ts";
 import { sha256Hex } from "#shared/sha256.ts";
 import type { ImpactConflictSchema } from "./impact-wire.ts";

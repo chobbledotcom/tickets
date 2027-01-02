@@ -21,10 +21,10 @@ import {
   safetyBooking,
 } from "#test/specs/support/refund-safety/state.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { Then, When } from "#test-utils/cucumber.ts";
 import { requireCompleteRefundReferences } from "#test-utils/payment-references.ts";
 import { chargeMoney } from "#test-utils/payment-state.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import type { PaymentProviderType } from "#types";
 
 /** The provider boundary shared by one safety scenario. */
@@ -91,17 +91,16 @@ export const paymentReferencesFor = async (
   who: string,
 ): Promise<ReturnType<typeof requireCompleteRefundReferences>> => {
   const { attendeeId } = safetyBooking(world, who);
-  const attendee = await getAttendeeOrNull(
-    attendeeId,
-    await getTestPrivateKey(),
-  );
-  if (attendee === null) throw new Error(`There is no booking for ${who}`);
-  return requireCompleteRefundReferences(
-    await getRefundPaymentReferencesForAttendee(
-      { currentPaymentId: attendee.payment_id, id: attendee.id },
-      await getTestPrivateKey(),
-    ),
-  );
+  return withTestSession(async () => {
+    const attendee = await getAttendeeOrNull(attendeeId);
+    if (attendee === null) throw new Error(`There is no booking for ${who}`);
+    return requireCompleteRefundReferences(
+      await getRefundPaymentReferencesForAttendee({
+        currentPaymentId: attendee.payment_id,
+        id: attendee.id,
+      }),
+    );
+  });
 };
 
 /** The exact money legs on one buyer's account. */

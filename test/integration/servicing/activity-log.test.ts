@@ -16,7 +16,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
-import { attendeeAdminPath } from "#shared/attendee-links.ts";
+import { attendeeAdminPath } from "#shared/attendees/links.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createRealAttendee,

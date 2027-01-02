@@ -1,0 +1,210 @@
+import { assertStringIncludes } from "@std/assert";
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import { bunnyCdnApi } from "#shared/bunny/cdn.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { stubFetch } from "#test-utils/fetch-stub.ts";
+import { withMocks } from "#test-utils/mocks.ts";
+import { expectErrorResult } from "./fixtures.ts";
+
+describeWithEnv(
+  "createEdgeScript",
+  { env: { BUNNY_API_KEY: "test-bunny-key", BUNNY_SCRIPT_ID: "99" } },
+  () => {
+    it("returns script ID, pull zone ID, and hostname on success", async () => {
+      await withMocks(
+        () =>
+          stubFetch(
+            new Response(
+              JSON.stringify({
+                DefaultHostname: "test-42.b-cdn.net",
+                Id: 42,
+                LinkedPullZones: [{ Id: 99 }],
+              }),
+            ),
+          ),
+        async (fetchStub) => {
+          const result = await bunnyCdnApi.createEdgeScript(
+            "Test Script",
+            "console.log('test')",
+          );
+          expect(result).toEqual({
+            defaultHostname: "test-42.b-cdn.net",
+            ok: true,
+            pullZoneId: 99,
+            scriptId: 42,
+          });
+          const [url, init] = fetchStub.calls[0]!.args as [string, RequestInit];
+          expect(url).toBe("https://api.bunny.net/compute/script");
+          expect(init.method).toBe("POST");
+          expect(new Headers(init.headers).get("content-type")).toBe(
+            "application/json",
+          );
+          expect(JSON.parse(init.body as string)).toEqual({
+            Code: "console.log('test')",
+            CreateLinkedPullZone: true,
+            Name: "Test Script",
+            ScriptType: 1,
+          });
+        },
+      );
+    });
+
+    it("defaults hostname to empty string when not in response", async () => {
+      await withMocks(
+        () =>
+          stubFetch(
+            new Response(
+              JSON.stringify({ Id: 7, LinkedPullZones: [{ Id: 50 }] }),
+            ),
+          ),
+        async () => {
+          const result = await bunnyCdnApi.createEdgeScript("Test", "code");
+          expect(result).toEqual({
+            defaultHostname: "",
+            ok: true,
+            pullZoneId: 50,
+            scriptId: 7,
+          });
+        },
+      );
+    });
+
+    it("returns the invalid-response error when no pull zone is linked", async () => {
+      using _fetch = stubFetch(
+        new Response(JSON.stringify({ Id: 7, LinkedPullZones: [] })),
+      );
+      const result = await bunnyCdnApi.createEdgeScript("Test", "code");
+      expect(result).toEqual({
+        error: "Create edge script returned an invalid response",
+        ok: false,
+      });
+    });
+
+    it("returns error on API failure", async () => {
+      await withMocks(
+        () =>
+          stubFetch(
+            new Response(JSON.stringify({ Message: "Bad Request" }), {
+              status: 400,
+            }),
+          ),
+        async () => {
+          const result = await bunnyCdnApi.createEdgeScript("Test", "code");
+          expectErrorResult(result, "Create edge script failed");
+        },
+      );
+    });
+  },
+);
+
+describeWithEnv(
+  "publishEdgeScript",
+  { env: { BUNNY_API_KEY: "test-bunny-key" } },
+  () => {
+    it("publishes script successfully", async () => {
+      using fetchStub = stubFetch(new Response(null, { status: 204 }));
+      const result = await bunnyCdnApi.publishEdgeScript(42);
+      expect(result.ok).toBe(true);
+      assertStringIncludes(
+        String(fetchStub.calls[0]!.args[0]),
+        "/compute/script/42/publish",
+      );
+      expect((fetchStub.calls[0]!.args[1] as RequestInit).method).toBe("POST");
+      expect((fetchStub.calls[0]!.args[1] as RequestInit).body).toBe("{}");
+    });
+
+    it("returns error on API failure", async () => {
+      using _fetch = stubFetch(new Response("Server Error", { status: 500 }));
+      const result = await bunnyCdnApi.publishEdgeScript(42);
+      expectErrorResult(result, "Publish edge script failed");
+    });
+  },
+);
+
+describeWithEnv(
+  "setEdgeScriptSecret",
+  { env: { BUNNY_API_KEY: "test-bunny-key" } },
+  () => {
+    it("sends PUT request with secret payload", async () => {
+      using fetchStub = stubFetch(new Response(null, { status: 204 }));
+      const result = await bunnyCdnApi.setEdgeScriptSecret(
+        42,
+        "DB_URL",
+        "libsql://test",
+      );
+      expect(result.ok).toBe(true);
+      assertStringIncludes(
+        String(fetchStub.calls[0]!.args[0]),
+        "/compute/script/42/secrets",
+      );
+      const init = fetchStub.calls[0]!.args[1] as RequestInit;
+      expect(init.method).toBe("PUT");
+      const body = JSON.parse(init.body as string);
+      expect(body.Name).toBe("DB_URL");
+      expect(body.Secret).toBe("libsql://test");
+    });
+
+    it("returns error on API failure", async () => {
+      using _fetch = stubFetch(new Response("Forbidden", { status: 403 }));
+      const result = await bunnyCdnApi.setEdgeScriptSecret(
+        42,
+        "DB_URL",
+        "test",
+      );
+      expectErrorResult(result, "Set secret DB_URL failed");
+    });
+  },
+);
+
+describeWithEnv(
+  "listEdgeScriptSecrets",
+  { env: { BUNNY_API_KEY: "test-bunny-key" } },
+  () => {
+    it("returns the secrets reported by the API", async () => {
+      const apiSecrets = [
+        { Id: 1, LastModified: "2026-01-01T00:00:00Z", Name: "DB_URL" },
+        { Id: 2, LastModified: "2026-01-02T00:00:00Z", Name: "NTFY_URL" },
+      ];
+      await withMocks(
+        () => stubFetch(new Response(JSON.stringify({ Secrets: apiSecrets }))),
+        async () => {
+          const result = await bunnyCdnApi.listEdgeScriptSecrets(42);
+          expect(result).toEqual({
+            ok: true,
+            secrets: [{ Name: "DB_URL" }, { Name: "NTFY_URL" }],
+          });
+        },
+      );
+    });
+
+    it("GETs the script secrets endpoint", async () => {
+      await withMocks(
+        () => stubFetch(new Response(JSON.stringify({ Secrets: [] }))),
+        async (fetchStub) => {
+          await bunnyCdnApi.listEdgeScriptSecrets(7);
+          assertStringIncludes(
+            String(fetchStub.calls[0]!.args[0]),
+            "/compute/script/7/secrets",
+          );
+          // GET is the default method (no explicit method on the request init).
+          expect(
+            (fetchStub.calls[0]!.args[1] as RequestInit | undefined)?.method,
+          ).toBe(undefined);
+        },
+      );
+    });
+
+    it("treats a null Secrets array as empty", async () => {
+      using _fetch = stubFetch(new Response(JSON.stringify({ Secrets: null })));
+      const result = await bunnyCdnApi.listEdgeScriptSecrets(42);
+      expect(result).toEqual({ ok: true, secrets: [] });
+    });
+
+    it("returns error on API failure", async () => {
+      using _fetch = stubFetch(new Response("Forbidden", { status: 403 }));
+      const result = await bunnyCdnApi.listEdgeScriptSecrets(42);
+      expectErrorResult(result, "List secrets failed (403)");
+    });
+  },
+);

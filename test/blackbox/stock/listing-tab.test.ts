@@ -4,7 +4,9 @@ import { t } from "#i18n";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
 import { formToken, loggedIn } from "#test/blackbox/settings.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { placeHold } from "./holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -14,9 +16,7 @@ import {
   moveItem,
   PATH,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+} from "./items.ts";
 
 describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
   it("hides the Stock tab and returns 404 when the warehouse feature is off", async () => {

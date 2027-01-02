@@ -5,8 +5,8 @@
 
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
-import { detectStripeKeyMode, stripeApi } from "#shared/stripe.ts";
+import { getPaymentWebhookUrl } from "#payment/webhook-url.ts";
+import { detectStripeKeyMode, stripeApi } from "#shared/stripe/index.ts";
 import { connectionTest, stripeConnectionAnswer } from "./connection-lines.ts";
 import { defineProviderCredentialsRoute } from "./provider-credentials.ts";
 

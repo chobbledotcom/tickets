@@ -119,7 +119,7 @@ describeWithEnv(
       );
 
       const { stripePaymentProvider } = await import(
-        "#shared/stripe-provider.ts"
+        "#shared/stripe/provider.ts"
       );
       const mockRetrieveSession = stub(
         stripePaymentProvider,

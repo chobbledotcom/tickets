@@ -5,16 +5,16 @@ import {
   defineAdminRoutes,
   recordRoutes,
 } from "#features/admin/route-tables.ts";
-import { notFoundResponse } from "#features/response.ts";
-import type { RouteHandlerFn } from "#features/router.ts";
+import { notFoundResponse } from "#features/http/response.ts";
+import type { RouteHandlerFn } from "#features/http/router.ts";
 import { t } from "#i18n";
 import { isBuilderEnabled } from "#shared/config.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
-import { qualifyingTierListingsPart } from "#shared/renewal-tier.ts";
+import { qualifyingTierListingsPart } from "#shared/renewal/tier.ts";
 import { listWithPart } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { rotateRenewalToken } from "#shared/site-renewal.ts";
-import { addMissingSiteSecrets } from "#shared/site-secrets.ts";
+import { rotateRenewalToken } from "#shared/site/renewal.ts";
+import { addMissingSiteSecrets } from "#shared/site/secrets.ts";
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import { getBuiltSiteForm } from "#templates/fields/admin.ts";
 import { databaseKeyRoutes } from "./database-key.ts";
@@ -86,12 +86,10 @@ const pages = recordPages(builtSiteRecord, {
         sites: allBuiltSitesPart(),
         tierListings: qualifyingTierListingsPart(),
       }),
-    ({ sites, tierListings }, session, success, request) => {
+    ({ sites, tierListings }, request) => {
       const sortOrder = readBuiltSitesSort(new URL(request.url).searchParams);
       return adminBuiltSitesPage(
         inBuiltSitesOrder(sortOrder)(sites),
-        session,
-        success,
         tierListings,
         sortOrder,
       );
@@ -126,7 +124,7 @@ const handleProvisionSiteScheduler = builtSiteFormPost(async (site) => {
 });
 
 const handleAddUptimeMonitor = builtSiteFormPost(
-  async (site, _session, _form, _request) => {
+  async (site, _form, _request) => {
     // single-assignment-ignore: service call, not set mutation
     const result = await uptimeKumaMonitorService.add(site);
     if (result.ok && result.value.created) {
@@ -145,30 +143,28 @@ const handleAddUptimeMonitor = builtSiteFormPost(
   },
 );
 
-const handleRotateToken = builtSiteFormPost(
-  async (site, _session, _form, _request) => {
-    // Rotation runs only on a fully confirmed provisioning. An empty
-    // read-only deadline marks a reserved-but-unconfirmed token. The
-    // assignment recovery can be re-pushing such a token, and rotating then
-    // races it.
-    if (!isProvisioned(site) || isReservedRenewal(site)) {
-      return refuseTab(
-        "renewal",
-        site.id,
-        t("built_sites.renewal_not_provisioned"),
-      );
-    }
-    const pushed = await rotateRenewalToken(
-      site,
-      "Rotate token push failed for site ",
+const handleRotateToken = builtSiteFormPost(async (site, _form, _request) => {
+  // Rotation runs only on a fully confirmed provisioning. An empty
+  // read-only deadline marks a reserved-but-unconfirmed token. The
+  // assignment recovery can be re-pushing such a token, and rotating then
+  // races it.
+  if (!isProvisioned(site) || isReservedRenewal(site)) {
+    return refuseTab(
+      "renewal",
+      site.id,
+      t("built_sites.renewal_not_provisioned"),
     );
-    return answerRenewalPush(site, pushed, {
-      activity: `Rotated renewal token for '${site.name}'`,
-      failure: t("built_sites.token_push_failed"),
-      success: t("built_sites.token_rotated"),
-    });
-  },
-);
+  }
+  const pushed = await rotateRenewalToken(
+    site,
+    "Rotate token push failed for site ",
+  );
+  return answerRenewalPush(site, pushed, {
+    activity: `Rotated renewal token for '${site.name}'`,
+    failure: t("built_sites.token_push_failed"),
+    success: t("built_sites.token_rotated"),
+  });
+});
 
 /**
  * Backfills the secrets we copy to freshly built sites onto an existing site.
@@ -176,39 +172,37 @@ const handleRotateToken = builtSiteFormPost(
  * still missing. An existing secret is never overwritten: someone changed it
  * for a reason.
  */
-const handleAddSecrets = builtSiteFormPost(
-  async (site, _session, form, _request) => {
-    const result = await addMissingSiteSecrets(
-      site,
-      form.getFlag("confirmPairSecrets"),
+const handleAddSecrets = builtSiteFormPost(async (site, form, _request) => {
+  const result = await addMissingSiteSecrets(
+    site,
+    form.getFlag("confirmPairSecrets"),
+  );
+  if (!result.ok) {
+    return refuseTab(
+      "secrets",
+      site.id,
+      t("built_sites.secrets_failed", { error: result.error }),
     );
-    if (!result.ok) {
-      return refuseTab(
-        "secrets",
-        site.id,
-        t("built_sites.secrets_failed", { error: result.error }),
-      );
-    }
-    if (result.added.length === 0) {
-      return answerTab(
-        "secrets",
-        site.id,
-        result,
-        t("built_sites.no_missing_secrets"),
-      );
-    }
-    const summary = `${result.added.length} missing secret(s): ${result.added.join(
-      ", ",
-    )}`;
-    await logActivity(`Set ${summary} on '${site.name}'`);
+  }
+  if (result.added.length === 0) {
     return answerTab(
       "secrets",
       site.id,
       result,
-      t("built_sites.secrets_set", { summary }),
+      t("built_sites.no_missing_secrets"),
     );
-  },
-);
+  }
+  const summary = `${result.added.length} missing secret(s): ${result.added.join(
+    ", ",
+  )}`;
+  await logActivity(`Set ${summary} on '${site.name}'`);
+  return answerTab(
+    "secrets",
+    site.id,
+    result,
+    t("built_sites.secrets_set", { summary }),
+  );
+});
 
 /** The whole built-sites section is hidden from the nav when CAN_BUILD_SITES
  * is off, so its routes must not be reachable either. We never serve a page

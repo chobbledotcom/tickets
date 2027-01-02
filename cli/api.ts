@@ -1,7 +1,7 @@
 #!/usr/bin/env -S deno run --allow-env --allow-read --allow-run
 import { once } from "#fp";
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import type { AdminApiTransport } from "#shared/admin-api/client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { loadConfig } from "./config.ts";
 import { curlTransport } from "./curl.ts";
 import { readStdin, writeErr, writeOut } from "./io.ts";

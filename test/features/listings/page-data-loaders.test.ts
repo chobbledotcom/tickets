@@ -23,7 +23,8 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { readTestPart } from "#test-utils/record-queries.ts";
+import { postChildren } from "#test-utils/parents.ts";
+import { readTestPart, recordQueries } from "#test-utils/record-queries.ts";
 import {
   adminGet,
   createTestManagerSession,
@@ -110,6 +111,37 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
         `<img src="/image/${image.filename}" alt="RosterPoster">`,
       );
       assert(!html.includes("img#"));
+    });
+
+    it("reads listings once and renders required child names in the roster batch", async () => {
+      const parent = await createTestListing({ name: "Parent Event" });
+      const child = await createTestListing({ name: "Required Add-on" });
+      await postChildren(parent.id, [child.id]);
+      await createTestAttendee(
+        parent.id,
+        parent.slug,
+        "Roster Buyer",
+        "buyer@example.com",
+      );
+      const seen: string[] = [];
+      const restore = recordQueries(seen);
+      const html = await (async () => {
+        try {
+          return await rosterHtml(parent.id);
+        } finally {
+          restore();
+        }
+      })();
+
+      assertStringIncludes(html, "Roster Buyer");
+      assertStringIncludes(html, "Required Add-on");
+      const allListingReads = seen.flatMap(
+        (entry) => entry.match(/FROM listings AS listing\b[^|]*/g) ?? [],
+      );
+      expect(allListingReads).toHaveLength(2);
+      expect(
+        seen.some((entry) => entry.includes("SELECT child_listing_id")),
+      ).toBe(false);
     });
   });
 

@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { GroupRowSchema } from "#shared/admin-api-resources.ts";
+import { GroupRowSchema } from "#shared/admin-api/resources.ts";
 import {
   AdminGroupSchema,
   PackageBookRequestSchema,

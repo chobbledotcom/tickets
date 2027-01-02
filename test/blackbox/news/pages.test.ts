@@ -6,7 +6,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
-import { ADMIN_NEWS, createNewsPostForm } from "#test/blackbox/news/support.ts";
 import {
   activityLog,
   boxText,
@@ -15,6 +14,7 @@ import {
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { ADMIN_NEWS, createNewsPostForm } from "./support.ts";
 
 describeWithEnv("blackbox > admin news", { db: true }, () => {
   it("runs admin news CRUD, validation, slug normalization, and delete confirmation", async () => {

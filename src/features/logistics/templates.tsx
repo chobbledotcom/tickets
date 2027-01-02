@@ -14,23 +14,22 @@ import {
   InlineCreateForm,
   SettingsTabStrip,
   settingsListTable,
-  settingsPage,
 } from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
-import { adminPath } from "#shared/admin-surface.ts";
-import { getFlash, getFlashFormId } from "#shared/flash-context.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
-import { flashNotice } from "#shared/forms/flash.tsx";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import {
   LOGISTICS_RUN_SHEET_PATH,
   type LogisticsTab,
 } from "#shared/settings/pages.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import {
+  type PageBody,
+  renderAdminPageSpec,
+} from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
@@ -41,7 +40,7 @@ import {
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
-import type { AdminLevel, AdminSession, LogisticsAgent, Theme } from "#types";
+import type { AdminLevel, LogisticsAgent } from "#types";
 import { LOGISTICS_AGENT_FIELDS } from "./agent-fields.ts";
 import {
   type LogisticsRunSheetState,
@@ -115,17 +114,12 @@ export type LogisticsAgentCreateError = {
 export const LogisticsAgentsPanel = ({
   agents,
   createError,
-  surface,
 }: {
   agents: LogisticsAgent[];
   createError?: LogisticsAgentCreateError | undefined;
-  surface: Pick<AdminSurfaceContext, "mode">;
-}): JSX.Element => {
-  const pageFlash =
-    getFlashFormId() === undefined ? flashNotice(getFlash()) : null;
-  return agentsArticle(
+}): JSX.Element =>
+  agentsArticle(
     <>
-      {pageFlash}
       {createError === undefined ? null : (
         <p class="error">{createError.error}</p>
       )}
@@ -133,7 +127,6 @@ export const LogisticsAgentsPanel = ({
         action="logistics"
         id="logistics-agent-create"
         resource="logistics"
-        surface={surface}
       >
         <Raw
           html={getLogisticsAgentForm().render(
@@ -150,7 +143,6 @@ export const LogisticsAgentsPanel = ({
       )}
     </>,
   );
-};
 
 export const logisticsAgentDeletePage = recordDeletePage<LogisticsAgent>(
   "logisticsDelete",
@@ -170,35 +162,31 @@ const logisticsTabBody = (tab: LogisticsTab, content: Child): JSX.Element => (
   </>
 );
 
-/** The Logistics page on its Agents tab. */
-export const adminLogisticsAgentsPage = (
-  session: AdminSession,
-  agents: LogisticsAgent[],
-  createError?: LogisticsAgentCreateError,
-): string =>
+const logisticsPage = (body: PageBody): string =>
   renderAdminPageSpec({
-    body: (surface) =>
-      logisticsTabBody(
-        "agents",
-        <LogisticsAgentsPanel
-          agents={agents}
-          createError={createError}
-          surface={surface}
-        />,
-      ),
+    body,
     guide: true,
     route: "logistics",
-    session,
     title: t("terms.logistics"),
   });
 
+/** The Logistics page on its Agents tab. */
+export const adminLogisticsAgentsPage = (
+  agents: LogisticsAgent[],
+  createError?: LogisticsAgentCreateError,
+): string =>
+  logisticsPage(() =>
+    logisticsTabBody(
+      "agents",
+      <LogisticsAgentsPanel agents={agents} createError={createError} />,
+    ),
+  );
+
 /** The Logistics page on its Run sheet template tab. */
 export const adminLogisticsRunSheetPage = (
-  session: AdminSession,
-  theme: Theme,
   state: LogisticsRunSheetState,
 ): string =>
-  settingsPage(t("terms.logistics"), "logistics")(session, theme)(
+  logisticsPage(
     logisticsTabBody("run-sheet", LogisticsRunSheetTemplateForm(state)),
   );
 

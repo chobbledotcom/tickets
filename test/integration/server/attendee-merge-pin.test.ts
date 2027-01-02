@@ -9,12 +9,15 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { extractInputValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import {
+  adminFormPost,
+  adminGet,
+  withTestSession,
+} from "#test-utils/session.ts";
 import type { Attendee } from "#types";
 
 /** Set an attendee's address and pin through the production PII writer. */
@@ -85,7 +88,7 @@ const mergeWithPins = async (setup: {
   );
   expect(response.status).toBe(302);
   // A successful merge keeps the target and redirects to its attendee page.
-  return (await getAttendeeOrNull(target.id, await getTestPrivateKey()))!;
+  return (await withTestSession(() => getAttendeeOrNull(target.id)))!;
 };
 
 describeWithEnv("attendee merge — pinned location", { db: true }, () => {

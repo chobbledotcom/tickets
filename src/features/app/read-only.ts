@@ -3,8 +3,8 @@ import { isOneOf } from "#fp";
 import {
   readOnlyGetRoutePatterns,
   readOnlyWriteRoutePatterns,
-} from "#shared/admin-pages.ts";
-import { constant } from "#shared/fp-bind.ts";
+} from "#shared/admin/pages.ts";
+import { constant } from "#shared/fp/bind.ts";
 import type { SiteMode } from "#shared/read-only-mode.ts";
 import { routePathPatternToRegex } from "#shared/route-pattern.ts";
 import { READ_ONLY_SAFE_ROUTES } from "./read-only-safe-routes.ts";

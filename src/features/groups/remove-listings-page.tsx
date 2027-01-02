@@ -1,13 +1,12 @@
 // effects: pure
 import { t } from "#i18n";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
-import type { AdminSession, Group, ListingWithCount } from "#types";
+import type { Group, ListingWithCount } from "#types";
 
 /** Confirmation page for removing listings from a group: the chosen members,
  * what happens to their bookings and prices, and the group's name to type. */
 export const adminGroupRemoveListingsPage = (
   { group, listings }: { group: Group; listings: ListingWithCount[] },
-  session: AdminSession,
   error?: string,
 ): string =>
   ConfirmPage({
@@ -20,7 +19,6 @@ export const adminGroupRemoveListingsPage = (
     name: group.name,
     prompt: { args: { name: group.name }, key: "groups.remove.confirm_prompt" },
     route: "groupRemoveListings",
-    session,
     title: t("groups.remove.heading"),
     warning: (
       <div class="warning">{t("groups.detail.remove_listings_warning")}</div>

@@ -45,7 +45,7 @@ import { findSqlTagViolationsIn } from "#test/scripts/code-quality/sql-tag.ts";
 const ALLOWED_FILES_STATE = [
   // Process-local registry of cache-invalidation callbacks, wired at module
   // load (like the providers array beside it); not persistent app state.
-  "shared/cache-registry.ts",
+  "shared/cache/registry.ts",
   // Session cache with 10s TTL - legitimate performance optimization
   "shared/db/sessions.ts",
   // Settings test overrides Map for injecting test values into the snapshot
@@ -54,7 +54,7 @@ const ALLOWED_FILES_STATE = [
   "shared/test-overrides.ts",
   // Short-TTL warm-isolate stash for re-filling forms after a redirect;
   // one-shot, size/count-capped, with a cookie-flash fallback when cold.
-  "shared/form-stash.ts",
+  "shared/forms/stash.ts",
   // Loaded-catalog registry, in-flight loader promises, and compiled ICU
   // formats. These are warm-isolate caches; route visibility is request-scoped.
   "shared/i18n.ts",

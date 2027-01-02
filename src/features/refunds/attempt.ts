@@ -2,13 +2,13 @@ import type { RefundAdmission, WithheldRefund } from "#payment/admit-refund.ts";
 import {
   reportProviderWithheldRefund,
   reportWithheldRefund,
-} from "#shared/payment-review.ts";
+} from "#payment/refund-review.ts";
 import {
   type ProviderRefundResult,
   type RefundAuthorityReceipt,
   type RefundEngineProvider,
   requestProviderRefund,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import {
   type AuthorityBearingReference,
   requestReadyRefund,

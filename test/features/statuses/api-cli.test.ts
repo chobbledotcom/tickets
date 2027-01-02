@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { runApi } from "#cli/run.ts";
 import { records } from "#db/record-table.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
 import { adminApiTestTransport } from "#test-utils/admin-api-transport.ts";
 import { runDeps } from "#test-utils/cli-table.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

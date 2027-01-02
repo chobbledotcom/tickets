@@ -2,7 +2,7 @@
 /** Read the link checkboxes one form submitted. Any value that names no known
  *  kind or no whole positive id is refused. */
 
-import type { FormParams } from "#shared/form-data.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import {
   errorResult,
   okResult,

@@ -4,8 +4,8 @@ import { describe, it } from "@std/testing/bdd";
 import { getDb, queryOne } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
-import { addDays } from "#shared/dates.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { addDays } from "#shared/dates/index.ts";
+import { todayInTz } from "#shared/timezone/index.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectCsvDownloadHeaders,
@@ -14,13 +14,13 @@ import {
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { setupTwoDailyBookingAttendees } from "#test-utils/db-helpers/daily-booking-pairs.ts";
 import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { assignBookingToAgent } from "#test-utils/logistics.ts";
 import { featureSetting, withSetting } from "#test-utils/settings.ts";
+import { setupTwoDailyBookingAttendees } from "./daily-booking-pairs.ts";
 import { bookDailyTicket, fetchCalendarResponse, tomorrow } from "./helpers.ts";
 import {
   setupDailyBooking,

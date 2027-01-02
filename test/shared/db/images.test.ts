@@ -14,9 +14,9 @@ import {
   getImagesByIds,
   getImagesForItem,
   getImageUsesForImage,
-  getListingImage,
   imageLinks,
   insertImageRecord,
+  listingImagePart,
   setImagesForItem,
   setItemsForImage,
 } from "#db/images.ts";
@@ -27,7 +27,7 @@ import { itemLinkTargets } from "#shared/item-links/target.ts";
 import {
   currentRequestStore,
   getPageImageUrls,
-} from "#shared/request-context.ts";
+} from "#shared/request/context.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { insertBrokenImage } from "#test-utils/admin-images.ts";
 import { expectEncryptedAtRest } from "#test-utils/assertions.ts";
@@ -215,7 +215,7 @@ describeWithEnv("db > images", { db: true }, () => {
     });
 
     it("returns empty image fields for an item without an image", async () => {
-      expect(await getListingImage(9999)).toEqual({
+      expect(await readTestPart(listingImagePart(9999))).toEqual({
         imageAltText: "",
         imageThumbUrl: "",
         imageUrl: "",

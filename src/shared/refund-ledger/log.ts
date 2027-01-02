@@ -1,4 +1,4 @@
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 
 type RefundLedgerFailure =
   | {

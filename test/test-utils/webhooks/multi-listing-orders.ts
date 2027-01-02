@@ -9,13 +9,13 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta } from "#test-utils/factories.ts";
 import { expectSessionFailed } from "#test-utils/processed-payments.ts";
 import {
-  expectWebhookKeptAndRefunded,
-  type StripeRefundStub,
-} from "#test-utils/webhooks/stripe.ts";
-import {
   checkoutSessionEvent,
   expectMergedMultiListingAttendee,
 } from "#test-utils/webhooks.ts";
+import {
+  expectWebhookKeptAndRefunded,
+  type StripeRefundStub,
+} from "./stripe.ts";
 
 /** One listing the order holds: the name the test reads, the listing's own
  *  unit price, the price the order's metadata names, and its quantity. */

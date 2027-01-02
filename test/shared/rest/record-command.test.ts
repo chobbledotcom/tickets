@@ -9,7 +9,6 @@ import type { TxScope } from "#db/client.ts";
 import { TransactionValidationError } from "#db/transaction-error.ts";
 import type {
   DeleteVerdict,
-  RecordActor,
   RecordRule,
   RecordWriteFacts,
   WriteVerdict,
@@ -55,17 +54,17 @@ const expectRuledWrite = async (
 };
 
 /** The facts a record hands its result writes, with the steps they record:
- *  each row read with its actor, each rule call, and each activity line. */
+ *  each row read, each rule call, and each activity line. */
 const recordFacts = () => {
   const steps = {
     lines: [] as string[],
-    loads: [] as [number, RecordActor | undefined][],
+    loads: [] as number[],
     stored: [] as (IdNameRow | null)[],
     txs: [] as (TxScope | undefined)[],
   };
   const facts: RecordWriteFacts<IdNameInput, IdNameRow> = {
-    load: (id, actor) => {
-      steps.loads.push([id, actor]);
+    load: (id) => {
+      steps.loads.push(id);
       return Promise.resolve(id === 1 ? { id: 1, name: "Stored" } : null);
     },
     log: (row, verb, tx) => {
@@ -79,10 +78,6 @@ const recordFacts = () => {
     },
   };
   return { facts, steps };
-};
-
-const ACTOR: RecordActor = {
-  session: { adminLevel: "owner", token: "t", userId: 7, wrappedDataKey: null },
 };
 
 /** Result writes for one test: a create that writes the input name, no
@@ -246,13 +241,14 @@ describe("the result writes of a record", () => {
     expect(steps.lines).toEqual([]);
   });
 
-  it("an update loads the row with the actor and hands it to the rule", async () => {
+  it("an update loads the row and hands it to the rule", async () => {
     const { facts, steps } = recordFacts();
 
-    expect(
-      await writes(facts).update?.(1, { name: "Renamed" }, undefined, ACTOR),
-    ).toEqual({ kind: "written", row: { id: 1, name: "Renamed" } });
-    expect(steps.loads).toEqual([[1, ACTOR]]);
+    expect(await writes(facts).update?.(1, { name: "Renamed" })).toEqual({
+      kind: "written",
+      row: { id: 1, name: "Renamed" },
+    });
+    expect(steps.loads).toEqual([1]);
     expect(steps.stored).toEqual([{ id: 1, name: "Stored" }]);
     expect(steps.lines).toEqual(["'Renamed' updated"]);
   });
@@ -271,19 +267,16 @@ describe("the result writes of a record", () => {
     expect(steps.lines).toEqual([]);
   });
 
-  it("a delete loads the row with the actor, deletes it, and logs it", async () => {
+  it("a delete loads the row, deletes it, and logs it", async () => {
     destroyed.length = 0;
     const { facts, steps } = recordFacts();
     const commands = writes(facts);
 
-    expect(await commands.remove(1, undefined, ACTOR)).toEqual({
+    expect(await commands.remove(1)).toEqual({
       kind: "deleted",
     });
     expect(await commands.remove(9)).toEqual({ kind: "not-found" });
-    expect(steps.loads).toEqual([
-      [1, ACTOR],
-      [9, undefined],
-    ]);
+    expect(steps.loads).toEqual([1, 9]);
     expect(destroyed).toEqual(["Stored"]);
     expect(steps.lines).toEqual(["'Stored' deleted"]);
   });

@@ -5,26 +5,26 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
-import { gatedPost } from "#features/auth.ts";
-import { errorRedirect } from "#features/response.ts";
-import { multipartPolicyAt } from "#features/route-gates.ts";
+import { gatedPost } from "#features/auth/index.ts";
+import { errorRedirect } from "#features/http/response.ts";
+import { multipartPolicyAt } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { FULL_IMAGE_TARGET } from "#shared/images/targets.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
-import { fail } from "#shared/response.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
+import { fail } from "#shared/response/index.ts";
 import {
   settingsEndpointPath,
   settingsFormId,
 } from "#shared/settings/endpoints.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
+import { tryDeleteFile } from "#shared/storage/cleanup.ts";
 import {
   deleteFile,
   IMAGE_ERROR_MESSAGES,
   isStorageEnabled,
   uploadImageTargets,
   validateImage,
-} from "#shared/storage.ts";
-import { tryDeleteFile } from "#shared/storage-cleanup.ts";
+} from "#shared/storage/index.ts";
 import { settingsEndpointOk, settingsPageRoute } from "./helpers.ts";
 
 const APPEARANCE_PATH = settingsPagePath("appearance");
@@ -60,7 +60,7 @@ const applyHeaderImageChange = async <T>(
 /** Handle POST /admin/settings/header-image - owner only (multipart) */
 export const handleHeaderImagePost = gatedPost(
   multipartPolicyAt(settingsEndpointPath("headerImage")),
-)(async (_session, formData) => {
+)(async (formData) => {
   if (!isStorageEnabled()) {
     return errorRedirect(
       APPEARANCE_PATH,

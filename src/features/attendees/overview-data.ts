@@ -23,7 +23,6 @@ import {
 } from "#features/contact-history/db.ts";
 import { canCreateInvoice } from "#features/invoices/attendee-link.ts";
 import { attendeeStatusesPart } from "#features/statuses/db.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { buildLineAnswerRows } from "./line-answers.ts";
 import { attendeeNoteFeature } from "./notes.ts";
 import { ATTENDEE_LOG_PREVIEW, withRefundOffer } from "./page-data.ts";
@@ -33,13 +32,12 @@ import { bookedPlanListingIds, buildAttendeePageWarnings } from "./warnings.ts";
 
 /** Stage 1 customer read: every staff tab needs hidden answers. Overview also
  * reads visible line answers in the same query. */
-export const attendeeEntityPart = async (id: number, ctx: PageCtx) => {
-  const key = await requireRequestPrivateKey();
+export const attendeeEntityPart = (id: number, ctx: PageCtx) => {
   const scope = ctx.activeTabSlug === "" ? "all" : "hidden";
   return combinePageParts(
     {
       answerRows: sealedLineAnswersPart(id, scope),
-      record: attendeeCorePart(id, key),
+      record: attendeeCorePart(id),
       statuses: attendeeStatusesPart(),
     },
     ({ answerRows, record, statuses }) => {
@@ -66,18 +64,23 @@ export type CustomerRecord = NonNullable<
   Awaited<ReturnType<Awaited<ReturnType<typeof attendeeEntityPart>>["rows"]>>
 >;
 
+const namedAnswerLinesFor = (record: CustomerRecord, hidden: boolean) =>
+  namedLineAnswersPart(
+    record.answerRows.filter((row) => (row.is_hidden === 1) === hidden),
+    record.listingNames,
+  );
+
 /** Stage 2 banner part: decrypts only hidden line answers for warnings. */
-export const attendeeBannerPart = (record: CustomerRecord, key: CryptoKey) => {
-  const { attendee, answerRows, listingNames, statuses } = record;
-  const hiddenRows = answerRows.filter((row) => row.is_hidden === 1);
+export const attendeeBannerPart = (record: CustomerRecord) => {
+  const { attendee, statuses } = record;
   return combinePageParts(
     {
       assigned: assignedSiteListingsPart(
         [attendee.id],
         bookedPlanListingIds(record),
       ),
-      lines: namedLineAnswersPart(hiddenRows, listingNames, key),
-      notes: attendeeNoteFeature.page.notesPartFor(attendee, key),
+      lines: namedAnswerLinesFor(record, true),
+      notes: attendeeNoteFeature.page.notesPartFor(attendee),
       parentChildren: attendeeParentChildrenPart(attendee.id),
     },
     ({ assigned, lines, notes, parentChildren }) => {
@@ -95,28 +98,23 @@ export const attendeeBannerPart = (record: CustomerRecord, key: CryptoKey) => {
 /** Stage 2 Overview part: shares the Stage 2 batch with `postBannerPart` and
  * decrypts only visible line answers so nothing is decrypted twice. */
 export const attendeeOverviewPart = async (record: CustomerRecord) => {
-  const { attendee, answerRows, listingNames, statuses } = record;
-  const [hashes, key] = await Promise.all([
-    contactHashesForAttendee(attendee),
-    requireRequestPrivateKey(),
-  ]);
-  const visibleRows = answerRows.filter((row) => row.is_hidden !== 1);
+  const { attendee, statuses } = record;
+  const hashes = await contactHashesForAttendee(attendee);
   return combinePageParts(
     {
       activity: attendeeActivityPart(attendee.id, ATTENDEE_LOG_PREVIEW),
-      atBooking: bookedAnswersPart(attendee.id, () => Promise.resolve(key)),
+      atBooking: bookedAnswersPart(attendee.id),
       contacts: contactPreferencesPart(presentContactHashes(hashes)),
-      lines: namedLineAnswersPart(visibleRows, listingNames, key),
+      lines: namedAnswerLinesFor(record, false),
       reservations: customerReservationsPart(record),
     },
     async ({ activity, atBooking, contacts, lines, reservations }) => {
       const [contactRecords, pastOrders] = await Promise.all([
-        decodeContactRecordsFromRows(hashes, contacts, key),
+        decodeContactRecordsFromRows(hashes, contacts),
         loadPreviousBookingsFromRows(
           attendee.ticket_token,
           hashes,
           contacts,
-          key,
           statuses,
         ),
       ]);

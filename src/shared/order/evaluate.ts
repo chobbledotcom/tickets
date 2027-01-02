@@ -1,6 +1,6 @@
 // effects: pure
 import { mapNotNullish, sumByKey } from "#fp";
-import { mapMapValues } from "#shared/fp-records.ts";
+import { mapMapValues } from "#shared/fp/records.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { clampDurationDays } from "#types";

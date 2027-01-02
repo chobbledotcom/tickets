@@ -4,20 +4,21 @@ import { settingsRead } from "#db/settings/read.ts";
 import { stageSquareLinkEndStatement } from "#db/square-link-ends.ts";
 import { closedCheckoutErrorFor } from "#payment/checkout-failure.ts";
 import { checkoutMetadata } from "#payment/checkout-session.ts";
+import { createWithClient, PaymentUserError } from "#payment/helpers.ts";
+import type { CheckoutIntent } from "#payment/index.ts";
 import { providerLineCopy } from "#payment/provider-line-copy.ts";
+import { buildProviderLineItems } from "#payment/provider-line-items.ts";
 import {
   ProviderTransportError,
   type RejectedBuyerField,
   rejectedBuyerFieldOf,
 } from "#payment/transport-error.ts";
-import { priceCheckout } from "#shared/checkout-pricing.ts";
+import { priceCheckout } from "#shared/checkout/pricing.ts";
 import { xCount } from "#shared/count-text.ts";
 import { CHECKOUT_WINDOW_MS } from "#shared/limits.ts";
-import { ErrorCode, logDebug } from "#shared/logger.ts";
-import { createWithClient, PaymentUserError } from "#shared/payment-helpers.ts";
-import type { CheckoutIntent } from "#shared/payments.ts";
+import { ErrorCode, logDebug } from "#shared/logger/index.ts";
 import { normalizePhone } from "#shared/phone.ts";
-import { buildProviderLineItems } from "#shared/provider-line-items.ts";
+import { getRequestBaseUrl } from "#shared/request/context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   epochMsToIso,
@@ -73,7 +74,6 @@ export type PaymentLinkResult = SquarePaymentLink | null;
 type PaymentLinkParams = PaymentLinkConfig & {
   lineItems: SquareLineItem[];
   metadata: Record<string, string>;
-  baseUrl: string;
   email: string;
   phone?: string | undefined;
   label: string;
@@ -90,7 +90,7 @@ const createPaymentLink = (
       client.checkout.paymentLinks
         .create({
           checkoutOptions: {
-            redirectUrl: `${params.baseUrl}/payment/success`,
+            redirectUrl: `${getRequestBaseUrl()}/payment/success`,
           },
           idempotencyKey: crypto.randomUUID(),
           order: {
@@ -114,7 +114,6 @@ const checkoutPhone = (phone: string | undefined): string | undefined =>
 export const createSquarePaymentLink = async (
   getClient: GetSquareClient,
   intent: CheckoutIntent,
-  baseUrl: string,
 ): Promise<PaymentLinkResult> => {
   const order = priceCheckout(intent);
   const config = getPaymentLinkConfig();
@@ -152,7 +151,6 @@ export const createSquarePaymentLink = async (
   const label = "Payment link";
   const result = await createPaymentLink(getClient, {
     ...config,
-    baseUrl,
     email: intent.email,
     label,
     lineItems,

@@ -6,17 +6,14 @@
  */
 
 import { t } from "#i18n";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
 import {
   keepsWhatTheOrganiserSaw,
   openAdminPage,
   withAdminPage,
-} from "#test/specs/support/browser.ts";
-import { takeDownFromActions } from "#test/specs/support/form-controls.ts";
-import type {
-  ChangeOneThing,
-  ReadAboutOneThing,
-} from "#test/specs/support/world.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./browser.ts";
+import { takeDownFromActions } from "./form-controls.ts";
+import type { ChangeOneThing, ReadAboutOneThing } from "./world.ts";
 
 /** The Users list, where the owner picks the person to remove. */
 const USERS_LIST = "/admin/users";

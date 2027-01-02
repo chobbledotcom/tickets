@@ -6,8 +6,8 @@ import {
   type LedgerPageData,
 } from "#features/ledger/templates.tsx";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -46,8 +46,11 @@ describe("adminLedgerPage", () => {
     ...overrides,
   });
 
+  const ledgerPage = (overrides?: Partial<LedgerPageData>): string =>
+    withOwnerRole(() => adminLedgerPage(pageData(overrides)));
+
   it("renders the money heading, nav, stats, filters, and simple list", () => {
-    const html = adminLedgerPage(pageData(), OWNER_SESSION);
+    const html = ledgerPage();
     assertStringIncludes(html, "Money");
     assert(!html.includes("Money history"));
     expectIncludesAll(html, [
@@ -72,18 +75,12 @@ describe("adminLedgerPage", () => {
   });
 
   it("heads the stats with the listing name when scoped to one listing", () => {
-    const html = adminLedgerPage(
-      pageData({ statsHeading: "Summer Concert" }),
-      OWNER_SESSION,
-    );
+    const html = ledgerPage({ statsHeading: "Summer Concert" });
     assertStringIncludes(html, "<h2>Summer Concert</h2>");
   });
 
   it("can switch to the detailed money-change list", () => {
-    const html = adminLedgerPage(
-      pageData({ filters: { ...NO_FILTERS, view: "dual" } }),
-      OWNER_SESSION,
-    );
+    const html = ledgerPage({ filters: { ...NO_FILTERS, view: "dual" } });
     expectIncludesAll(html, [
       "<th>Money moved</th>",
       'href="/admin/ledger">Simple view</a>',
@@ -92,15 +89,12 @@ describe("adminLedgerPage", () => {
   });
 
   it("preselects the chosen listing in the by-listing select", () => {
-    const html = adminLedgerPage(
-      pageData({
-        filters: {
-          ...NO_FILTERS,
-          scope: { id: 1, kind: "listing", name: "Summer Concert" },
-        },
-      }),
-      OWNER_SESSION,
-    );
+    const html = ledgerPage({
+      filters: {
+        ...NO_FILTERS,
+        scope: { id: 1, kind: "listing", name: "Summer Concert" },
+      },
+    });
     // The listing option carries `selected`; its value scopes the URL to it.
     assertStringIncludes(
       html,
@@ -109,16 +103,13 @@ describe("adminLedgerPage", () => {
   });
 
   it("preselects a group and keeps its ledger scope in links", () => {
-    const html = adminLedgerPage(
-      pageData({
-        filters: {
-          ...NO_FILTERS,
-          scope: { id: 2, kind: "group", name: "Festival package" },
-        },
-        statsHeading: "Festival package",
-      }),
-      OWNER_SESSION,
-    );
+    const html = ledgerPage({
+      filters: {
+        ...NO_FILTERS,
+        scope: { id: 2, kind: "group", name: "Festival package" },
+      },
+      statsHeading: "Festival package",
+    });
     expectIncludesAll(html, [
       '<option selected value="/admin/ledger?group=2">Festival package</option>',
       "<h2>Festival package</h2>",
@@ -126,35 +117,29 @@ describe("adminLedgerPage", () => {
   });
 
   it("day links carry the from/to filters and the other side's state", () => {
-    const html = adminLedgerPage(
-      pageData({
-        filters: {
-          ...NO_FILTERS,
-          from: "2026-06-20",
-          scope: { id: 1, kind: "listing", name: "Summer Concert" },
-        },
-      }),
-      OWNER_SESSION,
-    );
+    const html = ledgerPage({
+      filters: {
+        ...NO_FILTERS,
+        from: "2026-06-20",
+        scope: { id: 1, kind: "listing", name: "Summer Concert" },
+      },
+    });
     // A "to" day link keeps the existing from + listing scope.
     expectIncludesAll(html, ["to=2026-06-20", "from=2026-06-20", "listing=1"]);
   });
 
   it("filter links preserve dual view and paged calendar state", () => {
-    const html = adminLedgerPage(
-      pageData({
-        filters: {
-          ...NO_FILTERS,
-          from: "2026-06-20",
-          fromMonth: "2026-05",
-          scope: { id: 1, kind: "listing", name: "Summer Concert" },
-          to: "2026-06-22",
-          toMonth: "2026-07",
-          view: "dual",
-        },
-      }),
-      OWNER_SESSION,
-    );
+    const html = ledgerPage({
+      filters: {
+        ...NO_FILTERS,
+        from: "2026-06-20",
+        fromMonth: "2026-05",
+        scope: { id: 1, kind: "listing", name: "Summer Concert" },
+        to: "2026-06-22",
+        toMonth: "2026-07",
+        view: "dual",
+      },
+    });
     expectIncludesAll(html, [
       'value="/admin/ledger?from=2026-06-20&amp;to=2026-06-22&amp;view=dual&amp;fromCal=2026-05&amp;toCal=2026-07"',
       "view=dual",
@@ -163,17 +148,17 @@ describe("adminLedgerPage", () => {
   });
 
   it("surfaces the 'showing recent' note only when truncated", () => {
-    const shown = adminLedgerPage(pageData({ truncated: true }), OWNER_SESSION);
+    const shown = ledgerPage({ truncated: true });
     assertStringIncludes(shown, "Showing the 500 most recent money changes.");
-    const all = adminLedgerPage(pageData({ truncated: false }), OWNER_SESSION);
+    const all = ledgerPage({ truncated: false });
     assert(!all.includes("Showing the 500 most recent money changes."));
   });
 
   it("offers a direct link to record a business cost only when writable", () => {
-    const writable = adminLedgerPage(pageData(), OWNER_SESSION);
+    const writable = ledgerPage();
     assertStringIncludes(writable, 'href="/admin/servicing/new"');
     using _readOnly = withEnv({ READ_ONLY_FROM: "2000-01-01T00:00:00Z" });
-    const readOnly = adminLedgerPage(pageData(), OWNER_SESSION);
+    const readOnly = ledgerPage();
     assert(!readOnly.includes('href="/admin/servicing/new"'));
   });
 });

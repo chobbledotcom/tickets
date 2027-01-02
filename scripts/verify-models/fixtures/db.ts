@@ -16,7 +16,7 @@ import { lazyRef } from "#fp";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import { withCleanup, withTempDirectory } from "#scripts/cleanup.ts";
-import { resetAllCaches } from "#shared/cache-registry.ts";
+import { resetAllCaches } from "#shared/cache/registry.ts";
 import type {
   StripePaidInvoice,
   StripeSubscription,

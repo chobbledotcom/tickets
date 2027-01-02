@@ -8,7 +8,6 @@ import {
   PREVIEW_LISTING,
   PREVIEW_PAGE,
 } from "#scripts/preview/fixtures.ts";
-import type { Pages } from "#test/blackbox/contracts/record-labels-faces.ts";
 import {
   addGroup,
   addImage,
@@ -32,6 +31,7 @@ import {
   seedStatus,
   seedUser,
 } from "#test/blackbox/shop-subjects.ts";
+import type { Pages } from "./record-labels-faces.ts";
 
 /** The pages of a record with a create page and an Actions tab. */
 const under = (base: string, id: number): Pages => ({

@@ -23,6 +23,7 @@ import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { advanceSessionFailure } from "#db/processed-payments.ts";
 import type { PaymentFailureResult } from "#features/api/webhook-types.ts";
 import { endFailedCheckoutSubscription } from "#features/subscriptions/cancellation.ts";
+import type { ValidatedPaymentSession } from "#payment/index.ts";
 import {
   type PlaceholderRefund,
   placeholderRefund,
@@ -36,8 +37,7 @@ import {
   sessionAnswerOf,
 } from "#payment/row-state.ts";
 import { paidPaymentReferenceOf } from "#payment/validated-session.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
+import { ErrorCode, logError } from "#shared/logger/index.ts";
 import { recordPlaceholderRefund } from "#shared/refund-ledger/placeholder.ts";
 import { businessTime } from "./metadata.ts";
 import {

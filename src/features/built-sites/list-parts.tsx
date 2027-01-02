@@ -1,7 +1,7 @@
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { formatDatetimeShort } from "#shared/dates.ts";
-import { siteBaseUrl } from "#shared/site-address.ts";
+import { formatDatetimeShort } from "#shared/dates/index.ts";
+import { siteBaseUrl } from "#shared/site/address.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";

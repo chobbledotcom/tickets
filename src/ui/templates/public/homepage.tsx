@@ -72,7 +72,6 @@ export type CatalogCardItem =
 /** Public listings page (text list or gallery cards when `galleryView` is on). */
 export const homepagePage = (
   entries: readonly CatalogCardItem[],
-  websiteTitle: string,
   packages: Group[],
   childStateOf: (id: number) => ChildCardState,
   dateFilter: DailyDateFilter | null,
@@ -85,7 +84,6 @@ export const homepagePage = (
 ): string => {
   const renderPage = publicIntroPage(
     view.title ?? t("terms.listings"),
-    websiteTitle,
     nav,
     view.introText,
   );

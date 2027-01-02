@@ -4,7 +4,7 @@ import { executeBatch, getDb, setDb } from "#db/client.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
 import { createInvitedUser, getAllUsers } from "#db/users.ts";
-import { getAllCacheStats } from "#shared/cache-registry.ts";
+import { getAllCacheStats } from "#shared/cache/registry.ts";
 import { MAINTENANCE_PRUNE_BATCH } from "#shared/limits.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
 import { describeWithEnv } from "#test-utils/db.ts";

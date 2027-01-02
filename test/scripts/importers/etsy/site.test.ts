@@ -11,7 +11,7 @@ import {
   siteListings,
 } from "#scripts/importers/etsy/site.ts";
 import { freshReads } from "#scripts/importers/site.ts";
-import type { AdminApiTransport } from "#shared/admin-api-client.ts";
+import type { AdminApiTransport } from "#shared/admin-api/client.ts";
 import { scriptedTransport } from "#test/scripts/importers/transport-support.ts";
 
 const source = (id = 2) => ({

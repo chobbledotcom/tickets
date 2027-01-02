@@ -5,24 +5,21 @@
  */
 
 import { allAttributesWithOptionsPart } from "#features/attributes/db.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   addTextItems,
   openAdminPage,
   openAsNewcomer,
   takesDownFromOwnPage,
   withAdminPage,
-} from "#test/specs/support/browser.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
-import {
-  listingNamed,
-  tickOnListingTab,
-} from "#test/specs/support/listings.ts";
+} from "./browser.ts";
+import { fillInAndSend } from "./form-controls.ts";
+import { listingNamed, tickOnListingTab } from "./listings.ts";
 import {
   type ReadAboutOneThing,
   requiredWorldValue,
   type TicketsWorld,
-} from "#test/specs/support/world.ts";
-import { readTestPart } from "#test-utils/record-queries.ts";
+} from "./world.ts";
 
 /** The detail this story keeps, or a loud failure when it never kept one. */
 const keptDetail = (world: TicketsWorld): { id: number; name: string } =>

@@ -10,6 +10,13 @@ import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
+  checkboxValueOffered,
+  tickedCheckboxes,
+} from "#test/specs/support/form-controls/reading.ts";
+import { enablePublicSite } from "#test-utils/settings.ts";
+import { findAllNavLinks } from "#test-utils/test-browser/parsing.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
+import {
   findsTheWayInFrom,
   newcomerReading,
   openAdminPage,
@@ -19,16 +26,9 @@ import {
   type TakesOneThingDown,
   takesDownFromList,
   withAdminPage,
-} from "#test/specs/support/browser.ts";
-import {
-  checkboxValueOffered,
-  tickedCheckboxes,
-} from "#test/specs/support/form-controls/reading.ts";
-import {
-  fillInAndSend,
-  sendOneBox,
-} from "#test/specs/support/form-controls.ts";
-import { upArrowOn } from "#test/specs/support/reordering.ts";
+} from "./browser.ts";
+import { fillInAndSend, sendOneBox } from "./form-controls.ts";
+import { upArrowOn } from "./reordering.ts";
 import {
   keepsAnswerAs,
   keepWhatTheyWereTold,
@@ -37,10 +37,7 @@ import {
   type StoryJourney,
   type TicketsWorld,
   whatTheyWereTold,
-} from "#test/specs/support/world.ts";
-import { enablePublicSite } from "#test-utils/settings.ts";
-import { findAllNavLinks } from "#test-utils/test-browser/parsing.ts";
-import type { TestBrowser } from "#test-utils/test-browser.ts";
+} from "./world.ts";
 
 /** The owner's own list of the site's pages. */
 const PAGES_LIST = "/admin/site/pages";

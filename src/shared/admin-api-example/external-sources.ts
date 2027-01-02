@@ -8,7 +8,7 @@ import type {
 import {
   ADMIN_API_RESOURCES,
   type AdminApiCreateExternalSourceBody,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api/resources.ts";
 import {
   childWriteDocs,
   crudDocs,

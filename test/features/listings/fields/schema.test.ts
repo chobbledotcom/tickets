@@ -8,11 +8,8 @@ import {
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import type { ClosedReason } from "#shared/rest/field-specs.ts";
-import {
-  LISTING_FIELDS,
-  SLUG_FIELD,
-} from "#test/features/listings/fields/expected-fields.ts";
 import { fieldShape } from "#test-utils/field-shape.ts";
+import { LISTING_FIELDS, SLUG_FIELD } from "./expected-fields.ts";
 
 // The builders resolve their copy while building, so the catalog must be in
 // place before any field list is read — as the admin shell guarantees.

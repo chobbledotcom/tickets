@@ -5,15 +5,15 @@
  */
 
 import { assertStringIncludes } from "@std/assert";
+import { enablePublicSite } from "#test-utils/settings.ts";
 import {
   newcomerReading,
   openAdminPage,
   organiserPressesOnPage,
   type PageRead,
-} from "#test/specs/support/browser.ts";
-import { fillInAndSend } from "#test/specs/support/form-controls.ts";
-import type { ActOnOneThing, TicketsWorld } from "#test/specs/support/world.ts";
-import { enablePublicSite } from "#test-utils/settings.ts";
+} from "./browser.ts";
+import { fillInAndSend } from "./form-controls.ts";
+import type { ActOnOneThing, TicketsWorld } from "./world.ts";
 
 /** One front-page editor, driven the same way for each page: the public site
  * on, the form filled in from the page the site serves, and what the owner

@@ -10,16 +10,16 @@ import { defineAdminRoutes } from "#features/admin/route-tables.ts";
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import type { AuthSession, SessionGuard } from "#features/auth.ts";
-import { requireUploadedFile } from "#features/csrf.ts";
-import { type IdRouteHandler, withEntity } from "#features/entity.ts";
+import type { SessionGuard } from "#features/auth/index.ts";
+import { requireUploadedFile } from "#features/http/csrf.ts";
+import { type IdRouteHandler, withEntity } from "#features/http/entity.ts";
 import {
   downloadResponse,
   encodeBody,
   errorRedirect,
   redirect,
-} from "#features/response.ts";
-import { guardedDestinationRoutes } from "#features/route-gates.ts";
+} from "#features/http/response.ts";
+import { guardedDestinationRoutes } from "#features/http/route-gates.ts";
 import { t } from "#i18n";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { readJson } from "#shared/read-json.ts";
@@ -43,21 +43,16 @@ const catalogFilename = (kind: string, name: string): string =>
   `${kind}-${slugify(name) || kind}.json`;
 
 /** Content-gated export download: load the blob by id (404 when absent) and
- * stream it as a named JSON attachment. `load` receives the session so an
- * export can apply role policy (for example, hide editor-forbidden columns).
- * Shared by both entity kinds. */
+ * stream it as a named JSON attachment. Shared by both entity kinds. */
 const downloadExport =
   <T>(
-    guard: SessionGuard<AuthSession>,
-    load: (
-      id: number,
-      session: AuthSession,
-    ) => Promise<T | CatalogExportError | null>,
+    guard: SessionGuard,
+    load: (id: number) => Promise<T | CatalogExportError | null>,
     kind: string,
     nameOf: (blob: T) => string,
   ): IdRouteHandler =>
   (request, { id }) =>
-    guard(request, (session) =>
+    guard(request, () =>
       withEntity<T | CatalogExportError>(async (blob) =>
         // A row created through the JSON API can hold a value the transfer
         // format rejects, for example an unrecognised bookable day. Surface
@@ -68,13 +63,10 @@ const downloadExport =
               status: 422,
             })
           : jsonDownload(blob, catalogFilename(kind, nameOf(blob))),
-      )(() => load(id, session)),
+      )(() => load(id)),
     );
 
-const handleImportPost = async (
-  session: AuthSession,
-  formData: FormData,
-): Promise<Response> => {
+const handleImportPost = async (formData: FormData): Promise<Response> => {
   // The interactive create paths scrub demo-mapped fields, and clear
   // webhook URLs, as they parse the form. A raw import blob bypasses all
   // of that. Disable catalog import entirely in demo mode rather than
@@ -93,7 +85,7 @@ const handleImportPost = async (
     return errorRedirect(IMPORT_PATH, t("catalog_transfer.invalid_json"));
   }
 
-  const result = await importCatalog(parsed.value, session.adminLevel);
+  const result = await importCatalog(parsed.value);
   if (!result.ok) return errorRedirect(IMPORT_PATH, result.error);
   const imported = result.value;
 
@@ -130,10 +122,7 @@ const handleImportPost = async (
 export const adminHandlers = defineAdminRoutes(
   guardedDestinationRoutes({
     catalogImport: {
-      get: ({ page }) =>
-        page((session, _request, flash) =>
-          adminCatalogImportPage(session, flash.error, flash.success),
-        ),
+      get: ({ page }) => page(() => adminCatalogImportPage()),
       post: ({ multipart }) => multipart(handleImportPost),
     },
     groupExportJson: {
@@ -149,7 +138,7 @@ export const adminHandlers = defineAdminRoutes(
       get: ({ pageGuard }) =>
         downloadExport<ListingTransfer>(
           pageGuard,
-          (listingId, session) => exportListing(listingId, session.adminLevel),
+          exportListing,
           "listing",
           (b) => b.listing.name,
         ),

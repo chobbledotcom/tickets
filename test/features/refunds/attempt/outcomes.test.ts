@@ -11,7 +11,7 @@ import type { ReadyRefundCandidate } from "#features/refunds/readiness.ts";
 import type {
   ProviderRefundResult,
   ProviderRefundTarget,
-} from "#shared/provider-refunds.ts";
+} from "#shared/provider-refunds/index.ts";
 import { refundReadyCandidate } from "#test/features/refunds/provider/dispatch-helpers.ts";
 import {
   completedRefund,

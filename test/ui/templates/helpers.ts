@@ -1,6 +1,6 @@
 import { buildTicketListing } from "#booking/model.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
-import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
+import { ticketPage } from "#features/public/reservations/ticket-page.tsx";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import * as packageCapFixtures from "#test-utils/package-cap-fixtures.ts";
 

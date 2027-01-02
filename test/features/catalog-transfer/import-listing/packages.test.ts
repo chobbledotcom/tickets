@@ -3,8 +3,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getGroupDayPrices } from "#db/listing-prices.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { importCatalog } from "#features/catalog-transfer/import.ts";
-import { requireEntityImport } from "#test-utils/catalog-import.ts";
+import {
+  importCatalogAsOwner,
+  requireEntityImport,
+} from "#test-utils/catalog-import.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 
@@ -29,7 +31,7 @@ const importListingOverride = (
   group: string,
   overrideDay: number,
 ) =>
-  importCatalog({
+  importCatalogAsOwner({
     groups: [{ dayPrices: { [overrideDay]: 500 }, group }],
     kind: "listing",
     listing: { ...customisable, maxAttendees: 1, name },
@@ -38,7 +40,11 @@ const importListingOverride = (
 
 /** Import a listing and return its stored row, throwing on any import error. */
 const importStoredListing = async (listing: Record<string, unknown>) => {
-  const result = await importCatalog({ kind: "listing", listing, version: 1 });
+  const result = await importCatalogAsOwner({
+    kind: "listing",
+    listing,
+    version: 1,
+  });
   if (!result.ok) throw new Error(result.error);
   const stored = await getListingWithCount(requireEntityImport(result).id);
   if (!stored) throw new Error("listing not found after import");
@@ -50,7 +56,7 @@ describeWithEnv("catalog-transfer package day overrides", { db: true }, () => {
     // The form only reads day_price_1..durationDays; a "5" price on a 2-day
     // listing is dead weight, so the file is refused rather than storing a
     // price a later duration bump would activate.
-    const result = await importCatalog({
+    const result = await importCatalogAsOwner({
       kind: "listing",
       listing: {
         ...customisable,
@@ -120,7 +126,7 @@ describeWithEnv("catalog-transfer package day overrides", { db: true }, () => {
       isPackage: true,
       name: "Host Pkg 3",
     });
-    const result = await importCatalog({
+    const result = await importCatalogAsOwner({
       groups: [{ group: "Host Pkg 3" }],
       kind: "listing",
       listing: { ...customisable, maxAttendees: 1, name: "Custom Joiner 3" },

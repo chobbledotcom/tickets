@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
-import { PARENT_CHILD_GROUP_UNITS } from "#shared/group-capacity.ts";
+import { PARENT_CHILD_GROUP_UNITS } from "#shared/capacity/group.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {

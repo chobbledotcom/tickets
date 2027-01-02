@@ -1,7 +1,6 @@
 import * as v from "valibot";
 import { requireValue } from "#shared/required-value.ts";
 import { okResult, type Result } from "#shared/result.ts";
-import type { AdminLevel } from "#types";
 import { formatBundleFailures, importBundleItems } from "./bundle.ts";
 import type { BundleFailure, ImportedBundle } from "./bundle-plan.ts";
 import {
@@ -37,7 +36,6 @@ const firstSingleFailure = (failures: readonly BundleFailure[]): string =>
  */
 export const importCatalog = async (
   blob: unknown,
-  adminLevel?: AdminLevel,
 ): Promise<Result<ImportedEntity | ImportedBundle>> => {
   const parsed = v.safeParse(CatalogTransferSchema, blob);
   if (!parsed.success) {
@@ -77,7 +75,7 @@ export const importCatalog = async (
             version: output.version,
           };
   try {
-    const outcome = await importBundleItems(bundle, adminLevel);
+    const outcome = await importBundleItems(bundle);
     if (!outcome.ok) {
       return fail(
         single === undefined

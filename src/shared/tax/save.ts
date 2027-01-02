@@ -32,7 +32,7 @@ import {
 } from "#db/sql.ts";
 import { mapSequential, sumOf } from "#fp";
 import { CLAIM_MIRROR } from "#payment/admit-move.ts";
-import { mapGroupedRows } from "#shared/fp-records.ts";
+import { mapGroupedRows } from "#shared/fp/records.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { nowIso } from "#shared/now.ts";

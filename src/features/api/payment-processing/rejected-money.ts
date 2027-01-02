@@ -1,3 +1,4 @@
+import type { BookingIntent } from "#booking/intent.ts";
 import type { RowSettlement } from "#db/payment-claim.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import {
@@ -6,7 +7,6 @@ import {
 } from "#db/provider-refund-authority.ts";
 import type { PlaceholderRefund } from "#payment/placeholder-refund.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { completePlaceholderMoney } from "./placeholder-completion.ts";
 import type { ReturnedRejectionReceipt } from "./refunds.ts";

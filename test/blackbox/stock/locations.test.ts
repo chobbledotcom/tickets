@@ -23,6 +23,11 @@ import {
   sendLoggedOut,
   sendWithWrongToken,
 } from "#test/blackbox/settings.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
+import { createTestManagerSession } from "#test-utils/session.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 import {
   changeLocation,
   inTurn,
@@ -33,12 +38,7 @@ import {
   type Wanted,
   warehouseOwner,
   warehouseWith,
-} from "#test/blackbox/stock/locations.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
-import { createTestManagerSession } from "#test-utils/session.ts";
-import { pageRoot } from "#test-utils/test-browser/page.ts";
+} from "./locations.ts";
 
 const ADD = { action: LIST, field: "code", page: `${LIST}/new` };
 

@@ -2,7 +2,9 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { activityLogEntries } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { pageRegion } from "#test-utils/test-browser/parsing.ts";
+import { placeHold } from "./holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -15,12 +17,8 @@ import {
   listedItems,
   PATH,
   stockRoom,
-} from "#test/blackbox/stock/items.ts";
-import {
-  addPool,
-  linkPoolListing,
-  POOLS_PATH,
-} from "#test/blackbox/stock/pools.ts";
+} from "./items.ts";
+import { addPool, linkPoolListing, POOLS_PATH } from "./pools.ts";
 import {
   cancelReservation,
   needRows,
@@ -30,9 +28,7 @@ import {
   reserve,
   reserveForm,
   stockBooking,
-} from "#test/blackbox/stock/reservations.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
-import { pageRegion } from "#test-utils/test-browser/parsing.ts";
+} from "./reservations.ts";
 
 const rig = async () => {
   const room = await stockRoom();

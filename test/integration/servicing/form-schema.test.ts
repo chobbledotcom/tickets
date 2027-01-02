@@ -5,7 +5,7 @@ import {
   parseServicingForm,
   servicingDetailsForm,
 } from "#features/servicing/form-model.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 
 describe("service event form", () => {
   const listings = new Map([

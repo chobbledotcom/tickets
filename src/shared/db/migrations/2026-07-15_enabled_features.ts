@@ -5,7 +5,7 @@ import {
   type EnabledFeatures,
   parseEnabledFeatures,
   serializeEnabledFeatures,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { schemaMigration } from "./define.ts";
 import { FIRST_FEATURE_TRIGGER_NAMES } from "./schema/admin-feature-triggers.ts";

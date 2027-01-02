@@ -8,16 +8,16 @@ import { assert } from "@std/assert";
 import { countRows } from "#db/client.ts";
 import { getContactRecord, hashPhone } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
-import { somebodyBooksThroughTheSite } from "#test/specs/support/booking-setup.ts";
+import { stubFetch } from "#test-utils/fetch-stub.ts";
+import { withTestSession } from "#test-utils/session.ts";
+import { somebodyBooksThroughTheSite } from "./booking-setup.ts";
 import {
   adminPageHtmlAt,
   organiserReads,
   writesOneMessage,
-} from "#test/specs/support/browser.ts";
-import { copyFrom } from "#test/specs/support/copy.ts";
-import type { TicketsWorld } from "#test/specs/support/world.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
-import { stubFetch } from "#test-utils/fetch-stub.ts";
+} from "./browser.ts";
+import { copyFrom } from "./copy.ts";
+import type { TicketsWorld } from "./world.ts";
 
 const TEXTS_PATH = "/admin/sms";
 
@@ -159,9 +159,8 @@ export const recordAgainstPhone = async (
   world: TicketsWorld,
   who: string,
 ): Promise<{ counted: number; lastSaid: string }> => {
-  const record = await getContactRecord(
-    await hashPhone(phoneOf(world, who)),
-    await getTestPrivateKey(),
+  const record = await withTestSession(async () =>
+    getContactRecord(await hashPhone(phoneOf(world, who))),
   );
   return { counted: record.contactCount, lastSaid: record.lastSubject };
 };

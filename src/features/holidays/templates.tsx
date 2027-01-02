@@ -13,8 +13,8 @@ import {
 } from "#features/settings/page-shell.tsx";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { adminPath } from "#shared/admin-surface/index.ts";
+import type { FormParams } from "#shared/forms/data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -24,7 +24,6 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import { renderTable } from "#templates/components/table.tsx";
-import type { AdminSession } from "#types";
 import type { Holiday } from "./db.ts";
 import { HOLIDAY_FIELDS } from "./fields.ts";
 import { getHolidayForm } from "./form.ts";
@@ -83,19 +82,14 @@ export const HolidayEditPanel = ({
 export const holidayPages = {
   listPage: (
     holidays: Holiday[],
-    session: AdminSession,
     success?: string,
     error?: string,
     values?: FormParams,
   ): string =>
     renderAdminPageSpec({
-      body: (surface) => (
+      body: () => (
         <>
-          <InlineCreateForm
-            action="holidays"
-            resource="holidays"
-            surface={surface}
-          >
+          <InlineCreateForm action="holidays" resource="holidays">
             <Raw html={getHolidayForm().render(values?.toRenderValues())} />
           </InlineCreateForm>
           {settingsListTable(holidays, holidayColumns(), {
@@ -106,7 +100,6 @@ export const holidayPages = {
       flash: { error, success },
       guide: true,
       route: "holidays",
-      session,
       title: t("terms.holidays"),
     }),
 };

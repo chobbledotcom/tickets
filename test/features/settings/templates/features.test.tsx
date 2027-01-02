@@ -9,13 +9,14 @@ import {
   ADMIN_FEATURES,
   parseEnabledFeatures,
   setFeatureEnabled,
-} from "#shared/admin-features.ts";
+} from "#shared/admin/features.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { withRequestContext } from "#test-utils/request-context.ts";
 
 const FEATURE = ADMIN_FEATURES.find((feature) => feature.key === "attributes");
 if (!FEATURE) throw new Error("Attributes feature definition was not found");
@@ -23,14 +24,14 @@ if (!FEATURE) throw new Error("Attributes feature definition was not found");
 const renderFeature = (
   overrides: Partial<Parameters<typeof adminFeaturePage>[0]> = {},
 ): string =>
-  adminFeaturePage({
-    enabled: false,
-    feature: FEATURE,
-    inUse: false,
-    session: OWNER_SESSION,
-    theme: "light",
-    ...overrides,
-  });
+  withOwnerRole(() =>
+    adminFeaturePage({
+      enabled: false,
+      feature: FEATURE,
+      inUse: false,
+      ...overrides,
+    }),
+  );
 
 describe("admin feature templates", () => {
   beforeAll(setupAdminPageTest);
@@ -89,11 +90,10 @@ describe("admin feature templates", () => {
     assert(!html.includes('name="enabled"'));
   });
 
-  it("renders submitted error and success notices", () => {
+  it("renders submitted error and success notices", async () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
-    const html = renderFeature({
-      error: "Choose a value.",
-      success: "Attributes enabled.",
+    const html = await withRequestContext(() => renderFeature(), {
+      flash: { error: "Choose a value.", success: "Attributes enabled." },
     });
 
     expectIncludesAll(html, [

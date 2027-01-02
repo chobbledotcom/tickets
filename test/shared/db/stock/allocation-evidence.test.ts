@@ -18,19 +18,19 @@ import {
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
 import { reserveForm } from "#test/blackbox/stock/reservations.ts";
-import {
-  type Booking,
-  cancel,
-  expectedClaim,
-  prepareBookings,
-  reserve,
-} from "#test/shared/db/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   expectStepChanges,
   observedSteps,
 } from "#test-utils/observed-steps.ts";
 import { runWrite } from "#test-utils/raw-db.ts";
+import {
+  type Booking,
+  cancel,
+  expectedClaim,
+  prepareBookings,
+  reserve,
+} from "./reservations.ts";
 
 /** Exercise the trigger itself. The normal order edit can refuse before SQL. */
 const zeroTickets = async (id: number) => {

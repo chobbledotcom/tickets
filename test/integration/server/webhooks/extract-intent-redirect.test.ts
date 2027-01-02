@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { handleRequest } from "#routes";
-import { stripeApi } from "#shared/stripe.ts";
+import { stripeApi } from "#shared/stripe/index.ts";
 import { followRedirect } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -94,7 +94,7 @@ describeWithEnv(
       const { provisionTestBuiltSite } = await import(
         "#test-utils/db-helpers/built-sites.ts"
       );
-      const { bunnyCdnApi } = await import("#shared/bunny-cdn.ts");
+      const { bunnyCdnApi } = await import("#shared/bunny/cdn.ts");
       await insertBuiltSite(
         "Token Site",
         "tok.b-cdn.net",
@@ -205,7 +205,7 @@ describeWithEnv(
         unitPrice: 1000,
       });
 
-      const { addMonthsIso } = await import("#shared/dates.ts");
+      const { addMonthsIso } = await import("#shared/dates/index.ts");
       const { getAllListings } = await import("#db/listings/records.ts");
       const { insertBuiltSite, builtSites } = await import(
         "#features/built-sites/db.ts"
@@ -213,7 +213,7 @@ describeWithEnv(
       const { provisionTestBuiltSite } = await import(
         "#test-utils/db-helpers/built-sites.ts"
       );
-      const { bunnyCdnApi } = await import("#shared/bunny-cdn.ts");
+      const { bunnyCdnApi } = await import("#shared/bunny/cdn.ts");
       const listings = await getAllListings();
       const monthly = listings.find(
         (e) => e.name === "Monthly multi-tier renewal",

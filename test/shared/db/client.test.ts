@@ -19,7 +19,7 @@ import {
 } from "#db/client.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { registerTableInvalidation } from "#shared/cache-registry.ts";
+import { registerTableInvalidation } from "#shared/cache/registry.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 

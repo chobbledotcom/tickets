@@ -14,7 +14,7 @@ import {
   type AttendeeTableRow,
   attendeeLineRow,
   withPairBookings,
-} from "#shared/attendee-table-rows.ts";
+} from "#shared/attendees/table-rows.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
@@ -91,8 +91,6 @@ export const checkinAdminPage = (
   pairBookings: PairBookings,
   checkinPath: string,
   message: string,
-  allowedDomain: string,
-  phonePrefix: string | undefined,
   options: CheckinAdminPageOptions,
 ): string => {
   const { canCheckIn } = options;
@@ -162,11 +160,9 @@ export const checkinAdminPage = (
       <AttendeeTableBlock
         options={{
           adminLinks: options.linkAdminPages,
-          allowedDomain,
           // A door-only login reads the fixed door-safe columns: the staff
           // table's configured column order must not empty their table.
           columnLayout: options.doorOnly ? DOOR_SAFE_COLUMNS : undefined,
-          phonePrefix,
           returnUrl: checkinPath,
           rows: tableRows,
           // Each row's form POSTs to a staff-only admin endpoint, so only staff

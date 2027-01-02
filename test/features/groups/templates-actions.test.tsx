@@ -7,11 +7,11 @@ import {
   adminReactivateGroupPage,
 } from "#features/groups/action-templates.tsx";
 import { resetI18nForTest } from "#i18n";
-import { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/forms/data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import {
-  OWNER_SESSION,
   setupAdminPageTest,
+  withOwnerRole,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -52,11 +52,8 @@ describe("admin group action templates", () => {
       id: 10,
       name: "Unmutated session",
     });
-    const html = adminDuplicateGroupPage(
-      GROUP,
-      [listing, watchMutated],
-      OWNER_SESSION,
-      "Try again.",
+    const html = withOwnerRole(() =>
+      adminDuplicateGroupPage(GROUP, [listing, watchMutated], "Try again."),
     );
 
     expectIncludesAll(html, [
@@ -127,7 +124,9 @@ describe("admin group action templates", () => {
         name: "First Night",
       });
 
-      const html = adminDuplicateGroupPage(GROUP, [listing], OWNER_SESSION);
+      const html = withOwnerRole(() =>
+        adminDuplicateGroupPage(GROUP, [listing]),
+      );
 
       expectIncludesAll(html, [
         'value="Chosen Copy"',
@@ -149,7 +148,9 @@ describe("admin group action templates", () => {
     await withRequestContext(async () => {
       setSavedFormData(new FormParams("newName="));
 
-      const html = adminDuplicateGroupPage(GROUP, [ACTIVE], OWNER_SESSION);
+      const html = withOwnerRole(() =>
+        adminDuplicateGroupPage(GROUP, [ACTIVE]),
+      );
 
       // The operator submitted an empty name, so the field comes back empty:
       // the "<group> (copy)" default must not resurface over that choice.
@@ -171,7 +172,9 @@ describe("admin group action templates", () => {
         name: "First Night",
       });
 
-      const html = adminDuplicateGroupPage(GROUP, [listing], OWNER_SESSION);
+      const html = withOwnerRole(() =>
+        adminDuplicateGroupPage(GROUP, [listing]),
+      );
 
       expectIncludesAll(html, [
         'value="2026-03-09"',
@@ -197,7 +200,9 @@ describe("admin group action templates", () => {
         name: "First Night",
       });
 
-      const html = adminDuplicateGroupPage(GROUP, [listing], OWNER_SESSION);
+      const html = withOwnerRole(() =>
+        adminDuplicateGroupPage(GROUP, [listing]),
+      );
 
       expectIncludesAll(html, [
         'value="2026-03-02"',
@@ -215,7 +220,7 @@ describe("admin group action templates", () => {
       id: 9,
       name: dangerousName,
     });
-    const html = adminDuplicateGroupPage(GROUP, [listing], OWNER_SESSION);
+    const html = withOwnerRole(() => adminDuplicateGroupPage(GROUP, [listing]));
     const json = embeddedListingsJson(html);
 
     expect(json).toBe(
@@ -232,7 +237,7 @@ describe("admin group action templates", () => {
   });
 
   it("renders the duplicate empty state with an empty JSON payload", () => {
-    const html = adminDuplicateGroupPage(GROUP, [], OWNER_SESSION);
+    const html = withOwnerRole(() => adminDuplicateGroupPage(GROUP, []));
 
     assertStringIncludes(html, "This group has no listings");
     assert(!html.includes("data-duplicate-preview-rows"));
@@ -249,7 +254,9 @@ describe("admin group action templates", () => {
         ?.textContent.trim();
     resetI18nForTest();
     try {
-      const off = adminDeactivateGroupPage(GROUP, [ACTIVE], OWNER_SESSION);
+      const off = withOwnerRole(() =>
+        adminDeactivateGroupPage(GROUP, [ACTIVE]),
+      );
       expectIncludesAll(off, [
         "<strong>Caution:</strong>",
         "1 active event",
@@ -257,7 +264,9 @@ describe("admin group action templates", () => {
         "The public event page will return a 404 error",
       ]);
       expect(submitText(off)).toBe("Deactivate Team");
-      const on = adminReactivateGroupPage(GROUP, [INACTIVE], OWNER_SESSION);
+      const on = withOwnerRole(() =>
+        adminReactivateGroupPage(GROUP, [INACTIVE]),
+      );
       expectIncludesAll(on, ["1 event in", "Their public event pages"]);
       expect(submitText(on)).toBe("Reactivate Team");
     } finally {
@@ -266,11 +275,12 @@ describe("admin group action templates", () => {
   });
 
   it("renders the deactivate confirmation for active listings as dangerous", () => {
-    const html = adminDeactivateGroupPage(
-      GROUP,
-      [ACTIVE, INACTIVE],
-      OWNER_SESSION,
-      "Name did not match.",
+    const html = withOwnerRole(() =>
+      adminDeactivateGroupPage(
+        GROUP,
+        [ACTIVE, INACTIVE],
+        "Name did not match.",
+      ),
     );
 
     expectIncludesAll(html, [
@@ -294,10 +304,8 @@ describe("admin group action templates", () => {
   it("renders the reactivate confirmation for inactive listings as safe", () => {
     // Two active and one inactive: the reactivate page counts the INACTIVE
     // listing, so the fixture must differ in each direction.
-    const html = adminReactivateGroupPage(
-      GROUP,
-      [ACTIVE, ACTIVE, INACTIVE],
-      OWNER_SESSION,
+    const html = withOwnerRole(() =>
+      adminReactivateGroupPage(GROUP, [ACTIVE, ACTIVE, INACTIVE]),
     );
 
     expectIncludesAll(html, [

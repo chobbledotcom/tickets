@@ -13,12 +13,7 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { ConfirmForm } from "#templates/components/admin-save-forms.tsx";
-import type { AdminSession } from "#types";
-import {
-  renderAdminPageSpec,
-  resolveSurfaceBody,
-  type SurfaceBody,
-} from "./admin-page-spec.tsx";
+import { renderAdminPageSpec } from "./admin-page-spec.tsx";
 
 /** A translate-key + the args to pass to t(). */
 export type TCall = { key: string; args?: Record<string, unknown> };
@@ -27,11 +22,10 @@ export type ConfirmPageProps = {
   title: string;
   /** The route that the nav marks for the page. */
   route: AdminDestinationId;
-  session: AdminSession;
   error?: string | undefined;
   /** Optional content rendered between AdminPage's header and the Flash/error
    *  notice, such as the note an attendee note delete page shows. */
-  prefix?: SurfaceBody;
+  prefix?: Child;
   /** The ConfirmForm action URL. */
   action: string;
   /** The ConfirmForm submit-button text. */
@@ -72,17 +66,16 @@ export type ConfirmPageProps = {
  *  the record refuses the delete, so the page shows no form. */
 export type EntityDeletePage<Entity> = (
   entity: Entity,
-  session: AdminSession,
   error?: string,
   blocked?: boolean,
 ) => string;
 
 export const entityDeletePage =
   <Entity,>(
-    build: (entity: Entity) => Omit<ConfirmPageProps, "session" | "error">,
+    build: (entity: Entity) => Omit<ConfirmPageProps, "error">,
   ): EntityDeletePage<Entity> =>
-  (entity, session, error, blocked) =>
-    ConfirmPage({ ...build(entity), disabled: blocked, error, session });
+  (entity, error, blocked) =>
+    ConfirmPage({ ...build(entity), disabled: blocked, error });
 
 const ConfirmFormSection = ({
   action,
@@ -102,7 +95,7 @@ const ConfirmFormSection = ({
   warning,
 }: Omit<
   ConfirmPageProps,
-  "disabled" | "error" | "prefix" | "route" | "session"
+  "disabled" | "error" | "prefix" | "route"
 >): JSX.Element => (
   <ConfirmForm
     action={action}
@@ -132,19 +125,17 @@ export const ConfirmPage = ({
   error,
   prefix,
   route,
-  session,
   ...form
 }: ConfirmPageProps): string =>
   renderAdminPageSpec({
-    body: (surface) => (
+    body: (
       <>
-        {resolveSurfaceBody(prefix, surface)}
+        {prefix}
         <Flash error={error} />
         {!disabled && form.heading !== undefined && <h1>{form.heading}</h1>}
         {disabled ? form.children : <ConfirmFormSection {...form} />}
       </>
     ),
     route,
-    session,
     title: form.title,
   });

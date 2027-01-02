@@ -4,7 +4,7 @@ import { queryAll } from "#db/client.ts";
 import { bookedAnswersPart } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   attendeeQuestionDataPart,
-  getAttendeeTextAnswers,
+  attendeeTextAnswersPart,
 } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { sql } from "#db/sql.ts";
@@ -15,12 +15,12 @@ import {
 } from "#test/shared/db/questions/helpers.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createBooking } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { stringUsedCounts } from "#test-utils/db-helpers/questions.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { withTestSession } from "#test-utils/session.ts";
 
 /** A listing that asks a choice question and a free-text question, both
  * answered in the body — the shared fixture behind the answers tests. */
@@ -60,18 +60,14 @@ describeWithEnv(
       const { allergies, attendeeId, listing, veggie } =
         await seedBookedAnswers("Answer Fair");
 
-      const privateKey = await getTestPrivateKey();
       expect(await attendeeAnswerIds(attendeeId)).toEqual([veggie.id]);
-      expect(
-        (await getAttendeeTextAnswers(attendeeId, privateKey)).get(
-          allergies.id,
+      const { page, texts } = await withTestSession(async () => ({
+        page: await readTestPart(
+          attendeeQuestionDataPart([listing.id], [attendeeId]),
         ),
-      ).toBe("Peanuts");
-
-      // The admin attendee page's own loader shows both answers.
-      const page = await readTestPart(
-        attendeeQuestionDataPart([listing.id], [attendeeId], privateKey),
-      );
+        texts: await readTestPart(attendeeTextAnswersPart(attendeeId)),
+      }));
+      expect(texts.get(allergies.id)).toBe("Peanuts");
       expect(page?.attendeeAnswerMap.get(attendeeId)).toEqual([veggie.id]);
       expect(page?.textAnswerMap?.get(attendeeId)?.get(allergies.id)).toBe(
         "Peanuts",
@@ -97,10 +93,9 @@ describeWithEnv(
         201,
       );
       const id: number = created.attendee.id;
-      const key = await getTestPrivateKey();
       for (const { listing, allergies, veggie } of [day, night]) {
-        const data = await readTestPart(
-          attendeeQuestionDataPart([listing.id], [id], key),
+        const data = await withTestSession(() =>
+          readTestPart(attendeeQuestionDataPart([listing.id], [id])),
         );
         expect(data?.attendeeAnswerMap.get(id)).toEqual([veggie.id]);
         expect(data?.textAnswerMap?.get(id)).toEqual(
@@ -133,8 +128,8 @@ describeWithEnv(
       expect(text.free_text_index).not.toBeNull();
 
       // Decrypted, every answer the booking wrote reads back unchanged.
-      const booked = await readTestPart(
-        bookedAnswersPart(attendeeId, getTestPrivateKey),
+      const booked = await withTestSession(() =>
+        readTestPart(bookedAnswersPart(attendeeId)),
       );
       expect(booked).toHaveLength(2);
       const mealRow = booked.find((row) => row.questionId === meal.id)!;
@@ -168,8 +163,8 @@ describeWithEnv(
       );
       for (const row of rows) expect(row.answer_id).toBeNull();
 
-      const booked = await readTestPart(
-        bookedAnswersPart(attendeeId, getTestPrivateKey),
+      const booked = await withTestSession(() =>
+        readTestPart(bookedAnswersPart(attendeeId)),
       );
       expect(booked).toHaveLength(2);
       for (const row of booked) {
@@ -211,8 +206,8 @@ describeWithEnv(
       const attendeeId = created.attendee.id as number;
       expect(await attendeeAnswerIds(attendeeId)).toEqual([veggie.id]);
       // The snapshot records the assign-all question too.
-      const booked = await readTestPart(
-        bookedAnswersPart(attendeeId, getTestPrivateKey),
+      const booked = await withTestSession(() =>
+        readTestPart(bookedAnswersPart(attendeeId)),
       );
       expect(booked).toHaveLength(1);
       expect(booked[0]!.answer).toBe("Veggie");

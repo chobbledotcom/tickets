@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import type { BookingIntent } from "#booking/intent.ts";
 import { encrypt } from "#crypto/encryption.ts";
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
-
 import { logActivities } from "#db/activity-log.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { queryAll } from "#db/client.ts";
@@ -15,13 +15,12 @@ import {
 } from "#features/api/payment-processing/create.ts";
 import { specForFailure } from "#features/api/payment-processing/store-refund.ts";
 import { promoActivityLines } from "#features/api/payment-processing/tail.ts";
-import type { BookingIntent } from "#shared/booking-intent.ts";
-import type { ModifierApplication } from "#shared/checkout-pricing.ts";
 import type {
   CheckoutIntent,
   ModifierSpec,
   ValidatedPaymentSession,
-} from "#shared/payments.ts";
+} from "#payment/index.ts";
+import type { ModifierApplication } from "#shared/checkout/pricing.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
