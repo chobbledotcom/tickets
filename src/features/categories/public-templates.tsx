@@ -23,7 +23,6 @@ export const categoryPage = ({
   groupView,
   nav,
   requestedDate,
-  websiteTitle,
 }: {
   attributesByListing: ListingAttributesById;
   category: Category;
@@ -38,11 +37,9 @@ export const categoryPage = ({
   };
   nav: PublicNavProps;
   requestedDate: string | null;
-  websiteTitle: string;
 }): string =>
   homepagePage(
     entries,
-    websiteTitle,
     groupView.packages,
     childStateOf,
     dateFilter,

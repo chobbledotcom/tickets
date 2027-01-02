@@ -53,12 +53,7 @@ const renderPublicPage = async (
   content: string | null,
 ): Promise<Response> =>
   htmlResponse(
-    publicSitePage(
-      pageType,
-      (await textMenus[pageType]()).nav,
-      settingsRead.websiteTitle,
-      content,
-    ),
+    publicSitePage(pageType, (await textMenus[pageType]()).nav, content),
   );
 
 /** Handle GET / (home page) - redirect to admin or show public site */
@@ -90,7 +85,6 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     return htmlResponse(
       homepagePage(
         cards.entries,
-        settingsRead.websiteTitle,
         cards.groupView.packages,
         cards.childStateOf,
         cards.dateFilter,
@@ -133,7 +127,6 @@ const renderContactPage = async (): Promise<Response> => {
       content,
       formActive,
       nav,
-      websiteTitle: settingsRead.websiteTitle,
     }),
   );
 };

@@ -216,7 +216,6 @@ const showGallery = async (
         labelFor: (key) => stateLabel(requiredMapValue(evaluation.states, key)),
       },
       nav,
-      settingsRead.websiteTitle,
       settingsRead.orderIntroText || null,
       attributesByListing,
       catalog.holidays,

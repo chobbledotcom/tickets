@@ -7,7 +7,6 @@ import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type {
   FullRowOf,
   ListRowOf,
-  RecordActor,
   RecordShape,
   RecordSpec,
 } from "./record-contract.ts";
@@ -31,9 +30,7 @@ export const resolveRecordReads = <Shape extends RecordShape>(
   spec: RecordSpec<Shape, (keyof FullRowOf<Shape> & string) | undefined>,
   declaresNo: (what: string) => () => never,
 ) => {
-  const declaredAllPart = defaultPart<
-    (actor?: RecordActor) => PagePart<ListRowOf<Shape>[]>
-  >(
+  const declaredAllPart = defaultPart<() => PagePart<ListRowOf<Shape>[]>>(
     spec.allPart,
     spec.getAll !== undefined,
     spec.table,
@@ -42,20 +39,19 @@ export const resolveRecordReads = <Shape extends RecordShape>(
   const allPart = declaredAllPart ?? declaresNo("collection read");
   const hasCustomOne = spec.onePart !== undefined || spec.load !== undefined;
   const onePart = defaultPart<
-    (id: number, actor?: RecordActor) => PagePart<FullRowOf<Shape> | null>
+    (id: number) => PagePart<FullRowOf<Shape> | null>
   >(
     spec.onePart,
     spec.load !== undefined,
     spec.table,
     (table) => (id: number) => recordsOf(table).onePart(id),
   );
-  const getAll =
-    spec.getAll ?? ((actor?: RecordActor) => readPart(allPart(actor)));
+  const getAll = spec.getAll ?? (() => readPart(allPart()));
   const load =
     spec.load ??
     (onePart === undefined
       ? declaresNo("load read")
-      : (id: number, actor?: RecordActor) => readPart(onePart(id, actor)));
+      : (id: number) => readPart(onePart(id)));
   const loadAfterWrite =
     spec.loadAfterWrite ??
     (spec.table === undefined || hasCustomOne

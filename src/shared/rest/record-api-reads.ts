@@ -14,11 +14,10 @@ import { jsonResponse } from "#features/http/response.ts";
 import type { RouteHandlerFn } from "#features/http/router.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { HydratedRows, RecordHydration } from "./crud-api-types.ts";
-import type { RecordActor } from "./record.ts";
 import { apiFailureResponse } from "./record-failure.ts";
 
 type ReadSetup<Row extends { id: number }, Extra> = {
-  readonly allPart: (actor?: RecordActor) => PagePart<Row[]>;
+  readonly allPart: () => PagePart<Row[]>;
   readonly hydrate?: RecordHydration<Row, Extra> | undefined;
   readonly listExtras?: (() => Record<string, unknown>) | undefined;
   readonly name: string;
@@ -53,10 +52,10 @@ export const createRecordReadHandlers = <Row extends { id: number }, Extra>(
     });
 
   const handleList: RouteHandlerFn = (request) =>
-    withAuth(request, setup.readPolicy, async (session) => {
+    withAuth(request, setup.readPolicy, async () => {
       const extras = setup.listExtras ? setup.listExtras() : {};
       if (!hydrate) {
-        return listJson(await readPart(setup.allPart({ session })), extras);
+        return listJson(await readPart(setup.allPart()), extras);
       }
       const extraPart = hydrate.listPart
         ? hydrate.listPart()
@@ -65,7 +64,7 @@ export const createRecordReadHandlers = <Row extends { id: number }, Extra>(
           );
       const { extra, rows } = await readPage({
         extra: extraPart,
-        rows: setup.allPart({ session }),
+        rows: setup.allPart(),
       });
       return listJson(rows, extras, hydrate.extras(rows, extra));
     });

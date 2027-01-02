@@ -3,11 +3,7 @@
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import {
-  type AuthPolicy,
-  type AuthSession,
-  withAuth,
-} from "#features/auth/index.ts";
+import { type AuthPolicy, withAuth } from "#features/auth/index.ts";
 import type { RouteHandlerFn, RouteParams } from "#features/http/router.ts";
 import {
   type ParamFault,
@@ -183,10 +179,9 @@ export const parseApiBody = <Schema extends v.GenericSchema>(
     : errorResult(formatIssue(parsed.issues[0]));
 };
 
-/** Callback receiving an entity row plus auth context */
-export type EntityHandler<Row> = (
+/** A JSON API handler that needs no session: the loaded row and the raw body. */
+export type RowBodyHandler<Row> = (
   row: Row,
-  session: AuthSession,
   body: Record<string, unknown>,
 ) => Promise<Response>;
 
@@ -197,29 +192,17 @@ export type EntityHandler<Row> = (
  */
 export const withApiEntity = <Row>(
   request: Request,
-  lookup: (id: number, session: AuthSession) => Promise<Row | null>,
+  lookup: (id: number) => Promise<Row | null>,
   id: number,
   notFoundLabel: string,
-  handler: EntityHandler<Row>,
+  handler: RowBodyHandler<Row>,
   policy: AuthPolicy<"json">,
 ): Promise<Response> =>
-  withAuth(request, policy, async (session, body) => {
-    const row = await lookup(id, session);
+  withAuth(request, policy, async (_session, body) => {
+    const row = await lookup(id);
     if (!row) return apiErrorResponse(`${notFoundLabel} not found`, 404);
-    return handler(row, session, body);
+    return handler(row, body);
   });
-
-/** A JSON API handler that needs no session: the loaded row and the raw body. */
-export type RowBodyHandler<Row> = (
-  row: Row,
-  body: Record<string, unknown>,
-) => Promise<Response>;
-
-/** Lifts a no-session handler into the withApiEntity handler shape. */
-const withSession =
-  <Row>(handler: RowBodyHandler<Row>): EntityHandler<Row> =>
-  (row, _session, body) =>
-    handler(row, body);
 
 /**
  * One entity's JSON API gate: the loader, its not-found label, and the auth
@@ -238,11 +221,4 @@ export const apiEntityGate =
     id: number,
     handler: RowBodyHandler<Row>,
   ): Promise<Response> =>
-    withApiEntity(
-      request,
-      lookup,
-      id,
-      notFoundLabel,
-      withSession(handler),
-      policy,
-    );
+    withApiEntity(request, lookup, id, notFoundLabel, handler, policy);

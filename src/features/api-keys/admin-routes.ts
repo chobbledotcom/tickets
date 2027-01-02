@@ -35,11 +35,9 @@ import {
 const handleApiKeysPost: TypedRouteHandler<"POST /admin/api-keys"> =
   createActionHandler<string>({
     execute: async (form) => {
-      const verdict = await apiKeyRecord.create(
-        { name: form.getString("name") },
-        undefined,
-        { session: requireRequestSession() },
-      );
+      const verdict = await apiKeyRecord.create({
+        name: form.getString("name"),
+      });
       if (verdict.kind === "refused") throw new Error(verdict.message);
       return verdict.row.secret;
     },

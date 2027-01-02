@@ -31,12 +31,10 @@ const newsCard = (post: NewsPostCard): string =>
 export const newsListPage = (
   posts: NewsPostCard[],
   nav: PublicNavProps,
-  websiteTitle: string,
   introText: string,
 ): string =>
   publicIntroPage(
     t("nav.public.news"),
-    websiteTitle,
     nav,
     introText,
   )(

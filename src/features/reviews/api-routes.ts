@@ -6,7 +6,7 @@ import { readPart } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import { type AuthSession, withAuth } from "#features/auth/index.ts";
+import { withAuth } from "#features/auth/index.ts";
 import { externalLinkReference } from "#features/external-sources/api-schema.ts";
 import { externalIdHeldRefusal } from "#features/external-sources/db.ts";
 import { holderOfExternalIdOrNull } from "#features/external-sources/new-record-link.ts";
@@ -132,11 +132,8 @@ const inputForCreate = (
     : withExternalLink(input, link.value);
 };
 
-const createOrReplayReview = async (
-  input: ReviewInput,
-  session: AuthSession,
-): Promise<Response> => {
-  const verdict = await reviewRecord.create(input, undefined, { session });
+const createOrReplayReview = async (input: ReviewInput): Promise<Response> => {
+  const verdict = await reviewRecord.create(input);
   if (verdict.kind === "written") return respondWithReview(verdict.row, 201);
   const recovered = input.externalLink
     ? await existingExternalReviewResponse(input.externalLink)
@@ -145,13 +142,10 @@ const createOrReplayReview = async (
 };
 
 const handleCreateReview: RouteHandlerFn = (request) =>
-  withAuth(request, recordJsonPolicy(reviewRecord.list), (session, rawBody) =>
+  withAuth(request, recordJsonPolicy(reviewRecord.list), (_session, rawBody) =>
     answerParsed(
       parseApiBody(ADMIN_API_RESOURCES.reviews.createBodySchema, rawBody),
-      (body) =>
-        answerParsed(inputForCreate(body, null), (input) =>
-          createOrReplayReview(input, session),
-        ),
+      (body) => answerParsed(inputForCreate(body, null), createOrReplayReview),
     ),
   );
 

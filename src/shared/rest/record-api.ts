@@ -6,11 +6,7 @@ import type { PagePart } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyIdentifierOrJsonError } from "#features/admin/confirmation.ts";
 import { apiErrorResponse } from "#features/api/cors.ts";
-import {
-  type AuthPolicy,
-  type AuthSession,
-  withAuth,
-} from "#features/auth/index.ts";
+import { type AuthPolicy, withAuth } from "#features/auth/index.ts";
 import { jsonResponse } from "#features/http/response.ts";
 import type { RouteHandlerFn } from "#features/http/router.ts";
 import {
@@ -43,7 +39,6 @@ import {
   type FullRowOf,
   type InputOf,
   jsonAudienceFor,
-  type RecordActor,
   type RecordAnswers,
   type RecordShape,
   type RecordShapeSource,
@@ -102,7 +97,7 @@ export type RecordApiConfig<
     | {
         /** The command reads its row in the transaction. Only a bad body
          *  needs a separate check on the primary. */
-        existsForUpdate: (id: number, session: AuthSession) => Promise<boolean>;
+        existsForUpdate: (id: number) => Promise<boolean>;
         updateFromBody: (
           id: number,
           body: WriteBody<Entry["updateBodySchema"]>,
@@ -178,7 +173,7 @@ type ApiRecord<Shape extends RecordShape> = Omit<
   >,
   "allPart" | "api"
 > & {
-  allPart: (actor?: RecordActor) => PagePart<FullRowOf<Shape>[]>;
+  allPart: () => PagePart<FullRowOf<Shape>[]>;
 };
 
 /**
@@ -304,7 +299,7 @@ export const recordApi = <
     );
 
   const handleCreate: RouteHandlerFn = (request) =>
-    withAuth(request, readPolicy, (session, rawBody) =>
+    withAuth(request, readPolicy, (_session, rawBody) =>
       runValidatedWrite(
         parseWrite("createBodySchema", rawBody, (parsed) =>
           config.toCreateInput(parsed, null),
@@ -313,7 +308,6 @@ export const recordApi = <
           record.create(
             input,
             writePlan((ruled) => ({ body, existing: null, input: ruled })),
-            { session },
           ),
         201,
       ),
@@ -323,13 +317,12 @@ export const recordApi = <
     verb: "get" | "update" | "delete",
     handler: (
       row: FullRowOf<Shape>,
-      session: AuthSession,
       body: Record<string, unknown>,
       id: number,
     ) => Promise<Response>,
   ): RouteHandlerFn => {
-    const lookup = (id: number, session: AuthSession) =>
-      verb === "get" ? record.load(id, { session }) : record.loadAfterWrite(id);
+    const lookup = (id: number) =>
+      verb === "get" ? record.load(id) : record.loadAfterWrite(id);
     const route: RouteHandlerFn = (request, params) => {
       const id = params[paramName] as number;
       return withApiEntity(
@@ -337,7 +330,7 @@ export const recordApi = <
         lookup,
         id,
         singular,
-        (row, session, body) => handler(row, session, body, id),
+        (row, body) => handler(row, body, id),
         verb === "delete" ? deletePolicy : readPolicy,
       );
     };
@@ -355,7 +348,7 @@ export const recordApi = <
   const handleUpdate = (
     toUpdateInput: NonNullable<typeof config.toUpdateInput>,
   ) =>
-    entityRoute("update", (existing, session, rawBody, id) =>
+    entityRoute("update", (existing, rawBody, id) =>
       runValidatedWrite(
         parseWrite("updateBodySchema", rawBody, (parsed) =>
           toUpdateInput(parsed, existing),
@@ -369,32 +362,25 @@ export const recordApi = <
               existing: requireValue(row, "An update needs a stored row"),
               input: ruled,
             })),
-            { session },
           ),
         200,
       ),
     );
 
-  const handleDelete = entityRoute("delete", async (row, session, body, id) => {
+  const handleDelete = entityRoute("delete", async (row, body, id) => {
     const error = verifyIdentifierOrJsonError(
       String(row[record.nameField]),
       body.confirm_identifier,
       `${singular} name`,
     );
     if (error) return apiErrorResponse(error);
-    const verdict = await record.remove(id, config.deleteInput?.(body), {
-      session,
-    });
+    const verdict = await record.remove(id, config.deleteInput?.(body));
     if (verdict.kind !== "deleted")
       return apiFailureResponse(singular, verdict);
     return jsonResponse({ status: "ok" });
   });
 
-  const respondWithParent: ParentRowResponder = async (
-    id,
-    _session,
-    status = 200,
-  ) =>
+  const respondWithParent: ParentRowResponder = async (id, status = 200) =>
     respondWithRow(
       requireValue(
         await record.loadAfterWrite(id),
@@ -436,11 +422,11 @@ export const recordApi = <
   const updateHandler: RouteHandlerFn | undefined =
     config.updateFromBody !== undefined
       ? (request, params) =>
-          withAuth(request, readPolicy, async (session, body) => {
+          withAuth(request, readPolicy, async (_session, body) => {
             const id = params[paramName] as number;
             const parsed = parseBody("updateBodySchema", body);
             if (!parsed.ok) {
-              return (await config.existsForUpdate(id, session))
+              return (await config.existsForUpdate(id))
                 ? apiErrorResponse(parsed.error)
                 : apiFailureResponse(singular, { kind: "not-found" });
             }

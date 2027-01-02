@@ -31,6 +31,7 @@ import { tables } from "#db/select/tables.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api/resources.ts";
+import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { ownNameOf } from "#shared/fp/records.ts";
 import {
   byNameThenUpload,
@@ -55,7 +56,6 @@ import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import {
   type DeleteVerdict,
   logNameActivity,
-  type RecordActor,
   type RecordShapeOf,
 } from "#shared/rest/record.ts";
 import {
@@ -237,23 +237,20 @@ type AuthorisedImageWork<Value, Failure extends string> = (
 const withAuthorisedImageOn = async <Value, Failure extends string>(
   tx: TxScope,
   id: number,
-  actor: RecordActor | undefined,
   run: AuthorisedImageWork<Value, Failure>,
 ): Promise<Result<Value, "notFound" | ImageRefusal | Failure>> => {
   const [image] = resultRows(
     await tx.execute(records.images.byId(id).everyColumn()),
   );
   if (image === undefined) return refuse("notFound");
-  if (actor !== undefined) {
-    const block = await imageAccessBlock(
-      actor.session.adminLevel,
-      image.id,
-      tx,
-    );
-    if (block !== null) {
-      await logImage(image.name, "denied", tx);
-      return errorResult(IMAGE_ACCESS_KEYS[block]);
-    }
+  const block = await imageAccessBlock(
+    currentAdminSurface().adminLevel,
+    image.id,
+    tx,
+  );
+  if (block !== null) {
+    await logImage(image.name, "denied", tx);
+    return errorResult(IMAGE_ACCESS_KEYS[block]);
   }
   return run(image);
 };
@@ -261,11 +258,10 @@ const withAuthorisedImageOn = async <Value, Failure extends string>(
 const imageChangeRefusal = (
   image: Image,
   input: ImageWriteInput,
-  actor?: RecordActor,
 ): ImageRefusal | null =>
   image.deletePending
     ? "images.delete.pending"
-    : itemLinkTargetsRefusal(actor?.session.adminLevel, input.items);
+    : itemLinkTargetsRefusal(currentAdminSurface().adminLevel, input.items);
 
 /** Read hidden links inside the same transaction that replaces the visible links. */
 const itemsWithHiddenLinks = async (
@@ -289,10 +285,9 @@ const updateInTransaction = (
   tx: TxScope,
   id: number,
   input: ImageWriteInput,
-  actor: RecordActor | undefined,
 ): Promise<Result<Image, string>> =>
-  withAuthorisedImageOn(tx, id, actor, async (stored) => {
-    const refusal = imageChangeRefusal(stored, input, actor);
+  withAuthorisedImageOn(tx, id, async (stored) => {
+    const refusal = imageChangeRefusal(stored, input);
     if (refusal !== null) return errorResult(refusal);
     const missing = input.skipMissingItems
       ? []
@@ -323,15 +318,14 @@ const updateImage = (
   id: number,
   input: ImageWriteInput,
   transaction?: TxScope,
-  actor?: RecordActor,
 ): Promise<Result<Image, string>> =>
-  useTransaction(transaction, (tx) =>
-    updateInTransaction(tx, id, input, actor),
-  ).catch((error) => errorResult(transactionValidationMessageOrRethrow(error)));
+  useTransaction(transaction, (tx) => updateInTransaction(tx, id, input)).catch(
+    (error) => errorResult(transactionValidationMessageOrRethrow(error)),
+  );
 
-const claimImageDeletion = (id: number, actor: RecordActor | undefined) =>
+const claimImageDeletion = (id: number) =>
   withTransaction((tx) =>
-    withAuthorisedImageOn(tx, id, actor, async (stored) => {
+    withAuthorisedImageOn(tx, id, async (stored) => {
       if (!isStorageEnabled()) return refuse("images.storage_off");
       if (!stored.deletePending) {
         await updateImageRecord(id, { deletePending: true }, tx);
@@ -343,10 +337,8 @@ const claimImageDeletion = (id: number, actor: RecordActor | undefined) =>
 /** Keep the image unavailable until a retry removes both files. */
 const destroyImage = async (
   image: Image,
-  _input: unknown,
-  actor?: RecordActor,
 ): Promise<Result<void, ImageRefusal | "notFound">> => {
-  const claim = await claimImageDeletion(image.id, actor);
+  const claim = await claimImageDeletion(image.id);
   if (!claim.ok) return claim;
   try {
     await deleteImageStorageFilesStrict(claim.value);

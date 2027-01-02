@@ -10,7 +10,6 @@ import type {
   DeleteVerdict,
   InputValidator,
   Missing,
-  RecordActor,
   RecordRule,
   RecordWriteFacts,
   RecordWrites,
@@ -122,10 +121,10 @@ export const removeRow =
     destroy: (row: Row) => Promise<unknown>,
   ): RemoveFromRecord<Row, Deleted | Missing> =>
   (record) =>
-  (id, _input, actor) =>
+  (id) =>
     deleteIfPresent(id, {
       destroy,
-      load: (key) => record.load(key, actor),
+      load: (key) => record.load(key),
       log: (row) => record.log(row, "deleted"),
     });
 
@@ -155,19 +154,14 @@ export const refusalVerdict = <Error extends string>(
     : { kind: "refused", message, status };
 };
 
-/** A delete that can refuse: it reads the input and actor the door sent, and
+/** A delete that can refuse: it reads the input the door sent, and
  *  answers a code for each refusal. */
 type RefusableDelete<Row, RemoveError extends string> = {
-  destroy: (
-    row: Row,
-    input: unknown,
-    actor?: RecordActor,
-  ) => Promise<Result<unknown, RemoveError>>;
+  destroy: (row: Row, input: unknown) => Promise<Result<unknown, RemoveError>>;
 } & RefusalWords<RemoveError>;
 
 /** The door's arguments to one command on a stored row. */
 type RowCall<Input> = {
-  actor: RecordActor | undefined;
   id: number;
   input: Input;
 };
@@ -178,9 +172,9 @@ const removeOrRefuse = async <Row, RemoveError extends string>(
   step: RefusableDelete<Row, RemoveError>,
   call: RowCall<unknown>,
 ): Promise<DeleteVerdict> => {
-  const row = await record.load(call.id, call.actor);
+  const row = await record.load(call.id);
   if (row === null) return { kind: "not-found" };
-  const removed = await step.destroy(row, call.input, call.actor);
+  const removed = await step.destroy(row, call.input);
   if (!removed.ok) return refusalVerdict(step, removed.error);
   await record.log(row, "deleted");
   return { kind: "deleted" };
@@ -192,8 +186,8 @@ export const removeRowOrRefuse =
     step: RefusableDelete<Row, RemoveError>,
   ): RemoveFromRecord<Row, DeleteVerdict> =>
   (record) =>
-  (id, input, actor) =>
-    removeOrRefuse(record, step, { actor, id, input });
+  (id, input) =>
+    removeOrRefuse(record, step, { id, input });
 
 /** One domain create or update: the saved row, or a code. A shared
  *  transaction hands it the transaction it writes in. */
@@ -206,13 +200,6 @@ type SaveWords<Error extends string> = RefusalWords<Error> & {
   readonly transaction: WriteTransaction;
 };
 
-type ResultUpdate<Row, Input, Error extends string> = (
-  id: number,
-  input: Input,
-  tx?: TxScope,
-  actor?: RecordActor,
-) => Promise<Result<Row, Error>>;
-
 /** The domain writes of a record whose create and update answer a result. */
 type ResultWritesConfig<
   Row,
@@ -224,7 +211,7 @@ type ResultWritesConfig<
   /** The verb of the create line. It is "created" by default. */
   readonly createVerb?: string;
   /** A record that no form or API body edits declares none. */
-  readonly update?: ResultUpdate<Row, Input, Error>;
+  readonly update?: ResultWrite<Row, [id: number, input: Input], Error>;
   readonly remove: RemoveFromRecord<Row, Remove>;
 };
 
@@ -314,21 +301,20 @@ const updateRow = async <
   Error extends string,
   Prepared,
 >(
-  update: ResultUpdate<Row, Input, Error>,
+  update: ResultWrite<Row, [id: number, input: Input], Error>,
   context: SaveContext<Row, Input, Error>,
   call: RowCall<Input> & {
     plan?: WritePlan<Prepared, never, Input, Row> | undefined;
   },
 ): Promise<WriteVerdict<Row>> => {
-  const stored = await context.record.load(call.id, call.actor);
+  const stored = await context.record.load(call.id);
   if (stored === null) return { kind: "not-found" };
   const step: SaveStep<Row, Input, Error, Prepared> = {
     input: call.input,
     plan: call.plan,
     stored,
     verb: "updated",
-    write: (value: Input, tx?: TxScope) =>
-      update(call.id, value, tx, call.actor),
+    write: (value: Input, tx?: TxScope) => update(call.id, value, tx),
   };
   return saveRow(step, context);
 };
@@ -363,20 +349,13 @@ export const resultWrites =
       write: config.create,
     };
     return {
-      create: <Prepared = undefined>(
-        input: Input,
-        plan?: WritePlan<Prepared, never, Input, Row>,
-      ) => saveRow({ ...create, input, plan }, context),
+      create: (input, plan) => saveRow({ ...create, input, plan }, context),
       remove: config.remove(record),
       ...(update === undefined
         ? {}
         : {
-            update: <Prepared = undefined>(
-              id: number,
-              input: Input,
-              plan?: WritePlan<Prepared, never, Input, Row>,
-              actor?: RecordActor,
-            ) => updateRow(update, context, { actor, id, input, plan }),
+            update: (id, input, plan) =>
+              updateRow(update, context, { id, input, plan }),
           }),
     };
   };

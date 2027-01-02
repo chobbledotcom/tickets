@@ -28,20 +28,15 @@ describe("sitePagePage (nav-model race)", () => {
       new Map(),
       navKey("page", gone.id),
     );
-    const html = sitePagePage(
-      gone,
-      [],
-      {
-        hasContact: false,
-        hasNews: false,
-        hasOrder: false,
-        hasReviews: false,
-        hasTerms: false,
-        listingsNav: { kind: "default" },
-        pages: model,
-      },
-      "",
-    );
+    const html = sitePagePage(gone, [], {
+      hasContact: false,
+      hasNews: false,
+      hasOrder: false,
+      hasReviews: false,
+      hasTerms: false,
+      listingsNav: { kind: "default" },
+      pages: model,
+    });
     expectIncludesAll(html, [
       "<h1>Racy Page</h1>",
       '</nav></div><div class="page-regions public-page"><h1>Racy Page</h1>',

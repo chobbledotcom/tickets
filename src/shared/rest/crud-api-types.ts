@@ -5,7 +5,6 @@ import type * as v from "valibot";
 import type { TxScope } from "#db/client.ts";
 import type { PagePart } from "#db/fill-together.ts";
 import type { IdFilter } from "#db/select/expression.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import type { RouteHandlerFn } from "#features/http/router.ts";
 import type {
   AdminApiChild,
@@ -109,7 +108,6 @@ export type TextChildMutations<Parent, Child extends { id: number }> = {
 /** Re-read the parent row from the primary and answer with its JSON envelope. */
 export type ParentRowResponder = (
   id: number,
-  session: AuthSession,
   status?: number,
 ) => Promise<Response>;
 

@@ -21,12 +21,7 @@ export const handlePublicCategory: TypedRouteHandler<
       category: { slug, slugIndex },
     });
     if (loaded === null) return notFoundResponse();
-    return htmlResponse(
-      categoryPage({
-        ...loaded,
-        websiteTitle: settingsRead.websiteTitle,
-      }),
-    );
+    return htmlResponse(categoryPage(loaded));
   });
 
 export const categoryRoutes = defineRoutes({

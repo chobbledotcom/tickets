@@ -192,7 +192,6 @@ export const orderGalleryPage = (
   packages: GroupWithMembers[],
   states: OrderGalleryStates,
   nav: PublicNavProps,
-  websiteTitle: string,
   introText?: string | null,
   attributesByListing: ListingAttributesById = new Map(),
   holidays: Holiday[] = [],
@@ -207,7 +206,6 @@ export const orderGalleryPage = (
 
   return publicIntroPage(
     t("nav.public.order"),
-    websiteTitle,
     nav,
     introText,
   )(
