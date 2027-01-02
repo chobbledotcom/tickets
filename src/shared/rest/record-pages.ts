@@ -148,14 +148,10 @@ export type RecordPagesConfig<
     /** The choice the delete command reads from the submitted form. */
     deleteInput?: (form: FormParams) => unknown;
     /** Custom 404 response when a delete target does not exist. */
-    deleteOnNotFound?: (
-      id: number,
-      session: AuthSession,
-    ) => Response | Promise<Response>;
+    deleteOnNotFound?: (id: number) => Response | Promise<Response>;
     /** Pre-validation before loading a delete target (for example, self-delete). */
     deletePreValidate?: (
       id: number,
-      session: AuthSession,
     ) => Response | null | Promise<Response | null>;
     /** The page a delete lands on, when it is not the collection list. */
     deleteSuccessPath?: string;
@@ -305,7 +301,7 @@ const deleteHandlersFor = <Shape extends RecordShape>(
 ) => {
   const onePart = requireValue(record.onePart, `${record.list} lacks onePart`);
   const { deleteBlock } = record;
-  return createConfirmedHandlers<FullRowOf<Shape>, AuthSession>({
+  return createConfirmedHandlers<FullRowOf<Shape>>({
     auth: { requireSession: auth.delete, withForm: auth.deleteForm },
     ...(deleteBlock !== undefined
       ? {
@@ -319,7 +315,7 @@ const deleteHandlersFor = <Shape extends RecordShape>(
     identifier: (row: FullRowOf<Shape>) =>
       config.identifier ? config.identifier(row) : record.nameOf(row),
     identifierLabel: confirmLabelOf(record.nameLabel),
-    onConfirm: async (_row, id, _session, form) => {
+    onConfirm: async (_row, id, form) => {
       const verdict = await record.remove(
         id,
         config.deleteInput ? config.deleteInput(form) : undefined,
@@ -335,7 +331,7 @@ const deleteHandlersFor = <Shape extends RecordShape>(
     ...(config.deletePreValidate
       ? { preValidate: config.deletePreValidate }
       : {}),
-    render: (row, _session, error) =>
+    render: (row, error) =>
       config.renderDelete?.(
         row,
         error,

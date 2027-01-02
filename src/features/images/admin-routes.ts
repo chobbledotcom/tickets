@@ -5,9 +5,10 @@
 import { imageTargetsPart } from "#db/images.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { AuthSession } from "#features/auth/index.ts";
+import type { Guard } from "#features/auth/index.ts";
 import {
   createIdEntityHandler,
+  type IdParam,
   type IdRouteHandler,
 } from "#features/http/entity.ts";
 import {
@@ -22,7 +23,6 @@ import {
 } from "#features/http/route-gates.ts";
 import { getSearchParam } from "#features/http/url.ts";
 import { t } from "#i18n";
-import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import type { FormParams } from "#shared/forms/data.ts";
 import { itemLinkKindRefusal } from "#shared/images/library.ts";
 import { imageOptionsOf } from "#shared/images/picker.ts";
@@ -52,26 +52,22 @@ const withStorageEnabled = featureGate(isStorageEnabled, () =>
   adminRedirect("images", {}, t("images.storage_off"), false),
 );
 const imageHandler = createIdEntityHandler<Image>(imageRecord.load);
-type ImageRender = (
-  image: Image,
-  session: AuthSession,
-  request: Request,
-) => Response | Promise<Response>;
-type ImagePost = (image: Image, form: FormParams) => Promise<Response>;
-const imageHandlers = {
-  get:
-    (action: ImageRender) =>
-    ({ pageGuard }: DestinationGates): IdRouteHandler =>
-      imageHandler(pageGuard)((image, session, request) =>
-        withStorageEnabled(() => action(image, session, request)),
-      ),
-  post:
-    (action: ImagePost) =>
-    ({ formGuard }: DestinationGates): IdRouteHandler =>
-      imageHandler(formGuard)((image, form) =>
-        withStorageEnabled(() => action(image, form)),
-      ),
-};
+const imageRoute =
+  <TContext extends unknown[]>(
+    selectGate: (gates: DestinationGates) => Guard<TContext>,
+  ) =>
+  (
+    action: ResponseHandler<
+      [image: Image, ...context: TContext, request: Request, params: IdParam]
+    >,
+  ) =>
+  (gates: DestinationGates): IdRouteHandler =>
+    imageHandler(selectGate(gates))((...args) =>
+      withStorageEnabled(() => action(...args)),
+    );
+
+const imageGet = imageRoute((gates) => gates.pageGuard);
+const imagePost = imageRoute((gates) => gates.formGuard);
 
 const handleImagesListGet = async (): Promise<string> =>
   getImagePages().listPage(
@@ -90,35 +86,32 @@ const handleImageCreatePost = (
     ),
   );
 
-const handleImageEditGet = imageHandlers.get(
-  async (image, _session, request) => {
-    if (image.deletePending)
-      return adminRedirect(
-        "imageDelete",
-        { id: image.id },
-        t("images.delete.pending"),
-        false,
-      );
-    // The modal shows the form alone. Its save answers the library page, so
-    // the modal takes no flash of its own.
-    const modal = getSearchParam(request, MODAL_VIEW) !== "";
-    const links = await readItemLinkChoices(imageTargetsPart(image.id));
-    const content: ImageEditContent = { image, ...links };
-    return htmlResponse(
-      modal ? String(imageEditBody(content)) : adminImageEditPage(content),
+const handleImageEditGet = imageGet(async (image, _session, request) => {
+  if (image.deletePending)
+    return adminRedirect(
+      "imageDelete",
+      { id: image.id },
+      t("images.delete.pending"),
+      false,
     );
-  },
-);
+  // The modal shows the form alone. Its save answers the library page, so
+  // the modal takes no flash of its own.
+  const modal = getSearchParam(request, MODAL_VIEW) !== "";
+  const links = await readItemLinkChoices(imageTargetsPart(image.id));
+  const content: ImageEditContent = { image, ...links };
+  return htmlResponse(
+    modal ? String(imageEditBody(content)) : adminImageEditPage(content),
+  );
+});
 
-const handleImageEditPost = imageHandlers.post(async (image, form) => {
+const handleImageEditPost = imagePost(async (image, form) => {
   const targets = parseItemLinkTargets(form, "imageItems");
   if (!targets.ok) {
     return imageRefusalRedirect("imageEdit", image.id, targets.error);
   }
   const features = settingsRead.features;
-  const adminLevel = currentAdminSurface().adminLevel;
   const preserveHiddenKinds = ItemLinkTypeSchema.options.filter(
-    (kind) => itemLinkKindRefusal(adminLevel, features, kind) !== null,
+    (kind) => itemLinkKindRefusal(features, kind) !== null,
   );
   const verdict = await imageRecord.update(image.id, {
     altText: form.getString("altText"),
@@ -146,7 +139,7 @@ const imageRefusalRedirect = (
   message: string,
 ): Response => adminRedirect(destination, { id }, message, false);
 
-const handleImageDeleteGet = imageHandlers.get((image) =>
+const handleImageDeleteGet = imageGet((image) =>
   htmlResponse(adminImageDeletePage(image)),
 );
 
@@ -155,7 +148,7 @@ const confirmDelete = (form: FormParams, image: Image): string | null =>
     ? null
     : t("images.delete.mismatch");
 
-const handleImageDeletePost = imageHandlers.post(async (image, form) => {
+const handleImageDeletePost = imagePost(async (image, form) => {
   const mismatch = confirmDelete(form, image);
   if (mismatch) {
     return imageRefusalRedirect("imageDelete", image.id, mismatch);

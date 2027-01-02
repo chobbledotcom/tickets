@@ -35,7 +35,6 @@ import {
 import type { FormParams } from "#shared/forms/data.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response/steps.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
-import { requireRequestSession } from "#shared/session/context.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 
 /** Form guard: require auth + CSRF, call handler with form */
@@ -135,28 +134,21 @@ export const verifiedDelete =
 
 /** An explicit guard pair. Without one, both guards derive from the route
  * declaration at the handler's own path. */
-export type AuthOption<TSession> = {
-  requireSession: SessionGuard<TSession>;
+export type AuthOption = {
+  requireSession: SessionGuard<AuthSession>;
   withForm: FormGuard;
 };
 
 /** Configuration for creating confirmed-action GET/POST handler pair */
-export type ConfirmedHandlerConfig<T, TSession = AuthSession> = {
+export type ConfirmedHandlerConfig<T> = {
   /** Stage 1 entity part batched with `guardPart`. */
-  entityPart: (
-    id: number,
-    session: TSession,
-  ) => PagePart<T | null> | Promise<PagePart<T | null>>;
+  entityPart: (id: number) => PagePart<T | null> | Promise<PagePart<T | null>>;
   /** Optional explicit guard pair. Without one, both guards derive from the
    * route's declaration at `path`. */
-  auth?: AuthOption<TSession>;
+  auth?: AuthOption;
   /** Route path pattern, for example "/admin/users/:id/delete" */
   path: string;
-  render: (
-    model: T,
-    session: TSession,
-    error?: string,
-  ) => string | Promise<string>;
+  render: (model: T, error?: string) => string | Promise<string>;
   /** Extract the identifier the user must type to confirm */
   identifier: (model: T) => string | Promise<string>;
   /** Perform the confirmed action. A response can keep the operator on the
@@ -166,7 +158,6 @@ export type ConfirmedHandlerConfig<T, TSession = AuthSession> = {
   onConfirm: (
     model: T,
     id: number,
-    session: TSession,
     form: FormParams,
   ) => Promise<void> | Promise<Response | undefined>;
   successRedirect: string | ((model: T, id: number) => string);
@@ -178,10 +169,7 @@ export type ConfirmedHandlerConfig<T, TSession = AuthSession> = {
   /** Action label for the verification prompt (default "deletion") */
   actionLabel?: string;
   /** Optional pre-validation before loading (for example, a self-delete check) */
-  preValidate?: (
-    id: number,
-    session: TSession,
-  ) => Response | null | Promise<Response | null>;
+  preValidate?: (id: number) => Response | null | Promise<Response | null>;
   /**
    * Optional guard producing a user-facing error message, or null when the
    * action is allowed. Unlike {@link preValidate}, this distinguishes the GET
@@ -193,22 +181,17 @@ export type ConfirmedHandlerConfig<T, TSession = AuthSession> = {
    * transaction. The framework then skips its own POST-time check, so the
    * guarded state is read once.
    */
-  guardError?: (
-    model: T,
-    id: number,
-    session: TSession,
-  ) => Promise<string | null>;
+  guardError?: (model: T, id: number) => Promise<string | null>;
   /** Optional id-keyed guard part batched with `entityPart`. Skipped on GET
    * when a flash error exists and on POST when `guardInTx` is set. */
   guardPart?: (
     id: number,
-    session: TSession,
   ) => PagePart<string | null> | Promise<PagePart<string | null>>;
   /** True when the handler's `onConfirm` re-runs this guard inside the write
    *  transaction and maps a refusal to its own redirect. */
   guardInTx?: boolean;
   /** Optional custom not-found handler (defaults to 404 page) */
-  onNotFound?: ResponseHandler<[id: number, session: TSession]>;
+  onNotFound?: ResponseHandler<[id: number]>;
 };
 
 export type ConfirmedHandlers = {
@@ -216,17 +199,17 @@ export type ConfirmedHandlers = {
   post: (request: Request, id: number) => Promise<Response>;
 };
 
-export const resolveAuth = <TSession>(
-  auth: AuthOption<TSession> | undefined,
+export const resolveAuth = (
+  auth: AuthOption | undefined,
   pattern: string,
-) => {
+): AuthOption => {
   if (auth) return auth;
   // Without an explicit pair, the route's declaration gives both guards. The
   // role is then written once, in the admin surface, and never again beside
   // the handler.
   const route = adminDestinationAt(pattern);
   return {
-    requireSession: pageGuardFor(route) as SessionGuard<TSession>,
+    requireSession: pageGuardFor(route),
     withForm: formGuard(formPolicyFor(route)),
   };
 };
@@ -235,11 +218,11 @@ export const resolveAuth = <TSession>(
  * Create a pair of GET (confirmation page) and POST (execute action) handlers
  * for resources that need typed-identifier confirmation.
  */
-export const createConfirmedHandlers = <T, TSession = AuthSession>(
-  config: ConfirmedHandlerConfig<T, TSession>,
+export const createConfirmedHandlers = <T>(
+  config: ConfirmedHandlerConfig<T>,
 ): ConfirmedHandlers => {
-  const notFound = (id: number, session: TSession) =>
-    config.onNotFound ? config.onNotFound(id, session) : notFoundResponse();
+  const notFound = (id: number) =>
+    config.onNotFound ? config.onNotFound(id) : notFoundResponse();
   const { requireSession, withForm } = resolveAuth(config.auth, config.path);
   const actionLabel = config.actionLabel ?? "deletion";
   const resolveRedirect = (model: T, id: number) =>
@@ -248,26 +231,22 @@ export const createConfirmedHandlers = <T, TSession = AuthSession>(
       : config.successRedirect;
   const confirmPath = (id: number) => fillRoutePattern(config.path, () => id);
 
-  const guardError = (model: T, id: number, session: TSession) =>
-    config.guardError ? config.guardError(model, id, session) : null;
+  const guardError = (model: T, id: number) =>
+    config.guardError ? config.guardError(model, id) : null;
 
   const guardPartFor = (
     id: number,
-    session: TSession,
     needGuard: boolean,
   ): PagePart<string | null> | Promise<PagePart<string | null>> =>
-    needGuard && config.guardPart
-      ? config.guardPart(id, session)
-      : knownPart(null);
+    needGuard && config.guardPart ? config.guardPart(id) : knownPart(null);
 
   const loadModelWithGuard = async (
     id: number,
-    session: TSession,
     needGuard: boolean,
   ): Promise<{ model: T; partGuard: string | null } | null> => {
     const [primary, guard] = await Promise.all([
-      config.entityPart(id, session),
-      guardPartFor(id, session, needGuard),
+      config.entityPart(id),
+      guardPartFor(id, needGuard),
     ]);
     const loaded = await readWhenPresent(primary, { guard });
     return loaded === null
@@ -277,36 +256,30 @@ export const createConfirmedHandlers = <T, TSession = AuthSession>(
 
   const withModel = async (
     id: number,
-    session: TSession,
     needGuard: boolean,
     proceed: (model: T, partGuard: string | null) => Promise<Response>,
   ): Promise<Response> => {
-    const rejection = config.preValidate
-      ? await config.preValidate(id, session)
-      : null;
+    const rejection = config.preValidate ? await config.preValidate(id) : null;
     if (rejection) return rejection;
-    const loaded = await loadModelWithGuard(id, session, needGuard);
+    const loaded = await loadModelWithGuard(id, needGuard);
     return loaded === null
-      ? notFound(id, session)
+      ? notFound(id)
       : proceed(loaded.model, loaded.partGuard);
   };
 
   const get = (request: Request, id: number): Promise<Response> =>
-    requireSession(request, (session) => {
+    requireSession(request, () => {
       const flash = getFlash();
       return withModel(
         id,
-        session,
         flash.error === undefined,
         async (result, partGuard) => {
           // A guard error is rendered into the confirmation page (200), never a
           // redirect — so the GET cannot loop back to itself. A flash error
           // from a prior POST block takes precedence when present.
           const error =
-            flash.error ?? (await guardError(result, id, session)) ?? partGuard;
-          return htmlResponse(
-            await config.render(result, session, error ?? undefined),
-          );
+            flash.error ?? (await guardError(result, id)) ?? partGuard;
+          return htmlResponse(await config.render(result, error ?? undefined));
         },
       );
     });
@@ -318,47 +291,35 @@ export const createConfirmedHandlers = <T, TSession = AuthSession>(
   const preGuardRedirect = async (
     result: T,
     id: number,
-    session: TSession,
     partGuard: string | null,
   ): Promise<Response | null> => {
     if (config.guardInTx) return null;
-    const guard = (await guardError(result, id, session)) ?? partGuard;
+    const guard = (await guardError(result, id)) ?? partGuard;
     return guard === null ? null : errorRedirect(confirmPath(id), guard);
   };
 
   const post = (request: Request, id: number): Promise<Response> =>
-    withForm(request, (form) => {
-      const session = requireRequestSession() as TSession;
-      return withModel(
-        id,
-        session,
-        !config.guardInTx,
-        async (result, partGuard) => {
-          const refusal = await preGuardRedirect(
-            result,
-            id,
-            session,
-            partGuard,
-          );
-          if (refusal) return refusal;
+    withForm(request, (form) =>
+      withModel(id, !config.guardInTx, async (result, partGuard) => {
+        const refusal = await preGuardRedirect(result, id, partGuard);
+        if (refusal) return refusal;
 
-          const expected = await config.identifier(result);
-          const error = verifyOrRedirect(
-            form,
-            expected,
-            confirmPath(id),
-            confirmLabel(config.identifierLabel),
-            actionLabel,
-          );
-          if (error) return error;
+        const expected = await config.identifier(result);
+        const error = verifyOrRedirect(
+          form,
+          expected,
+          confirmPath(id),
+          confirmLabel(config.identifierLabel),
+          actionLabel,
+        );
+        if (error) return error;
 
-          return (
-            (await config.onConfirm(result, id, session, form)) ??
-            redirect(resolveRedirect(result, id), config.successMessage, true)
-          );
-        },
-      );
-    });
+        return (
+          (await config.onConfirm(result, id, form)) ??
+          redirect(resolveRedirect(result, id), config.successMessage, true)
+        );
+      }),
+    );
 
   return { get, post };
 };

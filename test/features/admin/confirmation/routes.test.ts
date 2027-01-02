@@ -13,9 +13,9 @@ import {
   createConfirmedHandlers,
   createVerifiedFormRoute,
 } from "#features/admin/confirmation.ts";
+import type { AuthSession } from "#features/auth/index.ts";
 import { setFlashContext } from "#shared/flash/context.ts";
 import { FormParams } from "#shared/forms/data.ts";
-import { setCachedSession } from "#shared/session/context.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
@@ -93,7 +93,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       // An owner-only declared write: the default shorthand resolves to its
       // audience, so an owner session gets through and a manager is refused.
       path: "/admin/holidays/:id/delete",
-      render: (_model, _session, error) =>
+      render: (_model, error) =>
         Promise.resolve(`page${error ? `:${error}` : ""}`),
       successMessage: "deleted",
       successRedirect: "/admin/test",
@@ -149,7 +149,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         setFlashContext({ error: "" });
         return build({
           guardError: () => Promise.resolve("guard"),
-          render: (_model, _session, error) =>
+          render: (_model, error) =>
             Promise.resolve(
               `page<${
                 error === undefined ? "none" : error === "" ? "empty" : error
@@ -165,17 +165,15 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
-      const response = await withRequestContext(() =>
-        build({
-          actionLabel: "",
-        }).post(
-          mockFormRequest(
-            "/admin/test/1/delete",
-            { confirmIdentifier: "Wrong", csrfToken },
-            cookie,
-          ),
-          1,
+      const response = await build({
+        actionLabel: "",
+      }).post(
+        mockFormRequest(
+          "/admin/test/1/delete",
+          { confirmIdentifier: "Wrong", csrfToken },
+          cookie,
         ),
+        1,
       );
 
       expectFlash(
@@ -189,17 +187,15 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
-      const response = await withRequestContext(() =>
-        build({
-          guardError: () => Promise.resolve("cannot delete"),
-        }).post(
-          mockFormRequest(
-            "/admin/test/1/delete",
-            { confirmIdentifier: "Alpha", csrfToken },
-            cookie,
-          ),
-          1,
+      const response = await build({
+        guardError: () => Promise.resolve("cannot delete"),
+      }).post(
+        mockFormRequest(
+          "/admin/test/1/delete",
+          { confirmIdentifier: "Alpha", csrfToken },
+          cookie,
         ),
+        1,
       );
 
       expect(response.status).toBe(302);
@@ -210,15 +206,13 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
-      const response = await withRequestContext(() =>
-        build().post(
-          mockFormRequest(
-            "/admin/test/1/delete",
-            { confirmIdentifier: "Wrong", csrfToken },
-            cookie,
-          ),
-          1,
+      const response = await build().post(
+        mockFormRequest(
+          "/admin/test/1/delete",
+          { confirmIdentifier: "Wrong", csrfToken },
+          cookie,
         ),
+        1,
       );
 
       expect(response.status).toBe(302);
@@ -237,15 +231,13 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
-      const response = await withRequestContext(() =>
-        build().post(
-          mockFormRequest(
-            "/admin/test/1/delete",
-            { confirmIdentifier: "Alpha", csrfToken },
-            cookie,
-          ),
-          1,
+      const response = await build().post(
+        mockFormRequest(
+          "/admin/test/1/delete",
+          { confirmIdentifier: "Alpha", csrfToken },
+          cookie,
         ),
+        1,
       );
 
       expect(response.status).toBe(302);
@@ -260,18 +252,16 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
-      const response = await withRequestContext(() =>
-        build({
-          onConfirm: () =>
-            Promise.resolve(new Response("stayed", { status: 200 })),
-        }).post(
-          mockFormRequest(
-            "/admin/test/1/delete",
-            { confirmIdentifier: "Alpha", csrfToken },
-            cookie,
-          ),
-          1,
+      const response = await build({
+        onConfirm: () =>
+          Promise.resolve(new Response("stayed", { status: 200 })),
+      }).post(
+        mockFormRequest(
+          "/admin/test/1/delete",
+          { confirmIdentifier: "Alpha", csrfToken },
+          cookie,
         ),
+        1,
       );
 
       expect(await response.text()).toBe("stayed");
@@ -281,17 +271,15 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
-      const response = await withRequestContext(() =>
-        build({
-          successRedirect: (model, id) => `/admin/test/${model.name}/${id}`,
-        }).post(
-          mockFormRequest(
-            "/admin/test/7/delete",
-            { confirmIdentifier: "Alpha", csrfToken },
-            cookie,
-          ),
-          7,
+      const response = await build({
+        successRedirect: (model, id) => `/admin/test/${model.name}/${id}`,
+      }).post(
+        mockFormRequest(
+          "/admin/test/7/delete",
+          { confirmIdentifier: "Alpha", csrfToken },
+          cookie,
         ),
+        7,
       );
 
       assertStringIncludes(
@@ -342,17 +330,15 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       }).get(mockRequest("/admin/test/1/delete", { headers: { cookie } }), 1);
       expect(getResponse.status).toBe(418);
 
-      const postResponse = await withRequestContext(() =>
-        build({
-          preValidate: () => Promise.resolve(rejection),
-        }).post(
-          mockFormRequest(
-            "/admin/test/1/delete",
-            { confirmIdentifier: "Alpha", csrfToken },
-            cookie,
-          ),
-          1,
+      const postResponse = await build({
+        preValidate: () => Promise.resolve(rejection),
+      }).post(
+        mockFormRequest(
+          "/admin/test/1/delete",
+          { confirmIdentifier: "Alpha", csrfToken },
+          cookie,
         ),
+        1,
       );
       expect(postResponse.status).toBe(418);
     });
@@ -381,17 +367,15 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       );
       expect(await staffResponse.text()).toBe("page");
 
-      const staffPost = await withRequestContext(() =>
-        build({
-          path: "/admin/attendees/:attendeeId/delete",
-        }).post(
-          mockFormRequest(
-            "/admin/test/1/delete",
-            { confirmIdentifier: "Alpha", csrfToken: csrf },
-            managerCookie,
-          ),
-          1,
+      const staffPost = await build({
+        path: "/admin/attendees/:attendeeId/delete",
+      }).post(
+        mockFormRequest(
+          "/admin/test/1/delete",
+          { confirmIdentifier: "Alpha", csrfToken: csrf },
+          managerCookie,
         ),
+        1,
       );
       assertStringIncludes(
         staffPost.headers.get("location") ?? "",
@@ -401,26 +385,15 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
 
     it("uses the guard pair an explicit auth option names", async () => {
       const calls: string[] = [];
-      const handlers = createConfirmedHandlers<
-        { label: string },
-        { who: string }
-      >({
+      const handlers = createConfirmedHandlers<{ label: string }>({
         auth: {
           requireSession: async (request, handler) => {
             calls.push(`session:${request.url}`);
-            return handler({ who: "session" });
+            return handler({} as AuthSession);
           },
           withForm: async (request, handler) => {
             calls.push(`form:${request.url}`);
-            return withRequestContext(() => {
-              setCachedSession({
-                adminLevel: "owner",
-                token: "test-token",
-                userId: 1,
-                wrappedDataKey: null,
-              });
-              return handler(new FormParams({}));
-            });
+            return handler(new FormParams({}));
           },
         },
         entityPart: () => ({ reads: [], rows: () => ({ label: "Beta" }) }),
