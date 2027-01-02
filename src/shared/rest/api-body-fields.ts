@@ -82,29 +82,22 @@ export const idListField = (
 /** Text without the white space around it. */
 export const trimText = (text: string): string => text.trim();
 
-/** One required text field's two views. Both create and update run `clean` and
- *  reject empty text. When `emptyMessage` is the default `"<field> is required"`,
- *  updates answer `"<field> cannot be empty"` so partial-update errors match
- *  the form and API contract. */
+/** One required text field's two views. A create stores the text that its
+ *  clean gives, then requires text. An empty result answers `emptyMessage`,
+ *  which defaults to the required message. An update leaves emptiness to
+ *  the mapper. */
 export const textField = (
   field: string,
   requiredMessage = `${field} is required`,
   clean: (text: string) => string = trimText,
   emptyMessage = requiredMessage,
-  updateEmptyMessage = emptyMessage === `${field} is required`
-    ? `${field} cannot be empty`
-    : emptyMessage,
 ): FieldPair<v.GenericSchema<string>> => ({
   create: cleanedTextSchema(
     fieldTypeMessage(field, "string", requiredMessage),
     clean,
     emptyMessage,
   ),
-  update: cleanedTextSchema(
-    `${field} must be a string`,
-    clean,
-    updateEmptyMessage,
-  ),
+  update: v.string(`${field} must be a string`),
 });
 
 /** A required text field where any value that is not text answers the caller's

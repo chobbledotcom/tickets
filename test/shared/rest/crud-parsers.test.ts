@@ -203,15 +203,15 @@ it("dateField names a missing date and rejects invalid calendar dates", () => {
   });
 });
 
-it("textField cleans and rejects blank values on create and update", () => {
+it("textField cleans and rejects blank values on create and checks type on update", () => {
   const defaultPair = apiBodyPair({ name: textField("name") });
   expect(parseApiBody(defaultPair.create, { name: "  " })).toEqual({
     error: "name is required",
     ok: false,
   });
   expect(parseApiBody(defaultPair.update, { name: "  " })).toEqual({
-    error: "name cannot be empty",
-    ok: false,
+    ok: true,
+    value: { name: "  " },
   });
   expect(parseApiBody(defaultPair.update, { name: 42 })).toEqual({
     error: "name must be a string",
@@ -219,7 +219,7 @@ it("textField cleans and rejects blank values on create and update", () => {
   });
   expect(parseApiBody(defaultPair.update, { name: " New " })).toEqual({
     ok: true,
-    value: { name: "New" },
+    value: { name: " New " },
   });
 });
 
