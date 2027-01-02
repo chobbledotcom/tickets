@@ -13,7 +13,6 @@ import { adminPageAudience } from "#shared/admin-surface/index.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response/steps.ts";
 import {
   type AdminLevel,
-  CONTENT_ADMIN_LEVELS,
   DELIVERY_ADMIN_LEVELS,
   isStaffRole,
   type LabeledLink,
@@ -75,11 +74,6 @@ const sessionRoleAllowed = (
 /** Auth policy presets — use with withAuth to avoid repeating policy objects. */
 /* jscpd:ignore-start -- declarative auth policy presets */
 export const OWNER_FORM: AuthPolicy<"form"> = { body: "form", role: "owner" };
-/** Content-editing multipart gate (listing create/edit with image uploads). */
-export const CONTENT_MULTIPART: AuthPolicy<"multipart"> = {
-  body: "multipart",
-  roles: CONTENT_ADMIN_LEVELS,
-};
 /** Delivery run-sheet form gate: staff + agent, not editor. */
 export const DELIVERY_FORM: AuthPolicy<"form"> = {
   body: "form",
@@ -295,8 +289,3 @@ export const gatedPost =
   (handle: ResponseHandler<[body: ParsedBody<T>]>) =>
   (request: Request): Promise<Response> =>
     withAuth(request, policy, handle);
-
-/** A content-editor POST whose body carries uploaded files. */
-export const contentMultipartRoute: (
-  handle: ResponseHandler<[body: FormData]>,
-) => RequestRoute = gatedPost(CONTENT_MULTIPART);

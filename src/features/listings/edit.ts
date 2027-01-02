@@ -23,17 +23,13 @@ import {
 import { settingsRead } from "#db/settings/read.ts";
 import { withEntityFromParam } from "#features/admin/entity-handlers.ts";
 import { makeMoneyAdjustHandler } from "#features/admin/money-adjust.ts";
-import {
-  CONTENT_MULTIPART,
-  contentMultipartRoute,
-  withAuth,
-} from "#features/auth/index.ts";
+import type { Guard, SessionGuard } from "#features/auth/index.ts";
 import { adminCategoriesPart } from "#features/categories/db.ts";
 import { listingGuideVideoUrl } from "#features/guide/listing-video.ts";
 import { currentGuideVideos } from "#features/guide/videos.ts";
 import { entityPageById } from "#features/http/entity.ts";
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
-import { pageGuardAt } from "#features/http/route-gates.ts";
+import type { DestinationGates } from "#features/http/route-gates.ts";
 import type { TypedRouteHandler } from "#features/http/router.ts";
 import { unique } from "#fp";
 import { t } from "#i18n";
@@ -81,20 +77,22 @@ import { processUploadsAndRedirect } from "./uploads.ts";
  * ?template=<known-id> → show the seeded, Customise-collapsed create form.
  * ?template=custom or unknown value → show the full form with Customise open.
  */
-export const handleNewListingGet: TypedRouteHandler<
-  "GET /admin/listing/new"
-> = (request) =>
-  pageGuardAt("/admin/listing/new")(request, async () => {
-    const templateParam = new URL(request.url).searchParams.get("template");
-    if (!templateParam) {
-      return htmlResponse(adminListingPickerPage());
-    }
-    const gate = chosenTemplateOrPicker(templateParam);
-    if ("picker" in gate) return gate.picker;
-    return renderNewListingPage({
-      templateId: gate.template?.id ?? "custom",
-    });
+const handleNewListingGet = async (request: Request): Promise<Response> => {
+  const templateParam = new URL(request.url).searchParams.get("template");
+  if (!templateParam) {
+    return htmlResponse(adminListingPickerPage());
+  }
+  const gate = chosenTemplateOrPicker(templateParam);
+  if ("picker" in gate) return gate.picker;
+  return renderNewListingPage({
+    templateId: gate.template?.id ?? "custom",
   });
+};
+
+export const newListingGet =
+  (pageGuard: SessionGuard): TypedRouteHandler<"GET /admin/listing/new"> =>
+  (request) =>
+    pageGuard(request, () => handleNewListingGet(request));
 
 /** Look up the operator's chosen listing template. A template whose feature
  * is off is unavailable, so the picker page is given back instead. The create
@@ -233,87 +231,87 @@ const renderCreateListingError = async (
   );
 };
 
-export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
-  contentMultipartRoute(async (formData) => {
-    const form = parseListingForm(formData);
+const handleCreateListing = async (formData: FormData): Promise<Response> => {
+  const form = parseListingForm(formData);
 
-    // Mirror the GET gate: reject a template whose feature is off.
-    const chosenTemplateId = form.getString("templateId") || null;
-    const gate = chosenTemplateOrPicker(chosenTemplateId);
-    if ("picker" in gate) return gate.picker;
+  // Mirror the GET gate: reject a template whose feature is off.
+  const chosenTemplateId = form.getString("templateId") || null;
+  const gate = chosenTemplateOrPicker(chosenTemplateId);
+  if ("picker" in gate) return gate.picker;
 
-    // Template-specific date validation: reject a blank date when the operator
-    // chose the one-off-event template and has not changed the non-date dims.
-    const submittedDims = dimensionsOf(formToDimensionSource(form));
-    if (
-      submissionRequiresDate(chosenTemplateId, submittedDims) &&
-      !form.getString("dateDate")
-    ) {
-      return renderCreateListingError(
-        form,
-        t("listings_table.date_required_for_one_off"),
-        chosenTemplateId,
-      );
-    }
-
-    // Only the physical product and custom forms show the picture field. A
-    // create that carries picture ids from any other form is refused. The
-    // listing page refuses any other field box it did not show in the same
-    // way.
-    const collectsImages = listingImagesEnabled(chosenTemplateId);
-    const submittedImageIds = form.getNumberArray("imageIds");
-    if (submittedImageIds.length > 0 && !collectsImages) {
-      return renderCreateListingError(
-        form,
-        t("fields.validation.unshown_field"),
-        chosenTemplateId,
-      );
-    }
-    const imageIds = collectsImages ? submittedImageIds : [];
-    if (
-      imageIds.length > 0 &&
-      (await getImagesByIds(imageIds)).length !== unique(imageIds).length
-    ) {
-      return renderCreateListingError(
-        form,
-        t("listings_table.image_unavailable"),
-        chosenTemplateId,
-      );
-    }
-
-    const result = await createListingFromForm(
+  // Template-specific date validation: reject a blank date when the operator
+  // chose the one-off-event template and has not changed the non-date dims.
+  const submittedDims = dimensionsOf(formToDimensionSource(form));
+  if (
+    submissionRequiresDate(chosenTemplateId, submittedDims) &&
+    !form.getString("dateDate")
+  ) {
+    return renderCreateListingError(
       form,
-      listingFormView(chosenTemplateId),
-      imageIds,
+      t("listings_table.date_required_for_one_off"),
+      chosenTemplateId,
     );
-    if (!result.ok) {
-      return renderCreateListingError(
-        form,
-        result.error,
-        resolveErrorTemplateId(form),
-      );
-    }
-    const childWarning = await copyEdgesFromDuplicateSource(
+  }
+
+  // Only the physical product and custom forms show the picture field. A
+  // create that carries picture ids from any other form is refused. The
+  // listing page refuses any other field box it did not show in the same
+  // way.
+  const collectsImages = listingImagesEnabled(chosenTemplateId);
+  const submittedImageIds = form.getNumberArray("imageIds");
+  if (submittedImageIds.length > 0 && !collectsImages) {
+    return renderCreateListingError(
       form,
-      result.row.id,
+      t("fields.validation.unshown_field"),
+      chosenTemplateId,
     );
-    // Staff land on the dashboard, which renders flashes. An editor cannot
-    // open the dashboard, so they go to the new listing's own page, which
-    // renders Flash too. The success message and any upload caveats show.
-    const adminLevel = currentAdminSurface().adminLevel;
-    const createdRedirect =
-      adminLevel === "editor"
-        ? entityReturnPath("/admin/listings", result.row.id)
-        : adminLandingPath(adminLevel);
-    return processUploadsAndRedirect(
-      formData,
-      result.row.id,
-      createdRedirect,
-      t("success.listing_created"),
-      undefined,
-      childWarning,
+  }
+  const imageIds = collectsImages ? submittedImageIds : [];
+  if (
+    imageIds.length > 0 &&
+    (await getImagesByIds(imageIds)).length !== unique(imageIds).length
+  ) {
+    return renderCreateListingError(
+      form,
+      t("listings_table.image_unavailable"),
+      chosenTemplateId,
     );
-  });
+  }
+
+  const result = await createListingFromForm(
+    form,
+    listingFormView(chosenTemplateId),
+    imageIds,
+  );
+  if (!result.ok) {
+    return renderCreateListingError(
+      form,
+      result.error,
+      resolveErrorTemplateId(form),
+    );
+  }
+  const childWarning = await copyEdgesFromDuplicateSource(form, result.row.id);
+  // Staff land on the dashboard, which renders flashes. An editor cannot
+  // open the dashboard, so they go to the new listing's own page, which
+  // renders Flash too. The success message and any upload caveats show.
+  const adminLevel = currentAdminSurface().adminLevel;
+  const createdRedirect =
+    adminLevel === "editor"
+      ? entityReturnPath("/admin/listings", result.row.id)
+      : adminLandingPath(adminLevel);
+  return processUploadsAndRedirect(
+    formData,
+    result.row.id,
+    createdRedirect,
+    t("success.listing_created"),
+    undefined,
+    childWarning,
+  );
+};
+
+export const createListingPost = (
+  multipart: DestinationGates["multipart"],
+): TypedRouteHandler<"POST /admin/listing"> => multipart(handleCreateListing);
 
 export const handleAdminListingDuplicateGet: TypedRouteHandler<"GET /admin/listing/:id/duplicate"> =
   entityPageById("/admin/listing/:id/duplicate", getListingAndGroups, (ctx) =>
@@ -328,23 +326,25 @@ export const handleAdminListingDuplicateGet: TypedRouteHandler<"GET /admin/listi
     ),
   );
 
-export const handleAdminListingEditPost: TypedRouteHandler<
-  "POST /admin/listing/:id/edit"
-> = (request, { id }) =>
-  withAuth(request, CONTENT_MULTIPART, (formData) =>
-    withEntityFromParam(id, getStoredListingWithCount, async (existing) => {
-      // `existing` holds the listing's *stored* values (defaults not
-      // overlaid), so a save preserves the listing's own columns.
-      const form = parseListingForm(formData);
-      // The group checkboxes the operator submitted, so a rejected edit
-      // re-renders their selection rather than the saved membership.
-      const aggregates = parseAggregatesForRole(form);
-      if (!aggregates.ok) {
-        return renderListingEditError(id, form, aggregates.error);
-      }
-      return saveListingEdit(existing, id, form, aggregates, formData);
-    }),
-  );
+export const editListingPost =
+  (
+    multipartGuard: Guard<[formData: FormData]>,
+  ): TypedRouteHandler<"POST /admin/listing/:id/edit"> =>
+  (request, { id }) =>
+    multipartGuard(request, (formData) =>
+      withEntityFromParam(id, getStoredListingWithCount, async (existing) => {
+        // `existing` holds the listing's *stored* values (defaults not
+        // overlaid), so a save preserves the listing's own columns.
+        const form = parseListingForm(formData);
+        // The group checkboxes the operator submitted, so a rejected edit
+        // re-renders their selection rather than the saved membership.
+        const aggregates = parseAggregatesForRole(form);
+        if (!aggregates.ok) {
+          return renderListingEditError(id, form, aggregates.error);
+        }
+        return saveListingEdit(existing, id, form, aggregates, formData);
+      }),
+    );
 
 /** The save path after the form parses: plan the type switch, save, and render
  * the outcome. */

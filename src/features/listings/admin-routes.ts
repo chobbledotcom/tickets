@@ -28,11 +28,11 @@ import { ORDERED_LISTS } from "#shared/ordered-lists/lists.ts";
 import { orderedListRoutes } from "#shared/ordered-lists/routes.ts";
 import { loadSortedListings } from "#shared/sort-listings.ts";
 import {
+  createListingPost,
+  editListingPost,
   handleAdminListingDuplicateGet,
-  handleAdminListingEditPost,
   handleAdminListingIncomePost,
-  handleCreateListing,
-  handleNewListingGet,
+  newListingGet,
 } from "./edit.ts";
 import { handleAdminListingExport } from "./export.ts";
 import { listingLifecycleRoutes } from "./lifecycle.ts";
@@ -66,12 +66,9 @@ export const adminHandlers = defineAdminRoutes({
   "GET /admin/listing/:id/attendees.csv": handleAdminListingExport,
   "GET /admin/listing/:id/duplicate": handleAdminListingDuplicateGet,
   "GET /admin/listing/:id/export": handleAdminListingExport,
-  "GET /admin/listing/new": handleNewListingGet,
   "GET /admin/listings/recalculate/:listingId": handleListingRecalculateGet,
-  "POST /admin/listing": handleCreateListing,
   "POST /admin/listing/:id/attachment/delete": handleAttachmentDelete,
   "POST /admin/listing/:id/children": handleAdminListingChildren,
-  "POST /admin/listing/:id/edit": handleAdminListingEditPost,
   ...imagePanelRoutes({
     itemType: "listing",
     load: getListingWithCount,
@@ -81,6 +78,11 @@ export const adminHandlers = defineAdminRoutes({
   ...listingOrderRoutes,
   "POST /admin/listings/recalculate/:listingId": handleListingRecalculatePost,
   ...guardedDestinationRoutes({
+    listingCreate: { post: ({ multipart }) => createListingPost(multipart) },
+    listingEdit: {
+      post: ({ multipartGuard }) => editListingPost(multipartGuard),
+    },
+    listingNew: { get: ({ pageGuard }) => newListingGet(pageGuard) },
     listingStock: { post: itemListingForms.fromListing },
     listingStockPoolAttach: { post: poolListingForms.fromListing },
   }),

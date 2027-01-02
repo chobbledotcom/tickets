@@ -2,7 +2,7 @@
  * The listing edit tab's save path: aggregate fields, duration warnings
  * and the error form.
  *
- * `handleAdminListingEditPost` in `listings-edit.ts` wires these to the route.
+ * `editListingPost` in `edit.ts` wires these to the route.
  * A rejected edit keeps the operator's group selection.
  */
 
