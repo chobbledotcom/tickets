@@ -1,11 +1,7 @@
 /** The list route can read the record rows or a model specific to this page. */
 
 import { type PagePart, readPart } from "#db/fill-together.ts";
-import {
-  type AuthSession,
-  authPage,
-  type SessionGuard,
-} from "#features/auth/index.ts";
+import { authPage, type SessionGuard } from "#features/auth/index.ts";
 import type { AdminRecord, ListRowOf, RecordShape } from "./record.ts";
 
 type RenderList<Data, Extra extends unknown[] = []> = (
@@ -26,7 +22,7 @@ export const listWithPart = <Data>(
   part: (request: Request) => PagePart<Data>,
   render: RenderList<Data, [request: Request]>,
 ) => ({
-  render: async (_session: AuthSession, request: Request) =>
+  render: async (request: Request) =>
     render(await readPart(part(request)), request),
 });
 
@@ -40,11 +36,11 @@ export type RecordListConfig<Shape extends RecordShape> = {
 
 export const listRouteFor = <Shape extends RecordShape>(
   record: AdminRecord<Shape>,
-  guard: SessionGuard<AuthSession>,
+  guard: SessionGuard,
   { renderList, renderListRequest }: RecordListConfig<Shape>,
 ) => {
   if (renderListRequest) {
-    return authPage(guard)(async (_session, request) =>
+    return authPage(guard)(async (request) =>
       renderListRequest(await readPart(record.allPart()), request),
     );
   }

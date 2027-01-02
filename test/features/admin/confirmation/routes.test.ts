@@ -15,6 +15,7 @@ import {
 } from "#features/admin/confirmation.ts";
 import { setFlashContext } from "#shared/flash/context.ts";
 import { FormParams } from "#shared/forms/data.ts";
+import { setCachedSession } from "#shared/session/context.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
@@ -109,9 +110,11 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
     it("shows the confirmation page on GET", async () => {
       const cookie = await testCookie();
 
-      const response = await build().get(
-        mockRequest("/admin/test/1/delete", { headers: { cookie } }),
-        1,
+      const response = await withRequestContext(() =>
+        build().get(
+          mockRequest("/admin/test/1/delete", { headers: { cookie } }),
+          1,
+        ),
       );
 
       expect(await response.text()).toBe("page");
@@ -120,9 +123,11 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
     it("renders a guard's error into the confirmation page", async () => {
       const cookie = await testCookie();
 
-      const response = await build({
-        guardError: () => Promise.resolve("the model is guarded"),
-      }).get(mockRequest("/admin/test/1/delete", { headers: { cookie } }), 1);
+      const response = await withRequestContext(() =>
+        build({
+          guardError: () => Promise.resolve("the model is guarded"),
+        }).get(mockRequest("/admin/test/1/delete", { headers: { cookie } }), 1),
+      );
 
       expect(await response.text()).toBe("page:the model is guarded");
     });
@@ -290,13 +295,15 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
     it("answers with the given not-found response", async () => {
       const cookie = await testCookie();
 
-      const response = await build({
-        entityPart: () => ({ reads: [], rows: () => null }),
-        onNotFound: () =>
-          Promise.resolve(new Response("custom-not-found", { status: 410 })),
-      }).get(
-        mockRequest("/admin/test/999/delete", { headers: { cookie } }),
-        999,
+      const response = await withRequestContext(() =>
+        build({
+          entityPart: () => ({ reads: [], rows: () => null }),
+          onNotFound: () =>
+            Promise.resolve(new Response("custom-not-found", { status: 410 })),
+        }).get(
+          mockRequest("/admin/test/999/delete", { headers: { cookie } }),
+          999,
+        ),
       );
 
       expect(response.status).toBe(410);
@@ -306,11 +313,13 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
     it("answers with the plain 404 when no custom response is given", async () => {
       const cookie = await testCookie();
 
-      const response = await build({
-        entityPart: () => ({ reads: [], rows: () => null }),
-      }).get(
-        mockRequest("/admin/test/999/delete", { headers: { cookie } }),
-        999,
+      const response = await withRequestContext(() =>
+        build({
+          entityPart: () => ({ reads: [], rows: () => null }),
+        }).get(
+          mockRequest("/admin/test/999/delete", { headers: { cookie } }),
+          999,
+        ),
       );
 
       expect(response.status).toBe(404);
@@ -324,9 +333,11 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         status: 418,
       });
 
-      const getResponse = await build({
-        preValidate: () => Promise.resolve(rejection),
-      }).get(mockRequest("/admin/test/1/delete", { headers: { cookie } }), 1);
+      const getResponse = await withRequestContext(() =>
+        build({
+          preValidate: () => Promise.resolve(rejection),
+        }).get(mockRequest("/admin/test/1/delete", { headers: { cookie } }), 1),
+      );
       expect(getResponse.status).toBe(418);
 
       const postResponse = await build({
@@ -356,13 +367,15 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
 
       // The attendee delete declares the staff floor, so the same manager
       // session gets through: the route, not the caller, decides.
-      const staffResponse = await build({
-        path: "/admin/attendees/:attendeeId/delete",
-      }).get(
-        mockRequest("/admin/test/1/delete", {
-          headers: { cookie: managerCookie },
-        }),
-        1,
+      const staffResponse = await withRequestContext(() =>
+        build({
+          path: "/admin/attendees/:attendeeId/delete",
+        }).get(
+          mockRequest("/admin/test/1/delete", {
+            headers: { cookie: managerCookie },
+          }),
+          1,
+        ),
       );
       expect(await staffResponse.text()).toBe("page");
 
@@ -391,7 +404,15 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         auth: {
           requireSession: async (request, handler) => {
             calls.push(`session:${request.url}`);
-            return handler({ who: "session" });
+            return withRequestContext(() => {
+              setCachedSession({
+                adminLevel: "owner",
+                token: "test-token",
+                userId: 1,
+                wrappedDataKey: null,
+              });
+              return handler();
+            });
           },
           withForm: async (request, handler) => {
             calls.push(`form:${request.url}`);
@@ -430,9 +451,11 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         }),
       });
 
-      const response = await handlers.get(
-        mockRequest("/admin/test/1/delete", { headers: { cookie } }),
-        1,
+      const response = await withRequestContext(() =>
+        handlers.get(
+          mockRequest("/admin/test/1/delete", { headers: { cookie } }),
+          1,
+        ),
       );
 
       expect(response.status).toBe(404);

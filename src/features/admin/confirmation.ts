@@ -35,6 +35,7 @@ import {
 import type { FormParams } from "#shared/forms/data.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response/steps.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
+import { requireRequestSession } from "#shared/session/context.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 
 /** Form guard: require auth + CSRF, call handler with session and form */
@@ -135,7 +136,7 @@ export const verifiedDelete =
 /** An explicit guard pair. Without one, both guards derive from the route
  * declaration at the handler's own path. */
 export type AuthOption<TSession> = {
-  requireSession: SessionGuard<TSession>;
+  requireSession: SessionGuard;
   withForm: FormGuard<TSession>;
 };
 
@@ -225,7 +226,7 @@ export const resolveAuth = <TSession>(
   // the handler.
   const route = adminDestinationAt(pattern);
   return {
-    requireSession: pageGuardFor(route) as SessionGuard<TSession>,
+    requireSession: pageGuardFor(route),
     withForm: formGuard(formPolicyFor(route)) as FormGuard<TSession>,
   };
 };
@@ -291,7 +292,8 @@ export const createConfirmedHandlers = <T, TSession = AuthSession>(
   };
 
   const get = (request: Request, id: number): Promise<Response> =>
-    requireSession(request, (session) => {
+    requireSession(request, () => {
+      const session = requireRequestSession() as TSession;
       const flash = getFlash();
       return withModel(
         id,

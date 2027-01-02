@@ -257,7 +257,7 @@ const confirmationPage =
         : { data: loaded.primary, extra: loaded.extra };
     };
     return createEntityHandler(load)(pageGuardAt(pattern))(
-      async ({ data, extra }, _session, request) => {
+      async ({ data, extra }, request) => {
         const returnUrl = getSearchParam(request, "return_url");
         const page = await prepare(data, extra);
         const error = page.reason ?? undefined;

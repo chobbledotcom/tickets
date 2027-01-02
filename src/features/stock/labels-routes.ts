@@ -4,7 +4,6 @@
 
 import { loadStockLabelsForParams } from "#db/stock/labels.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import { htmlResponse, notFoundResponse } from "#features/http/response.ts";
 import {
   featureRoutes,
@@ -27,10 +26,7 @@ const EMPTY_SHEET: StockLabelPage = {
   total: 0,
 };
 
-const renderStockLabels = async (
-  _session: AuthSession,
-  request: Request,
-): Promise<Response> => {
+const renderStockLabels = async (request: Request): Promise<Response> => {
   const params = getSearchParams(request);
   const loaded = await loadStockLabelsForParams(params);
   if (!loaded.ok) {

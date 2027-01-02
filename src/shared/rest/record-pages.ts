@@ -166,11 +166,11 @@ export type RecordPagesConfig<
 /** The gates the six standard routes run, each from the route it guards. */
 type RecordGates = {
   create: FormGuard<AuthSession>;
-  delete: SessionGuard<AuthSession>;
+  delete: SessionGuard;
   deleteForm: FormGuard<AuthSession>;
   edit: FormGuard<AuthSession> | null;
-  list: SessionGuard<AuthSession>;
-  new: SessionGuard<AuthSession> | null;
+  list: SessionGuard;
+  new: SessionGuard | null;
 };
 
 const recordGates = (

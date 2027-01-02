@@ -53,7 +53,6 @@ const withStorageEnabled = featureGate(isStorageEnabled, () =>
 const imageHandler = createIdEntityHandler<Image>(imageRecord.load);
 type ImageRender = (
   image: Image,
-  session: AuthSession,
   request: Request,
 ) => Response | Promise<Response>;
 type ImagePost = (
@@ -65,8 +64,8 @@ const imageHandlers = {
   get:
     (action: ImageRender) =>
     ({ pageGuard }: DestinationGates): IdRouteHandler =>
-      imageHandler(pageGuard)((image, session, request) =>
-        withStorageEnabled(() => action(image, session, request)),
+      imageHandler(pageGuard)((image, request) =>
+        withStorageEnabled(() => action(image, request)),
       ),
   post:
     (action: ImagePost) =>
@@ -94,25 +93,23 @@ const handleImageCreatePost = (
     ),
   );
 
-const handleImageEditGet = imageHandlers.get(
-  async (image, _session, request) => {
-    if (image.deletePending)
-      return adminRedirect(
-        "imageDelete",
-        { id: image.id },
-        t("images.delete.pending"),
-        false,
-      );
-    // The modal shows the form alone. Its save answers the library page, so
-    // the modal takes no flash of its own.
-    const modal = getSearchParam(request, MODAL_VIEW) !== "";
-    const links = await readItemLinkChoices(imageTargetsPart(image.id));
-    const content: ImageEditContent = { image, ...links };
-    return htmlResponse(
-      modal ? String(imageEditBody(content)) : adminImageEditPage(content),
+const handleImageEditGet = imageHandlers.get(async (image, request) => {
+  if (image.deletePending)
+    return adminRedirect(
+      "imageDelete",
+      { id: image.id },
+      t("images.delete.pending"),
+      false,
     );
-  },
-);
+  // The modal shows the form alone. Its save answers the library page, so
+  // the modal takes no flash of its own.
+  const modal = getSearchParam(request, MODAL_VIEW) !== "";
+  const links = await readItemLinkChoices(imageTargetsPart(image.id));
+  const content: ImageEditContent = { image, ...links };
+  return htmlResponse(
+    modal ? String(imageEditBody(content)) : adminImageEditPage(content),
+  );
+});
 
 const handleImageEditPost = imageHandlers.post(async (image, form, session) => {
   const targets = parseItemLinkTargets(form, "imageItems");

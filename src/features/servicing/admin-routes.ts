@@ -8,7 +8,6 @@ import {
 } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { AuthSession } from "#features/auth/index.ts";
 import {
   createEntityHandler,
   createIdEntityHandler,
@@ -76,10 +75,7 @@ const createPrefillFromRequest = (request: Request): ServicingPrefill => {
   };
 };
 
-const renderCreate = async (
-  _session: AuthSession,
-  request: Request,
-): Promise<string> =>
+const renderCreate = async (request: Request): Promise<string> =>
   renderServicingPage({
     event: null,
     listings: listingsForServicingEdit(await getAllListings()),
@@ -231,7 +227,7 @@ const servicingNewPost =
     formGuard: DestinationGates["formGuard"],
   ): TypedRouteHandler<"POST /admin/servicing/new"> =>
   (request) =>
-    formGuard(request, async (session, form) => {
+    formGuard(request, async (_session, form) => {
       try {
         const input = await parseServiceInput(form);
         const event = await createServicingEvent(input);
@@ -240,7 +236,7 @@ const servicingNewPost =
         if (!(err instanceof ServicingInputError)) throw err;
         setFlashContext({ error: err.message });
         return htmlResponse(
-          await renderCreate(session, request),
+          await renderCreate(request),
           SERVICING_REFUSED_STATUS.invalid,
         );
       }

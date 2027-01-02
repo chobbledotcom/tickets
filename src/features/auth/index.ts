@@ -155,9 +155,9 @@ export const withSession = async (
 /** Build a session guard that admits any of the given roles. */
 const requireRolesOr =
   (roles: readonly AdminLevel[]) =>
-  async (request: Request, handler: AuthSessionHandler): Promise<Response> => {
+  async (request: Request, handler: ResponseHandler): Promise<Response> => {
     const result = await requireSessionFor(request, "html", undefined, roles);
-    return isResponse(result) ? result : runWithSession(result, handler);
+    return isResponse(result) ? result : enterAdminSurface(result, handler);
   };
 
 /** Require a content-editing session (staff or editor). */
@@ -167,9 +167,8 @@ export const requireContentOr = requireRolesOr(CONTENT_ADMIN_LEVELS);
 export const requireDeliveryOr = requireRolesOr(DELIVERY_ADMIN_LEVELS);
 
 /** A GET page's gate, admitting exactly the roles its route declares. */
-export const pageGuardFor = (
-  route: AdminDestinationDef,
-): SessionGuard<AuthSession> => requireRolesOr(route.audience);
+export const pageGuardFor = (route: AdminDestinationDef): SessionGuard =>
+  requireRolesOr(route.audience);
 
 /**
  * One record page's gate: every role that can reach any route beneath it.
@@ -178,8 +177,7 @@ export const pageGuardFor = (
 export const recordPageGuardFor = (
   route: AdminDestinationDef,
   audience?: readonly AdminLevel[],
-): SessionGuard<AuthSession> =>
-  requireRolesOr(audience ?? adminPageAudience(route));
+): SessionGuard => requireRolesOr(audience ?? adminPageAudience(route));
 
 const destinationPolicy =
   <T extends BodyMode>(body: T) =>
@@ -204,8 +202,8 @@ export type Guard<TArgs extends unknown[]> = (
   handler: ResponseHandler<TArgs>,
 ) => Promise<Response>;
 
-/** Session guard: require auth and call handler with session. */
-export type SessionGuard<TSession> = Guard<[TSession]>;
+/** Session guard: require auth and call handler inside its surface scope. */
+export type SessionGuard = Guard<[]>;
 
 /** Turn a form or multipart auth policy into a route gate that yields its
  *  session and parsed body. */
@@ -218,21 +216,17 @@ export const formGuard =
 
 /** Factory for authenticated GET routes whose builder returns a Response. */
 export const authResponsePage =
-  <TSession>(requireSession: SessionGuard<TSession>) =>
-  (
-    build: ResponseHandler<[session: TSession, request: Request]>,
-  ): RequestRoute =>
+  (requireSession: SessionGuard) =>
+  (build: ResponseHandler<[request: Request]>): RequestRoute =>
   (request) =>
-    requireSession(request, (session) => build(session, request));
+    requireSession(request, () => build(request));
 
 /** Factory for creating authenticated HTML page handlers. */
 export const authPage =
-  <TSession>(requireSession: SessionGuard<TSession>) =>
-  (
-    render: (session: TSession, request: Request) => string | Promise<string>,
-  ): RequestRoute =>
-    authResponsePage(requireSession)(async (session, request) =>
-      htmlResponse(await render(session, request)),
+  (requireSession: SessionGuard) =>
+  (render: (request: Request) => string | Promise<string>): RequestRoute =>
+    authResponsePage(requireSession)(async (request) =>
+      htmlResponse(await render(request)),
     );
 
 /** Content-editing GET page (staff or editor). */

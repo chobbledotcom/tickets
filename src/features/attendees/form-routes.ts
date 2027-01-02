@@ -96,7 +96,7 @@ const withCreateGuideVideo = (
 export const createAttendeeGet = (
   page: DestinationGates["page"],
 ): TypedRouteHandler<"GET /admin/attendees/new"> =>
-  page(async (_session, request) => {
+  page(async (request) => {
     const { listings, paths } = await readPage({
       listings: allListingsPart(),
       paths: packagePathsPart(),

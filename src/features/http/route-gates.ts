@@ -47,7 +47,7 @@ const policyAt =
     build(adminDestinationAt(route));
 
 /** A GET page's gate at a declared route. */
-export const pageGuardAt = (route: string): SessionGuard<AuthSession> =>
+export const pageGuardAt = (route: string): SessionGuard =>
   pageGuardFor(adminDestinationAt(route));
 
 /** A form POST's policy at a declared route. */
@@ -78,9 +78,9 @@ export type DestinationGates = {
   readonly multipart: (
     handle: ResponseHandler<[session: AuthSession, formData: FormData]>,
   ) => RequestRoute;
-  readonly page: ReturnType<typeof authPage<AuthSession>>;
-  readonly pageGuard: SessionGuard<AuthSession>;
-  readonly responsePage: ReturnType<typeof authResponsePage<AuthSession>>;
+  readonly page: ReturnType<typeof authPage>;
+  readonly pageGuard: SessionGuard;
+  readonly responsePage: ReturnType<typeof authResponsePage>;
 };
 
 const gatesFor = (id: AdminDestinationId): DestinationGates => {
@@ -151,22 +151,20 @@ export const guardedDestinationRoute = <Id extends AdminDestinationId>(
  * The roles come from the route's declaration. */
 export const gatedPostAt = (route: string) => gatedPost(formPolicyAt(route));
 
-/** Run a session handler under a page's gate, the audience from the route's
+/** Run a handler under a page's gate, the audience from the route's
  * declaration. */
 export const pageGuardRun = (
   route: string,
   request: Request,
-  run: ResponseHandler<[session: AuthSession]>,
+  run: ResponseHandler,
 ): Promise<Response> => pageGuardAt(route)(request, run);
 
 /** A GET page at a declared route, guarded by the roles that route
  * declares. */
 export const authPageAt = (route: string) => authPage(pageGuardAt(route));
 
-/** What a response page's builder returns from: the session and the request. */
-type ResponsePageBuilder = ResponseHandler<
-  [session: AuthSession, request: Request]
->;
+/** What a response page's builder receives: the request. */
+type ResponsePageBuilder = ResponseHandler<[request: Request]>;
 
 /** One guarded GET route, keyed by the pattern it serves, ready to spread into
  * a route table. */

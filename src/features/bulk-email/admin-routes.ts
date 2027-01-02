@@ -178,54 +178,52 @@ const partitionRecipients = async (
 
 /** The flash itself is rendered by the targeted form or the Layout backstop,
  * not threaded here. */
-const composeGetRoute = authResponsePageRoute(COMPOSE_PATH)(
-  async (_session, request) => {
-    const params = getSearchParams(request);
-    const target = await targetFromQuery(params);
-    if (!target) return notFoundResponse();
-    const templateParam = params.get("template");
-    const selectedTemplateId = templateParam
-      ? parsePositiveInt(templateParam)
-      : null;
-    const loaded = await readWhenPresent(await composeSummaryPart(target), {
-      templates: composeTemplatesPart(selectedTemplateId),
-    });
-    if (!loaded) return notFoundResponse();
-    const { primary: summary, templates } = loaded;
-    const { canBulkSend, disabledReason } = getBulkAvailability();
-    const savedDraft = await parseSavedDraft();
-    const selectedTemplate = templates.find(
-      ({ id }) => id === selectedTemplateId,
-    );
-    const draft = selectedTemplate
-      ? {
-          body: requireValue(
-            selectedTemplate.body,
-            "Missing selected template body",
-          ),
-          marketing: savedDraft?.marketing ?? false,
-          subject: selectedTemplate.subject,
-          target,
-        }
-      : savedDraft;
+const composeGetRoute = authResponsePageRoute(COMPOSE_PATH)(async (request) => {
+  const params = getSearchParams(request);
+  const target = await targetFromQuery(params);
+  if (!target) return notFoundResponse();
+  const templateParam = params.get("template");
+  const selectedTemplateId = templateParam
+    ? parsePositiveInt(templateParam)
+    : null;
+  const loaded = await readWhenPresent(await composeSummaryPart(target), {
+    templates: composeTemplatesPart(selectedTemplateId),
+  });
+  if (!loaded) return notFoundResponse();
+  const { primary: summary, templates } = loaded;
+  const { canBulkSend, disabledReason } = getBulkAvailability();
+  const savedDraft = await parseSavedDraft();
+  const selectedTemplate = templates.find(
+    ({ id }) => id === selectedTemplateId,
+  );
+  const draft = selectedTemplate
+    ? {
+        body: requireValue(
+          selectedTemplate.body,
+          "Missing selected template body",
+        ),
+        marketing: savedDraft?.marketing ?? false,
+        subject: selectedTemplate.subject,
+        target,
+      }
+    : savedDraft;
 
-    return htmlResponse(
-      bulkEmailComposePage({
-        canBulkSend,
-        control: targetComposeControl(target),
-        copy: targetComposeCopy(target),
-        disabledReason,
-        draft,
-        recipientCount: summary.attendeeCount,
-        selectedTemplateId,
-        single: targetIsSingleRecipient(target),
-        targetLabel: summary.targetLabel,
-        templateLinkBase: `${COMPOSE_PATH}${targetQuery(target)}`,
-        templates,
-      }),
-    );
-  },
-);
+  return htmlResponse(
+    bulkEmailComposePage({
+      canBulkSend,
+      control: targetComposeControl(target),
+      copy: targetComposeCopy(target),
+      disabledReason,
+      draft,
+      recipientCount: summary.attendeeCount,
+      selectedTemplateId,
+      single: targetIsSingleRecipient(target),
+      targetLabel: summary.targetLabel,
+      templateLinkBase: `${COMPOSE_PATH}${targetQuery(target)}`,
+      templates,
+    }),
+  );
+});
 
 /** POST /admin/emails/preview — validate, persist the draft, redirect to preview. */
 const handlePreviewPost = validatedEmailPost(

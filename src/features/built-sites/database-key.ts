@@ -63,7 +63,7 @@ const handleShowDatabaseKeyRotation = createIdEntityHandler<BuiltSite>(
  * new key, stores it, sends it to the site, and lands back on the Secrets tab. */
 const handleCompleteDatabaseKeyRotation = createIdEntityHandler<BuiltSite>(
   findBuiltSiteByIdPrimary,
-)(pageGuardAt(COMPLETE_ROTATION_PATTERN))(async (site, _session, request) => {
+)(pageGuardAt(COMPLETE_ROTATION_PATTERN))(async (site, request) => {
   if (isUpdateInProgress()) return redirectResponse("/read-only");
   const search = new URL(request.url).searchParams;
   const started = await databaseKeyLinkStartOrNull(
