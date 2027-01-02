@@ -44,7 +44,7 @@ const RECORD_TARGETS: Record<
 };
 /* jscpd:ignore-end */
 
-/** The record a link names, opening its own admin page when the active surface allows it. */
+/** Link to a record's admin page when the active surface allows it. */
 const recordLink = (link: ExternalSourceLink): Child => {
   const { destination, label } = RECORD_TARGETS[link.linkType];
   const text = `${label} ${link.linkId}`;
