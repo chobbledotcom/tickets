@@ -6,12 +6,12 @@ import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing, createdId } from "#test/blackbox/seed.ts";
 import { formToken, toggleFeature } from "#test/blackbox/settings.ts";
-import { stockRoom } from "#test/blackbox/stock/items.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { makeVan } from "#test-utils/deliveries.ts";
 import { createTestAgentSession } from "#test-utils/session.ts";
 import { pageText } from "#test-utils/test-browser/parsing.ts";
+import { stockRoom } from "./items.ts";
 
 describeWithEnv("Stock tab logistics strip", { db: true }, () => {
   it("shows drop-off and collection legs, unassigned state, and hides strip when not applicable", async () => {
