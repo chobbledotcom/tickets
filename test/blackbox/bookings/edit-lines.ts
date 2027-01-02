@@ -34,7 +34,11 @@ export const submitEdits = (
     ...extra,
   });
 
-export const addDailyRig = (api: Api, name: string) =>
+export const addDailyRig = (
+  api: Api,
+  name: string,
+  extra: Record<string, unknown> = {},
+) =>
   addListing(api, {
     customisable_days: true,
     day_prices: { 1: 0, 2: 0, 3: 0 },
@@ -45,4 +49,5 @@ export const addDailyRig = (api: Api, name: string) =>
     maximum_days_after: 365,
     minimum_days_before: 0,
     name,
+    ...extra,
   });
