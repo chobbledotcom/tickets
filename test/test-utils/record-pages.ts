@@ -8,7 +8,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { RouteTable } from "#features/admin/route-tables.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
-import { currentRequestStore } from "#shared/request/context.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf, RecordSpec } from "#shared/rest/record.ts";
 import {
@@ -19,7 +18,6 @@ import * as redirectAssertions from "#test-utils/assertions/redirect.ts";
 import * as responseAssertions from "#test-utils/assertions.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
-import { withRequestContext } from "#test-utils/request-context.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 type Row = { id: number; name: string };
@@ -103,9 +101,7 @@ export const callRoute = async (
 ): Promise<Response> => {
   const route = pages[key];
   if (route === undefined) throw new Error(`The pages serve no ${key}`);
-  return currentRequestStore()
-    ? await route(request, params)
-    : await withRequestContext(() => route(request, params));
+  return await route(request, params);
 };
 
 export const createAs = async (

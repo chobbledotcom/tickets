@@ -18,7 +18,6 @@ import { activeHolidaysPart } from "#features/holidays/db.ts";
 import { newsLinkRows } from "#features/news/db.ts";
 import { pageLinkRows } from "#features/site-pages/db.ts";
 import { mapNotNullish } from "#fp";
-import { currentAdminSurface } from "#shared/admin-surface/context.ts";
 import { itemLinkKindRefusal } from "#shared/images/library.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import {
@@ -94,10 +93,9 @@ const optionParts: Record<ItemLinkType, () => PagePart<ItemLinkOption[]>> = {
 export const itemLinkOptionsPart = (
   kinds: readonly ItemLinkType[] = ItemLinkTypeSchema.options,
 ): PagePart<ItemLinkOption[]> => {
-  const adminLevel = currentAdminSurface().adminLevel;
   const features = settingsRead.features;
   const parts = mapNotNullish((kind: ItemLinkType) =>
-    itemLinkKindRefusal(adminLevel, features, kind) === null
+    itemLinkKindRefusal(features, kind) === null
       ? ([kind, optionParts[kind]()] as const)
       : null,
   )(kinds);

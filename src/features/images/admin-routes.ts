@@ -5,9 +5,10 @@
 import { imageTargetsPart } from "#db/images.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#features/admin/route-tables.ts";
-import type { AuthSession } from "#features/auth/index.ts";
+import type { AuthSession, Guard } from "#features/auth/index.ts";
 import {
   createIdEntityHandler,
+  type IdParam,
   type IdRouteHandler,
 } from "#features/http/entity.ts";
 import {
@@ -51,29 +52,22 @@ const withStorageEnabled = featureGate(isStorageEnabled, () =>
   adminRedirect("images", {}, t("images.storage_off"), false),
 );
 const imageHandler = createIdEntityHandler<Image>(imageRecord.load);
-type ImageRender = (
-  image: Image,
-  request: Request,
-) => Response | Promise<Response>;
-type ImagePost = (
-  image: Image,
-  form: FormParams,
-  session: AuthSession,
-) => Promise<Response>;
-const imageHandlers = {
-  get:
-    (action: ImageRender) =>
-    ({ pageGuard }: DestinationGates): IdRouteHandler =>
-      imageHandler(pageGuard)((image, request) =>
-        withStorageEnabled(() => action(image, request)),
-      ),
-  post:
-    (action: ImagePost) =>
-    ({ formGuard }: DestinationGates): IdRouteHandler =>
-      imageHandler(formGuard)((image, session, form) =>
-        withStorageEnabled(() => action(image, form, session)),
-      ),
-};
+const imageRoute =
+  <TContext extends unknown[]>(
+    selectGate: (gates: DestinationGates) => Guard<TContext>,
+  ) =>
+  (
+    action: ResponseHandler<
+      [image: Image, ...context: TContext, request: Request, params: IdParam]
+    >,
+  ) =>
+  (gates: DestinationGates): IdRouteHandler =>
+    imageHandler(selectGate(gates))((...args) =>
+      withStorageEnabled(() => action(...args)),
+    );
+
+const imageGet = imageRoute((gates) => gates.pageGuard);
+const imagePost = imageRoute((gates) => gates.formGuard);
 
 const handleImagesListGet = async (): Promise<string> =>
   getImagePages().listPage(
@@ -93,7 +87,7 @@ const handleImageCreatePost = (
     ),
   );
 
-const handleImageEditGet = imageHandlers.get(async (image, request) => {
+const handleImageEditGet = imageGet(async (image, request) => {
   if (image.deletePending)
     return adminRedirect(
       "imageDelete",
@@ -111,14 +105,14 @@ const handleImageEditGet = imageHandlers.get(async (image, request) => {
   );
 });
 
-const handleImageEditPost = imageHandlers.post(async (image, form, session) => {
+const handleImageEditPost = imagePost(async (image, _session, form) => {
   const targets = parseItemLinkTargets(form, "imageItems");
   if (!targets.ok) {
     return imageRefusalRedirect("imageEdit", image.id, targets.error);
   }
   const features = settingsRead.features;
   const preserveHiddenKinds = ItemLinkTypeSchema.options.filter(
-    (kind) => itemLinkKindRefusal(session.adminLevel, features, kind) !== null,
+    (kind) => itemLinkKindRefusal(features, kind) !== null,
   );
   const verdict = await imageRecord.update(image.id, {
     altText: form.getString("altText"),
@@ -146,7 +140,7 @@ const imageRefusalRedirect = (
   message: string,
 ): Response => adminRedirect(destination, { id }, message, false);
 
-const handleImageDeleteGet = imageHandlers.get((image) =>
+const handleImageDeleteGet = imageGet((image) =>
   htmlResponse(adminImageDeletePage(image)),
 );
 
@@ -155,21 +149,19 @@ const confirmDelete = (form: FormParams, image: Image): string | null =>
     ? null
     : t("images.delete.mismatch");
 
-const handleImageDeletePost = imageHandlers.post(
-  async (image, form, _session) => {
-    const mismatch = confirmDelete(form, image);
-    if (mismatch) {
-      return imageRefusalRedirect("imageDelete", image.id, mismatch);
-    }
-    const verdict = await imageRecord.remove(image.id);
-    return answerImageWrite(
-      verdict,
-      notFoundResponse,
-      () => adminRedirect("images", {}, t("images.deleted"), true),
-      (message) => imageRefusalRedirect("imageDelete", image.id, message),
-    );
-  },
-);
+const handleImageDeletePost = imagePost(async (image, _session, form) => {
+  const mismatch = confirmDelete(form, image);
+  if (mismatch) {
+    return imageRefusalRedirect("imageDelete", image.id, mismatch);
+  }
+  const verdict = await imageRecord.remove(image.id);
+  return answerImageWrite(
+    verdict,
+    notFoundResponse,
+    () => adminRedirect("images", {}, t("images.deleted"), true),
+    (message) => imageRefusalRedirect("imageDelete", image.id, message),
+  );
+});
 
 /** The image list the image picker offers, in the library's name order. The
  *  picker shows the thumbnails, and the rich editor shows the full image for
