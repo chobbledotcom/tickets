@@ -5,6 +5,7 @@ import {
   updateReviewInput,
 } from "#features/reviews/api-schema.ts";
 import type { Review } from "#features/reviews/types.ts";
+import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
 const listing = { id: 2, kind: "listing" as const };
 const existing: Review = {
@@ -21,7 +22,7 @@ describe("review API input", () => {
   it("builds a create input with links", () => {
     const input = createReviewInput(
       {
-        date: "2026-11-02",
+        date: parseDateStringOrThrow("2026-11-02", "date"),
         name: "Grace",
         text: "Very good",
       },
@@ -64,7 +65,7 @@ describe("review API input", () => {
   it("takes every field a full update supplies", () => {
     const input = updateReviewInput(
       {
-        date: "2026-11-03",
+        date: parseDateStringOrThrow("2026-11-03", "date"),
         items: [{ item_id: listing.id, item_type: "listing" }],
         name: "Grace",
         rating: 4,
